@@ -729,7 +729,12 @@ final class ComiNaviUITests: XCTestCase {
     /// simulator. This exercises discovery, authenticated artifact download,
     /// verification, installation, and the real C108 catalog shell.
     @MainActor
-    func testLiveProductionC108CatalogDownloadsAndOpens() {
+    func testLiveProductionC108CatalogDownloadsAndOpens() throws {
+        guard ProcessInfo.processInfo.environment["COMINAVI_E2E_LIVE_CATALOG_REQUIRED"] == "1" else {
+            throw XCTSkip(
+                "Set COMINAVI_E2E_LIVE_CATALOG_REQUIRED=1 (TEST_RUNNER_ prefix) on a signed-in device to download the production catalog."
+            )
+        }
         let app = XCUIApplication()
         app.launch()
 

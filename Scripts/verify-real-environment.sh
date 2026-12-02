@@ -55,7 +55,7 @@ xcodebuild \
   test-without-building \
   -only-testing:ComiNaviTests/RealEnvironmentSharedPlanAcceptanceTests/testProductionCreateListArchiveReopenLifecycleWhenExplicitlyRequired
 
-xcodebuild \
+TEST_RUNNER_COMINAVI_E2E_LIVE_CATALOG_REQUIRED=1 xcodebuild \
   -project ComiNavi.xcodeproj \
   -scheme ComiNavi \
   -destination "${destination}" \
