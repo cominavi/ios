@@ -443,7 +443,7 @@ struct EntryView: View {
                 "-cominavi-ui-testing-no-catalog-shell"
             ) {
                 ContentView(
-                    catalogLibrary: catalogLibrary,
+                    catalogLibrary: Self.noCatalogTestLibrary,
                     sharedLocationInbox: sharedLocationInbox
                 )
             } else if ProcessInfo.processInfo.arguments.contains(
@@ -512,6 +512,15 @@ struct EntryView: View {
     }
 
     #if DEBUG
+        /// The no-catalog shell must not depend on what an earlier launch
+        /// saved: the shared library restores the last catalog mode, and the
+        /// demo catalog always loads.
+        private static let noCatalogTestLibrary = CatalogLibrary(
+            sources: [.cominavi: UnavailableCatalogTestSource()],
+            defaults: UserDefaults(suiteName: "ComiNavi.UITests.NoCatalogShell") ?? .standard,
+            initialMode: .cominavi
+        )
+
         private static let shinagakiTestImage = UIGraphicsImageRenderer(
             size: CGSize(width: 840, height: 1_188)
         ).image { context in
@@ -893,3 +902,26 @@ private struct AccountDeletionPendingView: View {
     EntryView()
         .environment(AppPowerPolicy())
 }
+
+#if DEBUG
+    /// A catalog source with no events, for the no-catalog UI-test shell.
+    private struct UnavailableCatalogTestSource: CatalogSource {
+        let mode = CatalogDataMode.cominavi
+
+        func availableEvents() async throws -> [CatalogEvent] { [] }
+
+        func configuration(
+            for event: CatalogEvent,
+            progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
+        ) async throws -> CatalogDataSourceConfiguration {
+            throw CatalogLibraryError.noAvailableCatalogs
+        }
+
+        func recoveryConfiguration(
+            for event: CatalogEvent,
+            progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
+        ) async throws -> CatalogDataSourceConfiguration {
+            throw CatalogLibraryError.noAvailableCatalogs
+        }
+    }
+#endif
