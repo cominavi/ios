@@ -915,7 +915,6 @@ struct SharedPlanListUITestSurface: View {
         case plan(String)
         case circlePlan(planID: String, publicCircleID: Int)
         case information
-        case invitations
     }
 
     static let planID = "11111111-1111-4111-8111-111111111111"
@@ -1001,12 +1000,6 @@ struct SharedPlanListUITestSurface: View {
                     }
                     .navigationTitle("Plan information")
                     .accessibilityIdentifier("shared-plan-test-information")
-                case .invitations:
-                    List {
-                        Text("No invitations")
-                    }
-                    .navigationTitle("Members and invitations")
-                    .accessibilityIdentifier("shared-plan-test-invitations")
                 }
             }
         }
