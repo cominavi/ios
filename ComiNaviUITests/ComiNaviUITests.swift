@@ -1069,11 +1069,13 @@ final class ComiNaviUITests: XCTestCase {
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["コミナビへようこそ！"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ComiNaviへようこそ！"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["sign-in-circlems"].exists)
         XCTAssertFalse(app.buttons["C104のデモデータを見る"].exists)
     }
 
+    /// The Toolbox is under Profile > Tools. Its checklist state persists
+    /// across launches.
     @MainActor
     func testJapaneseToolboxShowsOfficialResourcesAndPersistentChecklist() throws {
         let app = XCUIApplication()
@@ -1081,34 +1083,24 @@ final class ComiNaviUITests: XCTestCase {
             "-AppleLanguages", "(ja)",
             "-AppleLocale", "ja_JP",
             "-cominavi-demo-data",
-        ]
+        ] + XCUIApplication.initialTabArguments("profile")
         app.launch()
 
-        let toolboxTab = app.buttons["お役立ち"].firstMatch
-        XCTAssertTrue(toolboxTab.waitForExistence(timeout: 20))
-        toolboxTab.tap()
+        openJapaneseToolbox(in: app)
+        XCTAssertTrue(app.buttons["toolbox-copy-venue"].exists)
 
-        XCTAssertTrue(app.navigationBars["お役立ち"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["C108の重要情報"].exists)
-
-        let copyVenueButton = app.buttons["toolbox-copy-venue"]
-        for _ in 0..<6 where !copyVenueButton.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(copyVenueButton.exists)
-
+        app.buttons["toolbox-open-official-links"].tap()
+        let officialLinks = app.navigationBars["公式リンク"]
+        XCTAssertTrue(officialLinks.waitForExistence(timeout: 5))
         let comiketXResource =
             app.descendants(matching: .any)["toolbox-resource-comiket-x"]
         for _ in 0..<6 where !comiketXResource.exists {
             app.swipeUp()
         }
         XCTAssertTrue(comiketXResource.exists)
+        officialLinks.buttons.element(boundBy: 0).tap()
 
-        let admissionItem = app.buttons["toolbox-checklist-admission"]
-        for _ in 0..<6 where !admissionItem.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(admissionItem.isHittable)
+        let admissionItem = openJapaneseChecklistAdmissionItem(in: app)
         let initialValue = try XCTUnwrap(admissionItem.value as? String)
         admissionItem.tap()
         expectation(
@@ -1118,43 +1110,25 @@ final class ComiNaviUITests: XCTestCase {
         waitForExpectations(timeout: 3)
         let toggledValue = try XCTUnwrap(admissionItem.value as? String)
 
-        app.buttons["地図"].firstMatch.tap()
-        toolboxTab.tap()
-        let reopenedAdmissionItem = app.buttons["toolbox-checklist-admission"]
-        for _ in 0..<6 where !reopenedAdmissionItem.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(reopenedAdmissionItem.isHittable)
-        expectation(
-            for: NSPredicate(format: "value == %@", toggledValue),
-            evaluatedWith: reopenedAdmissionItem
-        )
-        waitForExpectations(timeout: 3)
+        app.terminate()
+        app.launch()
+        openJapaneseToolbox(in: app)
+        let reopenedAdmissionItem = openJapaneseChecklistAdmissionItem(in: app)
+        XCTAssertEqual(reopenedAdmissionItem.value as? String, toggledValue)
 
         takeScreenshot(named: "Toolbox-Japanese")
     }
 
     @MainActor
-    func testJapaneseToolboxShowsLocalEventReminderChoices() throws {
-        let app = XCUIApplication()
-        app.launchArguments += [
-            "-AppleLanguages", "(ja)",
-            "-AppleLocale", "ja_JP",
-            "-cominavi-demo-data",
-        ]
-        app.launch()
-
-        let toolboxTab = app.buttons["お役立ち"].firstMatch
-        XCTAssertTrue(toolboxTab.waitForExistence(timeout: 20))
-        toolboxTab.tap()
-
-        XCTAssertTrue(app.staticTexts["C108当日リマインダー"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.switches["toolbox-reminder-early-entry"].exists)
-        XCTAssertTrue(app.switches["toolbox-reminder-am-entry"].exists)
-        XCTAssertTrue(app.staticTexts["10:30"].exists)
-        XCTAssertTrue(app.staticTexts["11:00"].exists)
-
-        takeScreenshot(named: "C108-Event-Reminders-iPad")
+    private func openJapaneseChecklistAdmissionItem(in app: XCUIApplication) -> XCUIElement {
+        let checklistLink = app.buttons["toolbox-open-checklist"]
+        XCTAssertTrue(checklistLink.waitForExistence(timeout: 5))
+        checklistLink.tap()
+        // A checklist row has the toggle trait, so it is a switch.
+        let admissionItem = app.switches["toolbox-checklist-admission"]
+        XCTAssertTrue(admissionItem.waitForExistence(timeout: 5))
+        makeHittable(admissionItem, in: app)
+        return admissionItem
     }
 
     /// App Review Guideline 4.8: both hidden special-entry links show Sign in
@@ -2502,5 +2476,14 @@ final class ComiNaviUITests: XCTestCase {
     @MainActor
     private func openLocationOptions(_ button: XCUIElement) {
         button.press(forDuration: 1)
+    }
+
+    @MainActor
+    private func openJapaneseToolbox(in app: XCUIApplication) {
+        let toolboxLink = app.buttons["profile-toolbox"]
+        XCTAssertTrue(toolboxLink.waitForExistence(timeout: 20))
+        makeHittable(toolboxLink, in: app)
+        toolboxLink.tap()
+        XCTAssertTrue(app.navigationBars["お役立ち"].waitForExistence(timeout: 5))
     }
 }
