@@ -580,8 +580,11 @@ final class ComiNaviUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
+        // A signed-out simulator shows the sign-in screen and no tabs.
         let catalogTab = app.buttons["Map"].firstMatch
-        XCTAssertTrue(catalogTab.waitForExistence(timeout: 10))
+        guard catalogTab.waitForExistence(timeout: 10) else {
+            throw XCTSkip("A signed-in account is required for this integration test.")
+        }
         catalogTab.tap()
 
         let retryButton = app.buttons["Try Again"]
@@ -590,7 +593,11 @@ final class ComiNaviUITests: XCTestCase {
         }
 
         let eventDayBanner = app.buttons["global-event-day-banner"]
-        guard eventDayBanner.waitForExistence(timeout: 20) else {
+        // A launch without arguments restores the last catalog mode, which
+        // can be the demo catalog that other UI tests open.
+        guard eventDayBanner.waitForExistence(timeout: 20),
+              !eventDayBanner.label.hasSuffix(", Demo")
+        else {
             throw XCTSkip(
                 "A downloaded authenticated catalog is required for this integration test.")
         }
@@ -610,21 +617,24 @@ final class ComiNaviUITests: XCTestCase {
             expectedInitialGalleryColumns(for: app)
         )
 
-        gallery.pinch(withScale: 0.35, velocity: -1.5)
+        galleryCell(nearMiddleOf: gallery).pinch(withScale: 0.35, velocity: -1.5)
         expectation(
             for: NSPredicate(format: "value == %@", "5 columns"),
             evaluatedWith: gallery
         )
         waitForExpectations(timeout: 5)
 
-        gallery.pinch(withScale: 2.7, velocity: 1.5)
+        galleryCell(nearMiddleOf: gallery).pinch(withScale: 2.7, velocity: 1.5)
         expectation(
             for: NSPredicate(format: "value == %@", "2 columns"),
             evaluatedWith: gallery
         )
         waitForExpectations(timeout: 5)
 
-        app.buttons["explore-layout-button"].tap()
+        app.buttons["explore-view-options-button"].tap()
+        let listLayout = menuItem(titled: "List", in: app)
+        XCTAssertTrue(listLayout.waitForExistence(timeout: 5))
+        listLayout.tap()
         XCTAssertTrue(app.scrollViews["explore-list"].waitForExistence(timeout: 5))
 
         app.buttons["explore-filter-button"].tap()
@@ -992,13 +1002,14 @@ final class ComiNaviUITests: XCTestCase {
 
         for identifier in [
             "explore-genre-picker",
-            "explore-tag-picker",
             "explore-shinagaki-all",
             "explore-attendance-all",
             "explore-space-all",
         ] {
             XCTAssertTrue(app.buttons[identifier].exists, "Missing expanded filter \(identifier)")
         }
+        // The demo catalog has no tags, so the Tags row would lead nowhere.
+        XCTAssertFalse(app.buttons["explore-tag-picker"].exists)
 
         let filterSheet = app.otherElements["explore-filter-sheet"]
         let savedFilter = app.buttons["explore-saved-all"]
@@ -1121,6 +1132,15 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertEqual(reopenedAdmissionItem.value as? String, toggledValue)
 
         takeScreenshot(named: "Toolbox-Japanese")
+    }
+
+    @MainActor
+    private func openJapaneseToolbox(in app: XCUIApplication) {
+        let toolboxLink = app.buttons["profile-toolbox"]
+        XCTAssertTrue(toolboxLink.waitForExistence(timeout: 20))
+        makeHittable(toolboxLink, in: app)
+        toolboxLink.tap()
+        XCTAssertTrue(app.navigationBars["お役立ち"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -1313,8 +1333,12 @@ final class ComiNaviUITests: XCTestCase {
         )
         let anchoredIdentifier = anchoredCell.identifier
         let anchoredFrame = anchoredCell.frame
+        // The gallery runs under the tab bar, so a pinch over its whole
+        // frame put a finger on a tab. Pinch over the anchored circle: its
+        // center is the pinch origin.
+        let pinchOrigin = CGPoint(x: anchoredFrame.midX, y: anchoredFrame.midY)
 
-        gallery.pinch(withScale: 0.35, velocity: -1.5)
+        anchoredCell.pinch(withScale: 0.35, velocity: -1.5)
         expectation(
             for: NSPredicate(format: "value == %@", "5 columns"),
             evaluatedWith: gallery
@@ -1324,15 +1348,15 @@ final class ComiNaviUITests: XCTestCase {
         let zoomedAnchor = gallery.cells[anchoredIdentifier]
         XCTAssertTrue(zoomedAnchor.waitForExistence(timeout: 5))
         XCTAssertLessThan(
-            distance(from: gestureOrigin, to: zoomedAnchor.frame),
+            distance(from: pinchOrigin, to: zoomedAnchor.frame),
             8,
             "The circle under the pinch origin moved away while the gallery zoomed; "
                 + "id=\(anchoredIdentifier), "
-                + "origin=\(gestureOrigin), before=\(anchoredFrame), after=\(zoomedAnchor.frame)"
+                + "origin=\(pinchOrigin), before=\(anchoredFrame), after=\(zoomedAnchor.frame)"
         )
         takeScreenshot(named: "Explore-Gallery-Anchored-Pinch-Zoom")
 
-        gallery.pinch(withScale: 2.7, velocity: 1.5)
+        zoomedAnchor.pinch(withScale: 2.7, velocity: 1.5)
         expectation(
             for: NSPredicate(format: "value == %@", "2 columns"),
             evaluatedWith: gallery
@@ -1342,7 +1366,7 @@ final class ComiNaviUITests: XCTestCase {
         let restoredAnchor = gallery.cells[anchoredIdentifier]
         XCTAssertTrue(restoredAnchor.waitForExistence(timeout: 5))
         XCTAssertLessThan(
-            distance(from: gestureOrigin, to: restoredAnchor.frame),
+            distance(from: pinchOrigin, to: restoredAnchor.frame),
             8,
             "The circle under the pinch origin moved away while the gallery zoomed back in"
         )
@@ -1510,14 +1534,22 @@ final class ComiNaviUITests: XCTestCase {
         )
     }
 
+    /// Popular tags come from catalog enrichment, which the demo catalog
+    /// does not have. This test needs a signed-in, downloaded catalog.
     @MainActor
-    func testDemoExplorePopularTagsSupportMultipleSelection() throws {
+    func testCatalogExplorePopularTagsSupportMultipleSelection() throws {
         let app = XCUIApplication()
-        app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
+        let eventDayBannerOnMap = app.buttons["global-event-day-banner"]
+        guard eventDayBannerOnMap.waitForExistence(timeout: 20),
+              !eventDayBannerOnMap.label.hasSuffix(", Demo")
+        else {
+            throw XCTSkip("A signed-in account and a downloaded catalog are required.")
+        }
+
         let exploreTab = app.buttons["Explore"].firstMatch
-        XCTAssertTrue(exploreTab.waitForExistence(timeout: 30))
+        XCTAssertTrue(exploreTab.exists)
         exploreTab.tap()
 
         let filterButton = app.buttons["explore-filter-button"]
@@ -1526,7 +1558,8 @@ final class ComiNaviUITests: XCTestCase {
         let cloud = app.otherElements["explore-discovery-cloud"]
         XCTAssertTrue(cloud.waitForExistence(timeout: 20))
         let eventDayBanner = app.buttons["global-event-day-toolbar-button"]
-        let searchField = app.textFields["explore-search-field"]
+        // The system search field of the navigation bar.
+        let searchField = app.searchFields["Search circles, creators, tags"]
         XCTAssertTrue(eventDayBanner.exists)
         XCTAssertTrue(searchField.exists)
         XCTAssertEqual(
@@ -1561,32 +1594,34 @@ final class ComiNaviUITests: XCTestCase {
             "The gallery header should align its discovery content with the circle-card inset."
         )
         XCTAssertEqual(gallery.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
-        eventDayBanner.swipeUp()
+
+        // The tags scroll away with the gallery; the event and day stay in
+        // the navigation bar.
+        gallery.swipeUp()
         expectation(
             for: NSPredicate(format: "hittable == false"),
             evaluatedWith: cloud
         )
         waitForExpectations(timeout: 5)
-        XCTAssertFalse(eventDayBanner.isHittable)
-        XCTAssertFalse(searchField.isHittable)
+        XCTAssertTrue(eventDayBanner.isHittable)
 
         gallery.swipeDown(velocity: .fast)
         expectation(
             for: NSPredicate(format: "hittable == true"),
-            evaluatedWith: eventDayBanner
+            evaluatedWith: cloud
         )
         waitForExpectations(timeout: 5)
-        XCTAssertTrue(app.buttons["explore-filter-button"].firstMatch.isHittable)
+        XCTAssertTrue(filterButton.isHittable)
 
-        app.buttons["explore-layout-button"].firstMatch.tap()
+        app.buttons["explore-view-options-button"].tap()
+        let listLayout = menuItem(titled: "List", in: app)
+        XCTAssertTrue(listLayout.waitForExistence(timeout: 5))
+        listLayout.tap()
         let list = app.scrollViews["explore-list"]
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         XCTAssertEqual(list.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
         XCTAssertTrue(eventDayBanner.isHittable)
-        XCTAssertTrue(searchField.isHittable)
-        eventDayBanner.swipeUp()
-        XCTAssertFalse(eventDayBanner.isHittable)
-        XCTAssertFalse(searchField.isHittable)
+        XCTAssertTrue(cloud.isHittable, "The list keeps the selected tags above its rows")
         takeScreenshot(named: "Explore-Discovery-Cloud-Multiple-Interests")
     }
 
@@ -1625,8 +1660,10 @@ final class ComiNaviUITests: XCTestCase {
         takeScreenshot(named: "Explore-iPad-Landscape-Adaptive")
     }
 
+    /// The demo catalog has no tags. Explore must not show the Popular tags
+    /// section or its loading skeleton for it.
     @MainActor
-    func testDemoExploreDiscoveryLoadingUsesStableChipLayout() throws {
+    func testDemoExploreWithoutTagsShowsNoPopularTags() throws {
         let app = XCUIApplication()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
@@ -1635,19 +1672,12 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(exploreTab.waitForExistence(timeout: 30))
         exploreTab.tap()
 
-        let cloud = app.otherElements["explore-discovery-cloud"]
-        XCTAssertTrue(cloud.waitForExistence(timeout: 20))
-
-        let loading = app.otherElements["explore-discovery-loading"]
-        if loading.exists {
-            XCTAssertEqual(
-                cloud.descendants(matching: .progressIndicator).count,
-                0
-            )
-            XCTAssertEqual(loading.frame.height, 96, accuracy: 1)
-        }
-
-        takeScreenshot(named: "Explore-Discovery-Loading")
+        let gallery = app.collectionViews["explore-gallery"]
+        XCTAssertTrue(gallery.waitForExistence(timeout: 15))
+        XCTAssertTrue(gallery.cells.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.otherElements["explore-discovery-cloud"].exists)
+        XCTAssertFalse(app.otherElements["explore-discovery-loading"].exists)
+        takeScreenshot(named: "Explore-Without-Tags")
     }
 
     @MainActor
@@ -1808,6 +1838,15 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(showAll.waitForExistence(timeout: 5))
         showAll.tap()
         expectLayerValue("On-site", of: layerButton)
+    }
+
+    /// A menu item reads its title, then its caption: "On-site, Food, info,
+    /// stairs, and cosplay".
+    @MainActor
+    private func menuItem(titled title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")
+        ).firstMatch
     }
 
     @MainActor
@@ -2372,6 +2411,14 @@ final class ComiNaviUITests: XCTestCase {
         add(attachment)
     }
 
+    /// The gallery runs under the tab bar, so a pinch over its whole frame
+    /// puts a finger on a tab. Pinch over the circle in its middle instead.
+    @MainActor
+    private func galleryCell(nearMiddleOf gallery: XCUIElement) -> XCUIElement {
+        let middle = CGPoint(x: gallery.frame.midX, y: gallery.frame.midY)
+        return gallery.cells.allElementsBoundByIndex.first { $0.frame.contains(middle) } ?? gallery
+    }
+
     @MainActor
     private func expectedInitialGalleryColumns(for app: XCUIApplication) -> String {
         expectedInitialGalleryColumns(forWidth: app.frame.width)
@@ -2380,9 +2427,9 @@ final class ComiNaviUITests: XCTestCase {
     private func expectedInitialGalleryColumns(forWidth width: CGFloat) -> String {
         let columns: Int
         if width >= 1_100 {
-            columns = 4
+            columns = 5
         } else if width >= 700 {
-            columns = 3
+            columns = 4
         } else {
             columns = 2
         }
@@ -2393,6 +2440,18 @@ final class ComiNaviUITests: XCTestCase {
         let dx = max(max(rect.minX - point.x, 0), point.x - rect.maxX)
         let dy = max(max(rect.minY - point.y, 0), point.y - rect.maxY)
         return hypot(dx, dy)
+    }
+
+    /// The location button is a 44 pt square at the bottom trailing corner.
+    /// The compass, when it shows, and the data attribution line up on its
+    /// leading side with 8 pt gaps. The destination pin shows only after a
+    /// space is pinned, so a fresh launch has none.
+    /// A tap on the location button shows or finds the user; touch and hold
+    /// opens the location options menu. Menu items do not export their
+    /// accessibility identifiers, so tests find them by title.
+    @MainActor
+    private func openLocationOptions(_ button: XCUIElement) {
+        button.press(forDuration: 1)
     }
 
     @MainActor
@@ -2459,35 +2518,5 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(
             element.isHittable && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
         )
-    }
-
-    /// A menu item reads its title, then its caption: "On-site, Food, info,
-    /// stairs, and cosplay".
-    @MainActor
-    private func menuItem(titled title: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(
-            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")
-        ).firstMatch
-    }
-
-    /// The location button is a 44 pt square at the bottom trailing corner.
-    /// The compass, when it shows, and the data attribution line up on its
-    /// leading side with 8 pt gaps. The destination pin shows only after a
-    /// space is pinned, so a fresh launch has none.
-    /// A tap on the location button shows or finds the user; touch and hold
-    /// opens the location options menu. Menu items do not export their
-    /// accessibility identifiers, so tests find them by title.
-    @MainActor
-    private func openLocationOptions(_ button: XCUIElement) {
-        button.press(forDuration: 1)
-    }
-
-    @MainActor
-    private func openJapaneseToolbox(in app: XCUIApplication) {
-        let toolboxLink = app.buttons["profile-toolbox"]
-        XCTAssertTrue(toolboxLink.waitForExistence(timeout: 20))
-        makeHittable(toolboxLink, in: app)
-        toolboxLink.tap()
-        XCTAssertTrue(app.navigationBars["お役立ち"].waitForExistence(timeout: 5))
     }
 }
