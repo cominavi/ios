@@ -490,6 +490,10 @@ final class ExploreModel {
     private(set) var allDiscoveryTerms: [ExploreDiscoveryTerm] = []
     private(set) var isDiscoveryLoading = false
     private(set) var isLoading = false
+    /// False until the first load finishes. Before `load()` starts,
+    /// `isLoading` is still false and there are no circles, so a view must
+    /// check this too, or it shows "No circles found" for a moment.
+    private(set) var hasLoaded = false
     private(set) var tagState: TagState = .idle
     private(set) var bookmarksByCatalogCircleID: [Int: MapBookmark] = [:]
 
@@ -498,7 +502,6 @@ final class ExploreModel {
     @ObservationIgnored private let eventNumber: Int?
     @ObservationIgnored private let fixtureCircles: [ExploreCircle]?
     @ObservationIgnored private let fixedTag: String?
-    @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var bookmarkUpdatesTask: Task<Void, Never>?
     @ObservationIgnored private var discoveryIndex = ExploreDiscoveryIndex.empty
@@ -575,6 +578,13 @@ final class ExploreModel {
     /// True on a tag page, where one tag scopes every result.
     var hasFixedTag: Bool {
         fixedTag != nil
+    }
+
+    /// True until the circles are in: the first load has not finished, or a
+    /// load is running with nothing to show yet. Views show the skeleton
+    /// while this is true and the empty state only after it.
+    var isAwaitingCircles: Bool {
+        allCircles.isEmpty && (isLoading || !hasLoaded)
     }
 
     var isResolvingFixedTag: Bool {
