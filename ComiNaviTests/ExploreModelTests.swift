@@ -1302,6 +1302,42 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertFalse(model.discoveryTerms.contains { $0.id == "tag:cute" })
     }
 
+    /// The demo and App Review catalogs have no tags. Explore shows the
+    /// "Popular tags" section while discovery loads, so a loading state for
+    /// them flashed the section's skeleton above the grid on every load and
+    /// day switch, then removed it.
+    func testUntaggedCatalogNeverEntersDiscoveryLoading() async {
+        let circles = [
+            makeExploreCircle(
+                id: 1, day: 1, genreID: 10, name: "Alpha", penName: "A",
+                description: "", tags: []
+            ),
+            makeExploreCircle(
+                id: 2, day: 2, genreID: 10, name: "Beta", penName: "B",
+                description: "", tags: []
+            ),
+        ]
+        let model = ExploreModel(circles: circles, selectedDay: 1)
+
+        await model.load()
+        XCTAssertFalse(model.isDiscoveryLoading)
+        XCTAssertTrue(model.discoveryTerms.isEmpty)
+
+        model.select(day: 2)
+        XCTAssertFalse(model.isDiscoveryLoading)
+        XCTAssertTrue(model.discoveryTerms.isEmpty)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+    }
+
+    func testTaggedDayStillBuildsItsPopularTags() async {
+        let model = ExploreModel(circles: fixtures, selectedDay: 1)
+        await model.load()
+        await model.waitForDiscoveryIndex()
+
+        XCTAssertFalse(model.isDiscoveryLoading)
+        XCTAssertFalse(model.discoveryTerms.isEmpty)
+    }
+
     func testCircleQueryDecodesDocumentedPaginationAndFlexibleIdentifiers() throws {
         let response = try JSONDecoder().decode(
             CirclemsAPI.CircleQueryResponse.self,

@@ -1370,7 +1370,6 @@ final class ExploreModel {
         discoveryRevision += 1
         let revision = discoveryRevision
         discoveryTask?.cancel()
-        isDiscoveryLoading = true
 
         let documents = circles.map { circle in
             ExploreDiscoveryDocument(
@@ -1378,6 +1377,24 @@ final class ExploreModel {
                 tags: circle.tags
             )
         }
+
+        // A day without tags has no popular tags to build: the demo and App
+        // Review catalogs ship without enrichment. Settle the empty result at
+        // once. A loading state here showed the "Popular tags" skeleton for
+        // a moment on every load and day switch, then removed it, so the
+        // grid jumped down and back.
+        guard documents.contains(where: { !$0.tags.isEmpty }) else {
+            discoveryTask = nil
+            discoveryIndex = .empty
+            allDiscoveryTerms = []
+            discoveryTerms = []
+            // Its didSet refreshes the results when a selection is dropped.
+            selectedDiscoveryTermIDs = []
+            isDiscoveryLoading = false
+            return
+        }
+
+        isDiscoveryLoading = true
         discoveryTask = Task { [documents] in
             let index = await Task.detached(priority: .userInitiated) {
                 ExploreDiscoveryIndexBuilder.build(from: documents, tagLimit: .max)
