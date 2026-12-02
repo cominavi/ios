@@ -1446,6 +1446,25 @@ struct ExploreCircleArtwork: View {
     @State private var loadedArtwork: LoadedExploreArtwork?
     @State private var didFinishLoading = false
 
+    init(
+        circle: ExploreCircle,
+        model: ExploreModel,
+        targetPixelSize: ExploreArtworkPixelSize,
+        aspectRatio: CGFloat = ExploreLayoutMetrics.circleArtworkAspectRatio
+    ) {
+        self.circle = circle
+        self.model = model
+        self.targetPixelSize = targetPixelSize
+        self.aspectRatio = aspectRatio
+        // A card built again starts with the cover it showed before, so it
+        // never draws the loading fill for artwork that is already decoded.
+        let cached = model.decodedCover(
+            forKey: Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize)
+        )
+        _loadedArtwork = State(initialValue: cached.map(LoadedExploreArtwork.init))
+        _didFinishLoading = State(initialValue: cached != nil)
+    }
+
     private var bookmarkColor: BookmarkColor? {
         model.bookmark(for: circle)?.color
     }
@@ -1512,6 +1531,12 @@ struct ExploreCircleArtwork: View {
             }
         }
         .task(id: artworkTaskID) {
+            let key = artworkTaskID
+            if let cached = model.decodedCover(forKey: key) {
+                loadedArtwork = LoadedExploreArtwork(cached)
+                didFinishLoading = true
+                return
+            }
             loadedArtwork = nil
             didFinishLoading = false
             let cover = await model.coverImage(
@@ -1519,12 +1544,14 @@ struct ExploreCircleArtwork: View {
                 targetPixelSize: targetPixelSize
             )
             guard !Task.isCancelled else { return }
-            let decodedImage = await Image.asyncInit(data: cover?.data)
+            let decodedImage = await Self.decodeForDisplay(cover?.data)
             guard !Task.isCancelled else { return }
-            loadedArtwork = cover.flatMap { cover in
-                decodedImage.map {
-                    LoadedExploreArtwork(image: $0, source: cover.source)
-                }
+            if let cover, let decodedImage {
+                let decoded = ExploreDecodedCover(image: decodedImage, source: cover.source)
+                model.storeDecodedCover(decoded, forKey: key)
+                loadedArtwork = LoadedExploreArtwork(decoded)
+            } else {
+                loadedArtwork = nil
             }
             didFinishLoading = true
         }
@@ -1532,7 +1559,24 @@ struct ExploreCircleArtwork: View {
     }
 
     private var artworkTaskID: String {
+        Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize)
+    }
+
+    /// The key of a card's cover in `ExploreModel.decodedCover(forKey:)`.
+    static func artworkKey(
+        circle: ExploreCircle,
+        targetPixelSize: ExploreArtworkPixelSize
+    ) -> String {
         "cover-\(circle.id)-\(circle.preferredCoverURL?.absoluteString ?? "circle")-\(targetPixelSize.cacheKey)"
+    }
+
+    /// Decodes off the main actor, so the first draw does not decode either.
+    private static func decodeForDisplay(_ data: Data?) async -> UIImage? {
+        guard let data else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            guard let image = UIImage(data: data) else { return nil }
+            return image.preparingForDisplay() ?? image
+        }.value
     }
 }
 
@@ -1554,4 +1598,9 @@ enum ExploreArtworkBorderStyle: Equatable {
 private struct LoadedExploreArtwork {
     let image: Image
     let source: ExploreCoverSource
+
+    init(_ cover: ExploreDecodedCover) {
+        image = Image(uiImage: cover.image)
+        source = cover.source
+    }
 }

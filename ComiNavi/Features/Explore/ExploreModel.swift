@@ -209,6 +209,24 @@ struct ExploreResolvedCover: Equatable, Sendable {
     let source: ExploreCoverSource
 }
 
+/// A cover that a card already decoded for display. See
+/// `ExploreModel.decodedCover(forKey:)`.
+final class ExploreDecodedCover {
+    let image: UIImage
+    let source: ExploreCoverSource
+
+    init(image: UIImage, source: ExploreCoverSource) {
+        self.image = image
+        self.source = source
+    }
+
+    /// The decoded bitmap size in bytes, for the cache's cost limit.
+    var cost: Int {
+        let scale = image.scale
+        return Int(image.size.width * scale * image.size.height * scale * 4)
+    }
+}
+
 struct ExploreCircle: Identifiable {
     let circle: CirclemsDataSchema.ComiketCircleWC
     var memberCircles: [CirclemsDataSchema.ComiketCircleWC] = []
@@ -496,6 +514,8 @@ final class ExploreModel {
     @ObservationIgnored private let artworkLoader: CircleDetailArtworkLoader?
     @ObservationIgnored private let imageCache = NSCache<NSNumber, NSData>()
     @ObservationIgnored private let coverThumbnailCache = NSCache<NSString, NSData>()
+    /// Covers that cards already decoded and drew. See `decodedCover(forKey:)`.
+    @ObservationIgnored private let decodedCoverCache = NSCache<NSString, ExploreDecodedCover>()
     #if DEBUG
         @ObservationIgnored private(set) var debugLastRecomputeWorkCounts =
             DebugRecomputeWorkCounts()
@@ -516,6 +536,9 @@ final class ExploreModel {
         artworkLoader = CircleDetailArtworkLoader()
         imageCache.totalCostLimit = 48 * 1_024 * 1_024
         coverThumbnailCache.totalCostLimit = 12 * 1_024 * 1_024
+        // About two screens of gallery cards, so a day switch and back
+        // finds the first day's visible covers.
+        decodedCoverCache.totalCostLimit = 32 * 1_024 * 1_024
     }
 
     deinit {
@@ -540,6 +563,9 @@ final class ExploreModel {
         artworkLoader = nil
         imageCache.totalCostLimit = 48 * 1_024 * 1_024
         coverThumbnailCache.totalCostLimit = 12 * 1_024 * 1_024
+        // About two screens of gallery cards, so a day switch and back
+        // finds the first day's visible covers.
+        decodedCoverCache.totalCostLimit = 32 * 1_024 * 1_024
     }
 
     var catalogDataSource: CirclemsDataSource? {
@@ -885,6 +911,21 @@ final class ExploreModel {
             )
         }
         return imageData
+    }
+
+    /// The cover a card already showed for `key`, ready to draw.
+    ///
+    /// A card that SwiftUI builds again (a day switch, a filter change,
+    /// scrolling back) reads this synchronously, so it draws its artwork in
+    /// its first frame. Without it, every new card showed the grey loading
+    /// fill for a few frames and then the same artwork: a flash across the
+    /// whole grid.
+    func decodedCover(forKey key: String) -> ExploreDecodedCover? {
+        decodedCoverCache.object(forKey: key as NSString)
+    }
+
+    func storeDecodedCover(_ cover: ExploreDecodedCover, forKey key: String) {
+        decodedCoverCache.setObject(cover, forKey: key as NSString, cost: cover.cost)
     }
 
     func fullCoverImage(for circle: ExploreCircle) async -> UIImage? {
