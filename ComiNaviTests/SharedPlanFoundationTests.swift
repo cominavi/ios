@@ -1199,9 +1199,7 @@ final class SharedPlanFoundationTests: XCTestCase {
         let refresh = Task { @MainActor in
             await store.refresh()
         }
-        for _ in 0..<100 where !store.isRefreshing {
-            await Task.yield()
-        }
+        _ = await eventually { store.isRefreshing }
         XCTAssertTrue(store.isRefreshing)
 
         await remote.revokeMembershipAndCompleteRename()
@@ -2316,9 +2314,7 @@ final class SharedPlanFoundationTests: XCTestCase {
             now: Date(timeIntervalSince1970: 1_000)
         )
         let unwrappedRequestID = try XCTUnwrap(requestID)
-        for _ in 0..<1_000 where firstStore?.restWriteIssues[unwrappedRequestID] == nil {
-            await Task.yield()
-        }
+        _ = await eventually { firstStore?.restWriteIssues[unwrappedRequestID] != nil }
         let firstMetrics = await remote.metrics()
         let protectedAfterFailure = await vault.loadAll()
         XCTAssertEqual(firstMetrics.createInvitationCallCount, 1)
@@ -2389,9 +2385,7 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(store.plans.first?.revision, 2)
 
         try await store.renamePlan(id: plan.id, name: "次の編集")
-        for _ in 0..<1_000 where store.pendingRESTWrites.isEmpty == false {
-            await Task.yield()
-        }
+        _ = await eventually { store.pendingRESTWrites.isEmpty }
         let metrics = await remote.metrics()
         XCTAssertEqual(metrics.renameBaseRevisions, [2])
         XCTAssertEqual(store.plans.first?.name, "次の編集")
@@ -2459,9 +2453,7 @@ final class SharedPlanFoundationTests: XCTestCase {
             planID: plan.id,
             now: Date(timeIntervalSince1970: 100)
         )
-        for _ in 0..<5_000 where !store.pendingRESTWrites.isEmpty {
-            await Task.yield()
-        }
+        _ = await eventually { store.pendingRESTWrites.isEmpty }
         let calls = await remote.calls
         XCTAssertEqual(calls.map(\.kind), [
             .revokeMember, .reinstateMember, .transferOwnership,
@@ -2654,9 +2646,7 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertNil(store.notifications.first?.readAt)
 
         await remote.releaseSuspendedRead()
-        for _ in 0..<1_000 where store.pendingNotificationReadIDs.contains(notification.id) {
-            await Task.yield()
-        }
+        _ = await eventually { !store.pendingNotificationReadIDs.contains(notification.id) }
         XCTAssertFalse(store.pendingNotificationReadIDs.contains(notification.id))
         XCTAssertEqual(store.notifications.first?.readAt, readAt)
         let remainingReadIntents = try await persistence.loadNotificationReadIntents()
@@ -2753,9 +2743,7 @@ final class SharedPlanFoundationTests: XCTestCase {
         )
         await store?.load()
         try await store?.markNotificationRead(id: notification.id)
-        for _ in 0..<1_000 where store?.pendingNotificationReadIDs.isEmpty == false {
-            await Task.yield()
-        }
+        _ = await eventually { store?.pendingNotificationReadIDs.isEmpty != false }
         XCTAssertEqual(store?.notifications.first?.readAt, readAt)
 
         // This GET was captured before the read acknowledgement and still has

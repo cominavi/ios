@@ -382,7 +382,7 @@ final class SharedPlanEditorPresentationTests: XCTestCase {
         model.stageMemo("か", circle: Self.circle, using: service)
         model.stageMemo("かき", circle: Self.circle, using: service)
         model.stageMemo("かき👨‍👩‍👧‍👦", circle: Self.circle, using: service)
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitUntil { !service.actions.isEmpty && !model.hasUnsavedMemoDrafts }
 
         XCTAssertEqual(service.actions, [
             .memo("かき👨‍👩‍👧‍👦", Self.circle),
