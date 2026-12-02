@@ -15,7 +15,28 @@
     {
       "parallelizable" : false,
       "selectedTests" : [
-        "ComiNaviUITests/testLaunch()"
+        "AgentDriverTests/testTimeoutParsingKeepsNumericLabels()",
+        "ComiNaviAdaptiveLayoutTests/testAccessibilityPurchaseRowsKeepNamesAndActionsUsable()",
+        "ComiNaviAdaptiveLayoutTests/testLightboxRetainsPageAndReachableControlsAcrossRotation()",
+        "ComiNaviUITests/testBackgroundingAndReturningToLogin()",
+        "ComiNaviUITests/testCircleDetailShinagakiGalleryOpensSecondMediaInSourceOrder()",
+        "ComiNaviUITests/testDemoCampusLongPressSetsCurrentLocation()",
+        "ComiNaviUITests/testDemoExploreFirstVisitExplainsPinchZoom()",
+        "ComiNaviUITests/testDemoMapDatabaseSurvivesBackgroundAndReconnect()",
+        "ComiNaviUITests/testDemoProfileProvidesItsNavigationContext()",
+        "ComiNaviUITests/testDismissingLightboxCancelsPendingPhotoSave()",
+        "ComiNaviUITests/testExploreDetailSurvivesRemovalFromSavedOnlyResults()",
+        "ComiNaviUITests/testExploreMultiPostLongPressOpensOneOrderedLightboxOnEverySurface()",
+        "ComiNaviUITests/testLaunch()",
+        "ComiNaviUITests/testProfileOpensCategorizedImageCacheManagement()",
+        "ComiNaviUITests/testSharedPlanEmptyHomeOffersCreateAndJoinAsStackedActions()",
+        "ComiNaviUITests/testSharedPlanNotificationDismissesBeforeOpeningItsCirclePlan()",
+        "ComiNaviUITests/testSharedPlanOverviewShowsTotalRequestedAmount()",
+        "ComiNaviUITests/testShinagakiLightboxActionsUseSelectedPage()",
+        "ComiNaviUITests/testShinagakiLightboxBrowsesPagesInSourceOrder()",
+        "ComiNaviUITests/testShinagakiLightboxDoubleTapZoomsAndResets()",
+        "ComiNaviUITests/testSpecialEntryLinksOfferAppleBesideGoogle()",
+        "ComiNaviUITests/testTenLogoTapsUnlockDemoCatalogWithoutAuthentication()"
       ],
       "target" : {
         "containerPath" : "container:ComiNavi.xcodeproj",
