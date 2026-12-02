@@ -34,23 +34,22 @@ struct SharedPlanPurchaseItemPresetRow: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            // The chip style pads each 32 pt capsule to a 44 pt target, so
+            // the row needs no extra vertical padding.
+            HStack(spacing: Spacing.small) {
                 ForEach(SharedPlanPurchaseItemPreset.allCases) { preset in
                     Button {
                         onSelect(preset.itemName)
                     } label: {
                         Text(preset.title)
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    // The row sits in a `Form` row, so the chips use the
+                    // inset fill instead of the row's own grouped fill.
+                    .buttonStyle(.chip(tone: .inset))
                     .accessibilityIdentifier("shared-plan-purchase-preset-\(preset.rawValue)")
                     .accessibilityHint("Fills the item name field.")
                 }
             }
-            .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)

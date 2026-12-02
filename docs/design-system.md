@@ -120,7 +120,7 @@ Rules:
 | Destructive button | `.buttonStyle(.destructiveAction)` | Red text on a 0.12 red fill. Use with `Button(role: .destructive)`. |
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
 | Button row | `AdaptiveButtonRow { … }` | Equal widths, or a column when a title would wrap. |
-| Chip | `.buttonStyle(.chip(selected:))` | 32 pt capsule, 44 pt hit area, one line. |
+| Chip | `.buttonStyle(.chip(selected:))` | 32 pt capsule, 44 pt hit area, one line. Tones: `.neutral` on a grouped background, `.inset` inside a card or `Form` row, `.accentTint` for tags. Do not draw a chip with `.bordered` or your own padding. |
 | Paste control | `ClipboardPasteButton(accessibilityIdentifier:) { strings in … }` | The system paste control, 44 pt tall, `Radius.control`. Do not use a bare `PasteButton`: it draws 34 pt tall and ignores `.controlSize` and `.frame`. |
 | Badge | `StatusBadge("Demo", tone: .accent)` | Never wraps, never truncates. One or two words. |
 | Section header | `SectionHeader("Quick access")` | Only outside a `List`. In a `List`, use `Section`. |

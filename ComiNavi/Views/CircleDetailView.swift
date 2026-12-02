@@ -1662,19 +1662,10 @@ private struct CircleDetailTagsSection: View {
                         HStack(spacing: Spacing.xSmall) {
                             LucideIcon("tag", size: IconSize.caption)
                             Text(verbatim: tag)
-                                .lineLimit(1)
                                 .truncationMode(.middle)
                         }
-                        .font(.control)
-                        .padding(.horizontal, Spacing.medium)
-                        // 6 pt and 32 pt match the chip style's capsule.
-                        .padding(.vertical, 6)
-                        .frame(minHeight: 32)
-                        .background(Color.accentColor.opacity(0.12), in: .capsule)
-                        .padding(.vertical, (HitArea.minimum - 32) / 2)
-                        .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.chip(tone: .accentTint))
                     .accessibilityHint("Shows circles with this tag")
                 }
             }

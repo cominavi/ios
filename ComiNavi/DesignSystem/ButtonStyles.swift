@@ -93,7 +93,20 @@ extension ButtonStyle where Self == ActionButtonStyle {
 /// fill behind dark text. The drawn capsule is at least 32 pt tall, and the
 /// hit area is at least 44 pt tall.
 struct ChipButtonStyle: ButtonStyle {
+    enum Tone {
+        /// Grouped fill with a hairline, on a grouped background: filters
+        /// and links.
+        case neutral
+        /// Tertiary fill with no stroke, inside a card or a `Form` row, where
+        /// the grouped fill would match the row: item presets.
+        case inset
+        /// A pale accent fill with no stroke: data values such as tags, so
+        /// they stay visible on a card fill.
+        case accentTint
+    }
+
     var isSelected = false
+    var tone: Tone = .neutral
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -108,9 +121,9 @@ struct ChipButtonStyle: ButtonStyle {
             .frame(minHeight: 32)
             .background {
                 Capsule()
-                    .fill(isSelected ? Color.accentFill : Color(uiColor: .secondarySystemGroupedBackground))
+                    .fill(fill)
                     .overlay {
-                        Capsule().strokeBorder(Color.hairline.opacity(isSelected ? 0 : 1), lineWidth: 0.5)
+                        Capsule().strokeBorder(Color.hairline.opacity(showsHairline ? 1 : 0), lineWidth: 0.5)
                     }
             }
             // Six points above and below take the 32 pt capsule to a 44 pt target.
@@ -118,12 +131,29 @@ struct ChipButtonStyle: ButtonStyle {
             .contentShape(.rect)
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
     }
+
+    private var fill: Color {
+        if isSelected { return .accentFill }
+        switch tone {
+        case .neutral: return Color(uiColor: .secondarySystemGroupedBackground)
+        case .inset: return Color(uiColor: .tertiarySystemFill)
+        // 0.12: inside the 0.08–0.14 tint-fill range of the Color rules.
+        case .accentTint: return Color.accentColor.opacity(0.12)
+        }
+    }
+
+    private var showsHairline: Bool {
+        !isSelected && tone == .neutral
+    }
 }
 
 extension ButtonStyle where Self == ChipButtonStyle {
     /// Example: `.buttonStyle(.chip)` or `.buttonStyle(.chip(selected: isOn))`.
     static var chip: ChipButtonStyle { ChipButtonStyle() }
     static func chip(selected: Bool) -> ChipButtonStyle { ChipButtonStyle(isSelected: selected) }
+    /// Example: `.buttonStyle(.chip(tone: .inset))` in a `Form` row, or
+    /// `.buttonStyle(.chip(tone: .accentTint))` for a tag.
+    static func chip(tone: ChipButtonStyle.Tone) -> ChipButtonStyle { ChipButtonStyle(tone: tone) }
 }
 
 extension Color {

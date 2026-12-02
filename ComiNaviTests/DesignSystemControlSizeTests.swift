@@ -34,6 +34,26 @@ final class DesignSystemControlSizeTests: XCTestCase {
     }
 
     @MainActor
+    func testChipTonesShareOneSize() {
+        let neutral = fittingSize(Button("All") {}.buttonStyle(.chip))
+
+        for tone in [ChipButtonStyle.Tone.inset, .accentTint] {
+            let size = fittingSize(Button("All") {}.buttonStyle(.chip(tone: tone)))
+            XCTAssertEqual(size.height, neutral.height, accuracy: 0.5, "\(tone)")
+            XCTAssertEqual(size.width, neutral.width, accuracy: 0.5, "\(tone)")
+        }
+    }
+
+    /// The presets drew a 48 pt `.bordered` capsule with their own padding,
+    /// taller than every other chip.
+    @MainActor
+    func testPurchasePresetChipsUseTheChipHeight() {
+        let row = fittingSize(SharedPlanPurchaseItemPresetRow { _ in })
+
+        XCTAssertEqual(row.height, HitArea.minimum, accuracy: 0.5)
+    }
+
+    @MainActor
     func testRoundMapControlsShareOneSize() {
         let icon = fittingSize(MapChromeIconLabel(icon: "magnifyingglass"))
         XCTAssertEqual(icon.width, HitArea.minimum, accuracy: 0.5)
