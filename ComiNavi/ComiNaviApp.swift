@@ -22,6 +22,20 @@ private var isCominaviE2ESessionBridgeActive: Bool {
 }
 
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    #if DEBUG
+        /// `-cominavi-demo-data` launches (UI tests and simulator scripts)
+        /// start from the first-run day and map layers. Both persist, so
+        /// otherwise each launch starts where the previous one left them.
+        private static func forgetDemoUIChoices() {
+            let defaults = UserDefaults.standard
+            for key in defaults.dictionaryRepresentation().keys
+                where key.hasPrefix("CatalogLibrary.selectedDay.") || key == "map.visibleLayers"
+            {
+                defaults.removeObject(forKey: key)
+            }
+        }
+    #endif
+
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
     {
@@ -62,6 +76,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         DebugSwift.Debugger.feedbackEnable = false
         if !ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-hide-debugger") {
             DebugSwift.show()
+        }
+        if ProcessInfo.processInfo.arguments.contains("-cominavi-demo-data") {
+            Self.forgetDemoUIChoices()
         }
         if ProcessInfo.processInfo.arguments.contains(
             "-cominavi-ui-testing-show-gps-location-warning"
