@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# Agent-friendly test runner for the ComiNavi iOS app.
+#
+# One command builds what is stale, runs a test plan on a dedicated simulator,
+# and prints only what a reader needs: each failure with its location, then a
+# one-line summary. The full xcodebuild log and the .xcresult bundle stay on
+# disk for a deeper look.
+#
+#   Scripts/test                                   # Unit plan (default)
+#   Scripts/test unit SharedPlanFoundationTests    # one class
+#   Scripts/test unit ExploreModelTests/testFoo    # one method
+#   Scripts/test ui-smoke                          # the deterministic UI plan
+#   Scripts/test ui ComiNaviUITests/testLaunch     # any UI test by name
+#   Scripts/test --repeat 5 unit SomeTests         # flake hunt: 5 iterations
+#   Scripts/test --no-build unit                   # reuse the last build
+#   Scripts/test --parallel 3 unit                 # 3 simulator clones
+#
+# Environment:
+#   DEVELOPER_DIR             Xcode to use (default: the newest Xcode*.app in
+#                             /Applications; see the note below)
+#   COMINAVI_TEST_SIMULATOR   simulator UDID to use (default: a dedicated
+#                             "ComiNavi Test iPhone 17 Pro" that this script
+#                             creates on the newest runtime the SDK supports)
+#   COMINAVI_TEST_DERIVED     DerivedData path (default: build/TestDerivedData)
+#   COMINAVI_TEST_PACKAGES    resolved Swift packages (default: build/SourcePackages)
+#   COMINAVI_TEST_TIMEOUT     whole-run watchdog in seconds (default: 1800)
+#
+# Exit status: 0 when every selected test passed or was skipped, 1 on a test
+# failure, 2 on a build failure, 3 on a usage or environment problem, 124 when
+# the watchdog stopped a hung run.
+
+set -euo pipefail
+
+# Bash reads a script while it runs it. The braces make it parse the whole
+# body first, so an edit to this file during a run cannot break that run.
+{
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${root}"
+
+usage() {
+  awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
+  exit 3
+}
+
+repeat=1
+build=1
+# Serial by default: parallel testing boots simulator clones, and a clone
+# that cannot connect makes the whole run hang until the runner gives up.
+parallel=0
+verbose=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --repeat) repeat="${2:?--repeat needs a count}"; shift 2 ;;
+    --no-build) build=0; shift ;;
+    --parallel) parallel="${2:?--parallel needs a worker count}"; shift 2 ;;
+    --verbose) verbose=1; shift ;;
+    -h|--help) usage ;;
+    --) shift; break ;;
+    -*) echo "Unknown option: $1" >&2; usage ;;
+    *) break ;;
+  esac
+done
+
+plan="${1:-unit}"
+[[ $# -gt 0 ]] && shift
+case "${plan}" in
+  unit) test_plan="Unit"; bundle="ComiNaviTests" ;;
+  ui-smoke) test_plan="UISmoke"; bundle="ComiNaviUITests" ;;
+  ui) test_plan="UIFull"; bundle="ComiNaviUITests" ;;
+  *) echo "Unknown plan '${plan}'. Use unit, ui-smoke, or ui." >&2; exit 3 ;;
+esac
+
+selectors=()
+for selector in "$@"; do
+  case "${selector}" in
+    ComiNaviTests/*|ComiNaviUITests/*) selectors+=("-only-testing:${selector}") ;;
+    *) selectors+=("-only-testing:${bundle}/${selector}") ;;
+  esac
+done
+
+# Use the newest installed Xcode unless DEVELOPER_DIR chooses one. An Xcode
+# that is older than the macOS release can launch the test host but never
+# connect to it ("The test runner hung before establishing connection").
+if [[ -z "${DEVELOPER_DIR:-}" ]]; then
+  newest="$(
+    for app in /Applications/Xcode*.app; do
+      plist="${app}/Contents/Info.plist"
+      [[ -f "${plist}" && -d "${app}/Contents/Developer" ]] || continue
+      echo "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${plist}") ${app}"
+    done | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 | cut -d' ' -f2-
+  )"
+  if [[ -n "${newest}" ]]; then
+    export DEVELOPER_DIR="${newest}/Contents/Developer"
+  fi
+fi
+echo "Xcode: $(xcodebuild -version | head -1) at ${DEVELOPER_DIR:-$(xcode-select -p)}"
+
+derived="${COMINAVI_TEST_DERIVED:-${root}/build/TestDerivedData}"
+# Packages are shared by every DerivedData folder, so a new folder or another
+# Xcode version does not download every package again.
+packages="${COMINAVI_TEST_PACKAGES:-${root}/build/SourcePackages}"
+watchdog="${COMINAVI_TEST_TIMEOUT:-1800}"
+stamp="$(date +%Y%m%d-%H%M%S)"
+out_dir="${root}/build/test-runs/${stamp}-${plan}"
+mkdir -p "${out_dir}"
+result="${out_dir}/result.xcresult"
+log="${out_dir}/xcodebuild.log"
+
+# Pick or create the dedicated simulator. A dedicated device keeps agent runs
+# away from a simulator that a person or another tool is using.
+simulator="${COMINAVI_TEST_SIMULATOR:-}"
+if [[ -z "${simulator}" ]]; then
+  sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+  name="ComiNavi Test iPhone 17 Pro"
+  simulator="$(
+    xcrun simctl list devices available -j | python3 -c '
+import json, sys
+name, sdk = sys.argv[1], tuple(int(p) for p in sys.argv[2].split("."))
+best = None
+for runtime, devices in json.load(sys.stdin)["devices"].items():
+    version = tuple(int(p) for p in runtime.rsplit("iOS-", 1)[-1].split("-")) if "iOS-" in runtime else None
+    if version is None or version[:2] > sdk[:2]:
+        continue
+    for device in devices:
+        if device["name"] == name and (best is None or version > best[0]):
+            best = (version, device["udid"])
+print(best[1] if best else "")
+' "${name}" "${sdk_version}"
+  )"
+  if [[ -z "${simulator}" ]]; then
+    runtime="$(
+      xcrun simctl list runtimes -j | python3 -c '
+import json, sys
+sdk = tuple(int(p) for p in sys.argv[1].split("."))
+device = "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro"
+runtimes = [r for r in json.load(sys.stdin)["runtimes"]
+            if r["platform"] == "iOS" and r["isAvailable"]
+            and tuple(int(p) for p in r["version"].split("."))[:2] <= sdk[:2]
+            and any(d["identifier"] == device for d in r.get("supportedDeviceTypes", []))]
+runtimes.sort(key=lambda r: tuple(int(p) for p in r["version"].split(".")))
+print(runtimes[-1]["identifier"] if runtimes else "")
+' "${sdk_version}"
+    )"
+    if [[ -z "${runtime}" ]]; then
+      echo "No iOS Simulator runtime at or below SDK ${sdk_version} is installed." >&2
+      exit 3
+    fi
+    if ! simulator="$(xcrun simctl create "${name}" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "${runtime}" 2>&1)"; then
+      echo "Could not create a simulator: ${simulator}" >&2
+      exit 3
+    fi
+    echo "Created simulator ${name} (${simulator})"
+  fi
+fi
+xcrun simctl boot "${simulator}" >/dev/null 2>&1 || true
+xcrun simctl bootstatus "${simulator}" -b >/dev/null 2>&1 || true
+
+common=(
+  -project ComiNavi.xcodeproj
+  -scheme ComiNavi
+  -configuration Debug
+  -destination "platform=iOS Simulator,id=${simulator}"
+  -derivedDataPath "${derived}"
+  -clonedSourcePackagesDirPath "${packages}"
+  -onlyUsePackageVersionsFromResolvedFile
+  -skipPackagePluginValidation
+  -skipMacroValidation
+  CODE_SIGN_IDENTITY=-
+)
+
+# Run a command under the watchdog. Bash has no portable `timeout`, so a
+# background sleeper kills the process group when the budget runs out.
+run_with_watchdog() {
+  "$@" &
+  local pid=$!
+  ( sleep "${watchdog}" && kill -TERM "${pid}" 2>/dev/null && echo "timeout" > "${out_dir}/watchdog" ) &
+  local guard=$!
+  local status=0
+  wait "${pid}" || status=$?
+  kill "${guard}" 2>/dev/null || true
+  wait "${guard}" 2>/dev/null || true
+  if [[ -f "${out_dir}/watchdog" ]]; then
+    echo "Watchdog stopped the run after ${watchdog}s. Log: ${log}" >&2
+    exit 124
+  fi
+  return "${status}"
+}
+
+started=$SECONDS
+if [[ "${build}" -eq 1 ]]; then
+  if ! run_with_watchdog xcodebuild "${common[@]}" build-for-testing >"${out_dir}/build.log" 2>&1; then
+    echo "BUILD FAILED. Log: ${out_dir}/build.log"
+    grep -E '(error|fatal error):' "${out_dir}/build.log" | sort -u | head -40
+    exit 2
+  fi
+  echo "Built in $((SECONDS - started))s"
+fi
+
+workers=(-parallel-testing-enabled NO)
+if [[ "${parallel}" -gt 0 ]]; then
+  workers=(-parallel-testing-enabled YES -parallel-testing-worker-count "${parallel}")
+fi
+
+iterations=()
+if [[ "${repeat}" -gt 1 ]]; then
+  # Every iteration runs even after a failure, so the summary counts how
+  # often each test fails instead of stopping at the first one.
+  iterations=(-test-iterations "${repeat}")
+fi
+
+test_started=$SECONDS
+status=0
+run_with_watchdog xcodebuild "${common[@]}" \
+  -testPlan "${test_plan}" \
+  -resultBundlePath "${result}" \
+  -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 120 \
+  -maximum-test-execution-time-allowance 600 \
+  "${workers[@]}" \
+  ${iterations[@]+"${iterations[@]}"} \
+  ${selectors[@]+"${selectors[@]}"} \
+  test-without-building >"${log}" 2>&1 || status=$?
+
+if [[ ! -d "${result}" ]]; then
+  echo "No result bundle was written (xcodebuild exit ${status}). Log: ${log}"
+  grep -E 'error:|Testing failed|Unable to|Failed to' "${log}" | sort -u | head -20
+  exit 2
+fi
+
+xcrun xcresulttool get test-results tests --path "${result}" >"${out_dir}/tests.json"
+python3 - "${out_dir}/tests.json" "$((SECONDS - test_started))" "${repeat}" "${verbose}" <<'PY'
+import json, sys
+
+path, seconds, repeat, verbose = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4] == "1"
+report = json.load(open(path))
+
+counts = {"Passed": 0, "Failed": 0, "Skipped": 0, "Expected Failure": 0}
+failures = []
+flaky = []
+
+def walk(node, trail):
+    kind = node.get("nodeType")
+    name = node.get("name", "")
+    if kind == "Test Case":
+        result = node.get("result", "")
+        # With iterations, one test case has one child per run.
+        runs = [c for c in node.get("children", []) if c.get("nodeType") == "Repetition"]
+        if runs:
+            failed_runs = sum(1 for r in runs if r.get("result") == "Failed")
+            if 0 < failed_runs < len(runs):
+                flaky.append((trail + [name], failed_runs, len(runs)))
+        counts[result] = counts.get(result, 0) + 1
+        if result == "Failed":
+            messages = []
+            def collect(n):
+                if n.get("nodeType") == "Failure Message":
+                    messages.append(n.get("name", ""))
+                for c in n.get("children", []):
+                    collect(c)
+            collect(node)
+            failures.append((trail + [name], messages))
+        return
+    for child in node.get("children", []):
+        walk(child, trail + ([name] if kind in ("Test Suite",) else []))
+
+for plan in report.get("testNodes", []):
+    walk(plan, [])
+
+for test, messages in failures:
+    print("FAIL " + "/".join(test))
+    unique = list(dict.fromkeys(messages))
+    for message in unique[: (len(unique) if verbose else 3)]:
+        print("     " + message.replace("\n", " ")[:400])
+for test, failed, total in flaky:
+    print(f"FLAKY {'/'.join(test)} failed {failed} of {total} runs")
+
+summary = (
+    f"{'FAILED' if failures else 'PASSED'}: {counts['Passed']} passed, "
+    f"{counts['Failed']} failed, {counts['Skipped']} skipped"
+)
+if repeat > 1:
+    summary += f", {repeat} iterations"
+print(f"{summary} in {seconds}s")
+PY
+
+echo "Result: ${result}"
+if [[ "${status}" -ne 0 ]]; then
+  # A crash or a failed launch can fail the run without a failed test case,
+  # so show the runner's own errors too.
+  grep -E 'crashed|Restarting after unexpected exit|hung before|Early unexpected exit' "${log}" \
+    | grep -v 'bless service hub' | sort -u | head -10
+  exit 1
+fi
+exit 0
+}

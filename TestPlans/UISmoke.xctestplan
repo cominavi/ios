@@ -1,0 +1,28 @@
+{
+  "configurations" : [
+    {
+      "id" : "6A1E1E7C-5B8D-4D57-9C0B-2F1A0D1E0002",
+      "name" : "Default",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "defaultTestExecutionTimeAllowance" : 300,
+    "maximumTestExecutionTimeAllowance" : 900,
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "selectedTests" : [
+        "ComiNaviUITests/testLaunch()"
+      ],
+      "target" : {
+        "containerPath" : "container:ComiNavi.xcodeproj",
+        "identifier" : "B5B37CFE2CBEE5AB006C3F4A",
+        "name" : "ComiNaviUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
