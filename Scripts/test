@@ -11,6 +11,7 @@
 #   Scripts/test unit ExploreModelTests/testFoo    # one method
 #   Scripts/test ui-smoke                          # the deterministic UI plan
 #   Scripts/test ui ComiNaviUITests/testLaunch     # any UI test by name
+#   Scripts/test perf                              # wall-clock budgets, on an idle Mac
 #   Scripts/test --repeat 5 unit SomeTests         # flake hunt: 5 iterations
 #   Scripts/test --no-build unit                   # reuse the last build
 #   Scripts/test --parallel 3 unit                 # 3 simulator clones
@@ -68,7 +69,8 @@ case "${plan}" in
   unit) test_plan="Unit"; bundle="ComiNaviTests" ;;
   ui-smoke) test_plan="UISmoke"; bundle="ComiNaviUITests" ;;
   ui) test_plan="UIFull"; bundle="ComiNaviUITests" ;;
-  *) echo "Unknown plan '${plan}'. Use unit, ui-smoke, or ui." >&2; exit 3 ;;
+  perf) test_plan="Perf"; bundle="ComiNaviTests" ;;
+  *) echo "Unknown plan '${plan}'. Use unit, ui-smoke, ui, or perf." >&2; exit 3 ;;
 esac
 
 selectors=()

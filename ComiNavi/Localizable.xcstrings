@@ -32344,13 +32344,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此账号不在 ComiNavi 邀请名单中，请使用 Circle.ms 登录。"
+            "value" : "此账号不在 ComiNavi 邀请名单中，请使用 Circle.ms 登录"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此帳號不在 ComiNavi 邀請名單中，請使用 Circle.ms 登入。"
+            "value" : "此帳號不在 ComiNavi 邀請名單中，請使用 Circle.ms 登入"
           }
         }
       }

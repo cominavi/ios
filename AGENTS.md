@@ -15,6 +15,8 @@ Scripts/test --repeat 5 unit SomeTests               # check a test for flakines
 - The test plans live in `TestPlans/`. `Unit` holds `ComiNaviTests`.
   `UISmoke` holds the UI tests that pass without an account or a network.
   `UIFull` holds every UI test, including opt-in real-environment flows.
+  `Perf` holds the wall-clock budgets (`Scripts/test perf`). Run it on an idle
+  Mac. Put a new elapsed-time budget in `Perf`, not in `Unit`.
   `All` is the scheme default and keeps `xcodebuild test -only-testing:…`
   scripts working.
 - The full log and the `.xcresult` bundle of each run are in
