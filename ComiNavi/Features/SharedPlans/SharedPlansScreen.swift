@@ -793,19 +793,13 @@ private struct SharedPlanJoinSheet: View {
                     .onSubmit(submit)
                     .accessibilityIdentifier("shared-plan-join-link-field")
 
-                    PasteButton(payloadType: String.self) { strings in
+                    ClipboardPasteButton(accessibilityIdentifier: "shared-plan-join-paste") { strings in
                         guard let text = strings.first else { return }
                         Task { @MainActor in
                             linkText = text
                             submit()
                         }
                     }
-                    // PasteButton draws a white title on its tint. See
-                    // `Color.whiteTitleTint`.
-                    .tint(Color.whiteTitleTint)
-                    .labelStyle(.titleAndIcon)
-                    .buttonBorderShape(.roundedRectangle(radius: Radius.control))
-                    .accessibilityIdentifier("shared-plan-join-paste")
                 } header: {
                     Text("Invitation link")
                 } footer: {
