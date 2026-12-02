@@ -121,6 +121,7 @@ Rules:
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
 | Button row | `AdaptiveButtonRow { … }` | Equal widths, or a column when a title would wrap. |
 | Chip | `.buttonStyle(.chip(selected:))` | 32 pt capsule, 44 pt hit area, one line. |
+| Paste control | `ClipboardPasteButton(accessibilityIdentifier:) { strings in … }` | The system paste control, 44 pt tall, `Radius.control`. Do not use a bare `PasteButton`: it draws 34 pt tall and ignores `.controlSize` and `.frame`. |
 | Badge | `StatusBadge("Demo", tone: .accent)` | Never wraps, never truncates. One or two words. |
 | Section header | `SectionHeader("Quick access")` | Only outside a `List`. In a `List`, use `Section`. |
 | Empty state | `EmptyStateView("No favorites yet", icon: "star")` | Wraps `ContentUnavailableView`. |

@@ -222,17 +222,10 @@ struct ProfileScreen: View {
                 .accessibilityIdentifier("profile-auto-read-shared-location")
 
                 LabeledContent {
-                    PasteButton(payloadType: String.self) { values in
+                    ClipboardPasteButton(accessibilityIdentifier: "profile-paste-shared-location") { values in
                         guard let value = values.first else { return }
                         sharedLocationInbox.receiveClipboardText(value)
                     }
-                    .buttonBorderShape(.roundedRectangle(radius: Radius.control))
-                    // PasteButton draws white text on its tint. See
-                    // `Color.whiteTitleTint`.
-                    .tint(Color.whiteTitleTint)
-                    // The large size gives the button a 44 pt hit height.
-                    .controlSize(.large)
-                    .accessibilityIdentifier("profile-paste-shared-location")
                 } label: {
                     Label {
                         Text("Open a copied link")
