@@ -51,11 +51,8 @@ final class ComiNaviAppStoreScreenshotTests: XCTestCase {
 
         let entryButton = app.buttons["where-am-i-button"]
         XCTAssertTrue(entryButton.waitForExistence(timeout: 30))
+        // In manual mode with no position yet, a tap opens the picker.
         entryButton.tap()
-
-        let manualMode = app.buttons["location-mode-manual"]
-        XCTAssertTrue(manualMode.waitForExistence(timeout: 5))
-        manualMode.tap()
 
         XCTAssertTrue(app.buttons["where-am-i-venue-1"].waitForExistence(timeout: 10))
         waitForRenderingToSettle()

@@ -14,7 +14,12 @@ final class ComiNaviUITests: XCTestCase {
         // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
 
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
+        // The device orientation outlives a test, and a test that stopped
+        // early leaves its rotation behind. Tests that need another
+        // orientation set it themselves.
+        MainActor.assumeIsolated {
+            XCUIDevice.shared.orientation = .portrait
+        }
     }
 
     override func tearDownWithError() throws {
@@ -894,29 +899,16 @@ final class ComiNaviUITests: XCTestCase {
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
-        guard app.frame.width >= 700 else {
-            throw XCTSkip("This adaptive layout assertion requires an iPad-width window.")
+        // The idiom, not the window width: an iPhone in landscape is wider
+        // than 700 pt.
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("This adaptive layout assertion requires an iPad.")
         }
 
         let eventDaySelector = app.buttons["global-event-day-banner"]
-        let whereAmI = app.buttons["where-am-i-button"]
-        let findTable = app.buttons["find-table-button"]
-        let attribution = app.buttons["map-data-attribution-button"]
         XCTAssertTrue(eventDaySelector.waitForExistence(timeout: 20))
-        XCTAssertTrue(whereAmI.waitForExistence(timeout: 20))
-        XCTAssertTrue(findTable.waitForExistence(timeout: 20))
-        XCTAssertTrue(attribution.exists)
-
         XCTAssertLessThan(eventDaySelector.frame.midX, app.frame.midX)
-        XCTAssertEqual(whereAmI.frame.midY, findTable.frame.midY, accuracy: 2)
-        XCTAssertLessThan(whereAmI.frame.maxX, findTable.frame.minX)
-        XCTAssertGreaterThan(whereAmI.frame.midX, app.frame.midX)
-        XCTAssertGreaterThan(whereAmI.frame.midY, app.frame.midY)
-        XCTAssertEqual(whereAmI.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(whereAmI.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(findTable.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(findTable.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(attribution.frame.maxX, whereAmI.frame.minX - 8, accuracy: 2)
+        assertBottomTrailingLocationActions(in: app)
         takeScreenshot(named: "Map-iPad-Location-Actions-Bottom-Trailing")
     }
 
@@ -936,15 +928,9 @@ final class ComiNaviUITests: XCTestCase {
         let eventDaySelector = app.buttons["global-event-day-banner"]
         let venueSelector = app.buttons["map-venue-selector"]
         let layerButton = app.buttons["map-layer-button"]
-        let whereAmI = app.buttons["where-am-i-button"]
-        let findTable = app.buttons["find-table-button"]
-        let attribution = app.buttons["map-data-attribution-button"]
         XCTAssertTrue(eventDaySelector.waitForExistence(timeout: 20))
         XCTAssertTrue(venueSelector.exists)
         XCTAssertTrue(layerButton.exists)
-        XCTAssertTrue(whereAmI.waitForExistence(timeout: 20))
-        XCTAssertTrue(findTable.waitForExistence(timeout: 20))
-        XCTAssertTrue(attribution.exists)
 
         XCTAssertEqual(eventDaySelector.frame.midY, venueSelector.frame.midY, accuracy: 2)
         XCTAssertEqual(venueSelector.frame.midY, layerButton.frame.midY, accuracy: 2)
@@ -954,18 +940,18 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertEqual(venueSelector.frame.maxY, layerButton.frame.maxY, accuracy: 2)
         XCTAssertLessThan(eventDaySelector.frame.maxX, venueSelector.frame.minX)
         XCTAssertLessThan(venueSelector.frame.maxX, layerButton.frame.minX)
-        XCTAssertLessThan(layerButton.frame.minX - venueSelector.frame.maxX, 12)
 
-        XCTAssertEqual(whereAmI.frame.midY, findTable.frame.midY, accuracy: 2)
-        XCTAssertLessThan(whereAmI.frame.maxX, findTable.frame.minX)
-        XCTAssertGreaterThan(whereAmI.frame.midX, app.frame.midX)
-        XCTAssertGreaterThan(whereAmI.frame.midY, app.frame.midY)
-        XCTAssertGreaterThan(whereAmI.frame.maxY, app.frame.maxY * 0.75)
-        XCTAssertEqual(whereAmI.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(whereAmI.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(findTable.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(findTable.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(attribution.frame.maxX, whereAmI.frame.minX - 8, accuracy: 2)
+        assertBottomTrailingLocationActions(in: app)
+        // The map tools sit at the trailing edge of the row, in line with
+        // the location button below them.
+        XCTAssertEqual(
+            app.buttons["map-search-button"].frame.maxX,
+            app.buttons["where-am-i-button"].frame.maxX,
+            accuracy: 2
+        )
+        XCTAssertGreaterThan(
+            app.buttons["where-am-i-button"].frame.maxY, app.frame.maxY * 0.75
+        )
         takeScreenshot(named: "Map-iPhone-Landscape-Compact-Chrome")
     }
 
@@ -981,23 +967,10 @@ final class ComiNaviUITests: XCTestCase {
             throw XCTSkip("This adaptive layout assertion requires an iPhone portrait window.")
         }
 
-        let whereAmI = app.buttons["where-am-i-button"]
-        let findTable = app.buttons["find-table-button"]
-        let attribution = app.buttons["map-data-attribution-button"]
-        XCTAssertTrue(whereAmI.waitForExistence(timeout: 20))
-        XCTAssertTrue(findTable.waitForExistence(timeout: 20))
-        XCTAssertTrue(attribution.exists)
-
-        XCTAssertEqual(whereAmI.frame.midY, findTable.frame.midY, accuracy: 2)
-        XCTAssertLessThan(whereAmI.frame.maxX, findTable.frame.minX)
-        XCTAssertGreaterThan(whereAmI.frame.midX, app.frame.midX)
-        XCTAssertGreaterThan(whereAmI.frame.midY, app.frame.midY)
-        XCTAssertGreaterThan(whereAmI.frame.maxY, app.frame.maxY * 0.75)
-        XCTAssertEqual(whereAmI.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(whereAmI.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(findTable.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(findTable.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(attribution.frame.maxX, whereAmI.frame.minX - 8, accuracy: 2)
+        assertBottomTrailingLocationActions(in: app)
+        XCTAssertGreaterThan(
+            app.buttons["where-am-i-button"].frame.maxY, app.frame.maxY * 0.75
+        )
         takeScreenshot(named: "Map-iPhone-Portrait-Location-Actions-Bottom-Trailing")
     }
 
@@ -1775,31 +1748,31 @@ final class ComiNaviUITests: XCTestCase {
         app.buttons["map-search-button"].tap()
         let textSearchField = app.textFields["map-search-field"]
         XCTAssertTrue(textSearchField.waitForExistence(timeout: 3))
-        let locationSearch = app.buttons["map-location-search-button"]
-        XCTAssertTrue(locationSearch.exists)
-        locationSearch.tap()
+        // Search offers the Go to Space flow: day, hall, block, number.
+        let goToSpace = app.buttons["map-go-to-space-button"]
+        XCTAssertTrue(goToSpace.exists)
+        goToSpace.tap()
 
-        let day = app.buttons["find-circle-day-1"]
-        XCTAssertTrue(day.waitForExistence(timeout: 5))
-        makeHittable(day, in: app)
-        day.tap()
+        let dayPicker = app.segmentedControls["find-table-day-picker"]
+        XCTAssertTrue(dayPicker.waitForExistence(timeout: 5))
+        dayPicker.buttons["Day 1"].tap()
 
-        let venue = app.buttons["find-circle-venue-1"]
+        let venue = app.buttons["find-table-venue-1"]
         XCTAssertTrue(venue.waitForExistence(timeout: 10))
         makeHittable(venue, in: app)
         venue.tap()
 
-        let character = app.buttons["find-circle-character-シ"]
+        let character = app.buttons["find-table-character-シ"]
         XCTAssertTrue(character.waitForExistence(timeout: 5))
         makeHittable(character, in: app)
         character.tap()
 
-        let digit = app.buttons["find-circle-digit-1"]
+        let digit = app.buttons["find-table-digit-1"]
         XCTAssertTrue(digit.waitForExistence(timeout: 5))
         makeHittable(digit, in: app)
         digit.tap()
 
-        let showCircle = app.buttons["find-circle-show"]
+        let showCircle = app.buttons["find-table-show"]
         XCTAssertTrue(showCircle.isEnabled)
         showCircle.tap()
 
@@ -1809,6 +1782,9 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(address.label.contains("シ01"))
     }
 
+    /// C104 has no gate or cosplay data, so the menu offers two quick views
+    /// and three layers. The button's value names the quick view that the
+    /// visible layers match, or counts the layers of a custom mix.
     @MainActor
     func testDemoMapLayerMenuOffersBehaviorBasedViews() throws {
         let app = XCUIApplication()
@@ -1818,30 +1794,48 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["unified-map-canvas"].waitForExistence(timeout: 30))
         let layerButton = app.buttons["map-layer-button"]
         XCTAssertTrue(layerButton.waitForExistence(timeout: 5))
-        XCTAssertEqual(layerButton.value as? String, "6 of 6 shown")
+        // Every layer with data is the On-site view.
+        XCTAssertEqual(layerButton.value as? String, "On-site")
 
         layerButton.tap()
-        let beforeArrival = app.buttons["Before arrival"]
+        let beforeArrival = menuItem(titled: "Before arrival", in: app)
         XCTAssertTrue(beforeArrival.waitForExistence(timeout: 5))
+        XCTAssertFalse(menuItem(titled: "Arrival", in: app).exists)
+        XCTAssertFalse(menuItem(titled: "Gates & Tickets", in: app).isEnabled)
         beforeArrival.tap()
-        XCTAssertEqual(layerButton.value as? String, "3 of 6 shown")
+        expectLayerValue("Before arrival", of: layerButton)
         takeScreenshot(named: "Map-Layers-Before-Arrival")
 
         layerButton.tap()
-        let onSite = app.buttons["On-site"]
+        let foodAndRestrooms = menuItem(titled: "Food & Restrooms", in: app)
+        XCTAssertTrue(foodAndRestrooms.waitForExistence(timeout: 5))
+        foodAndRestrooms.tap()
+        expectLayerValue("1 of 3 shown", of: layerButton)
+
+        layerButton.tap()
+        let onSite = menuItem(titled: "On-site", in: app)
         XCTAssertTrue(onSite.waitForExistence(timeout: 5))
         onSite.tap()
-        XCTAssertEqual(layerButton.value as? String, "4 of 6 shown")
+        expectLayerValue("On-site", of: layerButton)
         takeScreenshot(named: "Map-Layers-On-Site")
 
         layerButton.tap()
-        app.buttons["Arrival"].tap()
-        XCTAssertEqual(layerButton.value as? String, "4 of 6 shown")
-        takeScreenshot(named: "Map-Layers-Arrival")
+        let hideAll = menuItem(titled: "Hide All Layers", in: app)
+        XCTAssertTrue(hideAll.waitForExistence(timeout: 5))
+        hideAll.tap()
+        expectLayerValue("0 of 3 shown", of: layerButton)
 
         layerButton.tap()
-        app.buttons["Hide All Layers"].tap()
-        XCTAssertEqual(layerButton.value as? String, "0 of 6 shown")
+        let showAll = menuItem(titled: "Show All Layers", in: app)
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+        showAll.tap()
+        expectLayerValue("On-site", of: layerButton)
+    }
+
+    @MainActor
+    private func expectLayerValue(_ value: String, of layerButton: XCUIElement) {
+        expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: layerButton)
+        waitForExpectations(timeout: 3)
     }
 
     @MainActor
@@ -1857,7 +1851,10 @@ final class ComiNaviUITests: XCTestCase {
         let layerButton = app.buttons["map-layer-button"]
         XCTAssertTrue(layerButton.waitForExistence(timeout: 5))
         layerButton.tap()
-        app.buttons["On-site"].tap()
+        let onSite = menuItem(titled: "On-site", in: app)
+        XCTAssertTrue(onSite.waitForExistence(timeout: 5))
+        onSite.tap()
+        expectLayerValue("On-site", of: layerButton)
 
         map.pinch(withScale: 4.5, velocity: 2)
         takeScreenshot(named: "East-1-Services-Detailed-Zoom")
@@ -1886,15 +1883,15 @@ final class ComiNaviUITests: XCTestCase {
         let compass = app.buttons["map-compass-button"]
         let attribution = app.buttons["map-data-attribution-button"]
         let whereAmI = app.buttons["where-am-i-button"]
-        let findTable = app.buttons["find-table-button"]
         XCTAssertTrue(legendToggle.waitForExistence(timeout: 5))
         XCTAssertTrue(legendItems.waitForExistence(timeout: 30))
         XCTAssertTrue(compass.waitForExistence(timeout: 5))
         XCTAssertTrue(attribution.exists)
         XCTAssertTrue(whereAmI.exists)
-        XCTAssertTrue(findTable.exists)
-        XCTAssertEqual(legendToggle.frame.maxX, findTable.frame.maxX, accuracy: 1)
-        XCTAssertEqual(legendItems.frame.maxX, findTable.frame.maxX, accuracy: 1)
+        // The legend shares the trailing edge of the location button, the
+        // last control of the bottom row.
+        XCTAssertEqual(legendToggle.frame.maxX, whereAmI.frame.maxX, accuracy: 1)
+        XCTAssertEqual(legendItems.frame.maxX, whereAmI.frame.maxX, accuracy: 1)
         XCTAssertEqual(compass.frame.midY, whereAmI.frame.midY, accuracy: 1)
         XCTAssertEqual(compass.frame.maxX, whereAmI.frame.minX - 8, accuracy: 2)
         XCTAssertEqual(attribution.frame.maxX, compass.frame.minX - 8, accuracy: 2)
@@ -1905,6 +1902,8 @@ final class ComiNaviUITests: XCTestCase {
     func testC104DemoMapCameraCommitsPanAndZoom() throws {
         let app = XCUIApplication()
         app.launchArguments.append("-cominavi-demo-data")
+        // The canvas reports camera and heading numbers only with this.
+        app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
         app.launch()
 
         let map = app.otherElements["unified-map-canvas"]
@@ -1972,35 +1971,48 @@ final class ComiNaviUITests: XCTestCase {
     func testC104DemoCampusLoadsAndDrillsIntoVenue() throws {
         let app = XCUIApplication()
         app.launchArguments.append("-cominavi-demo-data")
+        // The canvas reports camera and heading numbers only with this.
+        app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
         app.launch()
 
+        // `campus-map-canvas` only marks the campus scope. The canvas itself,
+        // `unified-map-canvas`, reports the scene and camera as its value.
         let campus = app.otherElements["campus-map-canvas"]
         XCTAssertTrue(campus.waitForExistence(timeout: 30))
         let unifiedMap = app.otherElements["unified-map-canvas"]
         XCTAssertTrue(unifiedMap.waitForExistence(timeout: 5))
-        XCTAssertTrue((campus.value as? String)?.contains("4 venues") == true)
+        XCTAssertTrue((unifiedMap.value as? String)?.contains("4 venues") == true)
         XCTAssertFalse(app.buttons["map-legend-toggle"].exists)
         let attribution = app.buttons["map-data-attribution-button"]
         XCTAssertTrue(attribution.exists)
         XCTAssertTrue((attribution.value as? String)?.contains("OpenStreetMap US") == true)
         takeScreenshot(named: "C104-Campus-Corridors")
 
-        let initialCameraValue = campus.value as? String
-        campus.pinch(withScale: 2, velocity: 1)
-        XCTAssertNotEqual(campus.value as? String, initialCameraValue)
+        let initialCameraValue = try XCTUnwrap(unifiedMap.value as? String)
+        unifiedMap.pinch(withScale: 2, velocity: 1)
+        expectation(
+            for: NSPredicate(format: "value != %@", initialCameraValue),
+            evaluatedWith: unifiedMap
+        )
+        waitForExpectations(timeout: 5)
 
-        let zoomedCameraValue = campus.value as? String
-        campus.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let zoomedCameraValue = try XCTUnwrap(unifiedMap.value as? String)
+        unifiedMap.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
             .press(
                 forDuration: 0.05,
-                thenDragTo: campus.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6))
+                thenDragTo: unifiedMap.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6))
             )
-        XCTAssertNotEqual(campus.value as? String, zoomedCameraValue)
+        expectation(
+            for: NSPredicate(format: "value != %@", zoomedCameraValue),
+            evaluatedWith: unifiedMap
+        )
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(campus.exists, "Panning the campus must stay in the campus scope")
         XCTAssertTrue(app.buttons["map-venue-selector"].label.contains("Campus"))
 
         selectEast123(in: app)
         XCTAssertTrue(unifiedMap.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["map-venue-selector"].label.contains("東123"))
+        XCTAssertEqual(app.buttons["map-venue-selector"].label, "East 1–3")
         app.buttons["map-genre-button"].tap()
         let legendToggle = app.buttons["map-legend-toggle"]
         XCTAssertTrue(legendToggle.waitForExistence(timeout: 5))
@@ -2014,20 +2026,12 @@ final class ComiNaviUITests: XCTestCase {
     func testC104DemoEast456UsesAuthoredImageRotation() throws {
         let app = XCUIApplication()
         app.launchArguments.append("-cominavi-demo-data")
+        // The canvas reports camera and heading numbers only with this.
+        app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
         app.launch()
 
         XCTAssertTrue(app.otherElements["campus-map-canvas"].waitForExistence(timeout: 30))
-        let selector = app.buttons["map-venue-selector"]
-        XCTAssertTrue(selector.waitForExistence(timeout: 5))
-        selector.tap()
-        let east456 = app.buttons["東456"]
-        XCTAssertTrue(east456.waitForExistence(timeout: 3))
-        east456.tap()
-        expectation(
-            for: NSPredicate(format: "label CONTAINS %@", "東456"),
-            evaluatedWith: selector
-        )
-        waitForExpectations(timeout: 5)
+        selectVenue(catalogName: "東456", hallName: "East 4–6", in: app)
 
         let map = app.otherElements["unified-map-canvas"]
         XCTAssertTrue(map.waitForExistence(timeout: 5))
@@ -2040,6 +2044,7 @@ final class ComiNaviUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += [
             "-cominavi-demo-data",
+            "-cominavi-ui-testing-map-diagnostics",
             "-cominavi-ui-testing-where-am-i",
             "-cominavi-ui-testing-show-gps-location-warning",
             "-cominavi-ui-testing-live-gps-update",
@@ -2048,11 +2053,11 @@ final class ComiNaviUITests: XCTestCase {
 
         let entryButton = app.buttons["where-am-i-button"]
         XCTAssertTrue(entryButton.waitForExistence(timeout: 30))
-        entryButton.tap()
+        openLocationOptions(entryButton)
 
-        XCTAssertTrue(app.buttons["location-mode-manual"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["location-mode-gps"].exists)
-        let compassToggle = app.buttons["manual-compass-overlay-toggle"]
+        XCTAssertTrue(menuItem(titled: "Manual Mode", in: app).waitForExistence(timeout: 3))
+        XCTAssertTrue(menuItem(titled: "GPS Mode", in: app).exists)
+        let compassToggle = menuItem(titled: "Show Compass Overlay", in: app)
         XCTAssertTrue(compassToggle.exists)
         compassToggle.tap()
 
@@ -2060,8 +2065,8 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(overlay.waitForExistence(timeout: 3))
         XCTAssertEqual(overlay.value as? String, "72°")
 
-        entryButton.tap()
-        let gpsMode = app.buttons["location-mode-gps"]
+        openLocationOptions(entryButton)
+        let gpsMode = menuItem(titled: "GPS Mode", in: app)
         XCTAssertTrue(gpsMode.waitForExistence(timeout: 3))
         gpsMode.tap()
 
@@ -2074,24 +2079,24 @@ final class ComiNaviUITests: XCTestCase {
         )
         warning.buttons["Cancel"].firstMatch.tap()
 
-        entryButton.tap()
+        openLocationOptions(entryButton)
         XCTAssertTrue(gpsMode.waitForExistence(timeout: 3))
         gpsMode.tap()
         XCTAssertTrue(warning.waitForExistence(timeout: 3))
         warning.buttons["Use GPS Mode"].firstMatch.tap()
 
-        XCTAssertFalse(overlay.exists)
-        let currentLocationButton = app.buttons["current-location-button"]
-        XCTAssertTrue(currentLocationButton.waitForExistence(timeout: 10))
-        let initialLocationLabel = currentLocationButton.label
-        XCTAssertTrue(initialLocationLabel.contains("You are near"))
+        // The simulated GPS reading moves 4 s after GPS mode starts, so read
+        // the first fix before anything else.
         let map = app.otherElements["unified-map-canvas"]
-        let userPositioned = NSPredicate(format: "value CONTAINS %@", "user location")
-        expectation(for: userPositioned, evaluatedWith: map)
-        waitForExpectations(timeout: 10)
         let initialHeading = NSPredicate(format: "value CONTAINS %@", "user heading 72 degrees")
         expectation(for: initialHeading, evaluatedWith: map)
         waitForExpectations(timeout: 3)
+        let currentLocationButton = app.buttons["current-location-button"]
+        XCTAssertTrue(currentLocationButton.exists)
+        let initialLocationLabel = currentLocationButton.label
+        XCTAssertTrue(initialLocationLabel.contains("You are near"))
+        XCTAssertTrue((map.value as? String)?.contains("user location") == true)
+        XCTAssertFalse(overlay.exists)
         let updatedHeading = NSPredicate(format: "value CONTAINS %@", "user heading 144 degrees")
         expectation(for: updatedHeading, evaluatedWith: map)
         waitForExpectations(timeout: 8)
@@ -2099,16 +2104,19 @@ final class ComiNaviUITests: XCTestCase {
         expectation(for: updatedLocation, evaluatedWith: currentLocationButton)
         waitForExpectations(timeout: 3)
 
-        currentLocationButton.tap()
-        let manualMode = app.buttons["location-mode-manual"]
+        // Switching back to manual keeps the located position; the picker
+        // opens only from "Set My Location…".
+        openLocationOptions(currentLocationButton)
+        let manualMode = menuItem(titled: "Manual Mode", in: app)
         XCTAssertTrue(manualMode.waitForExistence(timeout: 3))
         manualMode.tap()
-        let closeManualPicker = app.buttons["where-am-i-close"]
-        XCTAssertTrue(closeManualPicker.waitForExistence(timeout: 3))
-        closeManualPicker.tap()
+        expectation(
+            for: NSPredicate(format: "value == %@", "Manual Mode"),
+            evaluatedWith: currentLocationButton
+        )
+        waitForExpectations(timeout: 3)
 
-        XCTAssertTrue(currentLocationButton.waitForExistence(timeout: 3))
-        currentLocationButton.tap()
+        openLocationOptions(currentLocationButton)
         XCTAssertTrue(gpsMode.waitForExistence(timeout: 3))
         gpsMode.tap()
         XCTAssertFalse(warning.waitForExistence(timeout: 1))
@@ -2126,8 +2134,8 @@ final class ComiNaviUITests: XCTestCase {
 
         let entryButton = app.buttons["where-am-i-button"]
         XCTAssertTrue(entryButton.waitForExistence(timeout: 30))
-        entryButton.tap()
-        let gpsMode = app.buttons["location-mode-gps"]
+        openLocationOptions(entryButton)
+        let gpsMode = menuItem(titled: "GPS Mode", in: app)
         XCTAssertTrue(gpsMode.waitForExistence(timeout: 3))
         gpsMode.tap()
         let warning = app.alerts["GPS works best outdoors"]
@@ -2148,16 +2156,15 @@ final class ComiNaviUITests: XCTestCase {
     func testManualWhereAmIPlacesAUserMarkerWithoutSensorHeading() throws {
         let app = XCUIApplication()
         app.launchArguments.append("-cominavi-demo-data")
+        // The canvas reports camera and heading numbers only with this.
+        app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
         app.launchArguments.append("-cominavi-ui-testing-where-am-i")
         app.launch()
 
+        // In manual mode with no position yet, a tap opens the picker.
         let entryButton = app.buttons["where-am-i-button"]
         XCTAssertTrue(entryButton.waitForExistence(timeout: 30))
         entryButton.tap()
-
-        let manualMode = app.buttons["location-mode-manual"]
-        XCTAssertTrue(manualMode.waitForExistence(timeout: 3))
-        manualMode.tap()
 
         let eastVenue = app.buttons["where-am-i-venue-1"]
         XCTAssertTrue(eastVenue.waitForExistence(timeout: 5))
@@ -2197,7 +2204,8 @@ final class ComiNaviUITests: XCTestCase {
 
         let spaceCode = app.staticTexts["current-location-space-code"]
         XCTAssertTrue(spaceCode.waitForExistence(timeout: 5))
-        XCTAssertEqual(spaceCode.label, "シ01")
+        // The short address leads with the hall.
+        XCTAssertEqual(spaceCode.label, "East シ01")
         XCTAssertTrue(app.buttons["current-location-update"].exists)
         XCTAssertFalse(app.buttons["current-location-share"].exists)
         takeScreenshot(named: "WhereAmI-Located")
@@ -2227,9 +2235,14 @@ final class ComiNaviUITests: XCTestCase {
         )
         takeScreenshot(named: "WhereAmI-Map-Focused")
 
+        // The destination pin appears only after a space is pinned: Go to
+        // Space opens the circle sheet, which pins it.
         let destinationEntry = app.buttons["find-table-button"]
-        XCTAssertTrue(destinationEntry.waitForExistence(timeout: 5))
-        destinationEntry.tap()
+        XCTAssertFalse(destinationEntry.exists)
+        app.buttons["map-search-button"].tap()
+        let goToSpace = app.buttons["map-go-to-space-button"]
+        XCTAssertTrue(goToSpace.waitForExistence(timeout: 3))
+        goToSpace.tap()
 
         let destinationVenue = app.buttons["find-table-venue-1"]
         XCTAssertTrue(destinationVenue.waitForExistence(timeout: 5))
@@ -2237,15 +2250,23 @@ final class ComiNaviUITests: XCTestCase {
         destinationVenue.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let destinationCharacter = app.buttons["find-table-character-ア"]
+        XCTAssertTrue(destinationCharacter.waitForExistence(timeout: 5))
         makeHittable(destinationCharacter, in: app)
         destinationCharacter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let destinationNumber = app.buttons["find-table-digit-2"]
+        XCTAssertTrue(destinationNumber.waitForExistence(timeout: 5))
         makeHittable(destinationNumber, in: app)
         destinationNumber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let showOnMap = app.buttons["find-table-show"]
         XCTAssertTrue(showOnMap.isEnabled)
         showOnMap.tap()
+
+        let pin = app.buttons["map-circle-pin-destination"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 10))
+        makeHittable(pin, in: app)
+        pin.tap()
+        XCTAssertTrue(destinationEntry.waitForExistence(timeout: 5))
 
         expectation(
             for: NSPredicate(format: "label CONTAINS %@", "ア02"),
@@ -2397,15 +2418,48 @@ final class ComiNaviUITests: XCTestCase {
     }
 
     @MainActor
+    private func assertBottomTrailingLocationActions(in app: XCUIApplication) {
+        let whereAmI = app.buttons["where-am-i-button"]
+        let compass = app.buttons["map-compass-button"]
+        let attribution = app.buttons["map-data-attribution-button"]
+        XCTAssertTrue(whereAmI.waitForExistence(timeout: 20))
+        XCTAssertTrue(attribution.exists)
+        XCTAssertFalse(app.buttons["find-table-button"].exists)
+
+        XCTAssertGreaterThan(whereAmI.frame.midX, app.frame.midX)
+        XCTAssertGreaterThan(whereAmI.frame.midY, app.frame.midY)
+        XCTAssertEqual(whereAmI.frame.width, 44, accuracy: 1)
+        XCTAssertEqual(whereAmI.frame.height, 44, accuracy: 1)
+        var leadingNeighbor = whereAmI
+        if compass.exists {
+            XCTAssertEqual(compass.frame.midY, whereAmI.frame.midY, accuracy: 2)
+            XCTAssertEqual(compass.frame.maxX, whereAmI.frame.minX - 8, accuracy: 2)
+            leadingNeighbor = compass
+        }
+        XCTAssertEqual(attribution.frame.midY, whereAmI.frame.midY, accuracy: 2)
+        XCTAssertEqual(attribution.frame.maxX, leadingNeighbor.frame.minX - 8, accuracy: 2)
+    }
+
+    @MainActor
     private func selectEast123(in app: XCUIApplication) {
+        selectVenue(catalogName: "東123", hallName: "East 1–3", in: app)
+    }
+
+    /// Picks a hall from the venue menu. A menu item reads "East 1–3, 東123":
+    /// the localized hall name, then the catalog name as its caption. The
+    /// selector then shows the localized hall name.
+    @MainActor
+    private func selectVenue(catalogName: String, hallName: String, in app: XCUIApplication) {
         let selector = app.buttons["map-venue-selector"]
         XCTAssertTrue(selector.waitForExistence(timeout: 5))
         selector.tap()
-        let east123 = app.buttons["東123"]
-        XCTAssertTrue(east123.waitForExistence(timeout: 3))
-        east123.tap()
+        let item = app.buttons.matching(
+            NSPredicate(format: "label == %@", "\(hallName), \(catalogName)")
+        ).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 3))
+        item.tap()
         expectation(
-            for: NSPredicate(format: "label CONTAINS %@", "東123"),
+            for: NSPredicate(format: "label == %@", hallName),
             evaluatedWith: selector
         )
         waitForExpectations(timeout: 5)
@@ -2427,5 +2481,26 @@ final class ComiNaviUITests: XCTestCase {
         XCTAssertTrue(
             element.isHittable && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
         )
+    }
+
+    /// A menu item reads its title, then its caption: "On-site, Food, info,
+    /// stairs, and cosplay".
+    @MainActor
+    private func menuItem(titled title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")
+        ).firstMatch
+    }
+
+    /// The location button is a 44 pt square at the bottom trailing corner.
+    /// The compass, when it shows, and the data attribution line up on its
+    /// leading side with 8 pt gaps. The destination pin shows only after a
+    /// space is pinned, so a fresh launch has none.
+    /// A tap on the location button shows or finds the user; touch and hold
+    /// opens the location options menu. Menu items do not export their
+    /// accessibility identifiers, so tests find them by title.
+    @MainActor
+    private func openLocationOptions(_ button: XCUIElement) {
+        button.press(forDuration: 1)
     }
 }

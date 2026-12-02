@@ -66,15 +66,19 @@ final class ComiNaviAdaptiveLayoutTests: XCTestCase {
         search.tap()
         search.typeText("duo continuity")
         XCUIDevice.shared.orientation = .landscapeLeft
+        // While the search is active, the search field takes the whole
+        // navigation bar, so the system hides the day and filter buttons.
         XCTAssertEqual(search.value as? String, "duo continuity")
-        XCTAssertTrue(exploreDay.label.contains("Day 2"))
-        XCTAssertTrue(app.buttons["explore-filter-button"].isHittable)
         capture(app, "duo-explore-search-landscape")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertEqual(search.value as? String, "duo continuity")
 
         search.typeText("\n")
         XCTAssertTrue(app.keyboards.element(boundBy: 0).waitForNonExistence(timeout: 5))
+        app.navigationBars["Explore"].buttons["Close"].tap()
+        XCTAssertTrue(exploreDay.waitForExistence(timeout: 5))
+        XCTAssertTrue(exploreDay.label.contains("Day 2"))
+        XCTAssertTrue(app.buttons["explore-filter-button"].isHittable)
         tab("Profile", in: app).tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
         capture(app, "duo-profile-portrait")
@@ -84,8 +88,11 @@ final class ComiNaviAdaptiveLayoutTests: XCTestCase {
         tab("Map", in: app).tap()
         XCTAssertTrue(day.label.contains("Day 2"))
         XCUIDevice.shared.orientation = .landscapeRight
-        XCTAssertTrue(app.buttons["where-am-i-button"].isHittable)
-        XCTAssertTrue(app.buttons["find-table-button"].isHittable)
+        let whereAmI = app.buttons["where-am-i-button"]
+        expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: whereAmI)
+        waitForExpectations(timeout: 5)
+        // The destination button appears only after a space is pinned.
+        XCTAssertTrue(app.buttons["map-search-button"].isHittable)
         capture(app, "duo-map-landscape")
     }
 
