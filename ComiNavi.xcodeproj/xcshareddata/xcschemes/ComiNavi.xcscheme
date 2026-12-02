@@ -42,6 +42,9 @@
          <TestPlanReference
             reference = "container:TestPlans/UIFull.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:TestPlans/Perf.xctestplan">
+         </TestPlanReference>
       </TestPlans>
    </TestAction>
    <LaunchAction
