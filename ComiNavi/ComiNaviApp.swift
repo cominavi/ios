@@ -50,7 +50,15 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         #endif
 
         #if DEBUG
-        DebugSwift.setup()
+        // DebugSwift's console reads stdout on the main run loop, and its
+        // crash manager reads stderr on a background queue and prints each
+        // line to stdout. A burst of stderr from the main thread (Xcode
+        // mirrors os_log to stderr) fills the stdout pipe, blocks the stderr
+        // reader, and then blocks the main thread: the app freezes for good.
+        // XCUITest queries log enough to cause it. Without the console
+        // capture, print goes straight to stdout; NSLog and os_log still
+        // reach the in-app console through the stderr capture.
+        DebugSwift.setup(disable: [.console])
         DebugSwift.Debugger.feedbackEnable = false
         if !ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-hide-debugger") {
             DebugSwift.show()
