@@ -486,13 +486,22 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
-    func testLocalizedLocationPermissionCopyIsPresent() throws {
-        let expectedCopy = [
-            "en": "ComiNavi uses your location in GPS Mode to update your position on the Tokyo Big Sight map. GPS may be inaccurate indoors.",
-            "ja": "ComiNaviは、GPSモードで東京ビッグサイトのマップ上の現在地を更新するために位置情報を使用します。屋内ではGPSが不正確になる場合があります。",
-            "ko": "ComiNavi는 GPS 모드에서 도쿄 빅사이트 지도상의 현재 위치를 업데이트하기 위해 위치 정보를 사용합니다. 실내에서는 GPS가 부정확할 수 있습니다.",
-            "zh-Hans": "ComiNavi 会在 GPS 模式下使用你的位置信息，更新你在 Tokyo Big Sight 地图上的位置。GPS 在室内可能不准确",
-            "zh-Hant": "ComiNavi 會在 GPS 模式下使用你的位置資訊，更新你在 Tokyo Big Sight 地圖上的位置。GPS 在室內可能不準確",
+    func testLocalizedPermissionCopyIsPresent() throws {
+        let expectedCopyByKey = [
+            "NSLocationWhenInUseUsageDescription": [
+                "en": "ComiNavi uses your location in GPS Mode to update your position on the Tokyo Big Sight map. GPS may be inaccurate indoors.",
+                "ja": "ComiNaviは、GPSモードで東京ビッグサイトのマップ上の現在地を更新するために位置情報を使用します。屋内ではGPSが不正確になる場合があります。",
+                "ko": "ComiNavi는 GPS 모드에서 도쿄 빅사이트 지도상의 현재 위치를 업데이트하기 위해 위치 정보를 사용합니다. 실내에서는 GPS가 부정확할 수 있습니다.",
+                "zh-Hans": "ComiNavi 会在 GPS 模式下使用你的位置信息，更新你在 Tokyo Big Sight 地图上的位置。GPS 在室内可能不准确",
+                "zh-Hant": "ComiNavi 會在 GPS 模式下使用你的位置資訊，更新你在 Tokyo Big Sight 地圖上的位置。GPS 在室內可能不準確",
+            ],
+            "NSPhotoLibraryAddUsageDescription": [
+                "en": "ComiNavi needs access to your photo library to save images you choose from the image viewer.",
+                "ja": "ComiNaviで選んだ画像を写真ライブラリに保存するために、写真へのアクセスが必要です。",
+                "ko": "ComiNavi에서 선택한 이미지를 사진 보관함에 저장하려면 사진 접근 권한이 필요합니다.",
+                "zh-Hans": "ComiNavi 需要访问你的照片图库，以保存你在图片查看器中选择的图片",
+                "zh-Hant": "ComiNavi 需要取用你的照片圖庫，以儲存你在圖片瀏覽器中選取的圖片",
+            ],
         ]
 
         let appSourceURL = sourceCatalogURL.deletingLastPathComponent()
@@ -501,54 +510,18 @@ final class LocalizationTests: XCTestCase {
             PropertyListSerialization.propertyList(from: basePlistData, format: nil)
                 as? [String: Any]
         )
-        XCTAssertEqual(
-            basePlist["NSLocationWhenInUseUsageDescription"] as? String,
-            expectedCopy["en"]
-        )
+        for (key, expectedCopy) in expectedCopyByKey {
+            XCTAssertEqual(basePlist[key] as? String, expectedCopy["en"], key)
 
-        for (language, expected) in expectedCopy {
-            let url = appSourceURL
-                .appending(path: "\(language).lproj/InfoPlist.strings")
-            let contents = try String(contentsOf: url, encoding: .utf8)
-            XCTAssertTrue(
-                contents.contains(
-                    "\"NSLocationWhenInUseUsageDescription\" = \"\(expected)\";"
-                ),
-                "Incorrect \(language) permission copy"
-            )
-        }
-    }
-
-    func testLocalizedPhotoLibraryPermissionCopyIsPresent() throws {
-        let expectedCopy = [
-            "en": "ComiNavi needs access to your photo library to save images you choose from the image viewer.",
-            "ja": "ComiNaviで選んだ画像を写真ライブラリに保存するために、写真へのアクセスが必要です。",
-            "ko": "ComiNavi에서 선택한 이미지를 사진 보관함에 저장하려면 사진 접근 권한이 필요합니다.",
-            "zh-Hans": "ComiNavi 需要访问你的照片图库，以保存你在图片查看器中选择的图片",
-            "zh-Hant": "ComiNavi 需要取用你的照片圖庫，以儲存你在圖片瀏覽器中選取的圖片",
-        ]
-
-        let appSourceURL = sourceCatalogURL.deletingLastPathComponent()
-        let basePlistData = try Data(contentsOf: appSourceURL.appending(path: "Info.plist"))
-        let basePlist = try XCTUnwrap(
-            PropertyListSerialization.propertyList(from: basePlistData, format: nil)
-                as? [String: Any]
-        )
-        XCTAssertEqual(
-            basePlist["NSPhotoLibraryAddUsageDescription"] as? String,
-            expectedCopy["en"]
-        )
-
-        for (language, expected) in expectedCopy {
-            let url = appSourceURL
-                .appending(path: "\(language).lproj/InfoPlist.strings")
-            let contents = try String(contentsOf: url, encoding: .utf8)
-            XCTAssertTrue(
-                contents.contains(
-                    "\"NSPhotoLibraryAddUsageDescription\" = \"\(expected)\";"
-                ),
-                "Incorrect \(language) photo-library permission copy"
-            )
+            for (language, expected) in expectedCopy {
+                let url = appSourceURL
+                    .appending(path: "\(language).lproj/InfoPlist.strings")
+                let contents = try String(contentsOf: url, encoding: .utf8)
+                XCTAssertTrue(
+                    contents.contains("\"\(key)\" = \"\(expected)\";"),
+                    "Incorrect \(language) \(key) copy"
+                )
+            }
         }
     }
 

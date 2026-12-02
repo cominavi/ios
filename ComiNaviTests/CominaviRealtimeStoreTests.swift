@@ -245,59 +245,46 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         )
     }
 
-    func testChangedCachedSnapshotIsWrittenOnce() async throws {
-        let cache = InMemoryRealtimeCacheStore()
-        let seedStore = CominaviRealtimeStore(
-            client: RealtimeFetchingStub(pages: [
-                CominaviRealtimeUpdatePage(updates: [], hasMore: false),
-            ]),
-            cacheStore: cache
+    func testChangedOrMigrationRequiredCachedSnapshotIsWrittenOnce() async throws {
+        // A changed page, or an unchanged page whose cache needs a durable
+        // migration, is written exactly once.
+        let changedPage = CominaviRealtimeUpdatePage(
+            updates: [try update(
+                cursor: 1,
+                stateKind: "presence",
+                stateValue: "open",
+                occurredAt: "2026-08-15T03:00:00Z"
+            )],
+            hasMore: false
         )
-        try await seedStore.refresh(eventNumber: 108, minimumInterval: 0)
-        await cache.resetSaveCount()
+        let unchangedPage = CominaviRealtimeUpdatePage(updates: [], hasMore: false)
+        for (label, page, requiresMigration) in [
+            ("changed", changedPage, false),
+            ("migration required", unchangedPage, true),
+        ] {
+            let cache = InMemoryRealtimeCacheStore()
+            let seedStore = CominaviRealtimeStore(
+                client: RealtimeFetchingStub(pages: [
+                    CominaviRealtimeUpdatePage(updates: [], hasMore: false),
+                ]),
+                cacheStore: cache
+            )
+            try await seedStore.refresh(eventNumber: 108, minimumInterval: 0)
+            await cache.resetSaveCount()
+            if requiresMigration {
+                await cache.requireRewriteOnNextLoad()
+            }
 
-        let client = RealtimeFetchingStub(pages: [
-            CominaviRealtimeUpdatePage(
-                updates: [try update(
-                    cursor: 1,
-                    stateKind: "presence",
-                    stateValue: "open",
-                    occurredAt: "2026-08-15T03:00:00Z"
-                )],
-                hasMore: false
-            ),
-        ])
-        let store = CominaviRealtimeStore(client: client, cacheStore: cache)
-        try await store.refresh(eventNumber: 108, minimumInterval: 0)
-        await store.waitForRevalidation(eventNumber: 108)
+            let store = CominaviRealtimeStore(
+                client: RealtimeFetchingStub(pages: [page]),
+                cacheStore: cache
+            )
+            try await store.refresh(eventNumber: 108, minimumInterval: 0)
+            await store.waitForRevalidation(eventNumber: 108)
 
-        let changedSaveCount = await cache.saveCount()
-        XCTAssertEqual(changedSaveCount, 1)
-    }
-
-    func testUnchangedCacheIsRewrittenWhenDurableMigrationIsRequired() async throws {
-        let cache = InMemoryRealtimeCacheStore()
-        let seedStore = CominaviRealtimeStore(
-            client: RealtimeFetchingStub(pages: [
-                CominaviRealtimeUpdatePage(updates: [], hasMore: false),
-            ]),
-            cacheStore: cache
-        )
-        try await seedStore.refresh(eventNumber: 108, minimumInterval: 0)
-        await cache.resetSaveCount()
-        await cache.requireRewriteOnNextLoad()
-
-        let store = CominaviRealtimeStore(
-            client: RealtimeFetchingStub(pages: [
-                CominaviRealtimeUpdatePage(updates: [], hasMore: false),
-            ]),
-            cacheStore: cache
-        )
-        try await store.refresh(eventNumber: 108, minimumInterval: 0)
-        await store.waitForRevalidation(eventNumber: 108)
-
-        let saveCount = await cache.saveCount()
-        XCTAssertEqual(saveCount, 1)
+            let saveCount = await cache.saveCount()
+            XCTAssertEqual(saveCount, 1, label)
+        }
     }
 
     func testDiskSnapshotIsReturnedWhileNetworkRevalidates() async throws {

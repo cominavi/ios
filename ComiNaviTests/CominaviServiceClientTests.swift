@@ -322,64 +322,8 @@ final class CominaviServiceClientTests: XCTestCase {
         } catch CominaviServiceError.invalidResponse {}
     }
 
-    func testRealtimeSnapshotRejectsZeroCursorForIncrementalPage() async throws {
-        let response = try realtimeResponse(
-            tagOverlay: nil,
-            updates: [realtimeUpdateObject(
-                cursor: 0,
-                stateKind: "shinagaki",
-                stateValue: "published"
-            )]
-        )
-        let transport = StaticCominaviTransport(responses: [
-            "GET /api/v2/events/108/updates": (200, response),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
-
-        do {
-            _ = try await client.realtimeUpdates(
-                eventNumber: 108,
-                afterCursor: 0,
-                publicationRevision: CominaviRealtimeUpdatePage.absentPublicationRevision,
-                tagRevision: nil
-            )
-            XCTFail("An incremental update must advance beyond the current cursor")
-        } catch CominaviServiceError.invalidResponse {}
-    }
-
-    func testRealtimeSnapshotRejectsResetBaselineThatDoesNotReachPublicationCursor()
-        async throws
-    {
-        let response = try realtimeResponse(
-            tagOverlay: nil,
-            publicationRevision: String(repeating: "c", count: 64),
-            publicationGeneration: 2,
-            publicationCursor: 10,
-            resetRequired: true,
-            updates: [realtimeUpdateObject(
-                cursor: 2,
-                stateKind: "attendance",
-                stateValue: "absent"
-            )]
-        )
-        let transport = StaticCominaviTransport(responses: [
-            "GET /api/v2/events/108/updates": (200, response),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
-
-        do {
-            _ = try await client.realtimeUpdates(
-                eventNumber: 108,
-                afterCursor: 0,
-                publicationRevision: CominaviRealtimeUpdatePage.absentPublicationRevision,
-                tagRevision: nil
-            )
-            XCTFail("A reset response must not contain cursors before publicationCursor")
-        } catch CominaviServiceError.invalidResponse {}
-    }
-
-    func testRealtimeSnapshotRejectsSemanticallyInvalidTagOverlay() async throws {
-        let unsorted = makeTagOverlay(
+    func testRealtimeSnapshotRejectsInvalidResponses() async throws {
+        let unsortedOverlay = makeTagOverlay(
             terms: [
                 CominaviCircleTagTerm(id: "work.z", label: "Z", kind: .work),
                 CominaviCircleTagTerm(id: "work.a", label: "A", kind: .work),
@@ -391,25 +335,68 @@ final class CominaviServiceClientTests: XCTestCase {
                 ),
             ]
         )
-        let transport = StaticCominaviTransport(responses: [
-            "GET /api/v2/events/108/updates": (
-                200,
+        // `tagRevision: nil` is the legacy request, which the two-argument
+        // overload also sends.
+        let cases: [(reason: String, response: Data, tagRevision: String?)] = [
+            (
+                "An incremental update must advance beyond the current cursor",
                 try realtimeResponse(
-                    tagOverlay: unsorted,
-                    tagOverlayStatus: .current
-                )
+                    tagOverlay: nil,
+                    updates: [realtimeUpdateObject(
+                        cursor: 0,
+                        stateKind: "shinagaki",
+                        stateValue: "published"
+                    )]
+                ),
+                nil
             ),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
-
-        do {
-            _ = try await client.realtimeUpdates(
-                eventNumber: 108,
-                afterCursor: 0,
-                tagRevision: CominaviCircleTagOverlay.absentRevision
-            )
-            XCTFail("Unsorted overlay terms must be rejected")
-        } catch CominaviServiceError.invalidResponse {}
+            (
+                "A reset response must not contain cursors before publicationCursor",
+                try realtimeResponse(
+                    tagOverlay: nil,
+                    publicationRevision: String(repeating: "c", count: 64),
+                    publicationGeneration: 2,
+                    publicationCursor: 10,
+                    resetRequired: true,
+                    updates: [realtimeUpdateObject(
+                        cursor: 2,
+                        stateKind: "attendance",
+                        stateValue: "absent"
+                    )]
+                ),
+                nil
+            ),
+            (
+                "Unsorted overlay terms must be rejected",
+                try realtimeResponse(tagOverlay: unsortedOverlay, tagOverlayStatus: .current),
+                CominaviCircleTagOverlay.absentRevision
+            ),
+            (
+                "A tag-aware response must include its authority status",
+                try realtimeResponse(tagOverlay: nil),
+                CominaviCircleTagOverlay.absentRevision
+            ),
+            (
+                "Legacy responses must remain wire-identical",
+                try realtimeResponse(tagOverlay: nil, tagOverlayStatus: .unavailable),
+                nil
+            ),
+        ]
+        for testCase in cases {
+            let transport = StaticCominaviTransport(responses: [
+                "GET /api/v2/events/108/updates": (200, testCase.response),
+            ])
+            let client = try makeAuthenticatedClient(transport: transport)
+            do {
+                _ = try await client.realtimeUpdates(
+                    eventNumber: 108,
+                    afterCursor: 0,
+                    publicationRevision: CominaviRealtimeUpdatePage.absentPublicationRevision,
+                    tagRevision: testCase.tagRevision
+                )
+                XCTFail(testCase.reason)
+            } catch CominaviServiceError.invalidResponse {}
+        }
     }
 
     func testRealtimeSnapshotDecodesAbsentTagOverlayStatus() async throws {
@@ -456,40 +443,6 @@ final class CominaviServiceClientTests: XCTestCase {
         )
     }
 
-    func testRealtimeSnapshotRejectsMissingStatusForTagAwareRequest() async throws {
-        let transport = StaticCominaviTransport(responses: [
-            "GET /api/v2/events/108/updates": (
-                200,
-                try realtimeResponse(tagOverlay: nil)
-            ),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
-
-        do {
-            _ = try await client.realtimeUpdates(
-                eventNumber: 108,
-                afterCursor: 0,
-                tagRevision: CominaviCircleTagOverlay.absentRevision
-            )
-            XCTFail("A tag-aware response must include its authority status")
-        } catch CominaviServiceError.invalidResponse {}
-    }
-
-    func testLegacyRealtimeSnapshotRejectsUnexpectedTagAuthorityFields() async throws {
-        let transport = StaticCominaviTransport(responses: [
-            "GET /api/v2/events/108/updates": (
-                200,
-                try realtimeResponse(tagOverlay: nil, tagOverlayStatus: .unavailable)
-            ),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
-
-        do {
-            _ = try await client.realtimeUpdates(eventNumber: 108, afterCursor: 0)
-            XCTFail("Legacy responses must remain wire-identical")
-        } catch CominaviServiceError.invalidResponse {}
-    }
-
     func testTagOverlayRevisionMatchesBackendCanonicalFixture() throws {
         let overlay = CominaviCircleTagOverlay(
             schemaVersion: 1,
@@ -534,34 +487,19 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertNoThrow(try overlay.validate())
     }
 
-    func testTagOverlayRejectsBlankLabels() {
-        let overlay = makeTagOverlay(
-            terms: [
-                CominaviCircleTagTerm(id: "content.r18", label: " \n ", kind: .content),
-            ],
-            circles: [
-                CominaviCircleTagAssignment(wcID: 23_000_001, tagIDs: ["content.r18"]),
-            ]
-        )
+    func testTagOverlayRejectsBlankLabelsAndControlCharacters() {
+        for label in [" \n ", "R-18\u{007f}"] {
+            let overlay = makeTagOverlay(
+                terms: [
+                    CominaviCircleTagTerm(id: "content.r18", label: label, kind: .content),
+                ],
+                circles: [
+                    CominaviCircleTagAssignment(wcID: 23_000_001, tagIDs: ["content.r18"]),
+                ]
+            )
 
-        XCTAssertThrowsError(try overlay.validate())
-    }
-
-    func testTagOverlayRejectsControlCharactersInLabels() {
-        let overlay = makeTagOverlay(
-            terms: [
-                CominaviCircleTagTerm(
-                    id: "content.r18",
-                    label: "R-18\u{007f}",
-                    kind: .content
-                ),
-            ],
-            circles: [
-                CominaviCircleTagAssignment(wcID: 23_000_001, tagIDs: ["content.r18"]),
-            ]
-        )
-
-        XCTAssertThrowsError(try overlay.validate())
+            XCTAssertThrowsError(try overlay.validate(), label.debugDescription)
+        }
     }
 
     func testTagOverlayLabelLimitCountsUnicodeScalars() {
@@ -1556,45 +1494,38 @@ final class CominaviServiceClientTests: XCTestCase {
         }
     }
 
-    func testGeneratedXFollowingImportPreservesCooldownError() async throws {
-        let nextAllowedAt = "2026-08-11T09:00:00Z"
-        let response = Data(
-            #"{"error":"following_import_rate_limited","message":"Try later.","nextAllowedAt":"2026-08-11T09:00:00Z"}"#.utf8
-        )
-        let transport = StaticCominaviTransport(responses: [
-            "POST /api/v2/imports/x-followings": (429, response),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
+    func testGeneratedXFollowingImportPreservesTypedServerErrors() async throws {
+        let limitMessage = "This X account follows more than 5,000 people. ComiNavi can import up to 5,000 accounts."
+        let cases: [(status: Int, body: String, code: String, message: String, date: Date?)] = [
+            (
+                429,
+                #"{"error":"following_import_rate_limited","message":"Try later.","nextAllowedAt":"2026-08-11T09:00:00Z"}"#,
+                "following_import_rate_limited",
+                "Try later.",
+                try fixtureDate("2026-08-11T09:00:00Z")
+            ),
+            (
+                422,
+                #"{"error":"twitter_following_limit_exceeded","message":"\#(limitMessage)"}"#,
+                "twitter_following_limit_exceeded",
+                limitMessage,
+                nil
+            ),
+        ]
+        for testCase in cases {
+            let transport = StaticCominaviTransport(responses: [
+                "POST /api/v2/imports/x-followings": (testCase.status, Data(testCase.body.utf8)),
+            ])
+            let client = try makeAuthenticatedClient(transport: transport)
 
-        do {
-            _ = try await client.importXFollowings(userName: "cominavi")
-            XCTFail("A cooldown response must remain typed")
-        } catch FollowingImportAPIError.server(let code, let message, let date) {
-            XCTAssertEqual(code, "following_import_rate_limited")
-            XCTAssertEqual(message, "Try later.")
-            XCTAssertEqual(date, try fixtureDate(nextAllowedAt))
-        }
-    }
-
-    func testGeneratedXFollowingImportPreservesFollowingLimitError() async throws {
-        let response = Data(
-            #"{"error":"twitter_following_limit_exceeded","message":"This X account follows more than 5,000 people. ComiNavi can import up to 5,000 accounts."}"#.utf8
-        )
-        let transport = StaticCominaviTransport(responses: [
-            "POST /api/v2/imports/x-followings": (422, response),
-        ])
-        let client = try makeAuthenticatedClient(transport: transport)
-
-        do {
-            _ = try await client.importXFollowings(userName: "cominavi")
-            XCTFail("A following-limit response must remain typed")
-        } catch FollowingImportAPIError.server(let code, let message, let date) {
-            XCTAssertEqual(code, "twitter_following_limit_exceeded")
-            XCTAssertEqual(
-                message,
-                "This X account follows more than 5,000 people. ComiNavi can import up to 5,000 accounts."
-            )
-            XCTAssertNil(date)
+            do {
+                _ = try await client.importXFollowings(userName: "cominavi")
+                XCTFail("HTTP \(testCase.status) must remain a typed server error")
+            } catch FollowingImportAPIError.server(let code, let message, let date) {
+                XCTAssertEqual(code, testCase.code)
+                XCTAssertEqual(message, testCase.message)
+                XCTAssertEqual(date, testCase.date)
+            }
         }
     }
 

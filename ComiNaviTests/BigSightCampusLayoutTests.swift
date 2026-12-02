@@ -378,29 +378,6 @@ final class BigSightCampusLayoutTests: XCTestCase {
         XCTAssertFalse(campus.facilities.contains { $0.id.hasPrefix("c108-") })
     }
 
-    func testC108AddsEventScopedContextAndCorrectClosureGroundTruth() throws {
-        let campus = try XCTUnwrap(
-            makeCampus(
-                [
-                    hall(id: 1, name: "東123", mapName: "E123"),
-                    hall(id: 2, name: "東7", mapName: "E7"),
-                    hall(id: 3, name: "西12", mapName: "W12"),
-                    hall(id: 4, name: "南12", mapName: "S12"),
-                ], eventNumber: 108))
-
-        XCTAssertEqual(campus.facilities.count, 82)
-        let closedHalls = try XCTUnwrap(campus.facilities.first { $0.id == "c108-east456-closed" })
-        XCTAssertTrue(closedHalls.detail?.contains("2026") == true)
-        XCTAssertNil(campus.facilities.first { $0.id == "c108-east123-closed" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-east-entry" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-afternoon-entry" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-qr-exchange-station" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-east-international" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-cosplay-east8" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-east-waiting-restroom" })
-        XCTAssertNotNil(campus.facilities.first { $0.id == "c108-west-waiting-restroom" })
-    }
-
     func testC108ContextCoversEveryRequestedBehaviorAndFacilityClass() throws {
         let campus = try XCTUnwrap(
             makeCampus(
@@ -484,6 +461,9 @@ final class BigSightCampusLayoutTests: XCTestCase {
             requiredIDs.isSubset(of: actualIDs),
             "Missing IDs: \(requiredIDs.subtracting(actualIDs))")
         XCTAssertNil(campus.facilities.first { $0.id == "c108-east123-closed" })
+        XCTAssertEqual(campus.facilities.count, 82)
+        let closedHalls = try XCTUnwrap(campus.facilities.first { $0.id == "c108-east456-closed" })
+        XCTAssertTrue(closedHalls.detail?.contains("2026") == true)
 
         XCTAssertGreaterThanOrEqual(campus.facilities.filter { $0.kind == .restroom }.count, 19)
         XCTAssertGreaterThanOrEqual(

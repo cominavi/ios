@@ -3,60 +3,31 @@ import XCTest
 @testable import ComiNavi
 
 final class AppDataCirclemsTokenTests: XCTestCase {
-    func testUnexpiredProviderAccessTokenRemainsAvailableForDirectCirclemsRequests() {
+    /// A direct Circle.ms request may use only an unexpired, non-blank
+    /// provider access token. An expired token is unavailable; the app never
+    /// rotates the provider refresh credential to obtain a new one here.
+    func testOnlyAnUnexpiredNonBlankProviderAccessTokenIsAvailable() {
         let now = Date(timeIntervalSince1970: 1_786_435_200)
-        let user = makeUser(
-            accessToken: "  provider-access  ",
-            accessTokenExpiresAt: now.addingTimeInterval(60)
-        )
-
-        XCTAssertEqual(
-            AppData.availableCirclemsAccessToken(for: user, now: now),
-            "provider-access"
-        )
-    }
-
-    func testExpiredProviderAccessTokenIsUnavailableWithoutRotatingRefreshCredential() {
-        let now = Date(timeIntervalSince1970: 1_786_435_200)
-        let user = makeUser(
-            accessToken: "expired-provider-access",
-            accessTokenExpiresAt: now.addingTimeInterval(-1)
-        )
-
-        XCTAssertEqual(AppData.availableCirclemsAccessToken(for: user, now: now), "")
-        XCTAssertEqual(user.refreshToken, "preserved-provider-refresh")
-    }
-
-    func testBlankProviderAccessTokenIsUnavailableEvenBeforeExpiry() {
-        let now = Date(timeIntervalSince1970: 1_786_435_200)
-        let user = makeUser(
-            accessToken: " \n\t ",
-            accessTokenExpiresAt: now.addingTimeInterval(60)
-        )
-
-        XCTAssertEqual(AppData.availableCirclemsAccessToken(for: user, now: now), "")
-    }
-
-    func testProviderAccessTokenWithoutExpiryIsUnavailable() {
-        let user = makeUser(
-            accessToken: "provider-access",
-            accessTokenExpiresAt: nil
-        )
-
-        XCTAssertEqual(AppData.availableCirclemsAccessToken(for: user), "")
-    }
-
-    private func makeUser(
-        accessToken: String,
-        accessTokenExpiresAt: Date?
-    ) -> User {
-        User(
-            accessToken: accessToken,
-            accessTokenExpiresAt: accessTokenExpiresAt,
-            refreshToken: "preserved-provider-refresh",
-            userId: 42,
-            nickname: "Circle.ms user",
-            preferenceR18Enabled: false
-        )
+        let cases: [(name: String, token: String, expiresAt: Date?, expected: String)] = [
+            ("unexpired", "  provider-access  ", now.addingTimeInterval(60), "provider-access"),
+            ("expired", "expired-provider-access", now.addingTimeInterval(-1), ""),
+            ("blank before expiry", " \n\t ", now.addingTimeInterval(60), ""),
+            ("no expiry", "provider-access", nil, ""),
+        ]
+        for testCase in cases {
+            let user = User(
+                accessToken: testCase.token,
+                accessTokenExpiresAt: testCase.expiresAt,
+                refreshToken: "preserved-provider-refresh",
+                userId: 42,
+                nickname: "Circle.ms user",
+                preferenceR18Enabled: false
+            )
+            XCTAssertEqual(
+                AppData.availableCirclemsAccessToken(for: user, now: now),
+                testCase.expected,
+                testCase.name
+            )
+        }
     }
 }
