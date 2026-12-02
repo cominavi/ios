@@ -182,62 +182,40 @@ final class CominaviCatalogTests: XCTestCase {
         XCTAssertFalse(configuration.allowsRemoteMetadata)
     }
 
-    func testRangeDownloadAcceptsStreamingResponseWithoutContentLength() async throws {
-        let root = try temporaryDirectory(named: "range-streaming")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let fixture = try makeCatalogDatabase(in: root, versionID: "c108-streaming-v1")
-        let transport = CatalogTransportStub(
-            artifact: try Data(contentsOf: fixture.databaseURL),
-            catalog: fixture.catalog,
-            omitsContentLength: true
-        )
-        let installer = CominaviCatalogInstaller(
-            authorizer: CatalogAuthorizerStub(),
-            transport: transport,
-            rootDirectory: root.appendingPathComponent("installed"),
-            chunkBytes: 64 * 1_024,
-            retryDelay: .zero
-        )
+    func testRangeDownloadAcceptsStreamingOrProxyResponsesWithoutAdvisoryHeaders() async throws {
+        // A streaming response omits Content-Length; a proxy may drop the
+        // advisory Accept-Ranges header. Neither may block installation.
+        for omitsContentLength in [true, false] {
+            let label = omitsContentLength ? "streaming" : "proxy"
+            let root = try temporaryDirectory(named: "range-\(label)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let fixture = try makeCatalogDatabase(in: root, versionID: "c108-\(label)-v1")
+            let transport = CatalogTransportStub(
+                artifact: try Data(contentsOf: fixture.databaseURL),
+                catalog: fixture.catalog,
+                omitsContentLength: omitsContentLength,
+                omitsAcceptRanges: !omitsContentLength
+            )
+            let installer = CominaviCatalogInstaller(
+                authorizer: CatalogAuthorizerStub(),
+                transport: transport,
+                rootDirectory: root.appendingPathComponent("installed"),
+                chunkBytes: 64 * 1_024,
+                retryDelay: .zero
+            )
 
-        let installed = try await installer.install(
-            fixture.catalog,
-            publicUserID: "account-a",
-            progress: nil
-        )
+            let installed = try await installer.install(
+                fixture.catalog,
+                publicUserID: "account-a",
+                progress: nil
+            )
 
-        XCTAssertTrue(installed.isCurrentVersion)
-        XCTAssertNoThrow(
-            try CirclemsDataSource.validateDatabase(at: installed.url, type: .main)
-        )
-    }
-
-    func testRangeDownloadAcceptsResponseWithoutAdvisoryAcceptRangesHeader() async throws {
-        let root = try temporaryDirectory(named: "range-proxy-headers")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let fixture = try makeCatalogDatabase(in: root, versionID: "c108-proxy-v1")
-        let transport = CatalogTransportStub(
-            artifact: try Data(contentsOf: fixture.databaseURL),
-            catalog: fixture.catalog,
-            omitsAcceptRanges: true
-        )
-        let installer = CominaviCatalogInstaller(
-            authorizer: CatalogAuthorizerStub(),
-            transport: transport,
-            rootDirectory: root.appendingPathComponent("installed"),
-            chunkBytes: 64 * 1_024,
-            retryDelay: .zero
-        )
-
-        let installed = try await installer.install(
-            fixture.catalog,
-            publicUserID: "account-a",
-            progress: nil
-        )
-
-        XCTAssertTrue(installed.isCurrentVersion)
-        XCTAssertNoThrow(
-            try CirclemsDataSource.validateDatabase(at: installed.url, type: .main)
-        )
+            XCTAssertTrue(installed.isCurrentVersion, label)
+            XCTAssertNoThrow(
+                try CirclemsDataSource.validateDatabase(at: installed.url, type: .main),
+                label
+            )
+        }
     }
 
     func testCancellationPreservesCheckpointAndRelaunchContinuesAtDurableRangeBoundary() async throws {

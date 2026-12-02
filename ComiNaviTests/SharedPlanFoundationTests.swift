@@ -975,8 +975,20 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertNotEqual(requestIDs[0], requestIDs[1])
     }
 
+    /// Both discard entry points, the bulk per-plan discard and the single
+    /// write discard, refetch authority after a newer refresh wins.
     @MainActor
-    func testBulkQuarantineDiscardRefetchesAfterNewerRefreshWins() async throws {
+    func testBulkAndSingleQuarantineDiscardRefetchAfterNewerRefreshWins() async throws {
+        for bulk in [true, false] {
+            try await assertQuarantineDiscardRefetchesAfterNewerRefreshWins(bulk: bulk)
+        }
+    }
+
+    @MainActor
+    private func assertQuarantineDiscardRefetchesAfterNewerRefreshWins(
+        bulk: Bool
+    ) async throws {
+        let label = bulk ? "Bulk discard" : "Single discard"
         let planID = UUID().uuidString.lowercased()
         let stale = makePlan(id: planID, revision: 4)
         var newer = stale
@@ -986,7 +998,7 @@ final class SharedPlanFoundationTests: XCTestCase {
         let quarantined = makeQuarantinedRename(
             planID: planID,
             baseRevision: 3,
-            name: "破棄する端末名"
+            name: bulk ? "破棄する端末名" : "個別破棄する端末名"
         )
         let persistence = FaultInjectingSharedPlanPersistence()
         try await persistence.saveQuarantinedRESTWrites(
@@ -1004,13 +1016,17 @@ final class SharedPlanFoundationTests: XCTestCase {
 
         await remote.suspendNextFetch(returning: [stale])
         let discard = Task { @MainActor in
-            try await store.discardQuarantinedMetadataChanges(planID: planID)
+            if bulk {
+                try await store.discardQuarantinedMetadataChanges(planID: planID)
+            } else {
+                try await store.discardQuarantinedWrite(id: quarantined.id)
+            }
         }
         guard await eventually({ await remote.isFetchSuspended }) else {
             await remote.releaseSuspendedFetch()
             discard.cancel()
             _ = try? await discard.value
-            return XCTFail("Bulk discard did not reach its forced authoritative fetch")
+            return XCTFail("\(label) did not reach its forced authoritative fetch")
         }
         await remote.setPlan(newer)
         let refresh = Task { @MainActor in await store.refresh() }
@@ -1020,20 +1036,20 @@ final class SharedPlanFoundationTests: XCTestCase {
             refresh.cancel()
             _ = try? await discard.value
             await refresh.value
-            return XCTFail("Concurrent refresh did not fetch newer authority")
+            return XCTFail("\(label): concurrent refresh did not fetch newer authority")
         }
         await refresh.value
-        XCTAssertEqual(store.plans.first?.revision, 5)
+        XCTAssertEqual(store.plans.first?.revision, 5, label)
 
         await remote.releaseSuspendedFetch()
         try await discard.value
 
-        XCTAssertTrue(store.quarantinedRESTWrites.isEmpty)
-        XCTAssertEqual(store.plans.first?.revision, 5)
+        XCTAssertTrue(store.quarantinedRESTWrites.isEmpty, label)
+        XCTAssertEqual(store.plans.first?.revision, 5, label)
         let durablePlan = try await persistence.loadedPlan(id: planID)
-        XCTAssertEqual(durablePlan?.revision, 5)
+        XCTAssertEqual(durablePlan?.revision, 5, label)
         let fetchCount = await remote.fetchCount
-        XCTAssertEqual(fetchCount, 3)
+        XCTAssertEqual(fetchCount, 3, label)
     }
 
     @MainActor
@@ -1099,67 +1115,6 @@ final class SharedPlanFoundationTests: XCTestCase {
         let durableWrites = try await persistence.loadRESTWrites()
         XCTAssertEqual(durablePlan?.revision, 5)
         XCTAssertEqual(durableWrites.first?.baseRevision, 5)
-        let fetchCount = await remote.fetchCount
-        XCTAssertEqual(fetchCount, 3)
-    }
-
-    @MainActor
-    func testSingleMetadataDiscardRefetchesAfterNewerRefreshWins() async throws {
-        let planID = UUID().uuidString.lowercased()
-        let stale = makePlan(id: planID, revision: 4)
-        var newer = stale
-        newer.name = "新しいサーバー名"
-        newer.revision = 5
-        newer.updatedAt = Date(timeIntervalSince1970: 5)
-        let quarantined = makeQuarantinedRename(
-            planID: planID,
-            baseRevision: 3,
-            name: "個別破棄する端末名"
-        )
-        let persistence = FaultInjectingSharedPlanPersistence()
-        try await persistence.saveQuarantinedRESTWrites(
-            [quarantined],
-            currentPlan: stale
-        )
-        let remote = AuthorityInterleavingRemoteStub(plan: stale)
-        let store = SharedPlanStore(
-            persistence: persistence,
-            remote: remote,
-            automaticallySchedulesOutboxDrain: false,
-            actorUserID: { "user-1" }
-        )
-        await store.load()
-
-        await remote.suspendNextFetch(returning: [stale])
-        let discard = Task { @MainActor in
-            try await store.discardQuarantinedWrite(id: quarantined.id)
-        }
-        guard await eventually({ await remote.isFetchSuspended }) else {
-            await remote.releaseSuspendedFetch()
-            discard.cancel()
-            _ = try? await discard.value
-            return XCTFail("Single discard did not reach its forced authoritative fetch")
-        }
-        await remote.setPlan(newer)
-        let refresh = Task { @MainActor in await store.refresh() }
-        guard await eventually({ await remote.fetchCount >= 2 }) else {
-            await remote.releaseSuspendedFetch()
-            discard.cancel()
-            refresh.cancel()
-            _ = try? await discard.value
-            await refresh.value
-            return XCTFail("Concurrent refresh did not fetch newer authority")
-        }
-        await refresh.value
-        XCTAssertEqual(store.plans.first?.revision, 5)
-
-        await remote.releaseSuspendedFetch()
-        try await discard.value
-
-        XCTAssertTrue(store.quarantinedRESTWrites.isEmpty)
-        XCTAssertEqual(store.plans.first?.revision, 5)
-        let durablePlan = try await persistence.loadedPlan(id: planID)
-        XCTAssertEqual(durablePlan?.revision, 5)
         let fetchCount = await remote.fetchCount
         XCTAssertEqual(fetchCount, 3)
     }

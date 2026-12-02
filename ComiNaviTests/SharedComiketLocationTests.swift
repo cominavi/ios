@@ -26,15 +26,6 @@ final class SharedComiketLocationTests: XCTestCase {
     )
   }
 
-  func testLinkWithoutSideDoesNotInventOne() throws {
-    let url = try XCTUnwrap(
-      URL(
-        string: "cominavi://place?v=1&event=108&day=1&map=2&block_id=10&space=7"
-      ))
-
-    XCTAssertNil(try XCTUnwrap(SharedComiketLocation(url: url)).subspace)
-  }
-
   func testLegacyQueryLinkRemainsReadable() throws {
     let url = try XCTUnwrap(
       URL(
@@ -42,6 +33,7 @@ final class SharedComiketLocationTests: XCTestCase {
       ))
 
     let location = try XCTUnwrap(SharedComiketLocation(url: url))
+    // A link without a side must not invent one.
     XCTAssertNil(location.subspace)
     XCTAssertEqual(location.url.absoluteString, "cominavi://p/AWwBAgoHAA")
   }

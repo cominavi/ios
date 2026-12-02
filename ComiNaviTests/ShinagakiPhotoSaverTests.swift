@@ -30,50 +30,26 @@ final class ShinagakiPhotoSaverTests: XCTestCase {
         )
     }
 
-    func testAuthorizedSavePassesRawImageDataToPhotoLibrary() async {
+    func testAuthorizationStatusDecidesWhetherRawImageDataReachesPhotoLibrary() async {
+        // Limited access is allowed defensively. Denied and restricted access
+        // never attempt a photo-library change.
         let imageData = Data([0xFF, 0xD8, 0xFF, 0xD9])
-        let spy = PhotoLibrarySpy(authorizationStatus: .authorized)
-        let saver = makeSaver(spy: spy)
+        let cases: [(PHAuthorizationStatus, ShinagakiPhotoSaveStatus, [Data])] = [
+            (.authorized, .saved, [imageData]),
+            (.limited, .saved, [imageData]),
+            (.denied, .permissionDenied, []),
+            (.restricted, .restricted, []),
+        ]
+        for (authorizationStatus, expectedStatus, expectedSavedData) in cases {
+            let spy = PhotoLibrarySpy(authorizationStatus: authorizationStatus)
+            let saver = makeSaver(spy: spy)
 
-        let status = await saver.save(imageData)
-        let savedData = await spy.savedData
+            let status = await saver.save(imageData)
+            let savedData = await spy.savedData
 
-        XCTAssertEqual(status, .saved)
-        XCTAssertEqual(savedData, [imageData])
-    }
-
-    func testLimitedAuthorizationIsAllowedDefensively() async {
-        let imageData = Data([0x01])
-        let spy = PhotoLibrarySpy(authorizationStatus: .limited)
-        let saver = makeSaver(spy: spy)
-
-        let status = await saver.save(imageData)
-        let savedData = await spy.savedData
-
-        XCTAssertEqual(status, .saved)
-        XCTAssertEqual(savedData, [imageData])
-    }
-
-    func testDeniedAuthorizationDoesNotAttemptPhotoLibraryChanges() async {
-        let spy = PhotoLibrarySpy(authorizationStatus: .denied)
-        let saver = makeSaver(spy: spy)
-
-        let status = await saver.save(Data([0x01]))
-        let savedData = await spy.savedData
-
-        XCTAssertEqual(status, .permissionDenied)
-        XCTAssertTrue(savedData.isEmpty)
-    }
-
-    func testRestrictedAuthorizationDoesNotAttemptPhotoLibraryChanges() async {
-        let spy = PhotoLibrarySpy(authorizationStatus: .restricted)
-        let saver = makeSaver(spy: spy)
-
-        let status = await saver.save(Data([0x01]))
-        let savedData = await spy.savedData
-
-        XCTAssertEqual(status, .restricted)
-        XCTAssertTrue(savedData.isEmpty)
+            XCTAssertEqual(status, expectedStatus, "\(authorizationStatus.rawValue)")
+            XCTAssertEqual(savedData, expectedSavedData, "\(authorizationStatus.rawValue)")
+        }
     }
 
     func testPhotoLibraryFailureReturnsFailed() async {

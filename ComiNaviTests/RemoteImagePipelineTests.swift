@@ -5,82 +5,46 @@ import XCTest
 
 final class RemoteImagePipelineTests: XCTestCase {
     @MainActor
-    func testDisplayedDownloadPreservesExactBytesForOfflineExport() async throws {
+    func testDisplayedOrDownsampledDownloadPreservesExactBytesForOfflineExport() async throws {
         RemoteImagePipeline.configureCaches()
 
-        let url = try XCTUnwrap(
-            URL(string: "https://remote-image-pipeline.test/\(UUID().uuidString).png")
-        )
-        let data = makePNG()
-        let cache = RemoteImagePipeline.cache(for: .shinagaki)
-        let downloader = ImageDownloader(name: "RemoteImagePipelineTests-\(UUID())")
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [RemoteImagePipelineURLProtocol.self]
-        downloader.sessionConfiguration = configuration
-        RemoteImagePipelineURLProtocol.setResponseData(data, for: url)
-        defer {
+        for targetPixelSize in [nil, CGSize(width: 8, height: 8)] as [CGSize?] {
+            let label = targetPixelSize == nil ? "displayed" : "downsampled"
+            let url = try XCTUnwrap(
+                URL(string: "https://remote-image-pipeline.test/\(UUID().uuidString).png")
+            )
+            let data = makePNG()
+            let cache = RemoteImagePipeline.cache(for: .shinagaki)
+            let downloader = ImageDownloader(name: "RemoteImagePipelineTests-\(UUID())")
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [RemoteImagePipelineURLProtocol.self]
+            downloader.sessionConfiguration = configuration
+            RemoteImagePipelineURLProtocol.setResponseData(data, for: url)
+            defer {
+                RemoteImagePipelineURLProtocol.setResponseData(nil, for: url)
+                cache.clearMemoryCache()
+            }
+
+            let displayedImage = await RemoteImagePipeline.image(
+                for: url,
+                category: .shinagaki,
+                targetPixelSize: targetPixelSize,
+                downloader: downloader
+            )
+            XCTAssertNotNil(displayedImage, label)
+
             RemoteImagePipelineURLProtocol.setResponseData(nil, for: url)
             cache.clearMemoryCache()
+            XCTAssertEqual(cache.imageCachedType(forKey: url.absoluteString), .disk, label)
+
+            let exportedData = await RemoteImagePipeline.imageData(
+                for: url,
+                category: .shinagaki
+            )
+            XCTAssertEqual(exportedData, data, label)
+
+            try await cache.removeImage(forKey: url.absoluteString)
         }
-
-        let displayedImage = await RemoteImagePipeline.image(
-            for: url,
-            category: .shinagaki,
-            downloader: downloader
-        )
-        XCTAssertNotNil(displayedImage)
-
-        RemoteImagePipelineURLProtocol.setResponseData(nil, for: url)
-        cache.clearMemoryCache()
-        XCTAssertEqual(cache.imageCachedType(forKey: url.absoluteString), .disk)
-
-        let exportedData = await RemoteImagePipeline.imageData(
-            for: url,
-            category: .shinagaki
-        )
-        XCTAssertEqual(exportedData, data)
-
-        try await cache.removeImage(forKey: url.absoluteString)
-    }
-
-    @MainActor
-    func testDownsampledDownloadPreservesOriginalBytesForOfflineExport() async throws {
-        RemoteImagePipeline.configureCaches()
-
-        let url = try XCTUnwrap(
-            URL(string: "https://remote-image-pipeline.test/\(UUID().uuidString).png")
-        )
-        let data = makePNG()
-        let cache = RemoteImagePipeline.cache(for: .shinagaki)
-        let downloader = ImageDownloader(name: "RemoteImagePipelineTests-\(UUID())")
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [RemoteImagePipelineURLProtocol.self]
-        downloader.sessionConfiguration = configuration
-        RemoteImagePipelineURLProtocol.setResponseData(data, for: url)
-        defer {
-            RemoteImagePipelineURLProtocol.setResponseData(nil, for: url)
-            cache.clearMemoryCache()
-        }
-
-        let displayedImage = await RemoteImagePipeline.image(
-            for: url,
-            category: .shinagaki,
-            targetPixelSize: CGSize(width: 8, height: 8),
-            downloader: downloader
-        )
-        XCTAssertNotNil(displayedImage)
-
-        RemoteImagePipelineURLProtocol.setResponseData(nil, for: url)
-        cache.clearMemoryCache()
-        XCTAssertEqual(cache.imageCachedType(forKey: url.absoluteString), .disk)
-
-        let exportedData = await RemoteImagePipeline.imageData(
-            for: url,
-            category: .shinagaki
-        )
-        XCTAssertEqual(exportedData, data)
-
-        try await cache.removeImage(forKey: url.absoluteString)
     }
 
     @MainActor

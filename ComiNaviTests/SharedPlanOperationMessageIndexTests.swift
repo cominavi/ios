@@ -13,25 +13,20 @@ final class SharedPlanOperationMessageIndexTests: XCTestCase {
         XCTAssertTrue(records.isEmpty)
     }
 
-    func testOperationMessageCannotMasqueradeAsBootstrap() throws {
-        assertBootstrapRejected(try forgedBootstrap(
-            message: semanticMessage(Self.operationID),
-            forgery: .none
-        ))
-    }
-
-    func testBootstrapCannotPreseedCircleContent() throws {
-        assertBootstrapRejected(try forgedBootstrap(
-            message: nil,
-            forgery: .preseededCircle
-        ))
-    }
-
-    func testBootstrapCannotAddRootKeys() throws {
-        assertBootstrapRejected(try forgedBootstrap(
-            message: nil,
-            forgery: .extraRootKey
-        ))
+    func testForgedBootstrapFailsClosed() throws {
+        // An operation message cannot masquerade as the bootstrap change, and
+        // a bootstrap cannot preseed circle content or add root keys.
+        let forgeries: [(message: String?, forgery: BootstrapForgery)] = [
+            (semanticMessage(Self.operationID), .none),
+            (nil, .preseededCircle),
+            (nil, .extraRootKey),
+        ]
+        for (message, forgery) in forgeries {
+            assertBootstrapRejected(
+                try forgedBootstrap(message: message, forgery: forgery),
+                "\(forgery)"
+            )
+        }
     }
 
     func testConcurrentBootstrapRootObjectsFailClosed() throws {
@@ -189,15 +184,9 @@ final class SharedPlanOperationMessageIndexTests: XCTestCase {
         }
     }
 
-    func testMissingOperationMessageFailsClosed() async throws {
-        await assertMalformedHistory(try authoredDocument(
-                message: "Set circle presence",
-                operationID: Self.operationID
-            ))
-    }
-
-    func testMalformedOrUppercaseOperationMessageFailsClosed() async throws {
+    func testMissingMalformedOrUppercaseOperationMessageFailsClosed() async throws {
         for message in [
+            "Set circle presence",
             "operation:not-a-uuid",
             "operation:\(Self.operationID.uuidString)",
         ] {
@@ -211,23 +200,16 @@ final class SharedPlanOperationMessageIndexTests: XCTestCase {
         }
     }
 
-    func testDuplicateOperationMessageFailsClosed() async throws {
-        let bytes = try authoredDocument(
-            message: semanticMessage(Self.operationID),
-            operationID: Self.operationID,
-            trailingMessage: semanticMessage(Self.operationID)
-        )
-        await assertMalformedHistory(bytes)
-    }
-
-    func testExtraOperationMessageFailsClosed() async throws {
+    func testDuplicateOrExtraOperationMessageFailsClosed() async throws {
         let extra = UUID(uuidString: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")!
-        let bytes = try authoredDocument(
-            message: semanticMessage(Self.operationID),
-            operationID: Self.operationID,
-            trailingMessage: semanticMessage(extra)
-        )
-        await assertMalformedHistory(bytes)
+        for (trailing, label) in [(Self.operationID, "duplicate"), (extra, "extra")] {
+            let bytes = try authoredDocument(
+                message: semanticMessage(Self.operationID),
+                operationID: Self.operationID,
+                trailingMessage: semanticMessage(trailing)
+            )
+            await assertMalformedHistory(bytes, label)
+        }
     }
 
     func testSwappedCanonicalMessagesCannotClaimAnotherChangesOperation() async throws {
@@ -330,6 +312,7 @@ final class SharedPlanOperationMessageIndexTests: XCTestCase {
 
     private func assertBootstrapRejected(
         _ data: Data,
+        _ context: String = "",
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
@@ -344,6 +327,7 @@ final class SharedPlanOperationMessageIndexTests: XCTestCase {
             XCTAssertEqual(
                 error as? SharedPlanError,
                 .syncProtocolViolation,
+                context,
                 file: file,
                 line: line
             )
