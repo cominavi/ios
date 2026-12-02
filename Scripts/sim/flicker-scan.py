@@ -8,6 +8,11 @@ change the screen and stay changed, so they do not count.
     xcrun simctl io <udid> recordVideo --codec h264 run.mp4   # Ctrl-C to stop
     Scripts/sim/flicker-scan.py run.mp4                         # report
     Scripts/sim/flicker-scan.py run.mp4 --out build/flicker      # + frames
+    Scripts/sim/flicker-scan.py run.mp4 --crop 0,0.15,1,0.25     # one band
+
+A small control (a skeleton row, a chip) changes only a few percent of the
+whole screen. --crop limits the analysis to a region, given as x,y,width,height
+fractions of the frame, so --threshold applies to that region.
 
 For every event the report prints the time and how strongly the screen
 flashed. With --out it writes one PNG per event that shows the frame before,
@@ -107,11 +112,18 @@ def main() -> int:
     parser.add_argument("--settle", type=float, default=0.5,
                         help="how close the screen must return, as a share of the flash (default 0.5)")
     parser.add_argument("--out", type=Path, help="directory for one PNG strip per event")
+    parser.add_argument("--crop", help="analyze only x,y,width,height (fractions of the frame)")
     args = parser.parse_args()
 
     times = frame_times(args.video)
     pixels, width, height = frames(args.video, WIDTH)
     count = min(len(times), len(pixels))
+    if args.crop:
+        x, y, w, h = (float(part) for part in args.crop.split(","))
+        rows, cols = pixels.shape[1], pixels.shape[2]
+        pixels = pixels[:, int(y * rows):int((y + h) * rows), int(x * cols):int((x + w) * cols)]
+        if pixels.shape[1] == 0 or pixels.shape[2] == 0:
+            parser.error("--crop selects no pixels")
     times, pixels = times[:count], pixels[:count]
 
     events = []
