@@ -710,6 +710,9 @@ struct MapView: View {
             else { return }
             gpsSession?.venues = venues
             gpsSession?.venueDay = day
+            #if DEBUG
+                refreshSimulatedGPSFixIfNeeded()
+            #endif
             updateGPSLocation()
             #if DEBUG
                 scheduleSimulatedGPSUpdateIfNeeded(
@@ -782,6 +785,23 @@ struct MapView: View {
     }
 
     #if DEBUG
+        /// The simulated fix is stamped at launch, and GPS mode ignores a
+        /// fix older than 15 s. A real device delivers a fresh fix when GPS
+        /// mode starts, so the simulation does too.
+        private func refreshSimulatedGPSFixIfNeeded() {
+            guard ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-where-am-i"),
+                let reading = locationService.latestReading,
+                !reading.isLive()
+            else { return }
+            locationService.updateSimulation(
+                reading: WhereAmILocationReading(
+                    coordinate: reading.coordinate,
+                    horizontalAccuracy: reading.horizontalAccuracy,
+                    timestamp: .now
+                )
+            )
+        }
+
         private func scheduleSimulatedGPSUpdateIfNeeded(
             sessionID: UUID,
             venues: [WhereAmIVenueOption]
