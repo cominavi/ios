@@ -928,19 +928,21 @@ private struct MapLocationControls: View {
                 }
                 .pickerStyle(.inline)
 
-                if mode == .manual {
-                    Toggle(isOn: compassSelection) {
-                        LucideLabel("Show Compass Overlay", icon: "safari")
+                Section {
+                    if mode == .manual {
+                        Toggle(isOn: compassSelection) {
+                            LucideLabel("Show Compass Overlay", icon: "safari")
+                        }
+                        .accessibilityIdentifier("manual-compass-overlay-toggle")
                     }
-                    .accessibilityIdentifier("manual-compass-overlay-toggle")
-                }
 
-                Button {
-                    onSetLocation()
-                } label: {
-                    LucideLabel("Set My Location…", icon: "location.viewfinder")
+                    Button {
+                        onSetLocation()
+                    } label: {
+                        LucideLabel("Set My Location…", icon: "location.viewfinder")
+                    }
+                    .accessibilityIdentifier("location-set-manually")
                 }
-                .accessibilityIdentifier("location-set-manually")
             } label: {
                 MapLocationControlIcon(
                     icon: "location.viewfinder",
