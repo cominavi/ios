@@ -38,13 +38,15 @@ final class ComiNaviUITests: XCTestCase {
     }
 
     @MainActor
-    func testSharedPlanOverviewAndInformationReopenAfterReturningFromInvitations() throws {
+    func testSharedPlanOverviewAndInformationReopenAfterReturning() throws {
         let planID = "11111111-1111-4111-8111-111111111111"
         let secondPlanID = "11111111-1111-4111-8111-111111111112"
         let app = XCUIApplication()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-ui-testing-shared-plan-list",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -53,7 +55,7 @@ final class ComiNaviUITests: XCTestCase {
                 .waitForExistence(timeout: 5),
             "The primary plan must open directly"
         )
-        XCTAssertTrue(app.navigationBars["買い物リスト"].exists)
+        XCTAssertTrue(app.navigationBars["Shopping list"].exists)
         XCTAssertTrue(
             app.descendants(matching: .any)["shared-plan-empty-circles"].exists,
             "An empty plan should show the designed empty-state card"
@@ -80,19 +82,8 @@ final class ComiNaviUITests: XCTestCase {
                 "The info button must open Plan Information"
             )
 
-            let invitations = app.buttons["shared-plan-open-management"]
-            XCTAssertTrue(invitations.waitForExistence(timeout: 5))
-            invitations.tap()
-            XCTAssertTrue(
-                app.descendants(matching: .any)["shared-plan-test-invitations"]
-                    .waitForExistence(timeout: 5),
-                "The invitations page must be pushed onto the navigation stack"
-            )
-
-            let invitationBackButton = app.navigationBars.buttons.element(boundBy: 0)
-            XCTAssertTrue(invitationBackButton.waitForExistence(timeout: 5))
-            invitationBackButton.tap()
-
+            // Plan Information adds members in a sheet; it no longer pushes
+            // a separate invitations page.
             let informationBackButton = app.navigationBars.buttons.element(boundBy: 0)
             XCTAssertTrue(informationBackButton.waitForExistence(timeout: 5))
             informationBackButton.tap()
@@ -102,7 +93,7 @@ final class ComiNaviUITests: XCTestCase {
             let firstPlan = app.buttons["shared-plan-picker-\(planID)"]
             XCTAssertTrue(firstPlan.waitForExistence(timeout: 5))
             firstPlan.tap()
-            XCTAssertTrue(app.navigationBars["買い物リスト"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.navigationBars["Shopping list"].waitForExistence(timeout: 5))
         }
     }
 
@@ -238,10 +229,13 @@ final class ComiNaviUITests: XCTestCase {
             )
         }
 
-        guard let expectedRowHeight = rowHeights.first else {
+        // The price sits on its own line under the item name. Request 3 has
+        // no price, so only the rows with a price share one height.
+        let pricedRowHeights = rowHeights.enumerated().filter { $0.offset != 2 }.map(\.element)
+        guard let expectedRowHeight = pricedRowHeights.first, rowHeights.count == 5 else {
             return XCTFail("Purchase rows must be visible")
         }
-        for rowHeight in rowHeights.dropFirst() {
+        for rowHeight in pricedRowHeights.dropFirst() {
             XCTAssertEqual(
                 rowHeight,
                 expectedRowHeight,
@@ -249,6 +243,11 @@ final class ComiNaviUITests: XCTestCase {
                 "Purchase request rows must have a consistent height"
             )
         }
+        XCTAssertLessThan(
+            rowHeights[2],
+            expectedRowHeight,
+            "A request without a price must not reserve an empty price line"
+        )
 
         XCTAssertFalse(app.staticTexts["Needs a buyer"].exists)
 
@@ -663,14 +662,14 @@ final class ComiNaviUITests: XCTestCase {
         let shell = app.otherElements["app-shell"]
         XCTAssertTrue(shell.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Map"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["共有プラン"].exists)
+        XCTAssertTrue(app.buttons["Shared Plans"].exists)
         XCTAssertTrue(app.buttons["Profile"].exists)
 
         app.buttons["Map"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 5))
 
-        app.buttons["共有プラン"].tap()
-        XCTAssertTrue(app.navigationBars["共有プラン"].waitForExistence(timeout: 5))
+        app.buttons["Shared Plans"].tap()
+        XCTAssertTrue(app.navigationBars["Shared Plans"].waitForExistence(timeout: 5))
     }
 
     /// Profile does not depend on the selected day, and on iPad a banner
