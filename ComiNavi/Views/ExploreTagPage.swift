@@ -31,7 +31,7 @@ struct ExploreTagPage: View {
         @Bindable var lightboxController = lightboxController
 
         Group {
-            if (model.isLoading && model.allCircles.isEmpty) || model.isResolvingFixedTag {
+            if model.isAwaitingCircles || model.isResolvingFixedTag {
                 // The same skeleton as Explore, so both screens share one
                 // loading state.
                 ExploreLoadingScreen()

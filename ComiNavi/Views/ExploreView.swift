@@ -107,7 +107,9 @@ struct ExploreView<EventDayHeader: View>: View {
 
         NavigationStack {
             Group {
-                if model.isLoading, model.allCircles.isEmpty {
+                // Not `isLoading` alone: before the load task starts it is
+                // false, and the first frame showed "No circles found".
+                if model.isAwaitingCircles {
                     ExploreLoadingScreen()
                 } else if model.visibleCircles.isEmpty {
                     emptyResults

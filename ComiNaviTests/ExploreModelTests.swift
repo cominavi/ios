@@ -1329,6 +1329,22 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(model.visibleCircles.map(\.id), [2])
     }
 
+    /// Explore shows the skeleton while this is true and "No circles found"
+    /// after it. Before the load task started, `isLoading` was still false,
+    /// so the first frames showed the empty state.
+    func testModelAwaitsCirclesUntilTheFirstLoadFinishes() async {
+        let model = ExploreModel(circles: fixtures, selectedDay: 1)
+        XCTAssertTrue(model.isAwaitingCircles)
+
+        await model.load()
+        XCTAssertFalse(model.isAwaitingCircles)
+
+        let empty = ExploreModel(circles: [], selectedDay: 1)
+        XCTAssertTrue(empty.isAwaitingCircles)
+        await empty.load()
+        XCTAssertFalse(empty.isAwaitingCircles, "An empty catalog shows its empty state")
+    }
+
     func testTaggedDayStillBuildsItsPopularTags() async {
         let model = ExploreModel(circles: fixtures, selectedDay: 1)
         await model.load()
