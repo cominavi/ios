@@ -1,0 +1,29 @@
+{
+  "configurations" : [
+    {
+      "id" : "6A1E1E7C-5B8D-4D57-9C0B-2F1A0D1E0000",
+      "name" : "Default",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {},
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:ComiNavi.xcodeproj",
+        "identifier" : "C0D100000000000000000006",
+        "name" : "ComiNaviTests"
+      }
+    },
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:ComiNavi.xcodeproj",
+        "identifier" : "B5B37CFE2CBEE5AB006C3F4A",
+        "name" : "ComiNaviUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
