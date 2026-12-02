@@ -1481,8 +1481,10 @@ final class ExploreModelTests: XCTestCase {
         )
     }
 
+    // A generous deadline: the loop returns as soon as the condition holds,
+    // and a loaded simulator can take longer than a few hundred milliseconds.
     private func waitUntil(
-        timeout: Duration = .milliseconds(300),
+        timeout: Duration = .seconds(5),
         condition: @MainActor () -> Bool
     ) async throws {
         let clock = ContinuousClock()

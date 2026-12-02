@@ -1182,7 +1182,15 @@ final class UnifiedBigSightMapTests: XCTestCase {
         host.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         host.setNeedsLayout()
         host.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(50))
+        // The host re-reads the fitted camera on the next main-loop turn.
+        try await waitUntil {
+            let expected = renderer.basemapCamera
+            return abs(host.basemapView.centerCoordinate.latitude - expected.coordinate.latitude)
+                < 0.000_000_1
+                && abs(host.basemapView.centerCoordinate.longitude - expected.coordinate.longitude)
+                < 0.000_000_1
+                && abs(host.basemapView.zoomLevel - expected.zoomLevel) < 0.001
+        }
 
         let expected = renderer.basemapCamera
         XCTAssertEqual(
