@@ -978,7 +978,7 @@ final class CominaviServiceClientTests: XCTestCase {
 
         XCTAssertEqual(
             planDigest,
-            "509eaa16e3158e89d2b4be086d6356b37905c0e265cec6320f80d84db45bdbc5"
+            "530036a04e613eecf0f65f99462d871008cf679c08d0e889dcf65508e679717c"
         )
         XCTAssertEqual(
             notificationDigest,

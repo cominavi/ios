@@ -12018,12 +12018,19 @@
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
                           }
+                        },
+                        "membershipGeneration": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "exclusiveMinimum": 0
                         }
                       },
                       "required": [
                         "v",
                         "document",
-                        "heads"
+                        "heads",
+                        "membershipGeneration"
                       ]
                     }
                   },
@@ -13106,12 +13113,19 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{64}$"
                       }
+                    },
+                    "membershipGeneration": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "exclusiveMinimum": 0
                     }
                   },
                   "required": [
                     "v",
                     "document",
-                    "heads"
+                    "heads",
+                    "membershipGeneration"
                   ]
                 }
               }

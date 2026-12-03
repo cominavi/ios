@@ -710,6 +710,7 @@ final class SharedPlanAutomergeInteropTests: XCTestCase {
         XCTAssertEqual(session.hello.type, "hello")
         XCTAssertEqual(session.hello.planID, fixture.planID)
         XCTAssertFalse(session.hello.mutationsEnabled)
+        XCTAssertEqual(session.hello.membershipGeneration, 1)
         XCTAssertEqual(session.clientNegotiationEnvelope.seq, 1)
         XCTAssertEqual(session.serverNeedEnvelope.seq, 1)
         XCTAssertEqual(session.acceptedEnvelope.seq, 2)
@@ -1153,6 +1154,7 @@ private struct FixtureHello: Decodable {
     let nextClientSeq: UInt64
     let nextServerSeq: UInt64
     let mutationsEnabled: Bool
+    let membershipGeneration: Int64?
 }
 
 private struct TransportReceiptVectors: Decodable {

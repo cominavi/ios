@@ -72,6 +72,23 @@ struct SharedPlanSyncBootstrap: Codable, Equatable, Sendable {
     let v: Int
     let document: String
     let heads: [String]
+    /// The member's membership generation that grants this snapshot's edit
+    /// authority. A replica created from the snapshot keeps it for life and
+    /// presents it on every sync connection; a later generation needs a new
+    /// replica. Older servers omit it, which leaves a legacy replica.
+    let membershipGeneration: Int64?
+
+    init(
+        v: Int,
+        document: String,
+        heads: [String],
+        membershipGeneration: Int64? = nil
+    ) {
+        self.v = v
+        self.document = document
+        self.heads = heads
+        self.membershipGeneration = membershipGeneration
+    }
 }
 
 struct SharedPlanSyncHello: Codable, Equatable, Sendable {
@@ -82,6 +99,9 @@ struct SharedPlanSyncHello: Codable, Equatable, Sendable {
     let nextClientSeq: UInt64
     let nextServerSeq: UInt64
     let mutationsEnabled: Bool
+    /// The member's membership generation when the server opened this
+    /// session. Older servers omit it.
+    let membershipGeneration: Int64?
 
     init(
         v: Int,
@@ -90,7 +110,8 @@ struct SharedPlanSyncHello: Codable, Equatable, Sendable {
         sessionID: UUID,
         nextClientSeq: UInt64,
         nextServerSeq: UInt64,
-        mutationsEnabled: Bool = false
+        mutationsEnabled: Bool = false,
+        membershipGeneration: Int64? = nil
     ) {
         self.v = v
         self.type = type
@@ -99,6 +120,7 @@ struct SharedPlanSyncHello: Codable, Equatable, Sendable {
         self.nextClientSeq = nextClientSeq
         self.nextServerSeq = nextServerSeq
         self.mutationsEnabled = mutationsEnabled
+        self.membershipGeneration = membershipGeneration
     }
 }
 

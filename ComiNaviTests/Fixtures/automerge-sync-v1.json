@@ -956,7 +956,8 @@
       "sessionID": "22222222-2222-4222-8222-222222222222",
       "nextClientSeq": 1,
       "nextServerSeq": 1,
-      "mutationsEnabled": false
+      "mutationsEnabled": false,
+      "membershipGeneration": 1
     },
     "clientNegotiationEnvelope": {
       "v": 1,
