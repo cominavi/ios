@@ -15,6 +15,7 @@ An expired or incomplete exception is itself an error.
 """
 
 import datetime
+import json
 import re
 import sys
 from pathlib import Path
@@ -118,7 +119,121 @@ def check_ui_test_launch():
                     report(path, number, rule, problem)
 
 
+# --- test-plans --------------------------------------------------------------
+#
+# Test plans name tests by string. A renamed test silently leaves its plan,
+# and the Unit and Perf plans must split the unit tests between them.
+
+CLASS_DECL = re.compile(r"^(?:@\w+\s+)*(?:final\s+)?(?:class|extension)\s+(\w+)")
+TEST_FUNC = re.compile(r"^    (?:@\w+\s+)*(?:override\s+)?func\s+(test\w*)\s*\(")
+ELAPSED = re.compile(
+    r"ContinuousClock|SuspendingClock|CFAbsoluteTimeGetCurrent|DispatchTime\.now|"
+    r"\.duration\(to:|timeIntervalSince\(|\belapsed\b|clock\.now\s*-"
+)
+UPPER_BOUND = re.compile(r"XCTAssertLessThan(?:OrEqual)?\(")
+XCTEST_METRICS = re.compile(r"\bmeasure\s*(?:\(|\{)")
+
+
+def read_tests(target):
+    """Map `Class/method()` and `Class` to (path, line, body lines) for a test target."""
+    tests, classes = {}, set()
+    for path in sorted((ROOT / target).rglob("*.swift")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        owner = None
+        for index, line in enumerate(lines):
+            if match := CLASS_DECL.match(line):
+                owner = match.group(1)
+                classes.add(owner)
+                continue
+            if owner and (match := TEST_FUNC.match(line)):
+                body = []
+                for following in range(index + 1, len(lines)):
+                    body.append((following + 1, lines[following]))
+                    if lines[following] == "    }":
+                        break
+                tests[f"{owner}/{match.group(1)}()"] = (path, index + 1, body)
+    return tests, classes
+
+
+def plan_entries(name):
+    path = ROOT / "TestPlans" / f"{name}.xctestplan"
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    entries = {}
+    for target in plan.get("testTargets", []):
+        target_name = target["target"]["name"]
+        for key in ("selectedTests", "skippedTests"):
+            for entry in target.get(key, []):
+                entries.setdefault(target_name, {}).setdefault(key, []).append(entry)
+    return path, entries
+
+
+def covers(entries, test):
+    owner = test.split("/", 1)[0]
+    return test in entries or owner in entries
+
+
+def check_test_plans():
+    rule = "test-plans"
+    targets = {name: read_tests(name) for name in ("ComiNaviTests", "ComiNaviUITests")}
+
+    plans = {}
+    for path in sorted((ROOT / "TestPlans").glob("*.xctestplan")):
+        plan_path, entries = plan_entries(path.stem)
+        plans[path.stem] = entries
+        for target_name, keyed in entries.items():
+            tests, classes = targets.get(target_name, ({}, set()))
+            for key, names in keyed.items():
+                for name in names:
+                    if name not in tests and name not in classes:
+                        report(
+                            plan_path, 1, rule,
+                            f"{key} names {target_name}/{name}, which does not exist. "
+                            "Rename the entry with the test, or remove it",
+                        )
+
+    unit = plans.get("Unit", {}).get("ComiNaviTests", {})
+    perf = plans.get("Perf", {}).get("ComiNaviTests", {})
+    unit_skipped = set(unit.get("skippedTests", []))
+    perf_selected = set(perf.get("selectedTests", []))
+    for name in sorted(perf_selected - unit_skipped):
+        report(ROOT / "TestPlans/Unit.xctestplan", 1, rule,
+               f"Perf runs {name}, so Unit must skip it: add it to skippedTests")
+    for name in sorted(unit_skipped - perf_selected):
+        report(ROOT / "TestPlans/Perf.xctestplan", 1, rule,
+               f"Unit skips {name}, so Perf must run it: add it to selectedTests")
+
+    # A wall-clock budget fails on a busy Mac, so it runs only in Perf.
+    tests, _ = targets["ComiNaviTests"]
+    for test, (path, line, body) in sorted(tests.items()):
+        if covers(perf_selected, test):
+            continue
+        text = "\n".join(code_part(source) for _, source in body)
+        if XCTEST_METRICS.search(text) or (UPPER_BOUND.search(text) and ELAPSED.search(text)):
+            flagged = next(
+                (number for number, source in body
+                 if UPPER_BOUND.search(code_part(source)) or XCTEST_METRICS.search(code_part(source))),
+                line,
+            )
+            source = dict(body).get(flagged, "")
+            if allowed(path, flagged, source, rule):
+                continue
+            report(
+                path, flagged, rule,
+                f"{test} asserts elapsed time. Add it to selectedTests in TestPlans/Perf.xctestplan "
+                "and to skippedTests in TestPlans/Unit.xctestplan, and keep a correctness test in Unit",
+            )
+
+    # UISmoke runs every UI test except the ones it skips, so a new UI test
+    # runs there by default. A list of selected tests leaves new tests out.
+    smoke = plans.get("UISmoke", {}).get("ComiNaviUITests", {})
+    if smoke.get("selectedTests"):
+        report(ROOT / "TestPlans/UISmoke.xctestplan", 1, rule,
+               "UISmoke must not list selectedTests. It runs every UI test; "
+               "add a test that needs an account, a network, or more than 60 s to skippedTests")
+
+
 check_ui_test_launch()
+check_test_plans()
 
 if errors:
     print("\n".join(errors), file=sys.stderr)
