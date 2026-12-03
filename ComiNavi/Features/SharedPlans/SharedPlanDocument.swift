@@ -3676,8 +3676,32 @@ actor SharedPlanAutomergeDocument {
             expectedPlanID: expectedPlanID,
             expectedComiketNo: expectedComiketNo
         )
-        let history = source.getHistory()
-        guard let bootstrapHash = history.first,
+        // One call returns every change in history order: automerge-swift
+        // 0.7.2 builds both `encodeChangesSince(heads: [])` and `getHistory()`
+        // from `get_changes(&[])`. SharedPlanChangeChunkTests guards that
+        // order. One `change(hash:)` call per change cost about 1.8 s at
+        // 10,000 changes.
+        let history = try decodedOperations {
+            try SharedPlanChangeChunk.decodeSequence(
+                try source.encodeChangesSince(heads: [])
+            )
+        }
+        // The decoded hashes come from the bytes. Every dependency must come
+        // first, and the changes that nothing depends on must be the
+        // document heads, so the list is the complete history.
+        var decodedHashes: Set<String> = []
+        var dependedOn: Set<String> = []
+        decodedHashes.reserveCapacity(history.count)
+        for change in history {
+            guard change.dependencies.allSatisfy(decodedHashes.contains),
+                  decodedHashes.insert(change.hash).inserted
+            else { throw SharedPlanError.syncProtocolViolation }
+            dependedOn.formUnion(change.dependencies)
+        }
+        guard decodedHashes.subtracting(dependedOn)
+                == Set(source.heads().map(\.debugDescription)),
+              let bootstrapHash = history.first
+                .flatMap({ changeHashes([$0.hash])?.first }),
               let bootstrap = source.change(hash: bootstrapHash)
         else { throw SharedPlanError.syncProtocolViolation }
 
@@ -3685,9 +3709,8 @@ actor SharedPlanAutomergeDocument {
         // message. Reject every later exception eagerly before these bytes can
         // be persisted as an apparently valid server bootstrap.
         var laterOperationIDs: Set<UUID> = []
-        for hash in history.dropFirst() {
-            guard let change = source.change(hash: hash),
-                  let message = change.message,
+        for change in history.dropFirst() {
+            guard let message = change.message,
                   message.hasPrefix(semanticChangeMessagePrefix)
             else { throw SharedPlanError.syncProtocolViolation }
             let rawOperationID = String(
