@@ -403,6 +403,15 @@ enum BigSightVenue {
             case .south: String(localized: "South", comment: "Short hall direction in a space address, e.g. South あ02a")
             }
         }
+
+        /// The letter that starts a catalog map name, as in `E2` or `W12`.
+        var mapNameLetter: String {
+            switch self {
+            case .east: "E"
+            case .west: "W"
+            case .south: "S"
+            }
+        }
     }
 
     static func kind(matching value: String) -> BigSightVenuePlacement.Kind? {

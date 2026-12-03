@@ -2254,15 +2254,11 @@ enum CircleHallGloss {
     /// "西1" becomes "W1". Returns nil for names without a direction and number.
     static func mapName(forHallName hallName: String) -> String? {
         let compact = ComiketSpaceAddress.compactHallName(hallName)
-        let direction: String
-        switch compact.first {
-        case "東": direction = "E"
-        case "西": direction = "W"
-        case "南": direction = "S"
-        default: return nil
-        }
+        guard let first = compact.first,
+              let direction = BigSightVenue.direction(matching: String(first))
+        else { return nil }
         let digits = compact.dropFirst().compactMap(\.wholeNumberValue).map(String.init).joined()
-        return digits.isEmpty ? nil : direction + digits
+        return digits.isEmpty ? nil : direction.mapNameLetter + digits
     }
 
     static func text(forMapName mapName: String) -> String? {

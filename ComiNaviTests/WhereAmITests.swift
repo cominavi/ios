@@ -59,7 +59,9 @@ final class WhereAmITests: XCTestCase {
     func testCircleHallGlossUsesTheExactHall() {
         XCTAssertEqual(CircleHallGloss.mapName(forHallName: "東２"), "E2")
         XCTAssertEqual(CircleHallGloss.mapName(forHallName: "西1ホール"), "W1")
+        XCTAssertEqual(CircleHallGloss.mapName(forHallName: "南 3"), "S3")
         XCTAssertNil(CircleHallGloss.mapName(forHallName: "会場"))
+        XCTAssertNil(CircleHallGloss.mapName(forHallName: "東"))
         XCTAssertEqual(
             CircleHallGloss.text(forMapName: "E2"),
             String(localized: "East Hall \("2")")
