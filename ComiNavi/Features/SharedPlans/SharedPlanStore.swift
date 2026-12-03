@@ -89,6 +89,13 @@ final class SharedPlanStore {
     @ObservationIgnored private var documents: [String: SharedPlanAutomergeDocument] = [:]
     @ObservationIgnored private var syncCoordinators: [String: SharedPlanSyncCoordinator] = [:]
     @ObservationIgnored private var syncCoordinatorBindings: [String: UUID] = [:]
+    /// The replica that the last rotation of each plan created, until the
+    /// server accepts one of its frames. A rejection of that replica means the
+    /// rotation did not help, so the store stops instead of rotating again.
+    @ObservationIgnored private var unconfirmedRotatedReplicaIDs: [String: UUID] = [:]
+    /// Replicas that the server rejected in this process. A rebuild never
+    /// reuses one of them.
+    @ObservationIgnored private var rejectedReplicaIDs: Set<UUID> = []
     @ObservationIgnored private var outboxDrainWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var notificationReadQueue: [String] = []
     @ObservationIgnored private var isDrainingNotificationReadOutbox = false
@@ -404,6 +411,9 @@ final class SharedPlanStore {
                             snapshot: revokedSnapshot,
                             metadataIntents: archivedIntents
                         )
+                        // A session that a sync error ended still holds the
+                        // revoked replica. It must never start again.
+                        await detachSyncCoordinator(planID: remotePlan.id)
                         do {
                             try await persistence.replaceReinstatedPlan(
                                 reinstatedPlan,
@@ -884,6 +894,8 @@ final class SharedPlanStore {
         let coordinators = Array(syncCoordinators.values)
         syncCoordinators.removeAll()
         syncCoordinatorBindings.removeAll()
+        unconfirmedRotatedReplicaIDs.removeAll()
+        rejectedReplicaIDs.removeAll()
         for coordinator in coordinators { await coordinator.stop() }
         if isDrainingOutbox {
             await withCheckedContinuation { continuation in
@@ -2411,6 +2423,10 @@ final class SharedPlanStore {
     ) async {
         guard syncCoordinatorBindings[planID] == bindingID else { return }
         syncStatuses[planID] = status
+        if case .synchronized = status {
+            // The server answered a frame of the current replica.
+            unconfirmedRotatedReplicaIDs[planID] = nil
+        }
         let advertisedAuthority: Bool?
         switch status {
         case .connected(let mutationsEnabled, _),
@@ -2622,6 +2638,8 @@ final class SharedPlanStore {
             )
         case "membership_revoked", "plan_membership_required":
             issue = .membershipRevoked
+        case SharedPlanSyncErrorFrame.unregisteredPlanActorCode:
+            return await replaceRejectedReplica(planID: planID, bindingID: bindingID)
         case "role_changed", "owner_required", "plan_archived":
             issue = .roleChanged
         default:
@@ -2638,6 +2656,133 @@ final class SharedPlanStore {
             issueMessage = error.localizedDescription
         }
         return issue
+    }
+
+    /// Replaces a replica that the server does not accept in the member's
+    /// current membership generation, or that the hello showed to be from an
+    /// earlier generation. Its unsynced edits can be from a time when the
+    /// member was removed, so they are never uploaded: the old snapshot is
+    /// archived for export, and sync continues with a new replica ID and the
+    /// generation of a new bootstrap. The rejected replica ID is never used
+    /// again. Returns the issue that now blocks sync, or nil after a rotation.
+    private func replaceRejectedReplica(
+        planID: String,
+        bindingID: UUID
+    ) async -> SharedPlanSyncIssue? {
+        guard syncCoordinatorBindings[planID] == bindingID,
+              let rejectedReplicaID = documentSnapshots[planID]?.replicaID
+        else { return nil }
+        rejectedReplicaIDs.insert(rejectedReplicaID)
+        if unconfirmedRotatedReplicaIDs[planID] == rejectedReplicaID {
+            // The replica from the last rotation was rejected too. Another
+            // rotation would not help, so stop until the user rebuilds it.
+            unconfirmedRotatedReplicaIDs[planID] = nil
+            let issue = SharedPlanSyncIssue.unavailable(
+                String(localized: "Cannot connect to the Shared Plan.")
+            )
+            do {
+                try await recordSyncIssue(
+                    issue,
+                    planID: planID,
+                    expectedSyncBindingID: bindingID
+                )
+            } catch {
+                issueMessage = error.localizedDescription
+            }
+            return issue
+        }
+        // Fail closed before any network I/O. If the new bootstrap cannot be
+        // fetched now, the durable revocation keeps the replica from syncing,
+        // and the reinstatement rebuild of the next refresh() replaces it.
+        do {
+            try await recordSyncIssue(
+                .membershipRevoked,
+                planID: planID,
+                expectedSyncBindingID: bindingID
+            )
+        } catch {
+            issueMessage = error.localizedDescription
+            return .membershipRevoked
+        }
+
+        await acquireAuthorityOperation()
+        await acquireContentOperation()
+        var startsFreshSync = false
+        defer {
+            releaseContentOperation()
+            releaseAuthorityOperation()
+            if startsFreshSync {
+                Task { @MainActor [weak self] in
+                    await self?.startSync(planID: planID)
+                }
+            }
+        }
+        guard durableStorageAvailable,
+              !isClearingUserData,
+              actorUserID() != nil,
+              syncCoordinatorBindings[planID] == bindingID,
+              let plan = plans.first(where: { $0.id == planID }),
+              let rejected = documentSnapshots[planID],
+              rejected.replicaID == rejectedReplicaID,
+              rejected.syncIssue == .membershipRevoked
+        else { return .membershipRevoked }
+
+        let rebuilt: SharedPlanAutomergeDocument
+        var rotatedPlan = plan
+        let retainedDrafts: [SharedPlanMemoDraft]
+        do {
+            let bootstrap = try await remote.fetchSyncBootstrap(planID: planID)
+            rebuilt = try await validatedBootstrapDocument(
+                bootstrap,
+                for: plan,
+                replicaID: UUID()
+            )
+            rotatedPlan.circleKeys = try await rebuilt.circleKeys()
+            rotatedPlan.updatedAt = Date()
+            retainedDrafts = try await persistence.loadMemoDrafts(planID: planID)
+                .filter { $0.replicaID == rejectedReplicaID }
+        } catch {
+            return .membershipRevoked
+        }
+        guard rebuilt.replicaID != rejectedReplicaID else { return .membershipRevoked }
+        let freshSnapshot = await rebuilt.snapshot(pendingOperationIDs: [])
+        // The session of the rejected replica must end before the store
+        // installs the new document.
+        startsFreshSync = await detachSyncCoordinator(planID: planID)
+        // An archive is useful only when the rejected replica holds unsynced
+        // edits or memo drafts.
+        let recovery = rejected.pendingOperationIDs.isEmpty && retainedDrafts.isEmpty
+            ? nil
+            : ArchivedSharedPlanRecovery(id: UUID(), snapshot: rejected)
+        do {
+            if let recovery {
+                try await persistence.replaceReinstatedPlan(
+                    rotatedPlan,
+                    document: freshSnapshot,
+                    retaining: recovery
+                )
+            } else {
+                try await persistence.saveBootstrappedPlan(
+                    rotatedPlan,
+                    document: freshSnapshot,
+                    removingWriteID: nil
+                )
+            }
+        } catch {
+            startsFreshSync = false
+            durableStorageAvailable = false
+            issueMessage = error.localizedDescription
+            syncStatuses[planID] = .quarantined(.membershipRevoked)
+            return .membershipRevoked
+        }
+        if let recovery { archivedRecoveries[recovery.id] = recovery }
+        documents[planID] = rebuilt
+        documentSnapshots[planID] = freshSnapshot
+        unconfirmedRotatedReplicaIDs[planID] = rebuilt.replicaID
+        syncStatuses[planID] = .idle
+        updateLocalEditLimit(planID: planID, snapshot: freshSnapshot)
+        upsert(rotatedPlan)
+        return nil
     }
 
     func recordSyncIssue(
@@ -3153,9 +3298,9 @@ final class SharedPlanStore {
 
     /// Builds a document from a new server bootstrap. It keeps the replica of
     /// `retainedSnapshot` only when that replica can continue in the
-    /// bootstrap's membership generation: it has no generation (legacy) or
-    /// the same one. A replica's generation never changes, so any other case
-    /// gets a new replica ID.
+    /// bootstrap's membership generation: the server has not rejected it, and
+    /// it has no generation (legacy) or the same one. A replica's generation
+    /// never changes, so any other case gets a new replica ID.
     private func serverBootstrapDocument(
         for plan: SharedPlan,
         retaining retainedSnapshot: SharedPlanDocumentSnapshot?
@@ -3163,6 +3308,7 @@ final class SharedPlanStore {
         let bootstrap = try await remote.fetchSyncBootstrap(planID: plan.id)
         let replicaID: UUID
         if let retainedSnapshot,
+           !rejectedReplicaIDs.contains(retainedSnapshot.replicaID),
            retainedSnapshot.membershipGeneration == nil
             || retainedSnapshot.membershipGeneration == bootstrap.membershipGeneration
         {

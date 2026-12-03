@@ -1,6 +1,13 @@
 import Foundation
 import Network
 
+enum SharedPlanSyncRequestHeader {
+    /// The membership generation that the device stored with its replica.
+    /// The server binds a new replica only when it is the member's current
+    /// generation.
+    static let membershipGeneration = "X-ComiNavi-Membership-Generation"
+}
+
 protocol SharedPlanSyncRequestAuthorizing: Sendable {
     func sharedPlanSyncWebSocketRequest(planID: String) async throws -> URLRequest
 }
@@ -503,7 +510,12 @@ actor SharedPlanSyncCoordinator {
         while isCurrent(expectedGeneration) {
             do {
                 await callbacks.updateStatus(.connecting)
-                let request = try await authorizer.sharedPlanSyncWebSocketRequest(planID: planID)
+                var request = try await authorizer.sharedPlanSyncWebSocketRequest(planID: planID)
+                // A legacy replica presents no generation.
+                request.setValue(
+                    session.membershipGeneration.map { String($0) },
+                    forHTTPHeaderField: SharedPlanSyncRequestHeader.membershipGeneration
+                )
                 guard isCurrent(expectedGeneration) else { return }
                 let connectedSocket = try await connector.connect(request: request)
                 guard isCurrent(expectedGeneration) else {
@@ -552,6 +564,27 @@ actor SharedPlanSyncCoordinator {
         guard case .hello(let hello) = try SharedPlanInboundSyncMessage.decode(firstData)
         else { throw SharedPlanError.syncProtocolViolation }
         try await session.receiveHello(hello)
+        if let replicaGeneration = session.membershipGeneration,
+           let currentGeneration = hello.membershipGeneration,
+           replicaGeneration != currentGeneration
+        {
+            // The replica got its authority in an older membership generation:
+            // the member was removed (and maybe reinstated) since. The server
+            // must not receive any frame from it, so end the session before
+            // the first frame and let the store replace the replica, as if
+            // the server had rejected it.
+            await session.disconnect()
+            let issue = await callbacks.receiveError(SharedPlanSyncErrorFrame(
+                v: 1,
+                type: "error",
+                code: SharedPlanSyncErrorFrame.unregisteredPlanActorCode,
+                message: "The replica belongs to an earlier membership generation.",
+                retryable: false,
+                details: nil
+            ))
+            if let issue { await callbacks.updateStatus(.quarantined(issue)) }
+            throw SharedPlanSyncLoopError.terminal
+        }
         var exactRetryCount = 0
         var hasSentNegotiation = false
         await publishConnectedStatus(synchronized: false)

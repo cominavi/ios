@@ -162,6 +162,10 @@ struct SharedPlanSyncDocumentIdentity: Equatable, Sendable {
 }
 
 struct SharedPlanSyncErrorFrame: Codable, Equatable, Sendable {
+    /// The server does not accept frames from this replica in the member's
+    /// current membership generation. The replica must be replaced.
+    static let unregisteredPlanActorCode = "unregistered_plan_actor"
+
     struct Details: Codable, Equatable, Sendable {
         let maximumNewOperationsPerSyncFrame: Int?
         let receivedChanges: Int?
@@ -247,6 +251,10 @@ actor SharedPlanSyncSession {
         self.planID = planID
         self.document = document
     }
+
+    /// The membership generation stored with this session's replica, or nil
+    /// for a legacy replica.
+    nonisolated var membershipGeneration: Int64? { document.membershipGeneration }
 
     func documentIdentity() async -> SharedPlanSyncDocumentIdentity {
         SharedPlanSyncDocumentIdentity(
