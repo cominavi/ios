@@ -16,9 +16,4 @@ extension XCUIApplication {
         )
         .firstMatch
     }
-
-    /// Launch arguments that open the app on one tab without a tap.
-    static func initialTabArguments(_ tab: String) -> [String] {
-        ["-cominavi-ui-testing-initial-tab", tab]
-    }
 }

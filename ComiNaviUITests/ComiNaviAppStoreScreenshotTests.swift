@@ -24,9 +24,7 @@ final class ComiNaviAppStoreScreenshotTests: XCTestCase {
     func test02ExploreGallery() throws {
         // The launch route opens Explore without a tab tap, which iPad's
         // floating tab bar and iPhone Duo's vertical bar expose differently.
-        let app = launchJapaneseDemo(
-            additionalArguments: XCUIApplication.initialTabArguments("explore")
-        )
+        let app = launchJapaneseDemo(initialTab: .explore)
 
         XCTAssertTrue(app.otherElements["explore-screen"].waitForExistence(timeout: 40))
         let gallery = app.collectionViews["explore-gallery"]
@@ -61,14 +59,16 @@ final class ComiNaviAppStoreScreenshotTests: XCTestCase {
     }
 
     @MainActor
-    private func launchJapaneseDemo(additionalArguments: [String] = []) -> XCUIApplication {
+    private func launchJapaneseDemo(
+        additionalArguments: [String] = [],
+        initialTab: UITestTab = .map
+    ) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-AppleLanguages", "(ja)",
-            "-AppleLocale", "ja_JP",
-            "-cominavi-demo-data",
-        ] + additionalArguments
+        let app = XCUIApplication.cominavi(
+            ["-cominavi-demo-data"] + additionalArguments,
+            language: .japanese,
+            initialTab: initialTab
+        )
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         return app

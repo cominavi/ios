@@ -10,11 +10,10 @@ final class ComiNaviTestSessionUITests: XCTestCase {
     @MainActor
     func testTestSessionSignsInThroughTheService() throws {
         let label = "ui-test-\(UUID().uuidString.prefix(8).lowercased())"
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-cominavi-ui-testing-hide-debugger",
-            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-        ] + XCUIApplication.initialTabArguments("profile")
+        let app = XCUIApplication.cominavi(
+            ["-cominavi-ui-testing-hide-debugger"],
+            initialTab: .profile
+        )
         try app.configureTestSession(label: label)
         app.launch()
 

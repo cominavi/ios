@@ -18,11 +18,14 @@ import XCTest
 /// are unaffected. See docs/simulator-automation.md.
 final class AgentDriverTests: XCTestCase {
     private static let bundleID = "llc.mikunet.cominavi.debug"
-    private static let defaultArguments = [
-        "-cominavi-ui-testing-hide-debugger",
-        "-AppleLanguages", "(en)",
-        "-AppleLocale", "en_US",
-    ]
+    private static let defaultArguments = ["-cominavi-ui-testing-hide-debugger"]
+
+    /// The app for a launch through XCUITest, in English. `cominavi-sim`
+    /// passes the app arguments, including any tab, so the driver does not
+    /// choose one.
+    private static func appForLaunch(_ arguments: some Sequence<String>) -> XCUIApplication {
+        XCUIApplication.cominavi(defaultArguments + arguments, initialTab: nil)
+    }
 
     private var app: XCUIApplication!
     private var directory = URL(fileURLWithPath: NSTemporaryDirectory())
@@ -181,7 +184,7 @@ final class AgentDriverTests: XCTestCase {
                     // arguments (`attach` receives them from cominavi-sim).
                     if Date().timeIntervalSince(start) > 3 {
                         app.terminate()
-                        app.launchArguments = Self.defaultArguments + rest
+                        app = Self.appForLaunch(rest)
                         app.launch()
                         guard app.wait(for: .runningForeground, timeout: 30) else {
                             throw DriverError("the app did not reach the foreground")
@@ -194,8 +197,7 @@ final class AgentDriverTests: XCTestCase {
             throw DriverError("the app is not in the foreground (state \(app.state.rawValue))")
         case "xcui-launch":
             app.terminate()
-            app = XCUIApplication(bundleIdentifier: Self.bundleID)
-            app.launchArguments = Self.defaultArguments + rest
+            app = Self.appForLaunch(rest)
             app.launch()
             guard app.wait(for: .runningForeground, timeout: 30) else {
                 throw DriverError("app did not reach the foreground")
