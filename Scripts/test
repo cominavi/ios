@@ -237,6 +237,8 @@ trap 'kill "${linger_guard}" 2>/dev/null || true' EXIT
 run_with_watchdog xcodebuild "${common[@]}" \
   -testPlan "${test_plan}" \
   -resultBundlePath "${result}" \
+  -enableCodeCoverage NO \
+  -collect-test-diagnostics never \
   -test-timeouts-enabled YES \
   -default-test-execution-time-allowance 120 \
   -maximum-test-execution-time-allowance 600 \
