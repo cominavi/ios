@@ -10,7 +10,7 @@
 #   Scripts/test unit SharedPlanFoundationTests    # one class
 #   Scripts/test unit ExploreModelTests/testFoo    # one method
 #   Scripts/test ui-smoke                          # the deterministic UI plan
-#   Scripts/test ui ComiNaviUITests/testLaunch     # any UI test by name
+#   Scripts/test ui ComiNaviAdaptiveLayoutTests    # any UI test class or method
 #   Scripts/test perf                              # wall-clock budgets, on an idle Mac
 #   Scripts/test --repeat 5 unit SomeTests         # flake hunt: 5 iterations
 #   Scripts/test --no-build unit                   # reuse the last build
@@ -27,9 +27,13 @@
 #   COMINAVI_TEST_TIMEOUT     whole-run watchdog in seconds (default: 1800
 #                             for each --repeat iteration)
 #
+# A selector names a class (`ExploreModelTests`) or a method
+# (`ExploreModelTests/testFoo`) in the plan's bundle. A run in which no test
+# ran fails, so a misspelled selector cannot pass.
+#
 # Exit status: 0 when every selected test passed or was skipped, 1 on a test
-# failure, 2 on a build failure, 3 on a usage or environment problem, 124 when
-# the watchdog stopped a hung run.
+# failure or when no test ran, 2 on a build failure, 3 on a usage or
+# environment problem, 124 when the watchdog stopped a hung run.
 
 set -euo pipefail
 
@@ -126,6 +130,9 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
     # Duo, carry a suffix after the version and never hold this device.
     match = re.search(r"\.iOS-(\d+(?:-\d+)*)$", runtime)
     if match is None:
+        continue
+    version = tuple(int(p) for p in match.group(1).split("-"))
+    if version[:2] > sdk[:2]:
         continue
     for device in devices:
         if device["name"] == name and (best is None or version > best[0]):
@@ -263,10 +270,12 @@ if [[ ! -d "${result}" ]]; then
 fi
 
 xcrun xcresulttool get test-results tests --path "${result}" >"${out_dir}/tests.json"
-python3 - "${out_dir}/tests.json" "$((SECONDS - test_started))" "${repeat}" "${verbose}" <<'PY'
+summary_status=0
+python3 - "${out_dir}/tests.json" "$((SECONDS - test_started))" "${repeat}" "${verbose}" "${status}" <<'PY' || summary_status=$?
 import json, sys
 
 path, seconds, repeat, verbose = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4] == "1"
+runner_status = int(sys.argv[5])
 report = json.load(open(path))
 
 counts = {"Passed": 0, "Failed": 0, "Skipped": 0, "Expected Failure": 0}
@@ -309,13 +318,29 @@ for test, messages in failures:
 for test, failed, total in flaky:
     print(f"FLAKY {'/'.join(test)} failed {failed} of {total} runs")
 
+ran = sum(counts.values())
+if failures:
+    verdict = "FAILED"
+elif ran == 0:
+    verdict = "NO TESTS RAN"
+elif runner_status != 0:
+    # A crash or a failed launch can fail the run without a failed test case.
+    verdict = "FAILED (the test runner failed)"
+else:
+    verdict = "PASSED"
 summary = (
-    f"{'FAILED' if failures else 'PASSED'}: {counts['Passed']} passed, "
+    f"{verdict}: {counts['Passed']} passed, "
     f"{counts['Failed']} failed, {counts['Skipped']} skipped"
 )
 if repeat > 1:
     summary += f", {repeat} iterations"
 print(f"{summary} in {seconds}s")
+if ran == 0:
+    print(
+        "No test matched the plan and the selectors. A selector is a class "
+        "(ExploreModelTests) or a method (ExploreModelTests/testFoo)."
+    )
+    sys.exit(4)
 PY
 
 echo "Result: ${result}"
@@ -324,6 +349,9 @@ if [[ "${status}" -ne 0 ]]; then
   # so show the runner's own errors too.
   grep -E 'crashed|Restarting after unexpected exit|hung before|Early unexpected exit' "${log}" \
     | grep -v 'bless service hub' | sort -u | head -10
+  exit 1
+fi
+if [[ "${summary_status}" -ne 0 ]]; then
   exit 1
 fi
 exit 0
