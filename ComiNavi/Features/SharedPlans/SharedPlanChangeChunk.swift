@@ -1,3 +1,4 @@
+import Compression
 import CryptoKit
 import Foundation
 
@@ -37,6 +38,23 @@ struct SharedPlanChangeChunk {
     }
 
     static let makeMapAction: UInt64 = 0
+
+    /// The largest body that a deflated change may inflate to. A real change
+    /// arrives in a sync message of at most
+    /// `maximumDecodedSyncMessageBytes` (1 MiB) or in a saved document of at
+    /// most `maximumSavedDocumentBytes` (1.5 MB), so 16 MiB leaves more than
+    /// 10 times the headroom. A ratio limit is not used: DEFLATE reaches
+    /// about 1032:1, and a long repeated text value in a real change can
+    /// compress by more than 64:1.
+    static let maximumInflatedBodyBytes = 16 * 1_024 * 1_024
+
+    /// The largest op count that one change may declare. A run-length column
+    /// can declare billions of ops in a few bytes. A real change holds one
+    /// semantic operation, whose payload is at most
+    /// `maximumRetainedOperationPayloadUTF8Bytes` (512 KiB, one op per
+    /// character at most), plus at most a 64 KiB memo splice. 2^21 ops leaves
+    /// more than 3 times the headroom.
+    static let maximumOperationsPerChange = 1 << 21
 
     /// Lowercase hex, the same spelling as `ChangeHash.debugDescription`.
     let hash: String
@@ -100,10 +118,7 @@ struct SharedPlanChangeChunk {
         case compressedChunkType:
             // A compressed change deflates only the body. Its hash is the
             // hash of the uncompressed change chunk.
-            guard let inflated = try? (Data(stored) as NSData)
-                .decompressed(using: .zlib)
-            else { throw DecodeError.malformed }
-            body = [UInt8](inflated as Data)
+            body = try inflate(stored)
         default:
             throw DecodeError.malformed
         }
@@ -122,6 +137,9 @@ struct SharedPlanChangeChunk {
     private init(body: [UInt8], hash: String) throws {
         var reader = ByteReader(bytes: body, position: 0, end: body.count)
         let dependencyCount = try reader.readUnsignedInt()
+        // Each dependency is a 32-byte hash, so the remaining bytes bound the
+        // count before any allocation.
+        guard dependencyCount <= reader.remaining / 32 else { throw DecodeError.malformed }
         var dependencies: [String] = []
         dependencies.reserveCapacity(dependencyCount)
         for _ in 0..<dependencyCount {
@@ -138,14 +156,15 @@ struct SharedPlanChangeChunk {
         }
         let otherActorCount = try reader.readUnsignedInt()
         var actors = [actor]
-        actors.reserveCapacity(otherActorCount + 1)
+        // Each entry needs at least one byte; never reserve past the input.
+        actors.reserveCapacity(min(otherActorCount, reader.remaining) + 1)
         for _ in 0..<otherActorCount {
             actors.append(try reader.readBytes(try reader.readUnsignedInt()))
         }
 
         let columnCount = try reader.readUnsignedInt()
         var specs: [(spec: UInt64, length: Int)] = []
-        specs.reserveCapacity(columnCount)
+        specs.reserveCapacity(min(columnCount, reader.remaining))
         for _ in 0..<columnCount {
             let spec = try reader.readUnsigned()
             let length = try reader.readUnsignedInt()
@@ -158,8 +177,9 @@ struct SharedPlanChangeChunk {
             guard spec & 0b1000 == 0,
                   length <= body.count - position
             else { throw DecodeError.malformed }
-            let normalized = Int(spec)
-            guard columns[normalized] == nil else { throw DecodeError.malformed }
+            guard let normalized = Int(exactly: spec),
+                  columns[normalized] == nil
+            else { throw DecodeError.malformed }
             columns[normalized] = position..<(position + length)
             position += length
         }
@@ -200,7 +220,9 @@ struct SharedPlanChangeChunk {
         var actions = RunLengthColumn(reader: decoder(Column.action), kind: .unsigned)
         var actionValues: [UInt64] = []
         while let value = try actions.next() {
-            guard let value else { throw DecodeError.malformed }
+            guard let value,
+                  actionValues.count < Self.maximumOperationsPerChange
+            else { throw DecodeError.malformed }
             actionValues.append(value)
         }
 
@@ -232,14 +254,18 @@ struct SharedPlanChangeChunk {
             case (nil, nil):
                 object = nil
             case let (actorIndex?, counter?):
-                guard actorIndex < UInt64(actors.count) else { throw DecodeError.malformed }
-                object = OperationID(counter: counter, actor: actors[Int(actorIndex)])
+                guard let actorIndex = Int(exactly: actorIndex),
+                      actorIndex < actors.count
+                else { throw DecodeError.malformed }
+                object = OperationID(counter: counter, actor: actors[actorIndex])
             default:
                 throw DecodeError.malformed
             }
             guard matches(object) else { continue }
+            let (counter, overflow) = startOp.addingReportingOverflow(UInt64(index))
+            guard !overflow else { throw DecodeError.malformed }
             result.append(Operation(
-                id: OperationID(counter: startOp + UInt64(index), actor: actor),
+                id: OperationID(counter: counter, actor: actor),
                 object: object,
                 key: key,
                 insert: insert,
@@ -258,6 +284,7 @@ struct SharedPlanChangeChunk {
         let end: Int
 
         var isAtEnd: Bool { position >= end }
+        var remaining: Int { max(0, end - position) }
 
         mutating func readUnsigned() throws -> UInt64 {
             var result: UInt64 = 0
@@ -292,8 +319,10 @@ struct SharedPlanChangeChunk {
 
         mutating func readUnsignedInt() throws -> Int {
             let value = try readUnsigned()
-            guard value <= UInt64(Int32.max) else { throw DecodeError.malformed }
-            return Int(value)
+            guard value <= UInt64(Int32.max), let result = Int(exactly: value) else {
+                throw DecodeError.malformed
+            }
+            return result
         }
 
         mutating func readBytes(_ count: Int) throws -> [UInt8] {
@@ -424,6 +453,27 @@ struct SharedPlanChangeChunk {
     }
 
     // MARK: - Helpers
+
+    /// Inflates a raw DEFLATE stream, and stops with an error as soon as the
+    /// output passes `maximumInflatedBodyBytes`.
+    private static func inflate(_ stored: [UInt8]) throws -> [UInt8] {
+        var output: [UInt8] = []
+        let filter = try OutputFilter(.decompress, using: .zlib) { data in
+            guard let data else { return }
+            guard data.count <= maximumInflatedBodyBytes - output.count else {
+                throw DecodeError.malformed
+            }
+            output.append(contentsOf: data)
+        }
+        do {
+            try filter.write(stored)
+            try filter.finalize()
+        } catch {
+            throw DecodeError.malformed
+        }
+        guard !output.isEmpty else { throw DecodeError.malformed }
+        return output
+    }
 
     private static func appendUnsignedLEB128(_ value: UInt64, to bytes: inout [UInt8]) {
         var value = value
