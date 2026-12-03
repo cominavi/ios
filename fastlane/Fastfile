@@ -264,7 +264,14 @@ platform :ios do
       stage: "building",
       message: "Building the signed TestFlight archive and IPA."
     )
-    authentication_args = xcodebuild_authentication_args
+    # A release builds a fresh worktree, so Xcode has no stored trust for the
+    # OpenAPIGenerator plug-in or the package macros; Scripts/test and
+    # cominavi-sim skip the same validation for the same reason.
+    xcargs = [
+      xcodebuild_authentication_args,
+      "-skipPackagePluginValidation",
+      "-skipMacroValidation"
+    ].join(" ")
     ipa_path = build_app(
       project: PROJECT_PATH,
       scheme: TESTFLIGHT_SCHEME,
@@ -275,7 +282,7 @@ platform :ios do
       output_name: File.basename(DEFAULT_IPA_PATH),
       export_options: TESTFLIGHT_EXPORT_OPTIONS,
       skip_build_archive: options[:skip_build_archive] || false,
-      xcargs: authentication_args
+      xcargs: xcargs
     )
     testflight_operation_status(
       state: options[:part_of_release] ? "running" : "succeeded",
