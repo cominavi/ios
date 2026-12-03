@@ -24,7 +24,8 @@
 #                             creates on the newest runtime the SDK supports)
 #   COMINAVI_TEST_DERIVED     DerivedData path (default: build/TestDerivedData)
 #   COMINAVI_TEST_PACKAGES    resolved Swift packages (default: build/SourcePackages)
-#   COMINAVI_TEST_TIMEOUT     whole-run watchdog in seconds (default: 1800)
+#   COMINAVI_TEST_TIMEOUT     whole-run watchdog in seconds (default: 1800
+#                             for each --repeat iteration)
 #
 # Exit status: 0 when every selected test passed or was skipped, 1 on a test
 # failure, 2 on a build failure, 3 on a usage or environment problem, 124 when
@@ -102,7 +103,7 @@ derived="${COMINAVI_TEST_DERIVED:-${root}/build/TestDerivedData}"
 # Packages are shared by every DerivedData folder, so a new folder or another
 # Xcode version does not download every package again.
 packages="${COMINAVI_TEST_PACKAGES:-${root}/build/SourcePackages}"
-watchdog="${COMINAVI_TEST_TIMEOUT:-1800}"
+watchdog="${COMINAVI_TEST_TIMEOUT:-$((1800 * repeat))}"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out_dir="${root}/build/test-runs/${stamp}-${plan}"
 mkdir -p "${out_dir}"
@@ -211,8 +212,28 @@ if [[ "${repeat}" -gt 1 ]]; then
   iterations=(-test-iterations "${repeat}")
 fi
 
+# xcodebuild 27 sometimes stays alive after it prints its final
+# "** TEST EXECUTE ... **" line, although the result bundle is complete. This
+# guard waits for that line, gives xcodebuild 60 s to exit, and then stops it,
+# so a finished run does not sit until the watchdog.
+stop_lingering_xcodebuild() {
+  until grep -qE '^\*\* TEST EXECUTE (SUCCEEDED|FAILED) \*\*' "${log}" 2>/dev/null; do
+    sleep 5
+  done
+  sleep 60
+  if pgrep -f -- "-resultBundlePath ${result}" >/dev/null; then
+    # Write the note first: the runner stops this guard as soon as
+    # xcodebuild exits.
+    echo "xcodebuild did not exit 60 s after the tests ended; the runner stopped it." >"${out_dir}/lingered"
+    pkill -TERM -f -- "-resultBundlePath ${result}" 2>/dev/null || true
+  fi
+}
+
 test_started=$SECONDS
 status=0
+stop_lingering_xcodebuild &
+linger_guard=$!
+trap 'kill "${linger_guard}" 2>/dev/null || true' EXIT
 run_with_watchdog xcodebuild "${common[@]}" \
   -testPlan "${test_plan}" \
   -resultBundlePath "${result}" \
@@ -223,6 +244,13 @@ run_with_watchdog xcodebuild "${common[@]}" \
   ${iterations[@]+"${iterations[@]}"} \
   ${selectors[@]+"${selectors[@]}"} \
   test-without-building >"${log}" 2>&1 || status=$?
+kill "${linger_guard}" 2>/dev/null || true
+wait "${linger_guard}" 2>/dev/null || true
+if [[ -f "${out_dir}/lingered" ]]; then
+  cat "${out_dir}/lingered"
+  # The stop changed the exit status, so take it from the final line.
+  if grep -q '^\*\* TEST EXECUTE SUCCEEDED \*\*' "${log}"; then status=0; else status=65; fi
+fi
 
 if [[ ! -d "${result}" ]]; then
   echo "No result bundle was written (xcodebuild exit ${status}). Log: ${log}"
