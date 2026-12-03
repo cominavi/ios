@@ -96,6 +96,44 @@ final class SharedPlanChangeChunkTests: XCTestCase {
         )
     }
 
+    func testEncodedChangesKeepHistoryOrderAcrossConcurrentBranches() throws {
+        // validateCanonicalBootstrap takes history zero from the decoded
+        // list, so its order must equal getHistory() order.
+        let base = Document(textEncoding: .unicodeScalar)
+        base.actor = ActorId(uuid: Self.writerReplicaID)
+        try base.put(obj: .ROOT, key: "seed", value: .Int(0))
+        base.commitWith(message: nil, timestamp: Date(timeIntervalSince1970: 1))
+        let actors = [
+            "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            "11111111-1111-4111-8111-111111111111",
+            "77777777-7777-4777-8777-777777777777",
+        ]
+        let branches = try actors.map { actor -> Document in
+            let branch = base.fork()
+            branch.actor = ActorId(uuid: try XCTUnwrap(UUID(uuidString: actor)))
+            for step in 0..<3 {
+                try branch.put(obj: .ROOT, key: "\(actor)-\(step)", value: .Int(Int64(step)))
+                branch.commitWith(
+                    message: "\(actor)-\(step)",
+                    timestamp: Date(timeIntervalSince1970: Double(10 + step))
+                )
+            }
+            return branch
+        }
+        for branch in branches {
+            try base.merge(other: branch)
+        }
+        try base.put(obj: .ROOT, key: "join", value: .Int(1))
+        base.commitWith(message: "join", timestamp: Date(timeIntervalSince1970: 20))
+
+        let decoded = try SharedPlanChangeChunk.decodeSequence(
+            try base.encodeChangesSince(heads: [])
+        )
+        XCTAssertEqual(decoded.count, 11)
+        XCTAssertEqual(decoded.map(\.hash), base.getHistory().map(\.debugDescription))
+        XCTAssertNil(decoded.first?.message)
+    }
+
     func testColumnSpecAboveIntMaxThrowsInsteadOfTrapping() {
         // 2^63 fits in UInt64 but not in Int, and has no deflate bit.
         let body = header() + unsigned(1) + unsigned(1 << 63) + unsigned(0)
