@@ -135,7 +135,7 @@ XCTEST_METRICS = re.compile(r"\bmeasure\s*(?:\(|\{)")
 
 
 def read_tests(target):
-    """Map `Class/method()` and `Class` to (path, line, body lines) for a test target."""
+    """A target's test methods, `Class/method()` to (path, line, body), and its class names."""
     tests, classes = {}, set()
     for path in sorted((ROOT / target).rglob("*.swift")):
         lines = path.read_text(encoding="utf-8").splitlines()
