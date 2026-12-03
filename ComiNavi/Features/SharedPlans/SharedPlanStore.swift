@@ -2746,9 +2746,6 @@ final class SharedPlanStore {
         }
         guard rebuilt.replicaID != rejectedReplicaID else { return .membershipRevoked }
         let freshSnapshot = await rebuilt.snapshot(pendingOperationIDs: [])
-        // The session of the rejected replica must end before the store
-        // installs the new document.
-        startsFreshSync = await detachSyncCoordinator(planID: planID)
         // An archive is useful only when the rejected replica holds unsynced
         // edits or memo drafts.
         let recovery = rejected.pendingOperationIDs.isEmpty && retainedDrafts.isEmpty
@@ -2769,12 +2766,15 @@ final class SharedPlanStore {
                 )
             }
         } catch {
-            startsFreshSync = false
             durableStorageAvailable = false
             issueMessage = error.localizedDescription
-            syncStatuses[planID] = .quarantined(.membershipRevoked)
             return .membershipRevoked
         }
+        // The session of the rejected replica ends before the store installs
+        // the new document. This call runs inside that session's task, so it
+        // comes after the durable writes, which its cancellation must not
+        // interrupt.
+        startsFreshSync = await detachSyncCoordinator(planID: planID)
         if let recovery { archivedRecoveries[recovery.id] = recovery }
         documents[planID] = rebuilt
         documentSnapshots[planID] = freshSnapshot
