@@ -205,6 +205,16 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                 ).notNull().defaults(to: false)
             }
         }
+        // Existing replicas keep a NULL generation. They are legacy replicas:
+        // they present no generation and rotate when the server rejects them.
+        migrator.registerMigration("persist-shared-plan-membership-generation-v8") { database in
+            try database.alter(table: SharedPlanDocumentRecord.databaseTableName) {
+                $0.add(column: "membershipGeneration", .integer)
+            }
+            try database.alter(table: SharedPlanArchivedRecoveryRecord.databaseTableName) {
+                $0.add(column: "membershipGeneration", .integer)
+            }
+        }
         try migrator.migrate(database)
     }
 
@@ -264,7 +274,8 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                 localEditLimit: try record.localEditLimit.map {
                     try self.decoder.decode(SharedPlanLocalEditLimit.self, from: $0)
                 },
-                offlineMutationAuthority: record.offlineMutationAuthority
+                offlineMutationAuthority: record.offlineMutationAuthority,
+                membershipGeneration: record.membershipGeneration
             )
         }
     }
@@ -301,7 +312,8 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                     localEditLimit: try record.localEditLimit.map {
                         try self.decoder.decode(SharedPlanLocalEditLimit.self, from: $0)
                     },
-                    offlineMutationAuthority: record.offlineMutationAuthority
+                    offlineMutationAuthority: record.offlineMutationAuthority,
+                    membershipGeneration: record.membershipGeneration
                 )
             }
         }
@@ -333,7 +345,8 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                             localEditLimit: try record.localEditLimit.map {
                                 try self.decoder.decode(SharedPlanLocalEditLimit.self, from: $0)
                             },
-                            offlineMutationAuthority: record.offlineMutationAuthority
+                            offlineMutationAuthority: record.offlineMutationAuthority,
+                            membershipGeneration: record.membershipGeneration
                         ),
                         metadataIntents: try record.metadataIntents.map {
                             try self.decoder.decode([SharedPlanRESTWrite].self, from: $0)
@@ -503,7 +516,7 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
         discardingMemoDraftReplicaID: UUID
     ) async throws {
         guard plan.id == document.planID,
-              document.replicaID == discardingMemoDraftReplicaID
+              document.replicaID != discardingMemoDraftReplicaID
         else { throw SharedPlanError.persistenceFailed }
         let planRecord = try cacheRecord(for: plan)
         let documentRecord = try documentRecord(for: document)
@@ -779,6 +792,7 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
             syncIssue: try snapshot.syncIssue.map { try encoder.encode($0) },
             localEditLimit: try snapshot.localEditLimit.map { try encoder.encode($0) },
             offlineMutationAuthority: snapshot.offlineMutationAuthority,
+            membershipGeneration: snapshot.membershipGeneration,
             updatedAt: Date()
         )
     }
@@ -798,6 +812,7 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                 try encoder.encode($0)
             },
             offlineMutationAuthority: recovery.snapshot.offlineMutationAuthority,
+            membershipGeneration: recovery.snapshot.membershipGeneration,
             metadataIntents: try encoder.encode(recovery.metadataIntents),
             updatedAt: Date()
         )
@@ -936,7 +951,7 @@ actor InMemorySharedPlanPersistence: SharedPlanPersisting {
         discardingMemoDraftReplicaID: UUID
     ) async throws {
         guard plan.id == document.planID,
-              document.replicaID == discardingMemoDraftReplicaID
+              document.replicaID != discardingMemoDraftReplicaID
         else { throw SharedPlanError.persistenceFailed }
         plans[plan.id] = plan
         documents[document.planID] = document
@@ -1223,6 +1238,7 @@ private struct SharedPlanDocumentRecord: Codable, FetchableRecord, PersistableRe
     let syncIssue: Data?
     let localEditLimit: Data?
     let offlineMutationAuthority: Bool
+    let membershipGeneration: Int64?
     let updatedAt: Date
 }
 
@@ -1240,6 +1256,7 @@ private struct SharedPlanArchivedRecoveryRecord: Codable, FetchableRecord,
     let syncIssue: Data?
     let localEditLimit: Data?
     let offlineMutationAuthority: Bool
+    let membershipGeneration: Int64?
     let metadataIntents: Data?
     let updatedAt: Date
 }

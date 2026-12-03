@@ -239,7 +239,8 @@ final class SharedPlanStore {
                         pendingOperationIDs: snapshot.pendingOperationIDs,
                         syncIssue: snapshot.syncIssue,
                         localEditLimit: normalizedLimit,
-                        offlineMutationAuthority: snapshot.offlineMutationAuthority
+                        offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                        membershipGeneration: snapshot.membershipGeneration
                     )
                     try await persistence.saveMutation(plan: plan, document: snapshot)
                 }
@@ -362,7 +363,8 @@ final class SharedPlanStore {
                         pendingOperationIDs: existing.pendingOperationIDs,
                         syncIssue: .membershipRevoked,
                         localEditLimit: existing.localEditLimit,
-                        offlineMutationAuthority: existing.offlineMutationAuthority
+                        offlineMutationAuthority: existing.offlineMutationAuthority,
+                        membershipGeneration: existing.membershipGeneration
                     )
                     recoveries.append(recovery)
                 }
@@ -1644,7 +1646,8 @@ final class SharedPlanStore {
                     pendingOperationIDs: snapshot.pendingOperationIDs,
                     syncIssue: snapshot.syncIssue,
                     localEditLimit: normalizedLimit,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
                 try await persistence.saveMutation(plan: plan, document: snapshot)
             }
@@ -2102,7 +2105,9 @@ final class SharedPlanStore {
               (currentSnapshot.syncIssue.map(Self.canRebuildContent(after:)) == true
                 || currentSnapshot.localEditLimit != nil)
         else { throw SharedPlanError.syncProtocolViolation }
-        let rebuilt = try await serverBootstrapDocument(for: plan)
+        // The discarded branch's actor never continues: its unsent changes
+        // can share sequence numbers with new ones.
+        let rebuilt = try await serverBootstrapDocument(for: plan, retaining: nil)
         plan.circleKeys = try await rebuilt.circleKeys()
         plan.updatedAt = Date()
         let snapshot = await rebuilt.snapshot(pendingOperationIDs: [])
@@ -2148,7 +2153,10 @@ final class SharedPlanStore {
                 || existingSnapshot.localEditLimit != nil)
         else { throw SharedPlanError.syncProtocolViolation }
         let existing = try recoveryDocument(from: existingSnapshot, matching: plan)
-        let rebuilt = try await serverBootstrapDocument(for: plan)
+        let rebuilt = try await serverBootstrapDocument(
+            for: plan,
+            retaining: existingSnapshot
+        )
         let serverOperationIDs = await rebuilt.semanticOperationIDs()
         let remainingOperationIDs = existingSnapshot.pendingOperationIDs.filter {
             !serverOperationIDs.contains($0)
@@ -2967,7 +2975,8 @@ final class SharedPlanStore {
                     pendingOperationIDs: snapshot.pendingOperationIDs,
                     syncIssue: issue,
                     localEditLimit: snapshot.localEditLimit,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
                 try await persistence.saveMutation(plan: plan, document: quarantined)
                 documentSnapshots[planID] = quarantined
@@ -2977,7 +2986,8 @@ final class SharedPlanStore {
                 document = try SharedPlanAutomergeDocument(
                     data: snapshot.document,
                     replicaID: replicaID,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
             } catch SharedPlanError.documentLimit {
                 let quarantined = SharedPlanDocumentSnapshot(
@@ -2988,7 +2998,8 @@ final class SharedPlanStore {
                     pendingOperationIDs: snapshot.pendingOperationIDs,
                     syncIssue: .compactionRequired,
                     localEditLimit: snapshot.localEditLimit,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
                 try await persistence.saveMutation(plan: plan, document: quarantined)
                 documentSnapshots[planID] = quarantined
@@ -3005,7 +3016,8 @@ final class SharedPlanStore {
                     pendingOperationIDs: snapshot.pendingOperationIDs,
                     syncIssue: issue,
                     localEditLimit: snapshot.localEditLimit,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
                 try await persistence.saveMutation(plan: plan, document: quarantined)
                 documentSnapshots[planID] = quarantined
@@ -3023,7 +3035,8 @@ final class SharedPlanStore {
                     pendingOperationIDs: snapshot.pendingOperationIDs,
                     syncIssue: issue,
                     localEditLimit: snapshot.localEditLimit,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
                 try await persistence.saveMutation(plan: plan, document: quarantined)
                 documentSnapshots[planID] = quarantined
@@ -3042,7 +3055,8 @@ final class SharedPlanStore {
                     pendingOperationIDs: snapshot.pendingOperationIDs,
                     syncIssue: snapshot.syncIssue,
                     localEditLimit: normalizedLimit,
-                    offlineMutationAuthority: snapshot.offlineMutationAuthority
+                    offlineMutationAuthority: snapshot.offlineMutationAuthority,
+                    membershipGeneration: snapshot.membershipGeneration
                 )
                 try await persistence.saveMutation(plan: plan, document: snapshot)
             }
@@ -3085,7 +3099,8 @@ final class SharedPlanStore {
             data: snapshot.document,
             replicaID: snapshot.replicaID,
             allowingPolicyLimitOverflow: allowingPolicyLimitOverflow,
-            offlineMutationAuthority: snapshot.offlineMutationAuthority
+            offlineMutationAuthority: snapshot.offlineMutationAuthority,
+            membershipGeneration: snapshot.membershipGeneration
         )
         guard document.planID == plan.id, document.comiketNo == plan.comiketNo else {
             throw SharedPlanError.syncProtocolViolation
@@ -3136,14 +3151,25 @@ final class SharedPlanStore {
         return true
     }
 
+    /// Builds a document from a new server bootstrap. It keeps the replica of
+    /// `retainedSnapshot` only when that replica can continue in the
+    /// bootstrap's membership generation: it has no generation (legacy) or
+    /// the same one. A replica's generation never changes, so any other case
+    /// gets a new replica ID.
     private func serverBootstrapDocument(
-        for plan: SharedPlan
+        for plan: SharedPlan,
+        retaining retainedSnapshot: SharedPlanDocumentSnapshot?
     ) async throws -> SharedPlanAutomergeDocument {
         let bootstrap = try await remote.fetchSyncBootstrap(planID: plan.id)
-        let storedSnapshot = try await persistence.loadDocument(planID: plan.id)
-        let replicaID = documentSnapshots[plan.id]?.replicaID
-            ?? storedSnapshot?.replicaID
-            ?? UUID()
+        let replicaID: UUID
+        if let retainedSnapshot,
+           retainedSnapshot.membershipGeneration == nil
+            || retainedSnapshot.membershipGeneration == bootstrap.membershipGeneration
+        {
+            replicaID = retainedSnapshot.replicaID
+        } else {
+            replicaID = UUID()
+        }
         return try await validatedBootstrapDocument(
             bootstrap,
             for: plan,
@@ -3160,9 +3186,17 @@ final class SharedPlanStore {
               let bytes = Data(base64URLString: bootstrap.document),
               !bootstrap.heads.isEmpty,
               Set(bootstrap.heads).count == bootstrap.heads.count,
-              bootstrap.heads.allSatisfy(Self.isCanonicalChangeHash)
+              bootstrap.heads.allSatisfy(Self.isCanonicalChangeHash),
+              bootstrap.membershipGeneration.map({ $0 >= 1 }) ?? true
         else { throw SharedPlanError.persistenceFailed }
-        let document = try SharedPlanAutomergeDocument(data: bytes, replicaID: replicaID)
+        // The generation is fixed with the replica here, so every bootstrap
+        // path (create, join, first open, rebuild, rotation) stores it in the
+        // same transaction as the replica ID and the offline authority.
+        let document = try SharedPlanAutomergeDocument(
+            data: bytes,
+            replicaID: replicaID,
+            membershipGeneration: bootstrap.membershipGeneration
+        )
         let actualHeads = await document.heads()
         guard document.planID == plan.id,
               document.comiketNo == plan.comiketNo,
@@ -3851,7 +3885,8 @@ final class SharedPlanStore {
                         pendingOperationIDs: $0.pendingOperationIDs,
                         syncIssue: .membershipRevoked,
                         localEditLimit: $0.localEditLimit,
-                        offlineMutationAuthority: $0.offlineMutationAuthority
+                        offlineMutationAuthority: $0.offlineMutationAuthority,
+                        membershipGeneration: $0.membershipGeneration
                     )
                 }
                 try await persistence.reconcileCachedPlans(

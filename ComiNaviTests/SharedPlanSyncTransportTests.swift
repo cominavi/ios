@@ -1383,7 +1383,8 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             replicaID: UUID(uuidString: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")!,
             actorID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             document: malformed,
-            pendingOperationIDs: [UUID(uuidString: "cccccccc-cccc-4ccc-8ccc-cccccccccccc")!]
+            pendingOperationIDs: [UUID(uuidString: "cccccccc-cccc-4ccc-8ccc-cccccccccccc")!],
+            membershipGeneration: nil
         )
         let bootstrap = try await emptyBootstrap(for: plan)
         let persistence = InMemorySharedPlanPersistence()
@@ -1440,7 +1441,8 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             replicaID: UUID(uuidString: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")!,
             actorID: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
             document: oversized,
-            pendingOperationIDs: []
+            pendingOperationIDs: [],
+            membershipGeneration: nil
         )
         let persistence = InMemorySharedPlanPersistence()
         try await persistence.saveBootstrappedPlan(
