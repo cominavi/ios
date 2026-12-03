@@ -13,12 +13,14 @@ Scripts/test --repeat 5 unit SomeTests               # check a test for flakines
 ```
 
 - The test plans live in `TestPlans/`. `Unit` holds `ComiNaviTests`.
-  `UISmoke` holds the UI tests that pass without an account or a network.
-  `UIFull` holds every UI test, including opt-in real-environment flows.
-  `Perf` holds the wall-clock budgets (`Scripts/test perf`). Run it on an idle
-  Mac. Put a new elapsed-time budget in `Perf`, not in `Unit`.
-  `All` is the scheme default and keeps `xcodebuild test -only-testing:…`
-  scripts working.
+  `UISmoke` runs every UI test except its `skippedTests`: the ones that need
+  an account, a network, or more than 60 s. A new UI test runs there by
+  default. `UIFull` holds every UI test, including opt-in real-environment
+  flows. `Perf` holds the wall-clock budgets (`Scripts/test perf`). Run it on
+  an idle Mac. `All` is the scheme default and keeps
+  `xcodebuild test -only-testing:…` scripts working.
+- `Scripts/check` runs the repository checks that need no Xcode. CI runs the
+  same command on every pull request. Run it before you push.
 - The full log and the `.xcresult` bundle of each run are in
   `build/test-runs/<time>-<plan>/`.
 - Do not use fixed sleeps to wait for asynchronous work in a test. Wait for the
@@ -42,3 +44,30 @@ Scripts/test --repeat 5 unit SomeTests               # check a test for flakines
   so reviewers can see the actual visual result. Place the attached images at
   the very top of the pull request description, before any summary or other
   content.
+
+# Rules and what enforces them
+
+Each rule records a mistake that agents made more than once. Prefer a rule
+that a check enforces. When a reviewer corrects you, fix the mistake and add
+the rule here; if the rule is already here and nothing enforces it, make a
+check for it in the same change. Remove a rule once its mistake can no longer
+be made.
+
+| Rule | Enforced by |
+| --- | --- |
+| A UI test builds its app with `XCUIApplication.cominavi(_:language:initialTab:)`. It never calls `XCUIApplication()`, assigns `launchArguments`, or writes `-AppleLanguages`, `-AppleLocale`, or `-cominavi-ui-testing-initial-tab` itself. | `Scripts/check` (`ui-test-launch`), CI |
+| A test that asserts elapsed time runs only in `Perf`: list it in `Perf.selectedTests` and in `Unit.skippedTests`, and keep a correctness test in `Unit`. | `Scripts/check` (`test-plans`), CI |
+| A test plan names only tests that exist. Rename the plan entry with the test. | `Scripts/check` (`test-plans`), CI |
+| `UISmoke` lists the UI tests it skips, never the ones it runs. | `Scripts/check` (`test-plans`), CI |
+| Every catalog string has reviewed `ja`, `ko`, `zh-Hans`, and `zh-Hant` values with the source's placeholders. App code has no CJK string literals. | `Scripts/check-xcstrings.sh` in `Scripts/check`, CI |
+| Japanese hall names and space codes are parsed only in their owners: `BigSightVenue` for hall directions and venues, `WhereAmI.swift` for typed space codes. A view does not match `東`, `西`, or `南` itself. | The CJK allowlist in `Scripts/xcstrings-allowlist.txt`, which `Scripts/check` applies |
+| Chinese copy follows the style rules (no trailing full stop, fixed terms). | `LocalizationTests` in the `Unit` plan. Not in CI: run `Scripts/test unit` |
+| A test run in which no test ran fails. | `Scripts/test` |
+| A test waits for a condition or an injected clock, not a fixed sleep. | Nothing yet: review |
+
+An exception goes on the offending line, with a reason, an expiry date, and
+the person who approved it:
+
+```swift
+let app = XCUIApplication() // check-allow ui-test-launch: <reason>; until 2027-03-31; approved-by <name>
+```
