@@ -1,1 +1,9 @@
-Adds an App Review demo mode. Tap the ComiNavi logo 10 times on the sign-in screen, then choose “Continue with demo data” to download and explore a C104 sample catalog without a Circle.ms account.
+What's new in this build:
+- Invite-only entries offer Sign in with Apple beside Google. If an account is not on the invite list, the app explains why.
+- Shared Plans sync safely after a member is removed and added again. Edits made in between are kept for export.
+- Large Shared Plans open faster.
+- Map: combined booths show their exact halls, each hall shows its match count, and markers stay clear of the map controls.
+- Explore: no loading flash when you switch days, and buttons and chips have consistent sizes.
+- Catalog downloads are more reliable, and the app uses less power in Low Power Mode.
+
+App Review demo: tap the ComiNavi logo 10 times on the sign-in screen, then choose “Continue with demo data” to download and explore a C104 sample catalog without a Circle.ms account.
