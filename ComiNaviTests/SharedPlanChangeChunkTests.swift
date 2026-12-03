@@ -1,5 +1,6 @@
 @testable import ComiNavi
 import Automerge
+import CryptoKit
 import Foundation
 import XCTest
 
@@ -94,6 +95,122 @@ final class SharedPlanChangeChunkTests: XCTestCase {
             try SharedPlanChangeChunk.decodeSequence(encoded.dropLast())
         )
     }
+
+    func testColumnSpecAboveIntMaxThrowsInsteadOfTrapping() {
+        // 2^63 fits in UInt64 but not in Int, and has no deflate bit.
+        let body = header() + unsigned(1) + unsigned(1 << 63) + unsigned(0)
+        XCTAssertThrowsError(try SharedPlanChangeChunk.decodeSequence(chunk(body)))
+    }
+
+    func testCountsLargerThanTheInputThrowBeforeAllocation() {
+        let maximumCount = UInt64(Int32.max)
+        let bodies: [(String, [UInt8])] = [
+            ("dependencies", unsigned(maximumCount) + [UInt8](repeating: 0, count: 31)),
+            (
+                "actors",
+                unsigned(0) + unsigned(1) + [0x01] + unsigned(1) + unsigned(1)
+                    + signed(0) + unsigned(0) + unsigned(maximumCount)
+            ),
+            ("columns", header() + unsigned(maximumCount) + [0x42]),
+        ]
+        for (label, body) in bodies {
+            XCTAssertThrowsError(
+                try SharedPlanChangeChunk.decodeSequence(chunk(body)),
+                label
+            )
+        }
+    }
+
+    func testDeflatedChunkAboveTheInflateLimitThrows() throws {
+        // A valid change body with zero-filled extra bytes. Automerge keeps
+        // extra bytes, so only the inflate limit can reject the larger one.
+        let limit = SharedPlanChangeChunk.maximumInflatedBodyBytes
+        let prefix = header() + unsigned(0)
+        let below = try deflatedChunk(prefix + [UInt8](repeating: 0, count: limit - prefix.count))
+        XCTAssertEqual(try SharedPlanChangeChunk.decodeSequence(below).count, 1)
+
+        let above = try deflatedChunk(prefix + [UInt8](repeating: 0, count: limit))
+        XCTAssertLessThan(above.count, 1_024 * 1_024)
+        XCTAssertThrowsError(try SharedPlanChangeChunk.decodeSequence(above))
+    }
+
+    func testRunLengthOpCountAboveTheLimitThrows() throws {
+        let declared = UInt64(SharedPlanChangeChunk.maximumOperationsPerChange) + 1
+        let actionColumn = signed(Int64(declared)) + unsigned(1)
+        let body = header() + unsigned(1) + unsigned(Self.actionColumnSpec)
+            + unsigned(UInt64(actionColumn.count)) + actionColumn
+        let chunks = try SharedPlanChangeChunk.decodeSequence(chunk(body))
+        XCTAssertThrowsError(try chunks[0].allOperations())
+        XCTAssertEqual(try operations(count: 3, startOp: 1).count, 3)
+    }
+
+    func testOperationCounterOverflowThrowsInsteadOfTrapping() throws {
+        XCTAssertEqual(try operations(count: 1, startOp: .max).first?.id.counter, .max)
+        XCTAssertThrowsError(try operations(count: 2, startOp: .max))
+    }
+
+    private func operations(
+        count: Int64,
+        startOp: UInt64
+    ) throws -> [SharedPlanChangeChunk.Operation] {
+        let actionColumn = signed(count) + unsigned(1)
+        let body = header(startOp: startOp) + unsigned(1)
+            + unsigned(Self.actionColumnSpec)
+            + unsigned(UInt64(actionColumn.count)) + actionColumn
+        return try SharedPlanChangeChunk.decodeSequence(chunk(body))[0].allOperations()
+    }
+
+    /// Frames `body` as a deflated change chunk with a valid checksum.
+    private func deflatedChunk(_ body: [UInt8]) throws -> Data {
+        let plain = chunk(body)
+        let deflated = [UInt8](try (Data(body) as NSData).compressed(using: .zlib) as Data)
+        return Data([0x85, 0x6F, 0x4A, 0x83] + plain[4..<8] + [2])
+            + Data(unsigned(UInt64(deflated.count)) + deflated)
+    }
+
+    /// The fields of a change body before its column metadata: no
+    /// dependencies, a one-byte actor, seq 1, no message, no other actors.
+    private func header(startOp: UInt64 = 1) -> [UInt8] {
+        unsigned(0) + unsigned(1) + [0x01] + unsigned(1) + unsigned(startOp)
+            + signed(0) + unsigned(0) + unsigned(0)
+    }
+
+    /// Frames `body` as a plain change chunk with a valid checksum.
+    private func chunk(_ body: [UInt8]) -> Data {
+        var hasher = SHA256()
+        hasher.update(data: [1] + unsigned(UInt64(body.count)))
+        hasher.update(data: body)
+        let checksum = Array(hasher.finalize().prefix(4))
+        return Data([0x85, 0x6F, 0x4A, 0x83] + checksum + [1] + unsigned(UInt64(body.count)) + body)
+    }
+
+    private func unsigned(_ value: UInt64) -> [UInt8] {
+        var value = value
+        var bytes: [UInt8] = []
+        repeat {
+            var byte = UInt8(value & 0x7F)
+            value >>= 7
+            if value != 0 { byte |= 0x80 }
+            bytes.append(byte)
+        } while value != 0
+        return bytes
+    }
+
+    private func signed(_ value: Int64) -> [UInt8] {
+        var value = value
+        var bytes: [UInt8] = []
+        while true {
+            let byte = UInt8(value & 0x7F)
+            value >>= 7
+            let done = (value == 0 && byte & 0x40 == 0)
+                || (value == -1 && byte & 0x40 != 0)
+            bytes.append(done ? byte : byte | 0x80)
+            if done { return bytes }
+        }
+    }
+
+    /// Column 4 (action), type 2 (unsigned integer).
+    private static let actionColumnSpec: UInt64 = 4 << 4 | 2
 
     private func chunkTypes(in data: Data) -> [UInt8] {
         let bytes = [UInt8](data)
