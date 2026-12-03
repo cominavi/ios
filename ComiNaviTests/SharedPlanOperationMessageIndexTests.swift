@@ -235,6 +235,60 @@ final class SharedPlanOperationMessageIndexTests: XCTestCase {
             ))
     }
 
+    func testOperationEntryOverwrittenByItsClaimingChangeFailsClosed() async throws {
+        // The first change smuggles the second operation's entry. The second
+        // change then replaces it, so the final state alone looks canonical.
+        let second = UUID(uuidString: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")!
+        let fixture = try loadSourceFixture()
+        let peer = try Document(
+            try XCTUnwrap(Data(base64URLString: fixture.bootstrap.document))
+        )
+        peer.actor = ActorId(uuid: Self.writerReplicaID)
+        guard case let .Object(operations, .Map) = try peer.get(
+            obj: .ROOT,
+            key: "operations"
+        ) else { throw SharedPlanError.syncProtocolViolation }
+        try appendOperation(Self.operationID, to: operations, in: peer)
+        try appendOperation(second, to: operations, in: peer)
+        peer.commitWith(
+            message: semanticMessage(Self.operationID),
+            timestamp: Date(timeIntervalSince1970: 1_730_000_020)
+        )
+        try appendOperation(second, to: operations, in: peer)
+        peer.commitWith(
+            message: semanticMessage(second),
+            timestamp: Date(timeIntervalSince1970: 1_730_000_021)
+        )
+
+        let document = try SharedPlanAutomergeDocument(
+            data: peer.save(),
+            replicaID: Self.readerReplicaID
+        )
+        await assertProtocolViolation(document)
+    }
+
+    func testScalarOperationEntryFailsClosed() async throws {
+        let fixture = try loadSourceFixture()
+        let peer = try Document(
+            try XCTUnwrap(Data(base64URLString: fixture.bootstrap.document))
+        )
+        peer.actor = ActorId(uuid: Self.writerReplicaID)
+        guard case let .Object(operations, .Map) = try peer.get(
+            obj: .ROOT,
+            key: "operations"
+        ) else { throw SharedPlanError.syncProtocolViolation }
+        try peer.put(
+            obj: operations,
+            key: Self.operationID.uuidString.lowercased(),
+            value: .Int(1)
+        )
+        peer.commitWith(
+            message: semanticMessage(Self.operationID),
+            timestamp: Date(timeIntervalSince1970: 1_730_000_030)
+        )
+        await assertMalformedHistory(peer.save())
+    }
+
     private func authoredDocument(
         message: String,
         operationID: UUID,

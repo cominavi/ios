@@ -167,21 +167,21 @@ actor SharedPlanAutomergeDocument {
     private var syncStates: [UUID: SyncState] = [:]
     private var isPersistingDurableMutation = false
     /// Automerge Swift does not expose `hashForOpID`. Build the equivalent
-    /// index once from single-change patches, then extend it only for newly
-    /// observed history. This avoids replaying/forking the full document for
-    /// every semantic operation when conflict UI is opened.
+    /// index once by decoding each change's ops, then extend it only for
+    /// newly observed history.
     private var operationChangeHashes: [UUID: String] = [:]
     private var operationChangeHashHeads: [String]?
-    /// A causally ordered shadow used to prove that each canonical change
-    /// message names the exact operation map entry introduced by that change.
+    /// The heads and causally ordered history that the index above proves.
     /// The validated history prefix is extended when possible; concurrent
-    /// insertion before that prefix rebuilds the shadow from the bootstrap.
-    private var operationValidationShadow: Document?
+    /// insertion before that prefix rebuilds the index from the bootstrap.
+    private var operationValidationHeads: Set<ChangeHash> = []
     private var operationValidationHistoryHashes: [String] = []
     /// The exact dependency index built while validating the same history.
     /// Conflict inventory reuses it instead of crossing the Swift/Automerge
     /// bridge for every retained change a second time.
     private var operationValidationGraph: ChangeGraph?
+    /// The bootstrap op that created the retained `operations` map.
+    private var operationsMapCreation: SharedPlanChangeChunk.OperationID?
     private var conflictInventoryHeads: [String]?
     private var cachedConflictInventory: [SharedPlanDocumentConflict] = []
     /// Canonical retained payload bytes keyed by immutable document heads.
@@ -190,57 +190,6 @@ actor SharedPlanAutomergeDocument {
     private var retainedPayloadBytesByHeads: [String: Int] = [:]
     private var pendingRetainedPayloadBytes: Int?
     private var offlineMutationAuthority: Bool
-
-    private struct SemanticChangeCandidate: Sendable {
-        let operationID: UUID
-        let rawOperationID: String
-        let changeHash: String
-        let bytes: Data
-    }
-
-    private struct SemanticValidationChunk: @unchecked Sendable {
-        let shadow: Document
-        let candidates: [SemanticChangeCandidate]
-        let expectedEndHeads: String
-    }
-
-    private final class SemanticValidationAccumulator: @unchecked Sendable {
-        private let lock = NSLock()
-        private var values: [[UUID: String]?]
-        private var failed = false
-
-        init(count: Int) {
-            values = Array(repeating: nil, count: count)
-        }
-
-        func record(_ value: [UUID: String], at index: Int) {
-            lock.withLock { values[index] = value }
-        }
-
-        func recordFailure() {
-            lock.withLock { failed = true }
-        }
-
-        func combined() -> [UUID: String]? {
-            lock.withLock {
-                guard !failed, values.allSatisfy({ $0 != nil }) else {
-                    return nil
-                }
-                var combined: [UUID: String] = [:]
-                for value in values.compactMap(\.self) {
-                    for (operationID, hash) in value {
-                        guard combined.updateValue(
-                            hash,
-                            forKey: operationID
-                        ) == nil else {
-                            return nil
-                        }
-                    }
-                }
-                return combined
-            }
-        }
-    }
 
     /// Creates an independent root only for cross-language fixtures and tests.
     /// Production clients must initialize from the server's exact bootstrap
@@ -262,14 +211,11 @@ actor SharedPlanAutomergeDocument {
         self.document = document
         offlineMutationAuthority = false
         retainedPayloadBytesByHeads[Self.headCacheKey(document)] = 0
-        let bootstrap = try Self.validateCanonicalBootstrap(
+        try Self.validateCanonicalBootstrap(
             in: document,
             expectedPlanID: planID,
             expectedComiketNo: comiketNo
         )
-        operationValidationShadow = bootstrap.shadow
-        operationValidationHistoryHashes = [bootstrap.changeHash]
-        operationValidationGraph = try ChangeGraph(document: bootstrap.shadow)
     }
 
     init(
@@ -301,14 +247,11 @@ actor SharedPlanAutomergeDocument {
         circlesObject = metadata.circles
         operationsObject = metadata.operations
         retainedPayloadBytesByHeads[Self.headCacheKey(document)] = retainedPayloadBytes
-        let bootstrap = try Self.validateCanonicalBootstrap(
+        try Self.validateCanonicalBootstrap(
             in: document,
             expectedPlanID: metadata.planID,
             expectedComiketNo: metadata.comiketNo
         )
-        operationValidationShadow = bootstrap.shadow
-        operationValidationHistoryHashes = [bootstrap.changeHash]
-        operationValidationGraph = try ChangeGraph(document: bootstrap.shadow)
     }
 
     func actorID() -> String { document.actor.description.lowercased() }
@@ -1514,63 +1457,63 @@ actor SharedPlanAutomergeDocument {
         let history = document.getHistory()
         guard !history.isEmpty else { throw SharedPlanError.syncProtocolViolation }
         let historyHashes = history.map(\.debugDescription)
-        let canExtendCachedShadow = operationValidationShadow != nil
-            && operationValidationGraph != nil
+        let canExtendValidatedPrefix = !operationValidationHistoryHashes.isEmpty
             && operationValidationHistoryHashes.count <= historyHashes.count
             && Array(historyHashes.prefix(operationValidationHistoryHashes.count))
                 == operationValidationHistoryHashes
 
-        let shadow: Document
         let graph: ChangeGraph
+        var operationsMap: SharedPlanChangeChunk.OperationID?
         var startIndex: Int
         var indexed: [UUID: String]
-        if canExtendCachedShadow,
-           let cached = operationValidationShadow,
-           let cachedGraph = operationValidationGraph
+        let changes: [String: SharedPlanChangeChunk]
+        if canExtendValidatedPrefix,
+           let cachedGraph = operationValidationGraph,
+           let cachedOperationsMap = operationsMapCreation
         {
-            shadow = cached.fork()
             graph = cachedGraph.copy()
+            operationsMap = cachedOperationsMap
             startIndex = operationValidationHistoryHashes.count
             indexed = operationChangeHashes
+            changes = try decodedChanges(since: operationValidationHeads)
         } else {
-            shadow = Document(textEncoding: .unicodeScalar)
             graph = ChangeGraph()
             startIndex = 0
             indexed = [:]
             indexed.reserveCapacity(document.keys(obj: operationsObject).count)
+            changes = try decodedChanges(since: [])
         }
-
-        var shadowOperationsObject: ObjId?
-        if startIndex > 0 {
-            guard let metadata = try? Self.metadata(in: shadow),
-                  metadata.planID == planID,
-                  metadata.comiketNo == comiketNo
-            else { throw SharedPlanError.syncProtocolViolation }
-            shadowOperationsObject = metadata.operations
+        guard changes.count == history.count - startIndex else {
+            throw SharedPlanError.syncProtocolViolation
         }
 
         if startIndex == 0 {
             guard let bootstrapHash = history.first,
-                  let bootstrap = document.change(hash: bootstrapHash)
+                  let bootstrap = document.change(hash: bootstrapHash),
+                  let bootstrapChange = changes[historyHashes[0]]
             else { throw SharedPlanError.syncProtocolViolation }
-            shadowOperationsObject = try Self.applyCanonicalBootstrap(
+            _ = try Self.applyCanonicalBootstrap(
                 bootstrap,
-                to: shadow,
+                to: Document(textEncoding: .unicodeScalar),
                 expectedPlanID: planID,
                 expectedComiketNo: comiketNo
-            ).operations
+            )
+            let operationsMapOps = try Self.decodedOperations {
+                try bootstrapChange.allOperations()
+            }.filter { $0.object == nil && $0.key == Key.operations }
+            guard operationsMapOps.count == 1,
+                  operationsMapOps[0].action == SharedPlanChangeChunk.makeMapAction,
+                  !operationsMapOps[0].insert
+            else { throw SharedPlanError.syncProtocolViolation }
+            operationsMap = operationsMapOps[0].id
             try graph.append(
-                hash: bootstrapHash.debugDescription,
-                dependencies: bootstrap.deps.map(\.debugDescription)
+                hash: historyHashes[0],
+                dependencies: bootstrapChange.dependencies
             )
             startIndex = 1
         }
+        guard let operationsMap else { throw SharedPlanError.syncProtocolViolation }
 
-        guard shadowOperationsObject != nil else {
-            throw SharedPlanError.syncProtocolViolation
-        }
-        var candidates: [SemanticChangeCandidate] = []
-        candidates.reserveCapacity(history.count - startIndex)
         var expectedOperationKeys = Set(
             indexed.keys.map { $0.uuidString.lowercased() }
         )
@@ -1578,8 +1521,8 @@ actor SharedPlanAutomergeDocument {
             indexed.count + history.count - startIndex
         )
         for index in startIndex..<history.count {
-            let hash = history[index]
-            guard let change = document.change(hash: hash),
+            let hash = historyHashes[index]
+            guard let change = changes[hash],
                   let message = change.message,
                   message.hasPrefix(Self.semanticChangeMessagePrefix)
             else { throw SharedPlanError.syncProtocolViolation }
@@ -1590,114 +1533,78 @@ actor SharedPlanAutomergeDocument {
                   rawOperationID == operationID.uuidString.lowercased(),
                   expectedOperationKeys.insert(rawOperationID).inserted
             else { throw SharedPlanError.syncProtocolViolation }
-            try graph.append(
-                hash: historyHashes[index],
-                dependencies: change.deps.map(\.debugDescription)
-            )
-            candidates.append(SemanticChangeCandidate(
-                operationID: operationID,
-                rawOperationID: rawOperationID,
-                changeHash: historyHashes[index],
-                bytes: change.bytes
-            ))
-        }
-        var validatedShadow = shadow
-        if candidates.count < 512 {
-            try indexed.merge(
-                try Self.validateSemanticChanges(
-                    candidates,
-                    in: shadow,
-                    expectedEndHeads: nil
-                )
-            ) { _, _ in throw SharedPlanError.syncProtocolViolation }
-        } else {
-            let processorCount = max(1, ProcessInfo.processInfo.activeProcessorCount)
-            let chunkCount = min(16, processorCount, candidates.count)
-            let chunkSize = (candidates.count + chunkCount - 1) / chunkCount
-            let validationCount = (candidates.count + chunkSize - 1) / chunkSize
-            let accumulator = SemanticValidationAccumulator(count: validationCount)
-            let validationGroup = DispatchGroup()
-            let checkpoint = shadow
-            var validationIndex = 0
-            for lowerBound in stride(
-                from: 0,
-                to: candidates.count,
-                by: chunkSize
-            ) {
-                let upperBound = min(lowerBound + chunkSize, candidates.count)
-                let chunkCandidates = Array(candidates[lowerBound..<upperBound])
-                let chunkShadow = checkpoint.fork()
-                var encoded = Data()
-                encoded.reserveCapacity(
-                    chunkCandidates.reduce(0) { $0 + $1.bytes.count }
-                )
-                for candidate in chunkCandidates {
-                    encoded.append(candidate.bytes)
-                }
-                try checkpoint.applyEncodedChanges(encoded: encoded)
-                let chunk = SemanticValidationChunk(
-                    shadow: chunkShadow,
-                    candidates: chunkCandidates,
-                    expectedEndHeads: Self.headCacheKey(checkpoint)
-                )
-                let index = validationIndex
-                validationIndex += 1
-                validationGroup.enter()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    defer { validationGroup.leave() }
-                    do {
-                        let result = try Self.validateSemanticChanges(
-                            chunk.candidates,
-                            in: chunk.shadow,
-                            expectedEndHeads: chunk.expectedEndHeads
-                        )
-                        accumulator.record(result, at: index)
-                    } catch {
-                        accumulator.recordFailure()
-                    }
-                }
+            try graph.append(hash: hash, dependencies: change.dependencies)
+
+            // A semantic change touches the operations map exactly once: it
+            // creates the new map entry that its message names. Every other
+            // op of the change targets that entry or plan content.
+            let entries = try Self.decodedOperations {
+                try change.operations(on: operationsMap)
             }
-            guard validationIndex == validationCount else {
-                throw SharedPlanError.syncProtocolViolation
-            }
-            validationGroup.wait()
-            guard let validated = accumulator.combined(),
-                  validated.count == candidates.count
+            guard entries.count == 1,
+                  entries[0].action == SharedPlanChangeChunk.makeMapAction,
+                  !entries[0].insert,
+                  entries[0].key == rawOperationID,
+                  entries[0].predecessorCount == 0,
+                  indexed.updateValue(hash, forKey: operationID) == nil
             else { throw SharedPlanError.syncProtocolViolation }
-            try indexed.merge(validated) { _, _ in
-                throw SharedPlanError.syncProtocolViolation
-            }
-            // The checkpoint document is the same causally ordered replay the
-            // workers proved, without another save/load of the near-cap state.
-            validatedShadow = checkpoint
         }
 
         guard graph.count == history.count,
-              Self.headCacheKey(validatedShadow) == Self.headCacheKey(document),
-              let shadowMetadata = try? Self.validateRetainedRootTopology(
-                  in: validatedShadow,
+              let metadata = try? Self.validateRetainedRootTopology(
+                  in: document,
                   expectedPlanID: planID,
                   expectedComiketNo: comiketNo
-              )
+              ),
+              SharedPlanChangeChunk.operationID(
+                  ofObjectDescription: metadata.operations.debugDescription
+              ) == operationsMap
         else { throw SharedPlanError.syncProtocolViolation }
 
-        // ObjId stores Automerge's actor-table index. Applying a change from an
+        // ObjId stores Automerge's actor-table index. Merging a change from an
         // actor that sorts before an existing actor can reindex an otherwise
         // unchanged object, so only IDs read from the current document state
-        // may be used after replay.
-        let operationKeys = Set(
-            validatedShadow.keys(obj: shadowMetadata.operations)
-        )
+        // may be used here.
+        let operationKeys = Set(document.keys(obj: metadata.operations))
         guard operationKeys.count == indexed.count,
               operationKeys == expectedOperationKeys
         else { throw SharedPlanError.syncProtocolViolation }
 
         operationChangeHashes = indexed
         operationChangeHashHeads = currentHeads
-        operationValidationShadow = validatedShadow
+        operationValidationHeads = document.heads()
         operationValidationHistoryHashes = historyHashes
         operationValidationGraph = graph
+        operationsMapCreation = operationsMap
         return operationChangeHashes
+    }
+
+    /// Decodes the changes that are not ancestors of `heads`, keyed by the
+    /// hash of their bytes.
+    private func decodedChanges(
+        since heads: Set<ChangeHash>
+    ) throws -> [String: SharedPlanChangeChunk] {
+        let chunks = try Self.decodedOperations {
+            try SharedPlanChangeChunk.decodeSequence(
+                try document.encodeChangesSince(heads: heads)
+            )
+        }
+        var changes: [String: SharedPlanChangeChunk] = [:]
+        changes.reserveCapacity(chunks.count)
+        for chunk in chunks {
+            guard changes.updateValue(chunk, forKey: chunk.hash) == nil else {
+                throw SharedPlanError.syncProtocolViolation
+            }
+        }
+        return changes
+    }
+
+    private static func decodedOperations<T>(_ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch {
+            throw SharedPlanError.syncProtocolViolation
+        }
     }
 
     private func currentChangeGraph() throws -> ChangeGraph {
@@ -1706,114 +1613,6 @@ actor SharedPlanAutomergeDocument {
               let graph = operationValidationGraph
         else { throw SharedPlanError.syncProtocolViolation }
         return graph
-    }
-
-    private nonisolated static func validateSemanticChanges(
-        _ candidates: [SemanticChangeCandidate],
-        in shadow: Document,
-        expectedEndHeads: String?
-    ) throws -> [UUID: String] {
-        var operations = try Self.requiredMapObject(
-            in: shadow,
-            parent: .ROOT,
-            key: Key.operations
-        )
-        var indexed: [UUID: String] = [:]
-        indexed.reserveCapacity(candidates.count)
-        for candidate in candidates {
-            guard try shadow.get(
-                obj: operations,
-                key: candidate.rawOperationID
-            ) == nil else { throw SharedPlanError.syncProtocolViolation }
-            let patches = try shadow.applyEncodedChangesWithPatches(
-                encoded: candidate.bytes
-            )
-            var candidatePutObject: ObjId?
-            var operationMapPatchCount = 0
-            for patch in patches {
-                if Self.patch(patch, mutates: operations) {
-                    operationMapPatchCount += 1
-                }
-                if case let .Put(object, .Key(key), .Object(_, .Map))
-                    = patch.action,
-                   key == candidate.rawOperationID
-                {
-                    guard candidatePutObject == nil else {
-                        throw SharedPlanError.syncProtocolViolation
-                    }
-                    candidatePutObject = object
-                }
-            }
-            guard let candidatePutObject
-            else { throw SharedPlanError.syncProtocolViolation }
-
-            if candidatePutObject != operations {
-                // Applying a lower-sorting actor can reindex an unchanged
-                // Automerge ObjId. Refresh ROOT only on that uncommon path and
-                // prove the candidate patch targets the retained operations
-                // map, rather than accepting an arbitrary nested UUID key.
-                let refreshedOperations = try Self.requiredMapObject(
-                    in: shadow,
-                    parent: .ROOT,
-                    key: Key.operations
-                )
-                guard refreshedOperations == candidatePutObject else {
-                    throw SharedPlanError.syncProtocolViolation
-                }
-                operations = refreshedOperations
-                operationMapPatchCount = patches.reduce(into: 0) { count, patch in
-                    if Self.patch(patch, mutates: operations) {
-                        count += 1
-                    }
-                }
-            }
-            guard operationMapPatchCount == 1,
-                  candidatePutObject == operations,
-                  case .Object(_, .Map) = try shadow.get(
-                      obj: operations,
-                      key: candidate.rawOperationID
-                  ),
-                  indexed.updateValue(
-                      candidate.changeHash,
-                      forKey: candidate.operationID
-                  ) == nil
-            else { throw SharedPlanError.syncProtocolViolation }
-        }
-        if let expectedEndHeads {
-            guard Self.headCacheKey(shadow) == expectedEndHeads else {
-                throw SharedPlanError.syncProtocolViolation
-            }
-        }
-        return indexed
-    }
-
-    private static func patch(_ patch: Patch, mutates object: ObjId) -> Bool {
-        switch patch.action {
-        case let .Put(candidate, _, _),
-             let .Increment(candidate, _, _),
-             let .DeleteMap(candidate, _),
-             let .Conflict(candidate, _):
-            candidate == object
-        case let .Insert(candidate, _, _),
-             let .SpliceText(candidate, _, _, _),
-             let .Marks(candidate, _):
-            candidate == object
-        case let .DeleteSeq(deletion):
-            deletion.obj == object
-        }
-    }
-
-    private static func requiredMapObject(
-        in document: Document,
-        parent: ObjId,
-        key: String
-    ) throws -> ObjId {
-        guard case let .Object(object, .Map) = try document.get(
-            obj: parent,
-            key: key
-        )
-        else { throw SharedPlanError.syncProtocolViolation }
-        return object
     }
 
     func hasConcurrentRootObjects() throws -> Bool {
@@ -1954,9 +1753,10 @@ actor SharedPlanAutomergeDocument {
         let liveOperationsObject = operationsObject
         let liveOperationChangeHashes = operationChangeHashes
         let liveOperationChangeHashHeads = operationChangeHashHeads
-        let liveOperationValidationShadow = operationValidationShadow
+        let liveOperationValidationHeads = operationValidationHeads
         let liveOperationValidationHistoryHashes = operationValidationHistoryHashes
         let liveOperationValidationGraph = operationValidationGraph
+        let liveOperationsMapCreation = operationsMapCreation
         let liveConflictInventoryHeads = conflictInventoryHeads
         let liveCachedConflictInventory = cachedConflictInventory
         let liveRetainedPayloadBytesByHeads = retainedPayloadBytesByHeads
@@ -2008,9 +1808,10 @@ actor SharedPlanAutomergeDocument {
             operationsObject = liveOperationsObject
             operationChangeHashes = liveOperationChangeHashes
             operationChangeHashHeads = liveOperationChangeHashHeads
-            operationValidationShadow = liveOperationValidationShadow
+            operationValidationHeads = liveOperationValidationHeads
             operationValidationHistoryHashes = liveOperationValidationHistoryHashes
             operationValidationGraph = liveOperationValidationGraph
+            operationsMapCreation = liveOperationsMapCreation
             conflictInventoryHeads = liveConflictInventoryHeads
             cachedConflictInventory = liveCachedConflictInventory
             retainedPayloadBytesByHeads = liveRetainedPayloadBytesByHeads
@@ -2055,23 +1856,6 @@ actor SharedPlanAutomergeDocument {
         init() {
             dependencies = [:]
             topologicalIndex = [:]
-        }
-
-        init(document: Document) throws {
-            dependencies = [:]
-            topologicalIndex = [:]
-            let history = document.getHistory()
-            dependencies.reserveCapacity(history.count)
-            topologicalIndex.reserveCapacity(history.count)
-            for hash in history {
-                guard let change = document.change(hash: hash) else {
-                    throw SharedPlanError.syncProtocolViolation
-                }
-                try append(
-                    hash: hash.debugDescription,
-                    dependencies: change.deps.map(\.debugDescription)
-                )
-            }
         }
 
         var count: Int { topologicalIndex.count }
@@ -3886,7 +3670,7 @@ actor SharedPlanAutomergeDocument {
         in source: Document,
         expectedPlanID: String,
         expectedComiketNo: Int
-    ) throws -> (shadow: Document, changeHash: String) {
+    ) throws {
         _ = try validateRetainedRootTopology(
             in: source,
             expectedPlanID: expectedPlanID,
@@ -3916,14 +3700,12 @@ actor SharedPlanAutomergeDocument {
             else { throw SharedPlanError.syncProtocolViolation }
         }
 
-        let shadow = Document(textEncoding: .unicodeScalar)
         _ = try applyCanonicalBootstrap(
             bootstrap,
-            to: shadow,
+            to: Document(textEncoding: .unicodeScalar),
             expectedPlanID: expectedPlanID,
             expectedComiketNo: expectedComiketNo
         )
-        return (shadow, bootstrapHash.debugDescription)
     }
 
     private static func applyCanonicalBootstrap(
@@ -4023,16 +3805,17 @@ actor SharedPlanAutomergeDocument {
         document = restored
         circlesObject = metadata.circles
         operationsObject = metadata.operations
-        let bootstrap = try Self.validateCanonicalBootstrap(
+        try Self.validateCanonicalBootstrap(
             in: restored,
             expectedPlanID: planID,
             expectedComiketNo: comiketNo
         )
         operationChangeHashes.removeAll()
         operationChangeHashHeads = nil
-        operationValidationShadow = bootstrap.shadow
-        operationValidationHistoryHashes = [bootstrap.changeHash]
-        operationValidationGraph = try ChangeGraph(document: bootstrap.shadow)
+        operationValidationHeads = []
+        operationValidationHistoryHashes = []
+        operationValidationGraph = nil
+        operationsMapCreation = nil
         conflictInventoryHeads = nil
         cachedConflictInventory.removeAll()
         pendingRetainedPayloadBytes = nil
