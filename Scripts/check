@@ -20,6 +20,7 @@ run() {
 }
 
 run "Localization (Scripts/check-xcstrings.sh)" "${root}/Scripts/check-xcstrings.sh" "${root}"
+run "Repository rules (Scripts/check-rules.py)" python3 -I "${root}/Scripts/check-rules.py" "${root}"
 
 if [[ "${status}" -ne 0 ]]; then
   echo "Scripts/check: FAILED"

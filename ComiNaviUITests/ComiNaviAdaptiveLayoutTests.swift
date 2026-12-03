@@ -10,11 +10,7 @@ final class ComiNaviAdaptiveLayoutTests: XCTestCase {
     @MainActor
     private func launch(_ arguments: [String]) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-cominavi-ui-testing-hide-debugger",
-            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-        ] + arguments
+        let app = XCUIApplication.cominavi(["-cominavi-ui-testing-hide-debugger"] + arguments)
         app.launch()
         return app
     }

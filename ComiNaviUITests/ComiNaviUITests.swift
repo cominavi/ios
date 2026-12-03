@@ -29,7 +29,7 @@ final class ComiNaviUITests: XCTestCase {
     @MainActor
     func testLaunch() throws {
         // UI tests must launch the application that they test.
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launch()
 
         // Wait for app to become idle and take a screenshot
@@ -41,12 +41,10 @@ final class ComiNaviUITests: XCTestCase {
     func testSharedPlanOverviewAndInformationReopenAfterReturning() throws {
         let planID = "11111111-1111-4111-8111-111111111111"
         let secondPlanID = "11111111-1111-4111-8111-111111111112"
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-ui-testing-shared-plan-list",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -99,12 +97,10 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testSharedPlanOverviewShowsTotalRequestedAmount() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-ui-testing-shared-plan-list",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -126,7 +122,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testSharedPlanNotificationDismissesBeforeOpeningItsCirclePlan() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-ui-testing-shared-plan-list",
@@ -154,11 +150,10 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testSharedPlanEmptyHomeOffersCreateAndJoinAsStackedActions() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-ui-testing-shared-plan-empty",
-            "-AppleLanguages", "(en)",
         ]
         app.launch()
 
@@ -193,11 +188,10 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testSharedPlanPurchaseRowsShowFiveCompactThreeStageRequests() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-ui-testing-shared-plan-purchases",
-            "-AppleLanguages", "(en)",
         ]
         app.launch()
 
@@ -296,7 +290,7 @@ final class ComiNaviUITests: XCTestCase {
             return
         }
 
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         guard let rawInvitationURL = environment["COMINAVI_E2E_INVITATION_URL"],
               let invitationURL = URL(string: rawInvitationURL)
         else {
@@ -403,7 +397,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testShinagakiLightboxDoubleTapZoomsAndResets() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-ui-testing-shinagaki-lightbox")
         app.launch()
 
@@ -431,7 +425,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testShinagakiLightboxBrowsesPagesInSourceOrder() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-ui-testing-shinagaki-lightbox")
         app.launch()
 
@@ -468,11 +462,9 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testCircleDetailShinagakiGalleryOpensSecondMediaInSourceOrder() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-shinagaki-media-gallery",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -513,7 +505,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testShinagakiLightboxActionsUseSelectedPage() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-ui-testing-shinagaki-lightbox")
         app.launch()
 
@@ -540,7 +532,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDismissingLightboxCancelsPendingPhotoSave() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append(
             "-cominavi-ui-testing-shinagaki-lightbox-cancel-save"
         )
@@ -577,7 +569,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testCatalogTabsExploreLayoutsAndGlobalDay() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launch()
 
         // A signed-out simulator shows the sign-in screen and no tabs.
@@ -665,7 +657,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testNoCatalogKeepsSharedPlansAndProfileAvailable() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-ui-testing-no-catalog-shell")
         app.launch()
 
@@ -686,7 +678,7 @@ final class ComiNaviUITests: XCTestCase {
     /// above its navigation stack sat under the tab bar and caught its taps.
     @MainActor
     func testProfileHasNoEventDayBanner() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -697,7 +689,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testProfileOpensCategorizedImageCacheManagement() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-ui-testing-no-catalog-shell")
         app.launch()
 
@@ -744,7 +736,7 @@ final class ComiNaviUITests: XCTestCase {
                 "Set COMINAVI_E2E_LIVE_CATALOG_REQUIRED=1 (TEST_RUNNER_ prefix) on a signed-in device to download the production catalog."
             )
         }
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launch()
 
         let eventDayBanner = app.buttons["global-event-day-banner"]
@@ -793,8 +785,7 @@ final class ComiNaviUITests: XCTestCase {
         #else
             let planNamePrefix = "[E2E] Shared Plans Acceptance"
 
-            let app = XCUIApplication()
-            app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            let app = XCUIApplication.cominavi()
             app.launch()
 
             let plansTab = app.buttons["Shared Plans"].exists
@@ -845,9 +836,8 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testExploreEventDaySelectorStaysAtTopLeading() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi(initialTab: .explore)
         app.launchArguments.append("-cominavi-demo-data")
-        app.launchArguments += XCUIApplication.initialTabArguments("explore")
         app.launch()
 
         XCTAssertTrue(app.otherElements["explore-screen"].waitForExistence(timeout: 30))
@@ -877,13 +867,11 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoExploreFirstVisitExplainsPinchZoom() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-hide-debugger",
             "-cominavi-demo-data",
             "-cominavi-ui-testing-show-explore-onboarding",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -909,7 +897,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoIPadMapSelectorsLeadAndLocationActionsTrail() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -931,7 +919,7 @@ final class ComiNaviUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
 
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -973,7 +961,7 @@ final class ComiNaviUITests: XCTestCase {
     func testDemoIPhonePortraitMapLocationActionsUseBottomTrailingIcons() throws {
         XCUIDevice.shared.orientation = .portrait
 
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -990,7 +978,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoExploreExpandedFiltersScrollAndFit() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1034,7 +1022,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoProfileProvidesItsNavigationContext() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1058,7 +1046,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testBackgroundingAndReturningToLogin() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-ui-testing-show-sign-in")
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
@@ -1076,10 +1064,8 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testJapaneseLocalizationLaunchesWithLocalizedSignIn() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi(language: .japanese)
         app.launchArguments += [
-            "-AppleLanguages", "(ja)",
-            "-AppleLocale", "ja_JP",
             "-cominavi-ui-testing-show-sign-in",
         ]
         app.launch()
@@ -1093,12 +1079,10 @@ final class ComiNaviUITests: XCTestCase {
     /// across launches.
     @MainActor
     func testJapaneseToolboxShowsOfficialResourcesAndPersistentChecklist() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi(language: .japanese, initialTab: .profile)
         app.launchArguments += [
-            "-AppleLanguages", "(ja)",
-            "-AppleLocale", "ja_JP",
             "-cominavi-demo-data",
-        ] + XCUIApplication.initialTabArguments("profile")
+        ]
         app.launch()
 
         openJapaneseToolbox(in: app)
@@ -1162,11 +1146,9 @@ final class ComiNaviUITests: XCTestCase {
     @MainActor
     func testSpecialEntryLinksOfferAppleBesideGoogle() throws {
         for path in ["google", "apple"] {
-            let app = XCUIApplication()
+            let app = XCUIApplication.cominavi()
             app.launchArguments += [
                 "-cominavi-ui-testing-show-sign-in",
-                "-AppleLanguages", "(en)",
-                "-AppleLocale", "en_US",
             ]
             app.launch()
 
@@ -1196,11 +1178,9 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testTenLogoTapsUnlockDemoCatalogWithoutAuthentication() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-show-sign-in",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -1228,7 +1208,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoMapDatabaseSurvivesBackgroundAndReconnect() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1249,7 +1229,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoMapRemainsVisibleAcrossDaySwitches() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1278,7 +1258,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoCampusLongPressSetsCurrentLocation() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1298,7 +1278,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoExploreGalleryPinchZoomPinsItsOrigin() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1374,11 +1354,9 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testExploreMultiPostLongPressOpensOneOrderedLightboxOnEverySurface() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-explore-multi-post-longpress",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -1461,11 +1439,9 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testExploreDetailSurvivesRemovalFromSavedOnlyResults() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-ui-testing-explore-multi-post-longpress",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
         ]
         app.launch()
 
@@ -1497,7 +1473,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoExploreGalleryLongPressOpensLightboxWithoutNavigating() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1538,7 +1514,7 @@ final class ComiNaviUITests: XCTestCase {
     /// does not have. This test needs a signed-in, downloaded catalog.
     @MainActor
     func testCatalogExplorePopularTagsSupportMultipleSelection() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launch()
 
         let eventDayBannerOnMap = app.buttons["global-event-day-banner"]
@@ -1630,7 +1606,7 @@ final class ComiNaviUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
 
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1664,7 +1640,7 @@ final class ComiNaviUITests: XCTestCase {
     /// section or its loading skeleton for it.
     @MainActor
     func testDemoExploreWithoutTagsShowsNoPopularTags() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1682,7 +1658,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testC104DemoMapSupportsSearchZoomAndSelection() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1746,7 +1722,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoMapCircleSearchUsesStructuredTableLocation() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1795,7 +1771,7 @@ final class ComiNaviUITests: XCTestCase {
     /// visible layers match, or counts the layers of a custom mix.
     @MainActor
     func testDemoMapLayerMenuOffersBehaviorBasedViews() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1857,7 +1833,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDemoEastHallServicesRemainVisibleAtDetailedZoom() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1882,7 +1858,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testC104DemoGenreOverlayLoadsAtVenueScale() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launchArguments.append("-cominavi-ui-testing-rotated-camera")
         app.launch()
@@ -1917,7 +1893,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testC104DemoMapCameraCommitsPanAndZoom() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         // The canvas reports camera and heading numbers only with this.
         app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
@@ -1964,7 +1940,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testComiNaviMapIconsRenderAtFacilityScale() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         app.launch()
 
@@ -1986,7 +1962,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testC104DemoCampusLoadsAndDrillsIntoVenue() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         // The canvas reports camera and heading numbers only with this.
         app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
@@ -2041,7 +2017,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testC104DemoEast456UsesAuthoredImageRotation() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         // The canvas reports camera and heading numbers only with this.
         app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
@@ -2058,7 +2034,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testLocationModeMenuOffersManualCompassAndWarnsBeforeGPS() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-demo-data",
             "-cominavi-ui-testing-map-diagnostics",
@@ -2141,7 +2117,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testDeniedGPSPermissionOffersManualRecovery() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments += [
             "-cominavi-demo-data",
             "-cominavi-ui-testing-location-denied",
@@ -2171,7 +2147,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testManualWhereAmIPlacesAUserMarkerWithoutSensorHeading() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-demo-data")
         // The canvas reports camera and heading numbers only with this.
         app.launchArguments.append("-cominavi-ui-testing-map-diagnostics")
@@ -2302,7 +2278,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testAuthenticatedCatalogSearchBuildsDerivedIndex() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-circlems-data")
         app.launchArguments.append("-cominavi-ui-testing-map-index-probe")
         app.launch()
@@ -2326,7 +2302,7 @@ final class ComiNaviUITests: XCTestCase {
 
     @MainActor
     func testAuthenticatedCatalogPickerDiscoversAndSwitchesEvents() throws {
-        let app = XCUIApplication()
+        let app = XCUIApplication.cominavi()
         app.launchArguments.append("-cominavi-circlems-data")
         app.launch()
 
@@ -2397,7 +2373,7 @@ final class ComiNaviUITests: XCTestCase {
         if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
             // This measures how long it takes to launch your application.
             measure(metrics: [XCTApplicationLaunchMetric()]) {
-                XCUIApplication().launch()
+                XCUIApplication.cominavi().launch()
             }
         }
     }
