@@ -56,6 +56,11 @@ struct SharedPlanDocumentSnapshot: Equatable, Sendable {
     /// edits while temporarily offline without granting authority to a fresh,
     /// revoked, or re-instated replica.
     let offlineMutationAuthority: Bool
+    /// The membership generation of the bootstrap that created this replica,
+    /// stored with the replica in the same transaction. It never changes for
+    /// a replica: a new generation needs a new replica ID. `nil` marks a
+    /// legacy replica that was created before the server sent a generation.
+    let membershipGeneration: Int64?
 
     init(
         planID: String,
@@ -65,7 +70,8 @@ struct SharedPlanDocumentSnapshot: Equatable, Sendable {
         pendingOperationIDs: [UUID],
         syncIssue: SharedPlanSyncIssue? = nil,
         localEditLimit: SharedPlanLocalEditLimit? = nil,
-        offlineMutationAuthority: Bool = false
+        offlineMutationAuthority: Bool = false,
+        membershipGeneration: Int64?
     ) {
         self.planID = planID
         self.replicaID = replicaID
@@ -75,6 +81,7 @@ struct SharedPlanDocumentSnapshot: Equatable, Sendable {
         self.syncIssue = syncIssue
         self.localEditLimit = localEditLimit
         self.offlineMutationAuthority = offlineMutationAuthority
+        self.membershipGeneration = membershipGeneration
     }
 }
 
@@ -160,6 +167,8 @@ actor SharedPlanAutomergeDocument {
     nonisolated let planID: String
     nonisolated let comiketNo: Int
     nonisolated let replicaID: UUID
+    /// See `SharedPlanDocumentSnapshot.membershipGeneration`.
+    nonisolated let membershipGeneration: Int64?
 
     private var document: Document
     private var circlesObject: ObjId
@@ -199,6 +208,7 @@ actor SharedPlanAutomergeDocument {
         self.planID = planID
         self.comiketNo = comiketNo
         self.replicaID = replicaID
+        membershipGeneration = nil
 
         let document = Document(textEncoding: .unicodeScalar)
         document.actor = ActorId(uuid: replicaID)
@@ -222,7 +232,8 @@ actor SharedPlanAutomergeDocument {
         data: Data,
         replicaID: UUID,
         allowingPolicyLimitOverflow: Bool = false,
-        offlineMutationAuthority: Bool = false
+        offlineMutationAuthority: Bool = false,
+        membershipGeneration: Int64? = nil
     ) throws {
         guard data.count <= Self.maximumSavedDocumentBytes else {
             throw SharedPlanError.documentLimit(
@@ -242,6 +253,7 @@ actor SharedPlanAutomergeDocument {
         planID = metadata.planID
         comiketNo = metadata.comiketNo
         self.replicaID = replicaID
+        self.membershipGeneration = membershipGeneration
         self.document = document
         self.offlineMutationAuthority = offlineMutationAuthority
         circlesObject = metadata.circles
@@ -301,7 +313,8 @@ actor SharedPlanAutomergeDocument {
             pendingOperationIDs: pendingOperationIDs,
             syncIssue: syncIssue,
             localEditLimit: localEditLimit,
-            offlineMutationAuthority: offlineMutationAuthority
+            offlineMutationAuthority: offlineMutationAuthority,
+            membershipGeneration: membershipGeneration
         )
     }
 

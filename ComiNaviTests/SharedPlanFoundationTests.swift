@@ -109,6 +109,64 @@ final class SharedPlanFoundationTests: XCTestCase {
     }
 
     @MainActor
+    func testCreateAndJoinStoreTheBootstrapGenerationWithTheNewReplica() async throws {
+        let serverPlan = makePlan(id: "e171cac7-2dad-4a22-a24a-f3ac0324603f")
+        let serverDocument = try SharedPlanAutomergeDocument(
+            fixturePlanID: serverPlan.id,
+            comiketNo: 108,
+            replicaID: UUID()
+        )
+        let remote = SharedPlanRemoteStub(
+            plan: serverPlan,
+            bootstrap: SharedPlanSyncBootstrap(
+                v: 1,
+                document: await serverDocument.save().base64URLEncodedString,
+                heads: await serverDocument.heads(),
+                membershipGeneration: 2
+            )
+        )
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let ownerPath = directory.appendingPathComponent("owner.sqlite").path
+        let owner = SharedPlanStore(
+            persistence: try SQLiteSharedPlanPersistence(path: ownerPath),
+            remote: remote,
+            actorUserID: { "user-1" }
+        )
+        await owner.load()
+        let created = try await owner.createPlan(name: serverPlan.name, comiketNo: 108)
+        XCTAssertEqual(owner.documentSnapshots[created.id]?.membershipGeneration, 2)
+        let reloadedOwner = try await SQLiteSharedPlanPersistence(path: ownerPath)
+            .loadDocument(planID: created.id)
+        XCTAssertEqual(reloadedOwner?.membershipGeneration, 2)
+        XCTAssertEqual(
+            reloadedOwner?.replicaID,
+            owner.documentSnapshots[created.id]?.replicaID
+        )
+
+        let memberPath = directory.appendingPathComponent("member.sqlite").path
+        let member = SharedPlanStore(
+            persistence: try SQLiteSharedPlanPersistence(path: memberPath),
+            remote: remote,
+            actorUserID: { "user-2" }
+        )
+        await member.load()
+        _ = try await member.acceptInvitation(token: "Abcdef12_-XY")
+        await member.drainRESTOutbox()
+        XCTAssertEqual(member.documentSnapshots[serverPlan.id]?.membershipGeneration, 2)
+        let reloadedMember = try await SQLiteSharedPlanPersistence(path: memberPath)
+            .loadDocument(planID: serverPlan.id)
+        XCTAssertEqual(reloadedMember?.membershipGeneration, 2)
+        XCTAssertNotEqual(reloadedMember?.replicaID, reloadedOwner?.replicaID)
+    }
+
+    @MainActor
     func testNamedPurchaseRequestWithPriceSurvivesDurableReload() async throws {
         let userID = "user-1"
         let serverPlan = makePlan(id: "a171cac7-2dad-4a22-a24a-f3ac0324603f")
