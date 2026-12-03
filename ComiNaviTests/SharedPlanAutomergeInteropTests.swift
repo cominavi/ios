@@ -710,7 +710,7 @@ final class SharedPlanAutomergeInteropTests: XCTestCase {
         XCTAssertEqual(session.hello.type, "hello")
         XCTAssertEqual(session.hello.planID, fixture.planID)
         XCTAssertFalse(session.hello.mutationsEnabled)
-        XCTAssertEqual(session.hello.membershipGeneration, 1)
+        XCTAssertNil(session.hello.membershipGeneration)
         XCTAssertEqual(session.clientNegotiationEnvelope.seq, 1)
         XCTAssertEqual(session.serverNeedEnvelope.seq, 1)
         XCTAssertEqual(session.acceptedEnvelope.seq, 2)
