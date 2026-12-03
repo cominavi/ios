@@ -118,12 +118,14 @@ if [[ -z "${simulator}" ]]; then
   name="ComiNavi Test iPhone 17 Pro"
   simulator="$(
     xcrun simctl list devices available -j | python3 -c '
-import json, sys
+import json, re, sys
 name, sdk = sys.argv[1], tuple(int(p) for p in sys.argv[2].split("."))
 best = None
 for runtime, devices in json.load(sys.stdin)["devices"].items():
-    version = tuple(int(p) for p in runtime.rsplit("iOS-", 1)[-1].split("-")) if "iOS-" in runtime else None
-    if version is None or version[:2] > sdk[:2]:
+    # Device-specific runtimes, such as iOS-27-2-iPhone19-4 for the iPhone
+    # Duo, carry a suffix after the version and never hold this device.
+    match = re.search(r"\.iOS-(\d+(?:-\d+)*)$", runtime)
+    if match is None:
         continue
     for device in devices:
         if device["name"] == name and (best is None or version > best[0]):
