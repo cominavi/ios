@@ -500,6 +500,11 @@ struct SharedPlanChangeChunk {
     /// Reads the operation ID that automerge-swift 0.7 serializes into a
     /// non-root `ObjId`: a tag byte, the length-prefixed actor, the actor's
     /// table index, and the op counter (automerge `ExId::to_bytes`).
+    ///
+    /// automerge-swift keeps `ObjId.bytes` internal, so this parses the hex
+    /// in `debugDescription`. That text is not a stable API.
+    /// `SharedPlanChangeChunkTests` guards the format; check the format
+    /// again before any automerge-swift update.
     static func operationID(ofObjectDescription description: String) -> OperationID? {
         let prefix = "ObjId("
         guard description.hasPrefix(prefix), description.hasSuffix(")") else { return nil }
