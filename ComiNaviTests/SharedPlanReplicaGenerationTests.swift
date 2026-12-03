@@ -244,6 +244,7 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
         XCTAssertEqual(archived.snapshot.replicaID, staleReplicaID)
         XCTAssertEqual(archived.snapshot.pendingOperationIDs, [offlineOperationID])
         XCTAssertEqual(archived.snapshot.membershipGeneration, 3)
+        XCTAssertFalse(archived.snapshot.offlineMutationAuthority)
         let export = try XCTUnwrap(
             store.recoveryDocuments.first { $0.id.hasPrefix("archived-") }
         )
@@ -259,6 +260,99 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
         let reloadedArchives = try await reloaded.loadArchivedRecoveryDocuments()
         XCTAssertEqual(reloadedArchives.map(\.snapshot.replicaID), [staleReplicaID])
         XCTAssertEqual(reloadedArchives.first?.snapshot.membershipGeneration, 3)
+    }
+
+    func testHelloMismatchRevokesOfflineAuthorityAndKeepsStoredGeneration() async throws {
+        let plan = makePlan()
+        let path = try temporaryDatabasePath()
+        let persistence = try SQLiteSharedPlanPersistence(path: path)
+        let server = try serverDocument(for: plan)
+        let staleReplicaID = UUID()
+        let stale = try SharedPlanAutomergeDocument(
+            data: await server.save(),
+            replicaID: staleReplicaID,
+            offlineMutationAuthority: true,
+            membershipGeneration: 3
+        )
+        let offlineOperationID = UUID()
+        _ = try await stale.addCircle(
+            circle,
+            operationID: offlineOperationID,
+            actorUserID: "user-1",
+            authoredAt: Date(timeIntervalSince1970: 1)
+        )
+        try await persistence.saveBootstrappedPlan(
+            plan,
+            document: await stale.snapshot(pendingOperationIDs: [offlineOperationID]),
+            removingWriteID: nil
+        )
+        // The new bootstrap is not available, so the stale replica stays the
+        // plan's replica after the mismatch.
+        let remote = GenerationRemoteStub(
+            plan: plan,
+            bootstrap: try await bootstrap(from: server, generation: 5),
+            failsBootstrap: true
+        )
+        let socket = GenerationScriptedSocket()
+        await socket.enqueue(try hello(planID: plan.id, generation: 5))
+        let connector = GenerationRecordingConnector(sockets: [socket])
+        let store = SharedPlanStore(
+            persistence: persistence,
+            remote: remote,
+            syncRequestAuthorizer: GenerationTestAuthorizer(),
+            syncConnector: connector,
+            actorUserID: { "user-1" }
+        )
+        await store.load()
+
+        await store.startSync(planID: plan.id)
+        await waitUntil(store, planID: plan.id) {
+            store.syncStatuses[plan.id] == .quarantined(.membershipRevoked)
+        }
+
+        let fetches = await remote.bootstrapFetchCount
+        XCTAssertEqual(fetches, 1)
+        let frames = await socket.sentFrameCount
+        XCTAssertEqual(frames, 0)
+        XCTAssertFalse(store.permitsContentMutations(planID: plan.id))
+        let current = try XCTUnwrap(store.documentSnapshots[plan.id])
+        XCTAssertEqual(current.replicaID, staleReplicaID)
+        XCTAssertFalse(current.offlineMutationAuthority)
+        XCTAssertEqual(current.membershipGeneration, 3)
+        XCTAssertEqual(current.syncIssue, .membershipRevoked)
+        XCTAssertEqual(current.pendingOperationIDs, [offlineOperationID])
+        await store.stopSync(planID: plan.id)
+
+        let reloaded = try await SQLiteSharedPlanPersistence(path: path)
+            .loadDocument(planID: plan.id)
+        XCTAssertEqual(reloaded?.replicaID, staleReplicaID)
+        XCTAssertEqual(reloaded?.offlineMutationAuthority, false)
+        XCTAssertEqual(
+            reloaded?.membershipGeneration,
+            3,
+            "A hello's generation is never copied into the replica"
+        )
+        XCTAssertEqual(reloaded?.syncIssue, .membershipRevoked)
+
+        let relaunched = SharedPlanStore(persistence: persistence, actorUserID: { "user-1" })
+        await relaunched.load()
+        XCTAssertFalse(relaunched.permitsContentMutations(planID: plan.id))
+    }
+
+    func testHelloDecodesWithAndWithoutMembershipGeneration() throws {
+        let planID = "11111111-1111-4111-8111-111111111111"
+        let sessionID = "22222222-2222-4222-8222-222222222222"
+        let legacy = try JSONDecoder().decode(SharedPlanSyncHello.self, from: Data("""
+        {"v":1,"type":"hello","planID":"\(planID)","sessionID":"\(sessionID)",\
+        "nextClientSeq":1,"nextServerSeq":1,"mutationsEnabled":true}
+        """.utf8))
+        XCTAssertNil(legacy.membershipGeneration)
+        let current = try JSONDecoder().decode(SharedPlanSyncHello.self, from: Data("""
+        {"v":1,"type":"hello","planID":"\(planID)","sessionID":"\(sessionID)",\
+        "nextClientSeq":1,"nextServerSeq":1,"mutationsEnabled":true,\
+        "membershipGeneration":7}
+        """.utf8))
+        XCTAssertEqual(current.membershipGeneration, 7)
     }
 
     func testUnregisteredActorArchivesEditsAndNeverReusesTheReplica() async throws {
@@ -585,11 +679,17 @@ private actor GenerationScriptedSocket: SharedPlanSyncSocket {
 private actor GenerationRemoteStub: SharedPlanRemoteServicing {
     private let plan: SharedPlan
     private var bootstrap: SharedPlanSyncBootstrap
+    private let failsBootstrap: Bool
     private(set) var bootstrapFetchCount = 0
 
-    init(plan: SharedPlan, bootstrap: SharedPlanSyncBootstrap) {
+    init(
+        plan: SharedPlan,
+        bootstrap: SharedPlanSyncBootstrap,
+        failsBootstrap: Bool = false
+    ) {
         self.plan = plan
         self.bootstrap = bootstrap
+        self.failsBootstrap = failsBootstrap
     }
 
     func setBootstrap(_ value: SharedPlanSyncBootstrap) {
@@ -601,6 +701,7 @@ private actor GenerationRemoteStub: SharedPlanRemoteServicing {
     func fetchSyncBootstrap(planID: String) async throws -> SharedPlanSyncBootstrap {
         guard planID == plan.id else { throw SharedPlanError.planNotFound }
         bootstrapFetchCount += 1
+        if failsBootstrap { throw URLError(.notConnectedToInternet) }
         return bootstrap
     }
 

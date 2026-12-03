@@ -2684,21 +2684,28 @@ final class SharedPlanStore {
                 try await recordSyncIssue(
                     issue,
                     planID: planID,
-                    expectedSyncBindingID: bindingID
+                    expectedSyncBindingID: bindingID,
+                    revokingOfflineAuthority: true
                 )
             } catch {
                 issueMessage = error.localizedDescription
             }
             return issue
         }
-        // Fail closed before any network I/O. If the new bootstrap cannot be
-        // fetched now, the durable revocation keeps the replica from syncing,
-        // and the reinstatement rebuild of the next refresh() replaces it.
+        // Fail closed before any other step: the replica loses its offline
+        // authority and is marked revoked in one transaction. Its stored
+        // generation stays the generation of its own bootstrap; a hello's
+        // generation is never copied into it, because the next session would
+        // then present the new generation and the server would bind the old
+        // replica. If the new bootstrap cannot be fetched now, the durable
+        // revocation keeps the replica from syncing, and the reinstatement
+        // rebuild of the next refresh() replaces it.
         do {
             try await recordSyncIssue(
                 .membershipRevoked,
                 planID: planID,
-                expectedSyncBindingID: bindingID
+                expectedSyncBindingID: bindingID,
+                revokingOfflineAuthority: true
             )
         } catch {
             issueMessage = error.localizedDescription
@@ -2785,10 +2792,14 @@ final class SharedPlanStore {
         return nil
     }
 
+    /// Saves `issue` on the plan's current replica. With
+    /// `revokingOfflineAuthority`, the same transaction also removes the
+    /// replica's offline mutation authority.
     func recordSyncIssue(
         _ issue: SharedPlanSyncIssue,
         planID: String,
-        expectedSyncBindingID: UUID? = nil
+        expectedSyncBindingID: UUID? = nil,
+        revokingOfflineAuthority: Bool = false
     ) async throws {
         await acquireAuthorityOperation()
         await acquireContentOperation()
@@ -2805,6 +2816,10 @@ final class SharedPlanStore {
         let document = try await document(for: planID)
         let pending = documentSnapshots[planID]?.pendingOperationIDs ?? []
         let localEditLimit = documentSnapshots[planID]?.localEditLimit
+        if revokingOfflineAuthority {
+            // Fail closed in memory too, even if the save below fails.
+            await document.setOfflineMutationAuthority(false)
+        }
         let snapshot = await document.snapshot(
             pendingOperationIDs: pending,
             syncIssue: issue,
@@ -3333,7 +3348,10 @@ final class SharedPlanStore {
               !bootstrap.heads.isEmpty,
               Set(bootstrap.heads).count == bootstrap.heads.count,
               bootstrap.heads.allSatisfy(Self.isCanonicalChangeHash),
-              bootstrap.membershipGeneration.map({ $0 >= 1 }) ?? true
+              bootstrap.membershipGeneration.map({
+                  // The server accepts 1 through 2^53 - 1 in the header.
+                  (1...9_007_199_254_740_991).contains($0)
+              }) ?? true
         else { throw SharedPlanError.persistenceFailed }
         // The generation is fixed with the replica here, so every bootstrap
         // path (create, join, first open, rebuild, rotation) stores it in the
