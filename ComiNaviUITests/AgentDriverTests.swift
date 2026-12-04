@@ -262,6 +262,25 @@ final class AgentDriverTests: XCTestCase {
                 thenDragTo: coordinate(CGPoint(x: center.x + delta.dx, y: center.y + delta.dy))
             )
             return "swiped \(direction)"
+        case "pinch":
+            // pinch <id> <scale> <velocity>: XCUITest's own two-finger pinch on
+            // the element with that identifier. A scale above 1 zooms in; the
+            // velocity is scale per second and is negative when zooming out.
+            // It works on every device XCUITest drives, the iPhone Duo too.
+            let words = Array(rest)
+            guard words.count == 3, let scale = Double(words[1]), scale > 0,
+                  let velocity = Double(words[2]), velocity != 0,
+                  (scale > 1) == (velocity > 0)
+            else {
+                throw DriverError("usage: pinch <id> <scale> <velocity> (velocity < 0 when scale < 1)")
+            }
+            let element = app.descendants(matching: .any)
+                .matching(identifier: words[0]).firstMatch
+            guard element.waitForExistence(timeout: 5) else {
+                throw DriverError("not found after 5s: id \(words[0])")
+            }
+            element.pinch(withScale: CGFloat(scale), velocity: CGFloat(velocity))
+            return "pinched id \(words[0]) by \(scale) at \(velocity)/s"
         case "wait":
             let (selector, timeout) = try Self.splitTimeout(rest, default: 10)
             let (_, description) = try resolve(selector, timeout: timeout)

@@ -7,8 +7,22 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/../.." && pwd)"
 
-# Default: the iOS 27.1 iPhone Duo used by the 2026-09 Duo audit.
-udid="${COMINAVI_SIM_UDID:-20F70A8B-0A22-4DC4-BA74-7004FF713400}"
+# Default: the simulator named exactly "iPhone 17 Pro" on the newest runtime.
+# The iPhone Duo of the 2026-09 Duo audit is one variable away:
+# COMINAVI_SIM_UDID=20F70A8B-0A22-4DC4-BA74-7004FF713400. Exported, so the
+# script's own sub-invocations do not look the device up again.
+if [[ -z "${COMINAVI_SIM_UDID:-}" ]]; then
+  COMINAVI_SIM_UDID="$(xcrun simctl list devices available -j | python3 -I -c '
+import json, sys
+for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
+    for device in devices:
+        if device["name"] == "iPhone 17 Pro":
+            print(device["udid"])
+            sys.exit(0)
+sys.exit(1)')" || { echo "No simulator named iPhone 17 Pro; set COMINAVI_SIM_UDID" >&2; exit 1; }
+  export COMINAVI_SIM_UDID
+fi
+udid="${COMINAVI_SIM_UDID}"
 derived_data="${COMINAVI_SIM_DERIVED_DATA:-${repo_root}/build/SimDerivedData}"
 bundle_id="llc.mikunet.cominavi.debug"
 app_path="${derived_data}/Build/Products/Debug-iphonesimulator/ComiNavi.app"
@@ -209,6 +223,12 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
   boot                     Boot the simulator and wait until it is ready
   install                  Install the built ComiNavi.app
   launch [app args...]     Terminate and relaunch (e.g. launch -cominavi-demo-data)
+  scenario <name> [tab] [app args...]
+                           Relaunch in a Debug scenario (signed-in, team, team-live,
+                           invite, x-import) on a tab (map, explore, plans, profile;
+                           default plans) in English, and wait until the tab is up
+  step                     Play the next scripted friend edit (-cominavi-scenario-peers step)
+  logs [minutes]           The app's scenario and Shared Plan log lines (default 5)
   terminate                Terminate the app
   ui [--all]               Flattened accessibility tree (labelled/interactive by default)
   ui-json                  Raw `axe describe-ui` JSON
@@ -218,6 +238,9 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
   tap <x> <y>              Tap at point coordinates of the active display
   type <text>              Type US-keyboard text into the focused field
   swipe <x1> <y1> <x2> <y2> [duration]
+  pinch <scale> [x y [radius [duration]]]
+                           Two-finger pinch (AXe; not on the iPhone Duo). Scale
+                           above 1 zooms in. Default: the screen centre
   home                     Press the home button
   hinge [degrees]          iPhone Duo: read, or set 0 (folded, cover display) to 180 (flat, inner display)
   shot <name>              Screenshot the active display to build/sim-shots/<name>.png
@@ -239,7 +262,7 @@ url <url> | tap id|label|text <value> | tap-point <x> <y> | long-press <selector
 type <text> | key return|delete|escape|tab | swipe up|down|left|right |
 wait [--timeout s] <selector> | gone [--timeout s] <selector> | tree [--all] |
 shot <host path> | alert | alert-tap <button label> | orientation portrait|left|right |
-home | stop
+pinch <id> <scale> <velocity> | home | stop
 
 Input goes through idb on an iPhone Duo and through AXe elsewhere. The
 accessibility tree (`ui`, `wait`) always comes from AXe. The driver is a
@@ -350,6 +373,53 @@ case "${cmd}" in
       "${axe_bin}" swipe --start-x "$1" --start-y "$2" --end-x "$3" --end-y "$4" \
         --duration "${5:-0.4}" --udid "${udid}"
     fi
+    ;;
+  pinch)
+    # idb has no multi-touch, and AXe input does not reach the iPhone Duo.
+    [[ "$(input_backend)" == axe ]] || {
+      echo "pinch needs AXe input; on the iPhone Duo use: driver cmd pinch <id> <scale> <velocity>" >&2
+      exit 1
+    }
+    scale="${1:?pinch needs a scale}"
+    pinch_args=(gesture pinch --scale "${scale}" --udid "${udid}")
+    if [[ -n "${2:-}" ]]; then pinch_args+=(-x "$2" -y "${3:?pinch needs x and y}"); fi
+    if [[ -n "${4:-}" ]]; then pinch_args+=(--radius "$4"); fi
+    if [[ -n "${5:-}" ]]; then pinch_args+=(--duration "$5"); fi
+    "${axe_bin}" "${pinch_args[@]}"
+    ;;
+  scenario)
+    name="${1:?scenario needs a name: signed-in, team, team-live, invite or x-import}"
+    tab="${2:-plans}"
+    shift $(( $# >= 2 ? 2 : 1 ))
+    case "${tab}" in
+      map|explore|plans|profile) ;;
+      *) echo "scenario tab must be map, explore, plans or profile" >&2; exit 64 ;;
+    esac
+    xcrun simctl terminate "${udid}" "${bundle_id}" 2>/dev/null || true
+    xcrun simctl launch "${udid}" "${bundle_id}" \
+      -cominavi-scenario "${name}" \
+      -cominavi-ui-testing-hide-debugger \
+      -cominavi-ui-testing-initial-tab "${tab}" \
+      -AppleLanguages "(en)" -AppleLocale en_US \
+      "$@" >/dev/null
+    # The tab bar appears once the profile loads. Map and Explore then need
+    # the bundled catalog, which opens in a few seconds (longer on the first
+    # launch after an install, while the map index builds).
+    "$0" wait 'RadioButton "Shared Plans"' 60 >/dev/null
+    case "${tab}" in
+      map) "$0" wait 'id=global-event-day-banner' 180 >/dev/null ;;
+      explore) "$0" wait 'id=global-event-day-toolbar-button' 180 >/dev/null ;;
+    esac
+    echo "Scenario ${name} is up on ${tab}"
+    ;;
+  step)
+    # The app listens on the Darwin notification center, which notifyutil
+    # inside the simulator posts to.
+    xcrun simctl spawn "${udid}" notifyutil -p net.cominavi.scenario.step
+    ;;
+  logs)
+    xcrun simctl spawn "${udid}" log show --style compact --last "${1:-5}m" \
+      --predicate 'subsystem BEGINSWITH "llc.mikunet.cominavi"'
     ;;
   home)
     if [[ "$(input_backend)" == idb ]]; then
