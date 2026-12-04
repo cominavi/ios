@@ -193,7 +193,7 @@ def check_test_plans():
 
     # A wall-clock budget fails on a busy Mac or a loaded CI runner, so no
     # test asserts elapsed time. Measure performance with Instruments.
-    for target_name in ("ComiNaviTests",):
+    for target_name in ("ComiNaviTests", "ComiNaviUITests"):
         tests, _ = targets[target_name]
         for test, (path, line, body) in sorted(tests.items()):
             text = "\n".join(code_part(source) for _, source in body)

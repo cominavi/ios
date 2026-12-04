@@ -119,8 +119,9 @@ xcodebuild -project ComiNavi.xcodeproj -scheme ComiNavi \
   -destination 'platform=iOS Simulator,id=20F70A8B-0A22-4DC4-BA74-7004FF713400' \
   -derivedDataPath build/DuoDerivedData -parallel-testing-enabled NO \
   -only-testing:ComiNaviTests \
-  -only-testing:ComiNaviUITests/ComiNaviAdaptiveLayoutTests \
   CODE_SIGN_IDENTITY=- test
 ```
+
+The audit also ran `ComiNaviUITests/ComiNaviAdaptiveLayoutTests`, which no longer exists.
 
 Use a different result bundle path for each run. Screenshots captured with `simctl` specify `--display=1`; this simulator exposes an inactive second display that can otherwise produce an all-black capture.

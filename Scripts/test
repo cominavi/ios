@@ -10,7 +10,7 @@
 #   Scripts/test unit SharedPlanFoundationTests    # one class
 #   Scripts/test unit ExploreModelTests/testFoo    # one method
 #   Scripts/test ui-smoke                          # the deterministic UI plan
-#   Scripts/test ui ComiNaviAdaptiveLayoutTests    # any UI test class or method
+#   Scripts/test ui ComiNaviTestSessionUITests     # any UI test class or method
 #   Scripts/test --repeat 5 unit SomeTests         # flake hunt: 5 iterations
 #   Scripts/test --no-build unit                   # reuse the last build
 #   Scripts/test --parallel 3 unit                 # 3 simulator clones
