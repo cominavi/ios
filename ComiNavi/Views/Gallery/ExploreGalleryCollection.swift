@@ -828,6 +828,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         func collectionViewWillResize(_ collectionView: ExploreTouchCancellingCollectionView) {
             cancelZoom()
             resizeAnchor = visibleAnchor()
+            // UIKit does not always ask the layout about a rotation's bounds
+            // change before the bounds already hold the new size, so the
+            // arrangements are rebuilt here for the new width.
+            layout?.invalidateMetrics()
         }
 
         func collectionViewDidResize(_ collectionView: ExploreTouchCancellingCollectionView) {
