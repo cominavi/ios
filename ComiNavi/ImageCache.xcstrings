@@ -24,13 +24,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法获取缓存信息。"
+            "value" : "无法获取缓存信息"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法取得快取資訊。"
+            "value" : "無法取得快取資訊"
           }
         }
       }
@@ -296,13 +296,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ComiNavi、X 以及已关注账号的头像。"
+            "value" : "ComiNavi、X 以及已关注账号的头像"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ComiNavi、X 以及已追蹤帳號的頭像。"
+            "value" : "ComiNavi、X 以及已追蹤帳號的頭像"
           }
         }
       }
@@ -364,13 +364,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已下载的图片将被删除，并会在需要时重新下载。"
+            "value" : "已下载的图片将被删除，并会在需要时重新下载"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已下載的圖片將被刪除，並會在需要時重新下載。"
+            "value" : "已下載的圖片將被刪除，並會在需要時重新下載"
           }
         }
       }
@@ -398,13 +398,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更高分辨率的 Circle.ms 社团图片。"
+            "value" : "更高分辨率的 Circle.ms 社团图片"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更高解析度的 Circle.ms 社團圖片。"
+            "value" : "更高解析度的 Circle.ms 社團圖片"
           }
         }
       }
@@ -466,13 +466,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "图片缓存会保留已下载的图片，之后无需再次下载。"
+            "value" : "图片缓存会保留已下载的图片，之后无需再次下载"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "圖片快取會保留已下載的圖片，之後無需再次下載。"
+            "value" : "圖片快取會保留已下載的圖片，之後無需再次下載"
           }
         }
       }

@@ -61,7 +61,7 @@ be made.
 | `UISmoke` lists the UI tests it skips, never the ones it runs. | `Scripts/check` (`test-plans`), CI |
 | Every catalog string has reviewed `ja`, `ko`, `zh-Hans`, and `zh-Hant` values with the source's placeholders. App code has no CJK string literals. | `Scripts/check-xcstrings.sh` in `Scripts/check`, CI |
 | Japanese hall names and space codes are parsed only in their owners: `BigSightVenue` for hall directions and venues, `WhereAmI.swift` for typed space codes. A view does not match `東`, `西`, or `南` itself. | The CJK allowlist in `Scripts/xcstrings-allowlist.txt`, which `Scripts/check` applies |
-| Chinese copy follows the style rules (no trailing full stop, fixed terms). | `LocalizationTests` in the `Unit` plan. Not in CI: run `Scripts/test unit` |
+| Chinese copy follows the style rules: no trailing full stop, no banned terms, protected names kept as written, fixed terms. Every language has an `InfoPlist.strings` with every key of the English one. | `Scripts/check-xcstrings.sh` in `Scripts/check`, CI |
 | A test run in which no test ran fails. | `Scripts/test` |
 | A test waits for a condition or an injected clock, not a fixed sleep. | Nothing yet: review |
 
