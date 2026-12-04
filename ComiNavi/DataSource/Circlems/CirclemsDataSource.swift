@@ -385,55 +385,9 @@ final class CirclemsDataSource {
             }
         }
         try Task.checkCancellation()
-        #if DEBUG
-        await runMapIndexProbeIfRequested()
-        #endif
         self.readiness = .initializing(state: String(localized: "Almost ready…"))
     }
 
-    #if DEBUG
-    private func runMapIndexProbeIfRequested() async {
-        guard ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-map-index-probe") else {
-            return
-        }
-
-        do {
-            let sceneID = CatalogMapScene.ID(day: 1, mapID: 1)
-            let placements = try await mapCatalog.circlePlacements(
-                in: CatalogMapViewport(
-                    sceneID: sceneID,
-                    mapRect: CGRect(x: 0, y: 0, width: 1_000, height: 1_000),
-                    renderedScale: CatalogMapViewport.circleArtworkThreshold
-                )
-            )
-            guard let placement = placements.first,
-                  let circle = try await mapCatalog.circles(
-                    day: 1,
-                    tableID: placement.tableID
-                  ).first,
-                  circle.circleName.count >= 3
-            else {
-                throw NSError(
-                    domain: "CirclemsDataSource.MapIndexProbe",
-                    code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "No searchable circle was found in the probe viewport."]
-                )
-            }
-            let query = String(circle.circleName.prefix(3))
-            let matches = try await mapCatalog.search(day: 1, query: query)
-            guard matches.contains(where: { $0.id == circle.id }) else {
-                throw NSError(
-                    domain: "CirclemsDataSource.MapIndexProbe",
-                    code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "The derived index did not return its source circle."]
-                )
-            }
-            NSLog("Map index probe succeeded: \(placements.count) placements, query matched \(matches.count) circles")
-        } catch {
-            NSLog("Map index probe failed: \(error)")
-        }
-    }
-    #endif
     
     private func prepareDatabases() async throws {
         let allDatabases = [self.databases.main, self.databases.image]

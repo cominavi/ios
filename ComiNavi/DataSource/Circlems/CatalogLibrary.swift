@@ -134,18 +134,6 @@ struct CirclemsCatalogSource: CatalogSource {
         let response = try await service.eventList()
         let events = CatalogEvent.available(from: response.response)
 
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-event-probe") {
-            let supported = events.map(\.shortName).joined(separator: ", ")
-            NSLog(
-                "Circle.ms event probe: LatestEventId=%d LatestEventNo=C%d supported=[%@]",
-                response.response.latestEventID,
-                response.response.latestEventNumber,
-                supported
-            )
-        }
-        #endif
-
         return events
     }
 

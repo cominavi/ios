@@ -72,11 +72,6 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         if ProcessInfo.processInfo.arguments.contains("-cominavi-demo-data") {
             Self.forgetDemoUIChoices()
         }
-        if ProcessInfo.processInfo.arguments.contains(
-            "-cominavi-ui-testing-show-gps-location-warning"
-        ) {
-            FeatureOnboardingStore().reset(.gpsLocationModeWarning)
-        }
         #endif
 
         AppTrack.user(AppData.userState.user)

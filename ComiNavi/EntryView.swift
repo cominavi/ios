@@ -379,8 +379,8 @@ struct EntryView: View {
     /// the app on that tab, so screenshot scripts reach a tab without a
     /// tap. Taps from simulator tools do not reach the app on every device.
     ///
-    /// Any other test launch (demo data or a `-cominavi-ui-testing-…`
-    /// fixture) opens on Map. The tab is scene storage, so without this a
+    /// Any other test launch (demo data or another `-cominavi-ui-testing-…`
+    /// argument) opens on Map. The tab is scene storage, so without this a
     /// test starts on the tab where an earlier test left the simulator.
     private func applyUITestingInitialTab() {
         #if DEBUG

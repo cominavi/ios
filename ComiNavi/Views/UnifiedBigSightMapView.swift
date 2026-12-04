@@ -1591,7 +1591,6 @@ final class UnifiedBigSightScene: SKScene {
     private var favoriteCount = 0
     private var primarySharedPlanCircleCount = 0
     private var locatedUserSummary: String?
-    private var locatedUserHeading: Double?
     private var destinationSummary: String?
     private var lastLocatedUserPlacedAt: Date?
     private var lastDestinationSelectedAt: Date?
@@ -1743,20 +1742,6 @@ final class UnifiedBigSightScene: SKScene {
         if let destinationSummary {
             summary = String(localized: "\(summary), destination \(destinationSummary)")
         }
-        #if DEBUG
-            // Raw camera numbers mean nothing to a VoiceOver user. UI tests
-            // opt in to them explicitly to observe camera changes.
-            if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-map-diagnostics") {
-                let bearing = Double(normalizedRotation(mapCamera.zRotation) * 180 / .pi)
-                    .formatted(.number.precision(.fractionLength(1)))
-                var debugSummary =
-                    "\(summary), camera offset \(mapCamera.position.x) \(mapCamera.position.y), bearing \(bearing) degrees"
-                if let locatedUserHeading {
-                    debugSummary += ", user heading \(Int(locatedUserHeading.rounded())) degrees"
-                }
-                return debugSummary
-            }
-        #endif
         return summary
     }
 
@@ -1886,7 +1871,6 @@ final class UnifiedBigSightScene: SKScene {
         favoriteCount = bookmarks.count
         primarySharedPlanCircleCount = primarySharedPlanCircles.count
         locatedUserSummary = locatedUser?.spaceCode
-        locatedUserHeading = locatedUser?.headingDegrees
         destinationSummary = destination?.spaceCode
 
         if requestedScopeInternally {
@@ -2489,11 +2473,6 @@ final class UnifiedBigSightScene: SKScene {
         mapCamera.zRotation = 0
         isShowingOverviewFit = true
         venueFitMapID = nil
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-rotated-camera") {
-                mapCamera.zRotation = .pi / 4
-            }
-        #endif
         hasFittedInitialCamera = true
         applyLevelOfDetail()
     }
