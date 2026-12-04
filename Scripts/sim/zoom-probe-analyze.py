@@ -45,7 +45,10 @@ prints:
 - work: the main-thread time of the zoom's own frame work, cell builds
   included (max, p95); missed: display frames without a sample during the
   pinch and the settle (the main thread was busy past a frame).
-- A settle that a new pinch interrupts is checked up to that pinch.
+- A settle that a new pinch interrupts is checked up to that pinch; one
+  that a rotation ends (the viewport changes size) up to the rotation.
+- overshoot: how far the spring carries the anchor (points) and the scale
+  (percent) past the rest pose. With --reduce-motion any overshoot fails.
 
 Exit status: 0 when every gesture passes, 1 otherwise.
 """
@@ -66,6 +69,7 @@ RELEASE_LIMIT = 0.5
 SETTLE_LIMIT = 0.5
 HANDOFF_LIMIT = 1 / 3 + 1e-6
 VISIBLE_ALPHA = 0.01
+REQUIRE_NO_OVERSHOOT = False
 
 
 def dist(a, b) -> float:
@@ -366,6 +370,33 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
             round(slope([r["centroid"][1] for r in recent]), 1),
         ]
 
+    # Overshoot: how far the spring carries each component past its
+    # target (the anchor in points, the scale in percent). Reduce Motion
+    # allows none.
+    overshoot = [0.0, 0.0, 0.0]
+    for row in settle_rows:
+        start, target, value = row.get("settleStart"), row.get("settleTarget"), row.get("settleValue")
+        if start is None or target is None or value is None:
+            continue
+        for k in range(3):
+            if (start[k] - target[k]) * (value[k] - target[k]) < 0:
+                amount = abs(value[k] - target[k]) * (100 if k == 0 else 1)
+                overshoot[k] = max(overshoot[k], amount)
+    result["overshoot"] = {
+        "scalePercent": round(overshoot[0], 4), "x": round(overshoot[1], 4), "y": round(overshoot[2], 4),
+    }
+    if REQUIRE_NO_OVERSHOOT and max(overshoot) > 1e-6:
+        fail.append(f"overshoot {result['overshoot']} with Reduce Motion")
+
+    # A rotation or a window resize ends the settle at rest at once; the
+    # rest layout is then a different one, so there is no hand-off to check.
+    sizes = {tuple(r["viewport"]) for r in gesture if "viewport" in r}
+    if len(sizes) > 1:
+        result["resized"] = sorted(sizes)
+        settled_row = gesture[settled_index] if settled_index is not None else gesture[-1]
+        finish(result, gesture, release_index, settled_row, pinch)
+        return result
+
     if interrupted:
         finish(result, gesture, release_index, gesture[-1], pinch)
         return result
@@ -488,7 +519,8 @@ def describe(index: int, result: dict) -> str:
         f"  rebase {result['rebase']}, release {result.get('release')}, "
         f"settle {result.get('settle')} pt, settle anchor {result.get('settleAnchor')} pt, "
         f"hand-off {result.get('handoff')}",
-        f"  release velocity {result.get('releaseVelocity')}, fingers {result.get('fingerVelocity')}",
+        f"  release velocity {result.get('releaseVelocity')}, fingers {result.get('fingerVelocity')}, "
+        f"overshoot {result.get('overshoot')}" + (f", resized {result['resized']}" if "resized" in result else ""),
         f"  after {result.get('after')}" + (" (interrupted by the next pinch)" if result.get("interrupted") else "")
         + (f", grab {result['grab']}" if "grab" in result else "")
         + (", starts in the rubber band" if result.get("bandStart") else ""),
@@ -506,7 +538,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("logs", nargs="+", type=Path, help="probe .jsonl files")
     parser.add_argument("--json", type=Path, help="also write the results here")
+    parser.add_argument(
+        "--reduce-motion", action="store_true",
+        help="the log was taken with Reduce Motion on: fail on any overshoot",
+    )
     arguments = parser.parse_args()
+    global REQUIRE_NO_OVERSHOOT
+    REQUIRE_NO_OVERSHOOT = arguments.reduce_motion
 
     everything = {}
     failed = False

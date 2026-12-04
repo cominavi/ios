@@ -193,6 +193,7 @@ final class ExploreGalleryZoomProbe {
         record.number("offsetY", origin.y)
         record.number("insetTop", collectionView.adjustedContentInset.top)
         record.number("viewY", collectionView.convert(CGPoint.zero, to: nil).y)
+        record.numbers("viewport", [Double(collectionView.bounds.width), Double(collectionView.bounds.height)])
         record.number("workMs", snapshot.workMilliseconds)
         if !timers.isEmpty {
             record.object("timersMs", timers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })

@@ -9,9 +9,11 @@ the output folder and checks it with zoom-probe-analyze.py:
     python3 -I Scripts/sim/zoom-probe-run.py --out build/zoom-probe            # every scenario
     python3 -I Scripts/sim/zoom-probe-run.py --out build/zoom-probe top bottom # some
     python3 -I Scripts/sim/zoom-probe-run.py --record ...                      # + MP4 per scenario
+    python3 -I Scripts/sim/zoom-probe-run.py --reduce-motion --tag rm ...      # no overshoot allowed
+    python3 -I Scripts/sim/zoom-probe-run.py --text-size accessibility-large --tag ax ...
 
 Touches come from AXe (`gesture pinch`, `gesture two-finger-swipe`). The
-`stagger` and `xcuitest` scenarios need the XCUITest driver
+`stagger`, `xcuitest` and `landscape` scenarios need the XCUITest driver
 (`Scripts/sim/cominavi-sim driver start`): AXe holds one retained contact at
 a time, so lifting one finger of a pinch goes through the driver's `touches`
 command, and `xcuitest` uses XCUIElement.pinch.
@@ -258,6 +260,22 @@ def xcuitest(sim, driver, out):
     time.sleep(SETTLE)
 
 
+def landscape(sim, driver, out):
+    # Points follow the current orientation: the screen is 874 x 402 here.
+    driver.command("orientation", "left")
+    time.sleep(2.0)
+    try:
+        sim.pinch(0.5, 437, 240, 90, 0.8)
+        time.sleep(SETTLE)
+        sim.pinch(2.2, 437, 240, 45, 0.8)
+        time.sleep(SETTLE)
+        # Turning the device while the settle runs ends the settle at rest.
+        sim.pinch(0.45, 437, 240, 100, 0.25)
+    finally:
+        driver.command("orientation", "portrait")
+    time.sleep(SETTLE + 1)
+
+
 SCENARIOS = {
     "top": (False, top),
     "middle": (False, middle),
@@ -266,6 +284,7 @@ SCENARIOS = {
     "regrab": (False, regrab),
     "stagger": (True, stagger),
     "xcuitest": (True, xcuitest),
+    "landscape": (True, landscape),
 }
 
 
@@ -275,6 +294,14 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--record", action="store_true", help="record an MP4 per scenario")
     parser.add_argument("--overlay", action="store_true", help="draw the probe's crosses")
+    parser.add_argument(
+        "--reduce-motion", action="store_true",
+        help="turn Reduce Motion on for the run (off after) and fail on any overshoot",
+    )
+    parser.add_argument(
+        "--text-size", help="Dynamic Type size for the run, e.g. accessibility-large (large after)",
+    )
+    parser.add_argument("--tag", default="", help="suffix for the output files")
     arguments = parser.parse_args()
     udid = os.environ.get("COMINAVI_SIM_UDID")
     if not udid:
@@ -287,8 +314,32 @@ def main() -> int:
     sim = Simulator(udid, arguments.overlay)
     driver = Driver()
     failed = False
-    for name in names:
-        needs_driver, steps = SCENARIOS[name]
+    settings = []
+    if arguments.reduce_motion:
+        settings += ["--reduce-motion", "on"]
+    if arguments.text_size:
+        settings += ["--text-size", arguments.text_size]
+    if settings:
+        run("axe", "settings", "set", "--udid", udid, *settings)
+    try:
+        failed = run_scenarios(names, sim, driver, arguments, udid)
+    finally:
+        restore = []
+        if arguments.reduce_motion:
+            restore += ["--reduce-motion", "off"]
+        if arguments.text_size:
+            restore += ["--text-size", "large"]
+        if restore:
+            run("axe", "settings", "set", "--udid", udid, *restore)
+    print("FAIL" if failed else "PASS")
+    return 1 if failed else 0
+
+
+def run_scenarios(names, sim, driver, arguments, udid) -> bool:
+    failed = False
+    for scenario in names:
+        name = scenario + (f"-{arguments.tag}" if arguments.tag else "")
+        needs_driver, steps = SCENARIOS[scenario]
         if needs_driver and not driver.available():
             print(f"{name}: SKIPPED (start the driver: Scripts/sim/cominavi-sim driver start)")
             failed = True
@@ -319,14 +370,14 @@ def main() -> int:
         copy.write_bytes(sim.log().read_bytes())
         report = subprocess.run(
             [sys.executable, "-I", str(SCRIPT_DIR / "zoom-probe-analyze.py"), str(copy),
-             "--json", str(arguments.out / f"{name}.json")],
+             "--json", str(arguments.out / f"{name}.json")]
+            + (["--reduce-motion"] if arguments.reduce_motion else []),
             capture_output=True, text=True,
         )
         (arguments.out / f"{name}.txt").write_text(report.stdout)
         print(report.stdout.strip())
         failed = failed or report.returncode != 0
-    print("FAIL" if failed else "PASS")
-    return 1 if failed else 0
+    return failed
 
 
 if __name__ == "__main__":
