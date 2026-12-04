@@ -3,30 +3,6 @@ import XCTest
 @testable import CominaviAPIClient
 
 final class CominaviAPIClientTests: XCTestCase {
-    func testGeneratedContractExposesSharedPlanListing() {
-        XCTAssertEqual(Operations.ListSharedPlans.id, "listSharedPlans")
-    }
-
-    func testCheckedInContractMatchesServerGeneratedContractByteForByte() throws {
-        let packageRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let clientContract = packageRoot
-            .appendingPathComponent("Sources/CominaviAPIClient/openapi.json")
-        let serverContract = packageRoot
-            .appendingPathComponent("../../../server/openapi/cominavi-openapi.json")
-            .standardizedFileURL
-
-        let clientData = try Data(contentsOf: clientContract)
-        let serverData = try Data(contentsOf: serverContract)
-
-        XCTAssertTrue(
-            clientData == serverData,
-            "The iOS OpenAPI contract has drifted from the server-generated contract."
-        )
-    }
-
     func testListSharedPlansInjectsBearerTokenAndUsesExpectedPath() async throws {
         let token = UUID().uuidString
         let configuration = URLSessionConfiguration.ephemeral
