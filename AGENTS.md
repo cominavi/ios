@@ -15,10 +15,9 @@ Scripts/test --repeat 5 unit SomeTests               # check a test for flakines
 - The test plans live in `TestPlans/`. `Unit` holds `ComiNaviTests`.
   `UISmoke` runs every UI test except its `skippedTests`: the ones that need
   an account, a network, or more than 60 s. A new UI test runs there by
-  default. `UIFull` holds every UI test, including opt-in real-environment
-  flows. `Perf` holds the wall-clock budgets (`Scripts/test perf`). Run it on
-  an idle Mac. `All` is the scheme default and keeps
-  `xcodebuild test -only-testing:…` scripts working.
+  default. `UIFull` holds every UI test, including the opt-in ones. `All` is
+  the scheme default and keeps `xcodebuild test -only-testing:…` scripts
+  working.
 - `Scripts/check` runs the repository checks that need no Xcode. CI runs the
   same command on every pull request. Run it before you push.
 - The full log and the `.xcresult` bundle of each run are in
@@ -56,7 +55,7 @@ be made.
 | Rule | Enforced by |
 | --- | --- |
 | A UI test builds its app with `XCUIApplication.cominavi(_:language:initialTab:)`. It never calls `XCUIApplication()`, assigns `launchArguments`, or writes `-AppleLanguages`, `-AppleLocale`, or `-cominavi-ui-testing-initial-tab` itself. | `Scripts/check` (`ui-test-launch`), CI |
-| A test that asserts elapsed time runs only in `Perf`: list it in `Perf.selectedTests` and in `Unit.skippedTests`, and keep a correctness test in `Unit`. | `Scripts/check` (`test-plans`), CI |
+| A test never asserts elapsed time: a wall-clock budget fails on a busy Mac. Assert the result, and measure performance with Instruments. | `Scripts/check` (`test-plans`), CI |
 | A test plan names only tests that exist. Rename the plan entry with the test. | `Scripts/check` (`test-plans`), CI |
 | `UISmoke` lists the UI tests it skips, never the ones it runs. | `Scripts/check` (`test-plans`), CI |
 | Every catalog string has reviewed `ja`, `ko`, `zh-Hans`, and `zh-Hant` values with the source's placeholders. App code has no CJK string literals. | `Scripts/check-xcstrings.sh` in `Scripts/check`, CI |

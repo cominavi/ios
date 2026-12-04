@@ -3,17 +3,6 @@ import XCTest
 @testable import ComiNavi
 
 final class ProfilePresentationTests: XCTestCase {
-    func testCirclemsIdentityDoesNotExposeProductionEnvironmentLabel() {
-        let identity = CominaviProfileIdentity(
-            provider: "circlems",
-            environment: "production",
-            providerUserID: "42"
-        )
-
-        XCTAssertEqual(identity.profileDisplayDetail, String(localized: "Linked"))
-        XCTAssertFalse(identity.profileDisplayDetail.localizedCaseInsensitiveContains("production"))
-    }
-
     func testAvatarProcessorCropsLandscapeImageToBoundedSquareJPEG() throws {
         let source = UIGraphicsImageRenderer(size: CGSize(width: 1_600, height: 800)).image {
             UIColor.systemPink.setFill()

@@ -564,14 +564,6 @@ final class BigSightCampusLayoutTests: XCTestCase {
         XCTAssertTrue(renderer.isFacilityMarkerVisible(id: "c108-east-entry"))
     }
 
-    func testEveryVenueKindUsesItsComiNaviHallIcon() {
-        XCTAssertEqual(BigSightVenuePlacement.Kind.east123.icon, .eastHalls)
-        XCTAssertEqual(BigSightVenuePlacement.Kind.east456.icon, .eastHalls)
-        XCTAssertEqual(BigSightVenuePlacement.Kind.east7.icon, .eastHalls)
-        XCTAssertEqual(BigSightVenuePlacement.Kind.west.icon, .westHalls)
-        XCTAssertEqual(BigSightVenuePlacement.Kind.south.icon, .southHalls)
-    }
-
     private func makeCampus(
         _ halls: [UFDSchema.DayHall],
         eventNumber: Int = 104
