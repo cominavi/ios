@@ -379,19 +379,17 @@ final class ExploreGalleryArtworkView: UIView {
         let model = content.model
 
         if let cover = model.decodedCover(forKey: key) {
-            show(cover, key: key, circleKey: circleKey)
+            show(cover, circleKey: circleKey)
             return
         }
         if displayedCircleKey != circleKey {
             let fallback = content.fallbackPixelSizes.lazy
                 .filter { $0 != content.artworkPixelSize }
                 .map { ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: $0) }
-                .compactMap { fallbackKey in
-                    model.decodedCover(forKey: fallbackKey).map { (fallbackKey, $0) }
-                }
+                .compactMap { model.decodedCover(forKey: $0) }
                 .first
-            if let (fallbackKey, cover) = fallback {
-                show(cover, key: fallbackKey, circleKey: circleKey)
+            if let cover = fallback {
+                show(cover, circleKey: circleKey)
             } else {
                 showPlaceholder(circleKey: circleKey)
             }
@@ -401,15 +399,21 @@ final class ExploreGalleryArtworkView: UIView {
             ExploreGalleryZoomProbe.shared?.count(.artworkRequest)
         #endif
         let pixelSize = content.artworkPixelSize
+        let aspectRatio = aspectRatio
         loadTask = Task { [weak self] in
             let cover = await model.coverImage(for: circle, targetPixelSize: pixelSize)
             guard !Task.isCancelled else { return }
             let decoded = await Self.decode(cover)
+            guard !Task.isCancelled else { return }
+            if let decoded {
+                // Draw the backdrop off the main thread, before the cover shows.
+                await ExploreGalleryBackdrop.prepare(for: decoded, circleKey: circleKey, aspectRatio: aspectRatio)
+            }
             guard !Task.isCancelled, let self, self.requestedKey == key else { return }
             self.loadTask = nil
             if let decoded {
                 model.storeDecodedCover(decoded, forKey: key)
-                self.show(decoded, key: key, circleKey: circleKey)
+                self.show(decoded, circleKey: circleKey)
             } else if self.displayedCircleKey != circleKey || self.imageView.image == nil {
                 self.showFailure(circleKey: circleKey)
             }
@@ -441,10 +445,10 @@ final class ExploreGalleryArtworkView: UIView {
         badgeIconView.frame = badgeView.bounds.insetBy(dx: Spacing.xSmall, dy: Spacing.xSmall)
     }
 
-    private func show(_ cover: ExploreDecodedCover, key: String, circleKey: String) {
+    private func show(_ cover: ExploreDecodedCover, circleKey: String) {
         imageView.image = cover.image
         backdropView.image = ExploreGalleryBackdrop.image(
-            for: cover, key: key, aspectRatio: aspectRatio
+            for: cover, circleKey: circleKey, aspectRatio: aspectRatio
         )
         backdropView.isHidden = false
         failureView.isHidden = true
@@ -515,7 +519,9 @@ final class ExploreGalleryArtworkView: UIView {
 
 /// The blurred, dark, desaturated backdrop behind a fitted cover, drawn once
 /// per cover as a tiny grayscale bitmap that the image view scales up with
-/// linear filtering. No live blur runs while the grid zooms.
+/// linear filtering. No live blur runs while the grid zooms. At 16 px every
+/// decoded size of a cover gives the same backdrop, so one serves all
+/// arrangements.
 enum ExploreGalleryBackdrop {
     @MainActor private static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
@@ -523,17 +529,35 @@ enum ExploreGalleryBackdrop {
         return cache
     }()
 
-    /// The backdrop of the cover stored under `key` in
-    /// `ExploreModel.decodedCover(forKey:)`.
+    private static func cacheKey(circleKey: String, aspectRatio: CGFloat) -> NSString {
+        "\(circleKey)-\(Int((aspectRatio * 1_000).rounded()))" as NSString
+    }
+
+    /// The backdrop of a circle's cover; `circleKey` names the cover, not
+    /// its decoded size.
     @MainActor
-    static func image(for cover: ExploreDecodedCover, key: String, aspectRatio: CGFloat) -> UIImage? {
-        let cacheKey = "\(key)-\(Int((aspectRatio * 1_000).rounded()))" as NSString
-        if let cached = cache.object(forKey: cacheKey) {
+    static func image(for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat) -> UIImage? {
+        let key = cacheKey(circleKey: circleKey, aspectRatio: aspectRatio)
+        if let cached = cache.object(forKey: key) {
             return cached
         }
         guard let image = render(cover.image, aspectRatio: aspectRatio) else { return nil }
-        cache.setObject(image, forKey: cacheKey)
+        cache.setObject(image, forKey: key)
         return image
+    }
+
+    /// Draws the backdrop off the main thread unless it is already cached.
+    @MainActor
+    static func prepare(for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat) async {
+        let key = cacheKey(circleKey: circleKey, aspectRatio: aspectRatio)
+        guard cache.object(forKey: key) == nil else { return }
+        let image = cover.image
+        let rendered = await Task.detached(priority: .userInitiated) {
+            render(image, aspectRatio: aspectRatio)
+        }.value
+        if let rendered, cache.object(forKey: key) == nil {
+            cache.setObject(rendered, forKey: key)
+        }
     }
 
     /// 16 px wide: at that size a linear upscale already reads as a soft blur.
