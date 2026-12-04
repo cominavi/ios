@@ -1872,10 +1872,6 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         }
     }
 
-    func invalidateSession() async throws {
-        try await clearAuthenticationState()
-    }
-
     func storedUserProfile() -> CominaviUserProfile? { session?.user }
 
     func storedCirclemsAuthorizationCompletion()
@@ -3919,33 +3915,6 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
               plan.revision >= receipt.resultRevision
         else { throw CominaviServiceError.invalidResponse }
         return SharedPlanMutationResult(plan: plan, receipt: receipt)
-    }
-
-    private static func paginatedPath(
-        base: String,
-        limit: Int,
-        cursor: String?
-    ) throws -> String {
-        guard (1...100).contains(limit), cursor?.isEmpty != true else {
-            throw CominaviServiceError.invalidResponse
-        }
-        var components = URLComponents()
-        components.path = base
-        components.queryItems = [URLQueryItem(name: "limit", value: String(limit))]
-        if let cursor {
-            components.queryItems?.append(URLQueryItem(name: "cursor", value: cursor))
-        }
-        guard let path = components.string else {
-            throw CominaviServiceError.invalidResponse
-        }
-        return path
-    }
-
-    private static func canonicalRFC3339(_ value: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        return formatter.string(from: value)
     }
 
     private static func isCanonicalUUIDString(_ value: String) -> Bool {

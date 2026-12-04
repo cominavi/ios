@@ -699,11 +699,6 @@ final class SharedPlanEditorModel {
         isStartingSync = false
     }
 
-    func retrySync(using service: any SharedPlanEditorServicing) async {
-        await service.stopSync(planID: planID)
-        await startSync(using: service)
-    }
-
     func stop(using service: any SharedPlanEditorServicing, now: Date = Date()) async {
         cancelParentResolution()
         await awaitMemoPersistenceTasks()

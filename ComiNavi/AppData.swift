@@ -547,23 +547,6 @@ final class CirclemsCredentialTransferCoordinator {
         self.storage = storage
     }
 
-    func pendingTransfer() throws -> CirclemsCredentialTransfer? {
-        try reload()
-        guard let transfer = user?.circlemsCredentialTransfer else { return nil }
-        if transfer.state == .acknowledged {
-            var cleaned = user
-            cleaned?.circlemsCredentialTransfer = nil
-            try persist(cleaned)
-            return nil
-        }
-        return transfer
-    }
-
-    func hasIncompleteTransfer() throws -> Bool {
-        try reload()
-        return user?.circlemsCredentialTransfer != nil
-    }
-
     func prepare(
         purpose: CirclemsCredentialTransfer.Purpose,
         environment: CirclemsServiceEnvironment
@@ -882,10 +865,6 @@ final class UserState {
 
     var isLoggedIn: Bool {
         return user?.accessToken != nil
-    }
-
-    func reloadFromSelectedEnvironment() {
-        user = AppData.user
     }
 
     func installPersistedUser(_ user: User?) {

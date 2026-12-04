@@ -1692,10 +1692,6 @@ actor SharedPlanAutomergeDocument {
         syncStates[id] = nil
     }
 
-    func endAllSyncSessions() {
-        syncStates.removeAll()
-    }
-
     func generateSyncMessage(sessionID: UUID) throws -> Data? {
         guard !isPersistingDurableMutation else {
             throw SharedPlanError.syncProtocolViolation

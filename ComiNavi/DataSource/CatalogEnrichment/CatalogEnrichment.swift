@@ -597,19 +597,6 @@ actor CatalogEnrichmentStore {
         )
     }
 
-    func statistics() throws -> (
-        selectedPosts: Int,
-        mappedPosts: Int,
-        mappedCircles: Int
-    ) {
-        let index = try index()
-        return (
-            index.selectedPostCount,
-            index.mappedPostCount,
-            index.mappedPublicCircleCount
-        )
-    }
-
     private func index() throws -> CatalogEnrichmentIndex {
         if let loadedIndex {
             return loadedIndex

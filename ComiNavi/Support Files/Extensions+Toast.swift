@@ -48,16 +48,6 @@ enum AppToast {
         toast.show(haptic: .success)
     }
 
-    static func showInfo(_ title: String, subtitle: String?) {
-        let toast = makeToast(
-            title: title,
-            subtitle: subtitle,
-            symbolName: "info.circle.fill",
-            symbolColor: .systemBlue
-        )
-        toast.show()
-    }
-
     private static func makeToast(
         title: String,
         subtitle: String?,

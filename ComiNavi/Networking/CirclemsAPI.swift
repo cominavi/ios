@@ -237,51 +237,6 @@ enum CirclemsAPI {
         }
     }
     
-    typealias UserInfoResponse = Response<UserInfoResponseData>
-
-    struct UserInfoResponseData: Decodable, Sendable {
-        let pid: Int
-        let r18: Int
-        let nickname: String
-    }
-    
-    typealias BookQueryResponse = Response<BookQueryResponseData>
-
-    struct BookQueryResponseData: Decodable, Sendable {
-        let books: [Book]
-    }
-
-    struct Book: Decodable, Sendable {
-        /// 頒布物Id
-        let workId: String
-        /// 公開サークルId
-        let wcid: Int
-        /// 表示順 (0 = その他項目, 1～5 = 各頒布物項目)
-        let num: Int
-        /// 発行誌名
-        let name: String
-        /// サイズ
-        let size: String
-        /// ページ
-        let page: Int
-        /// ジャンル
-        let genre: String
-        /// 発行年月日
-        let distDate: String
-        /// 新刊 (1 = 新刊, 0 = 既刊)
-        let newBook: Int
-        /// 表紙画像URL
-        let imageUrl: String
-        /// 内容紹介
-        let introduction: String
-        /// JST形式の最終更新日
-        let updateDate: String
-        /// R18判定フラグ (0 = 全年齢, 1 = 18禁)
-        let r18: Int
-        /// 価格
-        let price: Int?
-    }
-    
     typealias FavoriteInfoResponse = Response<FavoriteInfoResponseData>
 
     struct FavoriteInfoResponseData: Decodable, Sendable {
@@ -337,26 +292,6 @@ enum CirclemsAPI {
         let wcid: String
     }
 
-    private struct CircleQueryParameters: Encodable, Sendable {
-        let eventID: Int
-        let circleName: String?
-        let genre: String?
-        let floor: String?
-        let sort: String?
-        let page: Int?
-        let lastUpdate: String?
-
-        enum CodingKeys: String, CodingKey {
-            case eventID = "event_id"
-            case circleName = "circle_name"
-            case genre
-            case floor
-            case sort
-            case page
-            case lastUpdate = "lastupdate"
-        }
-    }
-
     private struct FavoriteMutationParameters: Encodable, Sendable {
         let wcid: Int
         let color: Int
@@ -366,30 +301,6 @@ enum CirclemsAPI {
 
     private struct FavoriteDeleteParameters: Encodable, Sendable {
         let wcid: Int
-    }
-
-    private struct BookQueryParameters: Encodable, Sendable {
-        let eventID: Int
-        let circleName: String?
-        let workName: String?
-        let workWord: String?
-        let genre: String?
-        let floor: String?
-        let sort: String?
-        let page: Int?
-        let lastUpdate: String?
-
-        enum CodingKeys: String, CodingKey {
-            case eventID = "event_id"
-            case circleName = "circle_name"
-            case workName = "work_name"
-            case workWord = "work_word"
-            case genre
-            case floor
-            case sort
-            case page
-            case lastUpdate = "lastupdate"
-        }
     }
 
     // MARK: - API Methods
@@ -451,35 +362,6 @@ enum CirclemsAPI {
             .value
     }
     
-    static func queryCircles(
-        eventId: Int,
-        circleName: String? = nil,
-        genre: String? = nil,
-        floor: String? = nil,
-        sort: String? = nil,
-        page: Int? = nil,
-        lastUpdate: String? = nil
-    ) async throws -> CircleQueryResponse {
-        let url = "\(baseURL)/WebCatalog/QueryCircle"
-        return try await AF.request(
-            url,
-            parameters: CircleQueryParameters(
-                eventID: eventId,
-                circleName: circleName,
-                genre: genre,
-                floor: floor,
-                sort: sort,
-                page: page,
-                lastUpdate: lastUpdate
-            ),
-            encoder: URLEncodedFormParameterEncoder.default,
-            headers: try await headers()
-        )
-            .debugValidate()
-            .serializingDecodable(CircleQueryResponse.self, decoder: makeDecoder())
-            .value
-    }
-    
     static func addFavorite(wcid: Int, color: Int, memo: String, free: String? = nil) async throws -> FavoriteMutationResponse {
         let url = "\(baseURL)/Readers/Favorite"
         return try await AF.request(
@@ -519,37 +401,6 @@ enum CirclemsAPI {
         )
             .debugValidate()
             .serializingDecodable(Response<EmptyResponse>.self, decoder: makeDecoder())
-            .value
-    }
-    
-    static func getUserInfo() async throws -> UserInfoResponse {
-        let url = "\(baseURL)/User/Info"
-        return try await AF.request(url, method: .post, headers: try await headers())
-            .debugValidate()
-            .serializingDecodable(UserInfoResponse.self, decoder: makeDecoder())
-            .value
-    }
-    
-    static func queryBooks(eventId: Int, circleName: String? = nil, workName: String? = nil, workWord: String? = nil, genre: String? = nil, floor: String? = nil, sort: String? = nil, page: Int? = nil, lastUpdate: String? = nil) async throws -> BookQueryResponse {
-        let url = "\(baseURL)/WebCatalog/QueryBook"
-        return try await AF.request(
-            url,
-            parameters: BookQueryParameters(
-                eventID: eventId,
-                circleName: circleName,
-                workName: workName,
-                workWord: workWord,
-                genre: genre,
-                floor: floor,
-                sort: sort,
-                page: page,
-                lastUpdate: lastUpdate
-            ),
-            encoder: URLEncodedFormParameterEncoder.default,
-            headers: try await headers()
-        )
-            .debugValidate()
-            .serializingDecodable(BookQueryResponse.self, decoder: makeDecoder())
             .value
     }
 }

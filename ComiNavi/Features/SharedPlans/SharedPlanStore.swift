@@ -511,10 +511,6 @@ final class SharedPlanStore {
         }
     }
 
-    func retryPendingPlanCreations() async {
-        await drainRESTOutbox()
-    }
-
     /// Drains in creation order and stops at the first failure so later writes
     /// cannot overtake a revision-dependent predecessor.
     func drainRESTOutbox() async {
@@ -2019,10 +2015,6 @@ final class SharedPlanStore {
         plans.filter { $0.comiketNo == comiketNo && $0.lifecycle == .active }
     }
 
-    func plansContaining(_ key: SharedPlanCircleKey) -> [SharedPlan] {
-        plans.filter { $0.lifecycle == .active && $0.circleKeys.contains(key) }
-    }
-
     func hasPendingChanges(planID: String) -> Bool {
         pendingRESTWrites.contains { $0.planID == planID }
             || quarantinedRESTWrites.contains { $0.planID == planID }
@@ -2354,12 +2346,6 @@ final class SharedPlanStore {
         pendingRESTWrites.sort(by: Self.writeOrder)
         upsert(optimistic)
         scheduleOutboxDrain()
-    }
-
-    func quarantinedMetadataChanges(planID: String) -> [SharedPlanRESTWrite] {
-        quarantinedRESTWrites.filter {
-            $0.planID == planID && $0.quarantineReason == .revisionConflict
-        }.sorted(by: Self.writeOrder)
     }
 
     func quarantinedChanges(planID: String) -> [SharedPlanRESTWrite] {

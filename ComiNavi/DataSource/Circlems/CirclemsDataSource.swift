@@ -79,22 +79,6 @@ extension Readiness.Progresses {
     }
 }
 
-enum FloorMapLayer {
-    case base
-    case overlayGenre
-}
-
-extension FloorMapLayer {
-    var fileNameFragment: String {
-        switch self {
-        case .base:
-            return "WMP"
-        case .overlayGenre:
-            return "WGR"
-        }
-    }
-}
-
 enum CatalogDatabaseOrigin: Equatable, Sendable {
     case remote(URL)
     case local(URL)
@@ -979,7 +963,7 @@ final class CirclemsDataSource {
             // Save the cover image under the event's circlems/images directory, if it does not exist
             var coverImageURL: URL? = nil
             if let coverImageData = coverImageData {
-                coverImageURL = DirectoryManager.shared.catalogDataFor(eventID: eventID, comiketId: infoFirst.comiketNo.string, .circlems, .images, createIfNeeded: true)
+                coverImageURL = DirectoryManager.shared.catalogDataFor(eventID: eventID, comiketId: String(infoFirst.comiketNo), .circlems, .images, createIfNeeded: true)
                     .appendingPathComponent("cover.png")
                 try coverImageURL?.writeIfNotExists(coverImageData)
             }
@@ -1253,15 +1237,6 @@ final class CirclemsDataSource {
         return result
     }
 
-    func enrichmentStatistics() async -> (
-        selectedPosts: Int,
-        mappedPosts: Int,
-        mappedCircles: Int
-    )? {
-        guard let enrichmentStore else { return nil }
-        return try? await enrichmentStore.statistics()
-    }
-    
     func getDemoCircle() -> CirclemsDataSchema.ComiketCircleWC! {
         do {
             let circle = try self.sqliteMain.read { db in
@@ -1289,16 +1264,6 @@ final class CirclemsDataSource {
         }
     }
     
-    func getBlocks() -> [CirclemsDataSchema.ComiketBlockWC] {
-        do {
-            return try self.sqliteMain.read { db in
-                try CirclemsDataSchema.ComiketBlockWC.fetchAll(db)
-            }
-        } catch {
-            return []
-        }
-    }
-    
     func getCircleImage(circleId: Int) async -> Data? {
         let comiketId = comiketId
         do {
@@ -1307,34 +1272,6 @@ final class CirclemsDataSource {
             }
             
             return image?.cutImage
-        } catch {
-            return nil
-        }
-    }
-    
-    func getCommonImage(name: String) async -> CirclemsImageSchema.ComiketCommonImage? {
-        let comiketId = comiketId
-        do {
-            let image = try await self.sqliteImage.read { db in
-                try CirclemsImageSchema.ComiketCommonImage.fetchOne(db, sql: "SELECT * FROM ComiketCommonImage WHERE comiketNo = ? AND name = ?", arguments: [comiketId, name])
-            }
-            
-            return image
-        } catch {
-            return nil
-        }
-    }
-    
-    func getFloorMap(layer: FloorMapLayer, day: Int, areaFileNameFragment: String) async -> CirclemsImageSchema.ComiketCommonImage? {
-        let name = ["L", layer.fileNameFragment, "\(day)", areaFileNameFragment].joined()
-        let comiketId = comiketId
-        
-        do {
-            let image = try await self.sqliteImage.read { db in
-                try CirclemsImageSchema.ComiketCommonImage.fetchOne(db, sql: "SELECT * FROM ComiketCommonImage WHERE comiketNo = ? AND name = ?", arguments: [comiketId, name])
-            }
-            
-            return image
         } catch {
             return nil
         }

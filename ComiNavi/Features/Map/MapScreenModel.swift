@@ -1033,51 +1033,6 @@ final class MapScreenModel {
         persist(bookmark, restoring: previousBookmarks)
     }
 
-    func setBookmarkColor(_ color: BookmarkColor) {
-        guard color.isFavorite else { return }
-        guard let selection,
-            let circle = selection.selectedCircle,
-            let publicCircleID = circle.publicCircleID,
-            let scene
-        else {
-            return
-        }
-
-        AppTrack.userIntent(
-            bookmarks[publicCircleID]?.isFavorite == true
-                ? .favoriteColorChanged
-                : .favoriteAdded,
-            data: [
-                "event_number": eventNumber,
-                "public_circle_id": publicCircleID,
-                "color": color.rawValue,
-                "source": "map",
-            ]
-        )
-        var bookmark =
-            bookmarks[publicCircleID]
-            ?? MapBookmark(
-                eventNumber: eventNumber,
-                publicCircleID: publicCircleID,
-                catalogCircleID: circle.id,
-                updateID: circle.updateID,
-                day: selectedDay,
-                mapID: scene.id.mapID,
-                tableID: selection.table.id,
-                subspace: circle.subspace,
-                color: color,
-                memo: "",
-                modifiedAt: Date(),
-                syncState: .pendingUpsert
-            )
-        bookmark.color = color
-        bookmark.modifiedAt = Date()
-        bookmark.syncState = .pendingUpsert
-        let previousBookmarks = bookmarks
-        bookmarks[publicCircleID] = bookmark
-        persist(bookmark, restoring: previousBookmarks)
-    }
-
     private func persist(
         _ bookmark: MapBookmark,
         restoring previousBookmarks: [Int: MapBookmark]? = nil
