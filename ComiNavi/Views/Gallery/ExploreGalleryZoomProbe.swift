@@ -194,6 +194,13 @@ final class ExploreGalleryZoomProbe {
         record.number("insetTop", collectionView.adjustedContentInset.top)
         record.number("viewY", collectionView.convert(CGPoint.zero, to: nil).y)
         record.numbers("viewport", [Double(collectionView.bounds.width), Double(collectionView.bounds.height)])
+        // The width the arrangements were built for, against the width the
+        // collection view has now.
+        let insets = collectionView.adjustedContentInset
+        record.number("contentWidth", Double(collectionView.bounds.width - insets.left - insets.right))
+        if let metrics = snapshot.arrangements?.metrics {
+            record.number("layoutWidth", Double(metrics.contentWidth))
+        }
         record.number("workMs", snapshot.workMilliseconds)
         if !timers.isEmpty {
             record.object("timersMs", timers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })

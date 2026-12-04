@@ -370,6 +370,17 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
             round(slope([r["centroid"][1] for r in recent]), 1),
         ]
 
+    # The arrangements are built for the width on screen once the grid
+    # rests (a rotation or a window resize rebuilds them).
+    stale = [
+        r for r in gesture[end_index:] if r["phase"] == "rest"
+        and "layoutWidth" in r and abs(r["layoutWidth"] - r["contentWidth"]) > 0.5
+    ]
+    if stale:
+        fail.append(
+            f"arrangements for width {stale[0]['layoutWidth']} on a {stale[0]['contentWidth']} pt wide grid"
+        )
+
     # Overshoot: how far the spring carries each component past its
     # target (the anchor in points, the scale in percent). Reduce Motion
     # allows none.
@@ -457,8 +468,10 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
         )
     }
     result["afterRelease"] = deltas
+    # A rotation that ends a settle rebuilds the layout for the new width;
+    # only a release without one must leave the layout alone.
     for name in ("reconfigure", "reloadData", "fullInvalidation", "placeholderFlash"):
-        if deltas[name]:
+        if deltas[name] and not (result.get("resized") and name != "placeholderFlash"):
             fail.append(f"{name} +{deltas[name]} after release")
     if deltas["artworkRequest"] > deltas["cellForItem"]:
         fail.append(
