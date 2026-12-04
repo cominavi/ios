@@ -1,13 +1,18 @@
 # Simulator automation with AXe and idb
 
-Verified on 2026-11-09 on `mbp-m5` with Xcode 27.2 (27B52), AXe 1.8.0
-(`/opt/homebrew/bin/axe`) and idb built from `facebook/idb` main at `291575b`.
-The app was branch `ux/overhaul` at `845c774`.
+Last verified on 2026-12-05 on `mbp-m5` with Xcode 27.2, AXe 2.1.1
+(`/opt/homebrew/bin/axe`) and an iPhone 17 Pro simulator. The iPhone Duo
+findings below date from 2026-11-09, with AXe 1.8.0 and idb built from
+`facebook/idb` main at `291575b`.
+
+To reach a screen with data, without an account or a server, start the app in
+a Debug scenario: see [agent-debugging.md](agent-debugging.md).
 
 `Scripts/sim/cominavi-sim` wraps `xcodebuild`, `simctl`, AXe and idb for the
-Debug app. It defaults to the iOS 27.1 iPhone Duo
-`20F70A8B-0A22-4DC4-BA74-7004FF713400`. Set `COMINAVI_SIM_UDID` for another
-simulator. Screenshots go to `build/sim-shots/` (ignored by Git).
+Debug app. It uses the simulator named exactly `iPhone 17 Pro` on the newest
+installed runtime. Set `COMINAVI_SIM_UDID` for another simulator, for example
+the iOS 27.1 iPhone Duo `20F70A8B-0A22-4DC4-BA74-7004FF713400`. Screenshots go
+to `build/sim-shots/` (ignored by Git), or to `COMINAVI_SIM_SHOTS`.
 
 The two tools split the work:
 
@@ -33,7 +38,7 @@ xcodebuild \
   -project ComiNavi.xcodeproj \
   -scheme ComiNavi \
   -configuration Debug \
-  -destination 'platform=iOS Simulator,id=20F70A8B-0A22-4DC4-BA74-7004FF713400' \
+  -destination 'platform=iOS Simulator,id=<udid>' \
   -derivedDataPath build/SimDerivedData \
   -skipPackagePluginValidation \
   -skipMacroValidation \
@@ -71,7 +76,10 @@ local companion by itself. You do not need to run `idb connect`.
 S=Scripts/sim/cominavi-sim
 $S boot                                   # boot + wait until AXe can attach
 $S install                                # install build/SimDerivedData/.../ComiNavi.app
-$S launch -cominavi-demo-data             # relaunch on the offline C104 demo catalog
+$S launch -cominavi-demo-data             # relaunch on the C104 demo catalog (bundled, offline)
+$S scenario team plans                    # relaunch signed in with plans and friends (agent-debugging.md)
+$S step                                   # play the next scripted friend edit (-cominavi-scenario-peers step)
+$S logs 5                                 # the app's log lines of the last 5 minutes
 $S wait 'id=global-event-day-banner' 30   # poll the AX tree until the shell is up
 $S ui                                     # flattened AX tree: type, label, value, id, frame, center
 $S tap-label Explore                      # tap by accessibility label
@@ -80,6 +88,7 @@ $S tap-id map-search-button               # tap by accessibility identifier
 $S tap 201 104                            # tap at point coordinates (from `ui` centers)
 $S type 'touhou'                          # type into the focused field (US keyboard)
 $S swipe 190 550 190 200 0.4              # scroll content up
+$S pinch 0.5 201 500                      # two-finger pinch at a point; below 1 zooms out (AXe)
 $S hinge                                  # Duo: read the hinge angle
 $S hinge 180                              # Duo: unfold (inner display, landscape)
 $S hinge 0                                # Duo: fold (cover display)
@@ -232,6 +241,7 @@ Commands:
 | `shot <host path>` | PNG screenshot of the app |
 | `alert`, `alert-tap <label>` | List or answer app and SpringBoard alerts |
 | `orientation portrait\|left\|right`, `home` | Device controls |
+| `pinch <id> <scale> <velocity>` | XCUITest pinch on the element with that identifier; the velocity (scale per second) is negative when the scale is below 1. A zoom-out starts with the fingers near the element's edges, so pick an element clear of the tab bar |
 | `ping`, `stop` | Health check; end the driver |
 
 The driver resolves an element from one accessibility snapshot and taps its

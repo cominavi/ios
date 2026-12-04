@@ -1,0 +1,188 @@
+# Debugging the app as an agent
+
+A Debug build can start in a *scenario*: the real app, signed in as Mika,
+against in-process fakes of the ComiNavi service. Every screen, store, sync
+session and Automerge document is the real one. Only the network is fake, so a
+scenario runs offline and shows the same data on every launch. Use it to reach
+a screen, check a change, take screenshots, or reproduce a bug without an
+account, a server, or real user data.
+
+Verified on 2026-12-05 with Xcode 27.2, AXe 2.1.1, and an iPhone 17 Pro
+simulator on iOS 27.
+
+The tools themselves (`Scripts/sim/cominavi-sim`, AXe, idb, and the XCUITest
+driver) are described in [simulator-automation.md](simulator-automation.md).
+
+## Start
+
+```sh
+S=Scripts/sim/cominavi-sim      # simulator: "iPhone 17 Pro" unless COMINAVI_SIM_UDID is set
+$S build && $S install
+$S scenario team                # relaunch in the team scenario on Shared Plans, wait until it is up
+$S ui                           # what is on screen: type, label, value, id, frame, center
+$S tap-id shared-plan-picker-698a6675-b138-4ce2-af35-89fb82f98e5a
+$S shot day-1-west              # build/sim-shots/day-1-west.png
+```
+
+`scenario <name> [tab] [app args...]` terminates the app and launches it with
+`-cominavi-scenario <name>`, English, a hidden debugger, and the tab (`map`,
+`explore`, `plans` or `profile`; default `plans`). It returns when the tab
+bar is up, and for `map` and `explore` when the catalog has opened.
+
+## Scenarios
+
+| Name | What is there | Use it for |
+| --- | --- | --- |
+| `signed-in` | Mika with a generated avatar and no plans. | Empty states, creating a plan, Profile and Edit Profile. |
+| `team` | Mika and five friends, three plans (one archived), ten notifications with a conflict, and a stored Import from X with 12 circles. Friends do not edit unless asked (`-cominavi-scenario-peers step`). | Plan editor, circle purchases, conflicts, notifications, members, Profile. |
+| `team-live` | `team`, with one friend edit every 8 s. | Live sync, notification arrival, layout under changing data. |
+| `invite` | `team`, plus an invitation to a fourth plan that opens at launch. | The invitation sheet and joining. |
+| `x-import` | `signed-in`, with a working Import from X. | The import form, progress, and result. |
+
+The data:
+
+- **People.** Mika is you. Aoi, Ren, Hina and Sora have generated gradient
+  avatars with an initial. Yuki has no avatar, so the placeholder shows.
+- **Day 1 West** (8 circles). Requested 12, assigned 9, bought 5, ¥16,400 in
+  all. smycke has three requesters. Aoi and Sora recorded different purchase
+  counts for Credens Credit, so the plan has one conflict.
+- **Day 2 Sweets** (4 circles, Aoi, Mika and Yuki). **C104 trial** is
+  archived. **Day 2 Kabe** (3 circles) exists only in `invite`, behind the
+  invitation token `scnInvite01A`.
+- **Import from X.** 40 followed accounts, 12 of them C104 circles in the demo
+  catalog. `x-import` streams three pages 900 ms apart.
+
+Each launch starts from the same state. Mika's stored data is wiped at
+launch, plan changes live in memory, and profile edits (name, picture) last
+until the app quits.
+
+## What a scenario changes
+
+- It implies `-cominavi-demo-data`: the C104 demo catalog is read from the app
+  bundle, offline. The Demo chip is hidden so screenshots show the product.
+- The service origin is `https://scenario.cominavi.test`, a reserved `.test`
+  name that cannot resolve, and the scenario has its own storage namespace
+  (`scenario-<name>`). Scenario data never mixes with real accounts.
+- `CominaviServiceClient.shared` refuses every request and logs
+  `Refused <method> <url>`. A feature that is not faked therefore fails
+  visibly; it never reaches production.
+- A name the app does not know stops the app at launch, on purpose, so a typo
+  never silently opens a real account.
+
+Scenarios are compiled only into Debug (`ComiNavi/Debug/Scenario/`). The
+Release builds keep only `ScenarioLaunch`, whose flags are always false there.
+
+## Friends' edits
+
+Friends follow a script of ten edits to Day 1 West: Yuki asks for a set at
+smycke, Aoi takes Ren's request and buys Mika's, Sora marks a circle sold out,
+Ren adds a circle, and so on. Edit 9 is two friends changing the same quantity
+at once, which makes a second conflict. Each friend edits through their own
+Automerge replica, so edits reach the app through the real sync session and
+the real notification feed.
+
+```sh
+$S scenario team plans -cominavi-scenario-peers step
+$S shot before
+$S step                       # play the next edit (Darwin notification net.cominavi.scenario.step)
+$S shot after
+```
+
+`team-live` plays the same script by itself, one edit every 8 s.
+
+An edit reaches the screen only while the plan's sync session is open. The
+plan editor opens it, and **Circle purchases closes it**: opening a circle
+from the editor ends the editor's task, which stops sync. Step while the plan
+editor is on screen, and check `logs` for `Sync session opened`.
+
+## Logs
+
+```sh
+$S logs        # the last 5 minutes of the app's own log lines
+$S logs 30
+```
+
+The scenario writes these lines (category `scenario`):
+
+| Line | Meaning |
+| --- | --- |
+| `Scenario team (peers step) at https://scenario.cominavi.test` | The scenario launched. |
+| `Sync session opened: plan <id>` / `Sync session closed by the app: plan <id>` | The app started or stopped live sync for a plan. |
+| `Pushing to <n> open sync session(s) of plan <id>` | A friend edit is going out. With 0, the screen will not change. |
+| `Peer step <i> of 10 applied` / `Peer script finished` | A scripted friend edit ran. |
+| `Cancelled by the caller: <request>` | The app cancelled a request, for example the first plan list fetch when the Shared Plans screen restarts its refresh. Normal. |
+| `Refused <method> <url>` | The app called a service API that the scenario does not fake. |
+| `Sync frame refused: …` | The app sent a sync frame the fake server rejects. A bug. |
+
+## Pinch
+
+```sh
+$S scenario team explore
+$S pinch 0.5 201 500          # AXe two-finger pinch: scale, then centre x y [radius [duration]]
+$S driver cmd pinch explore-gallery-circle-9719 0.5 -1   # XCUITest pinch on an element
+```
+
+A scale below 1 zooms out (more gallery columns). `pinch` uses AXe and does
+not work on the iPhone Duo; use the driver there. The driver's velocity is
+scale per second and must be negative when the scale is below 1. The gallery
+exposes its column count as the value of `explore-gallery` (`"2 columns"`).
+
+## Screenshots
+
+- Open and look at every screenshot. A screenshot that shows an error toast,
+  a placeholder, a spinner, debug UI, the wrong screen, or real user data is a
+  failed screenshot.
+- `shot <name>` writes `build/sim-shots/<name>.png`, or into
+  `COMINAVI_SIM_SHOTS`.
+- On the iPhone 17 Pro a screenshot is 1206 × 2622 pixels for 402 × 874
+  points. Divide pixel positions by 3 to get `tap` coordinates.
+
+## Traps
+
+- **Sheets the tree does not show.** AXe did not list the Edit Profile sheet:
+  `ui` kept showing the Profile screen under it. When the tree and the
+  screenshot disagree, trust the screenshot and tap by coordinates.
+- **Scrolling.** `axe gesture scroll-down --until-id` did not scroll the plan
+  editor. Use `swipe 200 650 200 350 0.4` and check `ui` between swipes.
+- **The keyboard moves sheets.** The Create a plan sheet moves up when the
+  keyboard opens. Read positions again after typing.
+- **Driver zoom-out on a tall element.** XCUITest starts a zoom-out pinch with
+  the fingers near the element's edges. `explore-gallery` runs under the
+  floating tab bar, so a zoom-out on it can tap a tab. Pinch a cell instead.
+- **The first Import from X page is late.** The import loads every catalog
+  circle before the first page, so the first progress appears after a few
+  seconds. Wait for the `Accounts fetched` value to change.
+- **The first launch after an install is slow.** The map index is built from
+  the bundled catalog. `scenario … map` waits up to 180 s.
+- **Circle cuts are blank.** The demo image database holds blank cut templates
+  (space code only). That is the data, not a loading failure.
+- **Two counts for Import from X.** A fresh import counts catalog rows, so a
+  circle with two spaces counts twice (13 for 12 accounts). The stored import
+  in `team` counts circles (12).
+
+## Tests
+
+`ComiNaviTests/ScenarioSharedPlanServerTests` runs a real `SharedPlanStore`
+against the fake server: the seeded plans synchronize with no quarantine, a
+stepped friend edit arrives through the sync session, an accepted invitation
+opens and synchronizes, and a cancelled first refresh reports no error.
+
+```sh
+Scripts/test unit ScenarioSharedPlanServerTests
+```
+
+## Where things are
+
+| File | Holds |
+| --- | --- |
+| `ComiNavi/Debug/Scenario/AppScenario.swift` | Launch arguments, install at launch, the fail-closed client |
+| `ComiNavi/Debug/Scenario/ScenarioCast.swift`, `ScenarioSeed.swift` | People, plans, the friend script, X accounts |
+| `ComiNavi/Debug/Scenario/ScenarioSharedPlanServer.swift` | The Shared Plan service: REST, sync protocol, notifications, invitations |
+| `ComiNavi/Debug/Scenario/ScenarioPeerDirector.swift` | Live and stepped friend edits |
+| `ComiNavi/Debug/Scenario/ScenarioProfileService.swift`, `ScenarioAvatars.swift` | Profile, avatars |
+| `ComiNavi/Debug/Scenario/ScenarioFollowingImport.swift` | Import from X |
+| `ComiNavi/Configuration/ScenarioLaunch.swift` | The flags the rest of the app reads |
+
+To add a scenario, add a case to `AppScenario.Name`, give it data in
+`ScenarioSeed.plans(for:)`, and add it to the `scenario` usage in
+`Scripts/sim/cominavi-sim` and to the table above.

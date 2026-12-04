@@ -94,9 +94,12 @@ A local server cannot complete a Circle.ms sign-in: it needs the real Circle.ms
 client ID and secret in `.dev.vars`, and the provider redirect is registered at
 `https://cominavi.net/oauth/circlems/landing`, so the browser leg would land on
 production, which does not know the local OAuth state and rejects it. Google
-and Apple likewise need real provider registrations. Signed-in flows against a
-local server wait for the planned test identity provider; until then, use the
-signed-out and demo flows below.
+and Apple likewise need real provider registrations. For signed-in flows
+against a local server, use the test identity provider
+(`-cominavi-test-session`, see
+[simulator-automation.md](simulator-automation.md#signed-in-runs-without-oauth--cominavi-test-session)).
+For a signed-in app with plans and friends and no server at all, use a Debug
+scenario ([agent-debugging.md](agent-debugging.md)).
 
 ## Run the server locally (verified on mbp-m5, 2026-11-09)
 

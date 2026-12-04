@@ -23,4 +23,4 @@ The main database retains the complete C104 catalog. The image database retains 
 
 If the generated SQLite files intentionally change, update their SHA-256 fingerprints in `DemoCatalogSource`; those fingerprints also invalidate the derived map index. The bundled files are checked against the local fingerprints, and the downloads against the remote ones.
 
-Use the `-cominavi-demo-data` launch argument to start directly in Demo data during automated testing. Use `-cominavi-circlems-data` when an authenticated integration test must ignore the persisted choice. A user can also choose Demo data on the login screen or switch data sources from Profile.
+Use the `-cominavi-demo-data` launch argument to start directly in Demo data during automated testing. Every Debug scenario (`-cominavi-scenario <name>`, see [agent-debugging.md](agent-debugging.md)) implies it. Use `-cominavi-circlems-data` when an authenticated integration test must ignore the persisted choice. A user can also choose Demo data on the login screen or switch data sources from Profile.

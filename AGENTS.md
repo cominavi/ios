@@ -24,6 +24,10 @@ Scripts/test --repeat 5 unit SomeTests               # check a test for flakines
   `build/test-runs/<time>-<plan>/`.
 - Do not use fixed sleeps to wait for asynchronous work in a test. Wait for the
   condition itself, or inject a clock.
+- To see a screen with data, offline and signed in, start the Debug app in a
+  scenario (`Scripts/sim/cominavi-sim scenario team`). See
+  `docs/agent-debugging.md`: scenarios, friends' edits, logs, pinch, and the
+  traps of driving the simulator.
 - For visual changes, see `docs/simulator-automation.md`. Use
   `Scripts/sim/flicker-scan.py <recording.mp4>` to check a screen recording for
   flicker.
