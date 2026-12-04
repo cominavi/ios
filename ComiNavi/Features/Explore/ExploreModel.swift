@@ -399,14 +399,6 @@ final class ExploreModel {
         case unavailable(String)
     }
 
-    #if DEBUG
-        struct DebugRecomputeWorkCounts: Equatable {
-            var totalRecomputeInvocations = 0
-            var catalogComparatorCalls = 0
-            var bookmarkLookups = 0
-        }
-    #endif
-
     var layout: ExploreLayout = .gallery
     var searchQuery = "" {
         didSet {
@@ -519,10 +511,6 @@ final class ExploreModel {
     @ObservationIgnored private let coverThumbnailCache = NSCache<NSString, NSData>()
     /// Covers that cards already decoded and drew. See `decodedCover(forKey:)`.
     @ObservationIgnored private let decodedCoverCache = NSCache<NSString, ExploreDecodedCover>()
-    #if DEBUG
-        @ObservationIgnored private(set) var debugLastRecomputeWorkCounts =
-            DebugRecomputeWorkCounts()
-    #endif
 
     init(
         dataSource: CirclemsDataSource,
@@ -1264,13 +1252,6 @@ final class ExploreModel {
     }
 
     private func recomputeVisibleCircles() {
-        #if DEBUG
-            var debugWorkCounts = DebugRecomputeWorkCounts()
-            debugWorkCounts.totalRecomputeInvocations =
-                debugLastRecomputeWorkCounts.totalRecomputeInvocations + 1
-            defer { debugLastRecomputeWorkCounts = debugWorkCounts }
-        #endif
-
         let needsBookmark = favoriteFilter != .all || !selectedFavoriteColors.isEmpty
         let filteredCircles = allCircles.filter { circle in
             guard circle.day == selectedDay else { return false }
@@ -1287,11 +1268,6 @@ final class ExploreModel {
                 break
             }
             if needsBookmark {
-                #if DEBUG
-                    debugWorkCounts.bookmarkLookups += circle.memberCircles.isEmpty
-                        ? 1
-                        : circle.memberCircles.count
-                #endif
                 let bookmark = bookmark(for: circle)
                 switch favoriteFilter {
                 case .all:
@@ -1360,17 +1336,11 @@ final class ExploreModel {
 
             switch sort {
             case .catalog:
-                #if DEBUG
-                    debugWorkCounts.catalogComparatorCalls += 1
-                #endif
                 return Self.catalogOrder(lhs, rhs)
             case .latestShinagaki:
                 let lhsDate = lhs.enrichment?.latestPostDate ?? .distantPast
                 let rhsDate = rhs.enrichment?.latestPostDate ?? .distantPast
                 if lhsDate != rhsDate { return lhsDate > rhsDate }
-                #if DEBUG
-                    debugWorkCounts.catalogComparatorCalls += 1
-                #endif
                 return Self.catalogOrder(lhs, rhs)
             }
         }

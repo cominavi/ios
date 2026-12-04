@@ -522,10 +522,6 @@ final class UnifiedMapHostView: UIView {
     /// Number of SwiftUI location buttons trailing the compass.
     private(set) var locationControlCount = 1
     private var compassTrailingConstraint: NSLayoutConstraint!
-    #if DEBUG
-        private(set) var debugBasemapUpdateCount = 0
-        private(set) var debugCompassUpdateCount = 0
-    #endif
 
     private enum CompassState: Equatable {
         case north
@@ -839,9 +835,6 @@ final class UnifiedMapHostView: UIView {
     }
 
     func updateCompass(rotation: CGFloat, gridAlignedRotation: CGFloat) {
-        #if DEBUG
-            debugCompassUpdateCount += 1
-        #endif
         let state: CompassState
         if MapCameraMath.isRotation(rotation, alignedWith: gridAlignedRotation) {
             state = .gridAligned
@@ -871,19 +864,9 @@ final class UnifiedMapHostView: UIView {
     }
 
     func updateBasemap(camera: UnifiedBasemapCamera) {
-        #if DEBUG
-            debugBasemapUpdateCount += 1
-        #endif
         requestedBasemapCamera = camera
         applyRequestedBasemapCamera()
     }
-
-    #if DEBUG
-        func resetDebugCameraUpdateCounts() {
-            debugBasemapUpdateCount = 0
-            debugCompassUpdateCount = 0
-        }
-    #endif
 
     private func synchronizeBasemapFromScene() {
         if let renderer = mapView.scene as? UnifiedBigSightScene {
@@ -1637,10 +1620,6 @@ final class UnifiedBigSightScene: SKScene {
     private static let searchBaseMapAlpha: CGFloat = 0.5
     /// Opacity of a hall badge with no search match.
     private static let searchUnmatchedVenueAlpha: CGFloat = 0.35
-    #if DEBUG
-        private(set) var debugCameraPublicationCount = 0
-        private(set) var debugLevelOfDetailApplicationCount = 0
-    #endif
 
     var cameraRotation: CGFloat { mapCamera.zRotation }
     var hasActiveCameraAnimation: Bool { mapCamera.hasActions() }
@@ -1839,18 +1818,8 @@ final class UnifiedBigSightScene: SKScene {
         lastCameraPosition = mapCamera.position
         lastCameraScale = mapCamera.xScale
         lastCameraRotation = mapCamera.zRotation
-        #if DEBUG
-            debugCameraPublicationCount += 1
-        #endif
         onCameraChange?()
     }
-
-    #if DEBUG
-        func resetDebugCameraWorkCounts() {
-            debugCameraPublicationCount = 0
-            debugLevelOfDetailApplicationCount = 0
-        }
-    #endif
 
     func update(
         campus: BigSightCampusScene,
@@ -2782,9 +2751,6 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func applyLevelOfDetail() {
-        #if DEBUG
-            debugLevelOfDetailApplicationCount += 1
-        #endif
         let zoom = zoomFactor
         // SpriteKit's positive node rotation is visually opposite the camera
         // rotation after the scene-to-UIKit coordinate flip. Matching the
