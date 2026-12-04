@@ -13,14 +13,6 @@ import Sentry
 import SwiftUI
 import UserNotifications
 
-private var isCominaviE2ESessionBridgeActive: Bool {
-    #if DEBUG
-        ProcessInfo.processInfo.environment["COMINAVI_E2E_SESSION_BRIDGE_ACTIVE"] == "1"
-    #else
-        false
-    #endif
-}
-
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     #if DEBUG
         /// `-cominavi-demo-data` launches (UI tests and simulator scripts)
@@ -87,14 +79,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
         #endif
 
-        if !isCominaviE2ESessionBridgeActive {
-            AppTrack.user(AppData.userState.user)
-            UNUserNotificationCenter.current().delegate = self
-            Task { @MainActor in
-                let settings = await UNUserNotificationCenter.current().notificationSettings()
-                if [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) {
-                    application.registerForRemoteNotifications()
-                }
+        AppTrack.user(AppData.userState.user)
+        UNUserNotificationCenter.current().delegate = self
+        Task { @MainActor in
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            if [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) {
+                application.registerForRemoteNotifications()
             }
         }
 
@@ -149,18 +139,12 @@ struct ComiNaviApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if isCominaviE2ESessionBridgeActive {
-                    Color.clear
-                } else {
-                    EntryView()
+            EntryView()
+                .environment(\.appHapticFeedback, hapticFeedback)
+                .environment(powerPolicy)
+                .sensoryFeedback(trigger: hapticFeedback.event) { _, event in
+                    event.cue?.sensoryFeedback
                 }
-            }
-            .environment(\.appHapticFeedback, hapticFeedback)
-            .environment(powerPolicy)
-            .sensoryFeedback(trigger: hapticFeedback.event) { _, event in
-                event.cue?.sensoryFeedback
-            }
         }
     }
 }

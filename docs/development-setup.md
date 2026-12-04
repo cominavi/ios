@@ -168,42 +168,9 @@ access to the required Comiket catalog. No Circle.ms client secret belongs in
 this repository: the app contains only the public client ID, while the secret
 and token exchange stay on the `cominavi.net` service.
 
-For repeatable production-session tests, install the `agent-browser` command
-and keep credentials in the parent ComiNavi workspace, outside the iOS Git
-checkout. With the usual `<workspace>/ios` layout, the scripts use:
-
-- `<workspace>/credentials.yaml`
-- `<workspace>/.real-env/`
-
-Create them with private permissions:
-
-```sh
-install -d -m 700 ../.real-env
-umask 077
-${EDITOR:-vi} ../credentials.yaml
-chmod 600 ../credentials.yaml
-```
-
-Use this YAML shape without committing or pasting the real values into logs:
-
-```yaml
-circlems:
-  email: developer@example.com
-  password: replace-with-the-real-password
-```
-
-Issue and validate a session:
-
-```sh
-./Scripts/issue-real-environment-session.sh
-```
-
-The first successful browser login is retained in `.real-env` with mode `0600`,
-so the password is normally not reread on later runs. To install the issued
-session into a dedicated simulator Keychain, follow the opt-in command in the
-root `README.md`. Never install an older saved refresh token over a session the
-simulator has already rotated; export its successor with
-`Scripts/export-real-environment-session.sh` first.
+For signed-in simulator runs without a Circle.ms account, use the service's
+test identity provider on a staging or local server; see "Signed-in runs
+without OAuth" in `docs/simulator-automation.md`.
 
 ### App Store Connect and TestFlight
 
@@ -324,9 +291,9 @@ to the change.
 | `ComiNavi/DataSource/` | Circle.ms catalog, local plan persistence, enrichment, and synchronization |
 | `ComiNavi/Networking/` | Service sessions, OAuth, and app networking adapters |
 | `Packages/CominaviAPIClient/` | Checked-in OpenAPI contract, generator configuration, and generated-client wrapper |
-| `ComiNaviTests/` | Unit, integration, localization, contract, and opt-in real-environment tests |
-| `ComiNaviUITests/` | End-to-end UI and accessibility-driven flows |
-| `Scripts/` | Data preparation, production-session, acceptance, release, and operational helpers |
+| `ComiNaviTests/` | Unit, integration, and contract tests |
+| `ComiNaviUITests/` | The agent driver (`AgentDriverTests`) and the test-session sign-in flow |
+| `Scripts/` | Data preparation, test, simulator, release, and operational helpers |
 | `docs/` | Feature architecture, data provenance, operations, and release runbooks |
 
 The iOS repository is independent of its parent directory. A sibling
@@ -353,7 +320,6 @@ When an API contract does change, regenerate it in the server repository, copy
 | Device signing cannot find a profile | The Apple ID lacks team `F25GFFJL49` access, the device is unregistered, or Xcode has not downloaded profiles. Simulator builds remain available without signing. |
 | `bundle` asks for Bundler 2.7.2 while Ruby reports 2.6 | The shell is using macOS's obsolete system Ruby. Put the maintained Homebrew or version-managed Ruby first in `PATH`, then install Bundler 2.7.2. |
 | `Scripts/cominavi-ops doctor` fails on ASC, Fastlane, Wrangler, or sibling repositories | The command is checking operational/release capabilities beyond normal iOS development. Configure only the capability needed for the task. |
-| Real-environment script refuses a file mode | Set `credentials.yaml` and individual session files to `0600`, and `.real-env` to `0700`. Do not relax the script's checks. |
 
 After the first simulator build and unit target pass, the machine is ready for
 ordinary ComiNavi iOS implementation. Add device, live-account, or release
