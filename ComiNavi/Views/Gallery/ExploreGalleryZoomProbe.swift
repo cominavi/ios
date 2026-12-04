@@ -153,13 +153,13 @@ final class ExploreGalleryZoomProbe {
         guard let collectionView, let source else { return }
         let snapshot = source.probeSnapshot()
         let pinch = collectionView.gestureRecognizers?
-            .first { $0 is UIPinchGestureRecognizer } as? UIPinchGestureRecognizer
+            .first { $0 is ExploreGalleryPinchGestureRecognizer } as? ExploreGalleryPinchGestureRecognizer
         let origin = collectionView.bounds.origin
         var touches: [CGPoint] = []
         if let pinch, pinch.state == .began || pinch.state == .changed {
-            touches = (0..<pinch.numberOfTouches).map {
-                let point = pinch.location(ofTouch: $0, in: collectionView)
-                return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
+            // The touches that are down, by identity (see the recognizer).
+            touches = pinch.locations(in: collectionView).map {
+                CGPoint(x: $0.x - origin.x, y: $0.y - origin.y)
             }
         }
         let active = snapshot.phase != "rest" || !touches.isEmpty || !snapshot.events.isEmpty

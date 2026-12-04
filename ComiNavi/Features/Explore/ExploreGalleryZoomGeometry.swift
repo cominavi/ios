@@ -777,16 +777,20 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         )]
     }
 
-    /// The state for new touch positions.
+    /// The state for new touch positions. `replacingTouches` says the
+    /// touches are not the ones of the last update although there are as
+    /// many (a finger lifted as another landed in the same event): the grid
+    /// then holds still and the new touches take over from where they are.
     @discardableResult
     mutating func update(
         touches newTouches: [CGPoint],
         time: Double,
-        arrangements: ExploreGalleryArrangements
+        arrangements: ExploreGalleryArrangements,
+        replacingTouches: Bool = false
     ) -> ExploreGalleryZoomState {
         let current = Array(newTouches.prefix(2))
         guard !current.isEmpty else { return state }
-        if current.count == touches.count {
+        if current.count == touches.count, !replacingTouches {
             move(to: current, time: time, arrangements: arrangements)
         } else if touches.count == 2, current.count == 1 {
             // A finger lifted: hold the content under the remaining finger's

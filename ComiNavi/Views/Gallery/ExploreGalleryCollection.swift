@@ -70,7 +70,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         collectionView.accessibilityIdentifier = "explore-gallery"
         collectionView.accessibilityLabel = String(localized: "Circle gallery")
 
-        let pinch = UIPinchGestureRecognizer(
+        let pinch = ExploreGalleryPinchGestureRecognizer(
             target: context.coordinator,
             action: #selector(Coordinator.handlePinch(_:))
         )
@@ -121,7 +121,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         private var parent: ExploreGalleryCollection
         fileprivate weak var collectionView: ExploreTouchCancellingCollectionView?
-        private weak var pinch: UIPinchGestureRecognizer?
+        private weak var pinch: ExploreGalleryPinchGestureRecognizer?
+        /// The touches the pinch followed at its last update.
+        private var pinchTouchIDs: [ObjectIdentifier] = []
         private weak var longPress: UILongPressGestureRecognizer?
         /// The circles the collection view shows. A data change that arrives
         /// during a zoom waits here until the zoom ends.
@@ -173,12 +175,17 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         func install(
             on collectionView: ExploreTouchCancellingCollectionView,
-            pinch: UIPinchGestureRecognizer,
+            pinch: ExploreGalleryPinchGestureRecognizer,
             longPress: UILongPressGestureRecognizer,
             horizontalSizeClass: UserInterfaceSizeClass?
         ) {
             self.collectionView = collectionView
             self.pinch = pinch
+            // A finger that lands or lifts re-anchors in that same event.
+            pinch.onTouchesChanged = { [weak self, weak pinch] in
+                guard let self, let pinch else { return }
+                self.updatePinch(pinch)
+            }
             self.longPress = longPress
             collectionView.resizeDelegate = self
             applySizeClass(horizontalSizeClass)
@@ -467,13 +474,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         }
 
         @objc func handlePinch(_ gesture: UIPinchGestureRecognizer) {
-            guard let collectionView, let arrangements = layout?.arrangements else { return }
+            guard let gesture = gesture as? ExploreGalleryPinchGestureRecognizer,
+                  let collectionView, let arrangements = layout?.arrangements
+            else { return }
             let now = CACurrentMediaTime()
-            let touches = (0..<gesture.numberOfTouches).map {
-                viewportPoint(gesture.location(ofTouch: $0, in: collectionView), in: collectionView)
-            }
             switch gesture.state {
             case .began:
+                let touches = viewportTouches(of: gesture, in: collectionView)
+                guard !touches.isEmpty else { return }
+                pinchTouchIDs = gesture.trackedTouches.map(ObjectIdentifier.init)
                 let state = takeOverZoom(touches: touches, arrangements: arrangements)
                 let tracker = ExploreGalleryPinchTracker(
                     state: state,
@@ -489,17 +498,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 draw(state, arrangements: arrangements)
 
             case .changed:
-                guard case .pinching(var tracker) = phase else { return }
-                let previousCount = tracker.touches.count
-                let state = tracker.update(touches: touches, time: now, arrangements: arrangements)
-                phase = .pinching(tracker)
-                #if DEBUG
-                    if min(touches.count, 2) != previousCount {
-                        probeEvents.append("rebase")
-                        probeFingerContent = tracker.touches.map { state.pose.restPoint($0) }
-                    }
-                #endif
-                draw(state, arrangements: arrangements)
+                updatePinch(gesture)
 
             case .ended, .cancelled, .failed:
                 guard case .pinching(let tracker) = phase else { return }
@@ -519,6 +518,41 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             default:
                 break
             }
+        }
+
+        /// Follows the pinch's touches. Runs for every move, and at once when
+        /// a finger lands or lifts.
+        private func updatePinch(_ gesture: ExploreGalleryPinchGestureRecognizer) {
+            guard case .pinching(var tracker) = phase,
+                  let collectionView, let arrangements = layout?.arrangements
+            else { return }
+            let touches = viewportTouches(of: gesture, in: collectionView)
+            guard !touches.isEmpty else { return }
+            let ids = gesture.trackedTouches.map(ObjectIdentifier.init)
+            let replaced = ids.count == pinchTouchIDs.count && ids != pinchTouchIDs
+            pinchTouchIDs = ids
+            let previousCount = tracker.touches.count
+            let state = tracker.update(
+                touches: touches,
+                time: CACurrentMediaTime(),
+                arrangements: arrangements,
+                replacingTouches: replaced
+            )
+            phase = .pinching(tracker)
+            #if DEBUG
+                if touches.count != previousCount || replaced {
+                    probeEvents.append("rebase")
+                    probeFingerContent = tracker.touches.map { state.pose.restPoint($0) }
+                }
+            #endif
+            draw(state, arrangements: arrangements)
+        }
+
+        private func viewportTouches(
+            of gesture: ExploreGalleryPinchGestureRecognizer,
+            in collectionView: UICollectionView
+        ) -> [CGPoint] {
+            gesture.locations(in: collectionView).map { viewportPoint($0, in: collectionView) }
         }
 
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {

@@ -576,6 +576,30 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
     }
 
+    func testAFingerSwappedForAnotherInOneEventMovesNothing() {
+        let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
+        let state = restState(columns: 3, offsetY: 400, under: ExploreGalleryPinchTracker.reference(of: first))
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
+        let pinched = [CGPoint(x: 130, y: 390), CGPoint(x: 275, y: 530)]
+        let before = tracker.update(touches: pinched, time: 0.02, arrangements: arrangements)
+        // The second finger lifts as a third lands far away, in one event:
+        // as many touches as before, but not the same ones.
+        let swapped = [pinched[0], CGPoint(x: 90, y: 700)]
+        let after = tracker.update(
+            touches: swapped, time: 0.03, arrangements: arrangements, replacingTouches: true
+        )
+        XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
+        assertEqual(after.pose.translation, before.pose.translation, accuracy: 1e-9)
+        // The new pair pinches from its own distance about its own centroid.
+        let content = swapped.map { after.pose.restPoint($0) }
+        // 1.2 times as far apart about the centroid (110, 545), no twist.
+        let spread = [CGPoint(x: 134, y: 359), CGPoint(x: 86, y: 731)]
+        let pinchedAgain = tracker.update(touches: spread, time: 0.05, arrangements: arrangements)
+        for (point, touch) in zip(content, spread) {
+            assertEqual(pinchedAgain.pose.viewportPoint(point), touch, accuracy: 1e-9)
+        }
+    }
+
     // MARK: Densities and card detail
 
     func testInitialDensityAdaptsToEffectiveContainerWidth() {
