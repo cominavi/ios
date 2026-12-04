@@ -451,8 +451,12 @@ final class SharedPlanStore {
             }
         } catch {
             // The durable cache remains fully usable offline. Avoid replacing a
-            // useful screen with a transient network error.
-            if plans.isEmpty { issueMessage = error.localizedDescription }
+            // useful screen with a transient network error. A cancelled refresh
+            // is no error: the Shared Plans screen restarts its refresh task
+            // when the catalog opens during the first fetch.
+            if plans.isEmpty, !SharedPlanErrorHandling.isCancellation(error) {
+                issueMessage = error.localizedDescription
+            }
         }
         releaseAuthorityOperation()
         isRefreshing = false
