@@ -75,9 +75,6 @@ struct ExploreView<EventDayHeader: View>: View {
     @State private var showsFilters = false
     @State private var showsGalleryZoomOnboarding = false
     @State private var didApplyAccessibilityLayout = false
-    #if DEBUG
-    @State private var didOpenFirstCircleForUITesting = false
-    #endif
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let eventDayHeader: EventDayHeader
@@ -197,9 +194,6 @@ struct ExploreView<EventDayHeader: View>: View {
             applyAccessibilityLayoutIfNeeded()
             model.select(day: selectedDay)
             await model.load()
-            #if DEBUG
-            openFirstCircleForUITestingIfNeeded()
-            #endif
             presentGalleryZoomOnboardingIfNeeded()
         }
         .onAppear {
@@ -349,22 +343,6 @@ struct ExploreView<EventDayHeader: View>: View {
     private func completeGalleryZoomOnboarding() {
         onboardingStore.markCompleted(.exploreGalleryZoom)
     }
-
-    #if DEBUG
-    /// Launch route for screenshot and UI-test runs: opens the first visible
-    /// circle's detail through the normal navigation destination, once per
-    /// launch, so a capture script does not have to tap a card.
-    private func openFirstCircleForUITestingIfNeeded() {
-        guard !didOpenFirstCircleForUITesting,
-              ProcessInfo.processInfo.arguments.contains(
-                  "-cominavi-ui-testing-open-circle-first"
-              ),
-              let firstCircle = model.visibleCircles.first
-        else { return }
-        didOpenFirstCircleForUITesting = true
-        selectedCircle = firstCircle
-    }
-    #endif
 }
 
 /// Static placeholder cards in the same grid shape as the gallery, so the
@@ -796,191 +774,6 @@ struct ExploreFilterButtonLabel: View {
             : Text("Filter, \(activeFilterCount) active")
     }
 }
-
-#if DEBUG
-    struct ExploreLongPressUITestHost: View {
-        private enum Surface: String, CaseIterable, Identifiable {
-            case gallery
-            case list
-            case tag
-
-            var id: Self { self }
-
-            var title: String {
-                rawValue.capitalized
-            }
-        }
-
-        @State private var selectedSurface = Surface.gallery
-        @State private var model: ExploreModel
-        @State private var visibleCircles: [ExploreCircle]
-        @State private var selectedCircle: ExploreCircle?
-
-        init() {
-            let circle = Self.makeCircle()
-            _model = State(initialValue: ExploreModel(
-                circles: [circle],
-                selectedDay: 2
-            ))
-            _visibleCircles = State(initialValue: [circle])
-        }
-
-        var body: some View {
-            NavigationStack {
-                VStack(spacing: 0) {
-                    Text("Explore multi-post fixture")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("explore-longpress-fixture-title")
-                        .padding(.top, 8)
-
-                    HStack(spacing: 8) {
-                        ForEach(Surface.allCases) { surface in
-                            Button(surface.title) {
-                                selectedSurface = surface
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(selectedSurface == surface ? .accentColor : .secondary)
-                            .accessibilityAddTraits(
-                                selectedSurface == surface ? .isSelected : []
-                            )
-                            .accessibilityIdentifier(
-                                "explore-longpress-surface-\(surface.rawValue)"
-                            )
-                        }
-                    }
-                    .padding(8)
-
-                    Divider()
-
-                    switch selectedSurface {
-                    case .gallery:
-                        ExploreGallery(
-                            circles: visibleCircles,
-                            model: model,
-                            favoriteColorLabels: [:],
-                            headerLayoutVersion: 0,
-                            onSelect: { selectedCircle = $0 }
-                        ) {
-                            EmptyView()
-                        }
-                    case .list:
-                        ExploreList(
-                            circles: visibleCircles,
-                            model: model,
-                            favoriteColorLabels: [:],
-                            onSelect: { selectedCircle = $0 }
-                        ) {
-                            EmptyView()
-                        }
-                    case .tag:
-                        if let visibleCircle = visibleCircles.first {
-                            ExploreTagLongPressUITestSurface(
-                                circle: visibleCircle,
-                                model: model,
-                                onSelect: { selectedCircle = $0 }
-                            )
-                        }
-                    }
-                }
-                .navigationTitle("Long-press fixture")
-                .navigationBarTitleDisplayMode(.inline)
-                .exploreCircleDestination(selection: $selectedCircle) { circle in
-                    VStack(spacing: 20) {
-                        Text(circle.displayName)
-                            .font(.title2.weight(.semibold))
-                            .accessibilityIdentifier("explore-filtered-detail")
-
-                        Button("Remove from Saved Only results") {
-                            visibleCircles.removeAll()
-                        }
-                        .accessibilityIdentifier("explore-filtered-detail-remove-result")
-                    }
-                    .navigationTitle(circle.displayName)
-                    .navigationBarTitleDisplayMode(.inline)
-                }
-            }
-        }
-
-        private static func makeCircle() -> ExploreCircle {
-            let posts = [
-                makePost(
-                    id: "ui-test-post-one",
-                    mediaPath: "post-one.jpg",
-                    createdAt: Date(timeIntervalSince1970: 100)
-                ),
-                makePost(
-                    id: "ui-test-post-two",
-                    mediaPath: "post-two.jpg",
-                    createdAt: Date(timeIntervalSince1970: 200)
-                ),
-            ]
-            return ExploreCircle(
-                circle: CirclemsDataSchema.ComiketCircleWC(
-                    comiketNo: 108,
-                    id: 10_802_055,
-                    pageNo: 1,
-                    cutIndex: 1,
-                    day: 2,
-                    blockId: 1,
-                    spaceNo: 55,
-                    spaceNoSub: 0,
-                    genreId: 1,
-                    circleName: "Two Post Circle",
-                    circleKana: "TWO POST CIRCLE",
-                    penName: "UI Test Artist",
-                    bookName: nil,
-                    url: nil,
-                    mailAddr: nil,
-                    description: "Deterministic Explore long-press fixture",
-                    memo: nil,
-                    updateId: 10_802_055,
-                    updateData: nil,
-                    circlems: nil,
-                    rss: nil,
-                    updateFlag: nil
-                ),
-                genreName: "UI Test",
-                blockName: "A",
-                tags: ["UI Test"],
-                enrichment: CatalogCircleEnrichment(posts: posts)
-            )
-        }
-
-        private static func makePost(
-            id: String,
-            mediaPath: String,
-            createdAt: Date
-        ) -> CatalogShinagakiPost {
-            CatalogShinagakiPost(
-                id: id,
-                postURL: testURL("\(id).html"),
-                text: "Two-post Explore fixture",
-                createdAt: createdAt,
-                authorHandle: "cominavi_ui_test",
-                authorName: "ComiNavi UI Test",
-                authorBio: nil,
-                authorProfileImageURL: nil,
-                media: [
-                    CatalogShinagakiMedia(
-                        kind: .photo,
-                        url: testURL(mediaPath),
-                        previewURL: nil
-                    ),
-                ],
-                tags: [],
-                postConfidence: .high,
-                placementConfidence: .high,
-                matchScore: 1_000,
-                matchReasons: ["ui-test"]
-            )
-        }
-
-        private static func testURL(_ path: String) -> URL {
-            URL(string: "https://ui-test.invalid/\(path)")!
-        }
-    }
-#endif
 
 private struct ExploreGallery<Header: View>: View {
     let circles: [ExploreCircle]

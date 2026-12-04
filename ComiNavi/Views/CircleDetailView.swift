@@ -1149,16 +1149,6 @@ private struct CircleDetailExternalLinksRow: View {
     }
 }
 
-#if DEBUG
-    struct CircleDetailExternalLinksRowTestHost: View {
-        let links: [CircleExternalLink]
-
-        var body: some View {
-            CircleDetailExternalLinksRow(links: links)
-        }
-    }
-#endif
-
 private struct CircleUserPlanSection: View {
     let model: CircleUserPlanModel
     let colorLabelStore: FavoriteColorLabelStore
@@ -2228,24 +2218,6 @@ private struct ShinagakiMediaGallery: View {
         )
     }
 }
-
-#if DEBUG
-    struct ShinagakiMediaGalleryTestHost: View {
-        let postID: String
-        let media: [CatalogShinagakiMedia]
-        let accessibilityLabel: String
-        let imageLoader: @MainActor (URL) async -> UIImage?
-
-        var body: some View {
-            ShinagakiMediaGallery(
-                postID: postID,
-                media: media,
-                accessibilityLabel: accessibilityLabel,
-                imageLoader: imageLoader
-            )
-        }
-    }
-#endif
 
 /// Builds an English gloss for a Big Sight hall from its catalog map name,
 /// for example "W12" becomes "West Halls 1–2" and "E7" becomes "East Hall 7".
