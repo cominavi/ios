@@ -75,15 +75,21 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private var invitationPlans: [String: String] = [:]
     private var seeding: Task<Void, Error>?
     private var queueTail: Task<Void, Never>?
+    private let requestStarted: @Sendable (String) -> Void
 
+    /// - Parameter requestStarted: Called with a REST request's name, such
+    ///   as `fetchPlans()`, when it starts its network wait. A test waits
+    ///   for it to cancel a request in flight.
     init(
         scenario: AppScenario.Name,
         now: Date = Date(),
-        restLatency: Duration = .milliseconds(120)
+        restLatency: Duration = .milliseconds(120),
+        requestStarted: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.scenario = scenario
         launchDate = now
         self.restLatency = restLatency
+        self.requestStarted = requestStarted
     }
 
     // MARK: - Plans
@@ -578,6 +584,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private func prepareRequest(_ request: String = #function) async throws {
         do {
             try await ensureSeeded()
+            requestStarted(request)
             if restLatency > .zero { try await Task.sleep(for: restLatency) }
         } catch is CancellationError {
             AppScenario.log.notice("Cancelled by the caller: \(request, privacy: .public)")

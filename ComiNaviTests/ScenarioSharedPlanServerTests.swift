@@ -154,11 +154,25 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
     /// opens, which cancels a first fetch still in flight. That is no error
     /// to show; the scenario launch surfaced it as a toast.
     func testCancelledFirstRefreshReportsNoIssue() async throws {
-        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .seconds(5))
+        let (started, startedContinuation) = AsyncStream.makeStream(of: String.self)
+        // Long enough that the refresh cannot finish before the cancel.
+        let server = ScenarioSharedPlanServer(
+            scenario: .team,
+            restLatency: .seconds(60),
+            requestStarted: { startedContinuation.yield($0) }
+        )
         let store = makeStore(server)
         await store.load()
-        let refresh = Task { await store.refresh() }
-        try await Task.sleep(for: .milliseconds(300))
+        let refresh = Task {
+            await store.refresh()
+            startedContinuation.finish()
+        }
+        var fetchedPlans = false
+        for await request in started where request == "fetchPlans()" {
+            fetchedPlans = true
+            break
+        }
+        XCTAssertTrue(fetchedPlans, "The refresh never asked for the plans")
         refresh.cancel()
         await refresh.value
         XCTAssertTrue(store.plans.isEmpty)
