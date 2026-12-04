@@ -231,5 +231,60 @@ enum ScenarioSeed {
         case .invite: [planA, planB, planC, planD]
         }
     }
+
+    // MARK: - Import from X
+
+    /// An X account that the import returns. `wcID` is set for accounts that
+    /// are C104 circles in the demo catalog.
+    struct XAccount: Sendable {
+        let userName: String
+        let name: String
+        let wcID: Int?
+    }
+
+    static let xAccounts: [XAccount] = [
+        XAccount(userName: "kasei_428", name: "カセイ", wcID: smycke),
+        XAccount(userName: "hoshino_draws", name: "Hoshino", wcID: nil),
+        XAccount(userName: "gs_circle", name: "BRAYAN", wcID: gloomySunday),
+        XAccount(userName: "mochi_daily", name: "もち", wcID: nil),
+        XAccount(userName: "tsuki_sketch", name: "Tsuki", wcID: nil),
+        XAccount(userName: "tazikara", name: "畑下 田んぼ", wcID: noukouchi),
+        XAccount(userName: "kuro_neko_art", name: "くろねこ", wcID: nil),
+        XAccount(userName: "umi_no_oto", name: "海の音", wcID: nil),
+        XAccount(userName: "Credens_Credit", name: "朽木 唯", wcID: credensCredit),
+        XAccount(userName: "sakura_print", name: "Sakura Print", wcID: nil),
+        XAccount(userName: "yoru_cafe", name: "夜カフェ", wcID: nil),
+        XAccount(userName: "jumtakeshi", name: "じゅン", wcID: purinNoFuta),
+        XAccount(userName: "pixel_kaze", name: "pixel kaze", wcID: nil),
+        XAccount(userName: "natsu_matsuri_k", name: "なつまつり", wcID: nil),
+        XAccount(userName: "boyonchan", name: "ぼよん", wcID: sakuraDream),
+        XAccount(userName: "aozora_note", name: "あおぞら", wcID: nil),
+        XAccount(userName: "momo_illust", name: "もも", wcID: nil),
+        XAccount(userName: "kumo_studio", name: "Kumo Studio", wcID: nil),
+        XAccount(userName: "DORUKO4", name: "どるこ", wcID: irukaGoya),
+        XAccount(userName: "hikari_doujin", name: "ひかり", wcID: nil),
+        XAccount(userName: "shiro_usagi_k", name: "しろうさぎ", wcID: nil),
+        XAccount(userName: "tanuki_works", name: "Tanuki Works", wcID: nil),
+        XAccount(userName: "ancoromochi0721", name: "あんころもち", wcID: 19_015_516),
+        XAccount(userName: "neon_tokyo_c", name: "NEON TOKYO", wcID: nil),
+        XAccount(userName: "ame_furu_hi", name: "雨の日", wcID: nil),
+        XAccount(userName: "koharu_pen", name: "こはる", wcID: nil),
+        XAccount(userName: "narnashi_", name: "柿野なしこ", wcID: kakiNoTane),
+        XAccount(userName: "fuyu_no_hoshi", name: "冬の星", wcID: nil),
+        XAccount(userName: "kitsune_lab", name: "Kitsune Lab", wcID: nil),
+        XAccount(userName: "shiriya_shiriya", name: "シリ蔵", wcID: remnants),
+        XAccount(userName: "riku_gamedev", name: "Riku", wcID: nil),
+        XAccount(userName: "mizu_iro_k", name: "みずいろ", wcID: nil),
+        XAccount(userName: "yumiyunoaka", name: "ゆうみ", wcID: 19_005_091),
+        XAccount(userName: "hana_bira_7", name: "はなびら", wcID: nil),
+        XAccount(userName: "sora_tobu_ink", name: "空とぶインク", wcID: nil),
+        XAccount(userName: "yume_kobo_z", name: "夢工房", wcID: nil),
+        XAccount(userName: "Michino934", name: "みちのく", wcID: 19_004_453),
+        XAccount(userName: "ginga_tetsu_k", name: "ぎんが", wcID: nil),
+        XAccount(userName: "kaze_no_uta", name: "風の歌", wcID: nil),
+        XAccount(userName: "ichigo_milk_c", name: "いちごみるく", wcID: nil),
+    ]
+
+    static let xUserName = "mika_c104"
 }
 #endif

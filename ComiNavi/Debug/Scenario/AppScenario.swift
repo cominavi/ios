@@ -27,6 +27,7 @@ final class AppScenario: Sendable {
 
         var hasTeam: Bool { [.team, .teamLive, .invite].contains(self) }
         var hasPendingInvitation: Bool { self == .invite }
+        var seedsStoredXImport: Bool { hasTeam }
         var defaultPeerMode: PeerMode { self == .teamLive ? .live : .off }
     }
 
@@ -58,6 +59,7 @@ final class AppScenario: Sendable {
     let avatars: ScenarioAvatarStore
     let profileService: ScenarioProfileService
     let sharedPlanServer: ScenarioSharedPlanServer
+    let followingImport: ScenarioFollowingImportService
     let peers: ScenarioPeerDirector
 
     init(name: Name, peerMode: PeerMode? = nil, now: Date = Date()) {
@@ -66,6 +68,7 @@ final class AppScenario: Sendable {
         avatars = ScenarioAvatarStore(members: ScenarioCast.all)
         profileService = ScenarioProfileService(avatars: avatars)
         sharedPlanServer = ScenarioSharedPlanServer(scenario: name, now: now)
+        followingImport = ScenarioFollowingImportService()
         peers = ScenarioPeerDirector(server: sharedPlanServer)
     }
 
@@ -125,8 +128,36 @@ final class AppScenario: Sendable {
             inbox.receive(url: url)
         }
 
+        if name.seedsStoredXImport {
+            Task { @MainActor in await Self.seedStoredXImport() }
+        }
         if name.hasTeam {
             Task { await peers.start(mode: peerMode) }
+        }
+    }
+
+    /// Writes an earlier Import from X result once the demo catalog is open,
+    /// so the import page shows results without a network call.
+    @MainActor
+    private static func seedStoredXImport() async {
+        let library = AppData.catalogLibrary
+        let deadline = Date().addingTimeInterval(300)
+        while library.dataSource == nil, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        guard let dataSource = library.dataSource else { return }
+        do {
+            try await dataSource.waitUntilReady()
+            let seed = ScenarioFollowingImportService.storedResult(
+                eventNumber: dataSource.comiket.number,
+                importedAt: Date().addingTimeInterval(-26 * 60 * 60)
+            )
+            try await dataSource.userPlanStore.mergeFollowingImport(
+                state: seed.state,
+                sources: seed.sources
+            )
+        } catch {
+            log.error("Seeding the X import failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 

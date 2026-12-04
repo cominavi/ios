@@ -135,6 +135,17 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
         XCTAssertNotNil(offline.issueMessage, "A real failure is still reported")
     }
 
+    func testStoredXImportMatchesTwelveDemoCircles() {
+        let seed = ScenarioFollowingImportService.storedResult(
+            eventNumber: 104,
+            importedAt: Date(timeIntervalSince1970: 1_723_200_000)
+        )
+        XCTAssertEqual(seed.state.followingCount, 40)
+        XCTAssertEqual(seed.state.matchedCircleCount, 12)
+        XCTAssertEqual(seed.sources.count, 12)
+        XCTAssertTrue(ScenarioFollowingImportService.accounts.allSatisfy { $0.profilePicture == nil })
+    }
+
     func testLaunchArgumentsSelectScenarioAndPeerMode() {
         XCTAssertNil(AppScenario.parse(arguments: ["ComiNavi"]))
         let team = AppScenario.parse(arguments: ["ComiNavi", "-cominavi-scenario", "team-live"])
