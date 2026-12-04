@@ -1,0 +1,235 @@
+#if DEBUG
+import Foundation
+
+// The scenario world's content. Japanese item names and X accounts are data
+// as people type them, so this file is on the CJK allowlist
+// (Scripts/xcstrings-allowlist.txt). Circles are real C104 circles from the
+// bundled demo catalog, keyed by their public WCId.
+
+/// One edit by one member, applied through that member's own replica.
+enum ScenarioEdit: Sendable {
+    case addCircle(wcID: Int)
+    /// A new need whose requester is the actor ("I want", "Me too").
+    case want(need: String, wcID: Int, item: String, price: Int?, quantity: Int)
+    case setWanted(need: String, wcID: Int, quantity: Int)
+    /// "I'll get it", or assigning a friend as the buyer.
+    case assign(need: String, wcID: Int, buyer: ScenarioMember, quantity: Int)
+    /// "Got it": the need-level bought count.
+    case fulfil(need: String, wcID: Int, quantity: Int)
+    case memo(wcID: Int, text: String)
+    case outcome(wcID: Int, SharedPlanMemberOutcome)
+}
+
+struct ScenarioAuthoredEdit: Sendable {
+    let actor: ScenarioMember
+    let edit: ScenarioEdit
+}
+
+enum ScenarioStep: Sendable {
+    case edit(ScenarioAuthoredEdit)
+    /// Edits forked from the same document heads and then merged: a real
+    /// Automerge conflict, exactly as two offline phones would make it.
+    case concurrent([ScenarioAuthoredEdit])
+
+    static func by(_ actor: ScenarioMember, _ edit: ScenarioEdit) -> ScenarioStep {
+        .edit(ScenarioAuthoredEdit(actor: actor, edit: edit))
+    }
+
+    var edits: [ScenarioAuthoredEdit] {
+        switch self {
+        case .edit(let edit): [edit]
+        case .concurrent(let edits): edits
+        }
+    }
+}
+
+struct ScenarioPlanSeed: Sendable {
+    let key: String
+    let id: String
+    let name: String
+    /// Join order; the first member is the owner.
+    let members: [ScenarioMember]
+    let lifecycle: SharedPlanLifecycle
+    let steps: [ScenarioStep]
+
+    var owner: ScenarioMember { members[0] }
+}
+
+enum ScenarioSeed {
+    static let comiketNo = 104
+    /// The evening before C104 day 1, when the friends planned.
+    static let authoredBase = Date(timeIntervalSince1970: 1_723_284_000) // 2024-08-10 19:00 JST
+    static let inviteToken = "scnInvite01A"
+
+    // Day 1, West 2 wall, block あ (plan A).
+    static let smycke = 19_016_572
+    static let gloomySunday = 19_019_013
+    static let noukouchi = 19_002_241
+    static let credensCredit = 19_016_750
+    static let purinNoFuta = 19_016_052
+    static let sabotagest = 19_000_612
+    static let sakuraDream = 19_009_733
+    static let yanadaCyberspace = 19_019_574
+    /// Added later by a live peer.
+    static let irukaGoya = 19_005_943
+
+    // Day 2, East 1 (plan B).
+    static let ichigoUraraka = 19_023_725
+    static let studioA = 19_000_826
+    static let kensouOgawa = 19_002_261
+    static let gadgetKoubou = 19_012_781
+
+    // Day 1, East 2 (plan C).
+    static let kakiNoTane = 19_000_246
+    static let remnants = 19_023_379
+
+    // Day 2, East 123 wall (plan D, the invitation).
+    static let yamadaIchizoku = 19_002_498
+    static let kinokoNomi = 19_008_504
+    static let essentia = 19_023_744
+
+    private static let shinkanSet = "新刊セット"
+    private static let acrylicStand = "アクスタ"
+    private static let shinkan = "新刊"
+    private static let kikanSet = "既刊セット"
+    private static let shikishi = "色紙"
+    private static let goodsSet = "グッズセット"
+
+    static let planA = ScenarioPlanSeed(
+        key: "A",
+        id: ScenarioID.lowercaseUUID("plan:A"),
+        name: "Day 1 West",
+        members: [
+            ScenarioCast.mika, ScenarioCast.aoi, ScenarioCast.ren,
+            ScenarioCast.hina, ScenarioCast.sora, ScenarioCast.yuki,
+        ],
+        lifecycle: .active,
+        steps: {
+            let (mika, aoi, ren, hina, sora, yuki) = (
+                ScenarioCast.mika, ScenarioCast.aoi, ScenarioCast.ren,
+                ScenarioCast.hina, ScenarioCast.sora, ScenarioCast.yuki
+            )
+            return [
+                .by(mika, .addCircle(wcID: smycke)),
+                .by(mika, .addCircle(wcID: gloomySunday)),
+                .by(mika, .addCircle(wcID: noukouchi)),
+                .by(mika, .addCircle(wcID: credensCredit)),
+                .by(mika, .addCircle(wcID: purinNoFuta)),
+                .by(aoi, .addCircle(wcID: sabotagest)),
+                .by(aoi, .addCircle(wcID: sakuraDream)),
+                .by(aoi, .addCircle(wcID: yanadaCyberspace)),
+                // Three friends want the same set at smycke.
+                .by(mika, .want(need: "mika-set", wcID: smycke, item: shinkanSet, price: 1_500, quantity: 2)),
+                .by(ren, .want(need: "ren-set", wcID: smycke, item: shinkanSet, price: 1_500, quantity: 1)),
+                .by(hina, .want(need: "hina-set", wcID: smycke, item: shinkanSet, price: 1_500, quantity: 1)),
+                .by(aoi, .assign(need: "mika-set", wcID: smycke, buyer: aoi, quantity: 2)),
+                .by(sora, .assign(need: "hina-set", wcID: smycke, buyer: sora, quantity: 1)),
+                .by(aoi, .want(need: "aoi-stand", wcID: gloomySunday, item: acrylicStand, price: 1_000, quantity: 1)),
+                .by(yuki, .want(need: "yuki-stand", wcID: gloomySunday, item: acrylicStand, price: 1_000, quantity: 1)),
+                .by(mika, .assign(need: "aoi-stand", wcID: gloomySunday, buyer: mika, quantity: 1)),
+                .by(mika, .assign(need: "yuki-stand", wcID: gloomySunday, buyer: mika, quantity: 1)),
+                .by(mika, .memo(wcID: noukouchi, text: "Opens 10:30. Cash only. Go here first, it sold out by noon last time.")),
+                .by(mika, .outcome(wcID: noukouchi, .deferred)),
+                .by(ren, .want(need: "ren-book", wcID: credensCredit, item: shinkan, price: 800, quantity: 3)),
+                .by(aoi, .assign(need: "ren-book", wcID: credensCredit, buyer: aoi, quantity: 3)),
+                .by(hina, .want(need: "hina-back", wcID: purinNoFuta, item: kikanSet, price: 2_000, quantity: 1)),
+                .by(yuki, .want(need: "yuki-back", wcID: sabotagest, item: kikanSet, price: 1_000, quantity: 1)),
+                .by(hina, .want(need: "hina-card", wcID: sakuraDream, item: shikishi, price: 3_000, quantity: 1)),
+                .by(hina, .assign(need: "hina-card", wcID: sakuraDream, buyer: hina, quantity: 1)),
+                // The morning of day 1.
+                .by(aoi, .fulfil(need: "mika-set", wcID: smycke, quantity: 1)),
+                .by(sora, .fulfil(need: "hina-set", wcID: smycke, quantity: 1)),
+                .by(hina, .outcome(wcID: purinNoFuta, .unavailable)),
+                // Aoi and Sora both record Ren's books at once, offline.
+                .concurrent([
+                    ScenarioAuthoredEdit(actor: aoi, edit: .fulfil(need: "ren-book", wcID: credensCredit, quantity: 3)),
+                    ScenarioAuthoredEdit(actor: sora, edit: .fulfil(need: "ren-book", wcID: credensCredit, quantity: 2)),
+                ]),
+            ]
+        }()
+    )
+
+    static let planB = ScenarioPlanSeed(
+        key: "B",
+        id: ScenarioID.lowercaseUUID("plan:B"),
+        name: "Day 2 Sweets",
+        members: [ScenarioCast.aoi, ScenarioCast.mika, ScenarioCast.yuki],
+        lifecycle: .active,
+        steps: {
+            let (mika, aoi, yuki) = (ScenarioCast.mika, ScenarioCast.aoi, ScenarioCast.yuki)
+            return [
+                .by(aoi, .addCircle(wcID: ichigoUraraka)),
+                .by(aoi, .addCircle(wcID: studioA)),
+                .by(aoi, .addCircle(wcID: kensouOgawa)),
+                .by(aoi, .addCircle(wcID: gadgetKoubou)),
+                .by(yuki, .want(need: "yuki-book", wcID: ichigoUraraka, item: shinkan, price: 1_000, quantity: 1)),
+                .by(mika, .want(need: "mika-goods", wcID: studioA, item: goodsSet, price: 2_500, quantity: 1)),
+                .by(aoi, .assign(need: "yuki-book", wcID: ichigoUraraka, buyer: aoi, quantity: 1)),
+            ]
+        }()
+    )
+
+    static let planC = ScenarioPlanSeed(
+        key: "C",
+        id: ScenarioID.lowercaseUUID("plan:C"),
+        name: "C104 trial",
+        members: [ScenarioCast.mika, ScenarioCast.ren],
+        lifecycle: .archived,
+        steps: [
+            .by(ScenarioCast.mika, .addCircle(wcID: kakiNoTane)),
+            .by(ScenarioCast.mika, .addCircle(wcID: remnants)),
+        ]
+    )
+
+    /// Owned by Ren. Mika is not a member until she accepts the invitation.
+    static let planD = ScenarioPlanSeed(
+        key: "D",
+        id: ScenarioID.lowercaseUUID("plan:D"),
+        name: "Day 2 Kabe",
+        members: [ScenarioCast.ren, ScenarioCast.hina],
+        lifecycle: .active,
+        steps: {
+            let (ren, hina) = (ScenarioCast.ren, ScenarioCast.hina)
+            return [
+                .by(ren, .addCircle(wcID: yamadaIchizoku)),
+                .by(ren, .addCircle(wcID: kinokoNomi)),
+                .by(hina, .addCircle(wcID: essentia)),
+                .by(ren, .want(need: "ren-set", wcID: yamadaIchizoku, item: shinkanSet, price: 1_500, quantity: 2)),
+                .by(hina, .want(need: "hina-stand", wcID: essentia, item: acrylicStand, price: 1_200, quantity: 1)),
+            ]
+        }()
+    )
+
+    /// What friends do to plan A after launch in `live` and `step` modes,
+    /// one step at a time.
+    static let peerScript: [ScenarioStep] = {
+        let (aoi, ren, hina, sora, yuki) = (
+            ScenarioCast.aoi, ScenarioCast.ren, ScenarioCast.hina,
+            ScenarioCast.sora, ScenarioCast.yuki
+        )
+        return [
+            .by(yuki, .want(need: "yuki-set", wcID: smycke, item: shinkanSet, price: 1_500, quantity: 1)),
+            .by(aoi, .assign(need: "ren-set", wcID: smycke, buyer: aoi, quantity: 1)),
+            .by(aoi, .fulfil(need: "mika-set", wcID: smycke, quantity: 2)),
+            .by(sora, .outcome(wcID: sabotagest, .unavailable)),
+            .by(ren, .addCircle(wcID: irukaGoya)),
+            .by(ren, .want(need: "ren-iruka", wcID: irukaGoya, item: shinkan, price: 700, quantity: 1)),
+            .by(sora, .memo(wcID: credensCredit, text: "Long line here. Coming back after East.")),
+            .by(hina, .assign(need: "yuki-set", wcID: smycke, buyer: hina, quantity: 1)),
+            .concurrent([
+                ScenarioAuthoredEdit(actor: aoi, edit: .setWanted(need: "yuki-set", wcID: smycke, quantity: 2)),
+                ScenarioAuthoredEdit(actor: ren, edit: .setWanted(need: "yuki-set", wcID: smycke, quantity: 3)),
+            ]),
+            .by(yuki, .setWanted(need: "yuki-stand", wcID: gloomySunday, quantity: 2)),
+        ]
+    }()
+
+    static func plans(for scenario: AppScenario.Name) -> [ScenarioPlanSeed] {
+        switch scenario {
+        case .signedIn, .xImport: []
+        case .team, .teamLive: [planA, planB, planC]
+        case .invite: [planA, planB, planC, planD]
+        }
+    }
+}
+#endif

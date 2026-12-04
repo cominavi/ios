@@ -67,6 +67,14 @@ enum AppData {
         return CominaviServiceClient.shared
     }
 
+    /// The Shared Plan service, for calls made outside a store.
+    static var sharedPlanRemote: any SharedPlanRemoteServicing {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.sharedPlanServer }
+        #endif
+        return CominaviServiceClient.shared
+    }
+
     private static let unauthenticatedSharedPlanStore = SharedPlanStore(
         persistence: InMemorySharedPlanPersistence(),
         actorUserID: { nil }
@@ -91,15 +99,22 @@ enum AppData {
         if scopedSharedPlanUserID == userID, let scopedSharedPlanStore {
             return scopedSharedPlanStore
         }
-        let store = SharedPlanStore.live(
-            userID: userID,
-            remote: CominaviServiceClient.shared,
-            syncRequestAuthorizer: CominaviServiceClient.shared
-        ) {
+        let actorUserID: @MainActor @Sendable () -> String? = {
             profileStore.isIdentityVerified && profileStore.profile?.id == userID
                 ? userID
                 : nil
         }
+        #if DEBUG
+        let scenarioStore = AppScenario.current?.makeSharedPlanStore(actorUserID: actorUserID)
+        #else
+        let scenarioStore: SharedPlanStore? = nil
+        #endif
+        let store = scenarioStore ?? .live(
+            userID: userID,
+            remote: CominaviServiceClient.shared,
+            syncRequestAuthorizer: CominaviServiceClient.shared,
+            actorUserID: actorUserID
+        )
         scopedSharedPlanUserID = userID
         scopedSharedPlanStore = store
         return store

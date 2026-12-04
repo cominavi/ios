@@ -57,12 +57,16 @@ final class AppScenario: Sendable {
     let peerMode: PeerMode
     let avatars: ScenarioAvatarStore
     let profileService: ScenarioProfileService
+    let sharedPlanServer: ScenarioSharedPlanServer
+    let peers: ScenarioPeerDirector
 
     init(name: Name, peerMode: PeerMode? = nil, now: Date = Date()) {
         self.name = name
         self.peerMode = peerMode ?? name.defaultPeerMode
         avatars = ScenarioAvatarStore(members: ScenarioCast.all)
         profileService = ScenarioProfileService(avatars: avatars)
+        sharedPlanServer = ScenarioSharedPlanServer(scenario: name, now: now)
+        peers = ScenarioPeerDirector(server: sharedPlanServer)
     }
 
     /// The storage-namespace component that keeps each scenario's Keychain
@@ -115,7 +119,15 @@ final class AppScenario: Sendable {
 
         let inbox = AppData.sharedPlanInvitationInbox
         inbox.clear()
+        if name.hasPendingInvitation,
+           let url = SharedPlanInvitationLink.fallbackURL(token: ScenarioSeed.inviteToken)
+        {
+            inbox.receive(url: url)
+        }
 
+        if name.hasTeam {
+            Task { await peers.start(mode: peerMode) }
+        }
     }
 
     // MARK: - Fail-closed service client
@@ -137,6 +149,21 @@ final class AppScenario: Sendable {
                 throw URLError(.notConnectedToInternet)
             },
             sessionStore: EphemeralCominaviAuthenticationSessionStore()
+        )
+    }
+
+    /// The Shared Plan store of a scenario: the fake server is the only
+    /// source of truth, and nothing is persisted between launches.
+    @MainActor
+    func makeSharedPlanStore(
+        actorUserID: @escaping @MainActor @Sendable () -> String?
+    ) -> SharedPlanStore {
+        SharedPlanStore(
+            persistence: InMemorySharedPlanPersistence(),
+            remote: sharedPlanServer,
+            syncRequestAuthorizer: sharedPlanServer,
+            syncConnector: sharedPlanServer,
+            actorUserID: actorUserID
         )
     }
 }

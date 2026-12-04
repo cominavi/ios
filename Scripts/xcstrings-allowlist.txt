@@ -12,6 +12,9 @@ file:ComiNavi/Features/Map/WhereAmI.swift  # Japanese space-code parser and cano
 file:ComiNavi/Features/SharedPlans/SharedPlanExport.swift  # Export mirrors the Japanese Circle.ms address format
 file:ComiNavi/Features/Toolbox/ComiketToolbox.swift  # Japanese search keywords for official links
 
+# Debug-only scenario data (not in Release builds).
+file:ComiNavi/Debug/Scenario/ScenarioSeed.swift  # Item names and X accounts as Japanese users write them
+
 # English keys that quote Japanese characters on purpose.
 key:Circle, creator, or space (e.g. 東A01a)  # Space codes are printed in Japanese
 key:Characters in Gojūon order, starting with あ on the left  # Describes the kana picker

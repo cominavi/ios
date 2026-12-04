@@ -162,7 +162,7 @@ struct SharedPlanInvitationSheet: View {
         canRetryPreview = false
         defer { isLoading = false }
         do {
-            let loaded = try await CominaviServiceClient.shared.previewInvitation(
+            let loaded = try await AppData.sharedPlanRemote.previewInvitation(
                 token: pending.token
             )
             guard loaded.expiresAt > Date() else {
