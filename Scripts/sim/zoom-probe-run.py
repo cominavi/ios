@@ -60,15 +60,24 @@ class Simulator:
         self.udid = udid
         self.overlay = overlay
 
-    def launch(self) -> Path:
-        arguments = ARGUMENTS + (["-cominavi-debug-zoom-overlay"] if self.overlay else [])
+    @property
+    def arguments(self) -> list[str]:
+        return ARGUMENTS + (["-cominavi-debug-zoom-overlay"] if self.overlay else [])
+
+    def launch(self) -> None:
         run("xcrun", "simctl", "terminate", self.udid, BUNDLE, check=False, quiet=True)
-        run("xcrun", "simctl", "launch", self.udid, BUNDLE, *arguments)
-        container = Path(run("xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "data").strip())
-        latest = container / "Library/Caches/zoom-probe/latest.txt"
-        deadline = time.time() + 30
         started = time.time()
+        run("xcrun", "simctl", "launch", self.udid, BUNDLE, *self.arguments)
+        self.wait_for_probe(started)
+
+    def latest(self) -> Path:
+        container = Path(run("xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "data").strip())
+        return container / "Library/Caches/zoom-probe/latest.txt"
+
+    def wait_for_probe(self, started: float) -> None:
+        deadline = time.time() + 30
         while time.time() < deadline:
+            latest = self.latest()
             if latest.exists() and latest.stat().st_mtime >= started - 1:
                 break
             time.sleep(0.2)
@@ -76,7 +85,10 @@ class Simulator:
             raise SystemExit("the app did not start the zoom probe; is this a DEBUG build?")
         # Let the first covers load before touching.
         time.sleep(4)
-        return Path(latest.read_text().strip())
+
+    def log(self) -> Path:
+        """The probe log of the running app (a relaunch starts a new one)."""
+        return Path(self.latest().read_text().strip())
 
     def axe(self, *arguments: str) -> None:
         # The Simulator now and then refuses a gesture that starts right
@@ -134,18 +146,11 @@ class Driver:
         self.command("touches", str(path.resolve()))
 
 
-def finger(points: list[tuple[float, float, float]], rate: float = 120) -> list[list[float]]:
-    """Samples a finger along straight segments between (seconds, x, y)
-    points at `rate` per second."""
-    samples: list[list[float]] = []
-    for (t0, x0, y0), (t1, x1, y1) in zip(points, points[1:]):
-        steps = max(1, round((t1 - t0) * rate))
-        for step in range(steps):
-            f = step / steps
-            samples.append([round(t0 + (t1 - t0) * f, 4), x0 + (x1 - x0) * f, y0 + (y1 - y0) * f])
-    t, x, y = points[-1]
-    samples.append([t, x, y])
-    return samples
+def finger(points: list[tuple[float, float, float]]) -> list[list[float]]:
+    """A finger through (seconds, x, y) waypoints. The Simulator moves the
+    touch in a straight line between waypoints in real time; dense samples
+    instead play faster than their offsets, so give only the corners."""
+    return [[t, x, y] for t, x, y in points]
 
 
 # Each scenario: (needs the driver, steps). A step gets the simulator, the
@@ -219,16 +224,19 @@ def regrab(sim, driver, out):
 def stagger(sim, driver, out):
     # One finger lifts while the other keeps panning.
     driver.touches([
-        finger([(0, 150, 450), (0.5, 110, 400), (0.5, 110, 400)]),
+        finger([(0, 150, 450), (0.5, 110, 400)]),
         finger([(0, 250, 550), (0.5, 290, 600), (1.1, 230, 700)]),
     ], out, "stagger-lift-first")
     time.sleep(SETTLE)
     # The other finger lifts first, then the remaining one pans and a new
     # finger lands and pinches with it.
+    # The landing finger is listed before the one that lifted: the other way
+    # round the Simulator moves each of the two remaining touches along the
+    # other's path.
     driver.touches([
         finger([(0, 160, 420), (0.4, 200, 470), (0.8, 260, 520), (1.4, 300, 560)]),
-        finger([(0, 260, 560), (0.4, 220, 510), (0.45, 220, 510)]),
         finger([(0.8, 160, 380), (1.4, 120, 330)]),
+        finger([(0, 260, 560), (0.4, 220, 510), (0.45, 221, 511)]),
     ], out, "stagger-lift-and-land")
     time.sleep(SETTLE)
     # Fingers lift 80 ms apart at the end of a fast pinch.
@@ -240,9 +248,13 @@ def stagger(sim, driver, out):
 
 
 def xcuitest(sim, driver, out):
-    driver.command("pinch", "0.4", "-1.5", "id", "explore-gallery")
+    # XCUIElement.pinch spans the element, and the gallery runs under the
+    # tab bar, so pinch a card in the middle of the screen instead (the
+    # demo data's third circle).
+    card = ("id", "explore-gallery-circle-9721")
+    driver.command("pinch", "0.4", "-1.5", *card)
     time.sleep(SETTLE)
-    driver.command("pinch", "2.5", "1.5", "id", "explore-gallery")
+    driver.command("pinch", "2.5", "1.5", *card)
     time.sleep(SETTLE)
 
 
@@ -281,9 +293,13 @@ def main() -> int:
             print(f"{name}: SKIPPED (start the driver: Scripts/sim/cominavi-sim driver start)")
             failed = True
             continue
-        log = sim.launch()
+        started = time.time()
+        sim.launch()
         if needs_driver:
-            driver.command("attach")
+            # XCUITest relaunches the app with these arguments when it cannot
+            # see the running one.
+            driver.command("attach", *sim.arguments)
+            sim.wait_for_probe(started)
         recorder = None
         if arguments.record:
             recorder = subprocess.Popen(
@@ -300,7 +316,7 @@ def main() -> int:
                 recorder.wait(timeout=30)
         time.sleep(0.6)
         copy = arguments.out / f"{name}.jsonl"
-        copy.write_bytes(log.read_bytes())
+        copy.write_bytes(sim.log().read_bytes())
         report = subprocess.run(
             [sys.executable, "-I", str(SCRIPT_DIR / "zoom-probe-analyze.py"), str(copy),
              "--json", str(arguments.out / f"{name}.json")],
