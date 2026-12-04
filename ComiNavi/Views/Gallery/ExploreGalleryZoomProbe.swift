@@ -88,6 +88,15 @@ final class ExploreGalleryZoomProbe {
         counters[counter, default: 0] += 1
     }
 
+    /// Main-thread milliseconds spent in `body`, summed per frame under `name`.
+    func time<T>(_ name: String, _ body: () -> T) -> T {
+        let start = CACurrentMediaTime()
+        defer { timers[name, default: 0] += (CACurrentMediaTime() - start) * 1_000 }
+        return body()
+    }
+
+    private var timers: [String: Double] = [:]
+
     private func start() {
         guard link == nil else { return }
         let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -115,9 +124,10 @@ final class ExploreGalleryZoomProbe {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
-        // Sample once the frame's transaction is committed (Core Animation
-        // commits at order 2_000_000), so the record holds what was sent to
-        // the screen and not a layout that is still pending.
+        // Sample at the end of the run loop pass, after Core Animation
+        // committed the frame (at order 2_000_000 at the latest), so the
+        // record holds what was sent to the screen and not a layout that is
+        // still pending.
         let observer = CFRunLoopObserverCreateWithHandler(
             kCFAllocatorDefault,
             CFRunLoopActivity.beforeWaiting.rawValue,
@@ -184,6 +194,10 @@ final class ExploreGalleryZoomProbe {
         record.number("insetTop", collectionView.adjustedContentInset.top)
         record.number("viewY", collectionView.convert(CGPoint.zero, to: nil).y)
         record.number("workMs", snapshot.workMilliseconds)
+        if !timers.isEmpty {
+            record.object("timersMs", timers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })
+            timers = [:]
+        }
         if !snapshot.events.isEmpty {
             record.strings("events", snapshot.events)
         }
@@ -250,8 +264,12 @@ final class ExploreGalleryZoomProbe {
                 record.numbers("settleValue", numbers(value))
                 record.point("settleRestOffset", settle.restOffset)
             }
-            if let anchorRest = snapshot.tracker?.anchor ?? snapshot.settle?.anchor {
-                let modelAnchor = state.pose.viewportPoint(anchorRest)
+            // The tracker's anchor is a rest point of the state's arrangement,
+            // the settle's one of the arrangement it settles in.
+            let anchor: (point: CGPoint, columns: Int)? = snapshot.tracker.map { ($0.anchor, state.columns) }
+                ?? snapshot.settle.map { ($0.anchor, $0.columns) }
+            if let anchor {
+                let modelAnchor = arrangements.pose(of: anchor.columns, in: state).viewportPoint(anchor.point)
                 record.point("anchorModel", modelAnchor)
                 // The anchor through every drawn layer's anchor cell.
                 var layerPoints: [(Int, CGPoint, CGPoint)] = []
@@ -403,7 +421,7 @@ private struct JSONLine {
 
     static func format(_ value: Double) -> String {
         guard value.isFinite else { return "null" }
-        let rounded = (value * 10_000).rounded() / 10_000
+        let rounded = (value * 1_000_000).rounded() / 1_000_000
         return rounded == rounded.rounded() && abs(rounded) < 1e15
             ? String(Int(rounded)) : String(rounded)
     }

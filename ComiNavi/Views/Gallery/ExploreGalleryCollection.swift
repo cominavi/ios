@@ -382,13 +382,20 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             _ collectionView: UICollectionView,
             cellForItemAt indexPath: IndexPath
         ) -> UICollectionViewCell {
+            #if DEBUG
+                if let probe = ExploreGalleryZoomProbe.shared {
+                    probe.count(.cellForItem)
+                    return probe.time("cellForItem") { cell(for: indexPath, in: collectionView) }
+                }
+            #endif
+            return cell(for: indexPath, in: collectionView)
+        }
+
+        private func cell(for indexPath: IndexPath, in collectionView: UICollectionView) -> UICollectionViewCell {
             let cell = collectionView.dequeueReusableCell(
                 withReuseIdentifier: ExploreGalleryCardCell.reuseIdentifier,
                 for: indexPath
             ) as! ExploreGalleryCardCell
-            #if DEBUG
-                ExploreGalleryZoomProbe.shared?.count(.cellForItem)
-            #endif
             guard let layout, let arrangements = layout.arrangements,
                   circles.indices.contains(indexPath.item)
             else { return cell }
