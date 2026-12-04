@@ -113,6 +113,43 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
         await store.stopSync(planID: planD)
     }
 
+    /// A frame the backend refuses ends the session as in production: an
+    /// error that is never retryable, then a closed socket. A retryable
+    /// error would make the app reconnect in a loop where production
+    /// quarantines the plan.
+    func testRefusedFrameEndsTheSessionLikeTheBackend() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let request = try await server.sharedPlanSyncWebSocketRequest(planID: planA)
+        let socket = try await server.connect(request: request)
+        let hello = try JSONDecoder().decode(SharedPlanSyncHello.self, from: try await socket.receive())
+
+        let outOfOrder = SharedPlanClientSyncFrame(
+            v: 1,
+            type: "sync",
+            planID: planA,
+            sessionID: hello.sessionID,
+            replicaID: UUID(),
+            actorID: "0123456789abcdef0123456789abcdef",
+            seq: hello.nextClientSeq + 1,
+            frameID: UUID(),
+            payload: "AA"
+        )
+        try await socket.send(JSONEncoder().encode(outOfOrder))
+
+        let refusal = try JSONDecoder().decode(
+            SharedPlanSyncErrorFrame.self,
+            from: try await socket.receive()
+        )
+        XCTAssertEqual(refusal.code, "sync_sequence_violation")
+        XCTAssertFalse(refusal.retryable)
+        do {
+            _ = try await socket.receive()
+            XCTFail("The server closes the socket after a refusal")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .networkConnectionLost)
+        }
+    }
+
     /// The Shared Plans screen restarts its refresh task when the catalog
     /// opens, which cancels a first fetch still in flight. That is no error
     /// to show; the scenario launch surfaced it as a toast.

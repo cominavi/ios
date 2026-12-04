@@ -112,7 +112,7 @@ The scenario writes these lines (category `scenario`):
 | `Peer step <i> of 10 applied` / `Peer script finished` | A scripted friend edit ran. |
 | `Cancelled by the caller: <request>` | The app cancelled a request, for example the first plan list fetch when the Shared Plans screen restarts its refresh. Normal. |
 | `Refused <method> <url>` | The app called a service API that the scenario does not fake. |
-| `Sync frame refused: …` | The app sent a sync frame the fake server rejects. A bug. |
+| `Sync session refused with <code>: <reason>` | The app sent a sync frame that the real backend refuses. The fake answers as the backend does, with an error that is never retryable and a closed socket, so the app quarantines the plan instead of reconnecting. A bug. |
 
 ## Pinch
 

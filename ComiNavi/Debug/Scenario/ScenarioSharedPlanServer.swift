@@ -3,7 +3,8 @@ import Foundation
 
 /// An in-process stand-in for the ComiNavi Shared Plan service: the REST
 /// surface, the sync bootstrap, and the WebSocket sync protocol with the
-/// exact hello, ack-then-sync and sequence rules of the real backend.
+/// exact hello, ack-then-sync, sequence and refusal rules of the real
+/// backend.
 ///
 /// Each plan has a server Automerge replica. Every friend edits through a
 /// replica of their own with the real document mutators, so the app receives
@@ -29,7 +30,30 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
         let socket: ScenarioSyncSocket
         var nextClientSeq: UInt64 = 1
         var nextServerSeq: UInt64 = 1
+        /// The acknowledged frames by frame ID, so that an exact retry gets
+        /// its acknowledgement again, as from the backend's frame receipts.
+        var receipts: [UUID: FrameReceipt] = [:]
     }
+
+    private struct FrameReceipt {
+        let seq: UInt64
+        let payload: String
+        let acknowledgement: Data
+    }
+
+    /// A frame the real backend refuses. It answers every refusal with an
+    /// error frame that is never retryable, then closes the socket.
+    private struct SyncRefusal: Error {
+        /// The backend's code: `invalid_sync_frame`,
+        /// `sync_sequence_violation`, or `frame_receipt_violation`.
+        let code: String
+        /// Why, for the scenario log. The app gets the backend's message.
+        let reason: String
+    }
+
+    /// What the backend sends with each refusal code above
+    /// (`syncErrorMessage` in the server's `sync-protocol.ts`).
+    private static let refusalMessage = "The sync session ended safely. Reopen the plan to try again."
 
     /// One edit that reached the server document, for the notification inbox.
     private struct AppliedOperation {
@@ -396,31 +420,63 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
               let document = plans[connection.planID]?.document
         else { return }
         do {
-            let frame = try JSONDecoder().decode(SharedPlanClientSyncFrame.self, from: data)
-            guard frame.v == 1,
+            // The backend's order: the envelope, then the frame receipt,
+            // then the sequence number, then the Automerge message.
+            guard let frame = try? JSONDecoder().decode(SharedPlanClientSyncFrame.self, from: data),
+                  frame.v == 1,
                   frame.type == "sync",
                   frame.planID == connection.planID,
                   frame.sessionID == connection.sessionID,
-                  frame.seq == connection.nextClientSeq,
                   let payload = Data(base64URLString: frame.payload)
-            else { throw SharedPlanError.syncProtocolViolation }
-            try await document.receiveSyncMessage(sessionID: connection.sessionID, message: payload)
-            connections[connectionID]?.nextClientSeq += 1
+            else {
+                throw SyncRefusal(code: "invalid_sync_frame", reason: "not a sync envelope of this session")
+            }
+            if let receipt = connection.receipts[frame.frameID] {
+                guard receipt.seq == frame.seq, receipt.payload == frame.payload else {
+                    throw SyncRefusal(
+                        code: "frame_receipt_violation",
+                        reason: "frame \(frame.frameID) came again with another seq or payload"
+                    )
+                }
+                await connection.socket.deliver(receipt.acknowledgement)
+                return
+            }
+            guard frame.seq == connection.nextClientSeq else {
+                throw SyncRefusal(
+                    code: "sync_sequence_violation",
+                    reason: "expected client seq \(connection.nextClientSeq), got \(frame.seq)"
+                )
+            }
+            do {
+                try await document.receiveSyncMessage(sessionID: connection.sessionID, message: payload)
+            } catch {
+                throw SyncRefusal(code: "invalid_sync_frame", reason: error.localizedDescription)
+            }
             // The real backend acknowledges first and syncs second.
-            let acknowledgement = SharedPlanSyncAcknowledgement(
+            let acknowledgement = try JSONEncoder().encode(SharedPlanSyncAcknowledgement(
                 v: 1,
                 type: "ack",
                 sessionID: connection.sessionID,
                 ackSeq: frame.seq,
                 frameID: frame.frameID,
                 documentHeads: await document.heads()
+            ))
+            connections[connectionID]?.nextClientSeq += 1
+            connections[connectionID]?.receipts[frame.frameID] = FrameReceipt(
+                seq: frame.seq,
+                payload: frame.payload,
+                acknowledgement: acknowledgement
             )
-            await connection.socket.deliver(try JSONEncoder().encode(acknowledgement))
+            await connection.socket.deliver(acknowledgement)
             await refreshCircleKeys(planID: connection.planID)
             try await sendSync(connectionID: connectionID)
+        } catch let refusal as SyncRefusal {
+            await fail(connectionID: connectionID, refusal)
         } catch {
-            AppScenario.log.error("Sync frame refused: \(error.localizedDescription, privacy: .public)")
-            await fail(connectionID: connectionID, message: error.localizedDescription)
+            await fail(
+                connectionID: connectionID,
+                SyncRefusal(code: "invalid_sync_frame", reason: error.localizedDescription)
+            )
         }
     }
 
@@ -452,24 +508,34 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
             do {
                 try await sendSync(connectionID: connectionID)
             } catch {
-                await fail(connectionID: connectionID, message: error.localizedDescription)
+                await fail(
+                    connectionID: connectionID,
+                    SyncRefusal(code: "invalid_sync_frame", reason: error.localizedDescription)
+                )
             }
         }
     }
 
-    private func fail(connectionID: UUID, message: String) async {
+    /// Ends a session as the backend's `closeProtocol` does: one error frame
+    /// that is never retryable, then a close. The app quarantines the plan,
+    /// as in production, instead of reconnecting.
+    private func fail(connectionID: UUID, _ refusal: SyncRefusal) async {
         guard let connection = connections.removeValue(forKey: connectionID) else { return }
+        AppScenario.log.error(
+            "Sync session refused with \(refusal.code, privacy: .public): \(refusal.reason, privacy: .public)"
+        )
         let frame = SharedPlanSyncErrorFrame(
             v: 1,
             type: "error",
-            code: "sync_protocol_violation",
-            message: message,
-            retryable: true,
+            code: refusal.code,
+            message: Self.refusalMessage,
+            retryable: false,
             details: nil
         )
         if let data = try? JSONEncoder().encode(frame) {
             await connection.socket.deliver(data)
         }
+        await connection.socket.finish()
         await plans[connection.planID]?.document.endSyncSession(id: connection.sessionID)
     }
 
@@ -1050,6 +1116,16 @@ actor ScenarioSyncSocket: SharedPlanSyncSocket {
         } else {
             waiters.removeFirst().resume(returning: data)
         }
+    }
+
+    /// The server closed the socket. Frames it delivered before can still
+    /// be read; after them, receiving fails as on a closed WebSocket.
+    func finish() {
+        guard !isClosed else { return }
+        isClosed = true
+        let pending = waiters
+        waiters.removeAll()
+        pending.forEach { $0.resume(throwing: URLError(.networkConnectionLost)) }
     }
 
     private func cancelWaiters() {
