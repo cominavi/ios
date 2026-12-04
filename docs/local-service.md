@@ -52,7 +52,9 @@ covered by `ComiNaviTests/CominaviServiceOriginTests.swift`.
 - Every `CominaviServiceClient` request, including Shared Plan sync, which is
   built from the same base URL.
 - The App Review demo catalog download
-  (`/api/v2/review-demo/catalogs/c104/v2/*.sqlite.gz`).
+  (`/api/v2/review-demo/catalogs/c104/v2/*.sqlite.gz`), in Staging builds.
+  Debug reads the demo catalog from the app bundle and downloads nothing; see
+  [demo-catalog.md](demo-catalog.md).
 - The Google and Apple special-entry web pages (`/auth/google`, `/auth/apple`).
 
 Catalog artifacts must otherwise be downloaded over `https`. A plain-`http`
@@ -141,8 +143,9 @@ Then launch the app against it:
 Scripts/sim/cominavi-sim launch -cominavi-service-origin http://127.0.0.1:4380 -cominavi-demo-data
 ```
 
-The demo catalog downloads from the local server, and the C108 realtime feed
-comes from the seed. With the server's dev-only request logger
+The C108 realtime feed comes from the seed. A Debug build reads the demo
+catalog from its bundle; build the Staging configuration to exercise the demo
+catalog download from the local server. With the server's dev-only request logger
 (cominavi/server, "Log requests in local dev"), each request shows in the
 `pnpm dev` output:
 
