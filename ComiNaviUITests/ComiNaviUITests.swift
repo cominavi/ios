@@ -2372,8 +2372,11 @@ final class ComiNaviUITests: XCTestCase {
     func testLaunchPerformance() throws {
         if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
             // This measures how long it takes to launch your application.
+            // No initial tab: any -cominavi-ui-testing argument swaps the
+            // sign-in screen's live backdrop for a static one, and the
+            // benchmark measures the launch a user sees.
             measure(metrics: [XCTApplicationLaunchMetric()]) {
-                XCUIApplication.cominavi().launch()
+                XCUIApplication.cominavi(initialTab: nil).launch()
             }
         }
     }
