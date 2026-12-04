@@ -1,0 +1,143 @@
+#if DEBUG
+import Foundation
+import os
+import UIKit
+
+/// A Debug-only world for agents and screenshots. `-cominavi-scenario <name>`
+/// signs the real app in as Mika against in-process fakes of the ComiNavi
+/// service, so the real screens, stores and Automerge documents run offline
+/// with the same data on every launch. See docs/agent-debugging.md.
+///
+/// A scenario implies `-cominavi-demo-data` and a hidden debugger. It moves
+/// the app to the fail-closed origin `https://scenario.cominavi.test` with a
+/// storage namespace of its own, and `CominaviServiceClient.shared` refuses
+/// every request, so nothing a scenario does can reach production.
+final class AppScenario: Sendable {
+    enum Name: String, CaseIterable, Sendable {
+        /// Mika with an avatar and no plans.
+        case signedIn = "signed-in"
+        /// Mika and five friends, three plans, notifications, a stored X import.
+        case team
+        /// `team` with friends editing every few seconds.
+        case teamLive = "team-live"
+        /// `team` plus a pending invitation to a fourth plan.
+        case invite
+        /// `signed-in` plus a working Import from X.
+        case xImport = "x-import"
+
+        var hasTeam: Bool { [.team, .teamLive, .invite].contains(self) }
+        var hasPendingInvitation: Bool { self == .invite }
+        var defaultPeerMode: PeerMode { self == .teamLive ? .live : .off }
+    }
+
+    /// How the fake friends edit plan A after launch.
+    enum PeerMode: String, CaseIterable, Sendable {
+        /// Nothing changes after launch.
+        case off
+        /// One scripted edit every few seconds.
+        case live
+        /// One scripted edit per `net.cominavi.scenario.step` Darwin notification.
+        case step
+    }
+
+    static let launchArgument = "-cominavi-scenario"
+    static let peersLaunchArgument = "-cominavi-scenario-peers"
+    static let serviceOrigin = URL(string: "https://scenario.cominavi.test")!
+    static let stepNotificationName = "net.cominavi.scenario.step"
+    static let log = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "llc.mikunet.cominavi",
+        category: "scenario"
+    )
+
+    /// The scenario of this launch, parsed once from the process arguments.
+    /// It must not read `AppEnvironment` or `AppData`, which read it.
+    static let current: AppScenario? = parse(arguments: ProcessInfo.processInfo.arguments)
+
+    let name: Name
+    let peerMode: PeerMode
+    let avatars: ScenarioAvatarStore
+    let profileService: ScenarioProfileService
+
+    init(name: Name, peerMode: PeerMode? = nil, now: Date = Date()) {
+        self.name = name
+        self.peerMode = peerMode ?? name.defaultPeerMode
+        avatars = ScenarioAvatarStore(members: ScenarioCast.all)
+        profileService = ScenarioProfileService(avatars: avatars)
+    }
+
+    /// The storage-namespace component that keeps each scenario's Keychain
+    /// items, defaults and files apart from real data and from each other.
+    var storageComponent: String { "scenario-\(name.rawValue)" }
+
+    static func parse(arguments: [String]) -> AppScenario? {
+        guard let index = arguments.lastIndex(of: launchArgument) else { return nil }
+        let rawName = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
+        guard let name = Name(rawValue: rawName) else {
+            // A typo must not silently launch the real, signed-out app.
+            fatalError(
+                "Unknown scenario '\(rawName)'. Use one of: "
+                    + Name.allCases.map(\.rawValue).joined(separator: ", ")
+            )
+        }
+        var peerMode: PeerMode?
+        if let peersIndex = arguments.lastIndex(of: peersLaunchArgument) {
+            let rawMode = arguments.indices.contains(peersIndex + 1) ? arguments[peersIndex + 1] : ""
+            guard let mode = PeerMode(rawValue: rawMode) else {
+                fatalError(
+                    "Unknown scenario peer mode '\(rawMode)'. Use one of: "
+                        + PeerMode.allCases.map(\.rawValue).joined(separator: ", ")
+                )
+            }
+            peerMode = mode
+        }
+        return AppScenario(name: name, peerMode: peerMode)
+    }
+
+    /// Runs once from `application(_:didFinishLaunchingWithOptions:)`, before
+    /// the first view loads the profile or the catalog.
+    @MainActor
+    func install() {
+        Self.log.notice(
+            "Scenario \(self.name.rawValue, privacy: .public) (peers \(self.peerMode.rawValue, privacy: .public)) at \(Self.serviceOrigin.absoluteString, privacy: .public)"
+        )
+        // Each launch starts from the seed: drop favorites, imports and
+        // plan caches that an earlier launch of this scenario wrote.
+        try? DirectoryManager.shared.removeApplicationSupportData(
+            publicUserID: ScenarioCast.mika.userID
+        )
+        avatars.renderAll()
+        profileService.prepare {
+            // Avatar views read the shared image cache before the loader, so
+            // an image cached by an earlier launch must not answer for a
+            // revision that now has different bytes.
+            await RemoteImagePipeline.clear(.profileImages)
+        }
+
+        let inbox = AppData.sharedPlanInvitationInbox
+        inbox.clear()
+
+    }
+
+    // MARK: - Fail-closed service client
+
+    /// The client that `CominaviServiceClient.shared` becomes under a
+    /// scenario: no Keychain session, and a transport that refuses every
+    /// request instead of sending it. Every screen in scope uses a fake; any
+    /// other call fails here and is logged.
+    static func failClosedServiceClient() -> CominaviServiceClient? {
+        guard current != nil else { return nil }
+        return CominaviServiceClient(
+            baseURL: serviceOrigin,
+            transport: { request in
+                log.notice("Refused \(request.httpMethod ?? "GET", privacy: .public) \(request.url?.absoluteString ?? "", privacy: .public)")
+                throw URLError(.notConnectedToInternet)
+            },
+            streamingTransport: { request in
+                log.notice("Refused stream \(request.url?.absoluteString ?? "", privacy: .public)")
+                throw URLError(.notConnectedToInternet)
+            },
+            sessionStore: EphemeralCominaviAuthenticationSessionStore()
+        )
+    }
+}
+#endif

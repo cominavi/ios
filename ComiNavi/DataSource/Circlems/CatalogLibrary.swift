@@ -681,7 +681,7 @@ final class CatalogLibrary {
         #endif
 
         #if DEBUG || COMINAVI_STAGING
-        if ProcessInfo.processInfo.arguments.contains("-cominavi-demo-data"),
+        if ScenarioLaunch.usesDemoData,
            availableModes.contains(.demo)
         {
             return .demo

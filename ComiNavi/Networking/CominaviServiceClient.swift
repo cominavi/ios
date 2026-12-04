@@ -302,24 +302,30 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
     typealias AuthenticationFlowCanceller = @Sendable () async throws -> Void
     typealias LogoutRequestIDProvider = @Sendable () -> UUID
 
-    static let shared = CominaviServiceClient(
-        baseURL: AppEnvironment.current.serviceOrigin,
-        sessionStore: KeychainCominaviAuthenticationSessionStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        circlemsAuthorizationFlowStorage: KeychainCirclemsAuthorizationFlowStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        googleAuthenticationFlowStorage: KeychainGoogleAuthenticationFlowStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        appleAuthenticationFlowStorage: KeychainAppleAuthenticationFlowStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        authenticationInvalidationHandler: { error in
-            await CominaviAuthenticationInvalidationCenter.invalidate(error)
-        }
-    )
+    static let shared: CominaviServiceClient = {
+        #if DEBUG
+        // A Debug scenario refuses every request instead of sending it.
+        if let client = AppScenario.failClosedServiceClient() { return client }
+        #endif
+        return CominaviServiceClient(
+            baseURL: AppEnvironment.current.serviceOrigin,
+            sessionStore: KeychainCominaviAuthenticationSessionStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            circlemsAuthorizationFlowStorage: KeychainCirclemsAuthorizationFlowStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            googleAuthenticationFlowStorage: KeychainGoogleAuthenticationFlowStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            appleAuthenticationFlowStorage: KeychainAppleAuthenticationFlowStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            authenticationInvalidationHandler: { error in
+                await CominaviAuthenticationInvalidationCenter.invalidate(error)
+            }
+        )
+    }()
 
     private struct APIErrorResponse: Decodable {
         struct Details: Decodable {

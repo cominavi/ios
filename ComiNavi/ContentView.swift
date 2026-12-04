@@ -81,7 +81,7 @@ struct ContentView: View {
                             event: catalogLibrary.selectedEvent,
                             days: circle.comiket.days,
                             selectedDay: selectedDay,
-                            isDemo: catalogLibrary.mode == .demo,
+                            isDemo: catalogLibrary.mode == .demo && !ScenarioLaunch.isActive,
                             columnWidth: exploreColumnWidth
                         ) {
                             showsCatalogSettings = true
@@ -245,7 +245,7 @@ struct ContentView: View {
             event: catalogLibrary.selectedEvent,
             days: circle.comiket.days,
             selectedDay: selectedDay,
-            isDemo: catalogLibrary.mode == .demo,
+            isDemo: catalogLibrary.mode == .demo && !ScenarioLaunch.isActive,
             style: horizontalSizeClass == .regular ? .card : .compact
         ) {
             showsCatalogSettings = true

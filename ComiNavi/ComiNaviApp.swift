@@ -66,12 +66,14 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // reach the in-app console through the stderr capture.
         DebugSwift.setup(disable: [.console])
         DebugSwift.Debugger.feedbackEnable = false
-        if !ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-hide-debugger") {
+        if !ScenarioLaunch.hidesDebugger {
             DebugSwift.show()
         }
-        if ProcessInfo.processInfo.arguments.contains("-cominavi-demo-data") {
+        if ScenarioLaunch.usesDemoData {
             Self.forgetDemoUIChoices()
         }
+        // `-cominavi-scenario <name>`: fake service, seeded friends and plans.
+        AppScenario.current?.install()
         #endif
 
         AppTrack.user(AppData.userState.user)

@@ -390,9 +390,9 @@ struct EntryView: View {
                let tab = AppTab(rawValue: arguments[index + 1])
             {
                 selectedTab = tab
-            } else if arguments.contains(where: {
-                $0 == "-cominavi-demo-data" || $0.hasPrefix("-cominavi-ui-testing")
-            }) {
+            } else if ScenarioLaunch.usesDemoData
+                || arguments.contains(where: { $0.hasPrefix("-cominavi-ui-testing") })
+            {
                 selectedTab = .map
             }
         #endif

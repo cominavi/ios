@@ -33,7 +33,7 @@ enum AppData {
     )
     static let profileStore: CominaviProfileStore = {
         let store = CominaviProfileStore(
-            service: CominaviServiceClient.shared,
+            service: profileService,
             storageKey: "cominavi.profile.v1.\(AppEnvironment.current.storageNamespace)",
             expectedUserID: serviceAuthenticationState.isAvailable
                 && !serviceAuthenticationState.isLoggedOut
@@ -52,6 +52,21 @@ enum AppData {
         }
         return store
     }()
+    private static var profileService: any CominaviProfileServicing {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.profileService }
+        #endif
+        return CominaviServiceClient.shared
+    }
+
+    /// Loads avatar pictures for `AuthenticatedProfileAvatar`.
+    static var avatarLoader: any CominaviAvatarLoading {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.avatars }
+        #endif
+        return CominaviServiceClient.shared
+    }
+
     private static let unauthenticatedSharedPlanStore = SharedPlanStore(
         persistence: InMemorySharedPlanPersistence(),
         actorUserID: { nil }

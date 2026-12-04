@@ -330,7 +330,7 @@ struct ExploreView<EventDayHeader: View>: View {
         let isForcedForUITesting = arguments.contains(
             "-cominavi-ui-testing-show-explore-onboarding"
         )
-        let isSuppressedFixture = arguments.contains("-cominavi-demo-data")
+        let isSuppressedFixture = ScenarioLaunch.usesDemoData
             && !isForcedForUITesting
         guard !isSuppressedFixture,
               isForcedForUITesting

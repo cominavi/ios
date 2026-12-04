@@ -872,7 +872,7 @@ struct AuthenticatedProfileAvatar: View {
                 category: .profileImages
             ) {
                 data = cached
-            } else if let downloaded = try? await CominaviServiceClient.shared.loadAvatarData(
+            } else if let downloaded = try? await AppData.avatarLoader.loadAvatarData(
                 from: url
             ) {
                 data = downloaded
