@@ -233,7 +233,11 @@ struct ExploreView<EventDayHeader: View>: View {
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
             }
-            .ignoresSafeArea(.container, edges: .bottom)
+            // The gallery runs under the bars and keeps clear of them with
+            // its content insets, so its frame never moves on screen. The
+            // search field collapsing as the grid scrolls (or zooms) then
+            // changes an inset, not where the fingers' content is drawn.
+            .ignoresSafeArea(.container, edges: .vertical)
         case .list:
             ExploreList(
                 circles: model.visibleCircles,
@@ -919,106 +923,6 @@ extension ExploreCircle {
     }
 }
 
-enum ExploreGalleryCardDetail: Equatable {
-    case full
-    case title
-    case artworkOnly
-}
-
-struct ExploreGalleryCard: View {
-    let circle: ExploreCircle
-    let model: ExploreModel
-    let favoriteColorLabels: [BookmarkColor: String]
-    let artworkPixelSize: ExploreArtworkPixelSize
-    var artworkAspectRatio: CGFloat = ExploreLayoutMetrics.circleArtworkAspectRatio
-    var detail: ExploreGalleryCardDetail = .full
-    /// VoiceOver paths for the cell's tap and long-press gestures, which live
-    /// on the hosting collection view and are invisible to assistive tech.
-    var onOpen: (() -> Void)?
-    var onViewArtwork: (() -> Void)?
-
-    var body: some View {
-        // The text styles and gaps here set the cell height in
-        // ExploreGalleryCollection; change both together.
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            ExploreCircleArtwork(
-                circle: circle,
-                model: model,
-                targetPixelSize: artworkPixelSize,
-                aspectRatio: artworkAspectRatio
-            )
-
-            if detail != .artworkOnly {
-                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                    // Narrow cards drop the pen name first; the space code is
-                    // what an attendee needs to walk to the circle.
-                    if detail == .full {
-                        Text(circle.penName ?? " ")
-                            .font(.meta)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1, reservesSpace: true)
-                            .opacity(circle.penName == nil ? 0 : 1)
-                    }
-
-                    // One line by design: the grid cell has a fixed height.
-                    Text(circle.displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-
-                    HStack(spacing: Spacing.xSmall) {
-                        ExploreSpaceLabel(circle: circle)
-                            .layoutPriority(1)
-
-                        Spacer(minLength: 0)
-
-                        favoriteLabel
-                    }
-                    .frame(minHeight: FavoriteColorLabelMetrics.baseHeight)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Opens circle details")
-        .accessibilityAction {
-            onOpen?()
-        }
-        .accessibilityActions {
-            if let onViewArtwork {
-                Button("View artwork", action: onViewArtwork)
-            }
-        }
-    }
-
-    private var accessibilityLabel: String {
-        [circle.penName, circle.displayName, circle.spaceLabel, favoriteAccessibilityLabel]
-            .compactMap { $0 }
-            .joined(separator: ", ")
-    }
-
-    @ViewBuilder
-    private var favoriteLabel: some View {
-        if let bookmark = model.bookmark(for: circle), bookmark.isFavorite {
-            FavoriteColorLabelBadge(
-                color: bookmark.color,
-                label: favoriteColorLabels[bookmark.color]
-            )
-        }
-    }
-
-    private var favoriteAccessibilityLabel: String? {
-        guard let bookmark = model.bookmark(for: circle), bookmark.isFavorite else {
-            return nil
-        }
-        return favoriteColorLabels[bookmark.color]
-            ?? String(localized: bookmark.color.displayName)
-    }
-}
-
 private struct ExploreList<Header: View>: View {
     let circles: [ExploreCircle]
     let model: ExploreModel
@@ -1256,7 +1160,9 @@ struct ExploreCircleArtwork: View {
         let cached = model.decodedCover(
             forKey: Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize)
         )
-        _loadedArtwork = State(initialValue: cached.map(LoadedExploreArtwork.init))
+        _loadedArtwork = State(initialValue: cached.map {
+            LoadedExploreArtwork($0, circleID: circle.id)
+        })
         _didFinishLoading = State(initialValue: cached != nil)
     }
 
@@ -1328,12 +1234,16 @@ struct ExploreCircleArtwork: View {
         .task(id: artworkTaskID) {
             let key = artworkTaskID
             if let cached = model.decodedCover(forKey: key) {
-                loadedArtwork = LoadedExploreArtwork(cached)
+                loadedArtwork = LoadedExploreArtwork(cached, circleID: circle.id)
                 didFinishLoading = true
                 return
             }
-            loadedArtwork = nil
-            didFinishLoading = false
+            // Keep this circle's cover on screen while a new size loads; only
+            // a card that has not drawn it yet shows the loading fill.
+            if loadedArtwork?.circleID != circle.id {
+                loadedArtwork = nil
+                didFinishLoading = false
+            }
             let cover = await model.coverImage(
                 for: circle,
                 targetPixelSize: targetPixelSize
@@ -1344,9 +1254,7 @@ struct ExploreCircleArtwork: View {
             if let cover, let decodedImage {
                 let decoded = ExploreDecodedCover(image: decodedImage, source: cover.source)
                 model.storeDecodedCover(decoded, forKey: key)
-                loadedArtwork = LoadedExploreArtwork(decoded)
-            } else {
-                loadedArtwork = nil
+                loadedArtwork = LoadedExploreArtwork(decoded, circleID: circle.id)
             }
             didFinishLoading = true
         }
@@ -1393,9 +1301,11 @@ enum ExploreArtworkBorderStyle: Equatable {
 private struct LoadedExploreArtwork {
     let image: Image
     let source: ExploreCoverSource
+    let circleID: Int
 
-    init(_ cover: ExploreDecodedCover) {
+    init(_ cover: ExploreDecodedCover, circleID: Int) {
         image = Image(uiImage: cover.image)
         source = cover.source
+        self.circleID = circleID
     }
 }

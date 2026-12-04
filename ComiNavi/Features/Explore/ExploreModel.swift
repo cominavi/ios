@@ -400,6 +400,11 @@ final class ExploreModel {
     }
 
     var layout: ExploreLayout = .gallery
+    /// The gallery column count the attendee pinched to, keyed by the
+    /// default column count of the width it was chosen at, so an iPhone
+    /// choice does not carry over to a wide iPad window. It outlives the
+    /// gallery view, so the list layout or an empty result keeps it.
+    @ObservationIgnored var galleryColumnChoices: [Int: Int] = [:]
     var searchQuery = "" {
         didSet {
             guard searchQuery != oldValue else { return }
