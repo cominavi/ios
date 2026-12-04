@@ -43,7 +43,12 @@ def allowed(path, number, line, rule):
     if not fields:
         report(path, number, rule, "the exception needs `<reason>; until YYYY-MM-DD; approved-by <name>`")
         return True
-    if datetime.date.fromisoformat(fields.group("date")) < TODAY:
+    try:
+        until = datetime.date.fromisoformat(fields.group("date"))
+    except ValueError:
+        report(path, number, rule, f"the exception's date {fields.group('date')} is not a real date")
+        return True
+    if until < TODAY:
         report(path, number, rule, f"the exception expired on {fields.group('date')}. Fix the line or renew the exception")
     return True
 
