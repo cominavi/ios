@@ -1035,7 +1035,7 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
         for name in (
             "cellForItem", "reconfigure", "reloadData", "fullInvalidation",
             "artworkRequest", "placeholderShown", "placeholderFlash",
-            "layoutPrepare", "attributesQuery",
+            "layoutPrepare", "attributesQuery", "aheadArtworkRequest", "aheadPlaceholderShown",
         )
     }
     opened = counter_delta(gesture[0], gesture[-1], "cardOpened")

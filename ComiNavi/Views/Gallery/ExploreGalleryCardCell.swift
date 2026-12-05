@@ -449,7 +449,7 @@ final class ExploreGalleryArtworkView: UIView {
         }
 
         #if DEBUG
-            ExploreGalleryZoomProbe.shared?.count(.artworkRequest)
+            ExploreGalleryZoomProbe.shared?.count(isBuiltAhead ? .aheadArtworkRequest : .artworkRequest)
         #endif
         let pixelSize = content.artworkPixelSize
         let aspectRatio = aspectRatio
@@ -574,12 +574,19 @@ final class ExploreGalleryArtworkView: UIView {
         updateDecorations()
     }
 
+    #if DEBUG
+        /// True in a cell built ahead, which is drawn at zero opacity.
+        private var isBuiltAhead: Bool {
+            sequence(first: self as UIView, next: \.superview).contains { $0.alpha == 0 }
+        }
+    #endif
+
     private func showPlaceholder(circleKey: String) {
         #if DEBUG
             if displayedCircleKey == circleKey, imageView.image != nil {
                 ExploreGalleryZoomProbe.shared?.count(.placeholderFlash)
             } else {
-                ExploreGalleryZoomProbe.shared?.count(.placeholderShown)
+                ExploreGalleryZoomProbe.shared?.count(isBuiltAhead ? .aheadPlaceholderShown : .placeholderShown)
             }
         #endif
         imageView.image = nil

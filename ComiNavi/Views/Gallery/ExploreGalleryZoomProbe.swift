@@ -80,6 +80,10 @@ final class ExploreGalleryZoomProbe {
         case coverPrefetch
         /// A new gallery cell; `cellForItem` counts reused ones as well.
         case cellCreated
+        /// `artworkRequest` and `placeholderShown` for a cell built ahead,
+        /// drawn at zero opacity: nothing on screen loads or shows gray.
+        case aheadArtworkRequest
+        case aheadPlaceholderShown
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
@@ -720,7 +724,7 @@ final class ExploreGalleryZoomProbe {
             item: item,
             section: ExploreGalleryLayout.section(forColumns: arrangement.columns)
         )
-        guard let cell = collectionView.cellForItem(at: indexPath), !cell.isHidden else { return nil }
+        guard let cell = collectionView.cellForItem(at: indexPath), !cell.isHidden, cell.alpha > 0 else { return nil }
         let layer = cell.layer
         let scale = layer.transform.m11
         let origin = collectionView.layer.bounds.origin
@@ -741,7 +745,7 @@ final class ExploreGalleryZoomProbe {
             item: item,
             section: ExploreGalleryLayout.section(forColumns: arrangement.columns)
         )
-        guard let cell = collectionView.cellForItem(at: indexPath), !cell.isHidden else { return nil }
+        guard let cell = collectionView.cellForItem(at: indexPath), !cell.isHidden, cell.alpha > 0 else { return nil }
         let frame = arrangement.frame(ofItem: item)
         let local = CGPoint(x: restPoint.x - frame.minX, y: restPoint.y - frame.minY)
         let origin = collectionView.layer.bounds.origin
