@@ -33,6 +33,7 @@ bar is up, and for `map` and `explore` when the catalog has opened.
 
 | Name | What is there | Use it for |
 | --- | --- | --- |
+| `signed-out` | No ComiNavi account. | Signed-out screens, such as Plan with Friends on a circle page. |
 | `signed-in` | Mika with a generated avatar and no plans. | Empty states, creating a plan, Profile and Edit Profile. |
 | `team` | Mika and five friends, three plans (one archived), ten notifications with a conflict, and a stored Import from X with 12 circles. Friends do not edit unless asked (`-cominavi-scenario-peers step`). | Plan editor, circle purchases, conflicts, notifications, members, Profile. |
 | `team-live` | `team`, with one friend edit every 8 s. | Live sync, notification arrival, layout under changing data. |

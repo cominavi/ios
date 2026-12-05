@@ -14,6 +14,8 @@ import UIKit
 /// every request, so nothing a scenario does can reach production.
 final class AppScenario: Sendable {
     enum Name: String, CaseIterable, Sendable {
+        /// No ComiNavi account: what someone sees before signing in.
+        case signedOut = "signed-out"
         /// Mika with an avatar and no plans.
         case signedIn = "signed-in"
         /// Mika and five friends, three plans, notifications, a stored X import
@@ -76,7 +78,7 @@ final class AppScenario: Sendable {
         self.name = name
         self.peerMode = peerMode ?? name.defaultPeerMode
         avatars = ScenarioAvatarStore(members: ScenarioCast.all + ScenarioCast.former)
-        profileService = ScenarioProfileService(avatars: avatars)
+        profileService = ScenarioProfileService(avatars: avatars, isSignedIn: name != .signedOut)
         sharedPlanServer = ScenarioSharedPlanServer(scenario: name, now: now)
         followingImport = ScenarioFollowingImportService()
         peers = ScenarioPeerDirector(

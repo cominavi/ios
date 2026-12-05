@@ -230,7 +230,7 @@ enum ScenarioSeed {
 
     static func plans(for scenario: AppScenario.Name) -> [ScenarioPlanSeed] {
         switch scenario {
-        case .signedIn, .xImport: []
+        case .signedOut, .signedIn, .xImport: []
         case .team, .teamLive: [planA, planB, planC]
         case .invite: [planA, planB, planC, planD]
         case .summerRun, .summerRunNoLease: [summerRun]
@@ -240,7 +240,7 @@ enum ScenarioSeed {
     /// The plan friends edit after launch, and what they do to it.
     static func peerPlan(for scenario: AppScenario.Name) -> (plan: ScenarioPlanSeed, script: [ScenarioStep])? {
         switch scenario {
-        case .signedIn, .xImport: nil
+        case .signedOut, .signedIn, .xImport: nil
         case .team, .teamLive, .invite: (planA, peerScript)
         case .summerRun, .summerRunNoLease: (summerRun, summerRunPeerScript)
         }

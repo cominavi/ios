@@ -1,17 +1,20 @@
 #if DEBUG
 import Foundation
 
-/// The signed-in profile of every scenario: Mika, signed in with Google,
-/// with a generated avatar. Edits change the in-memory profile the way the
-/// service would, including the revision and replayed request IDs.
+/// The signed-in profile of every scenario but `signed-out`: Mika, signed
+/// in with Google, with a generated avatar. Edits change the in-memory
+/// profile the way the service would, including the revision and replayed
+/// request IDs.
 actor ScenarioProfileService: CominaviProfileServicing {
     private let avatars: ScenarioAvatarStore
+    private let isSignedIn: Bool
     private let gate = ScenarioGate()
     private var profile: CominaviUserProfile
     private var results: [UUID: CominaviUserProfile] = [:]
 
-    init(avatars: ScenarioAvatarStore, member: ScenarioMember = ScenarioCast.mika) {
+    init(avatars: ScenarioAvatarStore, member: ScenarioMember = ScenarioCast.mika, isSignedIn: Bool = true) {
         self.avatars = avatars
+        self.isSignedIn = isSignedIn
         profile = CominaviUserProfile(
             id: member.userID,
             displayName: member.displayName,
@@ -41,6 +44,7 @@ actor ScenarioProfileService: CominaviProfileServicing {
 
     func fetchProfile() async throws -> CominaviUserProfile {
         await gate.wait()
+        guard isSignedIn else { throw CominaviServiceError.notLoggedIn }
         return profile
     }
 
