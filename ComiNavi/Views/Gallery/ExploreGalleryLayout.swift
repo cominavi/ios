@@ -169,8 +169,10 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
                 .filter { !onScreen.contains($0) }
             let built = (aheadItems[layer.columns] ?? []).union(shownItems[layer.columns] ?? [])
             #if DEBUG
+                let unbuilt = onScreen.subtracting(built).count
+                ExploreGalleryZoomProbe.shared?.count(.shownBuild, by: unbuilt)
                 if holds {
-                    ExploreGalleryZoomProbe.shared?.count(.holdBuild, by: onScreen.subtracting(built).count)
+                    ExploreGalleryZoomProbe.shared?.count(.holdBuild, by: unbuilt)
                 }
             #endif
             var items = built.intersection(candidates)

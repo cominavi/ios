@@ -934,15 +934,27 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 max(targetY, currentY) + collectionView.bounds.height - insets.bottom
             )
             UIView.performWithoutAnimation {
-                layout.setZoomFrame(frame, changes: changes)
-                setZoomOffset(targetY)
-                collectionView.layoutIfNeeded()
+                probeTime("zoomFrame") { layout.setZoomFrame(frame, changes: changes) }
+                probeTime("zoomOffset") { setZoomOffset(targetY) }
+                probeTime("zoomLayout") { collectionView.layoutIfNeeded() }
             }
             clipZoom(to: frame, arrangements: arrangements)
-            prefetchCovers(for: frame, arrangements: arrangements)
+            probeTime("coverPrefetch") { prefetchCovers(for: frame, arrangements: arrangements) }
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
             #endif
+        }
+
+        /// Runs `body`, and with the zoom probe on adds its main-thread time
+        /// to the frame's timer `name`.
+        private func probeTime(_ name: String, _ body: () -> Void) {
+            #if DEBUG
+                if let probe = ExploreGalleryZoomProbe.shared {
+                    probe.time(name, body)
+                    return
+                }
+            #endif
+            body()
         }
 
         /// Where the zoom's mask cuts the picture off, in viewport points;

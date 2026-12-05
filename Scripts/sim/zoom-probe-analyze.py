@@ -147,6 +147,14 @@ prints:
   pinch and settle frames in which no drawn cell (opacity over 0.01) has
   its center in the part of the viewport the mask leaves drawn. Any frame
   that fails either fails the gesture.
+- budget: each pinch and settle frame's main-thread CPU time against
+  HALF_FRAME_MS (a 120 Hz frame), the first frame of the pinch included,
+  split into the zoom's code, its layout pass, cell builds, the cover
+  prefetch and the rest (UIKit and Core Animation); `shownBuilds` counts
+  cells a frame had to build because it showed a card with none built
+  ahead. A frame over the budget that built cells fails, and so does a
+  missed frame (on screen longer than MAX_INTERVAL_MS) that spent the
+  budget or more itself.
 - opened: a card's detail page opened during the gesture. Fails: no
   scenario taps a card, and a touch that lands during a zoom never opens
   one.
@@ -620,6 +628,14 @@ def mask_coverage(result: dict, gesture: list[dict]) -> None:
 
 
 def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool = True) -> dict:
+    result = analyze_gesture(gesture, previous, last)
+    # The first frame of a pinch counts too: its cell changes are measured
+    # from the last frame logged before it.
+    frame_budget(result, (previous or [])[-1:] + gesture, result.get("longFrames", []))
+    return result
+
+
+def analyze_gesture(gesture: list[dict], previous: list[dict] | None, last: bool) -> dict:
     result: dict = {
         "frames": len(gesture),
         "firstFrame": gesture[0]["frame"],
@@ -1327,6 +1343,64 @@ def timing(result: dict, gesture: list[dict]) -> None:
         )
 
 
+def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
+    """Each pinch and settle frame's main-thread work against a 120 Hz frame,
+    and where it went: the zoom's own code (`zoom`: the pinch handler and
+    the settle tick), the collection view's layout pass inside it
+    (`zoomLayout`), cell builds (`cellForItem`), the cover prefetch, and
+    everything else UIKit and Core Animation did in the frame (`other`: the
+    bars, the commit). `shownBuilds` counts cells a frame had to build
+    because it showed a card that had none built ahead (no budget limits
+    those). A frame over HALF_FRAME_MS of CPU that built cells fails, and so
+    does a missed frame (on screen longer than MAX_INTERVAL_MS) whose own
+    CPU time went over HALF_FRAME_MS: the app, not the Mac, missed it."""
+    fail = result["failures"]
+    over = []
+    shown_builds = 0
+    for a, b in zip(gesture, gesture[1:]):
+        if b["phase"] not in ("pinch", "settle") or "mainCpuMs" not in b:
+            continue
+        shown_builds += counter_delta(a, b, "shownBuild")
+        cpu = b["mainCpuMs"]
+        if cpu <= HALF_FRAME_MS:
+            continue
+        timers = b.get("timersMs") or {}
+        zoom = timers.get("pinch", 0) + timers.get("settle", 0)
+        over.append({
+            "frame": b["frame"],
+            "cpu": round(cpu, 2),
+            "zoom": round(zoom, 2),
+            "zoomLayout": round(timers.get("zoomLayout", 0), 2),
+            "cellBuilds": round(timers.get("cellForItem", 0), 2),
+            "prefetch": round(timers.get("coverPrefetch", 0), 2),
+            "other": round(max(cpu - zoom, 0), 2),
+            "events": b.get("events") or [],
+            "shownBuilds": counter_delta(a, b, "shownBuild"),
+            **cell_changes(a, b),
+        })
+    building = [entry for entry in over if entry["cells"] > 0]
+    busy_missed = [entry for entry in long if entry["cpuMs"] >= HALF_FRAME_MS]
+    result["budget"] = {
+        "overCpu": len(over),
+        "overCpuBuilding": len(building),
+        "missed": len(long),
+        "missedBuilding": sum(1 for entry in long if entry["cells"] > 0),
+        "missedBusy": len(busy_missed),
+        "shownBuilds": shown_builds,
+    }
+    result["overCpuFrames"] = over
+    if building:
+        worst = max(building, key=lambda entry: entry["cpu"])
+        fail.append(
+            f"{len(building)} frames over {HALF_FRAME_MS:.0f} ms of main-thread CPU built cells, worst {worst}"
+        )
+    if busy_missed:
+        worst = max(busy_missed, key=lambda entry: entry["cpuMs"])
+        fail.append(
+            f"{len(busy_missed)} missed frames spent {HALF_FRAME_MS:.0f} ms or more of main-thread CPU, worst {worst}"
+        )
+
+
 def cell_changes(a: dict, b: dict) -> dict:
     """The cells frame `b` built (`cellForItem`), created, added to the
     collection view and took out of it."""
@@ -1405,7 +1479,8 @@ def describe(index: int, result: dict) -> str:
         f"({result.get('lateFrames')} late), "
         f"opened {result.get('opened')}",
         f"  main thread {result.get('mainMs')} ms, commits {result.get('commitMs')} ms, "
-        f"longest frame {result.get('intervalMs')} ms, CPU over budget {result.get('cpuOverBudget')}",
+        f"longest frame {result.get('intervalMs')} ms, CPU over budget {result.get('cpuOverBudget')}, "
+        f"budget {result.get('budget')}",
         f"  release CPU {result.get('releaseCpu')}",
     ]
     for failure in result["failures"]:

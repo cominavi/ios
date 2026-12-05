@@ -100,6 +100,9 @@ final class ExploreGalleryZoomProbe {
         /// A cell a hold frame (the release frame's own draw) had to build
         /// because the frame shows its card and it had none.
         case holdBuild
+        /// A cell any zoom frame had to build because it shows the card and
+        /// the card had none built ahead: the builds no budget limits.
+        case shownBuild
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
