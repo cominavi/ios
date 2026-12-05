@@ -73,14 +73,17 @@ There is no level 3 in our data: no hall in use is on it.
   legibility; that inset is not the real position, and the base map draws the
   halls on their real footprint. The ways up, all from the official floor plans
   (`cominavi/docs` `venue/notes/bigsight-structure.md`):
-  - West: the West Atrium escalator 1F → 4F; or the stairs from the Event Plaza
-    (2F) up to the Rooftop Exhibition Area (4F) and into West 3 and 4.
+  - West: the West Atrium escalator 1F → 4F; the escalator between the 2F South
+    Concourse and 4F; the Atrium elevator, which stops on 1F and 4F
+    (step-free); or the stairs from the Event Plaza (2F) up to the Rooftop
+    Exhibition Area (4F) and into West 3 and 4.
   - South: from the Entrance Plaza or Event Plaza (2F), along the South 2F
     connecting passage, then the escalators, stairs or elevator up to 4F.
   - Between them: West 4F and South 4F join through the Rooftop Exhibition Area
     and the S3/S4 corridor.
-  The base map draws each of these stairs, escalators and elevators on every
-  level it joins.
+  This list names the main ways only. The base map draws every stair,
+  escalator and elevator that the official floor plans show, on every level it
+  joins.
 - The entrance level is 2F: the Entrance Plaza, the Yagura Bridge, the U11 deck
   and the Connecting Bridge to the East Galleria are all on 2F. The default view
   stays 1F because most halls in use are on 1F; the level switcher is always
