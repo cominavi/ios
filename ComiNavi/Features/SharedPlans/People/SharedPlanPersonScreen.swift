@@ -151,7 +151,7 @@ struct SharedPlanPersonScreen: View {
                 )), isNavigable: false),
                 .init(id: "action:remove", content: .line(SharedPlanLineRowData(
                     symbol: "person.badge.minus",
-                    text: String(localized: "Remove from Plan…", table: "SharedPlans", comment: "Person page action"),
+                    text: String(localized: "Remove from Plan…", table: "SharedPlans", comment: "Action on a person or a circle"),
                     isAccent: false,
                     isSecondary: false,
                     isDestructive: true
@@ -264,7 +264,7 @@ struct SharedPlanPersonScreen: View {
         case .makeOwner:
             return String(localized: "Make \(name) the owner?", table: "SharedPlans", comment: "Confirmation title; the argument is a person")
         case .remove:
-            return String(localized: "Remove \(name) from \(model.plan?.name ?? "")?", table: "SharedPlans", comment: "Confirmation title; the arguments are a person and the plan name")
+            return String(localized: "Remove \(name) from \(model.plan?.name ?? "")?", table: "SharedPlans", comment: "Confirmation title; the arguments are a person or a circle, and the plan name")
         case nil:
             return ""
         }

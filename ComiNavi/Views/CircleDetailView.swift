@@ -7,6 +7,10 @@ struct CircleDetailView: View {
     let dataSource: CirclemsDataSource
     let tags: [String]
     let favoriteColorLabelStore: FavoriteColorLabelStore
+    /// False for "Circle Page" opened from a plan's Circle screen, which
+    /// hides the plan control and the "In Summer run" sections so there is
+    /// no route back into the plan from inside it (design §5.10).
+    let showsSharedPlans: Bool
 
     @State private var details: CatalogCircleDetails?
     @State private var extensionsByCircleID: [Int: CirclemsDataSchema.ComiketCircleExtend] = [:]
@@ -15,7 +19,7 @@ struct CircleDetailView: View {
     @State private var isShowingDataSources = false
     @State private var isOpeningMap = false
     @State private var planModel: CircleUserPlanModel
-    @State private var isShowingSharedPlanRequest = false
+    @State private var sharedPlans: SharedPlanCircleDetailModel?
     @State private var isShowingSignIn = false
     @State private var headerHeight: CGFloat = 0
     @State private var isHeaderScrolledAway = false
@@ -25,12 +29,14 @@ struct CircleDetailView: View {
         dataSource: CirclemsDataSource,
         tags: [String] = [],
         favoriteColorLabelStore: FavoriteColorLabelStore =
-            AppData.favoriteColorLabelStore
+            AppData.favoriteColorLabelStore,
+        showsSharedPlans: Bool = true
     ) {
         circles = [circle]
         self.dataSource = dataSource
         self.tags = tags
         self.favoriteColorLabelStore = favoriteColorLabelStore
+        self.showsSharedPlans = showsSharedPlans
         _planModel = State(initialValue: CircleUserPlanModel(
             circle: circle,
             dataSource: dataSource
@@ -42,13 +48,15 @@ struct CircleDetailView: View {
         dataSource: CirclemsDataSource,
         tags: [String] = [],
         favoriteColorLabelStore: FavoriteColorLabelStore =
-            AppData.favoriteColorLabelStore
+            AppData.favoriteColorLabelStore,
+        showsSharedPlans: Bool = true
     ) {
         precondition(!circles.isEmpty)
         self.circles = circles.sorted { ($0.spaceNoSub ?? 0) < ($1.spaceNoSub ?? 0) }
         self.dataSource = dataSource
         self.tags = tags
         self.favoriteColorLabelStore = favoriteColorLabelStore
+        self.showsSharedPlans = showsSharedPlans
         _planModel = State(initialValue: CircleUserPlanModel(
             circles: circles,
             dataSource: dataSource
@@ -80,7 +88,6 @@ struct CircleDetailView: View {
                         isFavoriteUnavailable: isFavoriteUnavailable,
                         sharedPlanAvailability: sharedPlanAvailability,
                         onToggleFavorite: { planModel.toggleFavorite() },
-                        onAddToSharedPlan: { isShowingSharedPlanRequest = true },
                         onSignIn: { isShowingSignIn = true }
                     )
                 }
@@ -90,17 +97,8 @@ struct CircleDetailView: View {
                     headerHeight = height
                 }
 
-                if AppData.profileStore.isIdentityVerified,
-                   let currentUserID = AppData.profileStore.profile?.id,
-                   let sharedPlanCircleKey
-                {
-                    CircleDetailSharedPlanSection(
-                        store: AppData.sharedPlanStore,
-                        currentUserID: currentUserID,
-                        circle: sharedPlanCircleKey,
-                        dataSource: dataSource,
-                        isShowingRequest: $isShowingSharedPlanRequest
-                    )
+                if showsSharedPlans, let sharedPlans {
+                    SharedPlanCircleDetailSections(model: sharedPlans)
                 }
 
                 if !combinedTags.isEmpty {
@@ -222,23 +220,25 @@ struct CircleDetailView: View {
                 isShowingSignIn = false
             }
         }
-        .sheet(isPresented: $isShowingSharedPlanRequest) {
-            if let key = sharedPlanCircleKey,
-               let currentUserID = AppData.profileStore.profile?.id
-            {
-                SharedPlanCircleQuickAddSheet(
-                    store: AppData.sharedPlanStore,
-                    currentUserID: currentUserID,
-                    circle: key,
-                    circleName: circle.circleName.nonBlank ?? String(localized: "Unnamed circle"),
-                    penName: circle.penName.nonBlank
-                ) { planName in
-                    AppToast.showSuccess(
-                        String(localized: "Purchase request added"),
-                        subtitle: String(localized: "Added to \(planName)")
-                    )
-                }
+        .sharedPlanCircleDetail(showsSharedPlans ? sharedPlans : nil)
+        .task(id: sharedPlansTaskID) {
+            guard showsSharedPlans,
+                  let key = sharedPlanCircleKey,
+                  AppData.profileStore.isIdentityVerified,
+                  let me = AppData.profileStore.profile?.id
+            else {
+                sharedPlans = nil
+                return
             }
+            let model = SharedPlanCircleDetailModel(
+                store: AppData.sharedPlanStore,
+                me: me,
+                key: key,
+                circleName: circle.circleName.nonBlank ?? "",
+                catalogDataSource: dataSource
+            )
+            sharedPlans = model
+            await model.load()
         }
         .task(id: circle.id) {
             circleAddress = nil
@@ -288,10 +288,17 @@ struct CircleDetailView: View {
     }
 
     private var sharedPlanAvailability: CircleDetailActionRow.SharedPlanAvailability {
+        guard showsSharedPlans else { return .hidden }
         guard AppData.profileStore.isIdentityVerified,
               AppData.profileStore.profile?.id != nil
         else { return .signedOut }
-        return sharedPlanCircleKey == nil ? .unavailable : .available
+        return sharedPlans.map { .available($0) } ?? .unavailable
+    }
+
+    /// The circle and the account the Shared Plans controls belong to.
+    private var sharedPlansTaskID: String {
+        let account = AppData.profileStore.isIdentityVerified ? AppData.profileStore.profile?.id ?? "" : ""
+        return "\(sharedPlanCircleKey?.id ?? ""):\(account)"
     }
 
     /// True once details have loaded and the circle has no tags, item list
@@ -1021,16 +1028,18 @@ private extension VerticalAlignment {
 /// the circle has no enrichment.
 private struct CircleDetailActionRow: View {
     enum SharedPlanAvailability {
-        case available
+        case available(SharedPlanCircleDetailModel)
+        /// The circle's public ID is still loading.
         case unavailable
         case signedOut
+        /// "Circle Page" from inside a plan.
+        case hidden
     }
 
     let isFavorite: Bool
     let isFavoriteUnavailable: Bool
     let sharedPlanAvailability: SharedPlanAvailability
     let onToggleFavorite: () -> Void
-    let onAddToSharedPlan: () -> Void
     let onSignIn: () -> Void
 
     var body: some View {
@@ -1067,35 +1076,38 @@ private struct CircleDetailActionRow: View {
         .accessibilityIdentifier("circle-favorite-action")
     }
 
+    @ViewBuilder
     private var sharedPlanButton: some View {
-        Button {
-            switch sharedPlanAvailability {
-            case .available:
-                onAddToSharedPlan()
-            case .signedOut:
-                onSignIn()
-            case .unavailable:
-                break
-            }
-        } label: {
-            // Signed out, the title itself says that sign-in comes first, so
-            // no caption under both buttons has to explain one of them.
-            if sharedPlanAvailability == .signedOut {
-                LucideLabel("Sign in to add to plan", icon: "cart.fill")
-            } else {
-                LucideLabel("Add to Plan", icon: "cart.fill")
-            }
+        switch sharedPlanAvailability {
+        case .available(let model):
+            SharedPlanCircleDetailPlanControl(model: model)
+        case .unavailable:
+            LucideLabelButton(resource: LocalizedStringResource("Add to Plan", table: "SharedPlans", comment: "Circle detail button"), icon: "cart.badge.plus") {}
+                .disabled(true)
+                .accessibilityIdentifier("circle-shared-plan-action")
+        case .signedOut:
+            // Signed out, the button says what plans are for and opens
+            // sign-in, so no caption has to explain it.
+            LucideLabelButton(resource: LocalizedStringResource("Plan with Friends", table: "SharedPlans", comment: "Circle detail button when signed out"), icon: "person.2", action: onSignIn)
+                .accessibilityHint("Opens sign-in")
+                .accessibilityIdentifier("circle-shared-plan-action")
+        case .hidden:
+            EmptyView()
+        }
+    }
+}
+
+/// A secondary action button with a Lucide icon.
+private struct LucideLabelButton: View {
+    let resource: LocalizedStringResource
+    let icon: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            LucideLabel(resource: resource, icon: icon)
         }
         .buttonStyle(.secondaryAction)
-        .disabled(sharedPlanAvailability == .unavailable)
-        .accessibilityHint(Text(sharedPlanHint))
-        .accessibilityIdentifier("circle-shared-plan-action")
-    }
-
-    private var sharedPlanHint: LocalizedStringKey {
-        sharedPlanAvailability == .signedOut
-            ? "Opens sign-in"
-            : "Adds a purchase request for this circle to a shared plan"
     }
 }
 
@@ -1474,151 +1486,6 @@ private struct CircleDetailSection<Content: View>: View {
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .surface(.card, padding: contentPadding)
-        }
-    }
-}
-
-private struct CircleDetailSharedPlanSection: View {
-    let store: SharedPlanStore
-    let currentUserID: String
-    let circle: SharedPlanCircleKey
-    let dataSource: CirclemsDataSource
-    @Binding var isShowingRequest: Bool
-
-    @State private var model = SharedPlanCirclePurchasePreviewModel()
-
-    var body: some View {
-        CircleDetailSection("Shared Plans", contentPadding: 0) {
-            if model.groups.isEmpty {
-                emptyPurchaseButton
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(model.groups) { group in
-                        CircleDetailSharedPlanPurchaseGroup(
-                            store: store,
-                            group: group,
-                            currentUserID: currentUserID,
-                            circle: circle,
-                            dataSource: dataSource
-                        )
-                    }
-
-                    Divider()
-                        .padding(.leading, Spacing.cardPadding)
-
-                    Button {
-                        isShowingRequest = true
-                    } label: {
-                        HStack(spacing: Spacing.iconToText) {
-                            LucideIcon("plus", size: IconSize.row)
-                                .foregroundStyle(.accent)
-                                .accessibilityHidden(true)
-                            Text("Add purchase request")
-                                .font(.rowTitle)
-                                .wrapsFully()
-                                .layoutPriority(1)
-                            Spacer(minLength: Spacing.small)
-                            LucideIcon("chevron-right", size: IconSize.caption)
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(Spacing.cardPadding)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("circle-add-another-shared-plan-request")
-                }
-            }
-        }
-        .task {
-            await store.load()
-        }
-        .task(id: observationID) {
-            await model.run(
-                circle: circle,
-                planIDs: activePlanIDs,
-                using: store
-            )
-        }
-    }
-
-    private var activePlanIDs: [String] {
-        store.activePlans(comiketNo: circle.comiketNo).map(\.id)
-    }
-
-    private var observationID: String {
-        "\(circle.id):\(activePlanIDs.joined(separator: ","))"
-    }
-
-    private var emptyPurchaseButton: some View {
-        Button {
-            isShowingRequest = true
-        } label: {
-            HStack(spacing: Spacing.iconToText) {
-                LucideIcon("shopping-cart", size: IconSize.row)
-                    .foregroundStyle(.accent)
-                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                    Text("Add a purchase request")
-                        .font(.rowTitle)
-                    Text("Choose a plan, name the item, and set how many you need.")
-                        .font(.rowSubtitle)
-                        .foregroundStyle(.secondary)
-                }
-                .wrapsFully()
-                .layoutPriority(1)
-                Spacer(minLength: Spacing.small)
-                LucideIcon("chevron-right", size: IconSize.caption)
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(Spacing.cardPadding)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("circle-add-shared-plan-request")
-    }
-}
-
-private struct CircleDetailSharedPlanPurchaseGroup: View {
-    let store: SharedPlanStore
-    let group: SharedPlanCirclePurchaseGroup
-    let currentUserID: String
-    let circle: SharedPlanCircleKey
-    let dataSource: CirclemsDataSource
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(group.planName)
-                .font(.meta.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .wrapsFully()
-                .padding(.horizontal, Spacing.cardPadding)
-                .padding(.top, Spacing.medium)
-
-            ForEach(group.purchases) { purchase in
-                VStack(spacing: 0) {
-                    if purchase.id != group.purchases.first?.id {
-                        Divider()
-                            .padding(.leading, Spacing.cardPadding)
-                    }
-
-                    NavigationLink {
-                        SharedPlanCircleBridge(
-                            store: store,
-                            planID: group.planID,
-                            wcID: circle.wcID,
-                            currentUserID: currentUserID,
-                            catalogDataSource: dataSource
-                        )
-                    } label: {
-                        SharedPlanCircleDetailItemRow(need: purchase.need)
-                            .padding(Spacing.cardPadding)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier(
-                        "circle-shared-plan-purchase-\(purchase.need.id.uuidString.lowercased())"
-                    )
-                }
-            }
         }
     }
 }

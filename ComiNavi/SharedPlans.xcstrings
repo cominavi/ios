@@ -2183,6 +2183,41 @@
         }
       }
     },
+    "Add to Plan" : {
+      "comment" : "Circle detail button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランに追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜에 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加到计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入計畫"
+          }
+        }
+      }
+    },
     "Added %@ for you" : {
       "comment" : "Undo toast after Me Too",
       "localizations" : {
@@ -5227,8 +5262,43 @@
         }
       }
     },
+    "In %@" : {
+      "comment" : "Circle detail section header; the argument is the plan's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "In Plan" : {
-      "comment" : "Add to Plan: this circle is already in the plan",
+      "comment" : "Add to Plan and circle detail: this circle is already in the plan",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5239,13 +5309,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "追加済み"
+            "value" : "プランに追加済み"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추가됨"
+            "value" : "플랜에 추가됨"
           }
         },
         "zh-Hans" : {
@@ -5363,6 +5433,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "物品名稱"
+          }
+        }
+      }
+    },
+    "Its items leave the list for everyone." : {
+      "comment" : "Confirmation message when removing a circle that has items",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its items leave the list for everyone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここの欲しい物も全員のリストから消えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 서클의 물건도 모두의 목록에서 사라져요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里的物品也会从所有人的清单中移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡的物品也會從所有人的清單中移除"
           }
         }
       }
@@ -7409,6 +7514,41 @@
         }
       }
     },
+    "Open in %@" : {
+      "comment" : "Circle detail: open this circle in the plan; the argument is the plan's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 中打開"
+          }
+        }
+      }
+    },
     "Opens people and settings" : {
       "comment" : "VoiceOver hint of the people button",
       "localizations" : {
@@ -7897,6 +8037,41 @@
         }
       }
     },
+    "Plan with Friends" : {
+      "comment" : "Circle detail button when signed out",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan with Friends"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "友達とプラン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "친구와 플랜 짜기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和朋友一起计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和朋友一起計畫"
+          }
+        }
+      }
+    },
     "Plans" : {
       "comment" : "Title menu: the plan picker",
       "localizations" : {
@@ -8143,7 +8318,7 @@
       }
     },
     "Remove %@ from %@?" : {
-      "comment" : "Confirmation title; the arguments are a person and the plan name",
+      "comment" : "Confirmation title; the arguments are a person or a circle, and the plan name",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8318,7 +8493,7 @@
       }
     },
     "Remove from Plan…" : {
-      "comment" : "Person page action",
+      "comment" : "Action on a person or a circle",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8453,6 +8628,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@已刪除"
+          }
+        }
+      }
+    },
+    "Removed from %@" : {
+      "comment" : "Toast after removing a circle from a plan; the argument is the plan's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から外しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 뺐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移出 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移出 %@"
           }
         }
       }

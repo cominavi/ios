@@ -212,7 +212,7 @@ struct SharedPlanAddCirclesSheet: View {
             }
             Spacer(minLength: 8)
             if isInPlan {
-                Text("In Plan", tableName: "SharedPlans", comment: "Add to Plan: this circle is already in the plan")
+                Text("In Plan", tableName: "SharedPlans", comment: "Add to Plan and circle detail: this circle is already in the plan")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

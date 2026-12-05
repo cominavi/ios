@@ -492,7 +492,7 @@ struct SharedPlanPeopleScreen: View {
         case .archive:
             return String(localized: "Archive \(name)?", table: "SharedPlans", comment: "Confirmation title; the argument is the plan name")
         case let .remove(member):
-            return String(localized: "Remove \(member.displayName) from \(name)?", table: "SharedPlans", comment: "Confirmation title; the arguments are a person and the plan name")
+            return String(localized: "Remove \(member.displayName) from \(name)?", table: "SharedPlans", comment: "Confirmation title; the arguments are a person or a circle, and the plan name")
         }
     }
 
