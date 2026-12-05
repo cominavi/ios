@@ -38,6 +38,10 @@
        35.6286553
       ],
       [
+       139.7964551,
+       35.6286553
+      ],
+      [
        139.7958046,
        35.6294707
       ],
@@ -46,12 +50,8 @@
        35.629485
       ],
       [
-       139.7958388,
-       35.629485
-      ],
-      [
-       139.7958388,
-       35.629485
+       139.7958233,
+       35.6295047
       ],
       [
        139.7958005,
@@ -62,16 +62,8 @@
        35.6295261
       ],
       [
-       139.7956089,
-       35.629722
-      ],
-      [
-       139.7954658,
-       35.6298803
-      ],
-      [
-       139.7954658,
-       35.6298803
+       139.7956063,
+       35.6297249
       ],
       [
        139.7953,
@@ -82,32 +74,20 @@
        35.6301972
       ],
       [
-       139.7955684,
-       35.6301972
-      ],
-      [
        139.7951699,
        35.6306816
-      ],
-      [
-       139.7951997,
-       35.6308635
       ],
       [
        139.7952232,
        35.6310069
       ],
       [
-       139.7957007,
-       35.6310088
-      ],
-      [
        139.7961122,
        35.6310104
       ],
       [
-       139.7963209,
-       35.6307533
+       139.7965357,
+       35.6304888
       ],
       [
        139.7968533,
@@ -120,6 +100,10 @@
       [
        139.7969053,
        35.6300559
+      ],
+      [
+       139.7969362,
+       35.6300711
       ],
       [
        139.7969672,
@@ -158,6 +142,14 @@
        35.6318257
       ],
       [
+       139.7995141,
+       35.6318257
+      ],
+      [
+       139.7998895,
+       35.6320285
+      ],
+      [
        139.7998895,
        35.6320285
       ],
@@ -174,16 +166,24 @@
        35.6327121
       ],
       [
-       139.7998679,
+       139.799868,
        35.6327121
       ],
       [
-       139.7998655,
-       35.6327872
+       139.7999263,
+       35.6327397
+      ],
+      [
+       139.7998645,
+       35.632819
       ],
       [
        139.7998568,
        35.6330618
+      ],
+      [
+       139.7998165,
+       35.6343336
       ],
       [
        139.7998165,
@@ -214,12 +214,20 @@
        35.6336272
       ],
       [
+       139.79851,
+       35.6336272
+      ],
+      [
+       139.7985293,
+       35.6336036
+      ],
+      [
        139.7985807,
        35.6335408
       ],
       [
-       139.7983423,
-       35.6334232
+       139.7958743,
+       35.6322062
       ],
       [
        139.7958743,
@@ -262,12 +270,12 @@
        35.6312881
       ],
       [
-       139.7952694,
+       139.7951782,
        35.6312881
       ],
       [
-       139.7951782,
-       35.6312881
+       139.7950467,
+       35.6305033
       ],
       [
        139.7950467,
@@ -302,6 +310,10 @@
        35.6307275
       ],
       [
+       139.7930568,
+       35.6312354
+      ],
+      [
        139.7929932,
        35.6313167
       ],
@@ -326,12 +338,32 @@
        35.6314892
       ],
       [
+       139.7925507,
+       35.6314892
+      ],
+      [
+       139.7925507,
+       35.6314892
+      ],
+      [
+       139.7925507,
+       35.6314892
+      ],
+      [
        139.7927833,
        35.6312025
       ],
       [
        139.793257,
        35.6306293
+      ],
+      [
+       139.7929609,
+       35.630482
+      ],
+      [
+       139.7928896,
+       35.6304465
       ],
       [
        139.792772,
@@ -354,12 +386,16 @@
        35.6304047
       ],
       [
+       139.7930404,
+       35.630226
+      ],
+      [
        139.7930778,
        35.6302177
       ],
       [
-       139.7931545,
-       35.6301246
+       139.7930859,
+       35.630208
       ],
       [
        139.7933294,
@@ -370,16 +406,20 @@
        35.6299081
       ],
       [
-       139.7933222,
-       35.6299081
+       139.7934662,
+       35.6297287
       ],
       [
-       139.7933222,
-       35.6299081
+       139.7934662,
+       35.6297287
       ],
       [
        139.7934883,
        35.6297012
+      ],
+      [
+       139.793136,
+       35.6295259
       ],
       [
        139.793136,
@@ -394,16 +434,20 @@
        35.6294057
       ],
       [
-       139.7930071,
-       35.6294057
-      ],
-      [
        139.7930802,
        35.629316
       ],
       [
        139.793149,
        35.6291577
+      ],
+      [
+       139.7939882,
+       35.6281237
+      ],
+      [
+       139.7944013,
+       35.6276148
       ],
       [
        139.7944013,
@@ -1886,12 +1930,108 @@
        35.6326066
       ],
       [
+       139.7987529,
+       35.6324523
+      ],
+      [
+       139.7986905,
+       35.6325292
+      ],
+      [
+       139.7984022,
+       35.6323871
+      ],
+      [
+       139.7984646,
+       35.6323102
+      ],
+      [
+       139.7979168,
+       35.63204
+      ],
+      [
+       139.7978544,
+       35.6321169
+      ],
+      [
+       139.7975661,
+       35.6319748
+      ],
+      [
+       139.7976285,
+       35.6318978
+      ],
+      [
+       139.7970807,
+       35.6316277
+      ],
+      [
+       139.7970183,
+       35.6317046
+      ],
+      [
+       139.79673,
+       35.6315624
+      ],
+      [
+       139.7967924,
+       35.6314855
+      ],
+      [
        139.7960673,
        35.631128
       ],
       [
        139.796289,
        35.6308548
+      ],
+      [
+       139.7965889,
+       35.6310027
+      ],
+      [
+       139.7966418,
+       35.6309374
+      ],
+      [
+       139.7969301,
+       35.6310796
+      ],
+      [
+       139.7968772,
+       35.6311448
+      ],
+      [
+       139.797425,
+       35.631415
+      ],
+      [
+       139.7974779,
+       35.6313497
+      ],
+      [
+       139.7977663,
+       35.6314919
+      ],
+      [
+       139.7977133,
+       35.6315571
+      ],
+      [
+       139.7982611,
+       35.6318273
+      ],
+      [
+       139.798314,
+       35.6317621
+      ],
+      [
+       139.7986024,
+       35.6319042
+      ],
+      [
+       139.7985494,
+       35.6319694
       ],
       [
        139.7992875,
@@ -1915,7 +2055,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "East Galleria, 1F concourse between the hall rows"
+     "note": "East Galleria, 1F concourse between the hall rows, with the foyer in front of each hall's doors"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2363,6 +2503,71 @@
     "coordinates": [
      [
       [
+       139.7999263,
+       35.6327397
+      ],
+      [
+       139.7997565,
+       35.6329576
+      ],
+      [
+       139.7992609,
+       35.6327234
+      ],
+      [
+       139.7992657,
+       35.6327172
+      ],
+      [
+       139.7990325,
+       35.632607
+      ],
+      [
+       139.7991781,
+       35.6324202
+      ],
+      [
+       139.7994113,
+       35.6325304
+      ],
+      [
+       139.7994307,
+       35.6325055
+      ],
+      [
+       139.7999263,
+       35.6327397
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.link-space",
+    "class": "walkway",
+    "kind": "plaza",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "リンクスペース",
+     "en": "Link Space"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "1F, between E7 and E8, with the passage east to the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
        139.7952157,
        35.6312379
       ],
@@ -2455,6 +2660,383 @@
   {
    "type": "Feature",
    "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.796786,
+     35.6310085
+    ]
+   },
+   "properties": {
+    "id": "doorway.e1-galleria",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.e1",
+     "walkway.east-galleria-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E1's wall on the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7976221,
+     35.6314208
+    ]
+   },
+   "properties": {
+    "id": "doorway.e2-galleria",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.e2",
+     "walkway.east-galleria-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E2's wall on the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7984582,
+     35.6318331
+    ]
+   },
+   "properties": {
+    "id": "doorway.e3-galleria",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.e3",
+     "walkway.east-galleria-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E3's wall on the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7968741,
+     35.6316335
+    ]
+   },
+   "properties": {
+    "id": "doorway.e4-galleria",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.e4",
+     "walkway.east-galleria-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E4's wall on the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7977102,
+     35.6320458
+    ]
+   },
+   "properties": {
+    "id": "doorway.e5-galleria",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.e5",
+     "walkway.east-galleria-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E5's wall on the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7985463,
+     35.6324581
+    ]
+   },
+   "properties": {
+    "id": "doorway.e6-galleria",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.e6",
+     "walkway.east-galleria-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E6's wall on the Galleria"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7995378,
+     35.6328543
+    ]
+   },
+   "properties": {
+    "id": "doorway.e7-link-space",
+    "class": "doorway",
+    "kind": "opening",
+    "connects": [
+     "hall.e7",
+     "walkway.link-space"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E7's wall on the Link Space"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7996348,
+     35.6326019
+    ]
+   },
+   "properties": {
+    "id": "doorway.e8-link-space",
+    "class": "doorway",
+    "kind": "opening",
+    "connects": [
+     "hall.e8",
+     "walkway.link-space"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "E8's wall on the Link Space"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7951961,
+     35.6292043
+    ]
+   },
+   "properties": {
+    "id": "doorway.w1-atrium",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.w1",
+     "walkway.west-atrium-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "W1's wall on the Atrium"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7942741,
+     35.6287471
+    ]
+   },
+   "properties": {
+    "id": "doorway.w2-atrium",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.w2",
+     "walkway.west-atrium-1f"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "W2's wall on the Atrium"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7951501,
+     35.6291637
+    ]
+   },
+   "properties": {
+    "id": "doorway.w3-atrium-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.w3",
+     "walkway.west-atrium-4f"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "W3's wall on the 4F Atrium gallery; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795081,
+     35.6287125
+    ]
+   },
+   "properties": {
+    "id": "doorway.w4-atrium-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.w4",
+     "walkway.west-atrium-4f"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "W4's wall on the 4F Atrium gallery; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7946687,
+     35.6282128
+    ]
+   },
+   "properties": {
+    "id": "doorway.w4-rooftop",
+    "class": "doorway",
+    "kind": "shutter",
+    "connects": [
+     "hall.w4",
+     "walkway.rooftop-exhibition-area"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "W4's wall on the Rooftop Exhibition Area; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
     "type": "Polygon",
     "coordinates": [
      [
@@ -2532,28 +3114,28 @@
     "coordinates": [
      [
       [
-       139.7953644,
-       35.6278715
+       139.7954083,
+       35.6278152
       ],
       [
-       139.795101,
-       35.6281926
+       139.795145,
+       35.6281363
       ],
       [
-       139.7945929,
-       35.6279405
+       139.7946368,
+       35.6278843
       ],
       [
-       139.7947651,
-       35.6277305
+       139.794809,
+       35.6276744
       ],
       [
-       139.7947402,
-       35.6275618
+       139.794784,
+       35.6275056
       ],
       [
-       139.7953644,
-       35.6278715
+       139.7954083,
+       35.6278152
       ]
      ]
     ]
@@ -2573,7 +3155,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "4F, from the Rooftop Exhibition Area north to the South building; 4F inset of page 1, placed by the south transform"
+     "note": "4F, from the Rooftop Exhibition Area north to the South building; 4F inset of page 1, placed by the west transform"
     },
     "checkedOn": "2026-12-06"
    }
