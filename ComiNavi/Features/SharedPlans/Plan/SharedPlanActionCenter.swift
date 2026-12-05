@@ -56,6 +56,9 @@ final class SharedPlanActionCenter {
     var question: Question?
     var numberEntry: NumberEntry?
     var undoOffer: UndoOffer?
+    /// How much of the screen's bottom the toast covers, so a sheet can
+    /// let what is under it scroll clear.
+    var toastHeight: CGFloat = 0
     /// Bumped for `.sensoryFeedback`.
     private(set) var successFeedback = 0
     private(set) var selectionFeedback = 0
@@ -677,6 +680,7 @@ private struct SharedPlanActionPresenter: ViewModifier {
                     center.dismissUndo()
                 }
                 .padding(.bottom, toastClearance)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { center.toastHeight = $0 }
             }
             .sensoryFeedback(.success, trigger: center.successFeedback)
             .sensoryFeedback(.selection, trigger: center.selectionFeedback)

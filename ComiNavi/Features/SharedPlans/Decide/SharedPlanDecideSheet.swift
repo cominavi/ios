@@ -29,6 +29,8 @@ struct SharedPlanDecideSheet: View {
     @State private var nestedConflicts: [SharedPlanDocumentConflict] = []
     @State private var nestedSelections: [String: String] = [:]
     @State private var decidedCount = 0
+    /// Room under the answers for the toast, once one has shown.
+    @State private var toastRoom: CGFloat = 0
     /// The question as last seen open, for the "decided" state.
     @State private var snapshot: SharedPlanOpenDecision?
     @Environment(\.dismiss) private var dismiss
@@ -72,6 +74,13 @@ struct SharedPlanDecideSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 24)
+            }
+            // The next question's answers can scroll clear of the
+            // toast for the last one. The room stays when the toast goes,
+            // so the answers do not jump down under a finger.
+            .contentMargins(.bottom, toastRoom, for: .scrollContent)
+            .onChange(of: actions.undoOffer == nil ? 0 : actions.toastHeight) { _, height in
+                toastRoom = max(toastRoom, height)
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(Text("Decide", tableName: "SharedPlans", comment: "Title of the sheet that asks a person to settle a disagreement"))
