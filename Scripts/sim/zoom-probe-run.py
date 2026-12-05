@@ -13,7 +13,8 @@ the output folder and checks it with zoom-probe-analyze.py:
     python3 -I Scripts/sim/zoom-probe-run.py --text-size accessibility-large --tag ax ...
 
 Touches come from AXe (`gesture pinch`, `gesture two-finger-swipe`). The
-`stagger`, `touch`, `xcuitest` and `landscape` scenarios need the XCUITest driver
+`stagger`, `touch`, `xcuitest`, `landscape`, `outback`, `inout` and `asym`
+scenarios need the XCUITest driver
 (`Scripts/sim/cominavi-sim driver start`): AXe holds one retained contact at
 a time, so lifting one finger of a pinch goes through the driver's `touches`
 command, and `xcuitest` uses XCUIElement.pinch.
@@ -338,6 +339,84 @@ def landscape(sim, driver, out):
     time.sleep(SETTLE + 1)
 
 
+def outback(sim, driver, out):
+    # At the top of the catalog: one gesture out past 5 columns and back to
+    # 2 with the centroid still, over the first card's text block and then
+    # over its cover. The 2-column grid must crossfade back in sharing the
+    # card under the fingers.
+    driver.touches([
+        finger([(0, 40, 430), (1.0, 125, 430), (2.2, 40, 430), (2.5, 40, 430)]),
+        finger([(0, 260, 430), (1.0, 175, 430), (2.2, 260, 430), (2.5, 260, 430)]),
+    ], out, "outback-text")
+    time.sleep(SETTLE)
+    driver.touches([
+        finger([(0, 40, 300), (1.0, 125, 300), (2.2, 40, 300), (2.5, 40, 300)]),
+        finger([(0, 260, 300), (1.0, 175, 300), (2.2, 260, 300), (2.5, 260, 300)]),
+    ], out, "outback-art")
+    time.sleep(SETTLE)
+
+
+def inout(sim, driver, out):
+    # Out and back in one gesture: from 2 columns to about 4 and back to
+    # 2 with the centroid still; the same with a drag in between; and in to
+    # 1 column, a drag, and out to about 3.
+    driver.touches([
+        finger([(0, 150, 420), (0.6, 175, 455), (1.4, 142, 422), (1.7, 142, 422)]),
+        finger([(0, 250, 540), (0.6, 225, 505), (1.4, 258, 538), (1.7, 258, 538)]),
+    ], out, "inout-still")
+    time.sleep(SETTLE)
+    driver.touches([
+        finger([(0, 150, 420), (0.6, 175, 455), (1.2, 175, 605), (2.0, 142, 572), (2.3, 142, 572)]),
+        finger([(0, 250, 540), (0.6, 225, 505), (1.2, 225, 655), (2.0, 258, 688), (2.3, 258, 688)]),
+    ], out, "inout-pan")
+    time.sleep(SETTLE)
+    driver.touches([
+        finger([(0, 170, 470), (0.6, 110, 400), (1.2, 140, 300), (2.0, 185, 345), (2.3, 185, 345)]),
+        finger([(0, 230, 530), (0.6, 290, 600), (1.2, 320, 500), (2.0, 255, 415), (2.3, 255, 415)]),
+    ], out, "outin-pan")
+    time.sleep(SETTLE)
+
+
+def asym(sim, driver, out):
+    # One finger still and the other closing on it and opening again; a
+    # pinch held still in a crossfade before the fingers lift; a pinch
+    # into the 3|4 crossfade, a finger lifting there and the other dragging
+    # and flicking; and a two-finger drag that turns into a pinch.
+    driver.touches([
+        finger([(0, 120, 400), (2.2, 120, 400)]),
+        finger([(0, 300, 640), (1.0, 170, 470), (2.0, 320, 660), (2.2, 320, 660)]),
+    ], out, "asym")
+    time.sleep(SETTLE)
+    driver.touches([
+        finger([(0, 140, 430), (0.5, 156, 452), (1.1, 156, 452)]),
+        finger([(0, 260, 590), (0.5, 244, 568), (1.1, 244, 568)]),
+    ], out, "hold-release")
+    time.sleep(SETTLE)
+    driver.touches([
+        finger([(0, 160, 420), (0.8, 186, 470), (1.6, 186, 600), (1.8, 186, 380)]),
+        finger([(0, 250, 600), (0.8, 220, 540), (1.0, 220, 540)]),
+    ], out, "lift-in-band")
+    time.sleep(SETTLE + 2.0)
+    driver.touches([
+        finger([(0, 150, 600), (0.25, 150, 450), (0.9, 100, 380), (1.1, 100, 380)]),
+        finger([(0, 250, 640), (0.25, 250, 490), (0.9, 300, 560), (1.1, 300, 560)]),
+    ], out, "pan-then-pinch")
+    time.sleep(SETTLE)
+
+
+def flick(sim, driver, out):
+    # Very fast pinches both ways, then a fast pinch out whose settle is
+    # grabbed by a pinch the other way while it crosses a crossfade.
+    sim.pinch(0.7, 201, 480, 140, 0.08)
+    time.sleep(SETTLE)
+    sim.pinch(1.5, 201, 480, 90, 0.08)
+    time.sleep(SETTLE)
+    sim.pinch(0.45, 201, 480, 150, 0.2)
+    time.sleep(0.12)
+    sim.pinch(2.0, 201, 500, 60, 0.6)
+    time.sleep(SETTLE)
+
+
 # How many pinches each scenario's log must hold. A shortfall means a step
 # missed the gallery (a swipe that starts on the tab bar switches tabs).
 # The first swipe of "pan" moves both fingers together, which scrolls and
@@ -345,6 +424,7 @@ def landscape(sim, driver, out):
 EXPECTED_GESTURES = {
     "top": 6, "middle": 4, "bottom": 4, "pan": 2, "regrab": 4,
     "stagger": 3, "touch": 6, "accessibility": 3, "xcuitest": 2, "landscape": 3,
+    "outback": 2, "inout": 3, "asym": 4, "flick": 4,
 }
 
 # Simulator settings per scenario, set before its launch and reset after.
@@ -359,6 +439,9 @@ OPENS_GALLERY = {"accessibility"}
 LAUNCH_ARGUMENTS = {
     "middle": ["-cominavi-debug-zoom-probe-scroll-to", "0.5"],
     "bottom": ["-cominavi-debug-zoom-probe-scroll-to", "1"],
+    "inout": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
+    "asym": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
+    "flick": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
 }
 
 SCENARIOS = {
@@ -372,6 +455,10 @@ SCENARIOS = {
     "accessibility": (False, accessibility),
     "xcuitest": (True, xcuitest),
     "landscape": (True, landscape),
+    "outback": (True, outback),
+    "inout": (True, inout),
+    "asym": (True, asym),
+    "flick": (False, flick),
 }
 
 
@@ -448,6 +535,7 @@ def run_scenarios(names, sim, driver, arguments, udid) -> bool:
 
 def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, udid) -> bool:
     started = time.time()
+    load_start = os.getloadavg()
     sim.extra = LAUNCH_ARGUMENTS.get(scenario, [])
     sim.launch(wait=scenario not in OPENS_GALLERY)
     if needs_driver:
@@ -478,7 +566,13 @@ def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, ud
         + (["--reduce-motion"] if arguments.reduce_motion else []),
         capture_output=True, text=True,
     )
-    output = report.stdout
+    # Frame times depend on what else the Mac runs: other builds slow the
+    # Simulator down.
+    load_end = os.getloadavg()
+    output = (
+        f"load average {load_start[0]:.2f} {load_start[1]:.2f} {load_start[2]:.2f} at the start, "
+        f"{load_end[0]:.2f} {load_end[1]:.2f} {load_end[2]:.2f} at the end\n"
+    ) + report.stdout
     logged = sum(
         len(results) for results in json.loads((arguments.out / f"{name}.json").read_text()).values()
     )
