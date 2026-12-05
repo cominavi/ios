@@ -1,0 +1,326 @@
+import SwiftUI
+
+/// What the Plan screen asks the tab to do.
+struct SharedPlanPlanNavigation {
+    var openCircle: (Int) -> Void = { _ in }
+    var openPeople: () -> Void = {}
+    var openYourWants: () -> Void = {}
+    var addItem: (Int) -> Void = { _ in }
+    var addFromFavorites: (() -> Void)?
+}
+
+/// The plan's home (design §5.2): the lens bar, notices, and every circle
+/// with its items in walking order.
+struct SharedPlanPlanScreen<TitleMenu: View>: View {
+    let model: SharedPlanPlanModel
+    let navigation: SharedPlanPlanNavigation
+    @ViewBuilder let titleMenu: () -> TitleMenu
+
+    @State private var actions: SharedPlanActionCenter
+    @State private var lens: SharedPlanBoard.Lens
+    @State private var notices = SharedPlanPlanNotices()
+    @State private var memory = SharedPlanLensMemory()
+    @State private var openItem: SharedPlanItemReference?
+    @State private var showsSyncText = false
+    @State private var lensBarHeight: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    init(
+        model: SharedPlanPlanModel,
+        navigation: SharedPlanPlanNavigation,
+        @ViewBuilder titleMenu: @escaping () -> TitleMenu
+    ) {
+        self.model = model
+        self.navigation = navigation
+        self.titleMenu = titleMenu
+        _actions = State(initialValue: SharedPlanActionCenter(
+            store: model.store,
+            planID: model.planID,
+            board: { [weak model] in model?.board }
+        ))
+        _lens = State(initialValue: SharedPlanLensStorage.lens(planID: model.planID))
+    }
+
+    var body: some View {
+        content
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(model.plan?.name ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleMenu { titleMenu() }
+            .modifier(SharedPlanSubtitle(text: model.subtitle))
+            .toolbar { toolbar }
+            .modifier(SharedPlanLensBarPlacement(isInList: lensBarIsInList) { lensBar })
+            .sharedPlanActions(actions)
+            .sheet(item: $openItem) { reference in
+                SharedPlanItemSheet(model: model, reference: reference)
+            }
+            .onAppear(perform: decideNotices)
+            .onChange(of: lens) { _, lens in
+                SharedPlanLensStorage.store(lens, planID: model.planID)
+            }
+            .onChange(of: model.store.boardSources[model.planID]?.heads) {
+                model.observeLedger()
+                Task { await model.loadCatalog() }
+                if notices == SharedPlanPlanNotices() { decideNotices() }
+            }
+            .task(id: model.planID) { await model.load() }
+            .task(id: model.store.syncStatuses[model.planID]) {
+                // Claims name buyers, which the store checks against a
+                // member list fetched in this session.
+                if case .synchronized = model.store.syncStatuses[model.planID] {
+                    try? await model.store.refreshAllAllocationMembers(planID: model.planID)
+                }
+            }
+    }
+
+    private var lensBarIsInList: Bool {
+        dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
+    }
+
+    private var lensBar: some View {
+        SharedPlanLensBar(lens: $lens, counts: model.board?.counts ?? .init(all: 0, toBuy: 0, needsBuyer: 0))
+            .disabled(model.board == nil)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                lensBarHeight = height
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let board = model.board {
+            let builder = SharedPlanPlanContentBuilder(
+                model: model, board: board, lens: lens, notices: notices, memory: memory
+            )
+            let content = builder.content()
+            SharedPlanList(
+                content: content,
+                handlers: handlers(board: board),
+                accessibilityIdentifier: "shared-plan-board",
+                topInset: lensBarHeight
+            )
+                .ignoresSafeArea(.container, edges: .vertical)
+                .overlay { emptyState(board: board, content: content) }
+        } else {
+            SharedPlanSkeleton()
+        }
+    }
+
+    @ViewBuilder
+    private func emptyState(board: SharedPlanBoard, content: SharedPlanListContent) -> some View {
+        if board.circles.isEmpty {
+            ContentUnavailableView {
+                Label {
+                    Text("Add the first circle", tableName: "SharedPlans", comment: "Empty plan title")
+                } icon: {
+                    Image(systemName: "plus.circle")
+                }
+            } description: {
+                Text("Open a circle in Explore or on the Map and choose Add to Plan, or pick from your favorites.", tableName: "SharedPlans", comment: "Empty plan description")
+            } actions: {
+                if let addFromFavorites = navigation.addFromFavorites {
+                    Button(action: addFromFavorites) {
+                        Text("Add from Favorites", tableName: "SharedPlans", comment: "Button in the empty plan")
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.primary)
+                }
+            }
+        } else if lens != .all, !content.sections.contains(where: { $0.id.hasPrefix("circle:") }) {
+            switch lens {
+            case .toBuy:
+                ContentUnavailableView {
+                    Label {
+                        Text("Nothing for you to buy yet", tableName: "SharedPlans", comment: "Empty To Buy lens title")
+                    } icon: {
+                        Image(systemName: "bag")
+                    }
+                } description: {
+                    Text("Tap I'll Buy on anything that needs a buyer.", tableName: "SharedPlans", comment: "Empty To Buy lens description")
+                } actions: {
+                    Button {
+                        lens = .needsBuyer
+                    } label: {
+                        Text("Show Needs a Buyer", tableName: "SharedPlans", comment: "Button in the empty To Buy lens")
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.primary)
+                }
+            default:
+                ContentUnavailableView {
+                    Label {
+                        Text("Everything has a buyer", tableName: "SharedPlans", comment: "Empty Needs a Buyer lens title")
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: .topBarLeading) { peopleButton }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarLeading) { peopleButton }
+        }
+        if #unavailable(iOS 26) {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showsSyncText = true
+                } label: {
+                    Image(systemName: model.store.syncStatuses[model.planID].map(Self.isQuarantined) == true
+                        ? "exclamationmark.icloud" : "icloud.slash")
+                        .opacity(model.isOffline ? 1 : 0)
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(!model.isOffline)
+                .popover(isPresented: $showsSyncText) {
+                    Text(verbatim: model.subtitle)
+                        .font(.subheadline)
+                        .padding()
+                        .presentationCompactAdaptation(.popover)
+                }
+                .accessibilityLabel(Text(verbatim: model.subtitle))
+                .accessibilityHidden(!model.isOffline)
+            }
+        }
+    }
+
+    private var peopleButton: some View {
+        Button(action: navigation.openPeople) {
+            SharedPlanFacePile(members: model.people)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer()
+        .accessibilityLabel(Text(peopleLabel))
+        .accessibilityHint(Text("Opens people and settings", tableName: "SharedPlans", comment: "VoiceOver hint of the people button"))
+        .accessibilityIdentifier("shared-plan-people")
+    }
+
+    private static func isQuarantined(_ status: SharedPlanSyncConnectionStatus) -> Bool {
+        if case .quarantined = status { return true }
+        return false
+    }
+
+    private var peopleLabel: String {
+        let people = model.people
+        let board = model.board
+        let names = people.prefix(3).map { member in
+            board.map { SharedPlanText.name(member.userID, in: $0) } ?? member.displayName
+        }
+        if people.count > 3 {
+            return String(localized: "People: \(names.joined(separator: ", ")) and \(people.count - 3) more", table: "SharedPlans", comment: "VoiceOver label of the people button")
+        }
+        return String(localized: "People: \(names.formatted(.list(type: .and)))", table: "SharedPlans", comment: "VoiceOver label of the people button")
+    }
+
+    private func decideNotices() {
+        memory.reset()
+        guard let board = model.board else { return }
+        notices = SharedPlanPlanContentBuilder.notices(model: model, board: board)
+    }
+
+    // MARK: Row handlers
+
+    private func handlers(board: SharedPlanBoard) -> SharedPlanListHandlers {
+        var handlers = SharedPlanItemHandlers.make(
+            model: model,
+            actions: actions,
+            openItem: { openItem = $0 }
+        )
+        let itemSelect = handlers.select
+        handlers.select = { id in
+            if id.hasPrefix("circle:") || id.hasPrefix("more:") {
+                if let wcID = Int(id.split(separator: ":").last ?? "") { navigation.openCircle(wcID) }
+            } else if id.hasPrefix("empty:") {
+                if let wcID = Int(id.split(separator: ":").last ?? "") { navigation.addItem(wcID) }
+            } else if id == "you:wants" {
+                navigation.openYourWants()
+            } else if id == "notice:invite" || id == "notice:unsent" {
+                navigation.openPeople()
+            } else if id == "notice:decide" {
+                openFirstDecision()
+            } else {
+                itemSelect(id)
+            }
+        }
+        handlers.contextMenu = { id in
+            if id.hasPrefix("circle:"), let wcID = Int(id.split(separator: ":").last ?? "") {
+                return SharedPlanItemHandlers.circleMenu(wcID: wcID, model: model, actions: actions)
+            }
+            return SharedPlanItemHandlers.itemMenu(id: id, model: model, actions: actions) { openItem = $0 }
+        }
+        return handlers
+    }
+
+    private func openFirstDecision() {
+        guard let board = model.board else { return }
+        for decision in board.decisions.sorted(by: { $0.order < $1.order }) {
+            if let hash = decision.itemHash ?? decision.needID.flatMap({ needID in
+                board.circle(decision.wcID)?.items.first { $0.wants.contains { $0.needID == needID } }?.hash
+            }) {
+                openItem = SharedPlanItemReference(wcID: decision.wcID, hash: hash)
+                return
+            }
+            navigation.openCircle(decision.wcID)
+            return
+        }
+    }
+}
+
+// MARK: Navigation bar pieces
+
+/// The plan subtitle on iOS 26; iOS 18 shows the sync glyph instead.
+private struct SharedPlanSubtitle: ViewModifier {
+    let text: String
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.navigationSubtitle(text)
+        } else {
+            content
+        }
+    }
+}
+
+/// The lens bar is attached for the life of the screen (§5.2.3): a
+/// `safeAreaBar` on iOS 26, an inset on `.bar` material on iOS 18. At
+/// accessibility sizes and compact height it is the list's first row.
+private struct SharedPlanLensBarPlacement<Bar: View>: ViewModifier {
+    let isInList: Bool
+    @ViewBuilder let bar: () -> Bar
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.safeAreaBar(edge: .top) { bar() }
+        } else {
+            content
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    bar()
+                        .background(.bar)
+                        .overlay(alignment: .bottom) { Divider() }
+                }
+                .toolbarBackground(.visible, for: .navigationBar)
+        }
+    }
+}
+
+/// The selected lens, per plan, on this device.
+enum SharedPlanLensStorage {
+    static func lens(planID: String, defaults: UserDefaults = .standard) -> SharedPlanBoard.Lens {
+        defaults.string(forKey: key(planID)).flatMap(SharedPlanBoard.Lens.init(rawValue:)) ?? .all
+    }
+
+    static func store(_ lens: SharedPlanBoard.Lens, planID: String, defaults: UserDefaults = .standard) {
+        defaults.set(lens.rawValue, forKey: key(planID))
+    }
+
+    private static func key(_ planID: String) -> String { "SharedPlans.lens.\(planID)" }
+}

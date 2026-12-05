@@ -1,23 +1,54 @@
 import SwiftUI
 
 private enum SharedPlansRoute: Hashable {
+    /// A plan other than the tab's own, such as an archived one.
     case plan(String)
-    case circlePlan(planID: String, publicCircleID: Int)
+    case circle(planID: String, wcID: Int)
+    case people(String)
+    case yourWants(String)
 }
 
 private enum SharedPlansSheet: Identifiable {
     case create(comiketNo: Int)
-    case notifications
     case allPlans
     case join
+    case addItem(planID: String, wcID: Int)
+    case favorites(planID: String)
 
     var id: String {
         switch self {
         case .create(let comiketNo): "create-\(comiketNo)"
-        case .notifications: "notifications"
         case .allPlans: "all-plans"
         case .join: "join"
+        case let .addItem(planID, wcID): "add-item-\(planID)-\(wcID)"
+        case .favorites(let planID): "favorites-\(planID)"
         }
+    }
+}
+
+/// The open plans' live models, one per plan, kept while the tab exists so
+/// the Plan screen, its Circle screens and sheets share one board.
+@MainActor
+private final class SharedPlanModelCache {
+    private var models: [String: SharedPlanPlanModel] = [:]
+    let directory = SharedPlanCatalogDirectory()
+
+    func model(
+        planID: String,
+        store: SharedPlanStore,
+        me: String?,
+        catalogDataSource: CirclemsDataSource?
+    ) -> SharedPlanPlanModel {
+        if let model = models[planID], model.me == me { return model }
+        let model = SharedPlanPlanModel(
+            store: store,
+            planID: planID,
+            me: me,
+            directory: directory,
+            catalogDataSource: catalogDataSource
+        )
+        models[planID] = model
+        return model
     }
 }
 
@@ -32,6 +63,10 @@ struct SharedPlansScreen: View {
     @State private var hasLoadedPrimaryPreference = false
     @State private var presentsInvitationAfterDismissal = false
     @State private var requestsSignInAfterDismissal = false
+    @State private var models = SharedPlanModelCache()
+    /// The plan list has been fetched once since the tab appeared, so an
+    /// empty list means there are no plans rather than not yet (§5.1).
+    @State private var hasRefreshed = false
     let comiketNo: Int?
     let currentUserID: String?
     let features: SharedPlanPresentationFeatures
@@ -71,24 +106,23 @@ struct SharedPlansScreen: View {
                 .navigationDestination(for: SharedPlansRoute.self) { route in
                     switch route {
                     case let .plan(planID):
-                        SharedPlanDetailScreen(
+                        planScreen(planID: planID)
+                    case let .circle(planID, wcID):
+                        SharedPlanCircleScreen(model: model(planID), wcID: wcID) { wcID in
+                            presentedSheet = .addItem(planID: planID, wcID: wcID)
+                        }
+                    case let .people(planID):
+                        SharedPlanInformationScreen(
                             store: store,
                             planID: planID,
-                            currentUserID: currentUserID,
                             features: features,
                             favoriteImportService: favoriteImportService,
                             catalogDataSource: catalogDataSource
                         )
-                    case let .circlePlan(planID, publicCircleID):
-                        SharedPlanDetailScreen(
-                            store: store,
-                            planID: planID,
-                            currentUserID: currentUserID,
-                            features: features,
-                            favoriteImportService: favoriteImportService,
-                            catalogDataSource: catalogDataSource,
-                            initialPublicCircleID: publicCircleID
-                        )
+                    case let .yourWants(planID):
+                        SharedPlanYourWantsScreen(model: model(planID)) { wcID in
+                            navigationPath.append(.circle(planID: planID, wcID: wcID))
+                        }
                     }
                 }
         }
@@ -100,14 +134,6 @@ struct SharedPlansScreen: View {
                     comiketNo: comiketNo,
                     onCreated: selectPrimaryPlan,
                     onSignIn: onRequestSignIn.map { _ in requestSignInAfterDismissal }
-                )
-            case .notifications:
-                SharedPlanNotificationInboxSheet(
-                    store: store,
-                    currentUserID: currentUserID,
-                    features: features,
-                    catalogDataSource: catalogDataSource,
-                    onOpenCirclePlan: queueOpeningCirclePlan
                 )
             case .allPlans:
                 SharedPlanSwitcherSheet(
@@ -129,6 +155,18 @@ struct SharedPlansScreen: View {
                     onSubmitLink: receiveInvitationLink,
                     isRegularWidth: horizontalSizeClass == .regular
                 )
+            case let .addItem(planID, wcID):
+                SharedPlanAddItemSheet(model: model(planID), wcID: wcID)
+            case .favorites(let planID):
+                if let plan = store.plans.first(where: { $0.id == planID }) {
+                    SharedPlanFavoriteImportScreen(
+                        store: store,
+                        previewService: favoriteImportService,
+                        planID: plan.id,
+                        eventNumber: plan.comiketNo,
+                        features: features
+                    )
+                }
             }
         }
         .task(id: primaryPreferenceKey) {
@@ -141,8 +179,12 @@ struct SharedPlansScreen: View {
             primaryPlanID = storedPlanID
             hasLoadedPrimaryPreference = true
             reconcilePrimaryPlan()
-            guard currentUserID != nil else { return }
+            guard currentUserID != nil else {
+                hasRefreshed = true
+                return
+            }
             await store.refresh()
+            hasRefreshed = true
             reconcilePrimaryPlan()
         }
         // The selected plan syncs while this tab is visible, so friends'
@@ -162,73 +204,121 @@ struct SharedPlansScreen: View {
         .onChange(of: store.issueMessage) { _, message in
             guard let message else { return }
             AppToast.showError(
-                String(localized: "Shared Plan could not be updated"),
+                String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
                 subtitle: message
             )
             store.issueMessage = nil
         }
     }
 
-    @ViewBuilder
-    private var primaryPlanHome: some View {
-        if !store.isLoaded || !hasLoadedPrimaryPreference {
-            ProgressView("Loading your plans…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle("Shared Plans")
-        } else if let primaryPlan {
-            SharedPlanDetailScreen(
-                store: store,
-                planID: primaryPlan.id,
-                currentUserID: currentUserID,
-                features: features,
-                favoriteImportService: favoriteImportService,
-                catalogDataSource: catalogDataSource
-            )
-            .id(primaryPlan.id)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        presentedSheet = .allPlans
-                    } label: {
-                        Label("All plans", systemImage: "rectangle.2.swap")
-                    }
-                    .accessibilityIdentifier("shared-plan-switcher-button")
-                }
+    private func model(_ planID: String) -> SharedPlanPlanModel {
+        models.model(planID: planID, store: store, me: currentUserID, catalogDataSource: catalogDataSource)
+    }
 
-                ToolbarItem(placement: .primaryAction) {
-                    notificationButton
+    private func planScreen(planID: String) -> some View {
+        SharedPlanPlanScreen(
+            model: model(planID),
+            navigation: SharedPlanPlanNavigation(
+                openCircle: { navigationPath.append(.circle(planID: planID, wcID: $0)) },
+                openPeople: { navigationPath.append(.people(planID)) },
+                openYourWants: { navigationPath.append(.yourWants(planID)) },
+                addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
+                addFromFavorites: { presentedSheet = .favorites(planID: planID) }
+            )
+        ) {
+            titleMenu(planID: planID)
+        }
+    }
+
+    /// The plan switcher and the plan's actions (design §5.11).
+    @ViewBuilder
+    private func titleMenu(planID: String) -> some View {
+        if activePlans.count > 1 {
+            Picker(
+                selection: Binding(
+                    get: { primaryPlanID ?? planID },
+                    set: { selectPrimaryPlan($0) }
+                )
+            ) {
+                ForEach(activePlans) { plan in
+                    Text(verbatim: plan.name).tag(plan.id)
+                }
+            } label: {
+                Text("Plans", tableName: "SharedPlans", comment: "Title menu: the plan picker")
+            }
+            .pickerStyle(.inline)
+        }
+        Section {
+            Button {
+                navigationPath.append(.people(planID))
+            } label: {
+                Label {
+                    Text("People and Settings", tableName: "SharedPlans", comment: "Title menu item and screen title")
+                } icon: {
+                    Image(systemName: "person.2")
                 }
             }
+        }
+        Section {
+            if canCreatePlan {
+                Button(action: presentCreateSheet) {
+                    Label {
+                        Text("New Plan…", tableName: "SharedPlans", comment: "Title menu item")
+                    } icon: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            Button {
+                presentedSheet = .join
+            } label: {
+                Label {
+                    Text("Join with a Link…", tableName: "SharedPlans", comment: "Title menu item")
+                } icon: {
+                    Image(systemName: "link")
+                }
+            }
+            if !archivedPlans.isEmpty || !store.recoveryDocuments.isEmpty {
+                Button {
+                    presentedSheet = .allPlans
+                } label: {
+                    Label {
+                        Text("All Plans…", tableName: "SharedPlans", comment: "Title menu item: every plan, archived plans and unsent copies")
+                    } icon: {
+                        Image(systemName: "rectangle.stack")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var primaryPlanHome: some View {
+        if !store.isLoaded || !hasLoadedPrimaryPreference || (activePlans.isEmpty && !hasRefreshed) {
+            SharedPlanSkeleton()
+                .background(Color(uiColor: .systemGroupedBackground))
+                .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
+                .navigationBarTitleDisplayMode(.inline)
+        } else if let primaryPlan {
+            planScreen(planID: primaryPlan.id)
+                .id(primaryPlan.id)
         } else if activePlans.isEmpty {
-            SharedPlanEmptyHome(
-                comiketNo: comiketNo,
+            SharedPlanIntro(
                 isSignedIn: currentUserID != nil,
                 createUnavailableReason: createUnavailableReason,
                 onSignIn: onRequestSignIn,
                 onCreate: presentCreateSheet,
                 onJoin: { presentedSheet = .join }
             )
-            .navigationTitle("Shared Plans")
-            // A large title on iPad too; the column starts on its leading
-            // edge, like Profile.
-            .readableColumnTitleDisplayMode()
-            .accessibilityIdentifier("shared-plan-empty-home")
+            .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { planListToolbar }
         } else {
-            SharedPlanListHome(
-                plans: activePlans,
-                pendingPlanIDs: pendingPlanIDs,
-                canCreate: canCreatePlan,
-                onSelect: selectPrimaryPlan,
-                onCreate: presentCreateSheet,
-                onJoin: { presentedSheet = .join }
-            )
-            .navigationTitle("Shared Plans")
-            // A large title on iPad too; the column starts on its leading
-            // edge, like Profile.
-            .readableColumnTitleDisplayMode()
-            .accessibilityIdentifier("shared-plan-list-home")
-            .toolbar { planListToolbar }
+            // Plans exist and the one to open is being chosen (§5.1).
+            SharedPlanSkeleton()
+                .background(Color(uiColor: .systemGroupedBackground))
+                .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -241,29 +331,15 @@ struct SharedPlansScreen: View {
                 Button {
                     presentedSheet = .allPlans
                 } label: {
-                    Label("All plans", systemImage: "rectangle.2.swap")
+                    Label {
+                        Text("All Plans…", tableName: "SharedPlans", comment: "Title menu item: every plan, archived plans and unsent copies")
+                    } icon: {
+                        Image(systemName: "rectangle.stack")
+                    }
                 }
                 .accessibilityIdentifier("shared-plan-switcher-button")
             }
         }
-        if currentUserID != nil {
-            ToolbarItem(placement: .primaryAction) {
-                notificationButton
-            }
-        }
-    }
-
-    private var notificationButton: some View {
-        Button {
-            presentedSheet = .notifications
-        } label: {
-            Label(
-                "Shared Plan notifications",
-                systemImage: unreadNotificationCount > 0 ? "bell.badge" : "bell"
-            )
-        }
-        .accessibilityValue(notificationAccessibilityValue)
-        .accessibilityIdentifier("shared-plan-notifications-button")
     }
 
     private var primaryPlan: SharedPlan? {
@@ -316,8 +392,6 @@ struct SharedPlansScreen: View {
 
     private func reconcilePrimaryPlan() {
         guard store.isLoaded, hasLoadedPrimaryPreference else { return }
-        // Several plans with no stored choice show the inline plan list in
-        // the tab root instead of a required picker.
         let resolvedPlanID = SharedPlanPrimaryPlanPreference.resolvedPlanID(
             primaryPlanID,
             among: activePlans
@@ -346,13 +420,6 @@ struct SharedPlansScreen: View {
 
     private func queueOpeningPlan(_ planID: String) {
         queuedRoute = .plan(planID)
-        presentedSheet = nil
-    }
-
-    private func queueOpeningCirclePlan(_ planID: String, publicCircleID: Int?) {
-        queuedRoute = publicCircleID.map {
-            .circlePlan(planID: planID, publicCircleID: $0)
-        } ?? .plan(planID)
         presentedSheet = nil
     }
 
@@ -396,7 +463,7 @@ struct SharedPlansScreen: View {
             switch queuedRoute {
             case .plan(let planID):
                 navigationPath = planID == primaryPlanID ? [] : [queuedRoute]
-            case .circlePlan:
+            default:
                 navigationPath = [queuedRoute]
             }
             return
@@ -423,143 +490,6 @@ struct SharedPlansScreen: View {
         }
     }
 
-    private var unreadNotificationCount: Int {
-        store.notifications.count {
-            $0.readAt == nil && !store.pendingNotificationReadIDs.contains($0.id)
-        }
-    }
-
-    private var notificationAccessibilityValue: Text {
-        Text("\(unreadNotificationCount) unread notifications")
-    }
-}
-
-/// The tab root when no active plan exists. It explains what a Shared Plan is
-/// and leads with one labeled primary action: Sign in when signed out, Create
-/// otherwise. Join is the secondary action.
-private struct SharedPlanEmptyHome: View {
-    let comiketNo: Int?
-    let isSignedIn: Bool
-    let createUnavailableReason: LocalizedStringResource?
-    let onSignIn: (() -> Void)?
-    let onCreate: () -> Void
-    let onJoin: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.sectionGap) {
-                VStack(alignment: .leading, spacing: Spacing.small) {
-                    Text("Shop the event together")
-                        .font(.sectionTitle)
-                        .accessibilityAddTraits(.isHeader)
-
-                    Group {
-                        if let comiketNo {
-                            Text("A Shared Plan is a shopping list of circles for C\(comiketNo). Everyone in the plan can add circles, ask for items, and mark what they bought.")
-                        } else {
-                            Text("A Shared Plan is a shopping list of circles that you and your friends edit together. Everyone in the plan can add circles, ask for items, and mark what they bought.")
-                        }
-                    }
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                }
-                .wrapsFully()
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(alignment: .leading, spacing: Spacing.medium) {
-                    if isSignedIn {
-                        Button(action: onCreate) {
-                            LucideLabel("Create a plan", icon: "plus")
-                        }
-                        .buttonStyle(ActionButtonStyle(role: .primary, size: .large))
-                        .disabled(createUnavailableReason != nil)
-                        .accessibilityIdentifier("shared-plan-create-button")
-
-                        if let createUnavailableReason {
-                            InlineBanner(Text(createUnavailableReason), icon: "info.circle", tone: .info)
-                                .accessibilityIdentifier("shared-plan-create-unavailable-reason")
-                        }
-                    } else if let onSignIn {
-                        Button(action: onSignIn) {
-                            LucideLabel("Sign in", icon: "circle-user")
-                        }
-                        .buttonStyle(ActionButtonStyle(role: .primary, size: .large))
-                        .accessibilityIdentifier("shared-plan-sign-in-button")
-                    } else {
-                        Text("Sign in from the Profile tab to create or join a plan.")
-                            .font(.rowSubtitle)
-                            .foregroundStyle(.secondary)
-                            .wrapsFully()
-                            .accessibilityIdentifier("shared-plan-sign-in-hint")
-                    }
-
-                    Button(action: onJoin) {
-                        LucideLabel("Join with an invite link", icon: "users")
-                    }
-                    .buttonStyle(ActionButtonStyle(role: .secondary, size: .large))
-                    .accessibilityIdentifier("shared-plan-join-button")
-                }
-            }
-            // On iPad the column starts under the large title, like the
-            // Profile tab.
-            .readableTitleLeadingWidth(ReadableWidth.form)
-            .padding(.horizontal, Spacing.screenGutter)
-            .padding(.vertical, Spacing.large)
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .accessibilityElement(children: .contain)
-    }
-}
-
-/// The tab root when several plans exist and none has been opened on this
-/// device yet. Choosing a plan opens it and remembers the choice.
-private struct SharedPlanListHome: View {
-    let plans: [SharedPlan]
-    let pendingPlanIDs: Set<String>
-    let canCreate: Bool
-    let onSelect: (String) -> Void
-    let onCreate: () -> Void
-    let onJoin: () -> Void
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(plans) { plan in
-                    Button {
-                        onSelect(plan.id)
-                    } label: {
-                        SharedPlanPickerRow(
-                            plan: plan,
-                            hasPendingChanges: pendingPlanIDs.contains(plan.id),
-                            isSelected: false,
-                            isArchived: false,
-                            showsDisclosure: true
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("shared-plan-picker-\(plan.id)")
-                }
-            } header: {
-                Text("Your plans")
-            } footer: {
-                Text("Choose a plan to open. You can switch plans later from All plans.")
-            }
-
-            Section {
-                if canCreate {
-                    Button(action: onCreate) {
-                        LucideLabel("Create a plan", icon: "plus")
-                    }
-                    .accessibilityIdentifier("shared-plan-create-button")
-                }
-                Button(action: onJoin) {
-                    LucideLabel("Join with an invite link", icon: "users")
-                }
-                .accessibilityIdentifier("shared-plan-join-button")
-            }
-        }
-        .readableFormWidth(alignment: .titleLeading)
-    }
 }
 
 private struct SharedPlanSwitcherSheet: View {
@@ -902,36 +832,6 @@ private struct SharedPlanJoinSheet: View {
     }
 }
 
-private struct SharedPlanNotificationInboxSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let store: SharedPlanStore
-    let currentUserID: String?
-    let features: SharedPlanPresentationFeatures
-    let catalogDataSource: CirclemsDataSource?
-    let onOpenCirclePlan: (String, Int?) -> Void
-
-    var body: some View {
-        NavigationStack {
-            SharedPlanNotificationInboxScreen(
-                store: store,
-                currentUserID: currentUserID,
-                catalogDataSource: catalogDataSource,
-                features: features,
-                onOpenCirclePlan: onOpenCirclePlan
-            )
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("shared-plan-notifications-done")
-                }
-            }
-        }
-        .accessibilityIdentifier("shared-plan-notifications-sheet")
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-    }
-}
-
 private struct SharedPlanCreateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appHapticFeedback) private var hapticFeedback
@@ -1025,62 +925,9 @@ private struct SharedPlanCreateSheet: View {
     }
 }
 
-struct SharedPlanDetailScreen: View {
-    let store: SharedPlanStore
-    let planID: String
-    let currentUserID: String?
-    let features: SharedPlanPresentationFeatures
-    let favoriteImportService: any CirclemsFavoriteImportServicing
-    let catalogDataSource: CirclemsDataSource?
-    let initialPublicCircleID: Int?
-
-    init(
-        store: SharedPlanStore,
-        planID: String,
-        currentUserID: String? = nil,
-        features: SharedPlanPresentationFeatures = .production,
-        favoriteImportService: any CirclemsFavoriteImportServicing = CominaviServiceClient.shared,
-        catalogDataSource: CirclemsDataSource? = AppData.catalogLibrary.dataSource,
-        initialPublicCircleID: Int? = nil
-    ) {
-        self.store = store
-        self.planID = planID
-        self.currentUserID = currentUserID
-        self.features = features
-        self.favoriteImportService = favoriteImportService
-        self.catalogDataSource = catalogDataSource
-        self.initialPublicCircleID = initialPublicCircleID
-    }
-
-    var body: some View {
-        SharedPlanEditorScreen(
-            store: store,
-            planID: planID,
-            currentUserID: currentUserID,
-            features: features,
-            catalogDataSource: catalogDataSource,
-            initialPublicCircleID: initialPublicCircleID
-        )
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                NavigationLink {
-                    SharedPlanInformationScreen(
-                        store: store,
-                        planID: planID,
-                        features: features,
-                        favoriteImportService: favoriteImportService,
-                        catalogDataSource: catalogDataSource
-                    )
-                } label: {
-                    Label("Plan information", systemImage: "info.circle")
-                }
-                .accessibilityIdentifier("shared-plan-information-button")
-            }
-        }
-    }
-}
-
-private struct SharedPlanInformationScreen: View {
+/// People and Settings until the redesigned screen (§5.12) replaces it:
+/// members, invite links, export, Circle.ms favorites and archiving.
+struct SharedPlanInformationScreen: View {
     private enum Confirmation: Identifiable {
         case archive
         case administrative(SharedPlanAdministrativeAction)

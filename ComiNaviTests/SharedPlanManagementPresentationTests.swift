@@ -30,6 +30,22 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertNil(preference.planID(userID: userA, comiketNo: 108))
     }
 
+    func testWithoutAChoiceTheTabOpensTheMostRecentlyChangedPlan() {
+        func plan(_ id: String, updated: TimeInterval, lifecycle: SharedPlanLifecycle = .active) -> SharedPlan {
+            SharedPlan(
+                id: id, name: id, comiketNo: 108, ownership: .owned, role: .owner,
+                lifecycle: lifecycle, revision: 1, circleKeys: [],
+                createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: updated)
+            )
+        }
+        let plans = [plan("west", updated: 100), plan("sweets", updated: 300), plan("old", updated: 900, lifecycle: .archived)]
+
+        XCTAssertEqual(SharedPlanPrimaryPlanPreference.resolvedPlanID(nil, among: plans), "sweets")
+        XCTAssertEqual(SharedPlanPrimaryPlanPreference.resolvedPlanID("west", among: plans), "west")
+        XCTAssertEqual(SharedPlanPrimaryPlanPreference.resolvedPlanID("old", among: plans), "sweets")
+        XCTAssertNil(SharedPlanPrimaryPlanPreference.resolvedPlanID(nil, among: []))
+    }
+
     func testProductionSharedPlanWritesAreEnabled() {
         XCTAssertTrue(SharedPlanPresentationFeatures.production.writesEnabled)
 
