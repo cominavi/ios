@@ -229,9 +229,13 @@ struct SharedPlanPeopleScreen: View {
     @ViewBuilder
     private var shareRow: some View {
         if let link = myLink, !isFull, !isMakingLink {
+            let message = SharedPlanInviteLink.message(planName: plan?.name ?? "")
+            // The preview names the plan; without it the share sheet fetches
+            // the web page for its title before anyone has joined.
             ShareLink(
                 item: link.canonicalURL,
-                message: Text(verbatim: SharedPlanInviteLink.message(planName: plan?.name ?? ""))
+                message: Text(verbatim: message),
+                preview: SharePreview(message, icon: Image("Logo"))
             ) {
                 HStack {
                     Text("Share Invite Link", tableName: "SharedPlans", comment: "People and Settings: share your invite link")

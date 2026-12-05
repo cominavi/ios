@@ -638,7 +638,7 @@ Push from a member row; Your wants is your own Person page, pushed from the "You
 One link per member per plan, shared from a row you tap.
 
 - People and Settings prepares your link when it appears: it reuses the link you created for this plan if it is still in the created-invitation vault (`createdInvitations`) with at least 24 hours left; otherwise `createInvitation(planID:expiresAt:)` (store L1371) with the default expiry: the end of the day after the plan's last event day (JST), clamped to between 1 and 90 days from now; 7 days when the event dates are unknown or past.
-- **Share Invite Link** is a `ShareLink` with the text "Join my Comiket plan “Summer run” on ComiNavi" / 「ComiNaviの共有プラン「夏コミ買い出し」に参加してね」 and the HTTPS link `https://cominavi.net/join/<token>`. The `cominavi://` link is never the shared URL (AGENTS "Invitations and links"). The share sheet opens only from this tap.
+- **Share Invite Link** is a `ShareLink` with the text "Join my Comiket plan “Summer run” on ComiNavi" / 「ComiNaviの共有プラン「夏コミ買い出し」に参加してね」 and the HTTPS link `https://cominavi.net/join/<token>`. The share sheet's preview is that same text with the ComiNavi logo. The `cominavi://` link is never the shared URL (AGENTS "Invitations and links"). The share sheet opens only from this tap.
 - While the link is being created, the row shows a spinner at its trailing edge and is disabled. If creating it fails, the row says why with **Try Again**. Offline: the row reads "The link will be ready when you're online" / 「オンラインになるとリンクを作成します」, disabled.
 - **Link Works Until** `Picker(.menu)`: "1 Day", "1 Week", "Until the Event Ends" (default), "30 Days", "90 Days" / 「1日」「1週間」「イベント終了まで」「30日」「90日」. Choosing another value makes a new link and revokes your previous one.
 - **Stop Link and Make New** revokes your link (`revokeInvitation`) and makes a new one with the same expiry. The owner's **Stop All Invite Links…** revokes every link of the plan and makes the owner a new one.
@@ -973,6 +973,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 111. **The removal confirmation is anchored to the In Plan control.** On iOS 26 a confirmation dialog points at its source; attached to the whole page it pointed at the cover image, far from the tap.
 112. **Circle Page hides the plan control as well as the sections.** Inside a plan, In Plan's "Open in Summer run" would push the plan on top of itself; the plan's own Circle screen already has Add an Item and Remove from Plan.
 113. **A `signed-out` Debug scenario exists.** Signing out inside a scenario reaches the refusing service client and fails, so the signed-out states (Plan with Friends) needed a scenario whose profile service answers "not logged in".
+114. **The invite share sheet carries its own preview.** Without one, iOS fetches the link's web page for a title before anyone has opened it, which costs a request and can show the page's error text instead of the plan's name.
 
 ## 13. Open questions
 
