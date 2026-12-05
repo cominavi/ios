@@ -1,0 +1,264 @@
+import MapLibre
+import XCTest
+
+@testable import ComiNavi
+
+final class VectorBaseMapTests: XCTestCase {
+    // MARK: Switch
+
+    func testSwitchIsOffByDefaultInEveryBuild() throws {
+        let defaults = try makeDefaults()
+        XCTAssertFalse(VectorBaseMapSwitch.defaultValue)
+        for build in [AppBuildEnvironment.debug, .staging, .testFlight] {
+            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: build, defaults: defaults), "\(build)")
+        }
+    }
+
+    func testDebugAndStagingCanTurnTheSwitchOn() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .debug, defaults: defaults))
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .staging, defaults: defaults))
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, defaults: defaults))
+        XCTAssertFalse(VectorBaseMapSwitch.isChangeable(in: .testFlight))
+    }
+
+    func testLaunchArgumentStringsTurnTheSwitchOnAndOff() throws {
+        let defaults = try makeDefaults()
+        defaults.set("YES", forKey: VectorBaseMapSwitch.defaultsKey)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .debug, defaults: defaults))
+        defaults.set("NO", forKey: VectorBaseMapSwitch.defaultsKey)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .debug, defaults: defaults))
+    }
+
+    // MARK: Base map and labels
+
+    func testBundledBaseMapLoadsWithASite() throws {
+        let baseMap = try VenueBaseMap.load()
+        let features = try XCTUnwrap(baseMap["features"] as? [[String: Any]])
+        XCTAssertFalse(features.isEmpty)
+        let site = try XCTUnwrap(VenueBaseMap.siteGeometry(in: baseMap))
+        XCTAssertEqual(site["type"] as? String, "Polygon")
+    }
+
+    func testMalformedBaseMapIsRejected() {
+        XCTAssertThrowsError(try VenueBaseMap.load(from: Data(#"{"type": "Feature"}"#.utf8))) { error in
+            XCTAssertEqual(error as? VenueBaseMap.LoadError, .notAFeatureCollection)
+        }
+    }
+
+    func testDisplayLanguageFollowsTheAppLocalization() {
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["ja"]), "ja")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["en-GB"]), "en")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["ko"]), "ko")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["zh-Hans"]), "zh-Hans")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["zh-Hant"]), "zh-Hant")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["zh_TW"]), "zh-Hant")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["fr", "ja"]), "ja")
+        XCTAssertEqual(VenueBaseMap.displayLanguage(preferredLocalizations: ["fr"]), "en")
+    }
+
+    func testLabelFallsBackToEnglishThenJapanese() {
+        let full: [String: Any] = ["ja": "西3ホール", "en": "West Hall 3", "ko": "서3홀"]
+        XCTAssertEqual(VenueBaseMap.label(for: full, language: "ko"), "서3홀")
+        XCTAssertEqual(VenueBaseMap.label(for: full, language: "zh-Hans"), "West Hall 3")
+        XCTAssertEqual(VenueBaseMap.label(for: ["ja": "西3ホール"], language: "ko"), "西3ホール")
+        XCTAssertEqual(VenueBaseMap.label(for: ["ja": "西3ホール", "en": ""], language: "en"), "西3ホール")
+        XCTAssertNil(VenueBaseMap.label(for: [:], language: "en"))
+    }
+
+    func testEveryNamedFeatureGetsAFlatLabel() throws {
+        let baseMap = try VenueBaseMap.load()
+        let labelled = VenueBaseMap.withLabels(baseMap, language: "ja")
+        let features = try XCTUnwrap(labelled["features"] as? [[String: Any]])
+        var labelPoints = 0
+        for feature in features {
+            let properties = try XCTUnwrap(feature["properties"] as? [String: Any])
+            guard let name = properties["name"] as? [String: Any] else {
+                XCTAssertNil(properties["label"])
+                continue
+            }
+            XCTAssertEqual(properties["label"] as? String, name["ja"] as? String)
+            if properties["class"] as? String == "label" { labelPoints += 1 }
+        }
+        XCTAssertGreaterThan(labelPoints, 0)
+        let english = VenueBaseMap.withLabels(baseMap, language: "en")
+        let hall = try XCTUnwrap((english["features"] as? [[String: Any]])?.first {
+            ($0["properties"] as? [String: Any])?["id"] as? String == "label.hall-e1"
+        })
+        XCTAssertEqual((hall["properties"] as? [String: Any])?["label"] as? String, "East Hall 1")
+    }
+
+    // MARK: Filters
+
+    func testFiltersMatchTheGeneratorForTheCommittedStyles() throws {
+        for name in ["VenueLight", "VenueDark"] {
+            let style = try VectorVenueStyle.loadStyle(named: name, bundle: .main)
+            for layer in try XCTUnwrap(style["layers"] as? [[String: Any]]) {
+                let metadata = try XCTUnwrap(layer["metadata"] as? [String: Any])
+                // The committed files hold the filter for level 1, no day.
+                XCTAssertEqual(
+                    json(VenueStyleFilter.filter(metadata: metadata, level: 1)),
+                    json(try XCTUnwrap(layer["filter"])),
+                    "\(name) \(layer["id"] ?? "")"
+                )
+            }
+        }
+    }
+
+    func testLevelFilterShowsTheLevelOrTheOtherLevels() {
+        let hall: [String: Any] = ["cominavi:filter": ["==", ["get", "class"], "hall"], "cominavi:level": "on"]
+        XCTAssertEqual(
+            json(VenueStyleFilter.filter(metadata: hall, level: 4)),
+            json(["all", ["==", ["get", "class"], "hall"], ["in", 4, ["get", "levels"]]])
+        )
+        var other = hall
+        other["cominavi:level"] = "off"
+        XCTAssertEqual(
+            json(VenueStyleFilter.filter(metadata: other, level: 2)),
+            json(["all", ["==", ["get", "class"], "hall"], ["!", ["in", 2, ["get", "levels"]]]])
+        )
+    }
+
+    func testEventLayersTakeTheDayAndTimeWindow() {
+        let area: [String: Any] = [
+            "cominavi:filter": ["==", ["get", "class"], "area"], "cominavi:level": "on", "cominavi:day": true,
+        ]
+        // The same case as `test_filter_for_a_day_and_time` in Tools/MapPreview/tests.
+        XCTAssertEqual(
+            json(VenueStyleFilter.filter(metadata: area, level: 2, day: 1, time: "12:30")),
+            json([
+                "all",
+                ["==", ["get", "class"], "area"],
+                ["in", 2, ["get", "levels"]],
+                ["in", 1, ["get", "days"]],
+                ["any", ["!", ["has", "from"]], ["<=", ["get", "from"], "12:30"]],
+                ["any", ["!", ["has", "until"]], [">", ["get", "until"], "12:30"]],
+            ])
+        )
+        // Outside an event day every day draws; base map layers never take a day.
+        XCTAssertEqual(VenueStyleFilter.filter(metadata: area, level: 1).count, 3)
+        let hall: [String: Any] = ["cominavi:filter": true, "cominavi:level": "on"]
+        XCTAssertEqual(VenueStyleFilter.filter(metadata: hall, level: 1, day: 2, time: "10:00").count, 3)
+    }
+
+    func testFiltersSurviveTheMapLibrePredicateRoundTrip() throws {
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        for level in VenueStyleFilter.levels {
+            for (id, filter) in VectorVenueStyle.filters(venue: venue, level: level, day: 2) {
+                let predicate = NSPredicate(mglJSONObject: filter)
+                let back = try XCTUnwrap(predicate.mgl_jsonExpressionObject as? [Any], id)
+                XCTAssertTrue(json(back).contains("\"levels\""), "\(id): \(json(back))")
+                XCTAssertTrue(json(back).contains("\(level)"), "\(id): \(json(back))")
+            }
+        }
+    }
+
+    // MARK: Composition
+
+    func testComposedStyleCoversOpenStreetMapInsideTheSite() throws {
+        let style = try composed(level: 4)
+        let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
+        let ids = layers.compactMap { $0["id"] as? String }
+        let firstVenue = try XCTUnwrap(ids.firstIndex { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
+        // Venue layers are on top of every Americana layer, site fill first.
+        XCTAssertEqual(ids[firstVenue], "venue-site-fill")
+        XCTAssertTrue(ids[firstVenue...].allSatisfy { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
+        XCTAssertFalse(ids[..<firstVenue].contains { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
+
+        let symbols = layers[..<firstVenue].filter { $0["type"] as? String == "symbol" }
+        XCTAssertFalse(symbols.isEmpty)
+        for layer in symbols {
+            XCTAssertTrue(json(try XCTUnwrap(layer["filter"])).contains(#"["!",["within",{"#), "\(layer["id"] ?? "")")
+        }
+        let nonSymbols = layers[..<firstVenue].filter { $0["type"] as? String != "symbol" }
+        XCTAssertFalse(nonSymbols.contains { json($0["filter"] ?? []).contains("within") })
+
+        let fill = layers[firstVenue]
+        XCTAssertEqual(json(try XCTUnwrap(fill["filter"])), json(["all", ["==", ["get", "class"], "site"], ["in", 4, ["get", "levels"]]]))
+    }
+
+    func testComposedStyleCarriesTheLabelledBaseMap() throws {
+        let style = try composed(level: 1)
+        let sources = try XCTUnwrap(style["sources"] as? [String: Any])
+        for id in ["venue-base", "venue-event", "venue-tables", "venue-block-labels", "venue-hall-use", "openmaptiles"] {
+            XCTAssertNotNil(sources[id], id)
+        }
+        let base = try XCTUnwrap(sources[VectorVenueStyle.baseSourceID] as? [String: Any])
+        let data = try XCTUnwrap(base["data"] as? [String: Any])
+        let features = try XCTUnwrap(data["features"] as? [[String: Any]])
+        XCTAssertTrue(features.contains { ($0["properties"] as? [String: Any])?["label"] as? String == "East Hall 1" })
+    }
+
+    func testComposeFailsWithoutASite() throws {
+        let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let empty: [String: Any] = ["type": "FeatureCollection", "features": []]
+        XCTAssertThrowsError(try VectorVenueStyle.compose(americana: americana, venue: venue, baseMap: empty, level: 1)) {
+            XCTAssertEqual($0 as? VectorVenueStyle.ComposeError, .missingSite)
+        }
+    }
+
+    func testBundledStyleJSONComposesInBothAppearances() throws {
+        for appearance in [UnifiedMapAppearance.light, .dark] {
+            let text = try VectorVenueStyle.styleJSON(for: appearance, level: 1, language: "en")
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            XCTAssertEqual(object["version"] as? Int, 8)
+        }
+    }
+
+    // MARK: Zoom
+
+    func testHallBadgesGiveWayToVectorHallNames() {
+        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: 14), 1)
+        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: 14.75), 0.5, accuracy: 0.001)
+        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: VectorVenueZoom.hallLabels), 0)
+        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: 18), 0)
+        let style = try? VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let hallLabel = (style?["layers"] as? [[String: Any]])?.first { $0["id"] as? String == "venue-hall-label" }
+        XCTAssertEqual(hallLabel?["minzoom"] as? Double, VectorVenueZoom.hallLabels)
+    }
+
+    // MARK: Scene
+
+    @MainActor
+    func testSceneHidesTheRasterVenueWhenTheVectorMapDrawsIt() {
+        let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
+            id: .init(day: 1, mapIDs: []),
+            venues: [],
+            connections: [],
+            bounds: CGRect(x: 0, y: 0, width: 100, height: 100)
+        ))
+        XCTAssertFalse(renderer.isRasterVenueHidden)
+        renderer.drawsVenueFromVectorMap = true
+        XCTAssertTrue(renderer.isRasterVenueHidden)
+        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
+        renderer.drawsVenueFromVectorMap = false
+        XCTAssertFalse(renderer.isRasterVenueHidden)
+    }
+
+    // MARK: Helpers
+
+    private func composed(level: Int) throws -> [String: Any] {
+        try VectorVenueStyle.compose(
+            americana: VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main),
+            venue: VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main),
+            baseMap: VenueBaseMap.withLabels(VenueBaseMap.load(), language: "en"),
+            level: level
+        )
+    }
+
+    private func makeDefaults() throws -> UserDefaults {
+        let name = "VectorBaseMapTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    private func json(_ object: Any) -> String {
+        guard JSONSerialization.isValidJSONObject([object]),
+            let data = try? JSONSerialization.data(withJSONObject: [object], options: [.sortedKeys, .fragmentsAllowed])
+        else { return "\(object)" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

@@ -151,6 +151,23 @@ $S scenario summer-run plans -cominavi-scenario-date 2024-08-11T10:30   # Day 1,
 `EventClock` (`ComiNavi/Configuration/EventClock.swift`) reads it, in Debug
 builds only.
 
+## Vector venue map
+
+The interactive map can draw the venue from our vector base map
+(`docs/design/map-vector.md`, cominavi/cominavi#79) instead of the official
+raster artwork. The switch is off by default, and only Debug and Staging
+builds read it (`VectorBaseMapSwitch`). The map reads it when it is created.
+
+```sh
+$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap YES
+xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write llc.mikunet.cominavi.debug cominavi.map.vectorBaseMap -bool YES   # every launch
+```
+
+With the switch on, MapLibre draws the venue under the SpriteKit scene. The
+scene hides the raster artwork, its floors, tables and block letters, the
+OpenStreetMap footways and the facility icons. The hall badges fade out from
+zoom 14.5, where the vector hall names take over.
+
 ## Logs
 
 ```sh
