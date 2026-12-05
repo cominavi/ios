@@ -1798,6 +1798,41 @@
         }
       }
     },
+    "Bought %lld of %lld" : {
+      "comment" : "Circle detail, under an item of a plan: how many of the wanted copies are bought",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bought %lld of %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld個中%1$lld個買えた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld개 중 %1$lld개 구매"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已买 %1$lld/%2$lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已買 %1$lld/%2$lld 個"
+          }
+        }
+      }
+    },
     "Bought by %@" : {
       "comment" : "Item status",
       "localizations" : {
@@ -6807,6 +6842,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想要的人：%@"
+          }
+        }
+      }
+    },
+    "Wanted: %lld" : {
+      "comment" : "Circle detail, under an item of a plan: how many copies are wanted",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wanted: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欲しい数：%lld個"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 수: %lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要：%lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要：%lld 個"
           }
         }
       }

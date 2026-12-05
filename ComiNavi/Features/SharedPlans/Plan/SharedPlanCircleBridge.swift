@@ -72,8 +72,9 @@ struct SharedPlanCircleDetailItemRow: View {
     }
 
     private var status: String {
-        let wanted = String(localized: "\(need.wantedQuantity) wanted", table: "SharedPlans", comment: "Item sheet: how many copies are wanted")
-        guard need.fulfilledQuantity > 0 else { return wanted }
-        return String(localized: "\(need.fulfilledQuantity) of \(need.wantedQuantity) bought", table: "SharedPlans", comment: "Day header: how many items are bought")
+        guard need.fulfilledQuantity > 0 else {
+            return String(localized: "Wanted: \(need.wantedQuantity)", table: "SharedPlans", comment: "Circle detail, under an item of a plan: how many copies are wanted")
+        }
+        return String(localized: "Bought \(need.fulfilledQuantity) of \(need.wantedQuantity)", table: "SharedPlans", comment: "Circle detail, under an item of a plan: how many of the wanted copies are bought")
     }
 }
