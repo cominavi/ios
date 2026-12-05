@@ -21,6 +21,8 @@ enum SharedPlansRoute: Hashable {
     /// A circle with its item sheet or Decide sheet open on top, from
     /// Activity or a notification (§4.2).
     case circleFocus(planID: String, wcID: Int, focus: SharedPlanCircleFocus)
+    /// A circle's catalog page, without the plan's links (§5.10).
+    case circlePage(SharedPlanCirclePage)
 }
 
 private enum SharedPlansSheet: Identifiable {
@@ -124,13 +126,22 @@ struct SharedPlansScreen: View {
                     case let .plan(planID):
                         planScreen(planID: planID, isPushed: true)
                     case let .circle(planID, wcID):
-                        SharedPlanCircleScreen(model: model(planID), wcID: wcID) { wcID in
-                            presentedSheet = .addItem(planID: planID, wcID: wcID)
-                        }
+                        SharedPlanCircleScreen(
+                            model: model(planID),
+                            wcID: wcID,
+                            addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
+                            openCirclePage: { openCirclePage(planID: planID, wcID: $0) }
+                        )
                     case let .circleFocus(planID, wcID, focus):
-                        SharedPlanCircleScreen(model: model(planID), wcID: wcID, focus: focus) { wcID in
-                            presentedSheet = .addItem(planID: planID, wcID: wcID)
-                        }
+                        SharedPlanCircleScreen(
+                            model: model(planID),
+                            wcID: wcID,
+                            focus: focus,
+                            addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
+                            openCirclePage: { openCirclePage(planID: planID, wcID: $0) }
+                        )
+                    case let .circlePage(page):
+                        CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
                     case let .activity(planID):
                         SharedPlanActivityScreen(model: model(planID))
                     case let .unsent(planID):
@@ -271,6 +282,7 @@ struct SharedPlansScreen: View {
             model: model(planID),
             navigation: SharedPlanPlanNavigation(
                 openCircle: { navigationPath.append(.circle(planID: planID, wcID: $0)) },
+                openCirclePage: { openCirclePage(planID: planID, wcID: $0) },
                 openPeople: { navigationPath.append(.people(planID)) },
                 openYourWants: {
                     guard let currentUserID else { return }
@@ -285,6 +297,19 @@ struct SharedPlansScreen: View {
             )
         ) {
             titleMenu(planID: planID, isPushed: isPushed)
+        }
+    }
+
+    /// Pushes the circle's catalog page once its record is read from the
+    /// device, so the page arrives complete (§5.10). A second tap while
+    /// it is on top pushes nothing.
+    private func openCirclePage(planID: String, wcID: Int) {
+        let model = model(planID)
+        Task {
+            guard let page = await model.circlePage(wcID),
+                  navigationPath.last != .circlePage(page)
+            else { return }
+            navigationPath.append(.circlePage(page))
         }
     }
 

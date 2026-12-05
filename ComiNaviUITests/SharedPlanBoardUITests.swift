@@ -11,6 +11,8 @@ final class SharedPlanBoardUITests: XCTestCase {
     private let hinasRow = "item:19002261:26b94bb866be"
     /// いちごうららか, the first circle of Day 2.
     private let dayTwoCircle = "circle:19023725"
+    /// smycke, the first circle of Day 1.
+    private let firstCircle = "circle:19016572"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -139,6 +141,50 @@ final class SharedPlanBoardUITests: XCTestCase {
         XCTAssertTrue(wait(for: app.buttons["lens:all"], value: "16 items"))
 
         XCTAssertEqual(anchor.frame.minY, before, accuracy: 1)
+    }
+
+    @MainActor
+    func testTheCircleHeaderOpensTheCirclePage() throws {
+        let app = launchSummerRun()
+        let circleRow = app.buttons[firstCircle]
+        XCTAssertTrue(circleRow.waitForExistence(timeout: 60))
+        circleRow.tap()
+
+        // The header is the way to the circle's own page: one tap, no menu
+        // to find first (§5.4).
+        let header = app.buttons["shared-plan-circle-page"]
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        XCTAssertTrue(header.label.hasPrefix("smycke"), header.label)
+        header.tap()
+
+        // It is pushed, with no plan control on it (§5.10), and Back
+        // returns to the Circle screen.
+        let page = app.descendants(matching: .any)["circle-detail-screen"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["circle-favorite-action"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["circle-shared-plan-action"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        XCTAssertFalse(page.exists)
+    }
+
+    @MainActor
+    func testACircleRowsMenuOpensTheCirclePage() throws {
+        let app = launchSummerRun()
+        let circleRow = app.buttons[firstCircle]
+        XCTAssertTrue(circleRow.waitForExistence(timeout: 60))
+
+        circleRow.press(forDuration: 1.0)
+        let menuItem = app.buttons["Circle Page"]
+        XCTAssertTrue(menuItem.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Show on Map"].exists)
+        menuItem.tap()
+
+        let page = app.descendants(matching: .any)["circle-detail-screen"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(circleRow.waitForExistence(timeout: 5))
+        XCTAssertFalse(page.exists)
     }
 
     // MARK: Helpers
