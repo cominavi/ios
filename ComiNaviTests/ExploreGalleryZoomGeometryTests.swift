@@ -460,6 +460,17 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
             "the shared card is not the one under the fingers; columns \(pair); \(message())",
             file: file, line: line
         )
+        // Fingers on the shared card's cover are on that card in both
+        // arrangements. On its text they may not be: the cover is the same
+        // in both, and an arrangement with narrower cards draws less text
+        // under it, so the next row can start under the fingers.
+        if artwork(shared.item, source, partner.pose).contains(reference) {
+            XCTAssertEqual(
+                arrangements[columns].item(under: own.pose.restPoint(reference)), shared.item,
+                "the shared card is not the one under the fingers in \(columns) columns; \(message())",
+                file: file, line: line
+            )
+        }
         assertSameArtwork(
             artwork(shared.item, arrangements[columns], own.pose),
             artwork(shared.item, source, partner.pose),
@@ -511,6 +522,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                         arrangements: arrangements
                     )
                     var crossfades = 0
+                    var sharedCards: Set<Int> = []
                     var step = 0
                     for (from, to) in zip(spreads, spreads.dropFirst()) {
                         for index in 1...160 {
@@ -523,6 +535,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                                 crossfades += 1
                             }
                             guard place == "artwork" else { continue }
+                            sharedCards.formUnion(state.links.values.map(\.item))
                             // A cover under the fingers stays under them in
                             // every arrangement the gesture draws.
                             let item = grid.item(under: CGPoint(x: rest.x, y: center.y + offsetY))
@@ -535,6 +548,10 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                         }
                     }
                     XCTAssertGreaterThan(crossfades, 20, label)
+                    if place == "artwork" {
+                        // One card under the fingers through every level.
+                        XCTAssertEqual(sharedCards.count, 1, "\(label): shared cards \(sharedCards)")
+                    }
                 }
             }
         }
