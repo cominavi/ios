@@ -82,6 +82,57 @@ final class UnifiedBigSightCameraPublicationTests: XCTestCase {
         XCTAssertFalse(renderer.hasActiveCameraAnimation)
     }
 
+    @MainActor
+    func testFlickCoastsFrameByFrameUntilItStops() {
+        let renderer = UnifiedBigSightScene(campus: makeGridAlignedCampus())
+        let host = UnifiedMapHostView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        host.layoutIfNeeded()
+        host.mapView.presentScene(renderer)
+        renderer.zoom(by: 4, around: CGPoint(x: 195, y: 422), in: host.mapView)
+
+        renderer.beginGesture()
+        renderer.endPan(velocity: CGPoint(x: 0, y: 600), in: host.mapView)
+        XCTAssertTrue(renderer.hasActiveCameraAnimation)
+
+        // Frame times only: no wall clock.
+        var time: TimeInterval = 100
+        renderer.update(time)
+        var previous = renderer.cameraCampusCenter
+        var steps: [CGFloat] = []
+        while renderer.hasActiveCameraAnimation, steps.count < 600 {
+            time += 1.0 / 60
+            renderer.update(time)
+            let center = renderer.cameraCampusCenter
+            steps.append(hypot(center.x - previous.x, center.y - previous.y))
+            previous = center
+        }
+
+        XCTAssertFalse(renderer.hasActiveCameraAnimation)
+        XCTAssertGreaterThan(steps.count, 20)
+        XCTAssertLessThan(steps.count, 120)
+        // Each frame moves a little less than the one before it.
+        for (earlier, later) in zip(steps, steps.dropFirst()) {
+            XCTAssertLessThanOrEqual(later, earlier + 0.000_001)
+        }
+    }
+
+    @MainActor
+    func testSlowReleaseAndTouchesStopTheCoast() {
+        let renderer = UnifiedBigSightScene(campus: makeGridAlignedCampus())
+        let host = UnifiedMapHostView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        host.layoutIfNeeded()
+        host.mapView.presentScene(renderer)
+        renderer.zoom(by: 4, around: CGPoint(x: 195, y: 422), in: host.mapView)
+
+        renderer.endPan(velocity: CGPoint(x: 30, y: 20), in: host.mapView)
+        XCTAssertFalse(renderer.hasActiveCameraAnimation)
+
+        renderer.endPan(velocity: CGPoint(x: 0, y: 900), in: host.mapView)
+        XCTAssertTrue(renderer.hasActiveCameraAnimation)
+        renderer.beginGesture()
+        XCTAssertFalse(renderer.hasActiveCameraAnimation)
+    }
+
     private func makeGridAlignedCampus() -> BigSightCampusScene {
         let scene = CatalogMapScene(
             id: .init(day: 1, mapID: 1),

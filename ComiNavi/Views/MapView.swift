@@ -1897,11 +1897,16 @@ private struct InteractiveMapCanvas: View {
                 let target = MapCameraMath.projectedPan(
                     from: camera,
                     translation: value.translation,
-                    predictedEndTranslation: value.predictedEndTranslation,
+                    velocity: value.velocity,
                     geometry: cameraGeometry(viewportSize: viewportSize),
                     tuning: .venue
                 )
-                withAnimation(.interpolatingSpring(duration: 0.32, bounce: 0.02)) {
+                // An ease-out as long as the coast; the canvas has no frame
+                // loop to run the exponential slowdown itself.
+                let coast = MapPanInertia.coast(
+                    release: CGVector(dx: value.velocity.width, dy: value.velocity.height)
+                )
+                withAnimation(.timingCurve(0.15, 0.75, 0.3, 1, duration: max(0.2, coast.duration))) {
                     camera = target
                 }
             }
