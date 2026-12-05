@@ -1007,9 +1007,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 probeTime("zoomLayout") { collectionView.layoutIfNeeded() }
             }
             clipZoom(to: frame, arrangements: arrangements)
-            probeTime("coverPrefetch") {
-                prefetchCovers(for: frame, arrangements: arrangements)
-                prefetchCardTexts(layout.upcomingItems)
+            // A frame that changes no cell (a pinch's first, the release)
+            // leaves the prefetch to the next: in the first frame of a
+            // pinch it asks for every cover again and cost up to 5 ms.
+            if changes != .hold {
+                probeTime("coverPrefetch") {
+                    prefetchCovers(for: frame, arrangements: arrangements)
+                    prefetchCardTexts(layout.upcomingItems)
+                }
             }
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
