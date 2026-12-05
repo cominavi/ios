@@ -119,9 +119,9 @@ and the [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei401
   20°24′–20°27′ N, 136°03′–136°08′ E, far from Tokyo) also need
   「GRUS画像（© Axelspace）」; the tool is not for that area.
 - **No copies.** Do not bulk-download the tiles, and do not store or commit
-  them into this repository or the app. The page requests tiles from GSI on
-  demand, as the view needs them; MapLibre keeps recent tiles only in the
-  browser's memory.
+  them into this repository or the app. The page loads tiles from GSI on
+  demand. MapLibre can reuse recent tiles from memory, and the browser may also
+  cache tile responses.
 - **Edited works.** The content terms (PDL 1.0) ask that a work made by editing
   the content says so, for example
   「地理院タイル（全国最新写真（シームレス））を加工して作成」, and that it does not
