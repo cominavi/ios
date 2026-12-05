@@ -44,6 +44,13 @@ struct SharedPlanAddCirclesSheet: View {
         _isSearchPresented = State(initialValue: start == .search)
     }
 
+    /// Nothing to pick from yet: no favorite left to add and nothing to
+    /// import, so the sheet says what the search is for instead of
+    /// standing empty.
+    private var showsSearchHint: Bool {
+        trimmedQuery.isEmpty && favorites != nil && favoritesToAdd.isEmpty && importCirclemsFavorites == nil
+    }
+
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var inPlan: Set<Int> {
@@ -75,6 +82,19 @@ struct SharedPlanAddCirclesSheet: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
+            .overlay {
+                if showsSearchHint {
+                    ContentUnavailableView {
+                        Label {
+                            Text("Search Circles", tableName: "SharedPlans", comment: "Button in the empty plan")
+                        } icon: {
+                            Image(systemName: "magnifyingglass")
+                        }
+                    } description: {
+                        Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
+                    }
+                }
+            }
             .searchable(
                 text: $query,
                 isPresented: $isSearchPresented,
@@ -166,7 +186,7 @@ struct SharedPlanAddCirclesSheet: View {
                 Text("Your Favorites · \(favorites.count)", tableName: "SharedPlans", comment: "Add to Plan section; the argument is how many favorites are not in the plan")
             }
         } footer: {
-            if self.favorites != nil, favorites.isEmpty {
+            if self.favorites != nil, favorites.isEmpty, !showsSearchHint {
                 Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
             }
         }
