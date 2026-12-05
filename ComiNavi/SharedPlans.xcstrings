@@ -6677,7 +6677,7 @@
       }
     },
     "Circle Page" : {
-      "comment" : "Circle screen menu item: the circle's catalog page",
+      "comment" : "The circle's catalog page: the Circle screen header's label and a circle row's menu item",
       "localizations" : {
         "en" : {
           "stringUnit" : {

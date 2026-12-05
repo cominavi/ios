@@ -113,6 +113,43 @@ final class SharedPlanPlanModel {
         return ""
     }
 
+    // MARK: Circle page and map
+
+    /// The circle is in the open catalog, so it has a circle page and a
+    /// place on the map (§5.4, §5.10).
+    func hasCirclePage(_ wcID: Int) -> Bool {
+        isCatalogOpen && catalog(wcID) != nil
+    }
+
+    /// The catalog record the circle page shows, read from the device, so
+    /// the page is complete when it is pushed (§5.10).
+    func circlePage(_ wcID: Int) async -> SharedPlanCirclePage? {
+        guard hasCirclePage(wcID), let dataSource = catalogDataSource,
+              let record = await dataSource.getCircles(publicCircleIDs: [wcID])[wcID]
+        else { return nil }
+        return SharedPlanCirclePage(circle: record, dataSource: dataSource)
+    }
+
+    /// The Map tab at the circle's space, the way a shared location link
+    /// opens it.
+    func showOnMap(_ wcID: Int) {
+        guard let dataSource = catalogDataSource else { return }
+        Task {
+            guard let location = try? await dataSource.mapCatalog.bookmarkLocations(publicCircleIDs: [wcID]).first,
+                  let shared = SharedComiketLocation(
+                      eventNumber: dataSource.comiket.number,
+                      sceneID: .init(day: location.day, mapID: location.mapID),
+                      tableID: location.tableID,
+                      subspace: location.subspace
+                  )
+            else {
+                AppToast.showError(String(localized: "Couldn't find this space on the map"), subtitle: nil)
+                return
+            }
+            AppData.sharedLocationInbox.receive(url: shared.url)
+        }
+    }
+
     // MARK: Loading
 
     /// Loads the board and the member list, then keeps the catalog details
@@ -286,5 +323,22 @@ final class SharedPlanPlanModel {
         let active = board.members.values.filter(\.isActive).sorted { $0.colorIndex < $1.colorIndex }
         let mine = active.filter { $0.userID == me }
         return mine + active.filter { $0.userID != me }
+    }
+}
+
+/// A circle's catalog page, pushed from the Circle screen's header or a
+/// circle row's menu (§5.10). Two pages are the same when they show the
+/// same circle of the same Comiket.
+struct SharedPlanCirclePage: Hashable {
+    let circle: CirclemsDataSchema.ComiketCircleWC
+    let dataSource: CirclemsDataSource
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.circle.id == rhs.circle.id && lhs.circle.comiketNo == rhs.circle.comiketNo
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(circle.id)
+        hasher.combine(circle.comiketNo)
     }
 }
