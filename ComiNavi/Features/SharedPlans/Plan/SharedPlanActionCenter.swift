@@ -107,9 +107,16 @@ final class SharedPlanActionCenter {
             message = item.name
         case let .takingOver(others):
             title = item.name
-            message = part == 1
-                ? String(localized: "\(names(others)) is buying this. Mark it bought by you?", table: "SharedPlans", comment: "Confirmation before you tick an item someone else is buying")
-                : String(localized: "\(names(others)) is buying this. How many did you buy?", table: "SharedPlans", comment: "Confirmation and count before you tick an item someone else is buying several copies of")
+            let who = names(others)
+            if others.count > 1 {
+                message = part == 1
+                    ? String(localized: "\(who) are buying this. Mark it bought by you?", table: "SharedPlans", comment: "Confirmation before you tick an item two or more others are buying; the argument is their names")
+                    : String(localized: "\(who) are buying this. How many did you buy?", table: "SharedPlans", comment: "Confirmation and count before you tick an item two or more others are buying; the argument is their names")
+            } else {
+                message = part == 1
+                    ? String(localized: "\(who) is buying this. Mark it bought by you?", table: "SharedPlans", comment: "Confirmation before you tick an item someone else is buying")
+                    : String(localized: "\(who) is buying this. How many did you buy?", table: "SharedPlans", comment: "Confirmation and count before you tick an item someone else is buying several copies of")
+            }
         case let .unclear(buyers):
             title = item.name
             message = part == 1
@@ -256,7 +263,9 @@ final class SharedPlanActionCenter {
         let who = others.formatted(.list(type: .and))
         question = Question(
             title: item.name,
-            message: String(localized: "\(who) is buying this. Buy it instead? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before Buy It Instead"),
+            message: others.count > 1
+                ? String(localized: "\(who) are buying this. Buy it instead? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before Buy It Instead when two or more others are buying; the argument is their names")
+                : String(localized: "\(who) is buying this. Buy it instead? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before Buy It Instead"),
             choices: [Choice(title: String(localized: "Buy It Instead", table: "SharedPlans", comment: "Button")) { [weak self] in
                 self?.run(undo: String(localized: "You're buying \(item.name)", table: "SharedPlans", comment: "Undo toast after I'll Buy"), feedback: .selection) {
                     try SharedPlanWritePlanner.buyInstead(item, in: circle, me: me)
@@ -351,11 +360,14 @@ final class SharedPlanActionCenter {
                 try SharedPlanWritePlanner.removeMyWant(want, item: item, in: circle, me: me)
             }
         }
-        if let buyer = want.buyers.first(where: { $0.userID != me && $0.unbought > 0 }) {
-            let who = SharedPlanText.name(buyer.userID, in: board)
+        let buyers = want.buyers.filter { $0.userID != me && $0.unbought > 0 }
+        if !buyers.isEmpty {
+            let who = buyers.map { SharedPlanText.name($0.userID, in: board) }.formatted(.list(type: .and))
             question = Question(
                 title: item.name,
-                message: String(localized: "\(who) is buying this for you. Remove it anyway? \(who) will see that you don't need it.", table: "SharedPlans", comment: "Confirmation before removing a want someone is buying"),
+                message: buyers.count > 1
+                    ? String(localized: "\(who) are buying this for you. Remove it anyway? \(who) will see that you don't need it.", table: "SharedPlans", comment: "Confirmation before removing a want two or more people are buying; the argument is their names")
+                    : String(localized: "\(who) is buying this for you. Remove it anyway? \(who) will see that you don't need it.", table: "SharedPlans", comment: "Confirmation before removing a want someone is buying"),
                 choices: [Choice(title: String(localized: "Remove My Want", table: "SharedPlans", comment: "Button"), role: .destructive) { write() }]
             )
         } else {
