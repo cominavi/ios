@@ -54,8 +54,8 @@ Example: `{"kind": "official", "url": "https://www.bigsight.jp/english/download/
 | Level | What is on it |
 |---|---|
 | `1` (1F, default) | East Halls 1–8, the East Galleria ground floor, West Halls 1 and 2, South Halls 1 and 2, the West Atrium ground floor, outdoor ground, the Rinkai Line station exits. |
-| `2` (2F) | The Entrance Plaza (the deck at the Yurikamome station and the main entrance), the Connecting Bridge to the East, the East Galleria upper walkway, the West Atrium entrance hall, the decks around the West and South buildings. |
-| `4` (4F) | West Halls 3 and 4, South Halls 3 and 4, the West rooftop exhibition site, the 4F walkway between the West and South halls. |
+| `2` (2F) | The Entrance Plaza, the Event Plaza, the Yagura Bridge and the U11 deck, the Connecting Bridge to the East, the East Galleria upper walkway, the Entrance Hall and the North and South Concourses, the South 2F connecting passage. |
+| `4` (4F) | West Halls 3 and 4, South Halls 3 and 4, the Rooftop Exhibition Area, the S3/S4 corridor. |
 
 There is no level 3 in our data: no hall in use is on it.
 
@@ -66,13 +66,28 @@ There is no level 3 in our data: no hall in use is on it.
 - Buildings (`class: building`) and the venue boundary have every level and
   always show.
 - Outdoor ground is level 1. A raised deck is level 2.
-- Where are West 3 and 4, and South 3 and 4, and how does a user get there? They
-  are on 4F of the West and South buildings, directly above halls 1 and 2 of the
-  same building. A user goes from the Entrance Plaza (2F) into the West Atrium
-  and takes the escalators up to 4F. From the West 4F, a walkway leads to South 3
-  and 4. The base map draws those escalators on 2F and 4F (`levels: [2, 4]`), and
-  the West–South 4F walkway on 4F. #72 confirms each of these facts from the
-  official floor map; #78 draws them only from that source.
+- Where are West 3 and 4, and South 3 and 4, and how does a user get there?
+  They are on 4F, directly above halls 1 and 2 of the same building. West 3 and
+  4 surround the West Atrium void and adjoin the open-air Rooftop Exhibition
+  Area (4F). The official maps draw a separate "4F" inset beside the campus for
+  legibility; that inset is not the real position, and the base map draws the
+  halls on their real footprint. The ways up, all from the official floor plans
+  (`cominavi/docs` `venue/notes/bigsight-structure.md`):
+  - West: the West Atrium escalator 1F → 4F; or the stairs from the Event Plaza
+    (2F) up to the Rooftop Exhibition Area (4F) and into West 3 and 4.
+  - South: from the Entrance Plaza or Event Plaza (2F), along the South 2F
+    connecting passage, then the escalators, stairs or elevator up to 4F.
+  - Between them: West 4F and South 4F join through the Rooftop Exhibition Area
+    and the S3/S4 corridor.
+  The base map draws each of these stairs, escalators and elevators on every
+  level it joins.
+- The entrance level is 2F: the Entrance Plaza, the Yagura Bridge, the U11 deck
+  and the Connecting Bridge to the East Galleria are all on 2F. The default view
+  stays 1F because most halls in use are on 1F; the level switcher is always
+  visible (#70 decision 7).
+- Rooms on floors that the map does not model (for example the Conference
+  Tower's 6F and 7F changing rooms and cloak in C109) are event `area` features
+  on level 2, at the building's footprint, with the real floor in their `name`.
 
 ## Base map classes
 
