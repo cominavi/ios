@@ -3196,7 +3196,8 @@ final class SharedPlanStore {
     struct BatchOutcome: Equatable, Sendable {
         /// How many of the batch's operations ran before it stopped.
         let completedCount: Int
-        /// What Undo takes back: exactly the operations that ran.
+        /// What Undo takes back: exactly the operations that ran. Nil when
+        /// none of them can be taken back.
         let undo: SharedPlanUndoRecord?
         /// What stopped the batch part way; nil when every operation ran.
         let failure: SharedPlanError?
@@ -3245,9 +3246,12 @@ final class SharedPlanStore {
             planID: planID,
             now: now
         )
+        // An action with nothing to take back, such as an answer to a
+        // disagreement, offers no Undo.
+        let undo = writes.undoRecord(committed: completed)
         return BatchOutcome(
             completedCount: completed,
-            undo: completed > 0 ? writes.undoRecord(committed: completed) : nil,
+            undo: undo.entries.isEmpty ? nil : undo,
             failure: failure
         )
     }

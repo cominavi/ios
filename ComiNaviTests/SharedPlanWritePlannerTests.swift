@@ -197,6 +197,61 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertEqual(board.circles[0].items[0].bought, 4)
     }
 
+    /// Count Both answers a disagreement: two purchases written at once.
+    /// One device cannot write two values at once again, so an Undo could
+    /// only keep one of them and drop the other's purchase. The answer has
+    /// no Undo; it stays what the person chose.
+    func testUndoingCountBothNeverDropsOnePurchase() async throws {
+        let plan = try await BoardPlan()
+        let yuki = try await plan.want("新刊", qty: 2, by: "yuki")
+        let other = try await plan.fork()
+        try await plan.bought(yuki, 1, by: "aoi")
+        try await plan.bought(yuki, 1, by: "sora", in: other)
+        try await plan.merge(other)
+
+        var board = try await plan.board(me: "mika")
+        XCTAssertEqual(board.decisions.map(\.kind), [.boughtCount(base: 0, countBoth: 2)])
+        let writes = try Planner.settleBoughtCount(
+            of: board.circles[0].items[0].wants[0], to: 2, in: board.circles[0]
+        )
+        try await plan.apply(writes.mutations, by: "mika")
+
+        let record = writes.undoRecord()
+        XCTAssertEqual(record.entries, [], "an answer to a disagreement offers no Undo")
+        board = try await plan.board(me: "mika")
+        try await plan.apply(Planner.undo(record, board: board).mutations, by: "mika")
+        board = try await plan.board(me: "mika")
+        XCTAssertFalse(
+            board.decisions.isEmpty && board.circles[0].items[0].bought == 1,
+            "Undo must not settle the question as one side's count"
+        )
+        XCTAssertEqual(board.circles[0].items[0].bought, 2)
+    }
+
+    /// "Both" raises the wanter's quantity; its Undo lowers it again and
+    /// the over-claim comes back with both buyers, as it was.
+    func testUndoingBothBringsTheOverClaimBack() async throws {
+        let plan = try await BoardPlan()
+        let aoi = try await plan.want("色紙", by: "aoi")
+        try await plan.claim(aoi, buyer: "ren", 1, by: "ren")
+        try await plan.claim(aoi, buyer: "sora", 1, by: "sora")
+
+        var board = try await plan.board(me: "aoi")
+        let before = board.decisions.map(\.kind)
+        XCTAssertEqual(before.count, 1)
+        let writes = try Planner.changeQuantity(
+            of: board.circles[0].items[0].wants[0], to: 2, in: board.circles[0], me: "aoi"
+        )
+        try await plan.apply(writes.mutations, by: "aoi")
+        board = try await plan.board(me: "aoi")
+        XCTAssertTrue(board.decisions.isEmpty)
+
+        try await plan.apply(Planner.undo(writes.undoRecord(), board: board).mutations, by: "aoi")
+        board = try await plan.board(me: "aoi")
+        XCTAssertEqual(board.decisions.map(\.kind), before)
+        XCTAssertEqual(board.circles[0].items[0].wants[0].buyers.map(\.userID), ["ren", "sora"])
+    }
+
     func testChoosingOneBuyerOfAnOverClaimedWant() async throws {
         let plan = try await BoardPlan()
         let aoi = try await plan.want("新作カードゲーム", by: "aoi")

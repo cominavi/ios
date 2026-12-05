@@ -169,6 +169,33 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         await store.stopSync(planID: planA)
     }
 
+    /// Count Both on the team plan's double-bought want: recorded, with no
+    /// Undo to offer, so no toast can put one side's count back.
+    func testCountBothOffersNoUndo() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntilSynchronized(store)
+        try await store.refreshAllAllocationMembers(planID: planA)
+        await store.loadBoard(planID: planA)
+
+        let board = try XCTUnwrap(store.board(planID: planA, me: me))
+        let decision = try XCTUnwrap(board.decisions.first {
+            if case .boughtCount = $0.kind { return true }
+            return false
+        })
+        guard case let .boughtCount(_, countBoth) = decision.kind else { return }
+        let circle = try XCTUnwrap(board.circle(decision.wcID))
+        let want = try XCTUnwrap(circle.items.flatMap(\.wants).first { $0.needID == decision.needID })
+        let writes = try SharedPlanWritePlanner.settleBoughtCount(of: want, to: countBoth, in: circle)
+        let outcome = try await store.perform(writes, planID: planA)
+        XCTAssertEqual(outcome.completedCount, writes.mutations.count)
+        XCTAssertNil(outcome.failure)
+        XCTAssertNil(outcome.undo, "an answer to a disagreement offers no Undo")
+        await store.stopSync(planID: planA)
+    }
+
     func testAPlanWideHoldOutlivesTheScreenThatClosed() async throws {
         let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
         let store = makeStore(server)

@@ -505,9 +505,11 @@ enum SharedPlanWritePlanner {
         return plan
     }
 
-    /// Settles "How many were bought?" with `quantity` (Count Both or one
-    /// candidate). The write depends on every candidate, so it closes the
-    /// conflict even when the value is unchanged.
+    /// Settles "How many were bought?" with `quantity` (Count Both). The
+    /// write depends on every candidate, so it closes the conflict even when
+    /// the value is unchanged. It has no Undo: Undo could write back only
+    /// one of the values written at once, which drops the other person's
+    /// purchase (§5.7).
     static func settleBoughtCount(
         of want: SharedPlanBoard.Want,
         to quantity: Int,
@@ -520,7 +522,7 @@ enum SharedPlanWritePlanner {
         var plan = SharedPlanWritePlan(circle: circle.key)
         plan.append(
             .setFulfilledQuantity(quantity, needID: want.needID, circle: circle.key),
-            undo: .fulfilled(needID: want.needID, previous: want.bought, written: quantity)
+            undo: nil
         )
         return plan
     }
