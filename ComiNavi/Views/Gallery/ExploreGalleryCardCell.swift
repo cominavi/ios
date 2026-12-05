@@ -363,6 +363,7 @@ final class ExploreGalleryCardTextImage: @unchecked Sendable {
             key = [
                 "\(circle.id)", "\(width)", "\(scale)", "\(detail)",
                 "\(traits.userInterfaceStyle.rawValue)", "\(traits.accessibilityContrast.rawValue)",
+                "\(traits.legibilityWeight.rawValue)",
                 "\(fonts.title.pointSize)", "\(fonts.penName.pointSize)",
                 penName, title, space, spaceCode, badgeKey,
             ].joined(separator: "\u{1F}")

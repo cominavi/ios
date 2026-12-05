@@ -142,7 +142,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var needsMetricsUpdate = false
         private var horizontalInset: CGFloat
         private var artworkAspectRatio: CGFloat
-        private var cachedFonts: (category: UIContentSizeCategory, scale: CGFloat, fonts: ExploreGalleryCardFonts)?
+        private var cachedFonts: (
+            category: UIContentSizeCategory, scale: CGFloat, weight: UILegibilityWeight, fonts: ExploreGalleryCardFonts
+        )?
         /// The header height the arrangements use. A header change during a
         /// zoom clears it only once the zoom ends, with the metrics.
         private var measuredHeader: (width: CGFloat, version: Int, height: CGFloat)?
@@ -264,7 +266,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             self.longPress = longPress
             collectionView.resizeDelegate = self
             applySizeClass(horizontalSizeClass)
-            collectionView.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+            // Bold Text changes the card fonts as a text size does.
+            collectionView.registerForTraitChanges([
+                UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
+            ]) {
                 [weak self] (_: ExploreTouchCancellingCollectionView, _: UITraitCollection) in
                 self?.contentSizeCategoryDidChange()
             }
@@ -440,11 +445,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private func fonts(for traits: UITraitCollection) -> ExploreGalleryCardFonts {
             let category = traits.preferredContentSizeCategory
             let scale = traits.displayScale
-            if let cachedFonts, cachedFonts.category == category, cachedFonts.scale == scale {
+            let weight = traits.legibilityWeight
+            if let cachedFonts, cachedFonts.category == category, cachedFonts.scale == scale,
+               cachedFonts.weight == weight
+            {
                 return cachedFonts.fonts
             }
             let fonts = ExploreGalleryCardFonts(traits: traits)
-            cachedFonts = (category, scale, fonts)
+            cachedFonts = (category, scale, weight, fonts)
             return fonts
         }
 
