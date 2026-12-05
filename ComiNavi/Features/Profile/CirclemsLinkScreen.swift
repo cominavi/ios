@@ -18,6 +18,10 @@ struct CirclemsLinkScreen: View {
     /// shows the title only once the header's own title has scrolled under it.
     @State private var headerTitleBottom: CGFloat = 0
     @State private var showsBarTitle = false
+    @State private var scrollPosition = ScrollPosition()
+    @State private var visibleContent = VisibleContent()
+    /// The status glyph's column: wide enough for the widest glyph.
+    @ScaledMetric(relativeTo: .title3) private var statusGlyphWidth: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -49,10 +53,17 @@ struct CirclemsLinkScreen: View {
                 Text("Copy Favorites to Circle.ms", tableName: "Profile")
                     .font(.headline)
                     .lineLimit(1)
-                    .opacity(showsBarTitle ? 1 : 0)
-                    .accessibilityHidden(!showsBarTitle)
+                    .opacity(barShowsTitle ? 1 : 0)
+                    .accessibilityHidden(!barShowsTitle)
             }
         }
+    }
+
+    /// The bar shows the title once the header's own title has scrolled
+    /// under it, and always at accessibility sizes, where the header leaves
+    /// its title out so the status is on the first screen.
+    private var barShowsTitle: Bool {
+        showsBarTitle || dynamicTypeSize.isAccessibilitySize
     }
 
     private var circlemsIdentity: CominaviProfileIdentity? {
@@ -75,42 +86,91 @@ struct CirclemsLinkScreen: View {
             .readableWidth(ReadableWidth.form)
             .coordinateSpace(.named(Self.contentSpace))
         }
+        .scrollPosition($scrollPosition)
         .background(Color(uiColor: .systemGroupedBackground))
         .onScrollGeometryChange(for: Bool.self) { geometry in
             headerTitleBottom > 0 && geometry.contentOffset.y + geometry.contentInsets.top >= headerTitleBottom
         } action: { _, shows in
             withAnimation(.easeOut(duration: 0.15)) { showsBarTitle = shows }
         }
+        .onScrollGeometryChange(for: VisibleContent.self) { geometry in
+            VisibleContent(
+                top: geometry.contentOffset.y + geometry.contentInsets.top,
+                height: geometry.containerSize.height
+            )
+        } action: { _, visible in
+            visibleContent = visible
+        }
+    }
+
+    /// The part of the scroll content on screen, in the content's own
+    /// coordinates.
+    private struct VisibleContent: Equatable {
+        var top: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    /// Keeps the buttons under the finger when the status card above them
+    /// changes height. Below accessibility sizes the card keeps one height,
+    /// so this has nothing to do; at accessibility sizes the card fits its
+    /// words, so the page scrolls by the difference while the buttons are on
+    /// screen. While they are not, the page stays where the person put it.
+    private func keepActionsInPlace(from old: CGFloat, to new: CGFloat) {
+        let delta = new - old
+        guard old > 0, abs(delta) > 0.5,
+              old >= visibleContent.top, old <= visibleContent.top + visibleContent.height
+        else { return }
+        scrollPosition.scrollTo(y: max(visibleContent.top + delta, 0))
     }
 
     // MARK: - Header
 
+    /// The picture, the title and what the feature does. At accessibility
+    /// sizes the picture and the title leave (the bar holds the title), and
+    /// the sentence too once linked, so the status card leads the page: the
+    /// tiles would squeeze the line between them to nothing, and the large
+    /// title alone filled the first screen.
+    @ViewBuilder
     private func header(_ flow: CirclemsFlowIllustration.State) -> some View {
-        VStack(spacing: Spacing.large) {
-            // A picture of what the words say: at accessibility sizes the
-            // words need the room, and the tiles would squeeze the line
-            // between them to nothing.
-            if !dynamicTypeSize.isAccessibilitySize {
-                CirclemsFlowIllustration(state: flow)
+        if dynamicTypeSize.isAccessibilitySize {
+            if flow == .notLinked {
+                headerSubtitle
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .wrapsFully()
             }
+        } else {
+            fullHeader(flow)
+        }
+    }
+
+    private var headerSubtitle: some View {
+        Text(
+            "Circles you favorite in ComiNavi are added to your Circle.ms favorites too.",
+            tableName: "Profile"
+        )
+        .font(.rowSubtitle)
+        .foregroundStyle(.secondary)
+    }
+
+    private func fullHeader(_ flow: CirclemsFlowIllustration.State) -> some View {
+        VStack(spacing: Spacing.large) {
+            CirclemsFlowIllustration(state: flow)
             VStack(spacing: Spacing.small) {
                 Text("Copy Favorites to Circle.ms", tableName: "Profile")
                     // The page's own title, drawn large as Settings' feature
                     // pages do under their icon; the bar shows it once this
                     // line scrolls away.
                     .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
+                    // The bar's title is the page's heading for VoiceOver
+                    // even while it is drawn clear, so this one is not read
+                    // a second time.
+                    .accessibilityHidden(true)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .named(Self.contentSpace)).maxY
                     } action: { bottom in
                         headerTitleBottom = bottom
                     }
-                Text(
-                    "Circles you favorite in ComiNavi are added to your Circle.ms favorites too.",
-                    tableName: "Profile"
-                )
-                .font(.rowSubtitle)
-                .foregroundStyle(.secondary)
+                headerSubtitle
             }
             .multilineTextAlignment(.center)
             .wrapsFully()
@@ -129,7 +189,7 @@ struct CirclemsLinkScreen: View {
         }
         CirclemsFactCard(facts: [
             .init(
-                symbol: "arrow.triangle.2.circlepath",
+                symbol: "checkmark.shield",
                 title: Text("Nothing on Circle.ms is deleted", tableName: "Profile"),
                 detail: Text(
                     "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there.",
@@ -187,7 +247,7 @@ struct CirclemsLinkScreen: View {
                 detail: Text("They stay in your ComiNavi account whether copying is on or off.", tableName: "Profile")
             ),
             .init(
-                symbol: "arrow.triangle.2.circlepath",
+                symbol: "checkmark.shield",
                 title: Text("Nothing on Circle.ms is deleted", tableName: "Profile"),
                 detail: Text(
                     "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there.",
@@ -199,29 +259,32 @@ struct CirclemsLinkScreen: View {
 
     /// The headline says whether copying is working; the switch under it
     /// is the choice that headline reports on.
+    ///
+    /// The words take the height of the tallest state the card can show, so
+    /// a copy that starts, finishes or fails never moves the switch or Copy
+    /// Now; the lines of a shorter state sit in the middle of that room.
     private func statusCard(_ status: CirclemsPageStatus, copyStore: CirclemsCopyStore) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            dynamicTypeSize.circlemsGlyphRow {
-                CirclemsStatusGlyph(tone: status.tone)
-                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                    Text(status.headline)
-                        .font(.rowTitle)
-                        .foregroundStyle(status.tone == .warning ? Color.orange : Color.primary)
-                    Text(status.detail)
-                        .font(.rowSubtitle)
-                        .foregroundStyle(.secondary)
-                    if let footnote = status.footnote {
-                        Text(footnote)
-                            .font(.meta)
-                            .foregroundStyle(.secondary)
+            ZStack(alignment: .leading) {
+                // Not at accessibility sizes: there the tallest state is
+                // several lines taller than the others, which left half a
+                // screen of blank card, and the page scrolls anyway.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    let date = copyStore.lastOutcome?.date ?? Date()
+                    ForEach(Array(CirclemsPageStatus.everyState(date: date).enumerated()), id: \.offset) { _, state in
+                        statusLines(state) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                        }
+                        .hidden()
                     }
                 }
-                .wrapsFully()
-                .frame(maxWidth: .infinity, alignment: .leading)
+                statusLines(status) {
+                    CirclemsStatusGlyph(tone: status.tone)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("profile-circlems-status")
             }
             .padding(Spacing.cardPadding)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("profile-circlems-status")
 
             Divider()
                 .padding(.leading, Spacing.cardPadding)
@@ -251,11 +314,46 @@ struct CirclemsLinkScreen: View {
         .surface(.card, padding: 0)
     }
 
-    /// Copy Now, and Sign In Again when signing in may help. Copy Now stays
-    /// in its place while a copy runs, so nothing moves under the finger.
+    /// A state's glyph and words. The glyph has a column of its own width,
+    /// so the headline starts at one x whichever glyph is shown. The
+    /// headline is primary text: the orange glyph and picture carry the
+    /// warning, and orange words on the card read at about 2:1.
+    private func statusLines<Glyph: View>(
+        _ status: CirclemsPageStatus,
+        @ViewBuilder glyph: () -> Glyph
+    ) -> some View {
+        dynamicTypeSize.circlemsGlyphRow {
+            glyph()
+                .font(.title3.weight(.semibold))
+                .frame(
+                    width: dynamicTypeSize.isAccessibilitySize ? nil : statusGlyphWidth,
+                    alignment: .leading
+                )
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(status.headline)
+                    .font(.rowTitle)
+                Text(status.detail)
+                    .font(.rowSubtitle)
+                    .foregroundStyle(.secondary)
+                if let footnote = status.footnote {
+                    Text(footnote)
+                        .font(.meta)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .wrapsFully()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// One full-width button in one place: Copy Now, or Sign In Again in its
+    /// place when Circle.ms asked for it. When signing in only may help,
+    /// Sign In Again is a text button under Copy Now, so Copy Now keeps its
+    /// width and place in every state, and stays there, turned off, while
+    /// a copy runs.
     @ViewBuilder
     private func actions(_ status: CirclemsPageStatus, copyStore: CirclemsCopyStore) -> some View {
-        AdaptiveButtonRow {
+        VStack(spacing: Spacing.xSmall) {
             if status.offersCopyNow {
                 Button {
                     guard let dataSource = catalogLibrary.dataSource else { return }
@@ -279,10 +377,15 @@ struct CirclemsLinkScreen: View {
                         Text("Sign In Again", tableName: "Profile")
                     }
                 }
-                .buttonStyle(status.signIn == .required ? .primaryAction : .secondaryAction)
+                .buttonStyle(status.signIn == .required ? .primaryAction : .tertiaryAction)
                 .disabled(isLinking)
                 .accessibilityIdentifier("profile-circlems-sign-in-again")
             }
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .named(Self.contentSpace)).minY
+        } action: { old, new in
+            keepActionsInPlace(from: old, to: new)
         }
     }
 
@@ -490,11 +593,17 @@ struct CirclemsFlowIllustration: View {
                 .frame(maxWidth: 112)
                 .frame(height: tile)
             endpoint(name: "Circle.ms") {
+                // The service's name set as letters on a tinted plate, not
+                // its logo and not a generic globe, which reads as "the web".
                 ZStack {
                     Color(uiColor: .secondarySystemGroupedBackground)
-                    Image(systemName: "globe")
-                        .font(.system(size: tile * 0.44, weight: .medium))
+                    // 0.12: inside the 0.08–0.14 tint-fill range of the Color rules.
+                    Color.accentColor.opacity(0.12)
+                    Text(verbatim: "C.ms")
+                        .font(.system(size: tile * 0.3, weight: .heavy, design: .rounded))
                         .foregroundStyle(Color.accentColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
             }
         }

@@ -45,6 +45,27 @@ struct CirclemsPageStatus: Equatable {
     /// stays in its place, turned off.
     let offersCopyNow: Bool
 
+    /// Every state the card can show, dated `date`, so the card can take the
+    /// height of the tallest: then a copy that starts, finishes or fails
+    /// never moves the switch or Copy Now under the finger.
+    static func everyState(date: Date) -> [CirclemsPageStatus] {
+        typealias Outcome = CirclemsCopyStore.Outcome
+        // Wide counts, so a large copy fits the room kept for its line.
+        var copied = Outcome(kind: .copied, date: date, eventNumber: 0)
+        copied.addedCount = 999
+        copied.updatedCount = 999
+        let failures: [Outcome] = CirclemsCopyStore.FailureReason.allCases.map { reason in
+            var failed = Outcome(kind: .failed, date: date, eventNumber: 0)
+            failed.reason = reason
+            return failed
+        }
+        let outcomes: [Outcome?] = [nil, copied, Outcome(kind: .needsSignIn, date: date, eventNumber: 0)] + failures
+        return [CirclemsPageStatus(isEnabled: true, isCopying: true, lastOutcome: nil)]
+            + [true, false].flatMap { isEnabled in
+                outcomes.map { CirclemsPageStatus(isEnabled: isEnabled, isCopying: false, lastOutcome: $0) }
+            }
+    }
+
     init(isEnabled: Bool, isCopying: Bool, lastOutcome: CirclemsCopyStore.Outcome?) {
         let tried = lastOutcome.map {
             String(localized: "Last tried \(ProfileFormatting.relativeDayAndTime($0.date))", table: "Profile")

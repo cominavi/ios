@@ -159,7 +159,7 @@ final class CirclemsCopyStore {
 
     /// Why a copy didn't finish, in words a person can act on. Server
     /// messages are for engineers and never shown.
-    enum FailureReason: String, Codable, Equatable, Sendable {
+    enum FailureReason: String, Codable, Equatable, Sendable, CaseIterable {
         case offline
         case signedOut
         /// The service could not use the Circle.ms connection it keeps:
@@ -176,10 +176,7 @@ final class CirclemsCopyStore {
             case .signedOut:
                 String(localized: "Sign in to ComiNavi again to copy.", table: "Profile")
             case .circlemsConnection:
-                String(
-                    localized: "Circle.ms didn't accept the connection. Try Copy Now later, or sign in again if this keeps happening.",
-                    table: "Profile"
-                )
+                String(localized: "Try Copy Now later. If this keeps happening, sign in again.", table: "Profile")
             case .unavailable:
                 String(localized: "The copy didn't go through. Try again later.", table: "Profile")
             }

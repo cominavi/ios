@@ -2254,40 +2254,6 @@
         }
       }
     },
-    "Circle.ms didn't accept the connection. Try Copy Now later, or sign in again if this keeps happening." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms didn't accept the connection. Try Copy Now later, or sign in again if this keeps happening."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msが接続を受け付けませんでした。しばらくしてから「今すぐコピー」をお試しください。続く場合は再ログインしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms가 연결을 받아들이지 않았습니다. 잠시 후 ‘지금 복사’를 다시 눌러 보고, 계속되면 다시 로그인하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms 未接受连接。请稍后再试一次“立即复制”，如果仍然如此，请重新登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms 未接受連線。請稍後再試一次「立即複製」，如果仍然如此，請重新登入"
-          }
-        }
-      }
-    },
     "Circle.ms wasn't linked" : {
       "localizations" : {
         "en" : {
@@ -7724,6 +7690,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重試"
+          }
+        }
+      }
+    },
+    "Try Copy Now later. If this keeps happening, sign in again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Copy Now later. If this keeps happening, sign in again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しばらくしてから「今すぐコピー」をお試しください。続く場合は再ログインしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 후 ‘지금 복사’를 다시 눌러 보세요. 계속되면 다시 로그인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请稍后再试一次“立即复制”。如果仍然如此，请重新登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請稍後再試一次「立即複製」。如果仍然如此，請重新登入"
           }
         }
       }

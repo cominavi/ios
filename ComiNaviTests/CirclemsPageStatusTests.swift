@@ -77,6 +77,19 @@ final class CirclemsPageStatusTests: XCTestCase {
         XCTAssertTrue(status.offersCopyNow)
     }
 
+    func testEveryStateCoversEachKindToneAndAction() {
+        let states = CirclemsPageStatus.everyState(date: now)
+        XCTAssertEqual(
+            Set(states.map(\.kind)),
+            [.copying, .needsSignIn, .couldNotConnect, .didNotFinish, .on, .off]
+        )
+        // Each failure reason's own line is among the states the card makes room for.
+        for reason in CirclemsCopyStore.FailureReason.allCases {
+            XCTAssertTrue(states.contains { $0.detail == reason.text }, "\(reason)")
+        }
+        XCTAssertTrue(states.contains { $0.footnote == "999 added, 999 updated" })
+    }
+
     func testAnotherFailureSaysWhyAndWhenWithoutOfferingSignIn() {
         var offline = CirclemsCopyStore.Outcome(kind: .failed, date: now, eventNumber: 104)
         offline.reason = .offline
