@@ -116,13 +116,16 @@ struct SharedPlanCircleScreen: View {
             let data = SharedPlanBoardRows.itemRow(item, in: circle, board: board, context: context)
             return .init(id: data.id, content: .item(data), isNavigable: false)
         }
+        // Off like the row controls when editing is not possible: drawn
+        // dimmed, and a tap says why instead of opening the sheet (§8.1).
+        let canAdd = model.disabledReason == nil
         itemRows.append(.init(
             id: "add-item",
             content: .line(SharedPlanLineRowData(
                 symbol: "plus",
                 text: String(localized: "Add an Item", table: "SharedPlans", comment: "Row and sheet title: add an item at this circle"),
-                isAccent: true,
-                isSecondary: false
+                isAccent: canAdd,
+                isSecondary: !canAdd
             )),
             isNavigable: false
         ))
@@ -186,7 +189,11 @@ struct SharedPlanCircleScreen: View {
         let itemSelect = handlers.select
         handlers.select = { id in
             if id == "add-item" {
-                addItem(wcID)
+                if let reason = model.disabledReason {
+                    actions.explain(reason)
+                } else {
+                    addItem(wcID)
+                }
             } else {
                 itemSelect(id)
             }
