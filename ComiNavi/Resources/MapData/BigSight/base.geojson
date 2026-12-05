@@ -1,0 +1,2564 @@
+{
+ "type": "FeatureCollection",
+ "schema": "cominavi.basemap",
+ "schemaVersion": 1,
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7927625,
+       35.6295373
+      ],
+      [
+       139.7929448,
+       35.6296276
+      ],
+      [
+       139.793149,
+       35.6291577
+      ],
+      [
+       139.7944013,
+       35.6276148
+      ],
+      [
+       139.7944671,
+       35.6274623
+      ],
+      [
+       139.7955984,
+       35.6260706
+      ],
+      [
+       139.795721,
+       35.6261348
+      ],
+      [
+       139.7959023,
+       35.6259211
+      ],
+      [
+       139.7967868,
+       35.6264004
+      ],
+      [
+       139.7954228,
+       35.6280966
+      ],
+      [
+       139.7964551,
+       35.6286553
+      ],
+      [
+       139.7958046,
+       35.6294707
+      ],
+      [
+       139.7958388,
+       35.629485
+      ],
+      [
+       139.7958005,
+       35.6295337
+      ],
+      [
+       139.795786,
+       35.6295261
+      ],
+      [
+       139.7951591,
+       35.6302195
+      ],
+      [
+       139.7954384,
+       35.6303577
+      ],
+      [
+       139.7951705,
+       35.6306851
+      ],
+      [
+       139.7952232,
+       35.6310069
+      ],
+      [
+       139.7961625,
+       35.6310106
+      ],
+      [
+       139.7963406,
+       35.6307787
+      ],
+      [
+       139.796936,
+       35.6300455
+      ],
+      [
+       139.797013,
+       35.6300868
+      ],
+      [
+       139.7970436,
+       35.6300492
+      ],
+      [
+       139.7994429,
+       35.6313294
+      ],
+      [
+       139.7993797,
+       35.6314072
+      ],
+      [
+       139.7994482,
+       35.631444
+      ],
+      [
+       139.7992529,
+       35.6316846
+      ],
+      [
+       139.7998895,
+       35.6320285
+      ],
+      [
+       139.7998165,
+       35.6343336
+      ],
+      [
+       139.7997768,
+       35.6343821
+      ],
+      [
+       139.7996303,
+       35.6343029
+      ],
+      [
+       139.79967,
+       35.6342544
+      ],
+      [
+       139.79851,
+       35.6336272
+      ],
+      [
+       139.7986192,
+       35.6334938
+      ],
+      [
+       139.7959686,
+       35.632055
+      ],
+      [
+       139.7964928,
+       35.631417
+      ],
+      [
+       139.796137,
+       35.6312416
+      ],
+      [
+       139.7952612,
+       35.6312381
+      ],
+      [
+       139.7952694,
+       35.6312881
+      ],
+      [
+       139.7951782,
+       35.6312881
+      ],
+      [
+       139.7950878,
+       35.6307485
+      ],
+      [
+       139.7942689,
+       35.6303433
+      ],
+      [
+       139.7942297,
+       35.6303922
+      ],
+      [
+       139.7941719,
+       35.6303591
+      ],
+      [
+       139.7936074,
+       35.631049
+      ],
+      [
+       139.7921255,
+       35.6303159
+      ],
+      [
+       139.7927625,
+       35.6295373
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "site.bigsight",
+    "class": "site",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "東京ビッグサイト",
+     "en": "Tokyo Big Sight"
+    },
+    "source": {
+     "kind": "aerial",
+     "url": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto",
+     "note": "Envelope of the exhibition buildings and their decks"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7963205,
+       35.6308065
+      ],
+      [
+       139.7963406,
+       35.6307787
+      ],
+      [
+       139.796936,
+       35.6300455
+      ],
+      [
+       139.797013,
+       35.6300868
+      ],
+      [
+       139.7970436,
+       35.6300492
+      ],
+      [
+       139.7977655,
+       35.6304365
+      ],
+      [
+       139.7977421,
+       35.6304653
+      ],
+      [
+       139.7978013,
+       35.6304971
+      ],
+      [
+       139.797865,
+       35.6305312
+      ],
+      [
+       139.797892,
+       35.6304979
+      ],
+      [
+       139.7985844,
+       35.6308693
+      ],
+      [
+       139.7985479,
+       35.6309143
+      ],
+      [
+       139.7986093,
+       35.6309472
+      ],
+      [
+       139.7986735,
+       35.6309817
+      ],
+      [
+       139.7987103,
+       35.6309364
+      ],
+      [
+       139.7994429,
+       35.6313294
+      ],
+      [
+       139.7993797,
+       35.6314072
+      ],
+      [
+       139.7994482,
+       35.631444
+      ],
+      [
+       139.7988884,
+       35.6321334
+      ],
+      [
+       139.7992419,
+       35.6323202
+      ],
+      [
+       139.7991777,
+       35.6323973
+      ],
+      [
+       139.7991366,
+       35.6323785
+      ],
+      [
+       139.7991201,
+       35.6324019
+      ],
+      [
+       139.7991563,
+       35.6324204
+      ],
+      [
+       139.7989804,
+       35.6326247
+      ],
+      [
+       139.7990342,
+       35.6326524
+      ],
+      [
+       139.7990042,
+       35.6326919
+      ],
+      [
+       139.799032,
+       35.6327068
+      ],
+      [
+       139.7984613,
+       35.6334081
+      ],
+      [
+       139.7976335,
+       35.6329588
+      ],
+      [
+       139.7967909,
+       35.6325014
+      ],
+      [
+       139.7959686,
+       35.632055
+      ],
+      [
+       139.7965053,
+       35.6314018
+      ],
+      [
+       139.7964591,
+       35.6313756
+      ],
+      [
+       139.7964653,
+       35.6313672
+      ],
+      [
+       139.7964345,
+       35.6313518
+      ],
+      [
+       139.7962729,
+       35.6312714
+      ],
+      [
+       139.7962873,
+       35.6312555
+      ],
+      [
+       139.7963526,
+       35.6311831
+      ],
+      [
+       139.7963414,
+       35.6310395
+      ],
+      [
+       139.7963402,
+       35.6310242
+      ],
+      [
+       139.7962161,
+       35.6309587
+      ],
+      [
+       139.7962905,
+       35.6308662
+      ],
+      [
+       139.7964136,
+       35.6309326
+      ],
+      [
+       139.7964363,
+       35.6309141
+      ],
+      [
+       139.7963588,
+       35.6308763
+      ],
+      [
+       139.7963836,
+       35.630841
+      ],
+      [
+       139.7963205,
+       35.6308065
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "building.east",
+    "class": "building",
+    "building": "east",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "東展示棟",
+     "en": "East Exhibition Halls"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/543048841",
+     "osm": "way/543048841",
+     "note": "Footprint checked against the GSI aerial photo"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7998895,
+       35.6320285
+      ],
+      [
+       139.7998655,
+       35.6327872
+      ],
+      [
+       139.7998568,
+       35.6330618
+      ],
+      [
+       139.7998165,
+       35.6343336
+      ],
+      [
+       139.7997768,
+       35.6343821
+      ],
+      [
+       139.7996303,
+       35.6343029
+      ],
+      [
+       139.79967,
+       35.6342544
+      ],
+      [
+       139.79851,
+       35.6336272
+      ],
+      [
+       139.7988442,
+       35.6332189
+      ],
+      [
+       139.7989019,
+       35.6332501
+      ],
+      [
+       139.7991745,
+       35.6329171
+      ],
+      [
+       139.7992342,
+       35.6327253
+      ],
+      [
+       139.7993086,
+       35.6324862
+      ],
+      [
+       139.7995141,
+       35.6318257
+      ],
+      [
+       139.7998895,
+       35.6320285
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "building.east-new",
+    "class": "building",
+    "building": "east",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "東展示棟（東7・8ホール）",
+     "en": "East Exhibition Halls (7–8)"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/577366022",
+     "osm": "way/577366022",
+     "note": "Footprint checked against the GSI aerial photo"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7936238,
+       35.6288267
+      ],
+      [
+       139.7944797,
+       35.6277729
+      ],
+      [
+       139.794561,
+       35.6278165
+      ],
+      [
+       139.7946523,
+       35.6278655
+      ],
+      [
+       139.7946731,
+       35.6278766
+      ],
+      [
+       139.7947777,
+       35.6277474
+      ],
+      [
+       139.7949694,
+       35.6278512
+      ],
+      [
+       139.7953016,
+       35.6280309
+      ],
+      [
+       139.7954228,
+       35.6280966
+      ],
+      [
+       139.7964551,
+       35.6286553
+      ],
+      [
+       139.7958046,
+       35.6294707
+      ],
+      [
+       139.7958388,
+       35.629485
+      ],
+      [
+       139.7958005,
+       35.6295337
+      ],
+      [
+       139.795786,
+       35.6295261
+      ],
+      [
+       139.7954658,
+       35.6298803
+      ],
+      [
+       139.7951966,
+       35.6297266
+      ],
+      [
+       139.7948257,
+       35.6295268
+      ],
+      [
+       139.7948174,
+       35.6292176
+      ],
+      [
+       139.7947038,
+       35.6292357
+      ],
+      [
+       139.7946907,
+       35.6292511
+      ],
+      [
+       139.7945747,
+       35.629187
+      ],
+      [
+       139.7944524,
+       35.6291201
+      ],
+      [
+       139.7943789,
+       35.6290797
+      ],
+      [
+       139.7942841,
+       35.6290276
+      ],
+      [
+       139.7940499,
+       35.6290553
+      ],
+      [
+       139.7939286,
+       35.6289921
+      ],
+      [
+       139.7938813,
+       35.6289985
+      ],
+      [
+       139.7938018,
+       35.6290102
+      ],
+      [
+       139.7937775,
+       35.6289135
+      ],
+      [
+       139.7937789,
+       35.62891
+      ],
+      [
+       139.7936238,
+       35.6288267
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "building.west",
+    "class": "building",
+    "building": "west",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "西展示棟",
+     "en": "West Exhibition Halls"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/154080995",
+     "osm": "way/154080995",
+     "note": "Footprint checked against the GSI aerial photo"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7967868,
+       35.6264004
+      ],
+      [
+       139.7954228,
+       35.6280966
+      ],
+      [
+       139.7953016,
+       35.6280309
+      ],
+      [
+       139.7953705,
+       35.6279425
+      ],
+      [
+       139.795035,
+       35.6277668
+      ],
+      [
+       139.7949694,
+       35.6278512
+      ],
+      [
+       139.7947777,
+       35.6277474
+      ],
+      [
+       139.794816,
+       35.6277001
+      ],
+      [
+       139.7947895,
+       35.6277042
+      ],
+      [
+       139.7945888,
+       35.6277353
+      ],
+      [
+       139.7945664,
+       35.6276444
+      ],
+      [
+       139.7945408,
+       35.6276484
+      ],
+      [
+       139.7934791,
+       35.6289484
+      ],
+      [
+       139.7935276,
+       35.6289784
+      ],
+      [
+       139.7934654,
+       35.629056
+      ],
+      [
+       139.7934135,
+       35.6290286
+      ],
+      [
+       139.7932615,
+       35.6292148
+      ],
+      [
+       139.7932876,
+       35.6292301
+      ],
+      [
+       139.7931576,
+       35.6293881
+      ],
+      [
+       139.7930694,
+       35.6293409
+      ],
+      [
+       139.793149,
+       35.6291577
+      ],
+      [
+       139.7944013,
+       35.6276148
+      ],
+      [
+       139.7944275,
+       35.6275542
+      ],
+      [
+       139.7944671,
+       35.6274623
+      ],
+      [
+       139.7955984,
+       35.6260706
+      ],
+      [
+       139.795721,
+       35.6261348
+      ],
+      [
+       139.7959023,
+       35.6259211
+      ],
+      [
+       139.7967868,
+       35.6264004
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "building.south",
+    "class": "building",
+    "building": "south",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "南展示棟",
+     "en": "South Exhibition Halls"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/740163677",
+     "osm": "way/740163677",
+     "note": "Footprint checked against the GSI aerial photo"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7942297,
+       35.6303922
+      ],
+      [
+       139.7942112,
+       35.6303816
+      ],
+      [
+       139.7937737,
+       35.6301515
+      ],
+      [
+       139.7933222,
+       35.6299081
+      ],
+      [
+       139.7934662,
+       35.6297287
+      ],
+      [
+       139.7936172,
+       35.6295444
+      ],
+      [
+       139.7937831,
+       35.6293372
+      ],
+      [
+       139.7939106,
+       35.6291766
+      ],
+      [
+       139.7943216,
+       35.6293954
+      ],
+      [
+       139.7943713,
+       35.6294218
+      ],
+      [
+       139.7948213,
+       35.6296607
+      ],
+      [
+       139.794684,
+       35.6298315
+      ],
+      [
+       139.7945272,
+       35.6300241
+      ],
+      [
+       139.7943994,
+       35.6301812
+      ],
+      [
+       139.7943656,
+       35.6302227
+      ],
+      [
+       139.7942297,
+       35.6303922
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "building.conference",
+    "class": "building",
+    "building": "conference",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "会議棟",
+     "en": "Conference Tower"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/154080988",
+     "osm": "way/154080988",
+     "note": "Footprint checked against the GSI aerial photo"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.797744,
+       35.6305375
+      ],
+      [
+       139.7971971,
+       35.6312113
+      ],
+      [
+       139.7963744,
+       35.6308056
+      ],
+      [
+       139.7969213,
+       35.6301318
+      ],
+      [
+       139.797744,
+       35.6305375
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e1",
+    "class": "hall",
+    "hall": "E1",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東1ホール",
+     "en": "East Hall 1"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7985942,
+       35.6309568
+      ],
+      [
+       139.7980474,
+       35.6316305
+      ],
+      [
+       139.7971971,
+       35.6312113
+      ],
+      [
+       139.797744,
+       35.6305375
+      ],
+      [
+       139.7985942,
+       35.6309568
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e2",
+    "class": "hall",
+    "hall": "E2",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東2ホール",
+     "en": "East Hall 2"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7994152,
+       35.6313617
+      ],
+      [
+       139.7988683,
+       35.6320354
+      ],
+      [
+       139.7980474,
+       35.6316305
+      ],
+      [
+       139.7985942,
+       35.6309568
+      ],
+      [
+       139.7994152,
+       35.6313617
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e3",
+    "class": "hall",
+    "hall": "E3",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東3ホール",
+     "en": "East Hall 3"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.797285,
+       35.6318361
+      ],
+      [
+       139.7967381,
+       35.6325098
+      ],
+      [
+       139.7959157,
+       35.6321043
+      ],
+      [
+       139.7964626,
+       35.6314306
+      ],
+      [
+       139.797285,
+       35.6318361
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e4",
+    "class": "hall",
+    "hall": "E4",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東4ホール",
+     "en": "East Hall 4"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7981355,
+       35.6322555
+      ],
+      [
+       139.7975886,
+       35.6329293
+      ],
+      [
+       139.7967381,
+       35.6325098
+      ],
+      [
+       139.797285,
+       35.6318361
+      ],
+      [
+       139.7981355,
+       35.6322555
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e5",
+    "class": "hall",
+    "hall": "E5",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東5ホール",
+     "en": "East Hall 5"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7989565,
+       35.6326604
+      ],
+      [
+       139.7984096,
+       35.6333341
+      ],
+      [
+       139.7975886,
+       35.6329293
+      ],
+      [
+       139.7981355,
+       35.6322555
+      ],
+      [
+       139.7989565,
+       35.6326604
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e6",
+    "class": "hall",
+    "hall": "E6",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東6ホール",
+     "en": "East Hall 6"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7998576,
+       35.6330054
+      ],
+      [
+       139.7998172,
+       35.6341468
+      ],
+      [
+       139.7997114,
+       35.6342825
+      ],
+      [
+       139.7985526,
+       35.6337349
+      ],
+      [
+       139.7993192,
+       35.632751
+      ],
+      [
+       139.7998576,
+       35.6330054
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e7",
+    "class": "hall",
+    "hall": "E7",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東7ホール",
+     "en": "East Hall 7"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east-new transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7998908,
+       35.6320711
+      ],
+      [
+       139.799868,
+       35.6327121
+      ],
+      [
+       139.7993403,
+       35.6324628
+      ],
+      [
+       139.7995264,
+       35.6318989
+      ],
+      [
+       139.7998908,
+       35.6320711
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.e8",
+    "class": "hall",
+    "hall": "E8",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東8ホール",
+     "en": "East Hall 8"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the east-new transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7961135,
+       35.6287081
+      ],
+      [
+       139.7952604,
+       35.6297486
+      ],
+      [
+       139.7948974,
+       35.6295686
+      ],
+      [
+       139.7954948,
+       35.6288399
+      ],
+      [
+       139.7950629,
+       35.6286257
+      ],
+      [
+       139.7953186,
+       35.6283139
+      ],
+      [
+       139.7961135,
+       35.6287081
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.w1",
+    "class": "hall",
+    "hall": "W1",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "西1ホール",
+     "en": "West Hall 1"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the west transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7952605,
+       35.6282851
+      ],
+      [
+       139.7950048,
+       35.6285969
+      ],
+      [
+       139.7945729,
+       35.6283828
+      ],
+      [
+       139.7939754,
+       35.6291114
+      ],
+      [
+       139.7936124,
+       35.6289314
+      ],
+      [
+       139.7944656,
+       35.6278909
+      ],
+      [
+       139.7952605,
+       35.6282851
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.w2",
+    "class": "hall",
+    "hall": "W2",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "西2ホール",
+     "en": "West Hall 2"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the west transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7959023,
+       35.6290807
+      ],
+      [
+       139.795277,
+       35.6298433
+      ],
+      [
+       139.7947906,
+       35.6296021
+      ],
+      [
+       139.7954159,
+       35.6288395
+      ],
+      [
+       139.7959023,
+       35.6290807
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.w3",
+    "class": "hall",
+    "hall": "W3",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "西3ホール",
+     "en": "West Hall 3"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 4F inset of page 1; placed on the aerial photo by the west transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7962162,
+       35.6286979
+      ],
+      [
+       139.7959023,
+       35.6290807
+      ],
+      [
+       139.7954159,
+       35.6288395
+      ],
+      [
+       139.7953931,
+       35.6288673
+      ],
+      [
+       139.7944966,
+       35.6284228
+      ],
+      [
+       139.7948333,
+       35.6280121
+      ],
+      [
+       139.7962162,
+       35.6286979
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.w4",
+    "class": "hall",
+    "hall": "W4",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "西4ホール",
+     "en": "West Hall 4"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 4F inset of page 1; placed on the aerial photo by the west transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7958732,
+       35.6271427
+      ],
+      [
+       139.7954213,
+       35.6276934
+      ],
+      [
+       139.7948334,
+       35.6274016
+      ],
+      [
+       139.7952853,
+       35.6268509
+      ],
+      [
+       139.7958732,
+       35.6271427
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.s1",
+    "class": "hall",
+    "hall": "S1",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "南1ホール",
+     "en": "South Hall 1"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the south transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7963266,
+       35.6265901
+      ],
+      [
+       139.7958732,
+       35.6271427
+      ],
+      [
+       139.7952853,
+       35.6268509
+      ],
+      [
+       139.7957387,
+       35.6262984
+      ],
+      [
+       139.7963266,
+       35.6265901
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.s2",
+    "class": "hall",
+    "hall": "S2",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "南2ホール",
+     "en": "South Hall 2"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 1F; placed on the aerial photo by the south transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7958756,
+       35.6271366
+      ],
+      [
+       139.7954283,
+       35.6276817
+      ],
+      [
+       139.7948403,
+       35.62739
+      ],
+      [
+       139.7952877,
+       35.6268448
+      ],
+      [
+       139.7958756,
+       35.6271366
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.s3",
+    "class": "hall",
+    "hall": "S3",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南3ホール",
+     "en": "South Hall 3"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 4F inset of page 1; placed on the aerial photo by the south transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.79633,
+       35.6265828
+      ],
+      [
+       139.7958756,
+       35.6271366
+      ],
+      [
+       139.7952877,
+       35.6268448
+      ],
+      [
+       139.7957421,
+       35.626291
+      ],
+      [
+       139.79633,
+       35.6265828
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "hall.s4",
+    "class": "hall",
+    "hall": "S4",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南4ホール",
+     "en": "South Hall 4"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Inner walls, 4F inset of page 1; placed on the aerial photo by the south transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7992875,
+       35.6323334
+      ],
+      [
+       139.7990658,
+       35.6326066
+      ],
+      [
+       139.7960673,
+       35.631128
+      ],
+      [
+       139.796289,
+       35.6308548
+      ],
+      [
+       139.7992875,
+       35.6323334
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.east-galleria-1f",
+    "class": "walkway",
+    "kind": "galleria",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "ガレリア",
+     "en": "Galleria"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "East Galleria, 1F concourse between the hall rows"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7991828,
+       35.6322783
+      ],
+      [
+       139.7989631,
+       35.6325491
+      ],
+      [
+       139.7963827,
+       35.6312766
+      ],
+      [
+       139.7963327,
+       35.6313381
+      ],
+      [
+       139.796203,
+       35.6312741
+      ],
+      [
+       139.7962369,
+       35.6310583
+      ],
+      [
+       139.7963862,
+       35.6308992
+      ],
+      [
+       139.7991828,
+       35.6322783
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.east-galleria-2f",
+    "class": "walkway",
+    "kind": "galleria",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "ガレリア",
+     "en": "Galleria"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "East Galleria, 2F walkway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7954384,
+       35.6303577
+      ],
+      [
+       139.7951097,
+       35.6307593
+      ],
+      [
+       139.7940782,
+       35.630249
+      ],
+      [
+       139.7944069,
+       35.6298474
+      ],
+      [
+       139.7954384,
+       35.6303577
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.entrance-hall",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "エントランスホール",
+     "en": "Entrance Hall"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7942444,
+       35.6302705
+      ],
+      [
+       139.7936074,
+       35.631049
+      ],
+      [
+       139.7921255,
+       35.6303159
+      ],
+      [
+       139.7927625,
+       35.6295373
+      ],
+      [
+       139.7942444,
+       35.6302705
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.entrance-plaza",
+    "class": "walkway",
+    "kind": "plaza",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "エントランスプラザ",
+     "en": "Entrance Plaza"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "2F deck"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7954948,
+       35.6288399
+      ],
+      [
+       139.7948974,
+       35.6295686
+      ],
+      [
+       139.7939754,
+       35.6291114
+      ],
+      [
+       139.7945729,
+       35.6283828
+      ],
+      [
+       139.7954948,
+       35.6288399
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.west-atrium-1f",
+    "class": "walkway",
+    "kind": "atrium",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "アトリウム",
+     "en": "Atrium"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "West Atrium, 1F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7952157,
+       35.6312379
+      ],
+      [
+       139.7952157,
+       35.6310069
+      ],
+      [
+       139.7963101,
+       35.6310112
+      ],
+      [
+       139.7963101,
+       35.6312423
+      ],
+      [
+       139.7952157,
+       35.6312379
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.connecting-bridge",
+    "class": "walkway",
+    "kind": "bridge",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "連絡ブリッジ",
+     "en": "Connecting Bridge"
+    },
+    "source": {
+     "kind": "aerial",
+     "url": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto",
+     "note": "Roofed deck over the road; on the official campus plan, 2F (Facility_all_df.pdf, page 2)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7951782,
+       35.6312881
+      ],
+      [
+       139.7950467,
+       35.6305033
+      ],
+      [
+       139.7951406,
+       35.6305033
+      ],
+      [
+       139.7952694,
+       35.6312881
+      ],
+      [
+       139.7951782,
+       35.6312881
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.bridge-to-entrance-hall",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "連絡ブリッジ",
+     "en": "Connecting Bridge"
+    },
+    "source": {
+     "kind": "aerial",
+     "url": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto",
+     "note": "Covered walkway from the bridge to the Entrance Hall; on the official campus plan, 2F (page 2)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7970466,
+     35.6306683
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e1",
+    "class": "label",
+    "labelFor": "hall.e1",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東1ホール",
+     "en": "East Hall 1"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7978875,
+     35.6310819
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e2",
+    "class": "label",
+    "labelFor": "hall.e2",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東2ホール",
+     "en": "East Hall 2"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7987421,
+     35.6314988
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e3",
+    "class": "label",
+    "labelFor": "hall.e3",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東3ホール",
+     "en": "East Hall 3"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7966181,
+     35.6319747
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e4",
+    "class": "label",
+    "labelFor": "hall.e4",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東4ホール",
+     "en": "East Hall 4"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7974029,
+     35.632374
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e5",
+    "class": "label",
+    "labelFor": "hall.e5",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東5ホール",
+     "en": "East Hall 5"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.798276,
+     35.6327957
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e6",
+    "class": "label",
+    "labelFor": "hall.e6",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東6ホール",
+     "en": "East Hall 6"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7993665,
+     35.6335297
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e7",
+    "class": "label",
+    "labelFor": "hall.e7",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東7ホール",
+     "en": "East Hall 7"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.799688,
+     35.6323135
+    ]
+   },
+   "properties": {
+    "id": "label.hall-e8",
+    "class": "label",
+    "labelFor": "hall.e8",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東8ホール",
+     "en": "East Hall 8"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7954259,
+     35.6289771
+    ]
+   },
+   "properties": {
+    "id": "label.hall-w1",
+    "class": "label",
+    "labelFor": "hall.w1",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "西1ホール",
+     "en": "West Hall 1"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7944089,
+     35.6284586
+    ]
+   },
+   "properties": {
+    "id": "label.hall-w2",
+    "class": "label",
+    "labelFor": "hall.w2",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "西2ホール",
+     "en": "West Hall 2"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7953701,
+     35.6293474
+    ]
+   },
+   "properties": {
+    "id": "label.hall-w3",
+    "class": "label",
+    "labelFor": "hall.w3",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "西3ホール",
+     "en": "West Hall 3"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7953177,
+     35.6285422
+    ]
+   },
+   "properties": {
+    "id": "label.hall-w4",
+    "class": "label",
+    "labelFor": "hall.w4",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "西4ホール",
+     "en": "West Hall 4"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7954028,
+     35.6272848
+    ]
+   },
+   "properties": {
+    "id": "label.hall-s1",
+    "class": "label",
+    "labelFor": "hall.s1",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "南1ホール",
+     "en": "South Hall 1"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7957789,
+     35.6267136
+    ]
+   },
+   "properties": {
+    "id": "label.hall-s2",
+    "class": "label",
+    "labelFor": "hall.s2",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "南2ホール",
+     "en": "South Hall 2"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7953168,
+     35.6272528
+    ]
+   },
+   "properties": {
+    "id": "label.hall-s3",
+    "class": "label",
+    "labelFor": "hall.s3",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南3ホール",
+     "en": "South Hall 3"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7958528,
+     35.626725
+    ]
+   },
+   "properties": {
+    "id": "label.hall-s4",
+    "class": "label",
+    "labelFor": "hall.s4",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南4ホール",
+     "en": "South Hall 4"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Centre of the hall"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  }
+ ]
+}
