@@ -95,7 +95,10 @@ prints:
   text blocks differ, so the centers do).
 - bars: the content offset, which drives the navigation bar, the search
   field and the scroll indicator, holds still through the pinch, and the
-  top inset (the search field) never changes during it.
+  top inset (the search field) never changes during it. `settle`: the same
+  through the settle up to its last frame, which moves the offset to rest
+  (the bars change there, after the grid has stopped, and the rest frame
+  that follows draws the same picture).
 - settle: the same for every later pair of settle frames; settle anchor:
   where the anchor is drawn against where the spring puts it. Limit 0.5 pt.
 - hand-off: how far any cell moves between the last spring frame and the
@@ -117,11 +120,21 @@ prints:
   without the probe's own sampling: max, p95, median, how many frames went
   over WORK_BUDGET_MS and how many of those built cells, and the thread's
   CPU time (cpuMax, cpuP95; far below the wall-clock time, the thread
-  waited for a CPU on a busy Mac rather than worked). commits: the
+  waited for a CPU on a busy Mac rather than worked). `cpuOverBudget`: the
+  frames whose CPU time went over WORK_BUDGET_MS, and how many of them
+  changed which cells exist (built, added or removed one). commits: the
   commits alone. longest frame: the longest a frame stayed on screen
   (between the display frames two samples reached). Any frame on screen
   longer than MAX_INTERVAL_MS fails, listed with its main-thread and
-  commit time and the cells it built and created.
+  commit time and the cells it built, created, added and removed.
+- release CPU: the main thread's CPU time in the release frame and the
+  frame after it, split into the zoom's own code (`zoom`: the pinch
+  handler and the settle tick, the layout they force included), the
+  collection view's layout passes (`layout`, wherever they ran), cell
+  builds, the commit and everything else (`other`: UIKit outside these,
+  such as the navigation bar), with the cells built, added and removed.
+  Over RELEASE_CPU_LIMIT_MS fails: the release must cost no more than an
+  ordinary frame at 120 Hz.
 - opened: a card's detail page opened during the gesture. Fails: no
   scenario taps a card, and a touch that lands during a zoom never opens
   one.
@@ -163,6 +176,9 @@ WORK_BUDGET_MS = 4.0
 MAX_INTERVAL_MS = 25.0
 # Half a 60 Hz display frame of main-thread CPU time.
 HALF_FRAME_MS = 8.0
+# The most main-thread CPU time the release frame and the frame after it
+# may take: one 120 Hz display frame, less a little for the render server.
+RELEASE_CPU_LIMIT_MS = 8.0
 
 
 def dist(a, b) -> float:
@@ -487,8 +503,16 @@ def release_components(gesture: list[dict], release_index: int, frame: float) ->
         s, tx, ty = layer[columns][3:6]
         values.append((row["logWidth"], s * anchor[0] + tx, s * anchor[1] + ty, row.get("presented", row["target"])))
     steps = []
-    for a, b in zip(values, values[1:]):
+    for index, (a, b) in enumerate(zip(values, values[1:])):
         frames = max(round((b[3] - a[3]) / frame), 1)
+        if index == 0:
+            # The fingers' own step before the release, per display frame of
+            # their motion: by the touches' times, as the input does not
+            # arrive once per display frame (a frame that got no touch shows
+            # the same picture, and the next one a whole touch step).
+            first, last = window[0].get("touchTime"), window[1].get("touchTime")
+            if first is not None and last is not None and last - first > frame / 4:
+                frames = (last - first) / frame
         steps.append([(b[i] - a[i]) / frames for i in range(3)])
     # The release frame shows the fingers' motion from the picture before
     # it to their newest touches, and then the spring's time: one frame,
@@ -976,6 +1000,17 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         finish(result, gesture, release_index, gesture[-1], pinch)
         return result
 
+    # The bars hold still through the settle too, but for its last frame,
+    # which hands the rest offset over.
+    held = settle_rows[:-1]
+    settle_offsets = {round(r["offsetY"], 3) for r in held if "offsetY" in r}
+    settle_insets = {round(r["insetTop"], 3) for r in held if "insetTop" in r}
+    result["bars"]["settle"] = {"offsets": len(settle_offsets), "insets": sorted(settle_insets)}
+    if len(settle_offsets | pinch_offsets) > 1:
+        fail.append(f"the content offset moved during the settle: {sorted(settle_offsets)[:4]}")
+    if len(settle_insets) > 1:
+        fail.append(f"the top inset changed during the settle: {sorted(settle_insets)}")
+
     # Hand-off: the last spring frame against the rest layout.
     settled = gesture[settled_index]
     last_settle = settle_rows[-1] if settle_rows else release
@@ -1158,6 +1193,19 @@ def timing(result: dict, gesture: list[dict]) -> None:
             if counter_delta(a, b, "cellForItem") > 0:
                 over_building += 1
     result["mainMs"]["overBudgetBuildingCells"] = over_building
+    # Frames whose CPU time went over the budget, and those of them that
+    # changed which cells exist.
+    if "mainCpuMs" in rows[0]:
+        over_cpu = []
+        counted = {id(r) for r in rows}
+        for a, b in zip(gesture, gesture[1:]):
+            if id(b) in counted and b.get("mainCpuMs", 0) > WORK_BUDGET_MS:
+                over_cpu.append(cell_changes(a, b))
+        result["cpuOverBudget"] = {
+            "frames": len(over_cpu),
+            "changingCells": sum(1 for c in over_cpu if any(c.values())),
+        }
+    release_cpu(result, gesture)
     # Display-frame intervals, from the frame that ended each one.
     pairs = [
         (a, b) for a, b in zip(gesture, gesture[1:])
@@ -1176,8 +1224,7 @@ def timing(result: dict, gesture: list[dict]) -> None:
                 "mainMs": round(b["mainMs"], 2),
                 "cpuMs": round(b.get("mainCpuMs", -1), 2),
                 "commitMs": round(b.get("commitMs", 0), 2),
-                "cells": counter_delta(a, b, "cellForItem"),
-                "created": counter_delta(a, b, "cellCreated"),
+                **cell_changes(a, b),
             })
     result["intervalMs"] = round(worst, 1)
     result["longFrames"] = long
@@ -1191,6 +1238,53 @@ def timing(result: dict, gesture: list[dict]) -> None:
             f"({with_cells} built cells, {idle} with under {HALF_FRAME_MS:.0f} ms of main-thread CPU), "
             f"worst {worst_entry}"
         )
+
+
+def cell_changes(a: dict, b: dict) -> dict:
+    """The cells frame `b` built (`cellForItem`), created, added to the
+    collection view and took out of it."""
+    return {
+        "cells": counter_delta(a, b, "cellForItem"),
+        "created": counter_delta(a, b, "cellCreated"),
+        "added": counter_delta(a, b, "cellShown"),
+        "removed": counter_delta(a, b, "cellRemoved"),
+    }
+
+
+def release_cpu(result: dict, gesture: list[dict]) -> None:
+    """The release frame's and the next frame's main-thread CPU time, split
+    by what spent it; over RELEASE_CPU_LIMIT_MS fails."""
+    index = next((i for i, r in enumerate(gesture) if "release" in (r.get("events") or [])), None)
+    if index is None or index == 0 or "mainCpuMs" not in gesture[index]:
+        return
+    frames = []
+    for i in (index, index + 1):
+        if i >= len(gesture) or gesture[i]["phase"] != "settle":
+            continue
+        row, before = gesture[i], gesture[i - 1]
+        timers = row.get("timersMs") or {}
+        cpu = row["mainCpuMs"]
+        zoom = timers.get("pinch", 0) + timers.get("settle", 0)
+        layout = timers.get("layout", 0)
+        commit = row.get("commitMs", 0)
+        entry = {
+            "frame": row["frame"],
+            "cpu": round(cpu, 2),
+            "zoom": round(zoom, 2),
+            "layout": round(layout, 2),
+            "cellBuilds": round(timers.get("cellForItem", 0), 2),
+            "commit": round(commit, 2),
+            # The layout the zoom forces runs inside its own time.
+            "other": round(max(cpu - zoom - commit - max(layout - zoom, 0), 0), 2),
+            **cell_changes(before, row),
+        }
+        frames.append(entry)
+        if cpu > RELEASE_CPU_LIMIT_MS:
+            which = "release frame" if i == index else "frame after the release"
+            result["failures"].append(
+                f"{which} took {cpu:.2f} ms of main-thread CPU (limit {RELEASE_CPU_LIMIT_MS:.0f} ms): {entry}"
+            )
+    result["releaseCpu"] = frames
 
 
 def describe(index: int, result: dict) -> str:
@@ -1219,7 +1313,8 @@ def describe(index: int, result: dict) -> str:
         f"({result.get('lateFrames')} late), "
         f"opened {result.get('opened')}",
         f"  main thread {result.get('mainMs')} ms, commits {result.get('commitMs')} ms, "
-        f"longest frame {result.get('intervalMs')} ms",
+        f"longest frame {result.get('intervalMs')} ms, CPU over budget {result.get('cpuOverBudget')}",
+        f"  release CPU {result.get('releaseCpu')}",
     ]
     for failure in result["failures"]:
         parts.append(f"  ! {failure}")
