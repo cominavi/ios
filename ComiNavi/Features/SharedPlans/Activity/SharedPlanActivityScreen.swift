@@ -149,7 +149,7 @@ struct SharedPlanActivityRow: View {
     let group: SharedPlanActivity.Group
     let model: SharedPlanPlanModel
     let board: SharedPlanBoard
-    /// One line, for the Plan screen's latest-activity row.
+    /// Up to two lines, for the Plan screen's latest-activity row.
     var isCompact = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -168,17 +168,20 @@ struct SharedPlanActivityRow: View {
                 Text(SharedPlanActivityText.styled(sentence))
                     .font(.subheadline)
                     .foregroundStyle(.primary)
-                    .lineLimit(isCompact && !isStacked ? 1 : nil)
+                    .lineLimit(isCompact && !isStacked ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
-                if !isCompact {
-                    Text(verbatim: SharedPlanActivityText.place(
-                        group,
-                        circleName: model.circleName,
-                        space: { model.catalog($0)?.space }
-                    ))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                // Compact, the place is the circle alone, on its own line,
+                // so a long name never breaks into the sentence (§5.2.4).
+                let place = SharedPlanActivityText.place(
+                    group,
+                    circleName: model.circleName,
+                    space: { isCompact ? nil : model.catalog($0)?.space }
+                )
+                if !place.isEmpty {
+                    Text(verbatim: place)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(isCompact ? 1 : 2)
                 }
                 if isStacked {
                     HStack(spacing: 8) {
