@@ -451,8 +451,10 @@ def bars(rows: list[dict], context: list[dict], fail: list[str], name: str) -> d
             continue
         if row.get("clipTop") is not None:
             top = max(top, row["clipTop"])
+        # Content above the screen's top edge shows nowhere: only a line on
+        # screen can have content drawn above it.
         line = min(-offset, row.get("barBottom", row["insetTop"]))
-        if top < line - 0.5:
+        if line > 0.5 and top < line - 0.5:
             above.append((row["frame"], round(top, 1), round(line, 1)))
         edge = (row.get("edge") or [[None]])[0]
         if top < row.get("barBottom", row["insetTop"]) - 0.5 and edge[0] is not None and edge[0] < VISIBLE_ALPHA:
