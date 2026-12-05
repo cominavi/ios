@@ -235,6 +235,50 @@ class RegistrationTests(unittest.TestCase):
         self.registration["halls"][0]["controlPoints"].pop()
         self.assertTrue(any("at least 4 items" in m for m in self.check()))
 
+    def test_region_with_three_points_is_valid(self) -> None:
+        self.assertEqual(len(self.registration["halls"][0]["regions"][0]["controlPoints"]), 3)
+        self.assertEqual(self.check(), [])
+
+    def test_region_with_two_points_fails(self) -> None:
+        self.registration["halls"][0]["regions"][0]["controlPoints"].pop()
+        self.assertTrue(any("at least 3 items" in m for m in self.check()))
+
+    def test_region_transform_that_is_not_the_fit_fails(self) -> None:
+        self.registration["halls"][0]["regions"][0]["transform"][2] += 0.00001
+        errors = self.check()
+        self.assertTrue(any("region 1" in m and "not the least-squares fit" in m for m in errors), errors)
+
+    def test_region_without_blocks_fails(self) -> None:
+        self.registration["halls"][0]["regions"][0]["blocks"] = []
+        self.assertNotEqual(self.check(), [])
+
+
+class RegionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.hall = {
+            "transform": [1, 0, 0, 0, 1, 0],
+            "regions": [
+                {"blocks": ["め"], "spaces": [58, 73], "transform": [2, 0, 0, 0, 2, 0]},
+                {"blocks": ["め", "あ"], "transform": [3, 0, 0, 0, 3, 0]},
+            ],
+        }
+
+    def test_first_matching_region_wins(self) -> None:
+        self.assertEqual(mapdata.table_transform(self.hall, "め", 60)[0], 2)
+        self.assertEqual(mapdata.table_transform(self.hall, "め", 74)[0], 3)
+        self.assertEqual(mapdata.table_transform(self.hall, "あ", 60)[0], 3)
+
+    def test_other_blocks_use_the_hall_transform(self) -> None:
+        self.assertEqual(mapdata.table_transform(self.hall, "ふ", 60)[0], 1)
+        self.assertEqual(mapdata.table_transform({"transform": [1, 0, 0, 0, 1, 0]}, "め", 1)[0], 1)
+
+    def test_a_save_refits_a_region(self) -> None:
+        region = load(mapdata.FIXTURE_REGISTRATION)["halls"][0]["regions"][0]
+        fitted = serve._fitted(region)
+        self.assertEqual(len(fitted["controlPoints"]), 3)
+        for a, b in zip(fitted["transform"], region["transform"]):
+            self.assertAlmostEqual(a, b, places=9)
+
 
 def make_catalog(path: Path, tables: list[tuple[int, int]], comiket_no: int = 108) -> None:
     """A tiny Circle.ms main database: one map, the hall 西１ (areaId 9), block ア."""
@@ -290,6 +334,30 @@ class TableTests(unittest.TestCase):
         errors = messages(problems)
         self.assertEqual(len(errors), 1)
         self.assertRegex(errors[0], r"^西１ \(hall\.w1\): table ア02 lies \d+\.\d\d m outside the hall$")
+
+    def _region_for_table_two(self) -> None:
+        # Table ア02's region halves its map units, so x = 2000 lands at 1000.
+        hall = self.registration["halls"][0]
+        points = [dict(p, map=[p["map"][0] * 2, p["map"][1] * 2]) for p in hall["controlPoints"][:3]]
+        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        hall["regions"] = [
+            {"blocks": ["ア"], "spaces": [2, 2], "controlPoints": points, "transform": fit["transform"], "rmsMeters": 0.0}
+        ]
+
+    def test_table_inside_by_its_region_passes(self) -> None:
+        self._region_for_table_two()
+        self.assertEqual(messages(self.run_check([(100, 100), (2000, 100)])), [])
+
+    def test_region_does_not_move_other_tables(self) -> None:
+        self._region_for_table_two()
+        errors = messages(self.run_check([(100, 100), (1000, 100), (2000, 100)]))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("ア03", errors[0])
+
+    def test_region_with_no_tables_warns(self) -> None:
+        self.registration["halls"][0]["regions"][0]["blocks"] = ["ン"]
+        problems = self.run_check([(100, 100)])
+        self.assertTrue(any("holds none" in m for m in messages(problems, "warning")))
 
     def test_table_past_the_wall_by_a_few_units_fails(self) -> None:
         # The table's east edge at 1810 is 10 units (about 35 cm) past the wall.

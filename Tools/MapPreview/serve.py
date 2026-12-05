@@ -199,34 +199,50 @@ def catalog_sha_for_save(existing: Any, current: str | None, confirmed: bool) ->
     return current or stored or "0" * 64
 
 
+def _fitted(part: dict[str, Any]) -> dict[str, Any]:
+    """Rounded control points and the least-squares fit of the rounded points,
+    so the file agrees with itself exactly."""
+    points = [
+        {
+            "label": str(p.get("label") or f"P{index + 1}"),
+            "map": [round(float(p["map"][0]), 2), round(float(p["map"][1]), 2)],
+            "lngLat": [round(float(p["lngLat"][0]), 7), round(float(p["lngLat"][1]), 7)],
+        }
+        for index, p in enumerate(part.get("controlPoints") or [])
+    ]
+    fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+    for point, residual in zip(points, fit["residualsMeters"]):
+        point["residualMeters"] = round(residual, 3)
+    return {"controlPoints": points, "transform": fit["transform"], "rmsMeters": round(fit["rmsMeters"], 3)}
+
+
 def save_registration(payload: Any) -> dict[str, Any]:
     """Refit every hall from its points, check the result, and write it."""
     if not isinstance(payload, dict) or not isinstance(payload.get("halls"), list):
         raise ValueError("Expected a registration with a halls array.")
     halls = []
     for hall in payload["halls"]:
-        points = hall.get("controlPoints") or []
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
-        halls.append(
+        entry = {
+            "area": hall["area"],
+            "areaId": hall["areaId"],
+            "mapId": hall["mapId"],
+            "hall": hall["hall"],
+            **_fitted(hall),
+            "checkedOn": hall.get("checkedOn") or date.today().isoformat(),
+        }
+        # The page edits the hall's own points; regions pass through, refitted.
+        regions = [
             {
-                "area": hall["area"],
-                "areaId": hall["areaId"],
-                "mapId": hall["mapId"],
-                "hall": hall["hall"],
-                "controlPoints": [
-                    {
-                        "label": str(p.get("label") or f"P{index + 1}"),
-                        "map": [round(float(p["map"][0]), 2), round(float(p["map"][1]), 2)],
-                        "lngLat": [round(float(p["lngLat"][0]), 7), round(float(p["lngLat"][1]), 7)],
-                        "residualMeters": round(residual, 3),
-                    }
-                    for index, (p, residual) in enumerate(zip(points, fit["residualsMeters"]))
-                ],
-                "transform": fit["transform"],
-                "rmsMeters": round(fit["rmsMeters"], 3),
-                "checkedOn": hall.get("checkedOn") or date.today().isoformat(),
+                **({"note": str(region["note"])} if region.get("note") else {}),
+                "blocks": [str(b) for b in region["blocks"]],
+                **({"spaces": [int(region["spaces"][0]), int(region["spaces"][1])]} if region.get("spaces") else {}),
+                **_fitted(region),
             }
-        )
+            for region in hall.get("regions") or []
+        ]
+        if regions:
+            entry["regions"] = regions
+        halls.append(entry)
     document = {
         "schema": "cominavi.registration",
         "schemaVersion": 1,
@@ -238,15 +254,6 @@ def save_registration(payload: Any) -> dict[str, Any]:
         ),
         "halls": sorted(halls, key=lambda h: h["areaId"]),
     }
-    # Rounding the stored points moves the refit by far less than the tolerance,
-    # but refit from the rounded points so the file agrees with itself exactly.
-    for hall in document["halls"]:
-        fit = mapdata.fit_affine([p["map"] for p in hall["controlPoints"]], [p["lngLat"] for p in hall["controlPoints"]])
-        hall["transform"] = fit["transform"]
-        for point, residual in zip(hall["controlPoints"], fit["residualsMeters"]):
-            point["residualMeters"] = round(residual, 3)
-        hall["rmsMeters"] = round(fit["rmsMeters"], 3)
-
     basemap = mapdata.load_json(SETTINGS.base_map)
     found = checks.errors(checks.check_registration(document, "registration", basemap))
     if found:

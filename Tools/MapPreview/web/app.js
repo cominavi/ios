@@ -205,6 +205,17 @@ function registeredHalls() {
   return (state.registration?.halls || []).filter((h) => Array.isArray(h.transform) && h.transform.length === 6);
 }
 
+// A table uses the first region that lists its block (and its space, with
+// `spaces`); otherwise the hall's own transform. See docs/design/map-vector.md.
+function tableTransform(hall, block, space) {
+  for (const region of hall.regions || []) {
+    if (!(region.blocks || []).includes(block)) continue;
+    if (region.spaces && (space < region.spaces[0] || space > region.spaces[1])) continue;
+    return region.transform;
+  }
+  return hall.transform;
+}
+
 function baseHall(id) {
   return state.baseMap.features.find((f) => f.properties.id === id && f.properties.class === "hall");
 }
@@ -216,8 +227,9 @@ function tableFeatures() {
     const levels = baseHall(hall.hall)?.properties.levels || [1];
     for (const t of state.tables) {
       if (t.hallId !== hall.areaId) continue;
+      const transform = tableTransform(hall, t.block, t.space);
       const ring = [[t.x, t.y], [t.x, t.y + h], [t.x + w, t.y + h], [t.x + w, t.y], [t.x, t.y]]
-        .map(([x, y]) => applyTransform(hall.transform, x, y));
+        .map(([x, y]) => applyTransform(transform, x, y));
       out.push({
         type: "Feature",
         geometry: { type: "Polygon", coordinates: [ring] },
@@ -262,7 +274,7 @@ function blockLabelFeatures() {
         const cy = group.reduce((s, t) => s + t.y + h / 2, 0) / group.length;
         out.push({
           type: "Feature",
-          geometry: { type: "Point", coordinates: applyTransform(hall.transform, cx, cy) },
+          geometry: { type: "Point", coordinates: applyTransform(tableTransform(hall, group[0].block, group[0].space), cx, cy) },
           properties: { levels, label: group[0].block, blockId: group[0].blockId },
         });
       }

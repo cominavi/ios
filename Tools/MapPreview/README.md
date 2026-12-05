@@ -57,7 +57,9 @@ review never mistakes it for real data.
   more points per hall; the server refits from the points, checks the result
   and writes `registration-c<N>.json` in the schema's format. Use inner
   corners of the hall walls: the hall polygon is the inner wall, and every
-  table must lie inside it.
+  table must lie inside it. A hall's `regions` (blocks whose tables use their
+  own transform, see `docs/design/map-vector.md`) are drawn with their own
+  transform. The page does not edit them; a save keeps and refits them.
 - **Checks.** The same checks as the command line, on the files the page shows.
 
 The units of the official map are the catalog's high-resolution units
@@ -79,8 +81,8 @@ python3 -m unittest discover -s Tools/MapPreview/tests             # the checks'
 |---|---|
 | Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a doorway's `connects` or a label's `labelFor` does not resolve. |
 | Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. |
-| Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform disagrees with a refit of the points by more than 5 cm. |
-| Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon. Skipped without a catalog, as in CI. Warns when the catalog is not the one the points were taken from, or a hall with tables has no registration. |
+| Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform, of a hall or of a region, disagrees with a refit of the points by more than 5 cm. |
+| Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon. Skipped without a catalog, as in CI. Warns when the catalog is not the one the points were taken from, a hall with tables has no registration, or a region holds none of its hall's tables. |
 | Styles | `VenueLight.json` or `VenueDark.json` differs from what `make_styles.py` writes. |
 
 Warnings do not fail the check unless you pass `--strict`.

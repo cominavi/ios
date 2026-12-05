@@ -178,6 +178,29 @@ def apply_transform(transform: Sequence[float], x: float, y: float) -> tuple[flo
     return (a * x + b * y + c, d * x + e * y + f)
 
 
+def region_for(hall: dict[str, Any], block_name: str, space_no: int) -> dict[str, Any] | None:
+    """The first of the hall's `regions` that holds this table, or None.
+
+    A region lists block names and, optionally, `spaces: [first, last]`. The
+    official maps are not to scale along some walls (the E7 diagonal, the West
+    Atrium side), so the tables there get their own transform.
+    """
+    for region in hall.get("regions") or []:
+        if block_name not in (region.get("blocks") or []):
+            continue
+        spaces = region.get("spaces")
+        if spaces and not (spaces[0] <= space_no <= spaces[1]):
+            continue
+        return region
+    return None
+
+
+def table_transform(hall: dict[str, Any], block_name: str, space_no: int) -> Sequence[float]:
+    """The transform that places this table: its region's, else the hall's."""
+    region = region_for(hall, block_name, space_no)
+    return region["transform"] if region else hall["transform"]
+
+
 # Polygons -------------------------------------------------------------------
 
 
