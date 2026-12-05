@@ -211,6 +211,41 @@
         }
       }
     },
+    "%@ both recorded copies of this. How many more did you buy?" : {
+      "comment" : "Confirmation and count when it is unclear who bought a copy",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ both recorded copies of this. How many more did you buy?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が両方とも買えた記録をつけています。自分はあと何個買えた？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 모두 구매를 기록했어요. 내가 몇 개 더 샀어요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@都记录了购买。你又买到了几个？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@都記錄了購買。你又買到了幾個？"
+          }
+        }
+      }
+    },
     "%@ both recorded copies of this. Mark more bought by you?" : {
       "comment" : "Confirmation when it is unclear who bought a copy",
       "localizations" : {
@@ -662,6 +697,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@打算買。要改由你來買嗎？%2$@會看到這次更改"
+          }
+        }
+      }
+    },
+    "%@ is buying this. How many did you buy?" : {
+      "comment" : "Confirmation and count before you tick an item someone else is buying several copies of",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is buying this. How many did you buy?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が買う予定です。自分は何個買えた？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 살 예정이에요. 내가 몇 개 샀어요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@打算买。你买到了几个？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@打算買。你買到了幾個？"
           }
         }
       }
@@ -4778,41 +4848,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選填"
-          }
-        }
-      }
-    },
-    "Other…" : {
-      "comment" : "How many did you buy: type a number",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Other…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "직접 입력…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其他…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其他…"
           }
         }
       }

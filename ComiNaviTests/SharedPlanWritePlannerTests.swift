@@ -96,6 +96,54 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertEqual(board.circles[0].items[0].status, .bought(byUserIDs: ["mika"]))
     }
 
+    func testTheTickAsksOnceWithTheCountWhenSomeoneElseIsBuyingSeveral() async throws {
+        let plan = try await BoardPlan()
+        let aoi = try await plan.want("新刊", qty: 2, by: "aoi")
+        try await plan.claim(aoi, buyer: "hina", 2, by: "hina")
+
+        var board = try await plan.board(me: "mika")
+        let item = board.circles[0].items[0]
+        // One alert carries the confirmation and the count.
+        XCTAssertEqual(
+            Planner.tickQuestion(item, me: "mika"),
+            .ask(.takingOver(from: ["hina"]), upTo: 2, takingOver: true)
+        )
+
+        let writes = try Planner.markBought(
+            item, quantity: 2, takingOver: true, in: board.circles[0], board: board, me: "mika"
+        )
+        try await plan.apply(writes.mutations, by: "mika")
+        board = try await plan.board(me: "mika")
+        XCTAssertEqual(board.circles[0].items[0].status, .bought(byUserIDs: ["mika"]))
+        XCTAssertTrue(SharedPlanBoardRows.isTicked(board.circles[0].items[0], me: "mika"))
+    }
+
+    func testTheTickRecordsOneCopyAtOnceAndAsksHowManyForMore() async throws {
+        let plan = try await BoardPlan()
+        let aoi = try await plan.want("新刊", by: "aoi")
+        var item = try await plan.board(me: "mika").circles[0].items[0]
+        XCTAssertEqual(Planner.tickQuestion(item, me: "mika"), .record)
+
+        let yuki = try await plan.want("新刊", qty: 2, by: "yuki")
+        item = try await plan.board(me: "mika").circles[0].items[0]
+        XCTAssertEqual(Planner.tickQuestion(item, me: "mika"), .ask(.count, upTo: 3, takingOver: false))
+
+        // Once every copy is bought there is nothing to record.
+        try await plan.claim(aoi, buyer: "ren", 1, by: "ren")
+        try await plan.bought(aoi, 1, by: "ren")
+        try await plan.bought(yuki, 2, by: "ren")
+        item = try await plan.board(me: "mika").circles[0].items[0]
+        XCTAssertEqual(Planner.tickQuestion(item, me: "mika"), .nothing)
+    }
+
+    func testTheCountButtonsListEveryCountUpToFourAndAskForAnyOtherNumberAbove() {
+        XCTAssertEqual(Planner.countChoices(upTo: 2).counts, [2, 1])
+        XCTAssertEqual(Planner.countChoices(upTo: 4).counts, [4, 3, 2, 1])
+        XCTAssertFalse(Planner.countChoices(upTo: 4).asksForNumber)
+        XCTAssertEqual(Planner.countChoices(upTo: 12).counts, [12, 1])
+        XCTAssertTrue(Planner.countChoices(upTo: 12).asksForNumber)
+    }
+
     func testNotBoughtTakesBackOnlyThatBuyersCopies() async throws {
         let plan = try await BoardPlan()
         let aoi = try await plan.want("新刊", qty: 2, by: "aoi")

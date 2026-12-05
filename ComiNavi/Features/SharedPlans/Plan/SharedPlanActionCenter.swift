@@ -25,7 +25,7 @@ final class SharedPlanActionCenter {
         let choices: [Choice]
     }
 
-    /// An alert with one number field: "Other…" counts and Add Price.
+    /// An alert with one number field: a count above 4 and Add Price.
     struct NumberEntry: Identifiable {
         let id = UUID()
         let title: String
@@ -33,6 +33,8 @@ final class SharedPlanActionCenter {
         let prefix: String?
         let confirmTitle: String
         let range: ClosedRange<Int>
+        /// Buttons that answer without typing, such as "All 12".
+        var choices: [Choice] = []
         let perform: (Int) -> Void
     }
 
@@ -74,83 +76,75 @@ final class SharedPlanActionCenter {
             notBought(item, in: circle, board: board, me: me)
             return
         }
-        let capacity = SharedPlanWritePlanner.boughtCapacity(item, me: me)
-        if capacity.needsTakeoverConfirmation {
-            let names = capacity.otherBuyerUserIDs.map { SharedPlanText.name($0, in: board) }
-            let who = names.formatted(.list(type: .and))
-            question = Question(
-                title: item.name,
-                message: String(localized: "\(who) is buying this. Mark it bought by you?", table: "SharedPlans", comment: "Confirmation before you tick an item someone else is buying"),
-                choices: [Choice(title: String(localized: "Bought by Me", table: "SharedPlans", comment: "Confirms you bought an item someone else was buying")) { [weak self] in
-                    self?.askHowMany(item, in: circle, upTo: capacity.othersUnbought, takingOver: true)
-                }]
-            )
+        switch SharedPlanWritePlanner.tickQuestion(item, me: me) {
+        case .nothing:
             return
+        case .record:
+            markBought(item, in: circle, quantity: 1, takingOver: false)
+        case let .ask(reason, part, takingOver):
+            ask(reason, upTo: part, takingOver: takingOver, item: item, in: circle, board: board)
         }
-        if item.wants.contains(where: \.isAttributionUnclear) {
-            var buyers: [String] = []
-            for buyer in item.wants.flatMap(\.buyers) where !buyers.contains(buyer.userID) {
-                buyers.append(buyer.userID)
-            }
-            let names = buyers.map { SharedPlanText.name($0, in: board) }.formatted(.list(type: .and))
-            question = Question(
-                title: item.name,
-                message: String(localized: "\(names) both recorded copies of this. Mark more bought by you?", table: "SharedPlans", comment: "Confirmation when it is unclear who bought a copy"),
-                choices: [Choice(title: String(localized: "Bought by Me", table: "SharedPlans", comment: "Confirms you bought an item someone else was buying")) { [weak self] in
-                    self?.askHowMany(item, in: circle, upTo: capacity.withoutAsking, takingOver: false)
-                }]
-            )
-            return
-        }
-        guard capacity.withoutAsking > 0 else { return }
-        askHowMany(item, in: circle, upTo: capacity.withoutAsking, takingOver: false)
     }
 
-    /// "How many did you buy?" when your part is 2 or more; otherwise
-    /// records at once.
-    private func askHowMany(
-        _ item: SharedPlanBoard.Item,
-        in circle: SharedPlanBoard.Circle,
+    /// The tick's one alert: a confirmation and the count together, so a
+    /// tap never needs a second alert after the first one closes.
+    private func ask(
+        _ reason: SharedPlanWritePlanner.TickQuestion.Reason,
         upTo part: Int,
-        takingOver: Bool
+        takingOver: Bool,
+        item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
     ) {
-        guard part > 0 else { return }
-        guard part >= 2 else {
-            markBought(item, in: circle, quantity: 1, takingOver: takingOver)
+        let names: ([String]) -> String = { userIDs in
+            userIDs.map { SharedPlanText.name($0, in: board) }.formatted(.list(type: .and))
+        }
+        let title: String
+        let message: String
+        switch reason {
+        case .count:
+            title = String(localized: "How many did you buy?", table: "SharedPlans", comment: "Title of the count dialog after ticking an item with several copies")
+            message = item.name
+        case let .takingOver(others):
+            title = item.name
+            message = part == 1
+                ? String(localized: "\(names(others)) is buying this. Mark it bought by you?", table: "SharedPlans", comment: "Confirmation before you tick an item someone else is buying")
+                : String(localized: "\(names(others)) is buying this. How many did you buy?", table: "SharedPlans", comment: "Confirmation and count before you tick an item someone else is buying several copies of")
+        case let .unclear(buyers):
+            title = item.name
+            message = part == 1
+                ? String(localized: "\(names(buyers)) both recorded copies of this. Mark more bought by you?", table: "SharedPlans", comment: "Confirmation when it is unclear who bought a copy")
+                : String(localized: "\(names(buyers)) both recorded copies of this. How many more did you buy?", table: "SharedPlans", comment: "Confirmation and count when it is unclear who bought a copy")
+        }
+        let record: (Int) -> Void = { [weak self] count in
+            self?.markBought(item, in: circle, quantity: count, takingOver: takingOver)
+        }
+        if part == 1 {
+            question = Question(title: title, message: message, choices: [
+                Choice(title: String(localized: "Bought by Me", table: "SharedPlans", comment: "Confirms you bought an item someone else was buying")) { record(1) },
+            ])
             return
         }
-        var choices: [Choice] = [Choice(
-            title: String(localized: "All \(part)", table: "SharedPlans", comment: "How many did you buy: every copy")
-        ) { [weak self] in
-            self?.markBought(item, in: circle, quantity: part, takingOver: takingOver)
-        }]
-        if part <= 4 {
-            for count in stride(from: part - 1, through: 1, by: -1) {
-                choices.append(Choice(title: count.formatted()) { [weak self] in
-                    self?.markBought(item, in: circle, quantity: count, takingOver: takingOver)
-                })
-            }
-        } else {
-            choices.append(Choice(title: 1.formatted()) { [weak self] in
-                self?.markBought(item, in: circle, quantity: 1, takingOver: takingOver)
-            })
-            choices.append(Choice(title: String(localized: "Other…", table: "SharedPlans", comment: "How many did you buy: type a number")) { [weak self] in
-                self?.numberEntry = NumberEntry(
-                    title: String(localized: "How many did you buy?", table: "SharedPlans", comment: "Title of the count dialog after ticking an item with several copies"),
-                    message: nil,
-                    prefix: nil,
-                    confirmTitle: String(localized: "Done", table: "SharedPlans", comment: "Button"),
-                    range: 1 ... part
-                ) { count in
-                    self?.markBought(item, in: circle, quantity: count, takingOver: takingOver)
-                }
-            })
+        let (counts, asksForNumber) = SharedPlanWritePlanner.countChoices(upTo: part)
+        let choices = counts.map { count in
+            Choice(title: count == part
+                ? String(localized: "All \(part)", table: "SharedPlans", comment: "How many did you buy: every copy")
+                : count.formatted()
+            ) { record(count) }
         }
-        question = Question(
-            title: String(localized: "How many did you buy?", table: "SharedPlans", comment: "Title of the count dialog after ticking an item with several copies"),
-            message: item.name,
-            choices: choices
-        )
+        if asksForNumber {
+            numberEntry = NumberEntry(
+                title: title,
+                message: message,
+                prefix: nil,
+                confirmTitle: String(localized: "Done", table: "SharedPlans", comment: "Button"),
+                range: 1 ... part,
+                choices: choices,
+                perform: record
+            )
+        } else {
+            question = Question(title: title, message: message, choices: choices)
+        }
     }
 
     private func markBought(
@@ -212,6 +206,24 @@ final class SharedPlanActionCenter {
                 }
             }
         )
+    }
+
+    // MARK: Answering
+
+    /// Runs the button a person chose in an alert. The alert closes as the
+    /// button runs, so the answer clears its own prompt first, and a choice
+    /// never presents another alert: the closing one would take it away
+    /// with it. Every verb asks at most one question.
+    func answer(_ question: Question, with choice: Choice?) {
+        if self.question?.id == question.id { self.question = nil }
+        choice?.perform()
+        assert(self.question == nil && numberEntry == nil, "A choice presented a second alert")
+    }
+
+    func answer(_ entry: NumberEntry, with perform: (() -> Void)?) {
+        if numberEntry?.id == entry.id { numberEntry = nil }
+        perform?()
+        assert(question == nil && numberEntry == nil, "A choice presented a second alert")
     }
 
     // MARK: Other verbs
@@ -563,9 +575,13 @@ private struct SharedPlanActionPresenter: ViewModifier {
                 presenting: center.question
             ) { question in
                 ForEach(question.choices) { choice in
-                    Button(choice.title, role: choice.role, action: choice.perform)
+                    Button(choice.title, role: choice.role) {
+                        center.answer(question, with: choice)
+                    }
                 }
-                Button(String(localized: "Cancel", table: "SharedPlans", comment: "Button"), role: .cancel) {}
+                Button(String(localized: "Cancel", table: "SharedPlans", comment: "Button"), role: .cancel) {
+                    center.answer(question, with: nil)
+                }
             } message: { question in
                 if let message = question.message {
                     Text(verbatim: message)
@@ -581,14 +597,24 @@ private struct SharedPlanActionPresenter: ViewModifier {
             ) { entry in
                 TextField(entry.prefix ?? "", text: $numberText)
                     .keyboardType(.numberPad)
+                ForEach(entry.choices) { choice in
+                    Button(choice.title, role: choice.role) {
+                        numberText = ""
+                        center.answer(entry, with: choice.perform)
+                    }
+                }
                 Button(entry.confirmTitle) {
                     let digits = numberText.filter(\.isNumber)
                     numberText = ""
-                    guard let value = Int(digits), entry.range.contains(value) else { return }
-                    entry.perform(value)
+                    guard let value = Int(digits), entry.range.contains(value) else {
+                        center.answer(entry, with: nil)
+                        return
+                    }
+                    center.answer(entry) { entry.perform(value) }
                 }
                 Button(String(localized: "Cancel", table: "SharedPlans", comment: "Button"), role: .cancel) {
                     numberText = ""
+                    center.answer(entry, with: nil)
                 }
             } message: { entry in
                 if let message = entry.message {

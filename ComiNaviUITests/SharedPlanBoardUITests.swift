@@ -6,6 +6,8 @@ import XCTest
 final class SharedPlanBoardUITests: XCTestCase {
     /// smycke アクスタ: Yuki wants it and you are buying it.
     private let standRow = "item:19016572:edc9fec86a9b"
+    /// ケンソウオガワ 新刊: Hina is buying both of Yuki's copies.
+    private let hinasRow = "item:19002261:26b94bb866be"
     /// いちごうららか, the first circle of Day 2.
     private let dayTwoCircle = "circle:19023725"
 
@@ -43,6 +45,24 @@ final class SharedPlanBoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testTickingWhatAFriendIsBuyingAsksOnceAndRecordsTheCount() throws {
+        let app = launchSummerRun()
+        XCTAssertTrue(app.buttons[standRow].waitForExistence(timeout: 60))
+        let tick = app.buttons["\(hinasRow):tick"]
+        scroll(app, until: tick)
+
+        // One alert: the confirmation and how many, together.
+        tick.tap()
+        let all = app.alerts.buttons["All 2"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        all.tap()
+        XCTAssertTrue(wait(for: tick, label: "Mark as Not Bought"))
+
+        app.buttons["shared-plan-undo"].tap()
+        XCTAssertTrue(wait(for: tick, label: "Mark as Bought"))
+    }
+
+    @MainActor
     func testAControlThatIsOffSaysWhyAndOpensNothing() throws {
         let app = launchSummerRun(scenario: "summer-run-no-lease")
         let tick = app.buttons["\(standRow):tick"]
@@ -59,18 +79,10 @@ final class SharedPlanBoardUITests: XCTestCase {
     @MainActor
     func testAFriendsNewRowAboveDoesNotMoveWhatYouRead() throws {
         let app = launchSummerRun(arguments: ["-cominavi-scenario-peers", "step"])
-        let board = app.descendants(matching: .any)["shared-plan-board"]
         XCTAssertTrue(app.buttons[standRow].waitForExistence(timeout: 60))
 
-        // Drag, and hold before lifting, so the list does not coast.
         let anchor = app.descendants(matching: .any)[dayTwoCircle]
-        var drags = 0
-        while !(anchor.exists && anchor.isHittable), drags < 12 {
-            let start = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            let end = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
-            drags += 1
-        }
+        scroll(app, until: anchor)
         XCTAssertTrue(anchor.isHittable)
         let before = anchor.frame.minY
 
@@ -97,6 +109,20 @@ final class SharedPlanBoardUITests: XCTestCase {
         )
         app.launch()
         return app
+    }
+
+    /// Drags the plan up until the element can be tapped. Each drag holds
+    /// before lifting, so the list does not coast past it.
+    @MainActor
+    private func scroll(_ app: XCUIApplication, until element: XCUIElement) {
+        let board = app.descendants(matching: .any)["shared-plan-board"]
+        var drags = 0
+        while !(element.exists && element.isHittable), drags < 12 {
+            let start = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let end = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+            drags += 1
+        }
     }
 
     private func wait(for element: XCUIElement, toExist exists: Bool) -> Bool {

@@ -362,6 +362,53 @@ enum SharedPlanWritePlanner {
         )
     }
 
+    /// What a tap on the tick asks before it records (§3.4 "Bought"). It
+    /// asks at most one question, so the count is part of the confirmation
+    /// instead of a second alert after it.
+    enum TickQuestion: Equatable, Sendable {
+        enum Reason: Equatable, Sendable {
+            /// Your own part is 2 or more: "How many did you buy?"
+            case count
+            /// Someone else is buying it: "Hina is buying this."
+            case takingOver(from: [String])
+            /// The ledger cannot place a copy between these buyers.
+            case unclear(buyers: [String])
+        }
+
+        /// Nothing the tick can record for you.
+        case nothing
+        /// One copy of your own part: recorded at once.
+        case record
+        /// One alert offering 1 … `upTo` copies.
+        case ask(Reason, upTo: Int, takingOver: Bool)
+    }
+
+    static func tickQuestion(_ item: SharedPlanBoard.Item, me: String) -> TickQuestion {
+        let capacity = boughtCapacity(item, me: me)
+        if capacity.needsTakeoverConfirmation {
+            return .ask(.takingOver(from: capacity.otherBuyerUserIDs), upTo: capacity.othersUnbought, takingOver: true)
+        }
+        guard capacity.withoutAsking > 0 else { return .nothing }
+        if item.wants.contains(where: \.isAttributionUnclear) {
+            var buyers: [String] = []
+            for buyer in item.wants.flatMap(\.buyers) where !buyers.contains(buyer.userID) {
+                buyers.append(buyer.userID)
+            }
+            return .ask(.unclear(buyers: buyers), upTo: capacity.withoutAsking, takingOver: false)
+        }
+        if capacity.withoutAsking == 1 { return .record }
+        return .ask(.count, upTo: capacity.withoutAsking, takingOver: false)
+    }
+
+    /// The counts the alert offers as buttons, most first: every count up
+    /// to 4 ("All 3", "2", "1"); above that "All 12" and "1", and the alert
+    /// takes any other number in a field (§3.4).
+    static func countChoices(upTo part: Int) -> (counts: [Int], asksForNumber: Bool) {
+        guard part >= 1 else { return ([], false) }
+        if part <= 4 { return (Array(stride(from: part, through: 1, by: -1)), false) }
+        return ([part, 1], true)
+    }
+
     /// Bought: records `quantity` copies as bought by you, filling (1) your
     /// own unbought claims, (2) wants nobody claimed, then (3), only when
     /// `takingOver` after the confirmation, others' claims; oldest want
