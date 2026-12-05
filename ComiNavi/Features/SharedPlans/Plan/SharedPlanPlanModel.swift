@@ -1,0 +1,217 @@
+import SwiftUI
+
+/// The live state of one open plan, shared by its Plan screen, Circle
+/// screens and item sheets: the board, the catalog details, which rows a
+/// friend just changed, and which of your changes have not been sent.
+@MainActor
+@Observable
+final class SharedPlanPlanModel {
+    let store: SharedPlanStore
+    let planID: String
+    let me: String?
+    let directory: SharedPlanCatalogDirectory
+    let catalogDataSource: CirclemsDataSource?
+
+    /// Item rows a friend changed, with a generation that plays the row's
+    /// highlight once (§7.2).
+    private(set) var highlightGenerations: [String: Int] = [:]
+    /// Item rows a friend changed in the last 10 seconds.
+    private(set) var justChangedItemIDs: Set<String> = []
+
+    @ObservationIgnored private var seenOperationIDs: Set<UUID>?
+    @ObservationIgnored private var expiry: [String: Task<Void, Never>] = [:]
+
+    init(
+        store: SharedPlanStore,
+        planID: String,
+        me: String?,
+        directory: SharedPlanCatalogDirectory,
+        catalogDataSource: CirclemsDataSource?
+    ) {
+        self.store = store
+        self.planID = planID
+        self.me = me
+        self.directory = directory
+        self.catalogDataSource = catalogDataSource
+    }
+
+    var plan: SharedPlan? { store.plans.first { $0.id == planID } }
+
+    var board: SharedPlanBoard? {
+        store.board(planID: planID, me: me, places: directory.places)
+    }
+
+    /// The catalog that names this plan's circles is not open (§5.2.6).
+    var otherComiket: Int? {
+        guard let plan else { return nil }
+        if directory.comiketNo == plan.comiketNo { return nil }
+        if let open = catalogDataSource?.loadedComiketNumber, open == plan.comiketNo { return nil }
+        return plan.comiketNo
+    }
+
+    func catalog(_ wcID: Int) -> SharedPlanCatalogCircle? { directory.circles[wcID] }
+
+    /// "QP:flapper", or "C105 circle" while the catalog is not open.
+    func circleName(_ wcID: Int) -> String {
+        if let name = directory.circles[wcID]?.name, !name.isEmpty { return name }
+        if let otherComiket {
+            return String(localized: "C\(otherComiket) circle", table: "SharedPlans", comment: "A circle whose catalog is not open; the argument is the Comiket number")
+        }
+        return ""
+    }
+
+    // MARK: Loading
+
+    /// Loads the board and the member list, then keeps the catalog details
+    /// in step with the circles. Runs for the life of the Plan screen.
+    func load() async {
+        await store.loadBoard(planID: planID)
+        observeLedger()
+        await loadCatalog()
+        try? await store.refreshAllAllocationMembers(planID: planID)
+    }
+
+    func loadCatalog() async {
+        guard let plan, let source = store.boardSources[planID] else { return }
+        await directory.load(
+            wcIDs: source.circles.map(\.key.wcID),
+            planComiketNo: plan.comiketNo,
+            dataSource: catalogDataSource
+        )
+    }
+
+    // MARK: Editing
+
+    /// Why ticks, verbs and Me Too are off, or nil when editing works (§8.1).
+    var disabledReason: String? {
+        if let plan, plan.lifecycle != .active {
+            return String(localized: "This plan is archived.", table: "SharedPlans", comment: "Why editing is off")
+        }
+        if let limit = store.localEditLimits[planID] {
+            switch limit {
+            case let .syncBacklog(_, pending):
+                return String(localized: "Connect to send \(pending) waiting changes", table: "SharedPlans", comment: "Why editing is off")
+            case .compactionRequired:
+                return String(localized: "This plan is too large to add more. Remove old items or start a new plan.", table: "SharedPlans", comment: "Why editing is off")
+            }
+        }
+        if store.documentSnapshots[planID]?.syncIssue != nil {
+            return String(localized: "Send or discard unsent changes first", table: "SharedPlans", comment: "Why editing is off")
+        }
+        if !store.permitsContentMutations(planID: planID) {
+            return String(localized: "Connect once to start editing", table: "SharedPlans", comment: "Why editing is off")
+        }
+        return nil
+    }
+
+    var context: SharedPlanBoardRows.Context {
+        let reason = disabledReason
+        return SharedPlanBoardRows.Context(
+            canEdit: reason == nil,
+            disabledReason: reason,
+            unsentItemIDs: unsentItemIDs,
+            justChangedItemIDs: justChangedItemIDs,
+            highlightGenerations: highlightGenerations
+        )
+    }
+
+    /// Items whose last change by you has not been acknowledged.
+    var unsentItemIDs: Set<String> {
+        guard let pending = store.documentSnapshots[planID]?.pendingOperationIDs,
+              !pending.isEmpty,
+              let source = store.boardSources[planID],
+              let board
+        else { return [] }
+        let pendingIDs = Set(pending)
+        var result: Set<String> = []
+        for entry in source.ledger where pendingIDs.contains(entry.operationID) {
+            if let id = itemID(for: entry, in: board) { result.insert(id) }
+        }
+        return result
+    }
+
+    // MARK: Changes from others (§7.2)
+
+    /// Diffs the operation ledger: each new operation by someone else
+    /// highlights the row it changed.
+    func observeLedger() {
+        guard let source = store.boardSources[planID] else { return }
+        let ids = Set(source.ledger.map(\.operationID))
+        guard let seen = seenOperationIDs else {
+            seenOperationIDs = ids
+            return
+        }
+        let fresh = source.ledger.filter { !seen.contains($0.operationID) && $0.actorUserID != me }
+        seenOperationIDs = ids
+        guard !fresh.isEmpty, let board else { return }
+        for entry in fresh {
+            guard let id = itemID(for: entry, in: board) else { continue }
+            highlightGenerations[id, default: 0] += 1
+            justChangedItemIDs.insert(id)
+            expiry[id]?.cancel()
+            expiry[id] = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                self?.justChangedItemIDs.remove(id)
+            }
+        }
+    }
+
+    /// The item row an operation changed, if it changed one.
+    private func itemID(for entry: SharedPlanBoardSource.LedgerEntry, in board: SharedPlanBoard) -> String? {
+        guard let wcID = entry.wcID, let circle = board.circle(wcID) else { return nil }
+        if let needID = entry.needID,
+           let item = circle.items.first(where: { $0.wants.contains { $0.needID == needID } })
+        {
+            return SharedPlanBoardRows.itemID(wcID: wcID, hash: item.hash)
+        }
+        if let key = entry.payload["key"]?.stringValue,
+           let hash = key.split(separator: ".", maxSplits: 1).last.map(String.init),
+           key.hasPrefix("so1.") || key.hasPrefix("pp."),
+           circle.items.contains(where: { $0.hash == hash })
+        {
+            return SharedPlanBoardRows.itemID(wcID: wcID, hash: hash)
+        }
+        return nil
+    }
+
+    // MARK: Sync text (§8.2)
+
+    /// The subtitle: "C104 · 6 people", or what is not up to date.
+    var subtitle: String {
+        if store.boardSources[planID] == nil {
+            return String(localized: "Getting the plan…", table: "SharedPlans", comment: "Subtitle while the plan is first downloaded")
+        }
+        switch store.syncStatuses[planID] ?? .idle {
+        case .quarantined:
+            return String(localized: "Some changes weren't sent", table: "SharedPlans", comment: "Sync text")
+        case .connecting, .reconnecting:
+            let pending = store.documentSnapshots[planID]?.pendingOperationIDs.count ?? 0
+            if pending > 0 {
+                return String(localized: "Offline · \(pending) changes will send later", table: "SharedPlans", comment: "Sync text")
+            }
+            return String(localized: "Offline", table: "SharedPlans", comment: "Sync text")
+        case .idle, .connected, .synchronized:
+            break
+        }
+        let count = board?.members.values.filter(\.isActive).count ?? 0
+        let people = String(localized: "\(count) people", table: "SharedPlans", comment: "How many people are in the plan")
+        guard let plan else { return people }
+        return "C\(plan.comiketNo)" + SharedPlanText.separator + people
+    }
+
+    var isOffline: Bool {
+        switch store.syncStatuses[planID] ?? .idle {
+        case .connecting, .reconnecting, .quarantined: true
+        default: false
+        }
+    }
+
+    /// Active members, you first, then in the order they joined.
+    var people: [SharedPlanBoard.Member] {
+        guard let board else { return [] }
+        let active = board.members.values.filter(\.isActive).sorted { $0.colorIndex < $1.colorIndex }
+        let mine = active.filter { $0.userID == me }
+        return mine + active.filter { $0.userID != me }
+    }
+}

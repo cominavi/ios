@@ -147,6 +147,15 @@ final class SharedPlanBoardRowsTests: XCTestCase {
         XCTAssertEqual(offline.disabledReason, "Offline")
     }
 
+    func testALensKeepsRowsShownUntilTheLensChanges() {
+        let memory = SharedPlanLensMemory()
+        XCTAssertEqual(memory.rows(matching: ["a", "b"], lens: .toBuy), ["a", "b"])
+        // "a" was bought while you looked: it stays until you change lens.
+        XCTAssertEqual(memory.rows(matching: ["b"], lens: .toBuy), ["a", "b"])
+        XCTAssertEqual(memory.rows(matching: ["b", "c"], lens: .toBuy), ["a", "b", "c"])
+        XCTAssertEqual(memory.rows(matching: ["b"], lens: .needsBuyer), ["b"])
+    }
+
     private func only(
         _ plan: BoardPlan,
         me: String
