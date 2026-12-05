@@ -130,6 +130,85 @@
       }
     },
     {
+      "id": "venue-building-fill",
+      "type": "fill",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(30, 10%, 84%)"
+      }
+    },
+    {
+      "id": "venue-building-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(30, 8%, 60%)",
+        "line-width": 1
+      }
+    },
+    {
       "id": "venue-walkway-fill",
       "type": "fill",
       "source": "venue-base",
@@ -326,85 +405,6 @@
           2,
           1.5
         ]
-      }
-    },
-    {
-      "id": "venue-building-fill",
-      "type": "fill",
-      "source": "venue-base",
-      "minzoom": 14,
-      "metadata": {
-        "cominavi:filter": [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "building"
-        ],
-        "cominavi:level": "on"
-      },
-      "filter": [
-        "all",
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "building"
-        ],
-        [
-          "in",
-          1,
-          [
-            "get",
-            "levels"
-          ]
-        ]
-      ],
-      "paint": {
-        "fill-color": "hsl(30, 10%, 84%)"
-      }
-    },
-    {
-      "id": "venue-building-outline",
-      "type": "line",
-      "source": "venue-base",
-      "minzoom": 14,
-      "metadata": {
-        "cominavi:filter": [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "building"
-        ],
-        "cominavi:level": "on"
-      },
-      "filter": [
-        "all",
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "building"
-        ],
-        [
-          "in",
-          1,
-          [
-            "get",
-            "levels"
-          ]
-        ]
-      ],
-      "paint": {
-        "line-color": "hsl(30, 8%, 60%)",
-        "line-width": 1
       }
     },
     {
