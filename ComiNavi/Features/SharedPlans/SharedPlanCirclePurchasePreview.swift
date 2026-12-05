@@ -54,7 +54,7 @@ final class SharedPlanCirclePurchasePreviewModel {
     func run(
         circle: SharedPlanCircleKey,
         planIDs: [String],
-        using service: any SharedPlanEditorServicing
+        using service: any SharedPlanProjectionSource
     ) async {
         observationGeneration &+= 1
         let generation = observationGeneration
@@ -97,7 +97,7 @@ final class SharedPlanCirclePurchasePreviewModel {
         circle: SharedPlanCircleKey,
         planID: String,
         generation: UInt64,
-        using service: any SharedPlanEditorServicing
+        using service: any SharedPlanProjectionSource
     ) async {
         do {
             let projection = try await service.editorProjection(planID: planID)
