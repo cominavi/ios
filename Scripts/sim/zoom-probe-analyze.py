@@ -111,6 +111,17 @@ prints:
   display frames without a sample during the pinch and the settle (the
   main thread was busy past a frame); late: frames that reached the screen
   after the display frame they were drawn for.
+- main thread: per pinch and settle frame, all the main thread's time
+  from each wake-up of the run loop to the end of its Core Animation commit
+  (touches, display links, layout, cell builds, text drawing, the commit),
+  without the probe's own sampling: max, p95, median, how many frames went
+  over WORK_BUDGET_MS and how many of those built cells, and the thread's
+  CPU time (cpuMax, cpuP95; far below the wall-clock time, the thread
+  waited for a CPU on a busy Mac rather than worked). commits: the
+  commits alone. longest frame: the longest a frame stayed on screen
+  (between the display frames two samples reached). Any frame on screen
+  longer than MAX_INTERVAL_MS fails, listed with its main-thread and
+  commit time and the cells it built and created.
 - opened: a card's detail page opened during the gesture. Fails: no
   scenario taps a card, and a touch that lands during a zoom never opens
   one.
@@ -144,6 +155,12 @@ SETTLE_LIMIT = 0.5
 HANDOFF_LIMIT = 1 / 3 + 1e-6
 VISIBLE_ALPHA = 0.01
 REQUIRE_NO_OVERSHOOT = False
+# Main-thread milliseconds a frame may take: a third of a 120 Hz frame is
+# left for the render server, so a ProMotion device never misses one.
+WORK_BUDGET_MS = 4.0
+# The longest a pinch or settle frame may stay on screen: a 60 Hz display
+# that misses one frame shows it for 33 ms.
+MAX_INTERVAL_MS = 25.0
 
 
 def dist(a, b) -> float:
@@ -1067,6 +1084,7 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
         if r["phase"] in ("pinch", "settle") and "cellForItem" in (r.get("timersMs") or {})
     ]
     result["cellBuildMs"] = round(max(builds or [0]), 3)
+    timing(result, gesture)
     # Frames the main thread missed: gaps between samples longer than one
     # and a half display frames (the probe samples every frame it gets).
     moving = [
@@ -1080,6 +1098,74 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
             max(0, round((b["t"] - a["t"]) / interval) - 1) for a, b in moving
         )
         result["movingFrames"] = len(moving)
+
+
+def timing(result: dict, gesture: list[dict]) -> None:
+    """Frame intervals on screen and the main thread's time per frame.
+
+    The interval is between the display frames two samples reached
+    (`target`): a frame the main thread or the render server could not
+    finish in time stays on screen for two display frames or more. Each
+    long interval is reported with the main-thread time of the frame that
+    ended it (`mainMs`: everything from each wake-up of the run loop to the
+    end of its Core Animation commit; `commitMs`: the commits, which lay out
+    cells and draw their text), and the cells that frame built and created.
+    """
+    fail = result["failures"]
+    rows = [r for r in gesture if r["phase"] in ("pinch", "settle")]
+    if not rows or "mainMs" not in rows[0]:
+        return
+    main = [r["mainMs"] for r in rows]
+    result["mainMs"] = {
+        "max": round(max(main), 3),
+        "p95": round(percentile(main, 0.95), 3),
+        "median": round(percentile(main, 0.5), 3),
+        "overBudget": sum(1 for m in main if m > WORK_BUDGET_MS),
+        "frames": len(main),
+    }
+    if "mainCpuMs" in rows[0]:
+        cpu = [r["mainCpuMs"] for r in rows]
+        result["mainMs"]["cpuMax"] = round(max(cpu), 3)
+        result["mainMs"]["cpuP95"] = round(percentile(cpu, 0.95), 3)
+    commit = [r.get("commitMs", 0) for r in rows]
+    result["commitMs"] = {"max": round(max(commit), 3), "p95": round(percentile(commit, 0.95), 3)}
+    # Frames over the budget that built cells.
+    over_building = 0
+    for a, b in zip(gesture, gesture[1:]):
+        if b["phase"] in ("pinch", "settle") and b["mainMs"] > WORK_BUDGET_MS:
+            if counter_delta(a, b, "cellForItem") > 0:
+                over_building += 1
+    result["mainMs"]["overBudgetBuildingCells"] = over_building
+    # Display-frame intervals, from the frame that ended each one.
+    pairs = [
+        (a, b) for a, b in zip(gesture, gesture[1:])
+        if b["phase"] in ("pinch", "settle") and "began" not in (b.get("events") or [])
+        and "target" in a and "target" in b
+    ]
+    long = []
+    worst = 0.0
+    for a, b in pairs:
+        interval = (b["target"] - a["target"]) * 1_000
+        worst = max(worst, interval)
+        if interval > MAX_INTERVAL_MS:
+            long.append({
+                "frame": b["frame"],
+                "ms": round(interval, 1),
+                "mainMs": round(b["mainMs"], 2),
+                "cpuMs": round(b.get("mainCpuMs", -1), 2),
+                "commitMs": round(b.get("commitMs", 0), 2),
+                "cells": counter_delta(a, b, "cellForItem"),
+                "created": counter_delta(a, b, "cellCreated"),
+            })
+    result["intervalMs"] = round(worst, 1)
+    result["longFrames"] = long
+    if long:
+        with_cells = sum(1 for entry in long if entry["cells"] > 0)
+        worst_entry = max(long, key=lambda entry: entry["ms"])
+        fail.append(
+            f"{len(long)} frames on screen longer than {MAX_INTERVAL_MS:.0f} ms "
+            f"({with_cells} built cells), worst {worst_entry}"
+        )
 
 
 def describe(index: int, result: dict) -> str:
@@ -1107,6 +1193,8 @@ def describe(index: int, result: dict) -> str:
         f"missed {result.get('missedFrames')} of {result.get('movingFrames')} frames "
         f"({result.get('lateFrames')} late), "
         f"opened {result.get('opened')}",
+        f"  main thread {result.get('mainMs')} ms, commits {result.get('commitMs')} ms, "
+        f"longest frame {result.get('intervalMs')} ms",
     ]
     for failure in result["failures"]:
         parts.append(f"  ! {failure}")

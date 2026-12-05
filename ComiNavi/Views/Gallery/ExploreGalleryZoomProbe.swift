@@ -78,6 +78,8 @@ final class ExploreGalleryZoomProbe {
         case cardOpened
         /// A cover a zoom loaded before its card asked for it.
         case coverPrefetch
+        /// A new gallery cell; `cellForItem` counts reused ones as well.
+        case cellCreated
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
@@ -167,12 +169,82 @@ final class ExploreGalleryZoomProbe {
             2_100_000
         ) { [weak self] _, _ in
             MainActor.assumeIsolated {
-                guard let self, let target = self.pendingTarget else { return }
+                guard let self else { return }
+                self.noteMainThreadIdle()
+                guard let target = self.pendingTarget else { return }
                 self.pendingTarget = nil
                 self.sample(target: target)
             }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        // The main thread's own time per frame: from each wake-up of the
+        // run loop to the end of its Core Animation commit (order
+        // 2_000_000), and that commit on its own. Everything the app does
+        // for a frame is in it: touches, display links, layout, cell builds,
+        // text drawing and the commit, but not the probe's own sampling,
+        // which runs after the commit.
+        let wake = CFRunLoopObserverCreateWithHandler(
+            kCFAllocatorDefault,
+            CFRunLoopActivity.afterWaiting.rawValue,
+            true,
+            CFIndex.min
+        ) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                self?.wakeTime = CACurrentMediaTime()
+                self?.wakeCPUTime = Self.threadCPUTime()
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), wake, .commonModes)
+        let commit = CFRunLoopObserverCreateWithHandler(
+            kCFAllocatorDefault,
+            CFRunLoopActivity.beforeWaiting.rawValue,
+            true,
+            1_999_999
+        ) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                self?.commitStart = CACurrentMediaTime()
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), commit, .commonModes)
+    }
+
+    private var wakeTime: CFTimeInterval?
+    private var wakeCPUTime: Double?
+    private var commitStart: CFTimeInterval?
+    /// The main thread's CPU time since the last sample. Far below the
+    /// wall-clock time, the thread waited for a CPU (other processes on a
+    /// busy Mac) or for a lock, rather than working.
+    private var cpuMilliseconds: Double = 0
+
+    /// The calling thread's CPU time in seconds.
+    private static func threadCPUTime() -> Double {
+        var time = timespec()
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time)
+        return Double(time.tv_sec) + Double(time.tv_nsec) / 1e9
+    }
+    /// Main-thread time since the last sample: all of it, and the commits.
+    private var busyMilliseconds: Double = 0
+    private var commitMilliseconds: Double = 0
+    /// The longest single run-loop pass since the last sample.
+    private var longestPassMilliseconds: Double = 0
+
+    /// Adds the run-loop pass that ends now to the frame's main-thread time.
+    private func noteMainThreadIdle() {
+        let now = CACurrentMediaTime()
+        if let wakeTime {
+            let pass = (now - wakeTime) * 1_000
+            busyMilliseconds += pass
+            longestPassMilliseconds = max(longestPassMilliseconds, pass)
+        }
+        if let wakeCPUTime {
+            cpuMilliseconds += (Self.threadCPUTime() - wakeCPUTime) * 1_000
+        }
+        wakeCPUTime = nil
+        if let commitStart {
+            commitMilliseconds += (now - commitStart) * 1_000
+        }
+        wakeTime = nil
+        commitStart = nil
     }
 
     private var pendingTarget: CFTimeInterval?
@@ -199,6 +271,16 @@ final class ExploreGalleryZoomProbe {
     private func sample(target: CFTimeInterval) {
         let started = CACurrentMediaTime()
         defer { ownMilliseconds = (CACurrentMediaTime() - started) * 1_000 }
+        // This display frame's main-thread time, also for a frame that is
+        // not logged, so the next logged one counts only its own frame.
+        let main = (
+            busy: busyMilliseconds, commit: commitMilliseconds,
+            longestPass: longestPassMilliseconds, cpu: cpuMilliseconds
+        )
+        busyMilliseconds = 0
+        commitMilliseconds = 0
+        longestPassMilliseconds = 0
+        cpuMilliseconds = 0
         guard let collectionView, let source else { return }
         scrollIfRequested(collectionView)
         let snapshot = source.probeSnapshot()
@@ -263,6 +345,12 @@ final class ExploreGalleryZoomProbe {
         }
         record.number("workMs", snapshot.workMilliseconds)
         record.number("probeMs", ownMilliseconds)
+        // All main-thread time since the previous sample, with the commits
+        // (layout, cell layout, text drawing) on their own.
+        record.number("mainMs", main.busy)
+        record.number("commitMs", main.commit)
+        record.number("longestPassMs", main.longestPass)
+        record.number("mainCpuMs", main.cpu)
         if !timers.isEmpty {
             record.object("timersMs", timers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })
             timers = [:]

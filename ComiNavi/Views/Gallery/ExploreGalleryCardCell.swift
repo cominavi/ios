@@ -70,6 +70,9 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        #if DEBUG
+            ExploreGalleryZoomProbe.shared?.count(.cellCreated)
+        #endif
         contentView.addSubview(card)
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -181,6 +184,16 @@ final class ExploreGalleryCardView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        #if DEBUG
+            if let probe = ExploreGalleryZoomProbe.shared {
+                probe.time("cardLayout") { layOut() }
+                return
+            }
+        #endif
+        layOut()
+    }
+
+    private func layOut() {
         guard let content else { return }
         let width = bounds.width
         let text = content.fonts.text
