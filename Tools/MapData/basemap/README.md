@@ -75,13 +75,15 @@ Each hall's control points pair a corner of its walls on the official hall map
 on the campus plan, placed by the building transform above. The points are
 listed in `OFFICIAL_CORNERS`; the fit is `Tools/MapPreview/mapdata.py`'s.
 
-C108, 2026-12-06: E1–E3, S1 and S2 pass the tables-in-hall check. Three halls
-do not, because the official map is not to scale there:
+C108, 2026-12-06: E1–E3, S1 and S2 are registered and pass the tables-in-hall
+check. E7, W1 and W2 are left out (`PENDING`), because the official map is not
+to scale there and no affine of any 4 or more of their corners keeps every
+table inside the plan's walls:
 
 - E7: the map draws the diagonal wall about 8 m further out than the plan; 33
   of 1001 tables along it lie up to 8.6 m outside the hall.
 - W1 and W2: the map draws the hall wider on the West Atrium side than the
   plan; 12 tables in each hall, next to the atrium, lie up to 6.2 m outside.
 
-The frame corners are kept as control points so that every other table stays
-in place; one affine per hall cannot follow both.
+Registering them needs a decision: a tolerance for these halls, a piecewise
+registration in the schema, or hall outlines that follow the official map.
