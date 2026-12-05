@@ -225,17 +225,14 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case conferenceTower
         case information
-        case parking
         case restroom
         case smokingArea
         case bus
         case taxi
         case train
-        case waterBus
         case convenienceStore
         case food
         case atm
-        case pharmacy
         case firstAid
         case internationalDesk
         case entryGate
@@ -252,20 +249,17 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
             switch self {
             case .conferenceTower: .conferenceTower
             case .information, .internationalDesk: .information
-            case .parking: .parking
             case .restroom: .restroom
             case .smokingArea: .smokingArea
             case .bus: .bus
             case .taxi: .taxi
             case .train: .train
-            case .waterBus: .waterBus
             case .firstAid: .firstAidRoom
             case .elevator: .elevator
             case .escalator: .escalator
             case .convenienceStore: .convenienceStore
             case .food: .food
             case .atm: .atm
-            case .pharmacy: .pharmacy
             case .entryGate: .entryGate
             case .waitingArea: .waitingArea
             case .ticketExchange: .ticketExchange
@@ -275,13 +269,49 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
             case .closedArea: .closedArea
             }
         }
+
+        /// What the place is, in a few words. A facility's callout shows it
+        /// when the facility has no detail of its own.
+        var title: String {
+            switch self {
+            case .conferenceTower: String(localized: "Building")
+            case .information: String(localized: "Information")
+            case .internationalDesk: String(localized: "International Desk")
+            case .restroom: String(localized: "Restroom")
+            case .smokingArea: String(localized: "Smoking Area")
+            case .bus: String(localized: "Bus")
+            case .taxi: String(localized: "Taxi")
+            case .train: String(localized: "Station")
+            case .convenienceStore: String(localized: "Convenience Store")
+            case .food: String(localized: "Food")
+            case .atm: String(localized: "ATM")
+            case .firstAid: String(localized: "First Aid")
+            case .entryGate: String(localized: "Entry / Exit")
+            case .waitingArea: String(localized: "Waiting Area")
+            case .ticketExchange: String(localized: "Ticket Exchange")
+            case .elevator: String(localized: "Elevator")
+            case .escalator: String(localized: "Escalator")
+            case .stairs: String(localized: "Stairs")
+            case .cosplayArea: String(localized: "Cosplay Area")
+            case .cosplayChanging: String(localized: "Changing Room")
+            case .closedArea: String(localized: "Closed Area")
+            }
+        }
+
+        /// Landmarks and transport label from the campus overview on;
+        /// services label only once the user zooms in.
+        var labelsEarly: Bool {
+            switch self {
+            case .conferenceTower, .smokingArea, .bus, .taxi, .train, .closedArea: true
+            default: false
+            }
+        }
     }
 
     let id: String
     let name: String
     let kind: Kind
     let coordinate: GeographicCoordinate
-    let layer: BigSightMapLayer?
     /// Minor indoor services wait until the user has zoomed into the campus.
     let minimumZoom: CGFloat
     /// Upper cutoff for markers inside a calibrated venue footprint. Exterior
@@ -295,7 +325,6 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
         name: String,
         kind: Kind,
         coordinate: GeographicCoordinate,
-        layer: BigSightMapLayer? = nil,
         minimumZoom: CGFloat,
         maximumZoom: CGFloat = 24,
         detail: String? = nil
@@ -304,13 +333,15 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
         self.name = name
         self.kind = kind
         self.coordinate = coordinate
-        self.layer = layer
         self.minimumZoom = minimumZoom
         self.maximumZoom = maximumZoom
         self.detail = detail
     }
 
     var center: CGPoint { BigSightCampusLayout.project(coordinate) }
+
+    /// The one line under the name in the facility's callout.
+    var summary: String { detail ?? kind.title }
 }
 
 struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {

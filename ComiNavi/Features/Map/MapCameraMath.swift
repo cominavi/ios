@@ -84,8 +84,6 @@ struct MapCameraFitRequest: Equatable, Sendable {
     enum Target: Equatable, Sendable {
         /// Halls and stations, the initial campus view.
         case campusOverview
-        /// Every facility in one optional map layer.
-        case layer(BigSightMapLayer)
         /// Every space that matches the active search.
         case searchMatches
     }
