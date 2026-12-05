@@ -330,6 +330,12 @@ final class ExploreGalleryZoomProbe {
             Double(collectionView.layer.presentation()?.bounds.origin.y ?? origin.y)
         )
         record.string("phase", snapshot.phase)
+        if snapshot.phase == "rest",
+           collectionView.isTracking || collectionView.isDragging || collectionView.isDecelerating
+        {
+            // A scroll at rest: the attendee's next action, not the zoom's.
+            record.bool("scrolling", true)
+        }
         record.number("pinchState", Double(pinch?.state.rawValue ?? -1))
         record.number("n", Double(touches.count))
         record.points("touches", touches)

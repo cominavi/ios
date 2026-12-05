@@ -995,11 +995,12 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         fail.append(f"hand-off {handoff:.3f} pt")
 
     # After the settle nothing moves. The probe logs a short quiet tail after
-    # the settle and then stops; rows after a gap belong to whatever the
-    # attendee did next (a scroll), not to this zoom.
+    # the settle and then stops; rows after a gap, or from a scroll (the
+    # probe keeps logging while cells are built ahead at rest), belong to
+    # whatever the attendee did next, not to this zoom.
     tail = []
     for row in gesture[settled_index:]:
-        if tail and row["t"] - tail[-1]["t"] > 0.1:
+        if tail and (row["t"] - tail[-1]["t"] > 0.1 or row.get("scrolling")):
             break
         if row["phase"] == "rest":
             tail.append(row)
