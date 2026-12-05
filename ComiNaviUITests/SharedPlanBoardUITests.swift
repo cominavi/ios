@@ -151,8 +151,9 @@ final class SharedPlanBoardUITests: XCTestCase {
         circleRow.tap()
 
         // The header is the way to the circle's own page: one tap, no menu
-        // to find first (§5.4).
-        let header = app.buttons["shared-plan-circle-page"]
+        // to find first (§5.4). It is the whole cell, chevron included, so
+        // XCUITest sees a cell rather than a button.
+        let header = app.cells["shared-plan-circle-page"]
         XCTAssertTrue(header.waitForExistence(timeout: 5))
         XCTAssertTrue(header.label.hasPrefix("smycke"), header.label)
         header.tap()

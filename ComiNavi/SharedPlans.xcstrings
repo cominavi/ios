@@ -12310,41 +12310,6 @@
         }
       }
     },
-    "Opens the circle's catalog page" : {
-      "comment" : "VoiceOver hint of the Circle screen header",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the circle's catalog page"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サークルのカタログページを開きます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서클의 카탈로그 페이지를 열어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开社团的目录页面"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開社團的目錄頁面"
-          }
-        }
-      }
-    },
     "Opens the item." : {
       "localizations" : {
         "en" : {

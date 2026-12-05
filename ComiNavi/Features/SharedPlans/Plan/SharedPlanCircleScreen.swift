@@ -154,7 +154,17 @@ struct SharedPlanCircleScreen: View {
         // button is never part of the header's tap.
         let hasPage = model.hasCirclePage(wcID)
         var headerRows: [SharedPlanListContent.Row] = [
-            .init(id: "header", content: .custom(id: "header", version: headerVersion(circle)), isNavigable: hasPage),
+            .init(
+                id: "header",
+                content: .custom(id: "header", version: headerVersion(circle)),
+                isNavigable: hasPage,
+                accessibility: hasPage
+                    ? SharedPlanRowAccessibility(
+                        label: SharedPlanCircleHeader.accessibilityLabel(model: model, wcID: wcID),
+                        identifier: "shared-plan-circle-page"
+                    )
+                    : nil
+            ),
         ]
         if circle.soldOut != nil {
             headerRows.append(.init(
@@ -280,7 +290,7 @@ struct SharedPlanCircleScreen: View {
         handlers.custom = { id in
             switch id {
             case "header":
-                AnyView(SharedPlanCircleHeader(model: model, wcID: wcID) { openCirclePage(wcID) })
+                AnyView(SharedPlanCircleHeader(model: model, wcID: wcID))
             case "header-sold-out":
                 AnyView(SharedPlanCircleSoldOutRow(model: model, wcID: wcID, actions: actions))
             case "items-footer":
@@ -428,7 +438,6 @@ private struct SharedPlanCircleSubtitle: ViewModifier {
 struct SharedPlanCircleHeader: View {
     let model: SharedPlanPlanModel
     let wcID: Int
-    let openCirclePage: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -471,17 +480,26 @@ struct SharedPlanCircleHeader: View {
         .padding(.trailing, hasPage ? 0 : 4)
         .padding(.top, hasPage ? 12 : 8)
         .padding(.bottom, hasPage ? 12 : 4)
-        .modifier(SharedPlanCircleHeaderAccessibility(
-            isLink: hasPage,
-            label: spokenLines(catalog).joined(separator: ", "),
-            open: openCirclePage
-        ))
+        // With a page, the whole cell, chevron included, is one VoiceOver
+        // button (`accessibilityLabel`); without one, its lines read in
+        // order.
+        .accessibilityElement(children: .contain)
     }
 
-    private func spokenLines(_ catalog: SharedPlanCatalogCircle?) -> [String] {
-        [model.circleName(wcID), catalog?.penName, catalog?.space, dayLine(catalog), catalog?.genre]
+    /// What VoiceOver reads for the header cell that opens the circle page:
+    /// its lines in order, then "Circle Page". The button trait says it
+    /// opens something, so there is no hint.
+    static func accessibilityLabel(model: SharedPlanPlanModel, wcID: Int) -> String {
+        let header = SharedPlanCircleHeader(model: model, wcID: wcID)
+        let catalog = model.catalog(wcID)
+        let lines = [model.circleName(wcID), catalog?.penName, catalog?.space, header.dayLine(catalog), catalog?.genre]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
+        return (lines + [String(
+            localized: "Circle Page",
+            table: "SharedPlans",
+            comment: "The circle's catalog page: the Circle screen header's label and a circle row's menu item"
+        )]).joined(separator: ", ")
     }
 
     private func dayLine(_ catalog: SharedPlanCatalogCircle?) -> String? {
@@ -495,70 +513,82 @@ struct SharedPlanCircleHeader: View {
     }
 }
 
-/// The header as one VoiceOver button that opens the circle page, or its
-/// lines read in order when there is no page.
-private struct SharedPlanCircleHeaderAccessibility: ViewModifier {
-    let isLink: Bool
-    let label: String
-    let open: () -> Void
-
-    func body(content: Content) -> some View {
-        if isLink {
-            content
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: label + ", " + String(
-                    localized: "Circle Page",
-                    table: "SharedPlans",
-                    comment: "The circle's catalog page: the Circle screen header's label and a circle row's menu item"
-                )))
-                .accessibilityHint(Text(
-                    "Opens the circle's catalog page",
-                    tableName: "SharedPlans",
-                    comment: "VoiceOver hint of the Circle screen header"
-                ))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default, open)
-                .accessibilityIdentifier("shared-plan-circle-page")
-        } else {
-            content.accessibilityElement(children: .contain)
-        }
-    }
-}
-
 /// "Everything here sold out · Hina, 10:58" with Available Again: a row of
 /// its own under the header, so the button is never part of the header's
-/// tap (§5.4).
+/// tap (§5.4). At accessibility sizes the row drops its glyph, as the
+/// header drops its cut, and Available Again sits under the line, both at
+/// the row's inset, so neither breaks inside a word.
 struct SharedPlanCircleSoldOutRow: View {
     let model: SharedPlanPlanModel
     let wcID: Int
     let actions: SharedPlanActionCenter
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The glyph column, which grows with the text up to the accessibility
+    /// sizes so the glyph never touches the line.
+    @ScaledMetric(relativeTo: .body) private var glyphWidth = Self.baseGlyphWidth
+
+    private static let baseGlyphWidth: CGFloat = 24
+    private static let leading: CGFloat = 16
+    private static let glyphSpacing: CGFloat = 12
+
+    /// Where the line's text starts in the card, so the separator above
+    /// the row starts there too.
+    static func textInset(compatibleWith traits: UITraitCollection) -> CGFloat {
+        if traits.preferredContentSizeCategory.isAccessibilityCategory { return leading }
+        return leading
+            + UIFontMetrics(forTextStyle: .body).scaledValue(for: baseGlyphWidth, compatibleWith: traits)
+            + glyphSpacing
+    }
 
     var body: some View {
         if let board = model.board, let circle = board.circle(wcID), let mark = circle.soldOut {
             let isInCard = model.hasCirclePage(wcID)
-            HStack(spacing: isInCard ? 12 : 8) {
-                Image(systemName: "xmark.circle")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(width: isInCard ? 24 : nil)
-                    .accessibilityHidden(true)
-                Text(verbatim: soldOutLine(mark, board: board))
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    actions.setEverythingSoldOut(circle, circleName: model.circleName(wcID), false)
-                } label: {
-                    Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
-                        .font(.subheadline.weight(.semibold))
+            let isStacked = dynamicTypeSize.isAccessibilitySize
+            let line = Text(verbatim: soldOutLine(mark, board: board))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if isStacked {
+                    VStack(alignment: .leading, spacing: 0) {
+                        line.padding(.top, isInCard ? 10 : 4)
+                        availableAgain(circle, isStacked: true)
+                    }
+                } else {
+                    HStack(spacing: isInCard ? Self.glyphSpacing : 8) {
+                        Image(systemName: "xmark.circle")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .frame(width: isInCard ? glyphWidth : nil)
+                            .accessibilityHidden(true)
+                        line.padding(.vertical, isInCard ? 10 : 4)
+                        availableAgain(circle, isStacked: false)
+                    }
                 }
-                .buttonStyle(.borderless)
-                .disabled(model.disabledReason != nil)
             }
-            .padding(.horizontal, isInCard ? 16 : 4)
-            .padding(.vertical, isInCard ? 10 : 4)
+            .padding(.horizontal, isInCard ? Self.leading : 4)
             .frame(minHeight: 44)
             .accessibilityElement(children: .contain)
         }
+    }
+
+    /// A text button whose touch target is 44 pt tall and whose title stays
+    /// on one line: at its ideal width beside the line, and shrinking a
+    /// little rather than breaking inside a word when it sits under it.
+    private func availableAgain(_ circle: SharedPlanBoard.Circle, isStacked: Bool) -> some View {
+        Button {
+            actions.setEverythingSoldOut(circle, circleName: model.circleName(wcID), false)
+        } label: {
+            Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(isStacked ? 0.8 : 1)
+                .fixedSize(horizontal: !isStacked, vertical: false)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(model.disabledReason != nil)
     }
 
     private func soldOutLine(_ mark: SharedPlanBoard.Mark, board: SharedPlanBoard) -> String {
