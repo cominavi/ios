@@ -252,6 +252,11 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
         private var lastPublishedCameraRotation: CGFloat?
+        /// When the pan last moved the map, in `CACurrentMediaTime` seconds.
+        private var lastPanMovementTime: CFTimeInterval = 0
+        /// A pause longer than this between the last movement and the lift
+        /// ends a drag without a coast.
+        private static let flickRestInterval: CFTimeInterval = 0.08
         private var lastPublishedCompassInput: CompassInput?
 
         func connect(host: UnifiedMapHostView, renderer: UnifiedBigSightScene) {
@@ -379,14 +384,22 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         @objc private func pan(_ gesture: UIPanGestureRecognizer) {
             guard let mapView = host?.mapView, let renderer else { return }
+            let now = CACurrentMediaTime()
             if gesture.state == .began { renderer.beginGesture() }
             let translation = gesture.translation(in: mapView)
             if translation != .zero {
                 renderer.pan(by: translation, in: mapView)
                 gesture.setTranslation(.zero, in: mapView)
+                lastPanMovementTime = now
             }
             if gesture.state == .ended || gesture.state == .cancelled {
-                renderer.endPan(velocity: gesture.velocity(in: mapView), in: mapView)
+                // A finger that rested before lifting is not a flick, even
+                // if UIKit still reports the speed of its last movement.
+                let rested = now - lastPanMovementTime > Self.flickRestInterval
+                renderer.endPan(
+                    velocity: rested ? .zero : gesture.velocity(in: mapView),
+                    in: mapView
+                )
             }
         }
 
@@ -1576,9 +1589,13 @@ final class UnifiedBigSightScene: SKScene {
         didSet {
             guard reduceMotion, reduceMotion != oldValue else { return }
             mapCamera.removeAllActions()
+            panInertia = nil
             endGesture()
         }
     }
+    /// The coast after a flick: its velocity in view points per second, and
+    /// the frame time it was last advanced to (`nil` until the first frame).
+    private var panInertia: (velocity: CGVector, time: TimeInterval?)?
 
     private var campus: BigSightCampusScene
     private var appearance: UnifiedMapAppearance
@@ -1655,7 +1672,7 @@ final class UnifiedBigSightScene: SKScene {
     private static let searchUnmatchedVenueAlpha: CGFloat = 0.35
 
     var cameraRotation: CGFloat { mapCamera.zRotation }
-    var hasActiveCameraAnimation: Bool { mapCamera.hasActions() }
+    var hasActiveCameraAnimation: Bool { mapCamera.hasActions() || panInertia != nil }
     var gridAlignedCameraRotation: CGFloat { campus.gridAlignedCameraRotation }
     var cameraCampusCenter: CGPoint {
         UnifiedMapProjection.campusPoint(fromScene: mapCamera.position)
@@ -1815,6 +1832,11 @@ final class UnifiedBigSightScene: SKScene {
         fitCameraIfNeeded(force: !hasFittedInitialCamera)
     }
 
+    override func update(_ currentTime: TimeInterval) {
+        super.update(currentTime)
+        advancePanInertia(at: currentTime)
+    }
+
     override func didFinishUpdate() {
         super.didFinishUpdate()
         publishCameraChangeIfNeeded()
@@ -1958,6 +1980,8 @@ final class UnifiedBigSightScene: SKScene {
         isShowingOverviewFit = false
         venueFitMapID = nil
         mapCamera.removeAllActions()
+        // A touch stops a coasting map where it is.
+        panInertia = nil
     }
 
     func pan(by translation: CGPoint, in view: SKView) {
@@ -1974,18 +1998,43 @@ final class UnifiedBigSightScene: SKScene {
         clampCamera()
     }
 
+    /// Starts the coast after a drag. The map keeps the release velocity and
+    /// slows down frame by frame (`MapPanInertia`), so it moves on exactly as
+    /// fast as the finger left it, at every zoom. A drag that stopped before
+    /// release does not coast.
     func endPan(velocity: CGPoint, in view: SKView) {
-        let projected = CGPoint(
-            x: max(-1_800, min(1_800, velocity.x)) * 0.16,
-            y: max(-1_800, min(1_800, velocity.y)) * 0.16
-        )
-        let original = mapCamera.position
-        pan(by: projected, in: view)
-        let target = mapCamera.position
-        mapCamera.position = original
-        let action = SKAction.move(to: target, duration: reduceMotion ? 0 : 0.34)
-        action.timingMode = .easeOut
-        mapCamera.run(action) { [weak self] in self?.endGesture() }
+        guard !reduceMotion,
+            let start = MapPanInertia.initialVelocity(
+                release: CGVector(dx: velocity.x, dy: velocity.y)
+            )
+        else {
+            endGesture()
+            return
+        }
+        panInertia = (start, nil)
+    }
+
+    private func advancePanInertia(at time: TimeInterval) {
+        guard let inertia = panInertia, let view else { return }
+        // The first frame after release only records its time: SpriteKit
+        // has already drawn the finger's last position.
+        guard let previous = inertia.time else {
+            panInertia = (inertia.velocity, time)
+            return
+        }
+        let step = MapPanInertia.advance(inertia.velocity, by: min(time - previous, 0.1))
+        let before = mapCamera.position
+        pan(by: CGPoint(x: step.offset.dx, y: step.offset.dy), in: view)
+        let moved = hypot(mapCamera.position.x - before.x, mapCamera.position.y - before.y)
+        let expected = hypot(step.offset.dx, step.offset.dy) * mapCamera.xScale
+        let speed = hypot(step.velocity.dx, step.velocity.dy)
+        // Stop when slow enough, or when the camera reaches the map's edge.
+        if speed < MapPanInertia.stopSpeed || moved < expected * 0.5 {
+            panInertia = nil
+            endGesture()
+        } else {
+            panInertia = (step.velocity, time)
+        }
     }
 
     func zoom(by scale: CGFloat, around viewPoint: CGPoint, in view: SKView) {
@@ -2036,6 +2085,7 @@ final class UnifiedBigSightScene: SKScene {
             gridAlignedRotation: gridAlignedCameraRotation
         )
         mapCamera.removeAction(forKey: "compass-rotation")
+        panInertia = nil
         isShowingOverviewFit = false
         venueFitMapID = nil
 
@@ -2706,6 +2756,7 @@ final class UnifiedBigSightScene: SKScene {
         updatesSemanticScope: Bool = false
     ) {
         mapCamera.removeAllActions()
+        panInertia = nil
         isShowingOverviewFit = false
         venueFitMapID = nil
         let duration = animated && !reduceMotion ? 0.42 : 0
