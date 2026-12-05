@@ -232,18 +232,20 @@ Push from the root row "Copy Favorites to Circle.ms", and from Needs Your Attent
 
 **Header** (both states), centred:
 
-1. A picture of the copy: the ComiNavi tile (the app's logo on white) and a Circle.ms tile (`globe` in the accent colour on the card fill), 64 pt rounded squares (radius 22.5% of the side, hairline), each with its name under it in `.footnote` medium secondary, and the line between them carrying a 30 pt badge. The line and badge show the state: before linking a dotted grey line and `link` on grey; copying on, a solid accent line and a lime badge with `star.fill`; a copy running, a dotted accent line that moves toward Circle.ms and `arrow.right` on lime; copying off, a dotted grey line and `pause.fill`; something needing the person, a dotted orange line and `exclamationmark` on pale orange. The tiles grow with the text up to 84 pt. The picture is decorative (hidden from VoiceOver) and is left out at accessibility sizes, where the words need the room.
-2. **Copy Favorites to Circle.ms** / 「お気に入りをCircle.msにコピー」, `.title2.bold`, the row's own name.
+1. A picture of the copy: the ComiNavi tile (the app's logo on white) and a Circle.ms tile (the letters "C.ms" in `.system(.heavy, design: .rounded)` accent on a 12% accent tint over the card fill; the service's name, not its logo and not a generic globe), 64 pt rounded squares (radius 22.5% of the side, hairline), each with its name under it in `.footnote` medium secondary, and the line between them carrying a 30 pt badge. The line and badge show the state: before linking a dotted grey line and `link` on grey; copying on, a solid accent line and a lime badge with `star.fill`; a copy running, a dotted accent line that moves toward Circle.ms and `arrow.right` on lime; copying off, a dotted grey line and `pause.fill`; something needing the person, a dotted orange line and `exclamationmark` on pale orange. The tiles grow with the text up to 84 pt. The picture is decorative (hidden from VoiceOver).
+2. **Copy Favorites to Circle.ms** / 「お気に入りをCircle.msにコピー」, `.title2.bold`, the row's own name. Hidden from VoiceOver: the bar's title is the page's one heading.
 3. `.subheadline` secondary: "Circles you favorite in ComiNavi are added to your Circle.ms favorites too." / 「ComiNaviでお気に入りにしたサークルが、Circle.msのお気に入りにも追加されます。」
 
 The navigation bar is inline and empty until the header's title scrolls under it; then it shows the same title.
+
+At accessibility sizes the header is only the sentence, leading-aligned, before Circle.ms is linked, and nothing once it is; the bar always shows the title. The status card is then the first thing on the page (decision 61).
 
 **Not linked**:
 
 1. Header, with the "link" picture.
 2. If linking failed, an `InlineBanner` (warning) with the reason, under the header. Cancelling the Circle.ms page is not a failure.
 3. One card of facts, each a glyph in the accent colour, a `.headline` title and a `.subheadline` secondary sentence, divided by inset separators:
-   - `arrow.triangle.2.circlepath` **Nothing on Circle.ms is deleted** / 「Circle.msのお気に入りは削除されません」 — "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there."
+   - `checkmark.shield` **Nothing on Circle.ms is deleted** / 「Circle.msのお気に入りは削除されません」 — "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there."
    - `person.2` **Bring Circle.ms favorites into a shared plan** / 「Circle.msのお気に入りを共有プランに取り込む」 — "Add the circles you saved on Circle.ms to a plan with friends." / 「Circle.msで保存したサークルを、友達とのプランに追加できます。」 (Shared Plans' Add from Favorites.)
    - `lock` **Your password stays with Circle.ms** / 「パスワードはCircle.msだけが扱います」 — "You sign in on Circle.ms's own page. ComiNavi keeps the connection on its server and never shows your Circle.ms password to anyone."
 4. Bottom, always attached (`profileBottomBar`, as Find Circles from X): **Link Circle.ms Account** / 「Circle.msアカウントを連携」 in the lime capsule → the existing `ASWebAuthenticationSession` link flow. While linking: "Linking…" / 「連携中…」 with a spinner in the capsule. Off until the account is verified.
@@ -251,7 +253,7 @@ The navigation bar is inline and empty until the header's title scrolls under it
 **Linked**, top to bottom:
 
 1. Header, with the picture in the state of the status card.
-2. **Status card**. A glyph on the first line of a headline, a line under it, and sometimes a smaller line, then a divider and the switch:
+2. **Status card**. A glyph on the first line of a headline, a line under it, and sometimes a smaller line, then a divider and the switch. The glyph has a 28 pt column (scaled with `.title3`), so the headline starts at one x in every state. The headline is `.headline` primary in every state; the glyph and the picture carry the colour. The words take the height of the tallest state the card can show (`CirclemsPageStatus.everyState`, drawn hidden behind the current one) and sit in the middle of it, so the switch and Copy Now never move when a copy starts, ends or fails (decision 55):
 
    | State | Glyph | Headline | Under it | Small line |
    |---|---|---|---|---|
@@ -259,22 +261,22 @@ The navigation bar is inline and empty until the header's title scrolls under it
    | On, after a copy | same | "Copying is on" | "Last copied Today 14:02" / 「最終コピー 今日 14:02」 | "3 added, 1 updated" / 「3件追加、1件更新」 |
    | Off | `pause.circle.fill`, secondary | "Copying is off" / 「コピーはオフ」 | "Turn it on below, or copy once with Copy Now.", or the last copy as above | the last copy's counts, if any |
    | A copy running | `arrow.triangle.2.circlepath.circle.fill`, accent, turning | "Copying to Circle.ms…" / 「Circle.msにコピー中…」 | "This takes a few seconds." | — |
-   | Circle.ms refused the connection (`provider_credential_unavailable`) | `exclamationmark.triangle.fill`, orange | "Couldn't connect to Circle.ms" / 「Circle.msに接続できませんでした」, orange | "Circle.ms didn't accept the connection. Try Copy Now later, or sign in again if this keeps happening." | "Last tried Today 14:02" / 「最終試行 今日 14:02」 |
-   | Circle.ms asked for sign-in | same | "Sign in to Circle.ms again" / 「Circle.msに再ログインしてください」, orange | "Circle.ms asked you to sign in again. Copying is paused until you do." | — |
-   | Another failure | same | "The last copy didn't finish" / 「前回のコピーは完了しませんでした」, orange | the reason: "Check your connection, then try Copy Now." / "Sign in to ComiNavi again to copy." / "The copy didn't go through. Try again later." | "Last tried Today 14:02" |
+   | Circle.ms refused the connection (`provider_credential_unavailable`) | `exclamationmark.triangle.fill`, orange | "Couldn't connect to Circle.ms" / 「Circle.msに接続できませんでした」 | "Try Copy Now later. If this keeps happening, sign in again." / 「しばらくしてから「今すぐコピー」をお試しください。続く場合は再ログインしてください。」 | "Last tried Today 14:02" / 「最終試行 今日 14:02」 |
+   | Circle.ms asked for sign-in | same | "Sign in to Circle.ms again" / 「Circle.msに再ログインしてください」 | "Circle.ms asked you to sign in again. Copying is paused until you do." | — |
+   | Another failure | same | "The last copy didn't finish" / 「前回のコピーは完了しませんでした」 | the reason: "Check your connection, then try Copy Now." / "Sign in to ComiNavi again to copy." / "The copy didn't go through. Try again later." | "Last tried Today 14:02" |
 
    The service's own message is never shown. The headline and the lines change at once, without a crossfade; only the glyph and the picture animate.
 
    Under the divider, the switch **Copy Automatically** / 「自動でコピー」 with "A moment after you change favorites, and when you open ComiNavi." / 「お気に入りを変更した少し後と、ComiNaviを開いたときにコピーします。」 in `.footnote` secondary under its title. Turning it on copies at once. It turns on automatic copying through the service's one-shot sync, the same call as Copy Now. `CirclemsAutoCopy` runs it 20 seconds after this device's favorite changes reach ComiNavi (and at least 2 minutes after the last attempt), and when the app becomes active, a catalog opens or the account is verified, if the last attempt is 10 minutes old or more. It runs whichever tab is open and never while Circle.ms asks for sign-in. A copy first sends this device's unsent changes, and a change the last copy already carried, including one its own sync sent, is not copied again; once a copy has begun, a later change schedules its own copy rather than cancelling it. The client-side mirror in `BookmarkSyncCoordinator` stays off (decision 35).
-3. **Actions**, under the card, in an `AdaptiveButtonRow`:
-   - **Copy Now** / 「今すぐコピー」 (secondary): in every state but a Circle.ms sign-in request, which no copy gets past. While a copy runs it stays in its place, turned off, with a spinner before its title. Off without an open catalog, with "Open a Comiket catalog first." under the row.
-   - **Sign In Again** / 「再ログイン」: the lime primary button and the only action when Circle.ms asked for sign-in; a secondary button beside Copy Now when the connection was refused, because the service sends that code both when Circle.ms refuses to renew the connection and when it can't be reached (§7), so signing in is offered, not required, and automatic copies go on.
+3. **Actions**, under the card: one full-width button in one place, and sometimes a text button under it:
+   - **Copy Now** / 「今すぐコピー」 (secondary): in every state but a Circle.ms sign-in request, which no copy gets past. While a copy runs it stays in its place, turned off, with a spinner before its title. Off without an open catalog, with "Open a Comiket catalog first." under the buttons.
+   - **Sign In Again** / 「再ログイン」: the lime primary button in Copy Now's place, and the only action, when Circle.ms asked for sign-in; a tertiary text button (accent, no fill) centred under Copy Now when the connection was refused, because the service sends that code both when Circle.ms refuses to renew the connection and when it can't be reached (§7), so signing in is offered, not required, and automatic copies go on. Under Copy Now rather than beside it, so Copy Now keeps its width and its place.
    - A failed sign-in shows its reason in an `InlineBanner` (warning) under the buttons.
 4. **Account card**: `person.crop.circle.fill` and "Circle.ms Account" / 「Circle.msアカウント」 over the address. The address keeps one line, cut in the middle, until accessibility sizes, where it wraps (§4.2).
-5. **Facts card**: `star` **ComiNavi always keeps your favorites** / 「お気に入りはいつもComiNaviに保存」 — "They stay in your ComiNavi account whether copying is on or off." (ComiNavi is the canonical destination, AGENTS); `arrow.triangle.2.circlepath` **Nothing on Circle.ms is deleted** — as above.
+5. **Facts card**: `star` **ComiNavi always keeps your favorites** / 「お気に入りはいつもComiNaviに保存」 — "They stay in your ComiNavi account whether copying is on or off." (ComiNavi is the canonical destination, AGENTS); `checkmark.shield` **Nothing on Circle.ms is deleted** — as above.
 6. **Unlink Circle.ms** / 「Circle.msの連携を解除」 (destructive button): only when the server offers unlinking (§7); hidden in v1. When Circle.ms is the only sign-in method it is off, with "Circle.ms is how you sign in, so it can't be unlinked." / 「Circle.msでログインしているため解除できません。」 under it.
 
-At accessibility sizes every glyph goes above its text, as Settings puts its icons, and the buttons stack.
+At accessibility sizes every glyph goes above its text, as Settings puts its icons. There the status card fits its words instead of keeping the tallest state's height, which would leave half a screen of blank card; when its height changes while the buttons are on screen, the page scrolls by the difference, so the buttons stay under the finger. While they are off screen the page stays where the person put it.
 
 Fixtures: `-cominavi-scenario team` is linked with copying off; `signed-in` is not linked; `-cominavi-scenario-circlems refused|sign-in|offline` makes every copy fail as a refused connection, a Circle.ms sign-in request or no connection (`docs/agent-debugging.md`). `CirclemsPageUITests` drives the page in those scenarios.
 
@@ -470,7 +472,7 @@ The v1 Profile works without these; each row says what v1 does.
 
 49. **After Add, Undo takes the Add capsule's place.** A text link under the headline was a 41 × 20 pt target for taking back up to hundreds of favorites. The capsule is where the thumb just was, 50 pt tall, and turns back into Add after undoing, so the two actions share one place.
 
-50. **A copy failure is one orange headline with its reason under it in secondary text, and the time in a smaller line.** Right-aligned prose had a ragged left edge, and a red reason beside an orange status showed one retryable failure in two colours. The headline carries the colour once; the reason and the time are plain text from the leading edge.
+50. **A copy failure is an orange warning glyph beside a primary headline, with its reason under it in secondary text and the time in a smaller line.** Right-aligned prose had a ragged left edge, and a red reason beside an orange status showed one retryable failure in two colours. The glyph and the header's picture carry the colour once; the words are plain text from the leading edge. Orange words on the white card measured about 2.2:1, the hardest line on the page to read, and it was the most important one.
 
 51. **Never-asked notifications are an offer, not a fault.** "Notifications are off" for someone who was never asked read as if something had broken; "Turn on notifications to hear when friends buy your items" says the same thing as an invitation. Denied keeps "are off", because the person switched them off in Settings and the fix is there.
 
@@ -480,7 +482,7 @@ The v1 Profile works without these; each row says what v1 does.
 
 54. **Delete Account waits until the owned plans are checked.** The warning that a plan will end for five other people decides whether to go on; when it arrived after the plan list and one member request per plan, a person on a slow network could confirm before it appeared. The section holds its place with a spinner, the button is off until the check ends, and the member lists load side by side so the wait is about one request.
 
-55. **Copy Now stays where it is while a copy runs, and the result appears above it in the status card.** The result replaces the status card's lines in place rather than adding a row, and the button is turned off with a spinner instead of disappearing, so nothing moves under the finger.
+55. **Nothing moves under the finger: the status card keeps the height of its tallest state, and Copy Now keeps one width and one place.** The card's words run from 2 lines (copying) to 5 (a refused connection); a card that fit them moved Copy Now 20 pt the moment it was tapped and the switch 17 pt under the finger, and Sign In Again beside Copy Now halved its width, so a second tap at the same point landed in the gap between them. Every state the card can show is drawn hidden behind the current one, so the card takes the tallest height and the current words sit in its middle; in English that costs about one line of space in the common states. The refused-connection line is short, "Try Copy Now later. If this keeps happening, sign in again.", because the headline already says the connection failed and the tallest state sets the height of every state. Copy Now is turned off with a spinner while a copy runs instead of disappearing; Sign In Again takes its place when it is the only action, and is a text button under it when it is only offered. At accessibility sizes the card fits its words, because the tallest state there is half a screen taller than the others, and the page scrolls by the change instead while the buttons are on screen. `CirclemsPageUITests` checks the frames.
 
 56. **Change Account… is off during the cooldown.** It opened a form whose only action was disabled, with Back and Cancel side by side; another account can't be searched until the wait ends either, so the menu says when, as Search Again does.
 
@@ -490,11 +492,13 @@ The v1 Profile works without these; each row says what v1 does.
 
 59. **The status card's words come from one value, `CirclemsPageStatus`.** Seven states (on, off, a copy running, a refused connection, a sign-in request, another failure, before the first copy) decide the headline, the lines, the colour and which buttons show. A value built from the copy store has a unit test per state, and the view only draws it.
 
-60. **Sign In Again is the one lime button only when Circle.ms asked for it.** Then no copy can finish, so Copy Now is hidden and signing in is the way forward. After a refused connection the service cannot yet say whether signing in will help (decision 47), so Sign In Again is a secondary button beside Copy Now.
+60. **Sign In Again is the one lime button only when Circle.ms asked for it.** Then no copy can finish, so Copy Now is hidden and signing in is the way forward. After a refused connection the service cannot yet say whether signing in will help (decision 47), so Sign In Again is a text button under Copy Now.
 
-61. **The header's picture is decorative and leaves at accessibility sizes.** It shows the same state as the status card with a line and a badge between ComiNavi and Circle.ms, which reads at a glance; VoiceOver reads the card's words instead. At accessibility sizes the tiles would squeeze the line to nothing and push the status below the fold.
+61. **The header's picture is decorative, and at accessibility sizes the header gives way to the status.** The picture shows the same state as the status card with a line and a badge between ComiNavi and Circle.ms, which reads at a glance; VoiceOver reads the card's words instead. At accessibility sizes the tiles would squeeze the line to nothing, and the large title with its sentence filled the whole first screen, putting the status card at its bottom edge and Copy Now two screens down. There the bar always shows the title, the header's title and picture leave, and the sentence stays only before linking, where there is no status yet and it is the explanation. The header's title is hidden from VoiceOver at every size, because the bar's title is a heading even while it is drawn clear, and the page's name was read twice.
 
 62. **The scenario can make every copy fail as a sign-in request or offline.** `-cominavi-scenario-circlems sign-in|offline` joins `refused`, so every state of the page can be reached, seen and tested without a Circle.ms account. A scenario copy takes 2 s, long enough to see the copying state.
+
+63. **The Circle.ms tile is the service's name on a tinted plate.** A generic globe read as "the web", not Circle.ms, and the service's logo is not ours to use. "C.ms" in heavy rounded letters on an accent tint names it, and sits beside ComiNavi's own logo as a pair. The fact that nothing on Circle.ms is deleted uses `checkmark.shield`, which says "kept safe"; the turning arrows said "syncing".
 
 ## 9. Open questions
 
