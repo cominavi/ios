@@ -77,12 +77,22 @@ struct SharedPlanSettlement: Equatable, Sendable {
         var unpriced: [String: UnpricedItem] = [:]
         var unpricedOrder: [String] = []
         var unclearItems: Set<String> = []
+        // Two people recorded buying the same copy at the same moment, and
+        // nobody has said how many were bought (§3.2, §3.6). Until someone
+        // answers, the ledger cannot say whose copy it is, even when only
+        // one of them had claimed it.
+        let undecidedBoughtNeedIDs = Set(board.decisions.compactMap { decision -> UUID? in
+            if case .boughtCount = decision.kind { return decision.needID }
+            return nil
+        })
 
         for circle in board.circles {
             for item in circle.items {
                 let itemID = "\(circle.key.wcID):\(item.hash)"
                 for want in item.wants {
-                    guard let bought = boughtCopies(of: want) else {
+                    guard !undecidedBoughtNeedIDs.contains(want.needID),
+                          let bought = boughtCopies(of: want)
+                    else {
                         if want.bought > 0 { unclearItems.insert(itemID) }
                         continue
                     }

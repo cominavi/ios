@@ -92,6 +92,34 @@ final class SharedPlanSettlementTests: XCTestCase {
         XCTAssertEqual(settlement.unclearItemCount, 1)
     }
 
+    func testACopyTwoPeopleTickedAtOnceIsLeftOutUntilTheCountIsDecided() async throws {
+        let plan = try await BoardPlan()
+        let yuki = try await plan.want("新刊", price: 800, by: "yuki")
+        try await plan.claim(yuki, buyer: "aoi", 1, by: "aoi")
+        // Aoi, who claimed it, and Sora, who did not, both record buying it
+        // at the same moment.
+        let sora = try await plan.fork()
+        try await plan.bought(yuki, 1, by: "sora", in: sora)
+        try await plan.bought(yuki, 1, by: "aoi")
+        try await plan.merge(sora)
+
+        let open = try await plan.board(me: "mika")
+        XCTAssertTrue(open.decisions.contains {
+            if case .boughtCount = $0.kind { return $0.needID == yuki }
+            return false
+        })
+        let undecided = SharedPlanSettlement.make(board: open)
+        XCTAssertTrue(undecided.debts.isEmpty)
+        XCTAssertEqual(undecided.unclearItemCount, 1)
+
+        // Someone answers "1 bought"; the copy is Aoi's, who claimed it.
+        try await plan.bought(yuki, 1, by: "mika")
+        let decided = SharedPlanSettlement.make(board: try await plan.board(me: "mika"))
+        XCTAssertEqual(decided.debts.map(\.id), ["yuki>aoi"])
+        XCTAssertEqual(decided.debts.first?.amount, 800)
+        XCTAssertEqual(decided.unclearItemCount, 0)
+    }
+
     func testAPaidMarkLastsOnlyForTheAmountItWasMadeFor() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "SharedPlanSettlementTests"))
         defaults.removePersistentDomain(forName: "SharedPlanSettlementTests")
