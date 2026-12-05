@@ -1069,14 +1069,23 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 state.links[columns] = placed.link
                 let joining = arrangements.pose(of: columns, in: state)
                 let shared = arrangements[columns].artworkCenter(ofItem: placed.link.item)
+                // Its covers on screen where it enters the crossfade (half
+                // way to its rest size) and where it rests (its own rest
+                // size about the shared card): a pinch can end either way.
                 let pose = ExploreGalleryPose.anchoring(
                     shared,
                     at: joining.viewportPoint(shared),
                     scale: sqrt(joining.scale)
                 )
-                for entry in coverItems(of: columns, pose: pose, in: viewport, arrangements: arrangements) {
-                    let point = pose.viewportPoint(arrangements[columns].center(ofItem: entry.item))
-                    items.append((entry, hypot(point.x - middle.x, point.y - middle.y)))
+                let resting = ExploreGalleryPose.anchoring(shared, at: joining.viewportPoint(shared), scale: 1)
+                var seen: Set<ExploreGalleryLayoutItem> = []
+                for each in [pose, resting] {
+                    for entry in coverItems(of: columns, pose: each, in: viewport, arrangements: arrangements)
+                        where seen.insert(entry).inserted
+                    {
+                        let point = each.viewportPoint(arrangements[columns].center(ofItem: entry.item))
+                        items.append((entry, hypot(point.x - middle.x, point.y - middle.y)))
+                    }
                 }
                 // Its cells too, with the cards just past the screen's edges.
                 warmTarget[columns] = coverItems(of: columns, pose: pose, in: reach, arrangements: arrangements)
