@@ -255,6 +255,22 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
         .margins(.all, 0)
         .minSize(height: 0)
         cell.accessibilityIdentifier = nil
+        // A notice or line row is one button that reads its sentence, not
+        // the cell's unlabelled button around the row's own elements.
+        switch row.content {
+        case .notice(let data) where data.buttonTitle == nil:
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = data.text
+            cell.accessibilityTraits = .button
+        case .line(let data):
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = data.text
+            cell.accessibilityTraits = .button
+        default:
+            cell.isAccessibilityElement = false
+            cell.accessibilityLabel = nil
+            cell.accessibilityTraits = .none
+        }
     }
 
     // MARK: Updates
@@ -488,6 +504,7 @@ struct SharedPlanNoticeRow: View {
                 .font(.body)
                 .foregroundStyle(glyphColor)
                 .frame(width: 24)
+                .accessibilityHidden(true)
             Text(verbatim: data.text)
                 .font(.subheadline)
                 .foregroundStyle(.primary)
@@ -528,6 +545,7 @@ struct SharedPlanLineRow: View {
                 Image(systemName: symbol)
                     .font(.body)
                     .frame(width: 24)
+                    .accessibilityHidden(true)
             }
             Text(verbatim: data.text)
                 .font(.subheadline)
@@ -541,6 +559,5 @@ struct SharedPlanLineRow: View {
         .padding(.trailing, 4)
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 }
