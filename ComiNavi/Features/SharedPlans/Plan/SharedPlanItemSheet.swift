@@ -52,10 +52,11 @@ struct SharedPlanItemSheet: View {
             .modifier(SharedPlanItemSubtitle(text: subtitle))
             .toolbar { toolbar }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(Self.detents)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
-        // The toast sits above the bottom capsule: 50 pt and its 8 pt margin.
-        .sharedPlanActions(actions, toastClearance: item == nil ? 0 : 58)
+        // The toast sits above the bottom capsule: 50 pt and its 8 pt
+        // margin, and the reason line above it when editing is off.
+        .sharedPlanActions(actions, toastClearance: item == nil ? 0 : disabledReason == nil ? 58 : 84)
         .sheet(item: $editing) { target in
             if let item, let circle {
                 SharedPlanEditNameSheet(
@@ -82,8 +83,18 @@ struct SharedPlanItemSheet: View {
         return name + SharedPlanText.separator + space
     }
 
+    /// The shorter detent fits the summary, a few wants and the bottom
+    /// capsule; `.medium` hid the want the capsule acts on (§5.6).
+    static let detents: Set<PresentationDetent> = [.fraction(0.64), .large]
+
     private var canEdit: Bool {
-        model.disabledReason == nil && circle?.isCombining != true
+        disabledReason == nil
+    }
+
+    /// Why the sheet's actions are off, shown above the bottom capsule.
+    private var disabledReason: String? {
+        if let reason = model.disabledReason { return reason }
+        return circle?.isCombining == true ? SharedPlanBoardRows.combiningReason : nil
     }
 
     // MARK: Content
@@ -101,7 +112,22 @@ struct SharedPlanItemSheet: View {
             soldOutSection(item: item, circle: circle, board: board)
         }
         .listStyle(.insetGrouped)
-        .modifier(SharedPlanBottomBar { bottomAction(item: item, circle: circle, board: board) })
+        // The summary sits right under the title, not a section gap below.
+        .contentMargins(.top, 4, for: .scrollContent)
+        .listSectionSpacing(.compact)
+        .modifier(SharedPlanHardBottomEdge())
+        .modifier(SharedPlanBottomBar {
+            VStack(spacing: 6) {
+                if let disabledReason {
+                    Text(verbatim: disabledReason)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+                bottomAction(item: item, circle: circle, board: board)
+            }
+        })
     }
 
     private func summary(
@@ -278,11 +304,9 @@ struct SharedPlanItemSheet: View {
                 .disabled(!canEdit)
                 .accessibilityIdentifier("shared-plan-my-quantity")
             }
-            if want.bought > 0 {
-                Text(verbatim: alreadyBoughtText(want, board: board))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
+            // Once something is bought for you, the stepper's subtitle says
+            // by whom and its minimum keeps the count; there is no removal.
+            if want.bought == 0 {
                 Button(role: .destructive) {
                     actions.removeMyWant(want, item: item, in: circle)
                 } label: {
@@ -291,14 +315,6 @@ struct SharedPlanItemSheet: View {
                 .disabled(!canEdit)
             }
         }
-    }
-
-    private func alreadyBoughtText(_ want: SharedPlanBoard.Want, board: SharedPlanBoard) -> String {
-        let buyer = want.buyers.first { $0.boughtPart > 0 }?.userID
-        if let buyer, buyer != board.me {
-            return String(localized: "\(SharedPlanText.name(buyer, in: board)) already bought \(want.bought) for you", table: "SharedPlans", comment: "Item sheet: why you cannot remove your want")
-        }
-        return String(localized: "\(want.bought) already bought", table: "SharedPlans", comment: "Item sheet: why you cannot remove your want")
     }
 
     @ViewBuilder
@@ -576,6 +592,18 @@ private struct SharedPlanItemSubtitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content.navigationSubtitle(text)
+        } else {
+            content
+        }
+    }
+}
+
+/// On iOS 26, a hard scroll edge under the bottom capsule, so rows that
+/// scroll under it never read through the glass.
+struct SharedPlanHardBottomEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .bottom)
         } else {
             content
         }

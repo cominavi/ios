@@ -141,41 +141,6 @@
         }
       }
     },
-    "%@ already bought %lld for you" : {
-      "comment" : "Item sheet: why you cannot remove your want",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ already bought %lld for you"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@がすでに%2$lld個買いました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 님이 이미 %2$lld개 샀어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 已为你买了 %2$lld 个"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 已為你買了 %2$lld 個"
-          }
-        }
-      }
-    },
     "%@ and %@ are buying" : {
       "comment" : "Item status: two people are buying",
       "localizations" : {
@@ -802,41 +767,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@、%2$@ — 請互相確認"
-          }
-        }
-      }
-    },
-    "%lld already bought" : {
-      "comment" : "Item sheet: why you cannot remove your want",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld already bought"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すでに%lld個買えた"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이미 %lld개 샀어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已买到 %lld 个"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已買到 %lld 個"
           }
         }
       }
