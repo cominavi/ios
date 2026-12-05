@@ -270,11 +270,14 @@ function blockLabelFeatures() {
         groups.get(root).push(t);
       });
       for (const group of groups.values()) {
-        const cx = group.reduce((s, t) => s + t.x + w / 2, 0) / group.length;
-        const cy = group.reduce((s, t) => s + t.y + h / 2, 0) / group.length;
+        // Place each table by its own transform (a run can cross a region's
+        // edge), then take the mean.
+        const centres = group.map((t) => applyTransform(tableTransform(hall, t.block, t.space), t.x + w / 2, t.y + h / 2));
+        const lng = centres.reduce((s, c) => s + c[0], 0) / centres.length;
+        const lat = centres.reduce((s, c) => s + c[1], 0) / centres.length;
         out.push({
           type: "Feature",
-          geometry: { type: "Point", coordinates: applyTransform(tableTransform(hall, group[0].block, group[0].space), cx, cy) },
+          geometry: { type: "Point", coordinates: [lng, lat] },
           properties: { levels, label: group[0].block, blockId: group[0].blockId },
         });
       }

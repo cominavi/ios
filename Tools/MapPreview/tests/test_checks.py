@@ -248,6 +248,10 @@ class RegistrationTests(unittest.TestCase):
         errors = self.check()
         self.assertTrue(any("region 1" in m and "not the least-squares fit" in m for m in errors), errors)
 
+    def test_region_with_reversed_spaces_fails(self) -> None:
+        self.registration["halls"][0]["regions"][0]["spaces"] = [73, 58]
+        self.assertTrue(any("runs backwards" in m for m in self.check()))
+
     def test_region_without_blocks_fails(self) -> None:
         self.registration["halls"][0]["regions"][0]["blocks"] = []
         self.assertNotEqual(self.check(), [])
