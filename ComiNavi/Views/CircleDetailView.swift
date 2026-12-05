@@ -1602,19 +1602,16 @@ private struct CircleDetailSharedPlanPurchaseGroup: View {
                     }
 
                     NavigationLink {
-                        SharedPlanEditorScreen(
+                        SharedPlanCircleBridge(
                             store: store,
                             planID: group.planID,
+                            wcID: circle.wcID,
                             currentUserID: currentUserID,
-                            catalogDataSource: dataSource,
-                            initialPublicCircleID: circle.wcID
+                            catalogDataSource: dataSource
                         )
                     } label: {
-                        SharedPlanPurchaseSummaryRow(
-                            need: purchase.need,
-                            hasConflict: purchase.hasConflict
-                        )
-                        .padding(Spacing.cardPadding)
+                        SharedPlanCircleDetailItemRow(need: purchase.need)
+                            .padding(Spacing.cardPadding)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier(

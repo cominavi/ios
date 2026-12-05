@@ -10,7 +10,6 @@ struct SharedPlanCircleQuickAddSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPlanID: String?
-    @State private var editorModel: SharedPlanEditorModel?
     @State private var itemName = ""
     @State private var rawUnitPrice = ""
     @State private var wantedQuantity = 1
@@ -65,14 +64,12 @@ struct SharedPlanCircleQuickAddSheet: View {
             isLoadingPlans = false
             focusedField = .itemName
         }
+        // The plan connects while the sheet is open, so its changes can be
+        // recorded (design §9.5).
         .task(id: selectedPlanID) {
-            guard let selectedPlanID else {
-                editorModel = nil
-                return
-            }
-            let model = SharedPlanEditorModel(planID: selectedPlanID)
-            editorModel = model
-            await model.run(using: store)
+            guard let selectedPlanID else { return }
+            await store.loadBoard(planID: selectedPlanID)
+            await store.holdSync(planID: selectedPlanID)
         }
         .alert(
             "Purchase request could not be added",
@@ -146,7 +143,7 @@ struct SharedPlanCircleQuickAddSheet: View {
                 Text("The person creating this request can add an estimated whole-yen price.")
             }
 
-            if let editorModel, !editorModel.canEdit {
+            if selectedPlanID != nil, !canEdit {
                 Section {
                     Label("Waiting for the plan to finish connecting", systemImage: "clock.arrow.circlepath")
                         .foregroundStyle(.secondary)
@@ -179,35 +176,43 @@ struct SharedPlanCircleQuickAddSheet: View {
 
     private var canSubmit: Bool {
         !isSubmitting
-            && editorModel?.canEdit == true
+            && canEdit
             && (1...80).contains(normalizedItemName.count)
             && normalizedItemName.utf8.count <= 512
             && hasValidPrice
     }
 
+    private var canEdit: Bool {
+        guard let selectedPlanID else { return false }
+        return store.permitsContentMutations(planID: selectedPlanID)
+    }
+
     private func submit() {
-        guard canSubmit, let editorModel else { return }
+        guard canSubmit, let selectedPlanID else { return }
         isSubmitting = true
+        let need = SharedPlanPurchaseNeed(
+            id: UUID(),
+            requesterUserID: currentUserID,
+            itemName: normalizedItemName,
+            unitPrice: unitPrice,
+            wantedQuantity: wantedQuantity,
+            buyerAllocations: [:],
+            fulfilledQuantity: 0
+        )
         Task {
-            if editorModel.circleContent(for: circle)?.presence != .present {
-                await editorModel.setCirclePresence(.active, circle: circle, using: store)
-            }
-            if editorModel.issueMessage == nil {
-                await editorModel.createNeed(
-                    requesterUserID: currentUserID,
-                    itemName: normalizedItemName,
-                    unitPrice: unitPrice,
-                    wantedQuantity: wantedQuantity,
-                    circle: circle,
-                    using: store
-                )
-            }
-            isSubmitting = false
-            if let issue = editorModel.issueMessage {
-                issueMessage = issue
-            } else {
-                onAdded(editorModel.plan?.name ?? String(localized: "Shared Plan"))
+            do {
+                let content = try await store.circleContent(circle: circle, planID: selectedPlanID)
+                if content?.presence != .present {
+                    try await store.addCircle(circle, to: selectedPlanID)
+                }
+                try await store.createPurchaseNeed(need, circle: circle, planID: selectedPlanID)
+                isSubmitting = false
+                let planName = store.plans.first { $0.id == selectedPlanID }?.name
+                onAdded(planName ?? String(localized: "Shared Plan"))
                 dismiss()
+            } catch {
+                isSubmitting = false
+                issueMessage = SharedPlanErrorHandling.isCancellation(error) ? nil : error.localizedDescription
             }
         }
     }
