@@ -3,9 +3,11 @@
 edge in the GSI aerial photo.
 
 For every edge of 15 m or more, the script samples the photo's brightness
-gradient across the edge at offsets of up to ±4 m, and reports the offset with
-the strongest edge. A positive offset means the photo's edge lies to the left of
-the edge's direction. `conf` is the peak over the median of the profile; below
+gradient across the edge at offsets of up to ±6 m (`--search`), and reports
+the offset with the strongest edge. A positive offset means the photo's edge
+lies to the left of the edge's direction (north up). A peak at the end of the
+window is reported as past the window and left out of the figures. `conf` is
+the peak over the median of the profile; below
 about 2 the photo shows no clear edge there (a wall under a roof, a shadow),
 and the offset is not meaningful.
 
@@ -66,7 +68,9 @@ def edge_profile(gx, gy, p0, p1, mpp, search_m=4.0, step_px=0.25):
     d = p1 - p0
     length = float(np.linalg.norm(d))
     t = d / length
-    n = np.array([-t[1], t[0]])
+    # Image rows grow southward, so (t[1], -t[0]) is the left of the edge's
+    # direction as seen on a north-up map.
+    n = np.array([t[1], -t[0]])
     ts = np.linspace(0.15, 0.85, max(10, int(length * 0.7)))
     search = search_m / mpp
     offsets = np.arange(-search, search + step_px, step_px)
@@ -80,7 +84,10 @@ def edge_profile(gx, gy, p0, p1, mpp, search_m=4.0, step_px=0.25):
         profile.append(float(np.median(np.abs(vx * n[0] + vy * n[1]))))
     profile = np.array(profile)
     i = int(profile.argmax())
-    return offsets[i] * mpp, profile[i] / (float(np.median(profile)) + 1e-6), length * mpp
+    # A peak on the first or last sample may continue past the window: the
+    # true offset is unknown, at least the search distance.
+    at_limit = i in (0, len(profile) - 1)
+    return offsets[i] * mpp, profile[i] / (float(np.median(profile)) + 1e-6), length * mpp, at_limit
 
 
 def main():
@@ -89,6 +96,7 @@ def main():
     ap.add_argument("--class", dest="cls", action="append", default=None)
     ap.add_argument("--tiles", default="gsi-tiles")
     ap.add_argument("--min-conf", type=float, default=2.0)
+    ap.add_argument("--search", type=float, default=6.0, help="search distance either side, metres")
     args = ap.parse_args()
     classes = args.cls or ["building"]
     features = [f for f in json.load(open(args.geojson))["features"]
@@ -98,6 +106,7 @@ def main():
     gx = cv2.Sobel(image, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(image, cv2.CV_32F, 0, 1, ksize=3)
     all_offsets = []
+    all_beyond = 0
     for f in features:
         ring = f["geometry"]["coordinates"][0]
         mpp = metres_per_px(ring[0][1])
@@ -106,17 +115,22 @@ def main():
         for a, b in zip(px, px[1:]):
             if math.dist(a, b) * mpp < 15:
                 continue
-            rows.append(edge_profile(gx, gy, a, b, mpp))
-        good = [abs(o) for o, conf, _ in rows if conf >= args.min_conf]
+            rows.append(edge_profile(gx, gy, a, b, mpp, search_m=args.search))
+        good = [abs(o) for o, conf, _, limit in rows if conf >= args.min_conf and not limit]
+        beyond = sum(1 for _, conf, _, limit in rows if conf >= args.min_conf and limit)
         all_offsets += good
+        all_beyond += beyond
         summary = (f"median {statistics.median(good):.2f} m, max {max(good):.2f} m" if good else "no clear edge")
-        print(f"{f['properties']['id']}: {len(good)}/{len(rows)} edges measured, {summary}")
-        for o, conf, length in rows:
-            print(f"    edge {length:6.1f} m  offset {o:+.2f} m  conf {conf:5.1f}")
+        print(f"{f['properties']['id']}: {len(good)}/{len(rows)} edges measured, {summary}; "
+              f"{beyond} past the {args.search:g} m window")
+        for o, conf, length, limit in rows:
+            flag = "  past the window" if limit else ""
+            print(f"    edge {length:6.1f} m  offset {o:+.2f} m  conf {conf:5.1f}{flag}")
     if all_offsets:
         within = sum(1 for o in all_offsets if o <= 2.0)
         print(f"all: {within}/{len(all_offsets)} measured edges within 2 m; "
-              f"median {statistics.median(all_offsets):.2f} m, max {max(all_offsets):.2f} m")
+              f"median {statistics.median(all_offsets):.2f} m, max {max(all_offsets):.2f} m; "
+              f"{all_beyond} more edges more than {args.search:g} m off (not in the figures)")
 
 
 if __name__ == "__main__":
