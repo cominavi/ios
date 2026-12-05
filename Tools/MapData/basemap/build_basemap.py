@@ -108,6 +108,15 @@ def polygon(coords):
     return {"type": "Polygon", "coordinates": [close_ccw(coords)]}
 
 
+def polygon_with_holes(outer, holes):
+    rings = [close_ccw(outer)]
+    for hole in holes:
+        ring = close_ccw(hole)
+        ring.reverse()  # RFC 7946: holes run clockwise
+        rings.append(ring)
+    return {"type": "Polygon", "coordinates": rings}
+
+
 def point(lng, lat):
     return {"type": "Point", "coordinates": [round(lng, 7), round(lat, 7)]}
 
@@ -195,6 +204,23 @@ HALL_NAMES = {"E": ("東", "East"), "W": ("西", "West"), "S": ("南", "South")}
 # the photo. Each is shown on the official plan (2F), which is named in the
 # note. Rings are Web Mercator pixels at zoom 18 relative to tile
 # (232865, 103267).
+# --- Walkways on 4F: the 4F inset of page 1 -----------------------------------
+# The inset is drawn apart from the buildings; INSET_4F_OFFSET puts it back
+# over W1/W2 and S1/S2. (id, kind, levels, building transform, outer ring,
+# holes, ja, en, note)
+INSET_4F_WALKWAYS = [
+    ("walkway.rooftop-exhibition-area", "plaza", [4], "west",
+     [(425.0, 247.0), (440.0, 247.0), (440.0, 248.5), (451.0, 251.0), (451.0, 343.0), (405.0, 343.0),
+      (405.0, 285.0), (425.0, 285.0)], [],
+     "屋上展示場", "Rooftop Exhibition Area", "4F, open-air, east of W3/W4"),
+    ("walkway.s34-corridor", "corridor", [4], "south",
+     [(405.0, 224.0), (448.0, 224.0), (440.0, 233.0), (440.0, 250.0), (405.0, 250.0)], [],
+     "南3・4ホール連絡通路", "Corridor to S3/S4", "4F, from the Rooftop Exhibition Area north to the South building"),
+    ("walkway.west-atrium-4f", "atrium", [4], "west",
+     [(363.5, 285.0), (407.0, 285.0), (407.0, 333.0), (363.5, 333.0)], [rect(377.5, 299.0, 404.0, 325.5)],
+     "アトリウム（4階）", "Atrium, 4F", "4F gallery around the Atrium void, between W3, W4 and the Rooftop"),
+]
+
 # --- Walkways and ways up from OpenStreetMap ----------------------------------
 # Both appear on the campus plan (2F) and the visitor guide; OpenStreetMap
 # draws them where the photo shows them.
@@ -315,6 +341,15 @@ def build(osm_path):
         features.append(feature(
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source={"kind": "aerial", "url": AERIAL_URL, "note": note},
+            checkedOn=CHECKED_ON))
+
+    for fid, kind, levels, building, outer, holes, ja, en, note in INSET_4F_WALKWAYS:
+        to_ll = lambda ring: [plan_to_lnglat(x, y, building, inset4f=True) for x, y in ring]  # noqa: E731
+        walkway_rings.append(to_ll(outer))
+        features.append(feature(
+            polygon_with_holes(to_ll(outer), [to_ll(h) for h in holes]), id=fid, **{"class": "walkway"},
+            kind=kind, levels=levels, name={"ja": ja, "en": en},
+            source=plan_source(1, f"{note}; 4F inset of page 1, placed by the {building} transform"),
             checkedOn=CHECKED_ON))
 
     for fid, kind, levels, way_id, ja, en, note in OSM_WALKWAYS:
