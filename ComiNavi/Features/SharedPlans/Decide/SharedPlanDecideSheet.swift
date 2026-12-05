@@ -477,9 +477,17 @@ struct SharedPlanDecideSheet: View {
         }
     }
 
+    /// Records an answer. The store returns false when it wrote nothing;
+    /// the question then stays on screen rather than counting as answered.
     private func write(_ body: () async throws -> Bool) async -> Bool {
         do {
-            _ = try await body()
+            guard try await body() else {
+                AppToast.showError(
+                    String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
+                    subtitle: nil
+                )
+                return false
+            }
             return true
         } catch {
             AppToast.showError(
