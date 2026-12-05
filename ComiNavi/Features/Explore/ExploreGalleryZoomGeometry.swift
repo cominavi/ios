@@ -100,6 +100,11 @@ struct ExploreGalleryArrangement: Equatable, Sendable {
         itemCount == 0 ? 0 : (itemCount + columns - 1) / columns
     }
 
+    /// From the left edge of the first column to the right edge of the last.
+    var gridWidth: CGFloat {
+        CGFloat(columns) * columnPitch - (columnPitch - itemSize.width)
+    }
+
     /// The bottom of the last row (the header alone when there are no items).
     var contentHeight: CGFloat {
         guard rowCount > 0 else { return gridOrigin.y }
@@ -152,8 +157,7 @@ struct ExploreGalleryArrangement: Equatable, Sendable {
         return result
     }
 
-    /// The item in the grid cell around `point`, clamped into the grid. Used
-    /// to pick the item whose artwork every arrangement shares during a zoom.
+    /// The item in the grid cell around `point`, clamped into the grid.
     func nearestItem(to point: CGPoint) -> Int? {
         guard itemCount > 0 else { return nil }
         let row = min(max(Int(floor((point.y - gridOrigin.y) / rowPitch)), 0), rowCount - 1)
@@ -232,14 +236,16 @@ struct ExploreGalleryPose: Equatable, Sendable {
     var isRest: Bool { scale == 1 }
 }
 
-/// The zoom state: one arrangement and its pose. Every other arrangement's
-/// pose follows from it (`ExploreGalleryArrangements.pose(of:in:)`).
+/// The zoom state: one arrangement, its pose, and where every other
+/// arrangement drawn in the same zoom sits relative to it.
 struct ExploreGalleryZoomState: Equatable, Sendable {
     var columns: Int
     var pose: ExploreGalleryPose
-    /// The item whose artwork rectangle is identical in every arrangement on
-    /// screen, so the card under the fingers never moves during a crossfade.
-    var anchorItem: Int
+    /// For each other arrangement in this zoom: the rest point of `columns`
+    /// on which that arrangement's rest origin is drawn. Every arrangement is
+    /// drawn at the same on-screen item width, so this one point fixes its
+    /// pose, and the pose follows the fingers exactly as `pose` does.
+    var placements: [Int: CGPoint] = [:]
 }
 
 /// One arrangement as it is drawn in a frame.
@@ -250,6 +256,9 @@ struct ExploreGalleryZoomLayer: Equatable, Sendable {
     let weight: CGFloat
     /// The drawn opacity. Arrangements with more columns draw on top.
     let opacity: CGFloat
+    /// For a layer with zero weight: how far, in log item width, the zoom
+    /// is from giving it weight. Its cells are built ahead by then.
+    var lead: CGFloat = 0
 }
 
 /// Everything the layout needs for one frame.
@@ -260,9 +269,10 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
     /// The header's top edge in viewport coordinates. It follows the grid's
     /// top edge and keeps its rest size.
     let headerViewportY: CGFloat
-    /// The vertical content offset that keeps the content at the viewport
-    /// center where it is if the zoom stopped here. Written to the scroll view
-    /// every frame so the scroll indicator and the navigation bar follow.
+    /// The vertical content offset that keeps the content under the fingers
+    /// where it is if the zoom stopped here. Written to the scroll view every
+    /// frame so the scroll indicator and the navigation bar follow. A pinch
+    /// leaves it where it was, so the bars hold still under a pinch.
     let scrollOffsetY: CGFloat
     let contentHeight: CGFloat
 }
@@ -303,30 +313,158 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         logWidth(columns: columnRange.upperBound)...logWidth(columns: columnRange.lowerBound)
     }
 
+    /// How many rest points of `base` one rest point of `columns` spans on
+    /// screen: the ratio of their item widths.
+    func restRatio(of columns: Int, to base: Int) -> CGFloat {
+        self[base].itemSize.width / self[columns].itemSize.width
+    }
+
     // MARK: Poses
 
-    /// The pose of `columns` that draws the anchor item's artwork exactly
-    /// where `state` draws it, at the same on-screen size.
+    /// The pose of `columns` in `state`: drawn at the on-screen item width of
+    /// `state`, with its rest origin on its placement.
     func pose(of columns: Int, in state: ExploreGalleryZoomState) -> ExploreGalleryPose {
         guard columns != state.columns else { return state.pose }
-        let item = max(state.anchorItem, 0)
-        let base = self[state.columns].artworkFrame(ofItem: item)
-        let target = self[columns].artworkFrame(ofItem: item)
-        let scale = state.pose.scale * base.width / target.width
-        return .anchoring(
-            CGPoint(x: target.midX, y: target.midY),
-            at: state.pose.viewportPoint(CGPoint(x: base.midX, y: base.midY)),
-            scale: scale
+        let placement = state.placements[columns] ?? fallbackPlacement(of: columns, base: state.columns)
+        return ExploreGalleryPose(
+            scale: state.pose.scale * restRatio(of: columns, to: state.columns),
+            translation: state.pose.viewportPoint(placement)
         )
+    }
+
+    /// The grid origins on top of each other; used only for an arrangement
+    /// that `aligned(_:reference:viewport:warming:)` has not placed.
+    private func fallbackPlacement(of columns: Int, base: Int) -> CGPoint {
+        let origin = self[base].gridOrigin
+        let ratio = restRatio(of: columns, to: base)
+        let other = self[columns].gridOrigin
+        return CGPoint(x: origin.x - ratio * other.x, y: origin.y - ratio * other.y)
     }
 
     /// The same frame expressed with `columns` as the base arrangement.
     func rebased(_ state: ExploreGalleryZoomState, to columns: Int) -> ExploreGalleryZoomState {
-        ExploreGalleryZoomState(
+        guard columns != state.columns else { return state }
+        let target = state.placements[columns] ?? fallbackPlacement(of: columns, base: state.columns)
+        let ratio = restRatio(of: columns, to: state.columns)
+        // The rest point q of the old base is the rest point
+        // (q - target) / ratio of the new one.
+        func convert(_ point: CGPoint) -> CGPoint {
+            CGPoint(x: (point.x - target.x) / ratio, y: (point.y - target.y) / ratio)
+        }
+        var placements: [Int: CGPoint] = [state.columns: convert(.zero)]
+        for (other, placement) in state.placements where other != columns {
+            placements[other] = convert(placement)
+        }
+        return ExploreGalleryZoomState(
             columns: columns,
             pose: pose(of: columns, in: state),
-            anchorItem: state.anchorItem
+            placements: placements
         )
+    }
+
+    // MARK: Placement
+
+    /// The rest point of `columns` that stands where `point` of `source`
+    /// stands: the row that holds the item under `point`, at the same height
+    /// within it, and the same fraction of the grid's width. As in Photos, the
+    /// row under the fingers stays under them and the incoming grid spreads
+    /// about the fingers sideways, so no column is cut off on one side while
+    /// the other side is empty.
+    func correspondingPoint(_ point: CGPoint, from source: Int, to columns: Int) -> CGPoint {
+        let from = self[source]
+        let to = self[columns]
+        let ratio = to.itemSize.width / from.itemSize.width
+        let x = to.gridOrigin.x + (point.x - from.gridOrigin.x) * to.gridWidth / max(from.gridWidth, 1)
+        let rowPosition = (point.y - from.gridOrigin.y) / from.rowPitch
+        guard from.itemCount > 0, to.itemCount > 0, rowPosition >= 0 else {
+            // Above the grid (on the header): the grid tops stay together.
+            return CGPoint(x: x, y: to.gridOrigin.y + (point.y - from.gridOrigin.y) * ratio)
+        }
+        let row = min(Int(floor(rowPosition)), from.rowCount - 1)
+        let column = min(
+            max(Int(floor((point.x - from.gridOrigin.x) / from.columnPitch)), 0),
+            from.columns - 1
+        )
+        let item = min(row * from.columns + column, from.itemCount - 1)
+        let withinRow = point.y - from.gridOrigin.y - CGFloat(row) * from.rowPitch
+        let targetRow = item / to.columns
+        return CGPoint(
+            x: x,
+            y: to.gridOrigin.y + CGFloat(targetRow) * to.rowPitch + withinRow * ratio
+        )
+    }
+
+    /// Where `columns` goes in `state` when it joins the zoom: its rest point
+    /// that corresponds to the one of `source` under `reference`, moved into
+    /// its own scroll range as far as `source` is inside its range. Fixed
+    /// from then on, so the arrangement follows the fingers like every other,
+    /// and settling in it moves the grid only by the scale about the fingers.
+    func placement(
+        of columns: Int,
+        in state: ExploreGalleryZoomState,
+        from source: Int,
+        reference: CGPoint,
+        viewport: ExploreGalleryViewport
+    ) -> CGPoint {
+        let sourcePoint = pose(of: source, in: state).restPoint(reference)
+        var point = correspondingPoint(sourcePoint, from: source, to: columns)
+        let sourceOffset = sourcePoint.y - reference.y
+        let sourceRange = viewport.offsetRange(contentHeight: self[source].contentHeight)
+        let overscroll = sourceOffset - min(max(sourceOffset, sourceRange.lowerBound), sourceRange.upperBound)
+        let range = viewport.offsetRange(contentHeight: self[columns].contentHeight)
+        let offset = min(max(point.y - reference.y, range.lowerBound), range.upperBound) + overscroll
+        point.y = reference.y + offset
+        let ratio = restRatio(of: columns, to: state.columns)
+        let base = state.pose.restPoint(reference)
+        return CGPoint(x: base.x - ratio * point.x, y: base.y - ratio * point.y)
+    }
+
+    /// The arrangements a frame of `state` draws: those with crossfade weight
+    /// or in the pre-warm margin, and `warming`.
+    func drawnColumns(_ state: ExploreGalleryZoomState, warming: Set<Int> = []) -> [Int] {
+        let presence = weights(forLogWidth: effectiveLogWidth(state), margin: Self.prewarmMargin)
+        return columnRange.enumerated().compactMap { index, columns in
+            presence[index] > 0 || warming.contains(columns) ? columns : nil
+        }
+    }
+
+    /// `state` with a placement for every arrangement its frame draws.
+    /// Arrangements no longer drawn lose theirs. A new one is placed from the
+    /// heaviest arrangement already placed, at `reference`.
+    func aligned(
+        _ state: ExploreGalleryZoomState,
+        reference: CGPoint,
+        viewport: ExploreGalleryViewport,
+        warming: Set<Int> = []
+    ) -> ExploreGalleryZoomState {
+        let drawn = drawnColumns(state, warming: warming)
+        var result = state
+        result.placements = state.placements.filter { drawn.contains($0.key) && $0.key != state.columns }
+        let missing = drawn.filter { $0 != state.columns && result.placements[$0] == nil }
+        guard !missing.isEmpty else { return result }
+        let shares = weights(forLogWidth: effectiveLogWidth(state))
+        func weight(_ columns: Int) -> CGFloat { shares[clamped(columns) - columnRange.lowerBound] }
+        // Nearest first, so an arrangement two steps away is placed from its
+        // neighbour when that one is the heaviest.
+        for columns in missing.sorted(by: { abs($0 - state.columns) < abs($1 - state.columns) }) {
+            let placed = [state.columns] + result.placements.keys.sorted()
+            let source = placed.max {
+                (weight($0), -abs($0 - columns)) < (weight($1), -abs($1 - columns))
+            } ?? state.columns
+            result.placements[columns] = placement(
+                of: columns, in: result, from: source, reference: reference, viewport: viewport
+            )
+        }
+        return result
+    }
+
+    /// The arrangement after the one nearest `x` in the direction the width
+    /// moves (-1 narrower, +1 wider), so its cells can be built ahead: from
+    /// the middle of one crossfade to the start of the next.
+    func nextColumns(fromLogWidth x: CGFloat, direction: Int) -> Int? {
+        guard direction != 0 else { return nil }
+        let next = nearestColumns(toLogWidth: x) + (direction < 0 ? 1 : -1)
+        return columnRange.contains(next) ? next : nil
     }
 
     // MARK: Crossfade
@@ -364,6 +502,28 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         }
         shares.append(0)
         return (0..<columnRange.count).map { max(shares[$0] - shares[$0 + 1], 0) }
+    }
+
+    /// How far `x` is from the log widths at which `columns` has weight.
+    func lead(of columns: Int, fromLogWidth x: CGFloat) -> CGFloat {
+        func band(_ wide: Int) -> (midpoint: CGFloat, halfWidth: CGFloat) {
+            let a = logWidth(columns: wide)
+            let b = logWidth(columns: wide + 1)
+            return ((a + b) / 2, min(Self.crossfadeHalfWidth, max(a - b, 0) / 4))
+        }
+        // Wider items than `upper` belong to fewer columns; narrower than
+        // `lower`, to more.
+        var upper = CGFloat.infinity
+        var lower = -CGFloat.infinity
+        if columns > columnRange.lowerBound {
+            let edge = band(columns - 1)
+            upper = edge.midpoint + edge.halfWidth
+        }
+        if columns < columnRange.upperBound {
+            let edge = band(columns)
+            lower = edge.midpoint - edge.halfWidth
+        }
+        return max(x - upper, lower - x, 0)
     }
 
     static func smoothstep(_ t: CGFloat) -> CGFloat {
@@ -425,11 +585,15 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
 
     // MARK: Frame
 
-    /// The frame for `state`. `viewportSize` locates the viewport center for
-    /// the live scroll offset.
+    /// The frame for `state`. The live scroll offset is the one at which the
+    /// content under `reference` (the fingers; the viewport center by
+    /// default) would rest. `warming` adds arrangements at zero weight so
+    /// their cells exist before they fade in.
     func frame(
         for state: ExploreGalleryZoomState,
-        viewportSize: CGSize
+        viewportSize: CGSize,
+        warming: Set<Int> = [],
+        reference: CGPoint? = nil
     ) -> ExploreGalleryZoomFrame {
         let x = effectiveLogWidth(state)
         let shares = self.weights(forLogWidth: x)
@@ -439,16 +603,17 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         var offsetY: CGFloat = 0
         var contentHeight: CGFloat = 0
         var heaviest: CGFloat = -1
-        let center = CGPoint(x: viewportSize.width / 2, y: viewportSize.height / 2)
+        let center = reference ?? CGPoint(x: viewportSize.width / 2, y: viewportSize.height / 2)
         for (index, columns) in columnRange.enumerated() {
             let weight = shares[index]
-            guard weight > 0 || presence[index] > 0 else { continue }
+            guard weight > 0 || presence[index] > 0 || warming.contains(columns) else { continue }
             let pose = pose(of: columns, in: state)
             layers.append(ExploreGalleryZoomLayer(
                 columns: columns,
                 pose: pose,
                 weight: weight,
-                opacity: Self.opacity(forWeight: weight)
+                opacity: Self.opacity(forWeight: weight),
+                lead: weight > 0 ? 0 : lead(of: columns, fromLogWidth: x)
             ))
             guard weight > 0 else { continue }
             let arrangement = self[columns]
@@ -496,18 +661,23 @@ struct ExploreGalleryViewport: Equatable, Sendable {
     var leftInset: CGFloat
     var bottomInset: CGFloat
 
+    /// The content offsets at which content `contentHeight` tall rests.
+    func offsetRange(contentHeight: CGFloat) -> ClosedRange<CGFloat> {
+        let minimum = -topInset
+        return minimum...max(minimum, contentHeight - size.height + bottomInset)
+    }
+
     /// The valid content offset closest to `offsetY` for `contentHeight`,
     /// on the pixel grid.
     func restOffset(y offsetY: CGFloat, contentHeight: CGFloat, displayScale: CGFloat) -> CGPoint {
-        let minimum = -topInset
-        let maximum = max(minimum, contentHeight - size.height + bottomInset)
+        let range = offsetRange(contentHeight: contentHeight)
         let scale = max(displayScale, 1)
-        let clamped = min(max(offsetY, minimum), maximum)
+        let clamped = min(max(offsetY, range.lowerBound), range.upperBound)
         var rounded = (clamped * scale).rounded() / scale
-        if rounded > maximum {
+        if rounded > range.upperBound {
             rounded = floor(clamped * scale) / scale
         }
-        if rounded < minimum {
+        if rounded < range.lowerBound {
             rounded = ceil(clamped * scale) / scale
         }
         return CGPoint(x: -leftInset, y: rounded)
@@ -527,10 +697,15 @@ struct ExploreGallerySpring: Equatable, Sendable {
     /// does not overshoot.
     static let reducedMotion = ExploreGallerySpring(response: 0.36, dampingRatio: 1)
 
+    /// A critically damped spring with angular frequency `omega`.
+    static func critical(omega: Double) -> ExploreGallerySpring {
+        ExploreGallerySpring(response: 2 * Double.pi / max(omega, 0.01), dampingRatio: 1)
+    }
+
     /// The displacement from the target and its velocity at `time`, for an
     /// initial displacement `x0` and velocity `v0`.
     func evaluate(x0: Double, v0: Double, time t: Double) -> (value: Double, velocity: Double) {
-        let omega = 2 * Double.pi / max(response, 0.01)
+        let omega = angularFrequency
         let zeta = min(max(dampingRatio, 0), 1)
         if zeta >= 1 {
             let c = v0 + omega * x0
@@ -558,21 +733,35 @@ struct ExploreGallerySpring: Equatable, Sendable {
 /// the release state with the release velocity.
 struct ExploreGallerySettle: Equatable, Sendable {
     let columns: Int
-    let anchorItem: Int
     /// A rest point of `columns`; the spring moves its viewport position.
     let anchor: CGPoint
+    /// Where the other arrangements sit, relative to `columns`.
+    let placements: [Int: CGPoint]
     /// (log scale, anchor viewport x, anchor viewport y) at release.
     private(set) var start: SIMD3<Double>
     private(set) var velocity: SIMD3<Double>
     private(set) var target: SIMD3<Double>
     /// The content offset of the rest pose this settle ends in.
     private(set) var restOffset: CGPoint
-    /// The content offset that would hold the anchor where it was released,
-    /// before it is clamped to the scrollable range.
+    /// The content offset the settle aims for before it is clamped to the
+    /// scrollable range: the one that holds the anchor where it was
+    /// released, moved on by a one-finger fling's glide.
     let releaseOffsetY: CGFloat
     let contentHeight: CGFloat
     let spring: ExploreGallerySpring
+    /// The motion of the anchor's height: `spring`, or for a one-finger
+    /// fling a critically damped glide that slows down like a scroll view.
+    private(set) var verticalSpring: ExploreGallerySpring
+    /// True for the release of a one-finger drag: its vertical speed carries
+    /// the grid on as a scroll view's deceleration would.
+    let glides: Bool
     let displayScale: CGFloat
+
+    /// `UIScrollView.DecelerationRate.normal` (0.998 per millisecond) as a
+    /// time constant: a fling travels its speed times this far.
+    static let glideTimeConstant: Double = 1 / (1_000 * log(1 / 0.998))
+    /// Slower than this, a one-finger release does not glide.
+    static let minimumGlideSpeed: CGFloat = 60
 
     init(
         releasing state: ExploreGalleryZoomState,
@@ -581,14 +770,23 @@ struct ExploreGallerySettle: Equatable, Sendable {
         arrangements: ExploreGalleryArrangements,
         viewport: ExploreGalleryViewport,
         spring: ExploreGallerySpring,
-        columns requestedColumns: Int? = nil
+        columns requestedColumns: Int? = nil,
+        glides: Bool = false
     ) {
         let logWidth = arrangements.effectiveLogWidth(state)
         let columns = requestedColumns.map(arrangements.clamped)
             ?? arrangements.settleColumns(logWidth: logWidth, velocity: velocity.logWidth)
-        let rebased = arrangements.rebased(state, to: columns)
+        // The arrangement it settles in, and the ones the spring may carry it
+        // toward, are placed now from the frame at release.
+        let warming = Set([columns - 1, columns, columns + 1].map(arrangements.clamped))
+        let aligned = arrangements.aligned(
+            state, reference: referencePoint, viewport: viewport, warming: warming
+        )
+        let rebased = arrangements.rebased(aligned, to: columns)
         let anchor = rebased.pose.restPoint(referencePoint)
-        releaseOffsetY = anchor.y - referencePoint.y
+        let glides = glides && abs(velocity.point.dy) >= Self.minimumGlideSpeed
+        let glide = glides ? velocity.point.dy * CGFloat(Self.glideTimeConstant) : 0
+        releaseOffsetY = anchor.y - referencePoint.y - glide
         contentHeight = arrangements[columns].contentHeight
         let restOffset = viewport.restOffset(
             y: releaseOffsetY,
@@ -596,21 +794,45 @@ struct ExploreGallerySettle: Equatable, Sendable {
             displayScale: arrangements.metrics.displayScale
         )
         self.columns = columns
-        anchorItem = state.anchorItem
         self.anchor = anchor
+        placements = rebased.placements
         let start = SIMD3(Double(log(rebased.pose.scale)), Double(referencePoint.x), Double(referencePoint.y))
         let target = SIMD3(0, Double(anchor.x - restOffset.x), Double(anchor.y - restOffset.y))
-        self.start = start
-        self.velocity = Self.initialVelocity(
-            SIMD3(Double(velocity.logWidth), Double(velocity.point.dx), Double(velocity.point.dy)),
-            from: start,
-            to: target,
+        let releaseVelocity = SIMD3(
+            Double(velocity.logWidth), Double(velocity.point.dx), Double(velocity.point.dy)
+        )
+        self.glides = glides
+        verticalSpring = Self.verticalSpring(
+            glides: glides,
+            displacement: start.z - target.z,
+            velocity: releaseVelocity.z,
             spring: spring
         )
+        self.start = start
         self.target = target
         self.restOffset = restOffset
         self.spring = spring
         displayScale = arrangements.metrics.displayScale
+        self.velocity = Self.initialVelocity(
+            releaseVelocity, from: start, to: target, springs: [spring, spring, verticalSpring]
+        )
+    }
+
+    /// The spring of each component.
+    private var springs: [ExploreGallerySpring] { [spring, spring, verticalSpring] }
+
+    /// A glide toward the target that starts at the release speed and slows
+    /// down exponentially, like a scroll view, reaching the target without
+    /// passing it. When the scrollable range ends before the glide would,
+    /// it slows down faster. Without a glide, the settle's own spring.
+    static func verticalSpring(
+        glides: Bool,
+        displacement x0: Double,
+        velocity v0: Double,
+        spring: ExploreGallerySpring
+    ) -> ExploreGallerySpring {
+        guard glides, x0 * v0 < 0 else { return spring }
+        return .critical(omega: max(1 / glideTimeConstant, abs(v0 / x0)))
     }
 
     /// This settle continued from `time` toward the rest offset `viewport`
@@ -630,7 +852,13 @@ struct ExploreGallerySettle: Equatable, Sendable {
         settle.start = value
         settle.restOffset = restOffset
         settle.target = SIMD3(0, Double(anchor.x - restOffset.x), Double(anchor.y - restOffset.y))
-        settle.velocity = Self.initialVelocity(rate, from: value, to: settle.target, spring: spring)
+        settle.verticalSpring = Self.verticalSpring(
+            glides: glides,
+            displacement: value.z - settle.target.z,
+            velocity: rate.z,
+            spring: spring
+        )
+        settle.velocity = Self.initialVelocity(rate, from: value, to: settle.target, springs: settle.springs)
         return settle
     }
 
@@ -642,12 +870,11 @@ struct ExploreGallerySettle: Equatable, Sendable {
         _ velocity: SIMD3<Double>,
         from start: SIMD3<Double>,
         to target: SIMD3<Double>,
-        spring: ExploreGallerySpring
+        springs: [ExploreGallerySpring]
     ) -> SIMD3<Double> {
-        guard spring.dampingRatio >= 1 else { return velocity }
-        let omega = spring.angularFrequency
         var result = velocity
-        for index in 0..<3 {
+        for index in 0..<3 where springs[index].dampingRatio >= 1 {
+            let omega = springs[index].angularFrequency
             let distance = start[index] - target[index]
             if distance * result[index] < 0, abs(result[index]) > omega * abs(distance) {
                 result[index] = -omega * distance
@@ -660,8 +887,9 @@ struct ExploreGallerySettle: Equatable, Sendable {
     func components(at time: Double) -> (value: SIMD3<Double>, velocity: SIMD3<Double>) {
         var value = SIMD3<Double>()
         var rate = SIMD3<Double>()
+        let springs = springs
         for index in 0..<3 {
-            let result = spring.evaluate(
+            let result = springs[index].evaluate(
                 x0: start[index] - target[index],
                 v0: velocity[index],
                 time: max(time, 0)
@@ -670,6 +898,12 @@ struct ExploreGallerySettle: Equatable, Sendable {
             rate[index] = result.velocity
         }
         return (value, rate)
+    }
+
+    /// Where the anchor is drawn `time` seconds after release.
+    func anchorPoint(at time: Double) -> CGPoint {
+        let value = components(at: time).value
+        return CGPoint(x: value.y, y: value.z)
     }
 
     /// The zoom state `time` seconds after release. Once settled it is the
@@ -686,7 +920,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
                 at: CGPoint(x: value.y, y: value.z),
                 scale: CGFloat(exp(value.x))
             ),
-            anchorItem: anchorItem
+            placements: placements
         )
     }
 
@@ -694,7 +928,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         ExploreGalleryZoomState(
             columns: columns,
             pose: .rest(boundsOrigin: restOffset),
-            anchorItem: anchorItem
+            placements: placements
         )
     }
 
@@ -707,14 +941,13 @@ struct ExploreGallerySettle: Equatable, Sendable {
         // A log-scale error of e moves a point d away from the anchor by
         // about d * e; 1,000 pt covers any on-screen distance.
         let scaleTolerance = pointTolerance / 1_000
-        let omega = spring.angularFrequency
         let error = value - target
         return abs(error.x) < scaleTolerance
             && abs(error.y) < pointTolerance
             && abs(error.z) < pointTolerance
-            && abs(rate.x) < scaleTolerance * omega
-            && abs(rate.y) < pointTolerance * omega
-            && abs(rate.z) < pointTolerance * omega
+            && abs(rate.x) < scaleTolerance * spring.angularFrequency
+            && abs(rate.y) < pointTolerance * spring.angularFrequency
+            && abs(rate.z) < pointTolerance * verticalSpring.angularFrequency
     }
 }
 
@@ -745,6 +978,10 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     /// touches was first seen.
     private(set) var startDistance: CGFloat
     private(set) var startRawLogWidth: CGFloat
+    /// The arrangement beyond the drawn width in the direction the fingers
+    /// last moved it; its cells are built ahead, a few per frame.
+    private(set) var warming: Set<Int> = []
+    private var direction = 0
     private var samples: [Sample] = []
 
     private struct Sample: Equatable, Sendable {
@@ -760,16 +997,17 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         state: ExploreGalleryZoomState,
         touches: [CGPoint],
         time: Double,
-        arrangements: ExploreGalleryArrangements
+        arrangements: ExploreGalleryArrangements,
+        viewport: ExploreGalleryViewport
     ) {
         let touches = Array(touches.prefix(2))
-        self.state = state
         self.touches = touches
         referencePoint = Self.reference(of: touches)
         anchor = state.pose.restPoint(referencePoint)
         rawLogWidth = arrangements.unrubberBanded(arrangements.effectiveLogWidth(state))
         startRawLogWidth = rawLogWidth
         startDistance = Self.distance(of: touches)
+        self.state = arrangements.aligned(state, reference: referencePoint, viewport: viewport)
         samples = [Sample(
             time: time,
             logWidth: arrangements.effectiveLogWidth(state),
@@ -786,10 +1024,12 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         touches newTouches: [CGPoint],
         time: Double,
         arrangements: ExploreGalleryArrangements,
+        viewport: ExploreGalleryViewport,
         replacingTouches: Bool = false
     ) -> ExploreGalleryZoomState {
         let current = Array(newTouches.prefix(2))
         guard !current.isEmpty else { return state }
+        let before = arrangements.effectiveLogWidth(state)
         if current.count == touches.count, !replacingTouches {
             move(to: current, time: time, arrangements: arrangements)
         } else if touches.count == 2, current.count == 1 {
@@ -807,11 +1047,19 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         } else {
             rebase(on: current, arrangements: arrangements, time: time)
         }
+        let after = arrangements.effectiveLogWidth(state)
+        if abs(after - before) > 1e-4 {
+            direction = after < before ? -1 : 1
+        }
+        warming = arrangements.nextColumns(fromLogWidth: after, direction: direction).map { [$0] } ?? []
+        state = arrangements.aligned(state, reference: referencePoint, viewport: viewport, warming: warming)
         return state
     }
 
     /// The velocity over the last `velocityWindow` seconds before `time`,
-    /// by least squares; zero when the touches were still.
+    /// by least squares; zero when the touches were still. A finger that
+    /// stops sends no touches, so the velocity also fades out once the
+    /// fingers have been still for longer than about two touch intervals.
     func releaseVelocity(at time: Double) -> ExploreGalleryVelocity {
         let recent = samples.filter { time - $0.time <= Self.velocityWindow }
         guard recent.count >= 2,
@@ -832,13 +1080,27 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         func clamp(_ value: CGFloat, _ limit: CGFloat) -> CGFloat {
             min(max(value, -limit), limit)
         }
+        let hold = CGFloat(holdFactor(at: time))
         return ExploreGalleryVelocity(
-            logWidth: clamp(slope(\.logWidth), maximumLogRate),
+            logWidth: clamp(slope(\.logWidth), maximumLogRate) * hold,
             point: CGVector(
-                dx: clamp(slope { $0.point.x }, maximumPointRate),
-                dy: clamp(slope { $0.point.y }, maximumPointRate)
+                dx: clamp(slope { $0.point.x }, maximumPointRate) * hold,
+                dy: clamp(slope { $0.point.y }, maximumPointRate) * hold
             )
         )
+    }
+
+    /// 1 while the touches keep arriving at their usual interval, falling to
+    /// 0 once no touch has moved for 3.5 intervals.
+    private func holdFactor(at time: Double) -> Double {
+        guard let last = samples.last else { return 0 }
+        let intervals = zip(samples, samples.dropFirst())
+            .map { $1.time - $0.time }
+            .filter { $0 > 0.001 }
+            .sorted()
+        let typical = intervals.isEmpty ? 1.0 / 60 : intervals[intervals.count / 2]
+        let still = time - last.time
+        return min(max(1 - (still - 1.5 * typical) / (2 * typical), 0), 1)
     }
 
     private mutating func move(

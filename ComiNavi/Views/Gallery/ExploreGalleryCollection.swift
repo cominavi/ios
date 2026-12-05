@@ -116,7 +116,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         fileprivate enum Phase {
             case rest
             case pinching(ExploreGalleryPinchTracker)
-            case settling(ExploreGallerySettle, startTime: CFTimeInterval)
+            /// `startTime` is when the picture the spring starts from reached
+            /// the screen: the spring's time 0. Nil without a pinch picture
+            /// before it (an accessibility step); the first settle frame
+            /// then fixes it one display frame before itself.
+            case settling(ExploreGallerySettle, startTime: CFTimeInterval?)
         }
 
         private var parent: ExploreGalleryCollection
@@ -135,15 +139,33 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var horizontalInset: CGFloat
         private var artworkAspectRatio: CGFloat
         private var cachedFonts: (category: UIContentSizeCategory, scale: CGFloat, fonts: ExploreGalleryCardFonts)?
+        /// The header height the arrangements use. A header change during a
+        /// zoom clears it only once the zoom ends, with the metrics.
         private var measuredHeader: (width: CGFloat, version: Int, height: CGFloat)?
+        /// The header version the arrangements are built for.
+        private var headerVersion: Int
+        /// True for a touch sequence that began while the grid was zooming:
+        /// its touches move the zoom and never open a card.
+        private var touchesBeganDuringZoom = false
         private var artworkPixelSizes: [ExploreArtworkPixelSize] = []
         private var artworkPixelSizesMetrics: ExploreGalleryGridMetrics?
 
         fileprivate var phase: Phase = .rest
         private var bookmarkObserver: ExploreGalleryBookmarkObserver?
         private var displayLink: CADisplayLink?
+        /// The display's frame grid, from the zoom's display link: the start
+        /// of the last display frame it saw and the usual frame length.
+        private var frameClock: (timestamp: CFTimeInterval, duration: CFTimeInterval)?
+        /// The lengths of the last few display frames. The clock takes their
+        /// median, so one odd link callback (a frame the link reports far
+        /// longer than the display's) does not move the frame grid.
+        private var frameDurations: [CFTimeInterval] = []
+        /// When the last picture a pinch changed reaches the screen. The
+        /// release starts the spring from that picture at that time.
+        private var pinchPresentation: CFTimeInterval?
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
+        private var drawnWarming: Set<Int> = []
         private var resizeAnchor: (item: Int, viewportY: CGFloat)?
 
         #if DEBUG
@@ -152,12 +174,19 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             var probeFingerContent: [CGPoint] = []
             var probeReleaseVelocity: ExploreGalleryVelocity?
             var probeSettleTime: Double?
+            /// When the picture drawn in this frame was expected to reach
+            /// the screen; nil when the frame drew nothing.
+            var probePresented: CFTimeInterval?
+            /// The touches before and after each update in this frame that
+            /// changed which fingers are down.
+            var probeRebases: [(before: [CGPoint], after: [CGPoint])] = []
         #endif
 
         init(parent: ExploreGalleryCollection) {
             self.parent = parent
             circles = parent.circles
             favoriteColorLabels = parent.favoriteColorLabels
+            headerVersion = parent.headerLayoutVersion
             horizontalInset = ExploreLayoutMetrics.horizontalContentInset(for: nil)
             artworkAspectRatio = ExploreLayoutMetrics.galleryArtworkAspectRatio(for: nil)
         }
@@ -169,6 +198,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var isZooming: Bool {
             if case .rest = phase { return false }
             return true
+        }
+
+        private var isSettling: Bool {
+            if case .settling = phase { return true }
+            return false
         }
 
         // MARK: Setup and updates
@@ -185,6 +219,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             pinch.onTouchesChanged = { [weak self, weak pinch] in
                 guard let self, let pinch else { return }
                 self.updatePinch(pinch)
+            }
+            // A finger that lands while a settle runs takes the grid.
+            pinch.beginsAtTouchDown = { [weak self] in
+                self?.isSettling ?? false
+            }
+            pinch.onSequenceBegan = { [weak self] in
+                guard let self else { return }
+                self.touchesBeganDuringZoom = self.isZooming
             }
             self.longPress = longPress
             collectionView.resizeDelegate = self
@@ -213,7 +255,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let circlesChanged = parent.circles.map(\.id) != circles.map(\.id)
             self.parent = parent
             if headerChanged {
-                measuredHeader = nil
                 needsMetricsUpdate = true
             }
             if labelsChanged {
@@ -229,18 +270,40 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private func applySizeClass(_ sizeClass: UserInterfaceSizeClass?) {
             let inset = ExploreLayoutMetrics.horizontalContentInset(for: sizeClass)
             let ratio = ExploreLayoutMetrics.galleryArtworkAspectRatio(for: sizeClass)
-            guard inset != horizontalInset || ratio != artworkAspectRatio else { return }
-            horizontalInset = inset
-            artworkAspectRatio = ratio
-            measuredHeader = nil
+            guard inset != horizontalInset || ratio != artworkAspectRatio else {
+                pendingInset = nil
+                return
+            }
+            if isZooming {
+                pendingInset = (inset, ratio)
+            } else {
+                horizontalInset = inset
+                artworkAspectRatio = ratio
+                measuredHeader = nil
+            }
             needsMetricsUpdate = true
             needsVisibleReconfigure = true
         }
+
+        /// A size class change that waits for the zoom to end.
+        private var pendingInset: (inset: CGFloat, ratio: CGFloat)?
 
         /// Data, header and label changes wait for the zoom to end, so a zoom
         /// never reloads or reconfigures a cell.
         private func applyPendingUpdatesIfResting() {
             guard !isZooming, let collectionView, let layout else { return }
+            // Everything the arrangements are built from changes here, at
+            // rest, so a rebuild during a zoom still sees the old metrics.
+            if let pendingInset {
+                self.pendingInset = nil
+                horizontalInset = pendingInset.inset
+                artworkAspectRatio = pendingInset.ratio
+                measuredHeader = nil
+            }
+            if headerVersion != parent.headerLayoutVersion {
+                headerVersion = parent.headerLayoutVersion
+                measuredHeader = nil
+            }
             if needsDataReload {
                 needsDataReload = false
                 needsMetricsUpdate = false
@@ -341,7 +404,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         private func headerHeight(width: CGFloat) -> CGFloat {
             if let measuredHeader, abs(measuredHeader.width - width) < 0.5,
-               measuredHeader.version == parent.headerLayoutVersion
+               measuredHeader.version == headerVersion
             {
                 return measuredHeader.height
             }
@@ -355,7 +418,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             )
             let scale = max(collectionView?.traitCollection.displayScale ?? 1, 1)
             let height = ceil(fitting.height * scale) / scale
-            measuredHeader = (width, parent.headerLayoutVersion, height)
+            measuredHeader = (width, headerVersion, height)
             return height
         }
 
@@ -445,17 +508,38 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             return header
         }
 
+        /// A card opens only for a touch sequence that began at rest: a touch
+        /// that lands while the grid zooms holds or drags the zoom, even when
+        /// it lifts after the grid has come to rest.
+        private var acceptsCardTouches: Bool {
+            !isZooming && !touchesBeganDuringZoom
+        }
+
+        func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
+            acceptsCardTouches
+        }
+
+        func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
+            acceptsCardTouches
+        }
+
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             collectionView.deselectItem(at: indexPath, animated: false)
-            guard !isZooming, circles.indices.contains(indexPath.item) else { return }
+            guard acceptsCardTouches, circles.indices.contains(indexPath.item) else { return }
+            #if DEBUG
+                ExploreGalleryZoomProbe.shared?.count(.cardOpened)
+            #endif
             parent.onSelect(circles[indexPath.item].id)
         }
 
         // MARK: Gestures
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            if gestureRecognizer is UIPinchGestureRecognizer {
+            if gestureRecognizer is ExploreGalleryPinchGestureRecognizer {
                 return !circles.isEmpty && layout?.arrangements != nil
+            }
+            if gestureRecognizer === longPress {
+                return acceptsCardTouches
             }
             return true
         }
@@ -467,17 +551,17 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // A two-finger drag may start as a scroll and turn into a pinch.
             // The pinch then stops the scroll, so only one of them moves the
             // grid at a time.
-            (gestureRecognizer is UIPinchGestureRecognizer
+            (gestureRecognizer is ExploreGalleryPinchGestureRecognizer
                 && otherGestureRecognizer === collectionView?.panGestureRecognizer)
-                || (otherGestureRecognizer is UIPinchGestureRecognizer
+                || (otherGestureRecognizer is ExploreGalleryPinchGestureRecognizer
                     && gestureRecognizer === collectionView?.panGestureRecognizer)
         }
 
-        @objc func handlePinch(_ gesture: UIPinchGestureRecognizer) {
-            guard let gesture = gesture as? ExploreGalleryPinchGestureRecognizer,
-                  let collectionView, let arrangements = layout?.arrangements
-            else { return }
-            let now = CACurrentMediaTime()
+        @objc func handlePinch(_ gesture: ExploreGalleryPinchGestureRecognizer) {
+            guard let collectionView, let arrangements = layout?.arrangements else { return }
+            // Touch times, so the release velocity does not depend on when
+            // the main thread got to the event.
+            let now = gesture.eventTime > 0 ? gesture.eventTime : CACurrentMediaTime()
             switch gesture.state {
             case .began:
                 let touches = viewportTouches(of: gesture, in: collectionView)
@@ -488,14 +572,20 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     state: state,
                     touches: touches,
                     time: now,
-                    arrangements: arrangements
+                    arrangements: arrangements,
+                    viewport: viewport(of: collectionView)
                 )
                 phase = .pinching(tracker)
                 #if DEBUG
                     probeEvents.append("began")
-                    probeFingerContent = touches.map { state.pose.restPoint($0) }
+                    probeFingerContent = touches.map { tracker.state.pose.restPoint($0) }
                 #endif
-                draw(state, arrangements: arrangements)
+                draw(tracker.state, arrangements: arrangements, reference: tracker.referencePoint)
+                pinchPresentation = presentationTime(ofDrawAt: CACurrentMediaTime())
+                #if DEBUG
+                    probePresented = pinchPresentation
+                #endif
+                startDisplayLink()
 
             case .changed:
                 updatePinch(gesture)
@@ -507,12 +597,16 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     probeEvents.append("release")
                     probeReleaseVelocity = velocity
                 #endif
+                // A drag with one finger glides on like a scroll; a pinch
+                // springs back to its rest pose. The spring starts from the
+                // last pinch picture when that reaches the screen.
                 startSettle(
                     from: tracker.state,
                     referencePoint: tracker.referencePoint,
                     velocity: velocity,
-                    time: now,
-                    arrangements: arrangements
+                    arrangements: arrangements,
+                    glides: tracker.touches.count == 1,
+                    origin: pinchPresentation
                 )
 
             default:
@@ -531,21 +625,33 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let ids = gesture.trackedTouches.map(ObjectIdentifier.init)
             let replaced = ids.count == pinchTouchIDs.count && ids != pinchTouchIDs
             pinchTouchIDs = ids
-            let previousCount = tracker.touches.count
+            let previousTouches = tracker.touches
+            let previousCount = previousTouches.count
             let state = tracker.update(
                 touches: touches,
-                time: CACurrentMediaTime(),
+                time: gesture.eventTime > 0 ? gesture.eventTime : CACurrentMediaTime(),
                 arrangements: arrangements,
+                viewport: viewport(of: collectionView),
                 replacingTouches: replaced
             )
+            let warmingChanged = tracker.warming != drawnWarming
             phase = .pinching(tracker)
             #if DEBUG
                 if touches.count != previousCount || replaced {
                     probeEvents.append("rebase")
                     probeFingerContent = tracker.touches.map { state.pose.restPoint($0) }
+                    probeRebases.append((previousTouches, touches))
                 }
             #endif
-            draw(state, arrangements: arrangements)
+            // A touch event that moves nothing (a lift at the last position)
+            // draws nothing: the picture on screen stays the one the release
+            // starts from.
+            guard touches != previousTouches || replaced || warmingChanged else { return }
+            draw(state, arrangements: arrangements, warming: tracker.warming, reference: tracker.referencePoint)
+            pinchPresentation = presentationTime(ofDrawAt: CACurrentMediaTime())
+            #if DEBUG
+                probePresented = pinchPresentation
+            #endif
         }
 
         private func viewportTouches(
@@ -556,7 +662,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         }
 
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-            guard gesture.state == .began, !isZooming,
+            guard gesture.state == .began, acceptsCardTouches,
                   let collectionView,
                   let indexPath = collectionView.indexPathForItem(
                       at: gesture.location(in: collectionView)
@@ -579,29 +685,31 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             arrangements: ExploreGalleryArrangements
         ) -> ExploreGalleryZoomState {
             guard let collectionView, let layout else {
-                return ExploreGalleryZoomState(columns: 2, pose: .rest(boundsOrigin: .zero), anchorItem: 0)
+                return ExploreGalleryZoomState(columns: 2, pose: .rest(boundsOrigin: .zero))
             }
-            stopDisplayLink()
             collectionView.panGestureRecognizer.isEnabled = false
             longPress?.isEnabled = false
             if case .rest = phase {
                 collectionView.setContentOffset(collectionView.contentOffset, animated: false)
-                let pose = ExploreGalleryPose.rest(boundsOrigin: collectionView.bounds.origin)
-                let reference = ExploreGalleryPinchTracker.reference(of: touches)
-                let arrangement = arrangements[layout.restColumns]
                 return ExploreGalleryZoomState(
                     columns: layout.restColumns,
-                    pose: pose,
-                    anchorItem: arrangement.nearestItem(to: pose.restPoint(reference)) ?? 0
+                    pose: .rest(boundsOrigin: collectionView.bounds.origin)
                 )
             }
-            // A pinch that grabs a settle continues from the frame on screen.
-            return drawnState
-                ?? ExploreGalleryZoomState(
+            // A touch that grabs a settle continues from the frame on screen.
+            // Arrangements that are not visible lose their placement, so the
+            // next one to fade in is placed under the new fingers.
+            guard var state = drawnState else {
+                return ExploreGalleryZoomState(
                     columns: layout.restColumns,
-                    pose: .rest(boundsOrigin: collectionView.bounds.origin),
-                    anchorItem: 0
+                    pose: .rest(boundsOrigin: collectionView.bounds.origin)
                 )
+            }
+            let shares = arrangements.weights(forLogWidth: arrangements.effectiveLogWidth(state))
+            state.placements = state.placements.filter {
+                shares[arrangements.clamped($0.key) - arrangements.columnRange.lowerBound] > 0
+            }
+            return state
         }
 
         /// Draws one zoom frame: the layout places every cell from `state`,
@@ -610,12 +718,17 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private func draw(
             _ state: ExploreGalleryZoomState,
             arrangements: ExploreGalleryArrangements,
+            warming: Set<Int> = [],
+            reference: CGPoint? = nil,
             settlingTo restOffsetY: CGFloat? = nil
         ) {
             guard let collectionView, let layout else { return }
             let start = CACurrentMediaTime()
             drawnState = state
-            let frame = arrangements.frame(for: state, viewportSize: collectionView.bounds.size)
+            drawnWarming = warming
+            let frame = arrangements.frame(
+                for: state, viewportSize: collectionView.bounds.size, warming: warming, reference: reference
+            )
             // The picture is locked to the viewport, so the offset only
             // moves the bars and the scroll indicator. It stays inside the
             // scrollable range: UIKit pulls an offset outside it back during
@@ -653,9 +766,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             from state: ExploreGalleryZoomState,
             referencePoint: CGPoint,
             velocity: ExploreGalleryVelocity,
-            time: CFTimeInterval,
             arrangements: ExploreGalleryArrangements,
-            columns: Int? = nil
+            columns: Int? = nil,
+            glides: Bool = false,
+            origin: CFTimeInterval? = nil
         ) {
             guard let collectionView else { return }
             let settle = ExploreGallerySettle(
@@ -665,22 +779,66 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 arrangements: arrangements,
                 viewport: viewport(of: collectionView),
                 spring: UIAccessibility.isReduceMotionEnabled ? .reducedMotion : .standard,
-                columns: columns
+                columns: columns,
+                glides: glides
             )
-            phase = .settling(settle, startTime: time)
+            // The spring starts from the picture on screen: the last pinch
+            // picture, from the frame it reached the screen or, when the
+            // fingers held still before they lifted, from the frame before
+            // this one. A lift that comes a display frame or more after the
+            // last move would leave this frame showing that picture again,
+            // so the release draws the spring's first step itself.
+            var start = origin
+            var time: CFTimeInterval = 0
+            if let origin, let clock = frameClock,
+               let presented = presentationTime(ofDrawAt: CACurrentMediaTime())
+            {
+                let shown = max(origin, presented - clock.duration)
+                start = shown
+                time = presented - shown
+            }
+            phase = .settling(settle, startTime: start)
             #if DEBUG
                 probeSettleTime = nil
             #endif
-            if settle.isSettled(at: 0) {
+            if settle.isSettled(at: time) {
                 finishSettle(settle)
                 return
             }
+            if time > 0 {
+                #if DEBUG
+                    probeSettleTime = time
+                    probePresented = start.map { $0 + time }
+                #endif
+                draw(
+                    settle.state(at: time),
+                    arrangements: arrangements,
+                    warming: [settle.columns],
+                    reference: settle.anchorPoint(at: time),
+                    settlingTo: settle.restOffset.y
+                )
+            }
+            startDisplayLink()
+        }
+
+        /// One display link for a whole zoom, from the first touch to rest:
+        /// it keeps the frame clock and draws the settle.
+        private func startDisplayLink() {
+            guard displayLink == nil else { return }
             let target = ExploreGalleryDisplayLinkTarget { [weak self] link in
                 guard let self else {
                     link.invalidate()
                     return
                 }
-                self.settleTick(link)
+                self.frameDurations.append(max(link.targetTimestamp - link.timestamp, 1.0 / 240))
+                if self.frameDurations.count > 5 {
+                    self.frameDurations.removeFirst()
+                }
+                let durations = self.frameDurations.sorted()
+                self.frameClock = (link.timestamp, durations[durations.count / 2])
+                if case .settling = self.phase {
+                    self.settleTick(link)
+                }
             }
             let link = CADisplayLink(
                 target: target,
@@ -691,6 +849,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             displayLink = link
         }
 
+        /// When a picture drawn at `time` reaches the screen: the end of the
+        /// display frame it is drawn in.
+        private func presentationTime(ofDrawAt time: CFTimeInterval) -> CFTimeInterval? {
+            guard let clock = frameClock else { return nil }
+            let frames = max(floor((time - clock.timestamp) / clock.duration) + 1, 1)
+            return clock.timestamp + frames * clock.duration
+        }
+
         private func settleTick(_ link: CADisplayLink) {
             guard case .settling(let current, let startTime) = phase,
                   let arrangements = layout?.arrangements
@@ -699,7 +865,16 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 return
             }
             var settle = current
-            var time = link.targetTimestamp - startTime
+            // The spring's time is the time from when its start reached the
+            // screen to when this frame does; without a pinch picture to
+            // start from (an accessibility step) the start is the frame on
+            // screen now. Both from the clock, not the link's target: a
+            // link that fires late (the Simulator) shows its frame later.
+            let frameInterval = frameClock?.duration ?? max(link.targetTimestamp - link.timestamp, 1.0 / 240)
+            let presented = presentationTime(ofDrawAt: CACurrentMediaTime()) ?? link.targetTimestamp
+            let origin = startTime ?? presented - frameInterval
+            var time = max(presented - origin, 0)
+            phase = .settling(settle, startTime: origin)
             // The insets can change under a settle (the search field
             // collapses as the grid moves up). The settle then continues from
             // where it is toward the rest offset the new insets allow.
@@ -707,16 +882,25 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                let retargeted = settle.retargeted(to: viewport(of: collectionView), at: time)
             {
                 settle = retargeted
-                phase = .settling(retargeted, startTime: startTime + time)
+                phase = .settling(retargeted, startTime: origin + time)
                 time = 0
             }
             #if DEBUG
                 probeSettleTime = time
+                probePresented = presented
             #endif
             if settle.isSettled(at: time) {
                 finishSettle(settle)
             } else {
-                draw(settle.state(at: time), arrangements: arrangements, settlingTo: settle.restOffset.y)
+                // The arrangement it settles in stays built ahead (its cells
+                // from the pinch kept) until it fades in.
+                draw(
+                    settle.state(at: time),
+                    arrangements: arrangements,
+                    warming: [settle.columns],
+                    reference: settle.anchorPoint(at: time),
+                    settlingTo: settle.restOffset.y
+                )
             }
         }
 
@@ -742,6 +926,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 collectionView.layoutIfNeeded()
             }
             drawnState = nil
+            drawnWarming = []
             phase = .rest
             collectionView.panGestureRecognizer.isEnabled = true
             longPress?.isEnabled = true
@@ -811,7 +996,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 from: state,
                 referencePoint: reference,
                 velocity: .zero,
-                time: CACurrentMediaTime(),
                 arrangements: arrangements,
                 columns: target
             )
@@ -1012,15 +1196,24 @@ extension ExploreGalleryCollection.Coordinator: ExploreGalleryZoomProbeSource {
             workMilliseconds: probeWorkMilliseconds,
             releaseVelocity: probeReleaseVelocity
         )
+        snapshot.presented = probePresented
+        snapshot.rebases = probeRebases
         probeEvents = []
+        probePresented = nil
+        probeRebases = []
+        if let collectionView {
+            snapshot.viewport = viewport(of: collectionView)
+        }
         switch phase {
         case .rest:
             break
         case .pinching(let tracker):
             snapshot.phase = "pinch"
             snapshot.tracker = tracker
+            snapshot.warming = tracker.warming
         case .settling(let settle, _):
             snapshot.phase = "settle"
+            snapshot.warming = drawnWarming
             snapshot.settleColumns = settle.columns
             snapshot.settle = settle
             snapshot.settleTime = probeSettleTime

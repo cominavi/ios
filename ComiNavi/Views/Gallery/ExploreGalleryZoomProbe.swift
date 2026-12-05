@@ -16,11 +16,21 @@ struct ExploreGalleryZoomProbeSnapshot {
     var events: [String]
     var workMilliseconds: Double
     var releaseVelocity: ExploreGalleryVelocity?
+    /// The arrangements built ahead at zero weight.
+    var warming: Set<Int> = []
+    /// The viewport the settle clamps its rest offset in.
+    var viewport: ExploreGalleryViewport?
     var settleColumns: Int?
     /// The running settle and the time (since its start) of its last drawn
     /// frame; nil before the first settle frame is drawn.
     var settle: ExploreGallerySettle?
     var settleTime: Double?
+    /// When the picture this frame drew was expected to reach the screen;
+    /// nil when it drew nothing.
+    var presented: CFTimeInterval?
+    /// The touches before and after each change of the fingers that are
+    /// down in this frame.
+    var rebases: [(before: [CGPoint], after: [CGPoint])] = []
 }
 
 @MainActor
@@ -58,6 +68,8 @@ final class ExploreGalleryZoomProbe {
         case artworkRequest
         case placeholderShown
         case placeholderFlash
+        /// A card's detail page opened from a tap.
+        case cardOpened
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
@@ -156,12 +168,29 @@ final class ExploreGalleryZoomProbe {
     }
 
     private var pendingTarget: CFTimeInterval?
+    /// The display's frame grid: the last display frame's start and length.
+    private var frameGrid: (timestamp: CFTimeInterval, duration: CFTimeInterval)?
+    /// The main-thread time the previous sample took, logged with the next.
+    private var ownMilliseconds: Double = 0
 
     private func tick(_ link: CADisplayLink) {
         pendingTarget = link.targetTimestamp
+        frameGrid = (link.timestamp, max(link.targetTimestamp - link.timestamp, 1.0 / 240))
+    }
+
+    /// The display frame a commit at `time` reaches: the end of the frame it
+    /// falls in. The same as the link's target when the run loop pass starts
+    /// on time (a device), one frame later when it starts after the target
+    /// (the Simulator fires display links late).
+    private func shownTime(ofCommitAt time: CFTimeInterval, target: CFTimeInterval) -> CFTimeInterval {
+        guard let grid = frameGrid else { return target }
+        let frames = max(floor((time - grid.timestamp) / grid.duration) + 1, 1)
+        return grid.timestamp + frames * grid.duration
     }
 
     private func sample(target: CFTimeInterval) {
+        let started = CACurrentMediaTime()
+        defer { ownMilliseconds = (CACurrentMediaTime() - started) * 1_000 }
         guard let collectionView, let source else { return }
         scrollIfRequested(collectionView)
         let snapshot = source.probeSnapshot()
@@ -198,7 +227,10 @@ final class ExploreGalleryZoomProbe {
         var record = JSONLine()
         record.number("frame", Double(frameIndex))
         record.number("t", CACurrentMediaTime())
-        record.number("target", target)
+        // The frame the sampled picture reaches the screen in, and the
+        // display link's own target for it.
+        record.number("target", shownTime(ofCommitAt: started, target: target))
+        record.number("linkTarget", target)
         record.number(
             "presentedOffsetY",
             Double(collectionView.layer.presentation()?.bounds.origin.y ?? origin.y)
@@ -222,6 +254,7 @@ final class ExploreGalleryZoomProbe {
             record.number("layoutWidth", Double(metrics.contentWidth))
         }
         record.number("workMs", snapshot.workMilliseconds)
+        record.number("probeMs", ownMilliseconds)
         if !timers.isEmpty {
             record.object("timersMs", timers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })
             timers = [:]
@@ -240,6 +273,20 @@ final class ExploreGalleryZoomProbe {
         if let time = snapshot.settleTime {
             record.number("settleTime", time)
         }
+        if let presented = snapshot.presented {
+            record.number("presented", presented)
+        }
+        if !snapshot.rebases.isEmpty {
+            // [[before x, y, ...], [after x, y, ...]] per change.
+            record.array("rebases", snapshot.rebases.map { change in
+                let list: ([CGPoint]) -> String = { points in
+                    "[" + points.map {
+                        "\(JSONLine.format(Double($0.x))),\(JSONLine.format(Double($0.y)))"
+                    }.joined(separator: ",") + "]"
+                }
+                return "[\(list(change.before)),\(list(change.after))]"
+            })
+        }
         record.object("counters", Counter.allCases.map { ($0.rawValue, Double(counters[$0, default: 0])) })
 
         var red: CGPoint?
@@ -248,14 +295,19 @@ final class ExploreGalleryZoomProbe {
         if let arrangements = snapshot.arrangements, let state = snapshot.state {
             record.number("columns", Double(state.columns))
             record.number("scale", Double(state.pose.scale))
-            record.number("anchorItem", Double(state.anchorItem))
             let logWidth = arrangements.effectiveLogWidth(state)
             record.number("logWidth", Double(logWidth))
             if let frame = snapshot.zoomFrame {
                 record.number("scrollOffsetY", Double(frame.scrollOffsetY))
+                // columns, weight, opacity, scale, translation x and y.
+                // The scale in full: far down the catalog a millionth of it
+                // is most of a point.
                 record.array("layers", frame.layers.map {
-                    "[\($0.columns),\(JSONLine.format(Double($0.weight))),\(JSONLine.format(Double($0.opacity))),\(JSONLine.format(Double($0.pose.scale)))]"
+                    "[\($0.columns),\(JSONLine.format(Double($0.weight))),\(JSONLine.format(Double($0.opacity))),\(Double($0.pose.scale)),\(JSONLine.format(Double($0.pose.translation.x))),\(JSONLine.format(Double($0.pose.translation.y)))]"
                 })
+            }
+            if !snapshot.warming.isEmpty {
+                record.numbers("warming", snapshot.warming.sorted().map(Double.init))
             }
             if let tracker = snapshot.tracker {
                 let reference = touches.count >= 2
@@ -291,6 +343,16 @@ final class ExploreGalleryZoomProbe {
                 record.numbers("settleTarget", numbers(settle.target))
                 record.numbers("settleValue", numbers(value))
                 record.point("settleRestOffset", settle.restOffset)
+                record.numbers("settleSprings", [
+                    settle.spring.response, settle.spring.dampingRatio,
+                    settle.verticalSpring.response, settle.verticalSpring.dampingRatio,
+                ])
+                if snapshot.events.contains("release"), let viewport = snapshot.viewport {
+                    record.numbers("releaseTravel", Self.releaseTravel(
+                        settle: settle, arrangements: arrangements,
+                        frame: snapshot.zoomFrame, viewport: viewport
+                    ))
+                }
             }
             // The tracker's anchor is a rest point of the state's arrangement,
             // the settle's one of the arrangement it settles in.
@@ -304,12 +366,14 @@ final class ExploreGalleryZoomProbe {
                 for layer in snapshot.zoomFrame?.layers ?? [] where layer.opacity > 0 {
                     let arrangement = arrangements[layer.columns]
                     let restPoint = layer.pose.restPoint(modelAnchor)
-                    if let measured = Self.measure(
-                        restPoint: restPoint,
-                        item: state.anchorItem,
-                        arrangement: arrangement,
-                        in: collectionView
-                    ) {
+                    if let item = arrangement.nearestItem(to: restPoint),
+                       let measured = Self.measure(
+                           restPoint: restPoint,
+                           item: item,
+                           arrangement: arrangement,
+                           in: collectionView
+                       )
+                    {
                         layerPoints.append((layer.columns, measured.model, measured.presentation))
                     }
                 }
@@ -321,14 +385,21 @@ final class ExploreGalleryZoomProbe {
                 }
             }
             if snapshot.tracker != nil {
-                // The content first under each finger, through the most opaque layer.
-                if let layer = snapshot.zoomFrame?.layers.max(by: { $0.opacity < $1.opacity }) {
-                    var fingerModel: [CGPoint] = []
-                    var fingerLayer: [CGPoint] = []
-                    for content in snapshot.fingerContent {
-                        let viewport = state.pose.viewportPoint(content)
-                        fingerModel.append(viewport)
-                        let arrangement = arrangements[layer.columns]
+                // The content first under each finger, through every drawn
+                // layer: [columns, x0, y0, x1, y1] per layer, as drawn by its
+                // cells' model layers. Each arrangement keeps its placement,
+                // so its content first under a finger is the base content's.
+                var fingerModel: [CGPoint] = []
+                var fingerLayers: [String] = []
+                let drawnLayers = (snapshot.zoomFrame?.layers ?? []).filter { $0.opacity > 0 }
+                for content in snapshot.fingerContent {
+                    fingerModel.append(state.pose.viewportPoint(content))
+                }
+                let topOpacity = drawnLayers.map(\.opacity).max()
+                for layer in drawnLayers {
+                    let arrangement = arrangements[layer.columns]
+                    var points: [CGPoint] = []
+                    for viewport in fingerModel {
                         let restPoint = layer.pose.restPoint(viewport)
                         if let item = arrangement.nearestItem(to: restPoint),
                            let measured = Self.measure(
@@ -336,12 +407,48 @@ final class ExploreGalleryZoomProbe {
                                arrangement: arrangement, in: collectionView
                            )
                         {
-                            fingerLayer.append(measured.model)
+                            points.append(measured.model)
                         }
                     }
-                    record.points("fingerModel", fingerModel)
-                    record.points("fingerLayer", fingerLayer)
-                    cyan = fingerLayer
+                    guard points.count == fingerModel.count else { continue }
+                    let coordinates = points.map {
+                        "\(JSONLine.format(Double($0.x))),\(JSONLine.format(Double($0.y)))"
+                    }
+                    fingerLayers.append("[\(layer.columns)," + coordinates.joined(separator: ",") + "]")
+                    if layer.opacity == topOpacity {
+                        cyan = points
+                    }
+                }
+                record.points("fingerModel", fingerModel)
+                record.array("fingerLayers", fingerLayers)
+            }
+            // The card under the reference point in the heaviest layer, and
+            // where each other drawn layer draws the same circle:
+            // [columns, item, dx, dy, on-screen column pitch of that layer].
+            var reference = red
+            if reference == nil, let settle = snapshot.settle {
+                let value = snapshot.settleTime.map { settle.components(at: $0).value } ?? settle.start
+                reference = CGPoint(x: value.y, y: value.z)
+            }
+            if let frame = snapshot.zoomFrame, let reference {
+                let drawn = frame.layers.filter { $0.opacity > 0 }
+                if drawn.count > 1, let heaviest = drawn.max(by: { $0.weight < $1.weight }) {
+                    let arrangement = arrangements[heaviest.columns]
+                    if let item = arrangement.nearestItem(to: heaviest.pose.restPoint(reference)) {
+                        let here = heaviest.pose.viewportPoint(arrangement.center(ofItem: item))
+                        var copies: [String] = []
+                        for layer in drawn where layer.columns != heaviest.columns {
+                            let other = arrangements[layer.columns]
+                            let there = layer.pose.viewportPoint(other.center(ofItem: item))
+                            copies.append(
+                                "[\(layer.columns),\(item),"
+                                    + "\(JSONLine.format(Double(there.x - here.x))),"
+                                    + "\(JSONLine.format(Double(there.y - here.y))),"
+                                    + "\(JSONLine.format(Double(layer.pose.scale * other.columnPitch)))]"
+                            )
+                        }
+                        record.array("crossfadeCard", copies)
+                    }
                 }
             }
         }
@@ -426,6 +533,38 @@ final class ExploreGalleryZoomProbe {
         guard !buffer.isEmpty, let data = buffer.data(using: .utf8) else { return }
         handle?.write(data)
         buffer = ""
+    }
+
+    /// How far the content under the release point travels in the settle,
+    /// against how far a scroll view would carry it: the arrangement it
+    /// settles in, placed where the release found it, brought into its
+    /// scroll range after the glide (if any) projected the offset on:
+    /// [settle x, settle y, needed x, needed y, glide y, needed y of the
+    /// heaviest arrangement on screen].
+    private static func releaseTravel(
+        settle: ExploreGallerySettle,
+        arrangements: ExploreGalleryArrangements,
+        frame: ExploreGalleryZoomFrame?,
+        viewport: ExploreGalleryViewport
+    ) -> [Double] {
+        let reference = CGPoint(x: settle.start.y, y: settle.start.z)
+        let glide = settle.anchor.y - reference.y - settle.releaseOffsetY
+        let start = settle.state(at: 0)
+        func needed(_ columns: Int) -> CGPoint {
+            let anchor = arrangements.pose(of: columns, in: start).restPoint(reference)
+            let rest = viewport.restOffset(
+                y: anchor.y - reference.y - glide,
+                contentHeight: arrangements[columns].contentHeight,
+                displayScale: arrangements.metrics.displayScale
+            )
+            return CGPoint(x: anchor.x - rest.x - reference.x, y: anchor.y - rest.y - reference.y)
+        }
+        let target = needed(settle.columns)
+        let heaviest = frame?.layers.max { $0.weight < $1.weight }?.columns ?? settle.columns
+        return [
+            settle.target.y - settle.start.y, settle.target.z - settle.start.z,
+            Double(target.x), Double(target.y), Double(glide), Double(needed(heaviest).y),
+        ]
     }
 
     /// Where `restPoint` of the cell for `item` is drawn, in viewport

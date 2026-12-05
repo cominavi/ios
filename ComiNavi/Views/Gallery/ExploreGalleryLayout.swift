@@ -30,6 +30,17 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// Non-nil while a pinch or a settle runs.
     private(set) var zoomFrame: ExploreGalleryZoomFrame?
     private var needsMetrics = true
+    /// The items of each arrangement drawn at zero weight that have cells.
+    /// Such an arrangement is built ahead of its crossfade a few cells per
+    /// frame, so no frame builds a screenful of cells at once.
+    private(set) var warmItems: [Int: Set<Int>] = [:]
+    /// Each warming arrangement's lead in the previous frame.
+    private var warmLeads: [Int: CGFloat] = [:]
+    /// New cells per frame for arrangements drawn at zero weight, at least.
+    static let warmingBudget = 3
+    /// New cells per frame for them at most, when the zoom moves so fast
+    /// toward one that the minimum would not finish before it fades in.
+    static let warmingLimit = 10
 
     override class var invalidationContextClass: AnyClass {
         ExploreGalleryLayoutInvalidationContext.self
@@ -44,7 +55,53 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         if let restColumns {
             self.restColumns = restColumns
         }
+        updateWarmItems()
         invalidateLayout(with: ExploreGalleryLayoutInvalidationContext())
+    }
+
+    /// Keeps the warm cells that are still on screen and adds a few more,
+    /// nearest the middle of the screen first: `warmingBudget`, or as many
+    /// as finish a frame before the arrangement fades in at the zoom's
+    /// current speed, up to `warmingLimit` in all.
+    private func updateWarmItems() {
+        guard let zoomFrame, let collectionView, let arrangements else {
+            warmItems = [:]
+            warmLeads = [:]
+            return
+        }
+        let viewport = CGRect(origin: .zero, size: collectionView.bounds.size)
+        let middle = CGPoint(x: viewport.midX, y: viewport.midY)
+        var spent = 0
+        var next: [Int: Set<Int>] = [:]
+        var leads: [Int: CGFloat] = [:]
+        for layer in zoomFrame.layers where layer.weight == 0 {
+            let arrangement = arrangements[layer.columns]
+            let candidates = arrangement.items(in: layer.pose.restRect(viewport))
+            var warm = (warmItems[layer.columns] ?? []).intersection(candidates)
+            let center = layer.pose.restPoint(middle)
+            let missing = candidates.filter { !warm.contains($0) }.sorted {
+                Self.distance(arrangement.center(ofItem: $0), center)
+                    < Self.distance(arrangement.center(ofItem: $1), center)
+            }
+            var allowance = Self.warmingBudget
+            if let previous = warmLeads[layer.columns], previous - layer.lead > 1e-5 {
+                let framesLeft = layer.lead / (previous - layer.lead)
+                allowance = max(allowance, Int(ceil(CGFloat(missing.count) / max(framesLeft - 1, 1))))
+            }
+            allowance = max(min(allowance, Self.warmingLimit - spent), 0)
+            for item in missing.prefix(allowance) {
+                warm.insert(item)
+            }
+            spent += min(allowance, missing.count)
+            next[layer.columns] = warm
+            leads[layer.columns] = layer.lead
+        }
+        warmItems = next
+        warmLeads = leads
+    }
+
+    private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        hypot(a.x - b.x, a.y - b.y)
     }
 
     func invalidateMetrics() {
@@ -133,7 +190,8 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             for layer in zoomFrame.layers {
                 let arrangement = arrangements[layer.columns]
                 let restRect = layer.pose.restRect(viewportRect)
-                for item in arrangement.items(in: restRect) {
+                let warm = layer.weight == 0 ? warmItems[layer.columns] ?? [] : nil
+                for item in arrangement.items(in: restRect) where warm?.contains(item) ?? true {
                     result.append(attributes(item: item, layer: layer, origin: origin))
                 }
             }
