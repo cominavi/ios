@@ -40,7 +40,10 @@ done
 jq -s '{elements: (map(.elements) | add)}' way-*.json > osm.json
 ```
 
-`build_basemap.py` needs `shapely`; `measure_outlines.py` needs `numpy`,
+`build_basemap.py` needs `shapely`. The checked-in file was built with
+Shapely 2.2.0 on GEOS 3.14.1 (macOS arm64 wheel); another GEOS build can give
+a site ring with a few more vertices, millimetres apart. `measure_outlines.py`
+needs `numpy`,
 `opencv-python-headless` and `pillow`.
 
 ## Status
