@@ -22,6 +22,12 @@ struct SharedPlanRGB: Equatable, Hashable, Sendable {
     static let decisionOrange = SharedPlanRGB(0xB45309)
     /// The dark-mode grouped cell background.
     static let darkCell = SharedPlanRGB(0x1C1C1E)
+    /// A primary capsule that is off: a grey fill and a grey label that
+    /// still reads, so it neither looks tappable nor disappears (§5).
+    static let disabledFillLight = SharedPlanRGB(0xE3E3E8)
+    static let disabledLabelLight = SharedPlanRGB(0x5E5E63)
+    static let disabledFillDark = SharedPlanRGB(0x2C2C2E)
+    static let disabledLabelDark = SharedPlanRGB(0xA1A1A6)
 
     /// WCAG relative luminance.
     var luminance: Double {

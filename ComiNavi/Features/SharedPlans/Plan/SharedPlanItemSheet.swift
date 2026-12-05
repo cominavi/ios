@@ -662,19 +662,38 @@ struct SharedPlanPrimaryButton: View {
                 Image(systemName: systemImage)
             }
             .font(.body.weight(.semibold))
-            .foregroundStyle(Color.onAccentFill)
+            .foregroundStyle(isEnabled ? Color.onAccentFill : Self.disabledLabel)
             .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(.capsule)
         }
-        .modifier(SharedPlanPrimaryButtonSurface())
+        .modifier(SharedPlanPrimaryButtonSurface(isEnabled: isEnabled))
         .disabled(!isEnabled)
         .accessibilityIdentifier("shared-plan-primary-action")
     }
 }
 
+extension SharedPlanPrimaryButton {
+    /// The forced near-black label belongs to the lime fill only; a capsule
+    /// that is off draws a grey pair instead (§5).
+    static let disabledLabel = Color(uiColor: UIColor { traits in
+        let rgb = traits.userInterfaceStyle == .dark ? SharedPlanRGB.disabledLabelDark : SharedPlanRGB.disabledLabelLight
+        return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+    })
+    static let disabledFill = Color(uiColor: UIColor { traits in
+        let rgb = traits.userInterfaceStyle == .dark ? SharedPlanRGB.disabledFillDark : SharedPlanRGB.disabledFillLight
+        return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+    })
+}
+
 private struct SharedPlanPrimaryButtonSurface: ViewModifier {
+    let isEnabled: Bool
+
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
+        if !isEnabled {
+            content
+                .buttonStyle(.plain)
+                .background(SharedPlanPrimaryButton.disabledFill, in: .capsule)
+        } else if #available(iOS 26, *) {
             content
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)

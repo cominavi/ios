@@ -28,6 +28,11 @@ final class SharedPlanMemberIdentityTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(SharedPlanRGB.decisionOrange.contrast(with: .white), 4.5)
         // Lime is the accent text colour in dark mode.
         XCTAssertGreaterThanOrEqual(SharedPlanRGB.lime.contrast(with: .darkCell), 4.5)
+        // A primary capsule that is off still reads in both modes, and its
+        // fill is no longer lime in light mode.
+        XCTAssertGreaterThanOrEqual(SharedPlanRGB.disabledLabelLight.contrast(with: .disabledFillLight), 4.5)
+        XCTAssertGreaterThanOrEqual(SharedPlanRGB.disabledLabelDark.contrast(with: .disabledFillDark), 4.5)
+        XCTAssertLessThan(SharedPlanRGB.disabledFillLight.contrast(with: .lime), 3.0)
     }
 
     func testColoursFollowJoinOrderAndSurviveSomeoneLeaving() {
