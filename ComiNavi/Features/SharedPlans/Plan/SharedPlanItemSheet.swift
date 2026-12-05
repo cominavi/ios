@@ -56,7 +56,7 @@ struct SharedPlanItemSheet: View {
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         // The toast sits above the bottom capsule: 50 pt and its 8 pt
         // margin, and the reason line above it when editing is off.
-        .sharedPlanActions(actions, toastClearance: item == nil ? 0 : disabledReason == nil ? 58 : 84)
+        .sharedPlanActions(actions, toastClearance: toastClearance)
         .sheet(item: $editing) { target in
             if let item, let circle {
                 SharedPlanEditNameSheet(
@@ -74,6 +74,17 @@ struct SharedPlanItemSheet: View {
                     actions.correctBoughtCount(of: want, to: quantity, in: circle)
                 }
             }
+        }
+    }
+
+    private var toastClearance: CGFloat {
+        guard let board, let circle, let item else { return 0 }
+        let hasCapsule = nextStep(item: item, circle: circle, board: board) != .none
+        switch (hasCapsule, disabledReason != nil) {
+        case (true, false): return 58
+        case (true, true): return 84
+        case (false, true): return 30
+        case (false, false): return 0
         }
     }
 
@@ -117,15 +128,21 @@ struct SharedPlanItemSheet: View {
         .listSectionSpacing(.compact)
         .modifier(SharedPlanHardBottomEdge())
         .modifier(SharedPlanBottomBar {
-            VStack(spacing: 6) {
-                if let disabledReason {
-                    Text(verbatim: disabledReason)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
+            let step = nextStep(item: item, circle: circle, board: board)
+            // With no next step the bar is empty: the summary at the top
+            // already says the status, and rows never pass under a bar
+            // that only repeats it.
+            if disabledReason != nil || step != .none {
+                VStack(spacing: 6) {
+                    if let disabledReason {
+                        Text(verbatim: disabledReason)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    bottomAction(step, item: item, circle: circle)
                 }
-                bottomAction(item: item, circle: circle, board: board)
             }
         })
     }
@@ -453,11 +470,11 @@ struct SharedPlanItemSheet: View {
 
     @ViewBuilder
     private func bottomAction(
+        _ step: NextStep,
         item: SharedPlanBoard.Item,
-        circle: SharedPlanBoard.Circle,
-        board: SharedPlanBoard
+        circle: SharedPlanBoard.Circle
     ) -> some View {
-        switch nextStep(item: item, circle: circle, board: board) {
+        switch step {
         case .markBought:
             SharedPlanPrimaryButton(
                 title: String(localized: "Mark as Bought", table: "SharedPlans", comment: "Action"),
@@ -477,10 +494,7 @@ struct SharedPlanItemSheet: View {
                 isEnabled: canEdit
             ) { actions.meToo(item, in: circle) }
         case .none:
-            Text(verbatim: SharedPlanText.status(item.status, in: board))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 50)
+            EmptyView()
         }
     }
 
