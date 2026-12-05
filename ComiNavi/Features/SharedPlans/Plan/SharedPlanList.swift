@@ -49,7 +49,6 @@ enum SharedPlanRowContent: Equatable {
     case custom(id: String, version: Int)
 }
 
-typealias SharedPlanListContentRow = SharedPlanListContent.Row
 typealias RowContent = SharedPlanRowContent
 
 struct SharedPlanNoticeRowData: Equatable {

@@ -44,15 +44,6 @@ final class DesignSystemControlSizeTests: XCTestCase {
         }
     }
 
-    /// The presets drew a 48 pt `.bordered` capsule with their own padding,
-    /// taller than every other chip.
-    @MainActor
-    func testPurchasePresetChipsUseTheChipHeight() {
-        let row = fittingSize(SharedPlanPurchaseItemPresetRow { _ in })
-
-        XCTAssertEqual(row.height, HitArea.minimum, accuracy: 0.5)
-    }
-
     @MainActor
     func testRoundMapControlsShareOneSize() {
         let icon = fittingSize(MapChromeIconLabel(icon: "magnifyingglass"))

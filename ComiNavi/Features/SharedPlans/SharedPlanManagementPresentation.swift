@@ -177,10 +177,6 @@ final class SharedPlanManagementModel {
         self.features = features
     }
 
-    var isOwner: Bool {
-        plan?.role == .owner
-    }
-
     var permitsMembershipAdministration: Bool {
         features.writesEnabled
             && plan?.role == .owner

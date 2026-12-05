@@ -129,12 +129,3 @@ enum SharedPlanMemberOutcome: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 }
-
-/// The plan projections a circle's detail page reads.
-@MainActor
-protocol SharedPlanProjectionSource: AnyObject {
-    func editorProjection(planID: String) async throws -> SharedPlanEditorProjection
-    func editorProjectionUpdates(planID: String) -> AsyncStream<UInt64>
-}
-
-extension SharedPlanStore: SharedPlanProjectionSource {}
