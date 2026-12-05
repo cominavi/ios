@@ -106,21 +106,27 @@ struct SharedPlanWantChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            SharedPlanFace(member: member, size: faceSize)
+            // A fully bought want shows the row's filled tick in place of
+            // the face, so the chip keeps its width: a tick never folds a
+            // name into "+1" under the finger that made it.
+            if isFullyBought {
+                Image(systemName: "checkmark.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(Color.sharedPlanAccentText)
+                    .frame(width: faceSize, height: faceSize)
+                    .accessibilityHidden(true)
+            } else {
+                SharedPlanFace(member: member, size: faceSize)
+            }
             Text(verbatim: name)
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
             // Given less than its width, the chip shortens the name and
-            // keeps the count and the tick.
+            // keeps the count.
             if let suffix = SharedPlanText.quantitySuffix(quantity) {
                 Text(verbatim: suffix)
                     .font(.footnote.monospacedDigit())
-                    .fixedSize()
-            }
-            if isFullyBought {
-                Image(systemName: "checkmark")
-                    .font(.caption2.bold())
-                    .foregroundStyle(Color.sharedPlanAccentText)
                     .fixedSize()
             }
         }
