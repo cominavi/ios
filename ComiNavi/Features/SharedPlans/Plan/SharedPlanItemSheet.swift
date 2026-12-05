@@ -1,0 +1,776 @@
+import SwiftUI
+
+/// Where an item sheet points: an item of one circle.
+struct SharedPlanItemReference: Identifiable, Hashable {
+    let wcID: Int
+    let hash: String
+    var id: String { SharedPlanBoardRows.itemID(wcID: wcID, hash: hash) }
+}
+
+/// Everything about one item, with every action visible (design §5.6).
+struct SharedPlanItemSheet: View {
+    let model: SharedPlanPlanModel
+    let reference: SharedPlanItemReference
+
+    @State private var actions: SharedPlanActionCenter
+    @State private var editing: EditTarget?
+    @State private var correctsBoughtCount = false
+    @Environment(\.dismiss) private var dismiss
+
+    private struct EditTarget: Identifiable {
+        let want: SharedPlanBoard.Want
+        var id: UUID { want.needID }
+    }
+
+    init(model: SharedPlanPlanModel, reference: SharedPlanItemReference) {
+        self.model = model
+        self.reference = reference
+        _actions = State(initialValue: SharedPlanActionCenter(
+            store: model.store,
+            planID: model.planID,
+            board: { [weak model] in model?.board }
+        ))
+    }
+
+    private var board: SharedPlanBoard? { model.board }
+    private var circle: SharedPlanBoard.Circle? { board?.circle(reference.wcID) }
+    private var item: SharedPlanBoard.Item? {
+        circle?.items.first { $0.hash == reference.hash }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let board, let circle, let item {
+                    content(item: item, circle: circle, board: board)
+                } else {
+                    removed
+                }
+            }
+            .navigationTitle(item?.name ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .modifier(SharedPlanItemSubtitle(text: subtitle))
+            .toolbar { toolbar }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        // The toast sits above the bottom capsule: 50 pt and its 8 pt margin.
+        .sharedPlanActions(actions, toastClearance: item == nil ? 0 : 58)
+        .sheet(item: $editing) { target in
+            if let item, let circle {
+                SharedPlanEditNameSheet(
+                    want: target.want,
+                    item: item,
+                    isOnlyWant: item.wants.count == 1
+                ) { name, price in
+                    actions.editNameAndPrice(of: target.want, item: item, in: circle, name: name, price: price)
+                }
+            }
+        }
+        .sheet(isPresented: $correctsBoughtCount) {
+            if let item, let circle, let board {
+                SharedPlanCorrectCountSheet(item: item, board: board) { want, quantity in
+                    actions.correctBoughtCount(of: want, to: quantity, in: circle)
+                }
+            }
+        }
+    }
+
+    private var subtitle: String {
+        let name = model.circleName(reference.wcID)
+        guard let space = model.catalog(reference.wcID)?.space else { return name }
+        return name + SharedPlanText.separator + space
+    }
+
+    private var canEdit: Bool {
+        model.disabledReason == nil && circle?.isCombining != true
+    }
+
+    // MARK: Content
+
+    private func content(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        List {
+            summary(item: item, circle: circle, board: board)
+            decisionSection(item: item, circle: circle, board: board)
+            wantsSection(item: item, circle: circle, board: board)
+            buyingSection(item: item, circle: circle, board: board)
+            soldOutSection(item: item, circle: circle, board: board)
+        }
+        .listStyle(.insetGrouped)
+        .modifier(SharedPlanBottomBar { bottomAction(item: item, circle: circle, board: board) })
+    }
+
+    private func summary(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: SharedPlanText.glyph(for: item.status).systemName)
+                        .foregroundStyle(glyphColor(item.status))
+                    Text(verbatim: SharedPlanText.status(item.status, in: board))
+                        .font(.headline)
+                }
+                Text(verbatim: amounts(item))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+                if model.unsentItemIDs.contains(reference.id) {
+                    Label {
+                        Text("Not sent yet — others can't see this until you're online.", tableName: "SharedPlans", comment: "Item sheet: your change is not sent")
+                    } icon: {
+                        Image(systemName: "clock")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
+                if item.price == nil, item.bought > 0 {
+                    Button {
+                        actions.addPrice(item, in: circle)
+                    } label: {
+                        Text("Add Price", tableName: "SharedPlans")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!canEdit)
+                    .padding(.top, 4)
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func amounts(_ item: SharedPlanBoard.Item) -> String {
+        var parts: [String] = []
+        if let price = item.price {
+            parts.append(String(localized: "\(SharedPlanText.yen(price)) each", table: "SharedPlans", comment: "Item sheet: the price of one copy"))
+        }
+        parts.append(String(localized: "\(item.wanted) wanted", table: "SharedPlans", comment: "Item sheet: how many copies are wanted"))
+        if let price = item.price, item.wanted > 1 {
+            parts.append(String(localized: "\(SharedPlanText.yen(price * item.wanted)) in all", table: "SharedPlans", comment: "Item sheet: the price of every copy"))
+        }
+        return parts.joined(separator: SharedPlanText.separator)
+    }
+
+    @ViewBuilder
+    private func decisionSection(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        let overClaimed = item.wants.filter(\.isOverClaimed)
+        if !overClaimed.isEmpty {
+            Section {
+                ForEach(overClaimed) { want in
+                    ForEach(want.buyers, id: \.userID) { buyer in
+                        Button {
+                            actions.keepBuyer(buyer.userID, of: want, in: circle)
+                        } label: {
+                            HStack(spacing: 12) {
+                                SharedPlanFace(member: board.member(buyer.userID), size: 32)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(SharedPlanText.name(buyer.userID, in: board)) buys it", tableName: "SharedPlans", comment: "Decide: keep this person as the buyer; also the Undo toast after it")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text("For \(SharedPlanText.name(want.requesterUserID, in: board, subject: false))", tableName: "SharedPlans", comment: "Decide: whose want it is")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .disabled(!canEdit)
+                    }
+                }
+            } header: {
+                Text("Who Buys It?", tableName: "SharedPlans", comment: "Item sheet section: choose one buyer when two said they would buy")
+            } footer: {
+                Text("Everyone in the plan will see your choice.", tableName: "SharedPlans", comment: "Decide footer")
+            }
+        }
+    }
+
+    private func wantsSection(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        Section {
+            ForEach(item.wants) { want in
+                if want.requesterUserID == board.me {
+                    myWant(want, item: item, circle: circle, board: board)
+                } else {
+                    wantRow(want, board: board)
+                }
+            }
+            // When I Want This Too is the bottom action, it is not repeated here.
+            if SharedPlanBoardRows.showsMeToo(item, in: circle, me: board.me),
+               nextStep(item: item, circle: circle, board: board) != .wantToo {
+                Button {
+                    actions.meToo(item, in: circle)
+                } label: {
+                    Label {
+                        Text("I Want This Too", tableName: "SharedPlans", comment: "Item sheet: add a want for yourself")
+                    } icon: {
+                        Image(systemName: "plus.circle")
+                    }
+                    .foregroundStyle(Color.sharedPlanAccentText)
+                }
+                .disabled(!canEdit)
+            }
+        } header: {
+            Text("Who Wants It", tableName: "SharedPlans", comment: "Item sheet section")
+        }
+    }
+
+    private func wantRow(_ want: SharedPlanBoard.Want, board: SharedPlanBoard) -> some View {
+        HStack(spacing: 12) {
+            SharedPlanFace(member: board.member(want.requesterUserID), size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: SharedPlanText.name(want.requesterUserID, in: board))
+                    .font(.body)
+                Text(verbatim: SharedPlanText.wantLine(want, in: board))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            if let suffix = SharedPlanText.quantitySuffix(want.wanted) {
+                Text(verbatim: suffix)
+                    .font(.body.monospacedDigit())
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func myWant(
+        _ want: SharedPlanBoard.Want,
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        Group {
+            HStack(spacing: 12) {
+                SharedPlanFace(member: board.member(want.requesterUserID), size: 32)
+                Stepper(
+                    value: Binding(
+                        get: { want.wanted },
+                        set: { actions.changeQuantity(of: want, to: $0, item: item, in: circle) }
+                    ),
+                    in: max(1, want.bought) ... SharedPlanWritePlanner.maximumQuantity
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("You · ×\(want.wanted)", tableName: "SharedPlans", comment: "Item sheet: your quantity")
+                            .font(.body)
+                            .contentTransition(.numericText(value: Double(want.wanted)))
+                        Text(verbatim: SharedPlanText.wantLine(want, in: board))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(!canEdit)
+                .accessibilityIdentifier("shared-plan-my-quantity")
+            }
+            if want.bought > 0 {
+                Text(verbatim: alreadyBoughtText(want, board: board))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Button(role: .destructive) {
+                    actions.removeMyWant(want, item: item, in: circle)
+                } label: {
+                    Text("Remove My Want", tableName: "SharedPlans", comment: "Button")
+                }
+                .disabled(!canEdit)
+            }
+        }
+    }
+
+    private func alreadyBoughtText(_ want: SharedPlanBoard.Want, board: SharedPlanBoard) -> String {
+        let buyer = want.buyers.first { $0.boughtPart > 0 }?.userID
+        if let buyer, buyer != board.me {
+            return String(localized: "\(SharedPlanText.name(buyer, in: board)) already bought \(want.bought) for you", table: "SharedPlans", comment: "Item sheet: why you cannot remove your want")
+        }
+        return String(localized: "\(want.bought) already bought", table: "SharedPlans", comment: "Item sheet: why you cannot remove your want")
+    }
+
+    @ViewBuilder
+    private func buyingSection(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        let me = board.me ?? ""
+        let needsBuyer = !item.wantsNeedingBuyer.isEmpty && !SharedPlanBoardRows.isSoldOut(item, in: circle)
+        let othersBuying = item.wants.contains { $0.buyers.contains { $0.userID != me && $0.unbought > 0 } }
+        let iAmBuying = item.wants.contains { ($0.buyer(me)?.unbought ?? 0) > 0 }
+        let candidates = board.members.values
+            .filter { $0.isActive && $0.userID != me }
+            .sorted { $0.colorIndex < $1.colorIndex }
+        if needsBuyer || othersBuying || iAmBuying {
+            Section {
+                if needsBuyer, !candidates.isEmpty {
+                    Menu {
+                        ForEach(candidates) { member in
+                            Button {
+                                actions.putOnList(item, in: circle, buyer: member.userID)
+                            } label: {
+                                Text("Put on \(member.displayName)'s List", tableName: "SharedPlans", comment: "Menu item: make this person the buyer")
+                            }
+                        }
+                    } label: {
+                        Label {
+                            Text("Put on Someone's List…", tableName: "SharedPlans", comment: "Item sheet: choose a buyer")
+                        } icon: {
+                            Image(systemName: "person.crop.circle.badge.plus")
+                        }
+                    }
+                    .disabled(!canEdit)
+                }
+                if othersBuying {
+                    Button {
+                        actions.buyInstead(item, in: circle)
+                    } label: {
+                        Label {
+                            Text("Buy It Instead…", tableName: "SharedPlans", comment: "Item sheet: take over someone's claim")
+                        } icon: {
+                            Image(systemName: "arrow.triangle.swap")
+                        }
+                    }
+                    .disabled(!canEdit)
+                }
+                if iAmBuying {
+                    Button {
+                        actions.stopBuying(item, in: circle)
+                    } label: {
+                        Label {
+                            Text("Stop Buying", tableName: "SharedPlans", comment: "Item sheet: give up your claim")
+                        } icon: {
+                            Image(systemName: "bag.badge.minus")
+                        }
+                    }
+                    .disabled(!canEdit)
+                }
+            } header: {
+                Text("Buying", tableName: "SharedPlans", comment: "Item sheet section")
+            }
+        }
+    }
+
+    private func soldOutSection(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        Section {
+            if let mark = item.soldOut {
+                HStack {
+                    Label {
+                        Text(verbatim: soldOutLine(mark, board: board))
+                    } icon: {
+                        Image(systemName: "xmark.circle")
+                    }
+                    Spacer()
+                    Button {
+                        actions.setSoldOut(item, in: circle, false)
+                    } label: {
+                        Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!canEdit)
+                }
+            } else {
+                Button {
+                    actions.setSoldOut(item, in: circle, true)
+                } label: {
+                    Label {
+                        Text("Mark as Sold Out", tableName: "SharedPlans", comment: "Action")
+                    } icon: {
+                        Image(systemName: "xmark.circle")
+                    }
+                }
+                .disabled(!canEdit || (!circle.canAddMark && circle.communication[item.soldOutKey] == nil))
+            }
+        } header: {
+            Text("Sold Out", tableName: "SharedPlans", comment: "Item sheet section and swipe action")
+        } footer: {
+            if item.soldOut == nil, !circle.canAddMark, circle.communication[item.soldOutKey] == nil {
+                Text("This circle can't hold more marks.", tableName: "SharedPlans", comment: "Error: the circle's mark budget is full")
+            }
+        }
+    }
+
+    private func soldOutLine(_ mark: SharedPlanBoard.Mark, board: SharedPlanBoard) -> String {
+        var line = String(localized: "Sold out", table: "SharedPlans", comment: "Item status")
+        if let reporter = mark.reporterUserID {
+            line += SharedPlanText.separator + SharedPlanText.name(reporter, in: board)
+        }
+        if let date = mark.reportedAt {
+            line += ", " + date.formatted(date: .omitted, time: .shortened)
+        }
+        return line
+    }
+
+    // MARK: Bottom action
+
+    private enum NextStep { case markBought, illBuy, wantToo, none }
+
+    /// The item's next step for you, first match wins (§5.6 Bottom).
+    private func nextStep(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> NextStep {
+        let capacity = SharedPlanWritePlanner.boughtCapacity(item, me: board.me ?? "")
+        if capacity.ownUnbought > 0 { return .markBought }
+        if !item.wantsNeedingBuyer.isEmpty, !SharedPlanBoardRows.isSoldOut(item, in: circle) { return .illBuy }
+        if SharedPlanBoardRows.showsMeToo(item, in: circle, me: board.me) { return .wantToo }
+        return .none
+    }
+
+    @ViewBuilder
+    private func bottomAction(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        switch nextStep(item: item, circle: circle, board: board) {
+        case .markBought:
+            SharedPlanPrimaryButton(
+                title: String(localized: "Mark as Bought", table: "SharedPlans", comment: "Action"),
+                systemImage: "checkmark.circle",
+                isEnabled: canEdit
+            ) { actions.tick(item, in: circle) }
+        case .illBuy:
+            SharedPlanPrimaryButton(
+                title: String(localized: "I'll Buy", table: "SharedPlans", comment: "Verb: you will buy the item"),
+                systemImage: "bag",
+                isEnabled: canEdit
+            ) { actions.illBuy(item, in: circle) }
+        case .wantToo:
+            SharedPlanPrimaryButton(
+                title: String(localized: "I Want This Too", table: "SharedPlans", comment: "Item sheet: add a want for yourself"),
+                systemImage: "plus",
+                isEnabled: canEdit
+            ) { actions.meToo(item, in: circle) }
+        case .none:
+            Text(verbatim: SharedPlanText.status(item.status, in: board))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 50)
+        }
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            if #available(iOS 26, *) {
+                Button(role: .close) { dismiss() }
+            } else {
+                Button {
+                    dismiss()
+                } label: {
+                    Text("Done", tableName: "SharedPlans", comment: "Button")
+                }
+            }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            if let board, let item, let circle {
+                Menu {
+                    moreMenu(item: item, circle: circle, board: board)
+                } label: {
+                    Label {
+                        Text("More", tableName: "SharedPlans", comment: "Menu button")
+                    } icon: {
+                        Image(systemName: "ellipsis")
+                    }
+                }
+                .accessibilityIdentifier("shared-plan-item-more")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moreMenu(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> some View {
+        if let mine = item.wants.first(where: { $0.requesterUserID == board.me }) {
+            Button {
+                editing = EditTarget(want: mine)
+            } label: {
+                Label {
+                    item.wants.count == 1
+                        ? Text("Edit Name and Price", tableName: "SharedPlans", comment: "Item sheet menu")
+                        : Text("Fix My Name and Price", tableName: "SharedPlans", comment: "Item sheet menu, when others want the item too")
+                } icon: {
+                    Image(systemName: "pencil")
+                }
+            }
+            .disabled(!canEdit)
+        }
+        if item.bought > 0 || item.wants.contains(where: { $0.bought > 0 }) {
+            Button {
+                correctsBoughtCount = true
+            } label: {
+                Label {
+                    Text("Correct Bought Count…", tableName: "SharedPlans", comment: "Item sheet menu")
+                } icon: {
+                    Image(systemName: "number")
+                }
+            }
+            .disabled(!canEdit)
+        }
+        Divider()
+        let anyBought = item.wants.contains { $0.bought > 0 }
+        Button(role: .destructive) {
+            actions.removeForEveryone(item, in: circle)
+        } label: {
+            Label {
+                Text("Remove for Everyone…", tableName: "SharedPlans", comment: "Item sheet menu")
+                if anyBought {
+                    Text("Already bought, so it stays.", tableName: "SharedPlans", comment: "Error: a bought item cannot be removed")
+                }
+            } icon: {
+                Image(systemName: "trash")
+            }
+        }
+        .disabled(!canEdit || anyBought)
+    }
+
+    // MARK: Removed
+
+    private var removed: some View {
+        ContentUnavailableView {
+            Label {
+                Text("This item was removed", tableName: "SharedPlans", comment: "Item sheet after someone removed the item")
+            } icon: {
+                Image(systemName: "minus.circle")
+            }
+        }
+    }
+
+    private func glyphColor(_ status: SharedPlanBoard.Status) -> Color {
+        switch SharedPlanText.glyph(for: status) {
+        case .decision: .sharedPlanDecision
+        case .bought: .sharedPlanAccentText
+        case .soldOut, .needsBuyer: .secondary
+        case .buying: .primary
+        }
+    }
+}
+
+private struct SharedPlanItemSubtitle: ViewModifier {
+    let text: String
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.navigationSubtitle(text)
+        } else {
+            content
+        }
+    }
+}
+
+/// The one primary action at the bottom of a screen: a lime capsule with a
+/// near-black label (§5). Always attached; its contents change.
+struct SharedPlanBottomBar<Bar: View>: ViewModifier {
+    @ViewBuilder let bar: () -> Bar
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.safeAreaBar(edge: .bottom) {
+                bar()
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
+            }
+        } else {
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                bar()
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .background(.bar)
+                    .overlay(alignment: .top) { Divider() }
+            }
+        }
+    }
+}
+
+struct SharedPlanPrimaryButton: View {
+    let title: String
+    let systemImage: String
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                Text(verbatim: title)
+            } icon: {
+                Image(systemName: systemImage)
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.onAccentFill)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .contentShape(.capsule)
+        }
+        .modifier(SharedPlanPrimaryButtonSurface())
+        .disabled(!isEnabled)
+        .accessibilityIdentifier("shared-plan-primary-action")
+    }
+}
+
+private struct SharedPlanPrimaryButtonSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Color.accentFill)
+        } else {
+            content
+                .buttonStyle(.plain)
+                .background(Color.accentFill, in: .capsule)
+        }
+    }
+}
+
+// MARK: Edit Name and Price
+
+/// "Edit Name and Price" / "Fix My Name and Price" (§3.4): your own want.
+struct SharedPlanEditNameSheet: View {
+    let want: SharedPlanBoard.Want
+    let item: SharedPlanBoard.Item
+    let isOnlyWant: Bool
+    let save: (String, Int?) -> Void
+    @State private var name: String
+    @State private var price: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, isOnlyWant: Bool, save: @escaping (String, Int?) -> Void) {
+        self.want = want
+        self.item = item
+        self.isOnlyWant = isOnlyWant
+        self.save = save
+        _name = State(initialValue: want.itemName)
+        _price = State(initialValue: want.unitPrice.map(String.init) ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(text: $name) {
+                        Text("Item name", tableName: "SharedPlans", comment: "Placeholder")
+                    }
+                } footer: {
+                    if !isOnlyWant {
+                        Text("Your want moves to its own row unless the new name matches.", tableName: "SharedPlans", comment: "Footer of Fix My Name and Price")
+                    }
+                }
+                Section {
+                    HStack(spacing: 4) {
+                        Text(verbatim: "¥").foregroundStyle(.secondary)
+                        TextField(text: $price) {
+                            Text("Optional", tableName: "SharedPlans", comment: "Placeholder of the price field")
+                        }
+                        .keyboardType(.numberPad)
+                    }
+                } header: {
+                    Text("Price", tableName: "SharedPlans", comment: "Section header")
+                }
+            }
+            .navigationTitle(isOnlyWant
+                ? String(localized: "Edit Name and Price", table: "SharedPlans", comment: "Item sheet menu")
+                : String(localized: "Fix My Name and Price", table: "SharedPlans", comment: "Item sheet menu, when others want the item too"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Cancel", tableName: "SharedPlans", comment: "Button")
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        save(trimmed, Int(price.filter(\.isNumber)))
+                        dismiss()
+                    } label: {
+                        Text("Save", tableName: "SharedPlans", comment: "Button")
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+// MARK: Correct Bought Count
+
+/// One stepper per want: "Aoi · Bought 1 of 2" (§3.4).
+struct SharedPlanCorrectCountSheet: View {
+    let item: SharedPlanBoard.Item
+    let board: SharedPlanBoard
+    let save: (SharedPlanBoard.Want, Int) -> Void
+    @State private var counts: [UUID: Int]
+    @Environment(\.dismiss) private var dismiss
+
+    init(item: SharedPlanBoard.Item, board: SharedPlanBoard, save: @escaping (SharedPlanBoard.Want, Int) -> Void) {
+        self.item = item
+        self.board = board
+        self.save = save
+        _counts = State(initialValue: Dictionary(uniqueKeysWithValues: item.wants.map { ($0.needID, $0.bought) }))
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(item.wants) { want in
+                    let count = counts[want.needID] ?? want.bought
+                    Stepper(value: Binding(
+                        get: { count },
+                        set: { counts[want.needID] = $0 }
+                    ), in: 0 ... want.wanted) {
+                        Text("\(SharedPlanText.name(want.requesterUserID, in: board)) · Bought \(count) of \(want.wanted)", tableName: "SharedPlans", comment: "Correct Bought Count row")
+                            .contentTransition(.numericText(value: Double(count)))
+                    }
+                }
+            }
+            .navigationTitle(String(localized: "Correct Bought Count…", table: "SharedPlans", comment: "Item sheet menu"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Cancel", tableName: "SharedPlans", comment: "Button")
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        for want in item.wants where counts[want.needID] != want.bought {
+                            save(want, counts[want.needID] ?? want.bought)
+                        }
+                        dismiss()
+                    } label: {
+                        Text("Save", tableName: "SharedPlans", comment: "Button")
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
