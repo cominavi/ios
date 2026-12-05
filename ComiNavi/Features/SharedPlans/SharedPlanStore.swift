@@ -1614,12 +1614,35 @@ final class SharedPlanStore {
             return false
         }
 
-        let result = try await mutateDocumentWhileHoldingContentAuthority(
-            planID: draft.planID,
-            now: now,
-            acknowledgingMemoDraft: draft,
-            mutation: .replaceMemo(draft.text, circle: draft.circle)
-        )
+        // A draft that knows its base moves its change through what friends
+        // wrote since (design §9.8); an older draft replaces the text.
+        let mutation: SharedPlanDurableMutation?
+        if let baseText = draft.baseText {
+            let current = try await document(for: draft.planID).memo(for: draft.circle) ?? ""
+            mutation = SharedPlanMemoMerge.rebase(
+                base: baseText,
+                draft: draft.text,
+                current: current
+            ).map {
+                .spliceMemo(
+                    circle: draft.circle,
+                    index: $0.index,
+                    deleteCount: $0.deleteCount,
+                    text: $0.text
+                )
+            }
+        } else {
+            mutation = .replaceMemo(draft.text, circle: draft.circle)
+        }
+        var result = false
+        if let mutation {
+            result = try await mutateDocumentWhileHoldingContentAuthority(
+                planID: draft.planID,
+                now: now,
+                acknowledgingMemoDraft: draft,
+                mutation: mutation
+            )
+        }
         if !result {
             guard let snapshot = documentSnapshots[draft.planID] else {
                 throw SharedPlanError.persistenceFailed

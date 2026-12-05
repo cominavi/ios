@@ -81,6 +81,41 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         await store.stopSync(planID: planA)
     }
 
+    func testSavingANoteKeepsWhatAFriendWroteSinceItWasRead() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntilSynchronized(store)
+        let plan = try XCTUnwrap(store.plans.first { $0.id == planA })
+        let circle = try XCTUnwrap(SharedPlanCircleKey(
+            comiketNo: plan.comiketNo,
+            wcID: ScenarioSeed.smycke
+        ))
+        try await store.updateMemo("10時に集合\n", circle: circle, planID: planA)
+        let replicaID = try XCTUnwrap(store.documentSnapshots[planA]?.replicaID)
+
+        // Mika starts editing; meanwhile a line arrives from Ren.
+        let draft = SharedPlanMemoDraft(
+            planID: planA,
+            replicaID: replicaID,
+            circle: circle,
+            text: "9時半に集合\n",
+            generation: 1,
+            reason: .staged,
+            updatedAt: Date(),
+            recoveryMessage: nil,
+            baseText: "10時に集合\n"
+        )
+        try await store.updateMemo("10時に集合\nRenは東7\n", circle: circle, planID: planA)
+        try await store.persistMemoDraft(draft)
+        let committed = try await store.commitMemoDraft(draft)
+        XCTAssertTrue(committed)
+        let memo = try await store.memo(circle: circle, planID: planA)
+        XCTAssertEqual(memo, "9時半に集合\nRenは東7\n")
+        await store.stopSync(planID: planA)
+    }
+
     func testAPlanWideHoldOutlivesTheScreenThatClosed() async throws {
         let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
         let store = makeStore(server)

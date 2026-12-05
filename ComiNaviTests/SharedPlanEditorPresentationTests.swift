@@ -552,6 +552,30 @@ final class SharedPlanEditorPresentationTests: XCTestCase {
         XCTAssertEqual(model.memoText(for: Self.circle), "最終マージ値")
     }
 
+    func testTypingDuringASaveContinuesFromTheSavedText() async throws {
+        let service = EditorServiceStub(snapshot: makeSnapshot())
+        service.suspendNextMemoMutation = true
+        let model = makeWritableModel(memoDebounce: .milliseconds(10))
+        await model.load(using: service)
+        let shown = model.memoText(for: Self.circle)
+
+        model.stageMemo("集合10時", circle: Self.circle, using: service)
+        let firstFlush = Task { @MainActor in
+            await model.flushMemo(circle: Self.circle, using: service, now: Self.now)
+        }
+        await service.waitUntilMemoMutationIsSuspended()
+        model.stageMemo("集合10時、東7", circle: Self.circle, using: service)
+        service.releaseMemoMutation()
+        await firstFlush.value
+
+        try await waitUntil { service.committedMemoDrafts.count == 2 }
+        // The second save starts from the first one's text, so the first
+        // change is not merged in a second time (design §9.8).
+        XCTAssertEqual(service.committedMemoDrafts.map(\.baseText), [shown, "集合10時"])
+        XCTAssertEqual(service.committedMemoDrafts.last?.text, "集合10時、東7")
+        XCTAssertFalse(model.hasUnsavedMemoDrafts)
+    }
+
     func testScalarConflictForwardsOnlyAnExactCurrentCandidate() async {
         let conflict = makeScalarConflict()
         let service = EditorServiceStub(snapshot: makeSnapshot(conflicts: [conflict]))
@@ -1276,6 +1300,7 @@ private final class EditorServiceStub: SharedPlanEditorServicing {
     var memoFailuresRemaining = 0
     var memoResultTexts: [String] = []
     var memoAttempts: [String] = []
+    var committedMemoDrafts: [SharedPlanMemoDraft] = []
     var suspendNextMemoMutation = false
     var suspendNextWantedMutation = false
     var startSyncCount = 0
@@ -1409,6 +1434,7 @@ private final class EditorServiceStub: SharedPlanEditorServicing {
         _ draft: SharedPlanMemoDraft,
         now: Date
     ) async throws -> Bool {
+        committedMemoDrafts.append(draft)
         let result = try await updateMemo(
             draft.text,
             circle: draft.circle,

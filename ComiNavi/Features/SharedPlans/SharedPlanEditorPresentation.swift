@@ -68,6 +68,33 @@ struct SharedPlanMemoDraft: Codable, Equatable, Identifiable, Sendable {
     let reason: SharedPlanMemoDraftReason
     let updatedAt: Date
     let recoveryMessage: String?
+    /// The note as it was when editing began. Saving moves the change from
+    /// this base through what friends wrote since (design §9.8). Nil for
+    /// drafts staged by builds that did not record it; those replace the
+    /// text as before.
+    let baseText: String?
+
+    init(
+        planID: String,
+        replicaID: UUID,
+        circle: SharedPlanCircleKey,
+        text: String,
+        generation: UInt64,
+        reason: SharedPlanMemoDraftReason,
+        updatedAt: Date,
+        recoveryMessage: String?,
+        baseText: String? = nil
+    ) {
+        self.planID = planID
+        self.replicaID = replicaID
+        self.circle = circle
+        self.text = text
+        self.generation = generation
+        self.reason = reason
+        self.updatedAt = updatedAt
+        self.recoveryMessage = recoveryMessage
+        self.baseText = baseText
+    }
 
     var id: String {
         "\(planID):\(replicaID.uuidString.lowercased()):\(circle.id)"
@@ -86,7 +113,8 @@ struct SharedPlanMemoDraft: Codable, Equatable, Identifiable, Sendable {
             generation: generation,
             reason: reason,
             updatedAt: updatedAt,
-            recoveryMessage: message
+            recoveryMessage: message,
+            baseText: baseText
         )
     }
 }
@@ -501,6 +529,18 @@ final class SharedPlanEditorModel {
     @ObservationIgnored private var memoTasks: [String: MemoTask] = [:]
     @ObservationIgnored private var memoPersistenceTasks: [String: MemoPersistenceTask] = [:]
     @ObservationIgnored private var nextMemoGeneration: UInt64 = 0
+    /// The note text this device saved last, per circle, until a reload
+    /// shows it in `circles`; drafts begun in between use it as their base.
+    @ObservationIgnored private var savedMemoTexts: [SharedPlanCircleKey: SavedMemo] = [:]
+
+    private struct SavedMemo {
+        let generation: UInt64
+        let text: String
+    }
+
+    private struct MemoBase {
+        let text: String?
+    }
     @ObservationIgnored private var mutationWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var reloadRequestID: UInt64 = 0
     @ObservationIgnored private var parentResolutionRequest: ParentResolutionRequest?
@@ -734,6 +774,32 @@ final class SharedPlanEditorModel {
         using service: any SharedPlanEditorServicing,
         now: Date = Date()
     ) {
+        stageMemo(value, circle: circle, base: memoBase(for: circle), using: service, now: now)
+    }
+
+    /// The note this round of editing began from (design §9.8): an unsaved
+    /// draft keeps its base; otherwise the note this device saved last, or
+    /// the note as shown.
+    private func memoBase(for circle: SharedPlanCircleKey) -> MemoBase {
+        let earlier = currentMemoDraft(for: circle)
+        if let saved = savedMemoTexts[circle],
+           earlier.map({ $0.generation <= saved.generation }) ?? true
+        {
+            return MemoBase(text: saved.text)
+        }
+        if let earlier {
+            return MemoBase(text: earlier.baseText)
+        }
+        return MemoBase(text: circleContent(for: circle)?.memo ?? "")
+    }
+
+    private func stageMemo(
+        _ value: String,
+        circle: SharedPlanCircleKey,
+        base: MemoBase,
+        using service: any SharedPlanEditorServicing,
+        now: Date
+    ) {
         guard canEdit, let replicaID else {
             issueMessage = String(localized: "This plan is read-only right now.")
             return
@@ -747,7 +813,8 @@ final class SharedPlanEditorModel {
             generation: nextMemoGeneration,
             reason: .staged,
             updatedAt: now,
-            recoveryMessage: nil
+            recoveryMessage: nil,
+            baseText: base.text
         )
         memoDrafts[draft.id] = draft
         persistedMemoDraftGenerations[draft.id] = nil
@@ -1401,12 +1468,35 @@ final class SharedPlanEditorModel {
             data: userIntentData(circle: draft.circle)
         )
         do {
-            _ = try await service.commitMemoDraft(draft, now: now)
+            let changed = try await service.commitMemoDraft(draft, now: now)
+            if changed {
+                let saved = SavedMemo(generation: draft.generation, text: draft.text)
+                savedMemoTexts[draft.circle] = saved
+                // Typing that went on while this saved began from the same
+                // base; it continues from the saved text instead, so the
+                // saved change is not applied twice.
+                if let newer = memoDrafts[draftID],
+                   newer.generation > draft.generation,
+                   newer.baseText != nil,
+                   newer.baseText == draft.baseText
+                {
+                    stageMemo(
+                        newer.text,
+                        circle: newer.circle,
+                        base: MemoBase(text: draft.text),
+                        using: service,
+                        now: now
+                    )
+                }
+            }
             if memoDrafts[draftID]?.generation == draft.generation {
                 memoDrafts[draftID] = nil
                 persistedMemoDraftGenerations[draftID] = nil
             }
             await reload(using: service)
+            if savedMemoTexts[draft.circle]?.generation == draft.generation {
+                savedMemoTexts[draft.circle] = nil
+            }
         } catch {
             guard !SharedPlanErrorHandling.isCancellation(error), !Task.isCancelled else {
                 return
