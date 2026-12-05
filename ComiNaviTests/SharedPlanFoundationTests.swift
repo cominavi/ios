@@ -4478,6 +4478,12 @@ private actor FaultInjectingSharedPlanPersistence: SharedPlanPersisting {
     func loadMemoDrafts(planID: String) async throws -> [SharedPlanMemoDraft] {
         try await base.loadMemoDrafts(planID: planID)
     }
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]] {
+        try await base.loadMemberLists()
+    }
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws {
+        try await base.saveMemberList(members, planID: planID)
+    }
     func saveMemoDraft(_ draft: SharedPlanMemoDraft) async throws {
         try await base.saveMemoDraft(draft)
     }

@@ -297,6 +297,15 @@ final class SharedPlanStore {
             else { throw SharedPlanError.persistenceFailed }
             notifications = loadedNotifications
             notificationReadQueue = loadedNotificationReadIntents
+            // The last complete member list of each plan stands until this
+            // session fetches a fresh one. The server checks membership of
+            // every buyer again when the edits arrive.
+            let memberLists = (try? await persistence.loadMemberLists()) ?? [:]
+            for plan in plans where membersByPlanID[plan.id] == nil {
+                guard let members = memberLists[plan.id] else { continue }
+                membersByPlanID[plan.id] = members
+                allocationMemberAuthorityPlanIDs.insert(plan.id)
+            }
             pendingNotificationReadIDs = Set(notificationReadQueue)
             isLoaded = true
             await drainRESTOutbox()
@@ -1308,6 +1317,9 @@ final class SharedPlanStore {
         membersByPlanID[planID] = members
         memberNextCursorByPlanID[planID] = nil
         allocationMemberAuthorityPlanIDs.insert(planID)
+        // Kept for the next launch, which may have no network: claims for
+        // other people and the board's names read this list (§8.1).
+        try? await persistence.saveMemberList(members, planID: planID)
     }
 
     @discardableResult
@@ -3058,7 +3070,10 @@ final class SharedPlanStore {
         mutation: SharedPlanDurableMutation
     ) async throws -> Bool {
         var plan = try editablePlan(id: planID, ownerOnly: false)
-        if let requiredActiveBuyerUserID {
+        // You are a member of a plan you hold content authority for, so a
+        // claim naming you needs no member list (§8.1: offline after a cold
+        // launch). The content check below still applies.
+        if let requiredActiveBuyerUserID, requiredActiveBuyerUserID != actorUserID() {
             guard allocationMemberAuthorityPlanIDs.contains(planID),
                   membersByPlanID[planID]?.contains(where: {
                       $0.userID == requiredActiveBuyerUserID
@@ -3284,7 +3299,9 @@ final class SharedPlanStore {
         }
         guard let userID = actorUserID() else { throw SharedPlanError.profileRequired }
 
-        let buyers = Set(mutations.compactMap(\.namedBuyerUserID))
+        // Claims naming you need no member list: holding content authority
+        // already makes you a member (§8.1).
+        let buyers = Set(mutations.compactMap(\.namedBuyerUserID)).subtracting([userID])
         if !buyers.isEmpty {
             let members = membersByPlanID[planID] ?? []
             guard allocationMemberAuthorityPlanIDs.contains(planID),

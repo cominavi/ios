@@ -81,6 +81,59 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         await store.stopSync(planID: planA)
     }
 
+    /// At a circle with no signal, after iOS ended the app (§8.1): a store
+    /// that has fetched no member list in this launch still records a tick
+    /// on an unclaimed want, which names you as its buyer, and still puts
+    /// an item on a friend's list, from the member list kept on the device.
+    func testAColdLaunchWithNoNetworkStillRecordsClaims() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let persistence = InMemorySharedPlanPersistence()
+        let earlier = makeStore(server, persistence: persistence)
+        await earlier.refresh()
+        await earlier.startSync(planID: planA)
+        try await waitUntilSynchronized(earlier)
+        try await earlier.refreshAllAllocationMembers(planID: planA)
+        await earlier.stopSync(planID: planA)
+        XCTAssertEqual(earlier.documentSnapshots[planA]?.offlineMutationAuthority, true)
+
+        // The next launch loads from the device only: no refresh, no sync.
+        let store = makeStore(server, persistence: persistence)
+        await store.load()
+        await store.loadBoard(planID: planA)
+        let board = try XCTUnwrap(store.board(planID: planA, me: me))
+        let unclaimed = board.circles.lazy.compactMap { circle in
+            circle.isCombining || circle.soldOut != nil
+                ? nil
+                : circle.items.filter { item in
+                    !item.hasOpenDecision
+                        && item.wants.contains { $0.unclaimed > 0 }
+                }.map { (circle, $0) }
+        }.flatMap { $0 }
+        let candidates = Array(unclaimed.prefix(2))
+        XCTAssertEqual(candidates.count, 2, "the team scenario has two items that need a buyer")
+        let (tickCircle, tickItem) = candidates[0]
+        let tick = try SharedPlanWritePlanner.markBought(
+            tickItem, quantity: 1, takingOver: false, in: tickCircle, board: board, me: me
+        )
+        let ticked = try await store.perform(tick, planID: planA)
+        XCTAssertNil(ticked.failure)
+        XCTAssertEqual(ticked.completedCount, tick.mutations.count)
+
+        let friend = try XCTUnwrap(board.members.values.first { $0.isActive && $0.userID != me }?.userID)
+        await store.loadBoard(planID: planA)
+        let afterTick = try XCTUnwrap(store.board(planID: planA, me: me))
+        let (listCircle, listItem) = candidates[1]
+        let listed = try SharedPlanWritePlanner.claim(
+            try XCTUnwrap(afterTick.item(wcID: listCircle.key.wcID, hash: listItem.hash)),
+            for: friend,
+            in: try XCTUnwrap(afterTick.circle(listCircle.key.wcID)),
+            board: afterTick
+        )
+        let outcome = try await store.perform(listed, planID: planA)
+        XCTAssertNil(outcome.failure)
+        XCTAssertEqual(outcome.completedCount, listed.mutations.count)
+    }
+
     func testSavingANoteKeepsWhatAFriendWroteSinceItWasRead() async throws {
         let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
         let store = makeStore(server)
@@ -138,9 +191,12 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         XCTAssertEqual(store.syncStatuses[planA], .idle)
     }
 
-    private func makeStore(_ server: ScenarioSharedPlanServer) -> SharedPlanStore {
+    private func makeStore(
+        _ server: ScenarioSharedPlanServer,
+        persistence: InMemorySharedPlanPersistence = InMemorySharedPlanPersistence()
+    ) -> SharedPlanStore {
         SharedPlanStore(
-            persistence: InMemorySharedPlanPersistence(),
+            persistence: persistence,
             remote: server,
             syncRequestAuthorizer: server,
             syncConnector: server,
