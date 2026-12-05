@@ -294,6 +294,10 @@ struct ExploreGalleryZoomState: Equatable, Sendable {
     /// For each arrangement that joined this zoom: the card it shares with
     /// the arrangement it was placed from.
     var links: [Int: ExploreGalleryZoomLink] = [:]
+    /// The arrangements (the base among them) that were on screen when the
+    /// fingers last changed. Their shared cards were under the old fingers;
+    /// each joins again from the new fingers once it is off screen.
+    var placedBeforeFingers: Set<Int> = []
 }
 
 /// One arrangement as it is drawn in a frame.
@@ -404,7 +408,8 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
             columns: columns,
             pose: pose(of: columns, in: state),
             placements: placements,
-            links: state.links
+            links: state.links,
+            placedBeforeFingers: state.placedBeforeFingers
         )
     }
 
@@ -457,30 +462,48 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// and comes back in the same gesture therefore crossfades back into it
     /// with the card under the fingers shared. Re-expressing the frame does
     /// not move anything on screen.
+    ///
+    /// An arrangement that was on screen when the fingers changed keeps its
+    /// placement while it stays on screen (moving it would move the
+    /// picture), so it shares the card that was under the old fingers. Once
+    /// it has no weight it loses that placement and joins again from the
+    /// fingers, so the next crossfade into it shares the card under them.
     func aligned(
         _ state: ExploreGalleryZoomState,
         reference: CGPoint,
         warming: Set<Int> = []
     ) -> ExploreGalleryZoomState {
         let drawn = drawnColumns(state, warming: warming)
-        var result = state
-        result.placements = state.placements.filter { drawn.contains($0.key) && $0.key != state.columns }
-        func isPlaced(_ columns: Int) -> Bool {
-            columns == result.columns || result.placements[columns] != nil
-        }
-        result.links = state.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
-        let missing = drawn.filter { !isPlaced($0) }
         let shares = weights(forLogWidth: effectiveLogWidth(state))
         func weight(_ columns: Int) -> CGFloat { shares[clamped(columns) - columnRange.lowerBound] }
         let heaviest = columnRange.max { weight($0) < weight($1) } ?? state.columns
+        var result = state
+        if weight(state.columns) == 0, state.placedBeforeFingers.contains(state.columns),
+           state.placements[heaviest] != nil
+        {
+            // The base itself goes off screen: the frame moves to the
+            // heaviest arrangement first, so the base can join again.
+            result = rebased(state, to: heaviest)
+        }
+        let stale = result.placedBeforeFingers.filter { $0 != result.columns && weight($0) == 0 }
+        result.placedBeforeFingers.subtract(stale)
+        result.placements = result.placements.filter {
+            drawn.contains($0.key) && $0.key != result.columns && !stale.contains($0.key)
+        }
+        func isPlaced(_ columns: Int) -> Bool {
+            columns == result.columns || result.placements[columns] != nil
+        }
+        result.links = result.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
+        result.placedBeforeFingers = result.placedBeforeFingers.filter(isPlaced)
+        let missing = drawn.filter { !isPlaced($0) }
         // Nearest the heaviest first, so each one's neighbour toward it is
         // already placed.
         for columns in missing.sorted(by: { abs($0 - heaviest) < abs($1 - heaviest) }) {
             let neighbour = columns + (columns > heaviest ? -1 : 1)
-            let placed = [state.columns] + result.placements.keys.sorted()
+            let placed = [result.columns] + result.placements.keys.sorted()
             let source = isPlaced(neighbour)
                 ? neighbour
-                : placed.min { abs($0 - columns) < abs($1 - columns) } ?? state.columns
+                : placed.min { abs($0 - columns) < abs($1 - columns) } ?? result.columns
             guard let joined = placement(of: columns, in: result, from: source, reference: reference) else {
                 continue
             }
@@ -494,6 +517,7 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
             result.placements[base] = nil
         }
         result.links = result.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
+        result.placedBeforeFingers = result.placedBeforeFingers.filter(isPlaced)
         return result
     }
 
@@ -503,7 +527,8 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// again from where the fingers are now. Used when the fingers change
     /// (a finger lands or lifts, or a touch grabs a settle): the card under
     /// the new fingers is then the one the next crossfade shares, while
-    /// nothing visible moves.
+    /// nothing visible moves. The ones on screen are marked as placed
+    /// before the fingers (see `aligned`).
     func keepingVisiblePlacements(_ state: ExploreGalleryZoomState) -> ExploreGalleryZoomState {
         let shares = weights(forLogWidth: effectiveLogWidth(state))
         func weight(_ columns: Int) -> CGFloat { shares[clamped(columns) - columnRange.lowerBound] }
@@ -517,6 +542,7 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
             columns == result.columns || result.placements[columns] != nil
         }
         result.links = result.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
+        result.placedBeforeFingers = Set([result.columns] + result.placements.keys)
         return result
     }
 

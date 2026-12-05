@@ -605,6 +605,96 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
     }
 
+    func testACrossfadeAfterTheFingersChangeInABandSharesTheCardUnderTheNewFingers() {
+        // The fingers change in the middle of a crossfade (a finger lifts,
+        // the other drags, a finger lands; or one finger is swapped for
+        // another). The two arrangements on screen keep the card they share,
+        // which is no longer under the fingers. The new pair then pinches out
+        // of the band, back into it, out past several levels and back: every
+        // later crossfade, the one back into the same pair included, shares
+        // the card under the new fingers.
+        let center = CGPoint(x: 150, y: 420)
+        for change in ["land", "swap"] {
+            for (pinchIn, dx, dy) in [(false, CGFloat(60), CGFloat(170)), (false, -90, -40), (true, 40, 120)] {
+                let label = "\(change), pinch \(pinchIn ? "in" : "out"), drag (\(dx), \(dy))"
+                let first = [CGPoint(x: center.x - 50, y: center.y), CGPoint(x: center.x + 50, y: center.y)]
+                var tracker = ExploreGalleryPinchTracker(
+                    state: restState(columns: 2, offsetY: 900, under: center),
+                    touches: first, time: 0, arrangements: arrangements
+                )
+                // Into the middle of the 2|3 (or 1|2) crossfade.
+                let middle: CGFloat = pinchIn ? 1.44 : 0.8
+                var touches = first
+                var time = 0.0
+                for index in 1...20 {
+                    time += 1.0 / 120
+                    let factor = pow(middle, CGFloat(index) / 20)
+                    touches = [CGPoint(x: center.x - 50 * factor, y: center.y), CGPoint(x: center.x + 50 * factor, y: center.y)]
+                    tracker.update(touches: touches, time: time, arrangements: arrangements)
+                }
+                let pair = Set(arrangements.frame(for: tracker.state).layers.filter { $0.weight > 0 }.map(\.columns))
+                XCTAssertEqual(pair, pinchIn ? [1, 2] : [2, 3], "\(label): in the band")
+                switch change {
+                case "land":
+                    var finger = touches[1]
+                    for index in 1...10 {
+                        time += 0.02
+                        finger = CGPoint(
+                            x: touches[1].x + dx * CGFloat(index) / 10, y: touches[1].y + dy * CGFloat(index) / 10
+                        )
+                        tracker.update(touches: [finger], time: time, arrangements: arrangements)
+                    }
+                    time += 0.02
+                    touches = [CGPoint(x: finger.x - 90, y: finger.y + 30), finger]
+                    tracker.update(touches: touches, time: time, arrangements: arrangements)
+                default:
+                    time += 0.02
+                    touches = [CGPoint(x: touches[1].x + dx - 60, y: touches[1].y + dy), touches[1]]
+                    tracker.update(touches: touches, time: time, arrangements: arrangements, replacingTouches: true)
+                }
+                let reference = ExploreGalleryPinchTracker.reference(of: touches)
+                let half = CGPoint(x: (touches[1].x - touches[0].x) / 2, y: (touches[1].y - touches[0].y) / 2)
+                // Out of the band, back into it, out past several levels and
+                // back (in the other direction for a pinch in).
+                let spreads: [CGFloat] = pinchIn ? [1, 1.15, 0.85, 2.0, 0.5] : [1, 0.85, 1.15, 0.4, 1.3]
+                var continuing = true
+                var crossfades = 0
+                var returns = 0
+                var step = 0
+                for (from, to) in zip(spreads, spreads.dropFirst()) {
+                    for index in 1...80 {
+                        step += 1
+                        time += 1.0 / 120
+                        let factor = from * pow(to / from, CGFloat(index) / 80)
+                        let state = tracker.update(
+                            touches: [
+                                CGPoint(x: reference.x - half.x * factor, y: reference.y - half.y * factor),
+                                CGPoint(x: reference.x + half.x * factor, y: reference.y + half.y * factor),
+                            ],
+                            time: time, arrangements: arrangements
+                        )
+                        let shown = Set(arrangements.frame(for: state).layers.filter { $0.weight > 0 }.map(\.columns))
+                        // The crossfade under way when the fingers changed
+                        // goes on with the card it shares until it ends.
+                        if continuing, shown == pair { continue }
+                        if continuing, !shown.isSuperset(of: pair) {
+                            continuing = false
+                        }
+                        guard !continuing else { continue }
+                        if assertSharesTheCardUnderTheFingers(state, reference: reference, "\(label), step \(step)") {
+                            crossfades += 1
+                            if shown == pair {
+                                returns += 1
+                            }
+                        }
+                    }
+                }
+                XCTAssertGreaterThan(crossfades, 20, label)
+                XCTAssertGreaterThan(returns, 3, "\(label): the pinch came back into the same crossfade")
+            }
+        }
+    }
+
     func testSettlingInTheMiddleOfTheCatalogDoesNotMoveTheRowUnderTheFingers() {
         let center = CGPoint(x: 230, y: 520)
         for (spread, columns) in [(CGFloat(0.62), 3), (1.75, 1)] {
