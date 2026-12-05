@@ -81,7 +81,7 @@ struct SharedPlanCircleScreen: View {
                 CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            SharedPlanCirclePageCloseButton { circlePage = nil }
+                            SheetCloseButton { circlePage = nil }
                         }
                     }
             }
@@ -426,20 +426,6 @@ private struct SharedPlanCirclePage: Identifiable {
     let circle: CirclemsDataSchema.ComiketCircleWC
     let dataSource: CirclemsDataSource
     var id: Int { circle.id }
-}
-
-private struct SharedPlanCirclePageCloseButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        if #available(iOS 26, *) {
-            Button(role: .close, action: action)
-        } else {
-            Button(action: action) {
-                Text("Done", tableName: "SharedPlans", comment: "Button")
-            }
-        }
-    }
 }
 
 private struct SharedPlanCircleSubtitle: ViewModifier {
