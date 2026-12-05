@@ -67,6 +67,10 @@ final class SharedPlanBoardUITests: XCTestCase {
         let app = launchSummerRun(scenario: "summer-run-no-lease")
         let tick = app.buttons["\(standRow):tick"]
         XCTAssertTrue(tick.waitForExistence(timeout: 60))
+        // The notice that says editing is off arrives with the board on a
+        // cold launch and moves the rows down; tap once it is there.
+        let notice = app.cells.matching(NSPredicate(format: "label == %@", "Connect once to start editing")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 15))
 
         // Editing is off on a device that has never connected: the tick
         // says why instead of letting the tap open the item.
