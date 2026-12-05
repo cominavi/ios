@@ -142,6 +142,11 @@ function nearestEdge(point, features) {
   return best;
 }
 
+// Inside the outer ring and outside every hole (an atrium void, say).
+function pointInPolygon(p, [outer, ...holes]) {
+  return pointInRing(p, outer) && !holes.some((hole) => pointInRing(p, hole));
+}
+
 function pointInRing([x, y], ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -908,8 +913,8 @@ function measureAt(lngLat) {
     readout.textContent = "No vector edge on this level.";
     state.measure = null;
   } else {
-    const ring = best.feature.geometry.type === "Polygon" ? best.feature.geometry.coordinates[0] : null;
-    const side = ring ? (pointInRing(lngLat, ring) ? "inside" : "outside") : "off";
+    const rings = best.feature.geometry.type === "Polygon" ? best.feature.geometry.coordinates : null;
+    const side = rings ? (pointInPolygon(lngLat, rings) ? "inside" : "outside") : "off";
     state.measure = { from: lngLat, at: best.at };
     readout.innerHTML = `<strong>${best.distance.toFixed(2)} m</strong> to the edge of ${escapeHTML(best.feature.properties.id)} ` +
       `(${side}). Clicked ${lngLat[0].toFixed(7)}, ${lngLat[1].toFixed(7)}.`;
