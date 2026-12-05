@@ -161,6 +161,8 @@ WORK_BUDGET_MS = 4.0
 # The longest a pinch or settle frame may stay on screen: a 60 Hz display
 # that misses one frame shows it for 33 ms.
 MAX_INTERVAL_MS = 25.0
+# Half a 60 Hz display frame of main-thread CPU time.
+HALF_FRAME_MS = 8.0
 
 
 def dist(a, b) -> float:
@@ -1109,10 +1111,18 @@ def timing(result: dict, gesture: list[dict]) -> None:
     long interval is reported with the main-thread time of the frame that
     ended it (`mainMs`: everything from each wake-up of the run loop to the
     end of its Core Animation commit; `commitMs`: the commits, which lay out
-    cells and draw their text), and the cells that frame built and created.
+    cells and draw their text), and the cells that frame built and created,
+    and the analyzer counts the long frames whose main thread ran for less
+    than half a display frame (`mainCpuMs`, its CPU time): those waited
+    for the Mac or the render server, not for the app. The first frame of
+    a pinch is left out: it carries the time since the last frame before
+    the pinch.
     """
     fail = result["failures"]
-    rows = [r for r in gesture if r["phase"] in ("pinch", "settle")]
+    rows = [
+        r for r in gesture
+        if r["phase"] in ("pinch", "settle") and "began" not in (r.get("events") or [])
+    ]
     if not rows or "mainMs" not in rows[0]:
         return
     main = [r["mainMs"] for r in rows]
@@ -1132,7 +1142,8 @@ def timing(result: dict, gesture: list[dict]) -> None:
     # Frames over the budget that built cells.
     over_building = 0
     for a, b in zip(gesture, gesture[1:]):
-        if b["phase"] in ("pinch", "settle") and b["mainMs"] > WORK_BUDGET_MS:
+        if b["phase"] in ("pinch", "settle") and "began" not in (b.get("events") or []) \
+                and b["mainMs"] > WORK_BUDGET_MS:
             if counter_delta(a, b, "cellForItem") > 0:
                 over_building += 1
     result["mainMs"]["overBudgetBuildingCells"] = over_building
@@ -1159,12 +1170,15 @@ def timing(result: dict, gesture: list[dict]) -> None:
             })
     result["intervalMs"] = round(worst, 1)
     result["longFrames"] = long
+    idle = sum(1 for entry in long if 0 <= entry["cpuMs"] < HALF_FRAME_MS)
+    result["longFramesAppIdle"] = idle
     if long:
         with_cells = sum(1 for entry in long if entry["cells"] > 0)
         worst_entry = max(long, key=lambda entry: entry["ms"])
         fail.append(
             f"{len(long)} frames on screen longer than {MAX_INTERVAL_MS:.0f} ms "
-            f"({with_cells} built cells), worst {worst_entry}"
+            f"({with_cells} built cells, {idle} with under {HALF_FRAME_MS:.0f} ms of main-thread CPU), "
+            f"worst {worst_entry}"
         )
 
 
