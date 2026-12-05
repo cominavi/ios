@@ -1503,7 +1503,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
 
     // MARK: Touch-count changes
 
-    func testLiftingOneFingerMovesNothingAndTheOtherFingerPans() {
+    func testLiftingOneFingerMovesNothingAndTheOtherFingerScrolls() {
         let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
         let state = restState(columns: 2, offsetY: 200, under: ExploreGalleryPinchTracker.reference(of: first))
         var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
@@ -1513,15 +1513,16 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         let after = tracker.update(touches: [pinched[1]], time: 0.06, arrangements: arrangements)
         XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
         assertEqual(after.pose.translation, before.pose.translation, accuracy: 1e-9)
-        // Lifting with the other finger already moved: only its motion shows.
+        // Lifting with the other finger already moved: only its vertical
+        // motion shows. One finger scrolls; it never moves the grid across.
         let content = after.pose.restPoint(pinched[1])
         let moved = CGPoint(x: pinched[1].x - 30, y: pinched[1].y + 70)
         let panned = tracker.update(touches: [moved], time: 0.08, arrangements: arrangements)
         XCTAssertEqual(panned.pose.scale, before.pose.scale, accuracy: 1e-12)
-        assertEqual(panned.pose.viewportPoint(content), moved)
+        assertEqual(panned.pose.viewportPoint(content), CGPoint(x: pinched[1].x, y: moved.y))
     }
 
-    func testAFingerLiftedWhileTheOtherMovesHoldsTheMovingFinger() {
+    func testAFingerLiftedWhileTheOtherMovesHoldsTheMovingFingersHeight() {
         let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
         let state = restState(columns: 4, offsetY: 900, under: ExploreGalleryPinchTracker.reference(of: first))
         var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
@@ -1529,8 +1530,67 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         let content = before.pose.restPoint(first[1])
         let moved = CGPoint(x: 262, y: 530)
         let after = tracker.update(touches: [moved], time: 0.02, arrangements: arrangements)
-        assertEqual(after.pose.viewportPoint(content), moved)
+        assertEqual(after.pose.viewportPoint(content), CGPoint(x: first[1].x, y: moved.y))
         XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
+    }
+
+    func testOneFingerScrollsTheGridOnlyUpAndDown() {
+        // Like the Photos grid, the gallery never moves across under one
+        // finger: not when a finger grabs a settle, not when it is the
+        // finger left of a pinch, and not in the glide it flicks.
+        let landing = CGPoint(x: 200, y: 600)
+        let state = restState(columns: 3, offsetY: 1_200, under: landing)
+        var tracker = ExploreGalleryPinchTracker(
+            state: state, touches: [landing], time: 0, arrangements: arrangements
+        )
+        let content = tracker.state.pose.restPoint(landing)
+        var drag: [CGPoint] = []
+        for step in 1...12 {
+            let t = CGFloat(step)
+            // Mostly sideways, then a flick up and to the right.
+            drag.append(CGPoint(x: 200 + 14 * t, y: 600 - (step > 8 ? 60 * (t - 8) : 2 * t)))
+        }
+        for (index, point) in drag.enumerated() {
+            let shown = tracker.update(touches: [point], time: Double(index + 1) / 120, arrangements: arrangements)
+            XCTAssertEqual(shown.pose.scale, 1, accuracy: 1e-12)
+            assertEqual(shown.pose.viewportPoint(content), CGPoint(x: landing.x, y: point.y), accuracy: 1e-9)
+            XCTAssertEqual(shown.pose.translation.x, state.pose.translation.x, accuracy: 1e-9)
+        }
+        let velocity = tracker.releaseVelocity(at: Double(drag.count) / 120)
+        XCTAssertEqual(velocity.point.dx, 0, accuracy: 1e-9)
+        XCTAssertLessThan(velocity.point.dy, -1_000)
+        // The flick glides up and down only, and rests at the rest offset's x.
+        let settle = ExploreGallerySettle(
+            releasing: tracker.state,
+            referencePoint: tracker.referencePoint,
+            velocity: velocity,
+            arrangements: arrangements,
+            viewport: viewport,
+            spring: .standard,
+            glides: true
+        )
+        XCTAssertTrue(settle.glides)
+        XCTAssertEqual(settle.restOffset.x, -viewport.leftInset)
+        for step in 0...600 {
+            let components = settle.components(at: Double(step) / 120)
+            XCTAssertEqual(components.value.y, Double(landing.x), accuracy: 1e-9)
+            XCTAssertEqual(components.velocity.y, 0, accuracy: 1e-9)
+        }
+        // The bars glide with it, as a scroll's do: at the finger's speed,
+        // slowing at the glide's pace, to the rest offset without passing it.
+        let offset = arrangements.frame(for: tracker.state).pictureOffsetY
+        let bars = ExploreGalleryBarsMotion(
+            from: offset, velocity: -velocity.point.dy, to: settle.restOffset.y, spring: settle.verticalSpring
+        )
+        XCTAssertEqual(bars.speed(at: 0), -velocity.point.dy, accuracy: 1e-6)
+        var previous = bars.offset(at: 0)
+        for step in 1...600 {
+            let next = bars.offset(at: Double(step) / 120)
+            XCTAssertGreaterThanOrEqual(next - previous, -1e-9)
+            XCTAssertLessThanOrEqual(next, settle.restOffset.y + 1e-9)
+            previous = next
+        }
+        XCTAssertTrue(bars.isSettled(at: 10, displayScale: 3))
     }
 
     func testAFingerLandingMovesNothingAndStartsANewPinch() {

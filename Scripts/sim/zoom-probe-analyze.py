@@ -15,8 +15,11 @@ prints:
 - anchor: the largest distance between the finger centroid (or the single
   touch) and where the content first under it is drawn, through the model
   and the presentation layer of every visible arrangement. Limit 0.5 pt.
+  With one finger only the height counts: one finger scrolls, up and down
+  only (see "sideways").
 - fingers: the largest distance between a touch and the content first under
-  it, through the cells of every drawn arrangement. A similarity transform
+  it, through the cells of every drawn arrangement (the height only, with
+  one finger). A similarity transform
   cannot follow a twist of the fingers, so a rotating pinch adds
   |angle| * distance / 2, the angle counted from where the pair started
   (`startTouches` at `began`); that part is printed apart. In the rubber band
@@ -95,6 +98,15 @@ prints:
   center of the card under the fingers from where the main one draws it,
   in points and in that arrangement's column pitch (reported; the cards'
   text blocks differ, so the centers do).
+- sideways: Explore never scrolls sideways. Under one finger (one that
+  took a settle, or the one left of a pinch) the content first under it
+  stays where it was across, through every drawn arrangement; the largest
+  move across, limit 1/3 pt. At rest the content offset across is the
+  scroll view's own (-left inset), the content is no wider than the
+  viewport between the side insets, and the scroll view does not bounce
+  sideways: `rest` counts the rest frames, `offsetX` the largest offset
+  away from -left inset, `wider` how much wider the content is, limit
+  1/1000 pt each.
 - bars: the navigation bar, the search field, the scroll edge effects, the
   scroll indicator and the header show what a scroll at the frame's content
   offset shows, at every pinch and settle frame. The content offset is the
@@ -103,9 +115,10 @@ prints:
   bottom, which follows the offset between the collapsed and the open
   search field. Nothing is drawn above the content a scroll at that offset
   shows (above both the header and the bar bottom), where the edge effect
-  is off and it would show unblurred. `held`: while fingers are down the
+  is off and it would show unblurred. `held`: while two fingers pinch the
   offset and the search field's height stay where they were in the frame
-  before the pinch (or the grab); the largest move, limit 1/3 pt. `settle`:
+  before the pinch (the grab, or the second finger); the largest move,
+  limit 1/3 pt. While one finger scrolls they follow the grid. `settle`:
   the same through the settle, where the offset goes to its rest offset
   without turning back (`reversals`: steps against the motion so far,
   more than 1/6 pt, fail).
@@ -326,8 +339,9 @@ def finger_motion(previous: list, changes: list, touches: list):
     """How the fingers move a point in a frame with changes of fingers:
     from the previous frame's touches through each change (touches before
     and after it, flattened) to this frame's. Each step with the same
-    fingers down moves a point with their centroid and, with two or more,
-    scales it about it; the frame's scale change `ratio` goes to the one
+    fingers down moves a point with their centroid (one finger: up and down
+    only) and, with two or more, scales it about it; the frame's scale
+    change `ratio` goes to the one
     pinching step, or is shared by their spreads (the rubber band scales
     less than the fingers). A change itself moves nothing."""
     def points(flat):
@@ -372,6 +386,10 @@ def finger_motion(previous: list, changes: list, touches: list):
         x, y = point
         for i, (a, b) in enumerate(steps):
             ca, cb = centroid(a), centroid(b)
+            if len(a) == 1:
+                # One finger scrolls: it moves a point up or down only.
+                y += cb[1] - ca[1]
+                continue
             k = scales.get(i, 1.0)
             x, y = cb[0] + k * (x - ca[0]), cb[1] + k * (y - ca[1])
         return (x, y)
@@ -462,11 +480,27 @@ def bars(
     reversals = []
     direction = 0.0
     previous_offset = None
+    # Where the bars hold: the frame before the pinch, or the frame before
+    # a second finger landed. One finger scrolls, and the bars follow it.
+    # A pinch that a scroll turns into holds the bars where the scroll left
+    # them in the pinch's first frame.
+    reference = None if before is not None and before.get("scrolling") else before
+    previous_row = before
     for row in rows:
-        if before is not None and "offsetY" in before and "offsetY" in row:
-            held = max(held, abs(row["offsetY"] - before["offsetY"]))
-            if before.get("searchBar") and row.get("searchBar"):
-                held = max(held, abs(row["searchBar"][1] - before["searchBar"][1]))
+        if before is not None and row.get("trackerTouches", 2) == 1:
+            reference = None
+        elif before is not None:
+            # A second finger that lands holds the bars where the frame it
+            # lands in leaves them: the finger that stayed down may have
+            # moved them earlier in that frame.
+            if reference is None:
+                moving = previous_row.get("trackerTouches") == 1 or previous_row.get("scrolling")
+                reference = row if moving else previous_row
+            if "offsetY" in reference and "offsetY" in row:
+                held = max(held, abs(row["offsetY"] - reference["offsetY"]))
+            if reference.get("searchBar") and row.get("searchBar"):
+                held = max(held, abs(row["searchBar"][1] - reference["searchBar"][1]))
+        previous_row = row
         if before is None and "offsetY" in row:
             if previous_offset is not None:
                 step = row["offsetY"] - previous_offset
@@ -520,6 +554,61 @@ def bars(
     else:
         result["reversals"] = len(reversals)
     return result
+
+
+def sideways(gesture: list[dict], fail: list[str]) -> dict:
+    """Explore never scrolls sideways (see "sideways")."""
+    one_finger = 0.0
+    one_finger_frames = 0
+    held: dict[int, float] = {}
+    worst = None
+    rest = 0
+    offset_x = 0.0
+    wider = 0.0
+    bounces = 0
+    for row in gesture:
+        events = row.get("events") or []
+        touches = row.get("touches") or []
+        if "began" in events or "rebase" in events or len(touches) != 1 or row.get("phase") != "pinch":
+            # The content first under the finger starts again (the probe
+            # starts it again at the same events).
+            held = {}
+        if row.get("phase") == "pinch" and len(touches) == 1 and row.get("trackerTouches", 1) == 1:
+            one_finger_frames += 1
+            for entry in row.get("fingerLayers") or []:
+                if len(entry) < 3:
+                    continue
+                columns, x = entry[0], entry[1]
+                if columns not in held:
+                    held[columns] = x
+                    continue
+                moved = abs(x - held[columns])
+                if moved > one_finger:
+                    one_finger = moved
+                    worst = row["frame"]
+        if row.get("phase") == "rest" and "offsetX" in row:
+            rest += 1
+            offset_x = max(offset_x, abs(row["offsetX"] + row.get("insetLeft", 0)))
+            if "contentSizeWidth" in row and row.get("viewport"):
+                room = row["viewport"][0] - row.get("insetLeft", 0) - row.get("insetRight", 0)
+                wider = max(wider, row["contentSizeWidth"] - room)
+            if row.get("bouncesSideways"):
+                bounces += 1
+    if one_finger > 1 / 3:
+        fail.append(f"one finger moved the grid {one_finger:.3f} pt across (frame {worst})")
+    if offset_x > 1e-3:
+        fail.append(f"the content offset at rest is {offset_x:.3f} pt off across")
+    if wider > 1e-3:
+        fail.append(f"the content at rest is {wider:.3f} pt wider than the viewport")
+    if bounces:
+        fail.append(f"the gallery bounces sideways in {bounces} rest frames")
+    return {
+        "oneFingerFrames": one_finger_frames,
+        "oneFinger": round(one_finger, 4),
+        "rest": rest,
+        "offsetX": round(offset_x, 4),
+        "wider": round(max(wider, 0.0), 4),
+    }
 
 
 def counter_delta(first: dict, last: dict, name: str) -> int:
@@ -755,14 +844,21 @@ def analyze_gesture(
             if band_start:
                 result["bandStart"] = True
         centroid = row.get("centroid")
+        touches = row.get("touches") or []
         if centroid:
             for layer in row.get("anchorLayers", []):
+                if len(touches) == 1:
+                    # One finger scrolls: across, the content holds (see
+                    # `sideways`).
+                    anchor_error = max(
+                        anchor_error, abs(centroid[1] - layer[2]), abs(centroid[1] - layer[4])
+                    )
+                    continue
                 anchor_error = max(
                     anchor_error,
                     dist(centroid, layer[1:3]),
                     dist(centroid, layer[3:5]),
                 )
-        touches = row.get("touches") or []
         layer_fingers = [
             [entry[1 + 2 * k:3 + 2 * k] for k in range((len(entry) - 1) // 2)]
             for entry in row.get("fingerLayers") or []
@@ -798,6 +894,9 @@ def analyze_gesture(
                     reference[0] + (touch[0] - reference[0]) * ratio,
                     reference[1] + (touch[1] - reference[1]) * ratio,
                 )
+                if len(touches) == 1:
+                    finger_error = max(finger_error, abs(expected[1] - drawn[1]))
+                    continue
                 finger_error = max(finger_error, dist(expected, drawn) - twist * ratio)
         if "scaleModelError" in row:
             band_error = max(band_error, abs(row["scaleModelError"]))
@@ -826,6 +925,11 @@ def analyze_gesture(
                 joined[columns] = ((reference[0] - tx) / scale, (reference[1] - ty) / scale)
                 continue
             q = joined[columns]
+            if len(row.get("touches") or []) == 1:
+                # One finger scrolls: it holds the content's height under
+                # it, and across the content does not move (`sideways`).
+                lock_error = max(lock_error, abs(scale * q[1] + ty - reference[1]))
+                continue
             lock_error = max(lock_error, dist((scale * q[0] + tx, scale * q[1] + ty), reference))
     result["lock"] = round(lock_error, 6)
     if lock_error > LOCK_LIMIT:
@@ -873,6 +977,8 @@ def analyze_gesture(
 
     # The bars and the header hold while the fingers are down.
     result["bars"] = bars(pinch, context, fail, "pinch", before)
+    # Nothing scrolls sideways.
+    result["sideways"] = sideways(gesture, fail)
 
     result["anchor"] = round(anchor_error, 4)
     result["fingers"] = round(max(finger_error, 0.0), 4)
@@ -963,6 +1069,10 @@ def analyze_gesture(
         for touch, start in staying:
             content = ((start[0] - x0) / s0, (start[1] - y0) / s0)
             drawn = (s1 * content[0] + x1, s1 * content[1] + y1)
+            if len(before) == 1 or len(after) == 1:
+                # One finger scrolls: only its height moves the grid.
+                remaining_error = max(remaining_error, abs(drawn[1] - touch[1]))
+                continue
             remaining_error = max(remaining_error, dist(drawn, touch) - twist)
     result["rebase"] = {
         "count": rebases, "error": round(rebase_error, 4), "remaining": round(remaining_error, 4),
@@ -1470,9 +1580,16 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
     and so does a missed frame (on screen longer than MAX_INTERVAL_MS) whose
     own CPU time went over HALF_FRAME_MS: the app, not the Mac, missed it.
     A settle frame (the release frame included) that built a cell for a
-    card on screen fails too: the cells a settle shows are built before."""
+    card on screen fails too: the cells a settle shows are built before.
+    The bars hold while two fingers pinch, and move as in a scroll under
+    one finger and in the settle: a frame that opens or closes the search
+    field costs UIKit what that frame of a plain scroll costs (median 4.1,
+    p90 6.9, max 16.3 ms over 74 frames at a load average of 10,
+    round-10/plain-scroll). Such a frame over the budget whose own zoom work
+    stays within WORK_BUDGET_MS is reported (`scrollBars`), not failed."""
     fail = result["failures"]
     over = []
+    scroll_bars = []
     shown_builds = 0
     settle_builds = []
     jumps = []
@@ -1491,6 +1608,9 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
             continue
         timers = b.get("timersMs") or {}
         zoom = timers.get("pinch", 0) + timers.get("settle", 0)
+        if moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
+            scroll_bars.append({"frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2)})
+            continue
         over.append({
             "frame": b["frame"],
             "cpu": round(cpu, 2),
@@ -1514,7 +1634,10 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
         "missedBusy": len(busy_missed),
         "shownBuilds": shown_builds,
         "inputJumps": len(jumps),
+        "scrollBars": len(scroll_bars),
     }
+    if scroll_bars:
+        result["scrollBarsFrames"] = scroll_bars
     result["overCpuFrames"] = over
     if jumps:
         result["inputJumpFrames"] = jumps
@@ -1563,6 +1686,12 @@ def cell_changes(a: dict, b: dict) -> dict:
     }
 
 
+def moves_search_field(a: dict, b: dict) -> bool:
+    """True when the search field's height changes from frame `a` to `b`."""
+    field = (a.get("searchBar") or [0, 0])[1], (b.get("searchBar") or [0, 0])[1]
+    return abs(field[1] - field[0]) > 0.01
+
+
 def release_cpu(result: dict, gesture: list[dict]) -> None:
     """The release frame's and the next frame's main-thread CPU time, split
     by what spent it; over RELEASE_CPU_LIMIT_MS fails."""
@@ -1595,6 +1724,11 @@ def release_cpu(result: dict, gesture: list[dict]) -> None:
             "holdBuilds": counter_delta(before, row, "holdBuild"),
         }
         frames.append(entry)
+        if moves_search_field(before, row) and zoom <= WORK_BUDGET_MS:
+            # The bars' first move in the settle: what UIKit spends on it
+            # is what a scroll's frame spends (see `frame_budget`).
+            entry["scrollBars"] = True
+            continue
         if cpu > RELEASE_CPU_LIMIT_MS:
             which = "release frame" if i == index else "frame after the release"
             result["failures"].append(
@@ -1613,7 +1747,7 @@ def describe(index: int, result: dict) -> str:
         f"(twist {result['fingerTwist']} pt), lock {result.get('lock')} pt, scale {result['scale'] * 100:.3f} %, "
         f"rubber band {result['rubberBand']['frames']} frames {result['rubberBand']['error'] * 100:.3f} %, "
         f"crossfade {result.get('crossfade')}, shared card {result.get('shared')}, bars {result.get('bars')}, "
-        f"mask {result.get('mask')}",
+        f"mask {result.get('mask')}, sideways {result.get('sideways')}",
         f"  rebase {result['rebase']}, release {result.get('release')}, clock {result.get('clock')} ms, "
         f"settle {result.get('settle')} pt, settle anchor {result.get('settleAnchor')} pt, "
         f"hand-off {result.get('handoff')}",

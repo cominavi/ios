@@ -367,6 +367,13 @@ final class ExploreGalleryZoomProbe {
         record.points("touches", touches)
         record.number("restColumns", Double(snapshot.restColumns))
         record.number("offsetY", origin.y)
+        // The horizontal axis, which never scrolls: the offset across, the
+        // side insets and the content width the scroll view scrolls over.
+        record.number("offsetX", origin.x)
+        record.number("insetLeft", collectionView.adjustedContentInset.left)
+        record.number("insetRight", collectionView.adjustedContentInset.right)
+        record.number("contentSizeWidth", collectionView.contentSize.width)
+        record.bool("bouncesSideways", collectionView.alwaysBounceHorizontal)
         record.number("insetTop", collectionView.adjustedContentInset.top)
         record.number("insetBottom", collectionView.adjustedContentInset.bottom)
         if let clipTop = snapshot.clipTop {

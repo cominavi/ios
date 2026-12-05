@@ -11,11 +11,26 @@ import Foundation
 // first settle frame differ only by one step of the spring, and the end of the
 // settle is the rest layout itself.
 //
-// The chrome around the grid does not zoom. While fingers are down the
+// Explore never scrolls sideways, as the Photos grid does not. Only a pinch
+// with two fingers moves the grid across, to keep the content under the
+// fingers; the settle then carries it back to the rest pose, whose content
+// offset is the scroll view's own (x = -left inset), with a content width
+// that never exceeds the viewport. One finger scrolls up and down only:
+// one that lands while a settle or a glide still moves (and takes the
+// grid), and the one left when the other finger of a pinch lifts. It moves
+// the grid with its height and holds it across, and its flick glides
+// vertically. (A finger that took the grid used to drag it both ways, and a
+// one-finger flick glided for seconds, during which every new touch took
+// the grid again: after a zoom the whole gallery could be dragged freely in
+// every direction for seconds.)
+//
+// The chrome around the grid does not zoom. While two fingers pinch the
 // content offset holds, so the navigation bar, the search field, the scroll
 // edge effects, the scroll indicator and the gallery's header stay where
 // they were, and the grid passes under the header; after the release they
-// spring to the rest offset (`ExploreGalleryBarsMotion`).
+// spring to the rest offset (`ExploreGalleryBarsMotion`). One finger
+// scrolls, so while it moves the grid, and through its glide, they follow
+// the grid as they follow a scroll.
 
 /// How much text a gallery card shows under its artwork.
 enum ExploreGalleryCardDetail: Equatable, Sendable {
@@ -375,7 +390,7 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
 /// it: the navigation bar, the search field that collapses into it, the
 /// scroll edge effects, the scroll indicator and the gallery's header.
 ///
-/// While fingers are down it holds where it was when they landed, as
+/// While two fingers pinch it holds where it was when they landed, as
 /// Photos holds its bars through a pinch: a pinch moves the grid, not the
 /// chrome around it. (Following the picture's offset instead moved the
 /// search field and the whole header by 50 to 134 pt in the first frame of
@@ -399,8 +414,12 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     let to: CGFloat
     let spring: ExploreGallerySpring
 
-    init(from: CGFloat, velocity: CGFloat = 0, to: CGFloat) {
-        let spring = ExploreGallerySpring.critical(omega: 2 * Double.pi / Self.response)
+    /// `spring`: one whose pace to take instead of `response` (a glide's),
+    /// always critically damped.
+    init(from: CGFloat, velocity: CGFloat = 0, to: CGFloat, spring pace: ExploreGallerySpring? = nil) {
+        let spring = ExploreGallerySpring.critical(
+            omega: pace?.angularFrequency ?? 2 * Double.pi / Self.response
+        )
         // A critically damped spring still passes its target once when it
         // starts toward it faster than omega times the distance (a motion
         // retargeted while it runs): such a start is slowed to that speed.
@@ -439,7 +458,7 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     /// This motion from `time` on, toward `offset`: it starts where this
     /// one is then, as fast, so switching to it moves nothing.
     func retargeted(to offset: CGFloat, at time: Double) -> ExploreGalleryBarsMotion {
-        ExploreGalleryBarsMotion(from: self.offset(at: time), velocity: speed(at: time), to: offset)
+        ExploreGalleryBarsMotion(from: self.offset(at: time), velocity: speed(at: time), to: offset, spring: spring)
     }
 }
 
@@ -1369,14 +1388,17 @@ struct ExploreGalleryVelocity: Equatable, Sendable {
 }
 
 /// Turns touch positions into zoom states. Two touches set the scale from
-/// their distance and the position from their centroid; one touch pans at a
-/// fixed scale. A change in the number of touches re-anchors without moving
-/// anything on screen.
+/// their distance and the position from their centroid. One touch scrolls:
+/// at a fixed scale, it moves the grid up and down with it and never across
+/// (see "Explore never scrolls sideways" at the top of this file). A change
+/// in the number of touches re-anchors without moving anything on screen.
 struct ExploreGalleryPinchTracker: Equatable, Sendable {
     private(set) var state: ExploreGalleryZoomState
     /// The rest point (in `state.columns`) held under `referencePoint`.
     private(set) var anchor: CGPoint
-    /// The centroid of two touches, or the single touch.
+    /// The centroid of two touches. With one touch, the touch's height
+    /// and, across, where the content held under it was when it became the
+    /// only touch.
     private(set) var referencePoint: CGPoint
     private(set) var touches: [CGPoint]
     /// The log item width the fingers ask for, before the rubber band.
@@ -1558,7 +1580,14 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         arrangements: ExploreGalleryArrangements
     ) {
         touches = current
-        referencePoint = Self.reference(of: current)
+        if current.count == 1 {
+            // One finger scrolls the grid as the scroll view does at rest:
+            // up and down only. Across, the content stays where it is, so
+            // the release velocity has no sideways part either.
+            referencePoint = CGPoint(x: referencePoint.x, y: current[0].y)
+        } else {
+            referencePoint = Self.reference(of: current)
+        }
         if current.count == 2, startDistance > 0 {
             let distance = max(Self.distance(of: current), 1)
             rawLogWidth = startRawLogWidth + log(distance / startDistance)

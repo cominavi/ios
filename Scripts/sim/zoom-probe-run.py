@@ -13,8 +13,8 @@ the output folder and checks it with zoom-probe-analyze.py:
     python3 -I Scripts/sim/zoom-probe-run.py --text-size accessibility-large --tag ax ...
 
 Touches come from AXe (`gesture pinch`, `gesture two-finger-swipe`). The
-`stagger`, `touch`, `xcuitest`, `landscape`, `outback`, `inout` and `asym`
-scenarios need the XCUITest driver
+`stagger`, `touch`, `xcuitest`, `landscape`, `outback`, `inout`, `asym` and
+`sideways` scenarios need the XCUITest driver
 (`Scripts/sim/cominavi-sim driver start`): AXe holds one retained contact at
 a time, so lifting one finger of a pinch goes through the driver's `touches`
 command, and `xcuitest` uses XCUIElement.pinch.
@@ -305,6 +305,35 @@ def touch(sim, driver, out):
     time.sleep(SETTLE)
 
 
+def sideways(sim, driver, out):
+    # Explore never scrolls sideways (the owner could drag the whole
+    # gallery across for seconds after a zoom). A pinch out and back, and
+    # as its fingers lift a finger lands and drags across, then flicks up
+    # and across: it takes the settle and may move the grid only up and
+    # down, and its glide too.
+    pinch = [
+        finger([(0, 150, 450), (0.3, 110, 410), (0.6, 140, 440)]),
+        finger([(0, 250, 550), (0.3, 290, 590), (0.6, 260, 560)]),
+    ]
+    driver.touches(pinch + [
+        finger([(0.75, 80, 600), (1.25, 300, 580), (1.35, 360, 480)]),
+    ], out, "sideways-grab-drag")
+    time.sleep(SETTLE + 2.5)
+    # A pinch out, and a fast flick straight across that takes its settle.
+    driver.touches([
+        finger([(0, 160, 460), (0.3, 190, 490)]),
+        finger([(0, 240, 540), (0.3, 210, 510)]),
+        finger([(0.45, 60, 520), (0.57, 340, 522)]),
+    ], out, "sideways-grab-flick")
+    time.sleep(SETTLE + 2.5)
+    # At rest: a slow drag across, then a flick across. The scroll view
+    # moves nothing sideways and bounces nothing.
+    driver.touches([finger([(0, 60, 500), (0.6, 340, 506), (0.8, 341, 506)])], out, "sideways-rest-drag")
+    time.sleep(0.6)
+    driver.touches([finger([(0, 340, 520), (0.1, 60, 524)])], out, "sideways-rest-flick")
+    time.sleep(SETTLE)
+
+
 def accessibility(sim, driver, out):
     # At an accessibility text size Explore opens as a list; the gallery is
     # in the view options menu.
@@ -440,7 +469,7 @@ def flick(sim, driver, out):
 EXPECTED_GESTURES = {
     "top": 6, "middle": 4, "bottom": 4, "pan": 2, "regrab": 4,
     "stagger": 3, "touch": 6, "accessibility": 3, "xcuitest": 2, "landscape": 5,
-    "outback": 2, "inout": 3, "asym": 4, "flick": 4,
+    "outback": 2, "inout": 3, "asym": 4, "flick": 4, "sideways": 4,
 }
 
 # Simulator settings per scenario, set before its launch and reset after.
@@ -463,6 +492,7 @@ LAUNCH_ARGUMENTS = {
     "inout": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
     "asym": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
     "flick": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
+    "sideways": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
 }
 
 SCENARIOS = {
@@ -480,6 +510,7 @@ SCENARIOS = {
     "inout": (True, inout),
     "asym": (True, asym),
     "flick": (False, flick),
+    "sideways": (True, sideways),
 }
 
 

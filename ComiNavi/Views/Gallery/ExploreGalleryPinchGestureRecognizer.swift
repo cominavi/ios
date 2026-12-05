@@ -10,8 +10,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// included. While the zoom still moves after a release
 /// (`beginsAtTouchDown` returns true) it begins as soon as a finger lands,
 /// the way a scroll view stops under a finger while it decelerates: that
-/// finger holds the grid, drags it, or pinches it with a second finger, and
-/// its touch never reaches a card as a tap.
+/// finger holds the grid, drags it up or down (never across), or pinches it
+/// with a second finger, and its touch never reaches a card as a tap.
 ///
 /// It follows the touches that are down by identity. UIKit's
 /// `location(ofTouch:)` goes by index: a finger that is lifting still counts
