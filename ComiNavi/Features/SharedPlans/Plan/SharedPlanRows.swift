@@ -125,7 +125,7 @@ struct SharedPlanItemRow: View {
             Image(systemName: data.isTicked ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(data.isTicked ? Color.sharedPlanAccentText : Color(uiColor: .tertiaryLabel))
-                .opacity(isOff(data.canEdit) && data.isTicked ? 0.45 : 1)
+                .opacity(isOff(data.canEdit) ? 0.45 : 1)
                 .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : data.isTicked)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
