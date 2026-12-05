@@ -609,11 +609,16 @@ enum SharedPlanPeopleText {
     /// "C104 · Aug 11–12" / 「C104・8月11日～12日」.
     static func comiket(plan: SharedPlan?, directory: SharedPlanCatalogDirectory) -> String {
         guard let plan else { return "" }
-        let event = "C\(plan.comiketNo)"
-        guard directory.covers(comiketNo: plan.comiketNo),
-              let first = directory.days.min(by: { $0.key < $1.key })?.value,
-              let last = directory.days.max(by: { $0.key < $1.key })?.value
-        else { return event }
+        let days = directory.covers(comiketNo: plan.comiketNo)
+            ? directory.days.sorted { $0.key < $1.key }.map(\.value)
+            : []
+        return comiket(number: plan.comiketNo, days: days)
+    }
+
+    /// "C104 · Aug 11–12" from the catalog's days in order, or "C104".
+    static func comiket(number: Int, days: [DateComponents]) -> String {
+        let event = "C\(number)"
+        guard let first = days.first, let last = days.last else { return event }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
         guard let start = calendar.date(from: DateComponents(year: first.year, month: first.month, day: first.day, hour: 12)),

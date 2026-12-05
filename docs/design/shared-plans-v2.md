@@ -370,7 +370,7 @@ The selected lens persists per plan. A plan you have never filtered opens on All
 
 Top to bottom:
 
-1. **Notice section** (no header). Which rows it holds is decided when the screen appears and when you return to it, never while you look at it; a row's text updates in place.
+1. **Notice section** (no header). Which rows it holds is decided when the screen appears and when you return to it, never while you look at it; a row's text updates in place. Invite is the exception: it follows the member list as it is, because a new plan's member list arrives after the plan opens, and the row goes once someone joins.
    - Unsent changes: `exclamationmark.icloud` + "Some changes weren't sent" / 「未送信の変更があります」 → Unsent changes (§5.19).
    - Decide: `exclamationmark.triangle.fill` (orange) + "1 thing to decide" / 「決めることが1件」 → the Decide sheet for the oldest open decision (§5.7).
    - Can't edit yet: §8.1's reason, when edits are disabled.
@@ -656,12 +656,13 @@ One link per member per plan, shared from a row you tap.
 
 ### 5.16 New Plan
 
-Sheet, `.large`. Title "New Plan" / 「新しいプラン」. Toolbar Cancel / **Create** / 「作成」.
+Sheet, `.large`. Title "New Plan" / 「新しいプラン」. Toolbar: close (×) and **Create** / 「作成」; before iOS 26, Cancel and Create.
 
-- `TextField` "Plan name" / 「プラン名」 with the placeholder "Summer run" / 「夏コミ買い出し」, focused.
+- A row "Plan name" / 「プラン名」 with the field beside it, placeholder "Summer run" / 「夏コミ買い出し」, focused. The label sits beside the field so the example name does not read as a name already filled in.
 - `LabeledContent` "Comiket" "C104 · Aug 11–12" (the open catalog's; not editable here).
 - Footer: "You can invite friends next." / 「このあと友達を招待できます。」
-- **Create** → `createPlan(name:comiketNo:)` (store L476). It needs the network (the server makes the document root); offline, Create is disabled and the footer reads "Creating a plan needs a connection." / 「プランの作成には接続が必要です。」 At the 50-plan limit (`createAvailability`): "You have 50 active plans for C104. Archive one to make another." / 「C104の有効なプランが50個あります。新しく作るにはどれかをアーカイブしてください。」
+- **Create** → `createPlan(name:comiketNo:)`. It needs the network (the server makes the document root); offline, Create is disabled and the footer reads "Creating a plan needs a connection." / 「プランの作成には接続が必要です。」 At the 50-plan limit (`createAvailability`): "You have 50 active plans for C104. Archive one to make another." / 「C104の有効なプランが50個あります。新しく作るにはどれかをアーカイブしてください。」 Other failures show in the footer in red.
+- If the connection drops after Create, the request stays in the outbox: the sheet closes with the toast "The plan is made when you're back online" and the plan appears when it is sent.
 - On success the new plan opens with the Invite notice row and the empty state.
 
 ### 5.17 Activity
@@ -947,6 +948,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 92. **People and Settings has no leading glyphs in the People section.** With glyphs, "Link Works Until" and its value broke onto two lines at 402 pt; without them the rows line up with the member faces.
 93. **Plan changes the server refused are listed in People and Settings.** They are the plan's own data (a rename, an archive, a membership change); a list there is where the owner looks for them, and Discard and Try Again need a place.
 94. **The footer says "Up to date" while the plan is in sync and "Last synced" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches.
+95. **The Invite notice follows the member list as it is.** A new plan's member list arrives after the plan opens, so a row decided on appear would never show on the plan that needs it most; the row only ever goes away while you look, when someone joins.
 
 ## 13. Open questions
 

@@ -9749,34 +9749,6 @@
         }
       }
     },
-    "Create Shared Plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランを作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜을 생성합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立共享計畫"
-          }
-        }
-      }
-    },
     "Creation choice" : {
       "localizations" : {
         "ja" : {
@@ -26712,34 +26684,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入 Circle.ms 以開啟此目錄"
-          }
-        }
-      }
-    },
-    "Sign in to ComiNavi to create a plan." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを作成するにはComiNaviにログインしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 만들려면 ComiNavi에 로그인하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请登录 ComiNavi 以创建计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請登入 ComiNavi 以建立計畫"
           }
         }
       }

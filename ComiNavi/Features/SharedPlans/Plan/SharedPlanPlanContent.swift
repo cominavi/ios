@@ -59,9 +59,6 @@ struct SharedPlanPlanContentBuilder {
             result.notices.append(.cantEdit)
         }
         if model.otherComiket != nil { result.notices.append(.otherComiket) }
-        if board.members.values.filter(\.isActive).count == 1, model.plan?.lifecycle == .active {
-            result.notices.append(.invite)
-        }
         if let me = board.me {
             result.showsYourWants = board.circles.contains { circle in
                 circle.items.contains { $0.wants.contains { $0.requesterUserID == me } }
@@ -74,8 +71,14 @@ struct SharedPlanPlanContentBuilder {
         var sections: [SharedPlanListContent.Section] = []
         let context = model.context
 
-        // 1. Notices.
-        let noticeRows = notices.notices.compactMap(noticeRow)
+        // 1. Notices. Invite follows the member list as it is: a new
+        // plan's list arrives after the screen appears, and the row goes
+        // once someone joins.
+        var shownNotices = notices.notices
+        if board.members.values.filter(\.isActive).count == 1, model.plan?.lifecycle == .active {
+            shownNotices.append(.invite)
+        }
+        let noticeRows = shownNotices.compactMap(noticeRow)
         if !noticeRows.isEmpty {
             sections.append(.init(id: "notices", kind: .card, rows: noticeRows))
         }

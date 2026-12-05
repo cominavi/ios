@@ -3618,6 +3618,41 @@
         }
       }
     },
+    "Create" : {
+      "comment" : "New Plan: the button that makes the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "만들기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立"
+          }
+        }
+      }
+    },
     "Create the plan" : {
       "comment" : "An unsent plan change",
       "localizations" : {
@@ -3649,6 +3684,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立計畫"
+          }
+        }
+      }
+    },
+    "Creating a plan needs a connection." : {
+      "comment" : "New Plan footer when offline",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating a plan needs a connection."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランの作成には接続が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜을 만들려면 인터넷 연결이 필요해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建计划需要联网"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立計畫需要連線"
           }
         }
       }
@@ -6847,6 +6917,41 @@
         }
       }
     },
+    "Plan name" : {
+      "comment" : "New Plan: the name field's label",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan name"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラン名"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计划名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計畫名稱"
+          }
+        }
+      }
+    },
     "Plans" : {
       "comment" : "Title menu: the plan picker",
       "localizations" : {
@@ -8737,6 +8842,41 @@
         }
       }
     },
+    "Summer run" : {
+      "comment" : "New Plan: an example plan name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summer run"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夏コミ買い出し"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여름 코미케 쇼핑"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夏季 Comiket 采购"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夏季 Comiket 採購"
+          }
+        }
+      }
+    },
     "Tap I'll Buy on anything that needs a buyer." : {
       "comment" : "Empty To Buy lens description",
       "localizations" : {
@@ -8873,6 +9013,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你分享的連結會失效，並由新連結取代"
+          }
+        }
+      }
+    },
+    "The plan is made when you're back online" : {
+      "comment" : "Toast after New Plan when the request waits for the network",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plan is made when you're back online"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンラインに戻るとプランが作成されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 온라인이 되면 플랜이 만들어져요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复联网后会创建计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢復連線後會建立計畫"
           }
         }
       }
@@ -9961,6 +10136,41 @@
         }
       }
     },
+    "You can invite friends next." : {
+      "comment" : "New Plan footer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can invite friends next."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このあと友達を招待できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 단계에서 친구를 초대할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来可以邀请朋友"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來可以邀請朋友"
+          }
+        }
+      }
+    },
     "You don't want anything yet" : {
       "comment" : "Person page with no wants",
       "localizations" : {
@@ -9992,6 +10202,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你還沒有想要的"
+          }
+        }
+      }
+    },
+    "You have %lld active plans for C%lld. Archive one to make another." : {
+      "comment" : "New Plan footer at the plan limit; the arguments are the limit and the Comiket number",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have %lld active plans for C%lld. Archive one to make another."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C%2$lldの有効なプランが%1$lld個あります。新しく作るにはどれかをアーカイブしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C%2$lld 플랜이 이미 %1$lld개 있어요. 새로 만들려면 하나를 보관하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 C%2$lld 已有 %1$lld 个计划，请先归档一个再新建"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 C%2$lld 已有 %1$lld 個計畫，請先封存一個再新增"
           }
         }
       }

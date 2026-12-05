@@ -136,11 +136,11 @@ struct SharedPlansScreen: View {
         .sheet(item: $presentedSheet, onDismiss: completeQueuedSheetTransition) { sheet in
             switch sheet {
             case .create(let comiketNo):
-                SharedPlanCreateSheet(
+                SharedPlanNewPlanSheet(
                     store: store,
                     comiketNo: comiketNo,
-                    onCreated: selectPrimaryPlan,
-                    onSignIn: onRequestSignIn.map { _ in requestSignInAfterDismissal }
+                    catalogDataSource: catalogDataSource,
+                    onCreated: selectPrimaryPlan
                 )
             case .join:
                 SharedPlanJoinSheet(
@@ -742,98 +742,5 @@ private struct SharedPlanJoinSheet: View {
         }
         .padding(.vertical, Spacing.xSmall)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct SharedPlanCreateSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.appHapticFeedback) private var hapticFeedback
-    let store: SharedPlanStore
-    let onCreated: (String) -> Void
-    let onSignIn: (() -> Void)?
-    @State private var name = ""
-    @State private var isSaving = false
-    @State private var issue: String?
-    @State private var requiresSignIn = false
-    let comiketNo: Int
-
-    init(
-        store: SharedPlanStore,
-        comiketNo: Int,
-        onCreated: @escaping (String) -> Void = { _ in },
-        onSignIn: (() -> Void)? = nil
-    ) {
-        self.store = store
-        self.comiketNo = comiketNo
-        self.onCreated = onCreated
-        self.onSignIn = onSignIn
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Plan") {
-                    TextField("Plan name", text: $name)
-                        .textInputAutocapitalization(.never)
-                    LabeledContent("Comiket", value: "C\(comiketNo)")
-                }
-                if requiresSignIn {
-                    Section {
-                        Label {
-                            Text("Sign in to ComiNavi to create a plan.")
-                        } icon: {
-                            LucideIcon("circle-user")
-                        }
-                        if let onSignIn {
-                            Button("Sign in", action: onSignIn)
-                                .accessibilityIdentifier("shared-plan-create-sign-in")
-                        }
-                    }
-                } else if let issue {
-                    Section {
-                        Text(issue)
-                            .foregroundStyle(.orange)
-                    }
-                }
-            }
-            .navigationTitle("Create Shared Plan")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") { create() }
-                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                }
-            }
-            .interactiveDismissDisabled(isSaving)
-        }
-        .presentationDetents([.medium])
-    }
-
-    private func create() {
-        guard !isSaving else { return }
-        isSaving = true
-        Task {
-            do {
-                let plan = try await store.createPlan(name: name, comiketNo: comiketNo)
-                onCreated(plan.id)
-                hapticFeedback?.play(.completion)
-                dismiss()
-            } catch {
-                issue = error.localizedDescription
-                requiresSignIn = (error as? SharedPlanError) == .profileRequired
-                if store.pendingRESTWrites.contains(where: {
-                    $0.kind == .create && $0.name == name && $0.comiketNo == comiketNo
-                }) {
-                    hapticFeedback?.play(.completion)
-                    dismiss()
-                } else {
-                    hapticFeedback?.play(.error)
-                }
-            }
-            isSaving = false
-        }
     }
 }
