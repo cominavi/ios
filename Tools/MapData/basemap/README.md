@@ -61,3 +61,27 @@ Measured on 2026-12-06 with `measure_outlines.py` (±6 m window): 36 of 60
 building edges lie within 2 m of the photo's edge; median 1.64 m, max 5.64 m.
 The East footprint follows the roof of the halls and leaves out the service
 strips, so the site boundary also takes in the halls.
+
+## Table registration
+
+```sh
+python3 Tools/MapData/basemap/build_registration.py --event 108 --catalog webcatalog108.db \
+  --out ComiNavi/Resources/MapData/BigSight/registration-c108.json
+python3 Tools/MapPreview/check.py --event 108 --catalog webcatalog108.db
+```
+
+Each hall's control points pair a corner of its walls on the official hall map
+(the `LWMP` images, in the catalog's high-resolution units) with the same corner
+on the campus plan, placed by the building transform above. The points are
+listed in `OFFICIAL_CORNERS`; the fit is `Tools/MapPreview/mapdata.py`'s.
+
+C108, 2026-12-06: E1–E3, S1 and S2 pass the tables-in-hall check. Three halls
+do not, because the official map is not to scale there:
+
+- E7: the map draws the diagonal wall about 8 m further out than the plan; 33
+  of 1001 tables along it lie up to 8.6 m outside the hall.
+- W1 and W2: the map draws the hall wider on the West Atrium side than the
+  plan; 12 tables in each hall, next to the atrium, lie up to 6.2 m outside.
+
+The frame corners are kept as control points so that every other table stays
+in place; one affine per hall cannot follow both.
