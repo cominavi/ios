@@ -629,19 +629,37 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 let touches = viewportTouches(of: gesture, in: collectionView)
                 guard !touches.isEmpty else { return }
                 pinchTouchIDs = gesture.trackedTouches.map(ObjectIdentifier.init)
-                let state = takeOverZoom(touches: touches, arrangements: arrangements)
-                let tracker = ExploreGalleryPinchTracker(
+                // A pinch from rest holds the content that was under the
+                // fingers when they started to pinch, before the recognizer's
+                // hysteresis: its first frame puts it under them, spread and
+                // all, instead of starting from where they are now.
+                var start = (touches: touches, time: now)
+                if case .rest = phase, let pair = gesture.pairStart, pair.locations.count == touches.count {
+                    start = (pair.locations.map { viewportPoint($0, in: collectionView) }, pair.time)
+                }
+                let state = takeOverZoom(touches: start.touches, arrangements: arrangements)
+                var tracker = ExploreGalleryPinchTracker(
                     state: state,
-                    touches: touches,
-                    time: now,
+                    touches: start.touches,
+                    time: start.time,
                     arrangements: arrangements
                 )
-                phase = .pinching(tracker)
                 #if DEBUG
                     probeEvents.append("began")
                     probeFingerContent = [:]
-                    followProbeFingerContent(tracker.state, touches: touches, warming: [], arrangements: arrangements)
+                    followProbeFingerContent(
+                        tracker.state, touches: start.touches, warming: [], arrangements: arrangements
+                    )
                 #endif
+                if start.touches != touches {
+                    tracker.update(touches: touches, time: now, arrangements: arrangements)
+                    #if DEBUG
+                        followProbeFingerContent(
+                            tracker.state, touches: touches, warming: tracker.warming, arrangements: arrangements
+                        )
+                    #endif
+                }
+                phase = .pinching(tracker)
                 draw(tracker.state, arrangements: arrangements, warming: tracker.warming)
                 pinchPictures = []
                 notePinchPicture(touchTime: now)

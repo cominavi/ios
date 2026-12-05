@@ -4,7 +4,10 @@ import UIKit.UIGestureRecognizerSubclass
 /// The gallery's zoom gesture.
 ///
 /// At rest it begins as a pinch: once two fingers change their distance by
-/// `pinchHysteresis`. While the zoom still moves after a release
+/// `pinchHysteresis`. It keeps where the two fingers were in the view when
+/// they started to pinch (`pairStart`), so the zoom can put that content
+/// under the fingers from its first frame, the spread before it began
+/// included. While the zoom still moves after a release
 /// (`beginsAtTouchDown` returns true) it begins as soon as a finger lands,
 /// the way a scroll view stops under a finger while it decelerates: that
 /// finger holds the grid, drags it, or pinches it with a second finger, and
@@ -26,6 +29,12 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
 
     private var activeTouches: [UITouch] = []
     private var pairStartDistance: CGFloat?
+
+    /// Where the two tracked fingers were in the view (its bounds
+    /// coordinates: the content under them) when they started to pinch, and
+    /// the time. Nil until two fingers are down, and for a gesture that
+    /// began at touch down.
+    private(set) var pairStart: (locations: [CGPoint], time: TimeInterval)?
 
     /// Called while the gesture is under way when touches moved outside a
     /// `touchesMoved` (a lifting touch's last position) and after a touch
@@ -59,9 +68,10 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
         switch state {
         case .possible:
             if beginsAtTouchDown?() == true {
+                pairStart = nil
                 state = .began
             } else if activeTouches.count >= 2, pairStartDistance == nil {
-                pairStartDistance = pairDistance
+                startPair()
             }
         case .began, .changed:
             onTouchesChanged?()
@@ -76,7 +86,7 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
         case .possible:
             guard activeTouches.count >= 2 else { return }
             guard let start = pairStartDistance else {
-                pairStartDistance = pairDistance
+                startPair()
                 return
             }
             if abs(pairDistance - start) > Self.pinchHysteresis {
@@ -103,6 +113,12 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
         super.reset()
         activeTouches = []
         pairStartDistance = nil
+        pairStart = nil
+    }
+
+    private func startPair() {
+        pairStartDistance = pairDistance
+        pairStart = (view.map { locations(in: $0) } ?? [], eventTime)
     }
 
     private func lift(_ touches: Set<UITouch>) {
@@ -125,6 +141,7 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
         }
         if activeTouches.count < 2 {
             pairStartDistance = nil
+            pairStart = nil
         }
         if activeTouches.isEmpty, state == .possible {
             state = .failed
