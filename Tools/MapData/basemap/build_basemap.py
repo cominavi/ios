@@ -229,6 +229,61 @@ OSM_WALKWAYS = [
      "Pedestrian bridge (layer 2) from the station side to the Entrance Plaza"),
 ]
 # A way up is a point at the middle of its flight; `levels` are the floors it joins.
+# --- Ways up: official plan ---------------------------------------------------
+# Each point is the plan's own label: "UP" on page 1 at the foot of a flight,
+# "DWON" on page 2 at its head, "EV" at an elevator. A galleria point is the
+# midpoint of its two labels. Points are in page 1 coordinates.
+# (id, kind, levels, page, building transform, point, ja, en, note)
+PLAN_VERTICALS = [
+    ("vertical.east-galleria-stairs-01", "stairs", [1, 2], 1, "east", (283.0, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-02", "stairs", [1, 2], 1, "east", (299.6, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-03", "stairs", [1, 2], 1, "east", (308.2, 480.7),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-04", "stairs", [1, 2], 1, "east", (326.1, 480.7),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-05", "stairs", [1, 2], 1, "east", (339.9, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-06", "stairs", [1, 2], 1, "east", (355.7, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-07", "stairs", [1, 2], 1, "east", (369.1, 480.7),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-08", "stairs", [1, 2], 1, "east", (385.1, 480.7),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-09", "stairs", [1, 2], 1, "east", (398.8, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-10", "stairs", [1, 2], 1, "east", (414.7, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-11", "stairs", [1, 2], 1, "east", (433.2, 480.7),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.east-galleria-stairs-12", "stairs", [1, 2], 1, "east", (444.4, 472.8),
+     "ガレリア階段", "Galleria stairs", "Stairs between the Galleria 1F and 2F at the end of a void"),
+    ("vertical.atrium-escalator", "escalator", [1, 4], 1, "west", (630.6, 406.8),
+     "アトリウムエスカレーター", "Atrium escalator", "In the Atrium void, 1F to 4F"),
+    ("vertical.atrium-south-stairs", "stairs", [1, 2], 1, "west", (603.9, 421.7),
+     "アトリウム南階段", "Atrium south stairs", "Southwest corner of the Atrium, up to the South Concourse"),
+    ("vertical.atrium-south-escalator", "escalator", [1, 2], 1, "west", (608.5, 421.0),
+     "アトリウム南エスカレーター", "Atrium south escalator", "Beside the Atrium south stairs, up to the South Concourse"),
+    ("vertical.passage-stairs-west-halls", "stairs", [1, 2], 1, "west", (684.2, 351.3),
+     "2階通路階段（西展示棟）", "2F passage stairs by the West Halls",
+     "From the South Halls 2F passage, along W2, down to the waterside road (1F)"),
+    ("vertical.passage-stairs-event-plaza", "stairs", [1, 2], 1, "west", (680.6, 447.0),
+     "2階通路階段（イベントプラザ側）", "2F passage stairs by the Event Plaza",
+     "From the South Halls 2F passage, near the Event Plaza, down to the waterside road (1F)"),
+    ("vertical.passage-elevator-event-plaza", "elevator", [1, 2], 1, "west", (684.1, 447.2),
+     "2階通路エレベーター（イベントプラザ側）", "2F passage elevator by the Event Plaza",
+     "Beside the 2F passage stairs by the Event Plaza"),
+    ("vertical.entrance-plaza-escalator", "escalator", [1, 2], 1, "conference-2f", (597.5, 500.5),
+     "エントランスプラザエスカレーター", "Entrance Plaza escalator", "From the Entrance Plaza down to 1F"),
+    ("vertical.entrance-hall-elevators", "elevator", [1, 2], 1, "conference-2f", (601.9, 491.3),
+     "会議棟エレベーター", "Conference Tower elevators", "East end of the Entrance Hall; they go on up the tower"),
+    ("vertical.entrance-hall-bridge-stairs", "stairs", [1, 2], 1, "conference-2f", (530.5, 487.0),
+     "エントランスホール階段", "Entrance Hall stairs", "End of the Entrance Hall where the walkway from the Connecting Bridge arrives"),
+    ("vertical.entrance-hall-bridge-elevator", "elevator", [1, 2], 1, "conference-2f", (531.4, 492.3),
+     "エントランスホールエレベーター", "Entrance Hall elevator", "Beside the Entrance Hall stairs"),
+]
+
 OSM_VERTICALS = [
     ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292,
      "やぐら橋北側階段", "Yagura Bridge north stairs",
@@ -358,6 +413,11 @@ def build(osm_path):
         features.append(feature(
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
+
+    for fid, kind, levels, page, building, (x, y), ja, en, note in PLAN_VERTICALS:
+        features.append(feature(
+            point(*plan_to_lnglat(x, y, building, page)), id=fid, **{"class": "vertical"}, kind=kind,
+            levels=levels, name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
 
     for fid, kind, levels, way_id, ja, en, note in OSM_VERTICALS:
         ends = [nodes[n] for n in ways[way_id]["nodes"]]
