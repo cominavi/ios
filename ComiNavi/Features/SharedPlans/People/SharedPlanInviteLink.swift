@@ -22,17 +22,32 @@ enum SharedPlanInviteLinkDuration: String, CaseIterable, Identifiable, Sendable 
         }
     }
 
-    /// The choice a link was most likely made with: the one whose expiry,
-    /// counted from when the link was made, is nearest to the link's.
+    /// The menu's choices. Once the last event day has passed, "Until the
+    /// Event Ends" would mean a week, the same as 1 Week, so it is left out.
+    static func choices(lastEventDay: DateComponents?, now: Date) -> [Self] {
+        SharedPlanInviteLink.isEventOver(lastEventDay: lastEventDay, now: now)
+            ? allCases.filter { $0 != .untilEventEnds }
+            : allCases
+    }
+
+    /// What the menu shows before a link exists.
+    static func defaultChoice(lastEventDay: DateComponents?, now: Date) -> Self {
+        choices(lastEventDay: lastEventDay, now: now).contains(.untilEventEnds) ? .untilEventEnds : .oneWeek
+    }
+
+    /// The choice a link was most likely made with: the one of `choices`
+    /// whose expiry, counted from when the link was made, is nearest to the
+    /// link's.
     static func closest(
         toLinkMadeAt createdAt: Date,
         expiringAt expiresAt: Date,
-        lastEventDay: DateComponents?
+        lastEventDay: DateComponents?,
+        among choices: [Self] = allCases
     ) -> Self {
-        allCases.min { lhs, rhs in
+        choices.min { lhs, rhs in
             abs(lhs.expiry(from: createdAt, lastEventDay: lastEventDay).timeIntervalSince(expiresAt))
                 < abs(rhs.expiry(from: createdAt, lastEventDay: lastEventDay).timeIntervalSince(expiresAt))
-        } ?? .untilEventEnds
+        } ?? .oneWeek
     }
 }
 
@@ -49,6 +64,19 @@ enum SharedPlanInviteLink {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
         return calendar
+    }
+
+    /// The plan's last event day is known and over in Tokyo.
+    static func isEventOver(lastEventDay: DateComponents?, now: Date) -> Bool {
+        let calendar = venueCalendar
+        guard let lastEventDay,
+              let lastDay = calendar.date(from: DateComponents(
+                  year: lastEventDay.year,
+                  month: lastEventDay.month,
+                  day: lastEventDay.day
+              ))
+        else { return false }
+        return lastDay < calendar.startOfDay(for: now)
     }
 
     /// The end of the day after the plan's last event day in Tokyo, at most

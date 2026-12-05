@@ -64,6 +64,47 @@ final class SharedPlanInviteLinkTests: XCTestCase {
         }
     }
 
+    func testUntilTheEventEndsIsOfferedOnlyBeforeTheEventIsOver() {
+        let lastEvening = date(2026, 8, 12, 23)
+        XCTAssertTrue(
+            SharedPlanInviteLinkDuration.choices(lastEventDay: lastDay, now: lastEvening)
+                .contains(.untilEventEnds)
+        )
+        XCTAssertEqual(
+            SharedPlanInviteLinkDuration.defaultChoice(lastEventDay: lastDay, now: lastEvening),
+            .untilEventEnds
+        )
+        let nextMorning = date(2026, 8, 13, 9)
+        XCTAssertFalse(
+            SharedPlanInviteLinkDuration.choices(lastEventDay: lastDay, now: nextMorning)
+                .contains(.untilEventEnds)
+        )
+        XCTAssertEqual(
+            SharedPlanInviteLinkDuration.defaultChoice(lastEventDay: lastDay, now: nextMorning),
+            .oneWeek
+        )
+        // Unknown dates keep the choice; it then means a week.
+        XCTAssertTrue(
+            SharedPlanInviteLinkDuration.choices(lastEventDay: nil, now: nextMorning)
+                .contains(.untilEventEnds)
+        )
+    }
+
+    func testALinkMadeUntilTheEventEndsShowsAsAWeekOnceItIsOver() {
+        let made = date(2026, 8, 8, 9)
+        let expiry = SharedPlanInviteLinkDuration.untilEventEnds.expiry(from: made, lastEventDay: lastDay)
+        let later = date(2026, 9, 1)
+        XCTAssertEqual(
+            SharedPlanInviteLinkDuration.closest(
+                toLinkMadeAt: made,
+                expiringAt: expiry,
+                lastEventDay: lastDay,
+                among: SharedPlanInviteLinkDuration.choices(lastEventDay: lastDay, now: later)
+            ),
+            .oneWeek
+        )
+    }
+
     func testTheNewestLinkWithADayLeftIsSharedAgain() {
         let now = date(2026, 8, 1, 12)
         let old = link("old", expiresAt: now.addingTimeInterval(3 * day))

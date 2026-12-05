@@ -14,6 +14,9 @@ struct SharedPlanPeopleScreen: View {
     @State private var management: SharedPlanManagementModel
     @State private var duration: SharedPlanInviteLinkDuration = .untilEventEnds
     @State private var hasRestoredDuration = false
+    /// The menu value `restoreDuration` set, whose change must not make a
+    /// new link.
+    @State private var durationSetByRestore: SharedPlanInviteLinkDuration?
     @State private var isMakingLink = false
     @State private var linkIssue: String?
     @State private var confirmation: Confirmation?
@@ -73,6 +76,10 @@ struct SharedPlanPeopleScreen: View {
         }
         .refreshable { await management.refresh(using: store) }
         .onChange(of: duration) { old, new in
+            if let restored = durationSetByRestore {
+                durationSetByRestore = nil
+                if new == restored { return }
+            }
             guard hasRestoredDuration, old != new else { return }
             Task { await replaceLink() }
         }
@@ -142,7 +149,7 @@ struct SharedPlanPeopleScreen: View {
                 shareRow
                 if management.permitsInvitationCreation, !isFull {
                     Picker(selection: $duration) {
-                        ForEach(SharedPlanInviteLinkDuration.allCases) { choice in
+                        ForEach(SharedPlanInviteLinkDuration.choices(lastEventDay: lastEventDay, now: .now)) { choice in
                             Text(verbatim: SharedPlanPeopleText.duration(choice)).tag(choice)
                         }
                     } label: {
@@ -278,14 +285,24 @@ struct SharedPlanPeopleScreen: View {
 
     /// The menu shows how long your current link works.
     private func restoreDuration() {
-        defer { hasRestoredDuration = true }
+        let before = duration
+        defer {
+            // Showing the current link's choice is not a change of choice.
+            if duration != before { durationSetByRestore = duration }
+            hasRestoredDuration = true
+        }
+        let choices = SharedPlanInviteLinkDuration.choices(lastEventDay: lastEventDay, now: .now)
+        if !choices.contains(duration) {
+            duration = SharedPlanInviteLinkDuration.defaultChoice(lastEventDay: lastEventDay, now: .now)
+        }
         guard let link = myLink,
               let made = management.invitations.first(where: { $0.invitationID == link.invitationID })?.createdAt
         else { return }
         duration = SharedPlanInviteLinkDuration.closest(
             toLinkMadeAt: made,
             expiringAt: link.expiresAt,
-            lastEventDay: lastEventDay
+            lastEventDay: lastEventDay,
+            among: choices
         )
     }
 
