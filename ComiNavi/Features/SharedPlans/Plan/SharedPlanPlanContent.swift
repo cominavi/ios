@@ -251,7 +251,8 @@ struct SharedPlanPlanContentBuilder {
 
     /// A notice decided on appear stays until the next decision, so no row
     /// below it moves while you look (§5.2.4, §7.4). When its cause clears
-    /// in the meantime, the row says so in place and opens nothing.
+    /// in the meantime, the row says so in place; a settled decide or
+    /// can't-edit row opens nothing.
     private func noticeRow(_ notice: SharedPlanPlanNotices.Notice) -> SharedPlanListContent.Row? {
         let data: SharedPlanNoticeRowData
         var isSettled = false
@@ -317,7 +318,10 @@ struct SharedPlanPlanContentBuilder {
                 buttonTitle: nil
             )
         case .owes:
-            guard let total = SharedPlanOwesScreen.total(for: board.me, in: SharedPlanSettlement.make(board: board)) else { return nil }
+            // Once you owe and are owed nothing, the row says so and still
+            // opens Who Owes Whom, where others' debts may remain.
+            let total = SharedPlanOwesScreen.total(for: board.me, in: SharedPlanSettlement.make(board: board))
+                ?? String(localized: "Nothing for you to settle", table: "SharedPlans", comment: "Who owes whom notice row once you owe and are owed nothing; follows the row's title")
             data = SharedPlanNoticeRowData(
                 symbol: "yensign.circle",
                 tone: .neutral,

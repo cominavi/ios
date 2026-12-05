@@ -11657,6 +11657,41 @@
         }
       }
     },
+    "Nothing for you to settle" : {
+      "comment" : "Who owes whom notice row once you owe and are owed nothing; follows the row's title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing for you to settle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の精算はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 정산할 금액은 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我没有要结算的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我沒有要結算的"
+          }
+        }
+      }
+    },
     "Nothing left to buy today · %lld bought" : {
       "comment" : "Next-circle accessory when everything on your list today is bought or sold out",
       "localizations" : {
