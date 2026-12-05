@@ -1,0 +1,137 @@
+#if DEBUG
+@testable import ComiNavi
+import Foundation
+import XCTest
+
+/// The store's board, batches and sync lifetime against the scenario
+/// server, which runs the real coordinator, Automerge sync and validation.
+@MainActor
+final class SharedPlanStoreBoardTests: XCTestCase {
+    private let planA = ScenarioSeed.planA.id
+    private let me = ScenarioCast.mika.userID
+
+    func testABatchTravelsOnTheOpenSocketAndShowsOnTheBoard() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntilSynchronized(store)
+        try await store.refreshAllAllocationMembers(planID: planA)
+        await store.loadBoard(planID: planA)
+        let sessions = await server.openedSessionCount
+
+        let board = try XCTUnwrap(store.board(planID: planA, me: me))
+        let (circle, item) = try XCTUnwrap(board.circles.lazy.compactMap { circle in
+            circle.isCombining || circle.soldOut != nil
+                ? nil
+                : circle.items.first { !$0.wantsNeedingBuyer.isEmpty && !$0.hasOpenDecision }
+                    .map { (circle, $0) }
+        }.first)
+        let claim = try SharedPlanWritePlanner.claim(item, for: me, in: circle, board: board)
+        let outcome = try await store.perform(claim, planID: planA)
+        XCTAssertEqual(outcome.completedCount, claim.mutations.count)
+        XCTAssertNil(outcome.failure)
+        XCTAssertEqual(outcome.undo?.entries.count, claim.mutations.count)
+
+        let soldOut = try SharedPlanWritePlanner.setEverythingSoldOut(true, in: circle)
+        try await store.perform(soldOut, planID: planA)
+
+        try await waitUntil("both edits to reach the server") {
+            store.documentSnapshots[self.planA]?.pendingOperationIDs.isEmpty == true
+        }
+        let sessionsAfter = await server.openedSessionCount
+        XCTAssertEqual(sessionsAfter, sessions, "edits must not reopen the sync session")
+        try await waitUntil("the board to show both edits") {
+            guard let circle = store.board(planID: self.planA, me: self.me)?.circle(circle.key.wcID),
+                  let updated = circle.items.first(where: { $0.hash == item.hash })
+            else { return false }
+            return circle.soldOut != nil && updated.buyerUserIDs.contains(self.me)
+        }
+        await store.stopSync(planID: planA)
+    }
+
+    func testABatchNamingSomeoneOutsideThePlanRecordsNothing() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntilSynchronized(store)
+        try await store.refreshAllAllocationMembers(planID: planA)
+        await store.loadBoard(planID: planA)
+
+        let board = try XCTUnwrap(store.board(planID: planA, me: me))
+        let circle = try XCTUnwrap(board.circles.first { !$0.items.isEmpty && !$0.isCombining })
+        let want = try XCTUnwrap(circle.items.first?.wants.first)
+        let heads = store.boardSources[planA]?.heads
+        var writes = try SharedPlanWritePlanner.claim(
+            try XCTUnwrap(circle.items.first), for: me, in: circle, board: board
+        )
+        writes.steps.append(SharedPlanWritePlan.Step(
+            mutation: .setBuyerAllocation(1, buyerUserID: "nobody", needID: want.needID, circle: circle.key),
+            undo: nil
+        ))
+        do {
+            try await store.perform(writes, planID: planA)
+            XCTFail("A buyer outside the plan must refuse the whole batch")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .insufficientRole)
+        }
+        await store.loadBoard(planID: planA)
+        XCTAssertEqual(store.boardSources[planA]?.heads, heads)
+        await store.stopSync(planID: planA)
+    }
+
+    func testAPlanWideHoldOutlivesTheScreenThatClosed() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+
+        let hold = Task { await store.holdSync(planID: self.planA) }
+        try await waitUntilSynchronized(store)
+        // A screen opens the plan and closes again, as the circle purchases
+        // screen does when opened from the editor.
+        await store.startSync(planID: planA)
+        await store.stopSync(planID: planA)
+        if case .idle = store.syncStatuses[planA] {
+            XCTFail("Closing one screen must not end the plan's session")
+        }
+        let sessions = await server.openedSessionCount
+        XCTAssertEqual(sessions, 1)
+
+        hold.cancel()
+        await hold.value
+        XCTAssertEqual(store.syncStatuses[planA], .idle)
+    }
+
+    private func makeStore(_ server: ScenarioSharedPlanServer) -> SharedPlanStore {
+        SharedPlanStore(
+            persistence: InMemorySharedPlanPersistence(),
+            remote: server,
+            syncRequestAuthorizer: server,
+            syncConnector: server,
+            actorUserID: { ScenarioCast.mika.userID }
+        )
+    }
+
+    private func waitUntilSynchronized(_ store: SharedPlanStore) async throws {
+        try await waitUntil("plan A to synchronize") {
+            if case .synchronized = store.syncStatuses[self.planA] { return true }
+            return false
+        }
+    }
+
+    private func waitUntil(
+        _ description: String,
+        timeout: Duration = .seconds(30),
+        _ condition: @MainActor () async throws -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if try await condition() { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTFail("Timed out waiting for \(description)")
+        throw CancellationError()
+    }
+}
+#endif

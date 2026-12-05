@@ -749,3 +749,29 @@ enum SharedPlanWritePlanner {
         }
     }
 }
+
+extension SharedPlanDurableMutation {
+    /// The circle every mutation writes to.
+    var circleKey: SharedPlanCircleKey {
+        switch self {
+        case let .setCirclePresence(key, _): key
+        case let .replaceMemo(_, circle): circle
+        case let .spliceMemo(circle, _, _, _): circle
+        case let .createNeed(_, circle): circle
+        case let .setPurchaseNeed(_, circle): circle
+        case let .deleteNeed(_, circle): circle
+        case let .setWantedQuantity(_, _, circle): circle
+        case let .setBuyerAllocation(_, _, _, circle): circle
+        case let .setFulfilledQuantity(_, _, circle): circle
+        case let .setCommunication(_, _, circle): circle
+        case let .resolveCircleParent(circle, _, _, _): circle
+        case let .resolveNeedParent(_, circle, _, _, _): circle
+        }
+    }
+
+    /// The buyer an allocation write names, which must be an active member.
+    var namedBuyerUserID: String? {
+        if case let .setBuyerAllocation(_, buyer, _, _) = self { return buyer }
+        return nil
+    }
+}

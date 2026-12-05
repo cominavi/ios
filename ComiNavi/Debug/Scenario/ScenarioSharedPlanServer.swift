@@ -70,6 +70,9 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []
     private var connections: [UUID: Connection] = [:]
+    /// Every sync session the app opened, for tests that check edits travel
+    /// on the open socket instead of a new one.
+    private(set) var openedSessionCount = 0
     private var mutationResults: [UUID: SharedPlanMutationResult] = [:]
     private var createdInvitations: [UUID: SharedPlanCreatedInvitation] = [:]
     private var invitationPlans: [String: String] = [:]
@@ -401,6 +404,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
               state.plan.lifecycle == .active
         else { throw URLError(.badServerResponse) }
         let sessionID = UUID()
+        openedSessionCount += 1
         await state.document.beginSyncSession(id: sessionID)
         connections[socket.connectionID] = Connection(
             planID: planID,
