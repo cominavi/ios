@@ -1536,6 +1536,35 @@ final class SharedPlanStore {
         )
     }
 
+    /// Adds circles in one batch, one `circle.presence` operation each and
+    /// one flush (design §5.8). With `need`, its circle and the want go in
+    /// the same batch (§5.9). Circles already in the plan are skipped.
+    /// Returns how many operations committed.
+    @discardableResult
+    func addCircles(
+        _ keys: [SharedPlanCircleKey],
+        wanting need: SharedPlanPurchaseNeed? = nil,
+        at needCircle: SharedPlanCircleKey? = nil,
+        to planID: String,
+        now: Date = Date()
+    ) async throws -> Int {
+        await loadBoard(planID: planID)
+        let inPlan = Set(
+            boardSources[planID]?.circles
+                .filter { $0.presence == .present }
+                .map(\.key) ?? []
+        )
+        let mutations = SharedPlanWritePlanner.addCircles(
+            keys,
+            inPlan: inPlan,
+            wanting: need,
+            at: needCircle
+        )
+        let (completed, failure) = try await performBatch(mutations, planID: planID, now: now)
+        if let failure, completed == 0 { throw failure }
+        return completed
+    }
+
     @discardableResult
     func removeCircle(
         _ key: SharedPlanCircleKey,
@@ -3316,21 +3345,37 @@ final class SharedPlanStore {
         }
         let source = try await document.boardSource()
         var newFields: [Int: Set<String>] = [:]
+        // A circle an earlier operation of this batch adds (§5.9: the circle
+        // and its first want in one batch).
+        var addedInBatch: Set<SharedPlanCircleKey> = []
         for mutation in mutations {
             let key = mutation.circleKey
             switch mutation {
-            case .setCirclePresence, .resolveCircleParent, .resolveNeedParent:
+            case .setCirclePresence(_, .active):
+                addedInBatch.insert(key)
+                continue
+            case .setCirclePresence(_, .removed):
+                addedInBatch.remove(key)
+                continue
+            case .resolveCircleParent, .resolveNeedParent:
                 // Adding, removing and combining circles have their own checks.
                 continue
             default:
                 break
             }
-            guard let circle = source.circles.first(where: { $0.key == key }),
-                  circle.presence == .present,
-                  circle.rootOperationIDs.count <= 1
-            else { throw SharedPlanError.planNotFound }
+            let circle = source.circles.first { $0.key == key }
+            if addedInBatch.contains(key) {
+                guard (circle?.rootOperationIDs.count ?? 0) <= 1 else {
+                    throw SharedPlanError.planNotFound
+                }
+            } else {
+                guard let circle,
+                      circle.presence == .present,
+                      circle.rootOperationIDs.count <= 1
+                else { throw SharedPlanError.planNotFound }
+            }
             if case let .setCommunication(_, field, _) = mutation,
-               circle.communication[field] == nil
+               circle?.communication[field] == nil
             {
                 newFields[key.wcID, default: []].insert(field)
             }

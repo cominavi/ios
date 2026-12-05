@@ -617,6 +617,30 @@ enum SharedPlanWritePlanner {
         return plan
     }
 
+    // MARK: Adding circles (§5.8, §5.9)
+
+    /// One `circle.presence` operation for each circle that is not in the
+    /// plan yet, in the order given and each once, then the first want, if
+    /// any, at its circle. The store runs them as one batch.
+    static func addCircles(
+        _ keys: [SharedPlanCircleKey],
+        inPlan: Set<SharedPlanCircleKey>,
+        wanting need: SharedPlanPurchaseNeed? = nil,
+        at needCircle: SharedPlanCircleKey? = nil
+    ) -> [SharedPlanDurableMutation] {
+        var seen = inPlan
+        var mutations: [SharedPlanDurableMutation] = []
+        var ordered = keys
+        if let needCircle { ordered.append(needCircle) }
+        for key in ordered where seen.insert(key).inserted {
+            mutations.append(.setCirclePresence(key, .active))
+        }
+        if let need, let needCircle {
+            mutations.append(.createNeed(need, circle: needCircle))
+        }
+        return mutations
+    }
+
     // MARK: Undo
 
     /// Writes each register back only if it still holds what the action

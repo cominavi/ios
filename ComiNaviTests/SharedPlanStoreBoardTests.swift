@@ -169,6 +169,47 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         await store.stopSync(planID: planA)
     }
 
+    func testAddingCirclesAndAFirstWantIsOneBatch() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntilSynchronized(store)
+        let comiketNo = try XCTUnwrap(store.plans.first { $0.id == planA }?.comiketNo)
+        let first = try XCTUnwrap(SharedPlanCircleKey(comiketNo: comiketNo, wcID: 19_100_001))
+        let second = try XCTUnwrap(SharedPlanCircleKey(comiketNo: comiketNo, wcID: 19_100_002))
+        let present = try XCTUnwrap(SharedPlanCircleKey(comiketNo: comiketNo, wcID: ScenarioSeed.smycke))
+        let sessions = await server.openedSessionCount
+
+        let added = try await store.addCircles([first, present, second, first], to: planA)
+        XCTAssertEqual(added, 2, "a circle already in the plan or named twice is added once")
+
+        let need = SharedPlanPurchaseNeed(
+            id: UUID(),
+            requesterUserID: me,
+            itemName: "新刊",
+            unitPrice: 500,
+            wantedQuantity: 2
+        )
+        let third = try XCTUnwrap(SharedPlanCircleKey(comiketNo: comiketNo, wcID: 19_100_003))
+        let withNeed = try await store.addCircles([], wanting: need, at: third, to: planA)
+        XCTAssertEqual(withNeed, 2, "the circle and its first want commit together")
+
+        try await waitUntil("the board to show the added circles and the want") {
+            await store.loadBoard(planID: self.planA)
+            guard let board = store.board(planID: self.planA, me: self.me) else { return false }
+            return board.circle(first.wcID) != nil
+                && board.circle(second.wcID) != nil
+                && board.circle(third.wcID)?.items.map(\.name) == ["新刊"]
+        }
+        try await waitUntil("the adds to reach the server") {
+            store.documentSnapshots[self.planA]?.pendingOperationIDs.isEmpty == true
+        }
+        let sessionsAfter = await server.openedSessionCount
+        XCTAssertEqual(sessionsAfter, sessions, "adding circles must not reopen the sync session")
+        await store.stopSync(planID: planA)
+    }
+
     /// Count Both on the team plan's double-bought want: recorded, with no
     /// Undo to offer, so no toast can put one side's count back.
     func testCountBothOffersNoUndo() async throws {

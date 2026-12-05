@@ -459,6 +459,30 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertNotNil(item.soldOut)
     }
 
+    // MARK: Adding circles
+
+    func testAddingCirclesWritesOnePresenceEachThenTheFirstWant() throws {
+        let a = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 104, wcID: 1))
+        let b = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 104, wcID: 2))
+        let c = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 104, wcID: 3))
+        XCTAssertEqual(
+            Planner.addCircles([a, b, a, c], inPlan: [b]),
+            [.setCirclePresence(a, .active), .setCirclePresence(c, .active)]
+        )
+        let need = SharedPlanPurchaseNeed(
+            id: UUID(), requesterUserID: "mika", itemName: "新刊", unitPrice: nil, wantedQuantity: 1
+        )
+        XCTAssertEqual(
+            Planner.addCircles([], inPlan: [], wanting: need, at: c),
+            [.setCirclePresence(c, .active), .createNeed(need, circle: c)]
+        )
+        XCTAssertEqual(
+            Planner.addCircles([], inPlan: [c], wanting: need, at: c),
+            [.createNeed(need, circle: c)],
+            "a circle already in the plan gets only the want"
+        )
+    }
+
     func testVerbsWaitWhileACircleIsBeingCombined() async throws {
         let plan = try await BoardPlan(addCircle: false)
         let other = try await plan.fork()
