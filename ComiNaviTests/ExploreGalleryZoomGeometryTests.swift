@@ -1700,7 +1700,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     }
 
     @MainActor
-    func testCellsBuiltAtRestCarryIntoAPinchAndRetireAFewPerFrameOnAScroll() {
+    func testCellsBuiltAtRestCarryIntoAPinchAndRetireAFewPerFrameWhenTheyLeaveTheTarget() {
         let (layout, view, source) = makeLayout(offsetY: 1_000)
         defer { withExtendedLifetime(source) {} }
         let state = arrangements.aligned(
@@ -1717,8 +1717,8 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         layout.setRestWarmTarget([1: one, 3: three, 2: items(2)])
         let budget = ExploreGalleryLayout.warmingBudget
         XCTAssertEqual(budget, 4)
-        XCTAssertTrue(layout.buildRestWarmItems(count: budget), "one left")
-        XCTAssertFalse(layout.buildRestWarmItems(count: budget), "all built")
+        XCTAssertTrue(layout.buildRestWarmItems(builds: budget, retires: budget), "one left")
+        XCTAssertFalse(layout.buildRestWarmItems(builds: budget, retires: budget), "all built")
         XCTAssertEqual(layout.aheadItems, [1: Set(one), 3: Set(three)], "never the rest arrangement")
         let ahead = (layout.layoutAttributesForElements(in: view.bounds) ?? []).filter {
             $0.indexPath.section != ExploreGalleryLayout.section(forColumns: 2)
@@ -1751,15 +1751,20 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
             XCTAssertEqual(restAttributes.first { $0.indexPath == indexPath }?.alpha, 0)
         }
 
-        // A scroll retires them, a few per frame.
+        // A scroll keeps the neighbours' cells: the gallery moves the
+        // target with it, and a pinch from the scroll finds them built.
+        let neighbours = layout.aheadItems.filter { $0.key != 2 }
+        layout.invalidateLayout(with: layout.invalidationContext(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)))
+        XCTAssertEqual(layout.aheadItems.filter { $0.key != 2 }, neighbours)
+
+        // Those the target no longer wants retire, a few per frame.
+        layout.setRestWarmTarget([:])
         var count = layout.aheadItems.values.map(\.count).reduce(0, +)
         XCTAssertGreaterThan(count, 2 * ExploreGalleryLayout.retireBudget)
         var frames = 0
-        while layout.shouldInvalidateLayout(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)) {
-            layout.invalidateLayout(with: layout.invalidationContext(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)))
+        while layout.buildRestWarmItems(builds: 1, retires: ExploreGalleryLayout.retireBudget) {
             let next = layout.aheadItems.values.map(\.count).reduce(0, +)
-            XCTAssertLessThanOrEqual(count - next, ExploreGalleryLayout.retireBudget)
-            XCTAssertLessThan(next, count)
+            XCTAssertEqual(count - next, ExploreGalleryLayout.retireBudget)
             count = next
             frames += 1
             if frames > 200 { break }

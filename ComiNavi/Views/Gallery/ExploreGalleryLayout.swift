@@ -69,14 +69,17 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// Each warming arrangement's lead in the previous frame.
     private var warmLeads: [Int: CGFloat] = [:]
     /// At rest, the cells wanted ahead, by arrangement, most wanted first,
-    /// for the grid where it rests now. `buildRestWarmItems(count:)` moves
+    /// for the grid where it rests now. `buildRestWarmItems(builds:retires:)` moves
     /// `aheadItems` toward it.
     private var restWarmTarget: [Int: [Int]] = [:]
     /// Cells built ahead per frame, shared by every arrangement in the frame.
     static let warmingBudget = 4
     /// Cells built ahead per frame at most, when the zoom moves so fast toward
     /// an arrangement that the budget would not finish it before it fades in.
-    static let warmingLimit = 10
+    /// A new cell costs a frame most of a millisecond of main-thread time
+    /// (configuring it, laying it out, drawing its text in the commit), so
+    /// this keeps a pinch frame that builds them inside a 120 Hz frame.
+    static let warmingLimit = 6
     /// Cells retired per frame during a pinch, at rest and in a scroll.
     static let retireBudget = 4
     /// Cells retired per frame during a settle.
@@ -242,18 +245,18 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
 
     /// Asks for cells built ahead for `target`'s items (by arrangement, most
     /// wanted first) while the grid stays where it is now.
-    /// `buildRestWarmItems(count:)` builds them and retires the others.
+    /// `buildRestWarmItems(builds:retires:)` builds them and retires the others.
     func setRestWarmTarget(_ target: [Int: [Int]]) {
         guard zoomFrame == nil else { return }
         restWarmTarget = target.filter { $0.key != restColumns }
     }
 
-    /// Builds up to `count` more cells toward the rest target, taking the
-    /// arrangements in turn, and retires up to `count` that it does not
+    /// Builds up to `builds` more cells toward the rest target, taking the
+    /// arrangements in turn, and retires up to `retires` that it does not
     /// want. Returns false once there is nothing left to do, or the grid
     /// has started zooming.
     @discardableResult
-    func buildRestWarmItems(count: Int) -> Bool {
+    func buildRestWarmItems(builds count: Int, retires: Int) -> Bool {
         guard zoomFrame == nil else { return false }
         var queues = restWarmTarget.sorted { $0.key < $1.key }.map { columns, items in
             (columns: columns, items: items.filter { !(aheadItems[columns]?.contains($0) ?? false) }[...])
@@ -267,14 +270,14 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             }
         }
         let unwanted = unwantedRestItems()
-        for (columns, item) in unwanted.prefix(count) {
+        for (columns, item) in unwanted.prefix(retires) {
             aheadItems[columns]?.remove(item)
         }
         aheadItems = aheadItems.filter { !$0.value.isEmpty }
         if added > 0 || !unwanted.isEmpty {
             invalidateLayout(with: ExploreGalleryLayoutInvalidationContext())
         }
-        return queues.contains { !$0.items.isEmpty } || unwanted.count > count
+        return queues.contains { !$0.items.isEmpty } || unwanted.count > retires
     }
 
     /// The cells kept at rest that the rest target does not want: first
@@ -390,16 +393,13 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         return zoomFrame != nil || !aheadItems.isEmpty
     }
 
-    /// A scroll at rest: the cells built ahead were for a pinch where the
-    /// grid was. A few retire per frame; the rest arrangement's cards that
-    /// come on screen draw it.
+    /// A scroll at rest: the rest arrangement's cards built ahead that
+    /// come on screen draw it. The others stay; the gallery moves the rest
+    /// target with the scroll, and the cells it no longer wants retire a
+    /// few per frame (`buildRestWarmItems(builds:retires:)`).
     private func retireRestItemsForScroll() {
-        restWarmTarget = [:]
         if let rest = aheadItems[restColumns] {
             aheadItems[restColumns] = rest.filter { !restItemIsOnScreen($0) }
-        }
-        for (columns, item) in unwantedRestItems().prefix(Self.retireBudget) {
-            aheadItems[columns]?.remove(item)
         }
         aheadItems = aheadItems.filter { !$0.value.isEmpty }
     }

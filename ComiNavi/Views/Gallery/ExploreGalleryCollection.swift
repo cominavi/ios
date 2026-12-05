@@ -1163,8 +1163,65 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         private func prefetchNeighbourCovers() {
             guard case .rest = phase, let collectionView, let layout, let arrangements = layout.arrangements,
-                  !circles.isEmpty, !collectionView.isDragging, !collectionView.isDecelerating
+                  !collectionView.isDragging, !collectionView.isDecelerating,
+                  let plan = neighbourPlan(withCovers: true)
             else { return }
+            if !prefetchCovers(of: plan.covers, arrangements: arrangements) {
+                scheduleNeighbourPrefetch(after: .milliseconds(150))
+            }
+            prefetchedItems = []
+            warmTargetOffset = collectionView.contentOffset.y
+            layout.setRestWarmTarget(plan.cells)
+            startRestWarming()
+            fillCardViewPool(arrangements)
+        }
+
+        /// The content offset the rest target of cells built ahead was made
+        /// for (see `followScrollWithWarmCells`).
+        private var warmTargetOffset: CGFloat?
+        /// The speed of a scroll at rest, in points per second, and its last
+        /// offset and time.
+        private var scrollSpeed: CGFloat = 0
+        private var lastScroll: (offset: CGFloat, time: CFTimeInterval)?
+        /// Slower than this a scroll at rest keeps building cells ahead, one
+        /// per frame: a pinch that starts from a slow scroll or a drag that
+        /// turns into a pinch then finds the neighbours' cells built.
+        private static var warmingScrollSpeed: CGFloat { 1_500 }
+
+        /// Moves the cells built ahead with a scroll at rest. Every half row
+        /// the target follows the grid, so the cells already built for cards
+        /// still in reach stay, and only those that left it retire. Without
+        /// this every cell built ahead would retire during the scroll, and a
+        /// pinch that starts from it would build a screenful in its first
+        /// frame.
+        private func followScrollWithWarmCells() {
+            guard case .rest = phase, let collectionView, let layout, let arrangements = layout.arrangements
+            else { return }
+            let now = CACurrentMediaTime()
+            let offset = collectionView.contentOffset.y
+            if let lastScroll, now > lastScroll.time {
+                let speed = abs(offset - lastScroll.offset) / CGFloat(now - lastScroll.time)
+                scrollSpeed = (scrollSpeed + speed) / 2
+            }
+            lastScroll = (offset, now)
+            let step = arrangements[layout.restColumns].rowPitch / 2
+            if let warmTargetOffset, abs(offset - warmTargetOffset) < step { return }
+            guard let plan = neighbourPlan(withCovers: false) else { return }
+            warmTargetOffset = offset
+            layout.setRestWarmTarget(plan.cells)
+            startRestWarming()
+        }
+
+        /// Where the arrangements either side of the rest one join a pinch
+        /// from here: the cells to keep built ahead for them, by arrangement,
+        /// most wanted first, and with `withCovers` the covers to load first,
+        /// nearest the middle of the screen first.
+        private func neighbourPlan(
+            withCovers: Bool
+        ) -> (covers: [ExploreGalleryLayoutItem], cells: [Int: [Int]])? {
+            guard case .rest = phase, let collectionView, let layout, let arrangements = layout.arrangements,
+                  !circles.isEmpty
+            else { return nil }
             let rest = ExploreGalleryZoomState(
                 columns: layout.restColumns,
                 pose: .rest(boundsOrigin: collectionView.bounds.origin)
@@ -1195,7 +1252,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 )
                 let resting = ExploreGalleryPose.anchoring(shared, at: joining.viewportPoint(shared), scale: 1)
                 var seen: Set<ExploreGalleryLayoutItem> = []
-                for each in [pose, resting] {
+                for each in withCovers ? [pose, resting] : [] {
                     for entry in coverItems(of: columns, pose: each, in: viewport, arrangements: arrangements)
                         where seen.insert(entry).inserted
                     {
@@ -1237,26 +1294,29 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 }
                 warmTarget[columns] = cells
             }
-            let ordered = items.sorted { $0.distance < $1.distance }.map(\.entry)
-            if !prefetchCovers(of: ordered, arrangements: arrangements) {
-                scheduleNeighbourPrefetch(after: .milliseconds(150))
-            }
-            prefetchedItems = []
-            layout.setRestWarmTarget(warmTarget)
-            startRestWarming()
-            fillCardViewPool(arrangements)
+            return (items.sorted { $0.distance < $1.distance }.map(\.entry), warmTarget)
         }
 
         /// Builds the cells the layout keeps built ahead at rest, a few per
-        /// display frame, until they are all built or the grid moves.
+        /// display frame, and retires those it no longer wants, until there
+        /// is nothing left to do or the grid zooms. During a scroll it builds
+        /// one per frame, and none while the scroll is fast.
         private func startRestWarming() {
             guard restWarmLink == nil else { return }
             let target = ExploreGalleryDisplayLinkTarget { [weak self] link in
-                guard let self, case .rest = self.phase,
-                      self.layout?.buildRestWarmItems(count: ExploreGalleryLayout.warmingBudget) == true
-                else {
+                guard let self, case .rest = self.phase, let collectionView = self.collectionView else {
                     link.invalidate()
                     self?.restWarmLink = nil
+                    return
+                }
+                let scrolling = collectionView.isDragging || collectionView.isDecelerating
+                let builds = scrolling
+                    ? (self.scrollSpeed < Self.warmingScrollSpeed ? 1 : 0)
+                    : ExploreGalleryLayout.warmingBudget
+                guard self.layout?.buildRestWarmItems(builds: builds, retires: ExploreGalleryLayout.retireBudget) == true
+                else {
+                    link.invalidate()
+                    self.restWarmLink = nil
                     return
                 }
             }
@@ -1535,7 +1595,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         // MARK: Scrolling
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-            cancelNeighbourPrefetch()
+            // The covers wait for the scroll to end; the cells built ahead
+            // follow it (see `followScrollWithWarmCells`).
+            neighbourPrefetch?.cancel()
+            neighbourPrefetch = nil
+            ExploreGalleryCardViewPool.shared.stopFilling()
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            followScrollWithWarmCells()
         }
 
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
