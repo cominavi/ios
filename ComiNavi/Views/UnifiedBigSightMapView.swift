@@ -181,6 +181,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onLocate: onLocate
         )
         renderer.drawsVenueFromVectorMap = host.usesVectorBaseMap
+        renderer.drawsFacilitiesFromVectorMap = host.usesVectorBaseMap && VenueBaseMap.bundledHasFacilities
         host.mapView.presentScene(renderer)
         host.mapView.ignoresSiblingOrder = true
         host.mapView.shouldCullNonVisibleNodes = true
@@ -1643,10 +1644,10 @@ final class UnifiedBigSightScene: SKScene {
     private(set) var scope: MapScreenModel.Scope = .campus
     private(set) var selectedMapID: Int?
     /// With `VectorBaseMapSwitch` on, MapLibre draws the venue from our base
-    /// map. The scene then hides everything it draws from other sources: the
-    /// official raster artwork, its floors, tables and block letters, the
-    /// OpenStreetMap footways, and the facility icons. Hall badges, circle
-    /// overlays and the user's position stay.
+    /// map. The scene then hides what it draws from other sources: the
+    /// official raster artwork, its floors, tables, table numbers and block
+    /// letters, and the OpenStreetMap footways. Hall badges, circle overlays
+    /// and the user's position stay.
     var drawsVenueFromVectorMap = false {
         didSet {
             guard drawsVenueFromVectorMap != oldValue else { return }
@@ -1654,6 +1655,18 @@ final class UnifiedBigSightScene: SKScene {
             applyLevelOfDetail()
         }
     }
+    /// The facility icons give way only once the base map has facilities of
+    /// its own (`VenueBaseMap.bundledHasFacilities`); until then they keep
+    /// their taps and VoiceOver callouts.
+    var drawsFacilitiesFromVectorMap = false {
+        didSet {
+            guard drawsFacilitiesFromVectorMap != oldValue else { return }
+            applyLevelOfDetail()
+        }
+    }
+    /// Halls whose badge faded only because the vector map names them. They
+    /// keep their VoiceOver button.
+    private var vectorFadedVenueIDs: Set<Int> = []
     var isRasterVenueHidden: Bool { staticRoot.isHidden }
     var onViewportChange: ((CatalogMapViewport) -> Void)?
     var onCameraChange: (() -> Void)?
@@ -2901,7 +2914,7 @@ final class UnifiedBigSightScene: SKScene {
         pedestrianRoot.isHidden = pedestrianRoot.alpha <= 0
         tableRoot.isHidden = zoom < 2.2
         blockLabelRoot.isHidden = zoom < 10 || zoom > 65
-        tableLabelRoot.isHidden = zoom < 32
+        tableLabelRoot.isHidden = zoom < 32 || drawsVenueFromVectorMap
         staticRoot.alpha = isSearchActive ? Self.searchBaseMapAlpha : 1
         tableLabelRoot.alpha = isSearchActive ? Self.searchBaseMapAlpha : 1
         genreRoot.alpha = isSearchActive ? 0.12 : 1
@@ -2918,7 +2931,7 @@ final class UnifiedBigSightScene: SKScene {
             let isVenue = marker.venueID != nil
             // Search hides facility icons only. Hall badges stay, and halls
             // without a match dim.
-            let isVisible = isVenue ? vectorBadgeOpacity > 0 : (!isSearchActive && !drawsVenueFromVectorMap)
+            let isVisible = isVenue ? vectorBadgeOpacity > 0 : (!isSearchActive && !drawsFacilitiesFromVectorMap)
             var searchAlpha: CGFloat = 1
             if isSearchActive, let venueID = marker.venueID,
                 !searchMatchedVenueIDs.contains(venueID)
@@ -2934,6 +2947,20 @@ final class UnifiedBigSightScene: SKScene {
                 ) * searchAlpha * (isVenue ? vectorBadgeOpacity : 1)
                 : 0
             marker.node.isHidden = marker.node.alpha <= 0
+            if let venueID = marker.venueID {
+                let fadedByVectorNames =
+                    vectorBadgeOpacity <= 0.05
+                    && UnifiedMapLevelOfDetail.opacity(
+                        at: zoom,
+                        minimumZoom: marker.minimumZoom,
+                        maximumZoom: marker.maximumZoom
+                    ) > 0.05
+                if fadedByVectorNames {
+                    vectorFadedVenueIDs.insert(venueID)
+                } else {
+                    vectorFadedVenueIDs.remove(venueID)
+                }
+            }
             marker.label.alpha = UnifiedMapLevelOfDetail.opacity(
                 at: zoom,
                 minimumZoom: marker.labelMinimumZoom,
@@ -3149,8 +3176,7 @@ final class UnifiedBigSightScene: SKScene {
         guard view != nil else { return [] }
         return venueMarkers.compactMap { marker in
             guard let venueID = marker.venueID,
-                !marker.node.isHidden,
-                marker.node.alpha > 0.05
+                (!marker.node.isHidden && marker.node.alpha > 0.05) || vectorFadedVenueIDs.contains(venueID)
             else { return nil }
             var frame = badgeViewRect(marker)
             if !marker.label.isHidden {

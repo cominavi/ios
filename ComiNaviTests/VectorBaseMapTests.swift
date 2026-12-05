@@ -237,6 +237,31 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertFalse(renderer.isRasterVenueHidden)
     }
 
+    @MainActor
+    func testFacilityIconsStayUntilTheBaseMapHasFacilities() {
+        let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
+            id: .init(day: 1, mapIDs: []),
+            venues: [],
+            connections: [],
+            facilities: BigSightMapContextCatalog.permanentFacilities,
+            bounds: CGRect(x: -2_000, y: -2_000, width: 4_000, height: 4_000)
+        ))
+        let rasterCount = renderer.visibleFacilityMarkerCount
+        XCTAssertGreaterThan(rasterCount, 0)
+        renderer.drawsVenueFromVectorMap = true
+        XCTAssertEqual(renderer.visibleFacilityMarkerCount, rasterCount)
+        renderer.drawsFacilitiesFromVectorMap = true
+        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
+    }
+
+    func testFacilitiesInTheBaseMapAreDetected() throws {
+        let facility: [String: Any] = ["type": "Feature", "properties": ["class": "facility"], "geometry": NSNull()]
+        let hall: [String: Any] = ["type": "Feature", "properties": ["class": "hall"], "geometry": NSNull()]
+        XCTAssertTrue(VenueBaseMap.hasFacilities(["type": "FeatureCollection", "features": [hall, facility]]))
+        XCTAssertFalse(VenueBaseMap.hasFacilities(["type": "FeatureCollection", "features": [hall]]))
+        XCTAssertEqual(VenueBaseMap.bundledHasFacilities, VenueBaseMap.hasFacilities(try VenueBaseMap.load()))
+    }
+
     // MARK: Helpers
 
     private func composed(level: Int) throws -> [String: Any] {
