@@ -114,6 +114,20 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         #endif
     }
 
+    /// A tapped Shared Plan notification opens what it was about (design
+    /// §4.2, §9 item 6).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let event = SharedPlanPushEvent.parse(response.notification.request.content.userInfo)
+        else { return }
+        await MainActor.run {
+            AppData.sharedPlanRouter.open(.event(planID: event.planID, eventID: event.eventID))
+        }
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification

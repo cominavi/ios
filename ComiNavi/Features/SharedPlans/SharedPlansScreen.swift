@@ -587,9 +587,33 @@ struct SharedPlansScreen: View {
             )
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
+        case let .event(planID, eventID):
+            Task { await openEvent(planID: planID, eventID: eventID) }
         case .plan:
             break
         }
+    }
+
+    /// Opens a notification's circle, item or question once the plan and
+    /// the inbox have it.
+    private func openEvent(planID: String, eventID: String) async {
+        let model = model(planID)
+        if model.board == nil { await model.load() }
+        if !store.notifications.contains(where: { $0.id == eventID }) {
+            try? await store.refreshNotifications(limit: 50)
+        }
+        guard let board = model.board,
+              let route = SharedPlanActivityFeed.route(
+                  SharedPlanActivity.target(
+                      eventID: eventID,
+                      notifications: store.notifications,
+                      ledger: store.boardSources[planID]?.ledger ?? []
+                  ),
+                  planID: planID,
+                  board: board
+              )
+        else { return }
+        navigationPath.append(route)
     }
 
     private func completeQueuedSheetTransition() {

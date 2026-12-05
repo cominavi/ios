@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Requests from outside the Shared Plans tab (design §4.2): open a plan
-/// after joining it, or a circle from circle detail. The shell switches to
+/// after joining it, a circle from circle detail, or what a notification
+/// was about. The shell switches to
 /// the tab; the tab carries the request out and clears it.
 @MainActor
 @Observable
@@ -13,11 +14,15 @@ final class SharedPlanRouter {
         case plan(id: String, joinedName: String?)
         /// Select the plan and push the circle's screen.
         case circle(planID: String, wcID: Int)
+        /// Select the plan and open the event's circle, with its item or
+        /// question on top (a tapped push notification).
+        case event(planID: String, eventID: String)
 
         var planID: String {
             switch self {
             case let .plan(id, _): id
             case let .circle(planID, _): planID
+            case let .event(planID, _): planID
             }
         }
     }
