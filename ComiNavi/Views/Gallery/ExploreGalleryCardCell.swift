@@ -110,6 +110,16 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
         set {}
     }
 
+    /// A cell built ahead for a zoom is drawn at zero opacity; VoiceOver and
+    /// UI tests see only the cards on screen.
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        let drawn = layoutAttributes.alpha > 0
+        if accessibilityElementsHidden == drawn {
+            accessibilityElementsHidden = !drawn
+        }
+    }
+
     /// The layout gives every cell its size; asking the cell would only run
     /// Auto Layout over views that do not use it, for every cell in every
     /// frame of a zoom.

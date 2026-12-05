@@ -181,6 +181,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// Every cell this collection view has made. A cell lives as long as
         /// the collection view, in use or waiting for reuse.
         private var madeCells: Set<ObjectIdentifier> = []
+        /// Builds the layout's cells ahead at rest (see `startRestWarming`).
+        private var restWarmLink: CADisplayLink?
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
         private var drawnWarming: Set<Int> = []
@@ -612,7 +614,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     probeFingerContent = [:]
                     followProbeFingerContent(tracker.state, touches: touches, warming: [], arrangements: arrangements)
                 #endif
-                draw(tracker.state, arrangements: arrangements)
+                draw(tracker.state, arrangements: arrangements, warming: tracker.warming)
                 pinchPictures = []
                 notePinchPicture(touchTime: now)
                 #if DEBUG
@@ -781,10 +783,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
             guard gesture.state == .began, acceptsCardTouches,
-                  let collectionView,
-                  let indexPath = collectionView.indexPathForItem(
-                      at: gesture.location(in: collectionView)
-                  ),
+                  let collectionView
+            else { return }
+            let location = gesture.location(in: collectionView)
+            // Cells built ahead for a zoom share the screen with the ones
+            // drawn, at zero opacity; only a drawn one is under the finger.
+            guard let cell = collectionView.visibleCells.first(where: {
+                $0.alpha > 0.01 && !$0.isHidden && $0.frame.contains(location)
+            }),
+                  let indexPath = collectionView.indexPath(for: cell),
                   circles.indices.contains(indexPath.item)
             else { return }
             parent.onLongPress(circles[indexPath.item].id)
@@ -966,18 +973,20 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private func cancelNeighbourPrefetch() {
             neighbourPrefetch?.cancel()
             neighbourPrefetch = nil
+            stopRestWarming()
             ExploreGalleryCardViewPool.shared.stopFilling()
         }
 
-        /// About how many cells a zoom draws at once at most: the three
-        /// arrangements with the most cards on screen, each over the screen
-        /// and a row past its top and bottom edges.
+        /// About how many cells a zoom keeps at once at most: the three
+        /// arrangements with the most cards on screen (two crossfading and
+        /// one built ahead), each over the screen and the reach past its
+        /// edges that the layout builds ahead, and a row more.
         private func zoomCellEstimate(_ arrangements: ExploreGalleryArrangements) -> Int {
             guard let collectionView else { return 0 }
-            let height = collectionView.bounds.height
+            let height = collectionView.bounds.height * (1 + 2 * ExploreGalleryLayout.overscan)
             let counts = arrangements.columnRange.map { columns in
                 let arrangement = arrangements[columns]
-                let rows = Int(ceil(height / max(arrangement.rowPitch, 1))) + 2
+                let rows = Int(ceil(height / max(arrangement.rowPitch, 1))) + 1
                 return min(rows * columns, arrangement.itemCount)
             }
             return counts.sorted(by: >).prefix(3).reduce(0, +)
@@ -1001,7 +1010,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             )
             let viewport = CGRect(origin: .zero, size: collectionView.bounds.size)
             let middle = CGPoint(x: viewport.midX, y: viewport.midY)
+            let overscan = ExploreGalleryLayout.overscan
+            let reach = viewport.insetBy(dx: -viewport.width * overscan, dy: -viewport.height * overscan)
             var items: [(entry: ExploreGalleryLayoutItem, distance: CGFloat)] = []
+            var warmTarget: [Int: [Int]] = [:]
             for columns in [rest.columns - 1, rest.columns + 1] where arrangements.columnRange.contains(columns) {
                 guard let placed = arrangements.placement(
                     of: columns, in: rest, from: rest.columns, reference: middle
@@ -1020,13 +1032,41 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     let point = pose.viewportPoint(arrangements[columns].center(ofItem: entry.item))
                     items.append((entry, hypot(point.x - middle.x, point.y - middle.y)))
                 }
+                // Its cells too, with the cards just past the screen's edges.
+                warmTarget[columns] = coverItems(of: columns, pose: pose, in: reach, arrangements: arrangements)
+                    .map(\.item)
             }
             let ordered = items.sorted { $0.distance < $1.distance }.map(\.entry)
             if !prefetchCovers(of: ordered, arrangements: arrangements) {
                 scheduleNeighbourPrefetch(after: .milliseconds(150))
             }
             prefetchedItems = []
+            layout.setRestWarmTarget(warmTarget)
+            startRestWarming()
             fillCardViewPool(arrangements)
+        }
+
+        /// Builds the cells the layout keeps built ahead at rest, a few per
+        /// display frame, until they are all built or the grid moves.
+        private func startRestWarming() {
+            guard restWarmLink == nil else { return }
+            let target = ExploreGalleryDisplayLinkTarget { [weak self] link in
+                guard let self, case .rest = self.phase,
+                      self.layout?.buildRestWarmItems(count: ExploreGalleryLayout.warmingBudget) == true
+                else {
+                    link.invalidate()
+                    self?.restWarmLink = nil
+                    return
+                }
+            }
+            let link = CADisplayLink(target: target, selector: #selector(ExploreGalleryDisplayLinkTarget.tick(_:)))
+            link.add(to: .main, forMode: .common)
+            restWarmLink = link
+        }
+
+        private func stopRestWarming() {
+            restWarmLink?.invalidate()
+            restWarmLink = nil
         }
 
         /// The settle's offset `time` after its start: from where the bars
@@ -1083,7 +1123,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 draw(
                     settle.state(at: time),
                     arrangements: arrangements,
-                    warming: [settle.columns],
+                    warming: settleWarming(settle, arrangements: arrangements),
                     offsetY: settleOffsetY(settle, at: time)
                 )
             }
@@ -1167,14 +1207,24 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 finishSettle(settle.stopped(at: time, viewport: viewport(of: collectionView)))
             } else {
                 // The arrangement it settles in stays built ahead (its cells
-                // from the pinch kept) until it fades in.
+                // from the pinch kept) until it fades in, and so do the ones
+                // either side of it, for the next pinch.
                 draw(
                     settle.state(at: time),
                     arrangements: arrangements,
-                    warming: [settle.columns],
+                    warming: settleWarming(settle, arrangements: arrangements),
                     offsetY: settleOffsetY(settle, at: time)
                 )
             }
+        }
+
+        /// The arrangements a settle keeps built: the one it settles in and
+        /// the ones either side of it.
+        private func settleWarming(
+            _ settle: ExploreGallerySettle,
+            arrangements: ExploreGalleryArrangements
+        ) -> Set<Int> {
+            arrangements.neighbours(of: settle.columns).union([settle.columns])
         }
 
         private func viewport(of collectionView: UICollectionView) -> ExploreGalleryViewport {
@@ -1194,8 +1244,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             stopDisplayLink()
             let previousColumns = layout.restColumns
             UIView.performWithoutAnimation {
-                layout.setZoomFrame(nil, restColumns: settle.columns)
+                // The offset first: the zoom is locked to the viewport, so
+                // this moves nothing, and the rest layout then keeps the
+                // cells built ahead where the grid rests.
                 collectionView.contentOffset = settle.restOffset
+                layout.setZoomFrame(nil, restColumns: settle.columns)
                 collectionView.layoutIfNeeded()
             }
             drawnState = nil

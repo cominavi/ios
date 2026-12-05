@@ -520,13 +520,16 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         return result
     }
 
-    /// The arrangement after the one nearest `x` in the direction the width
-    /// moves (-1 narrower, +1 wider), so its cells can be built ahead: from
-    /// the middle of one crossfade to the start of the next.
-    func nextColumns(fromLogWidth x: CGFloat, direction: Int) -> Int? {
-        guard direction != 0 else { return nil }
-        let next = nearestColumns(toLogWidth: x) + (direction < 0 ? 1 : -1)
-        return columnRange.contains(next) ? next : nil
+    /// The arrangements either side of `columns`, whose cells are built
+    /// ahead: a pinch either way brings one of them in next, and the one it
+    /// just left stays built for a pinch that turns back.
+    func neighbours(of columns: Int) -> Set<Int> {
+        Set([columns - 1, columns + 1].filter(columnRange.contains))
+    }
+
+    /// The arrangements either side of the one nearest `x`.
+    func neighbours(ofLogWidth x: CGFloat) -> Set<Int> {
+        neighbours(of: nearestColumns(toLogWidth: x))
     }
 
     // MARK: Crossfade
@@ -1089,10 +1092,9 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     /// touches was first seen.
     private(set) var startDistance: CGFloat
     private(set) var startRawLogWidth: CGFloat
-    /// The arrangement beyond the drawn width in the direction the fingers
-    /// last moved it; its cells are built ahead, a few per frame.
-    private(set) var warming: Set<Int> = []
-    private var direction = 0
+    /// The arrangements either side of the one nearest the drawn width;
+    /// their cells are built ahead, a few per frame.
+    private(set) var warming: Set<Int>
     private var samples: [Sample] = []
 
     private struct Sample: Equatable, Sendable {
@@ -1122,7 +1124,9 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         rawLogWidth = arrangements.unrubberBanded(arrangements.effectiveLogWidth(state))
         startRawLogWidth = rawLogWidth
         startDistance = Self.distance(of: touches)
-        let aligned = arrangements.aligned(state, reference: referencePoint)
+        let warming = arrangements.neighbours(ofLogWidth: arrangements.effectiveLogWidth(state))
+        self.warming = warming
+        let aligned = arrangements.aligned(state, reference: referencePoint, warming: warming)
         self.state = aligned
         anchor = aligned.pose.restPoint(referencePoint)
         samples = [Sample(
@@ -1145,7 +1149,6 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     ) -> ExploreGalleryZoomState {
         let current = Array(newTouches.prefix(2))
         guard !current.isEmpty else { return state }
-        let before = arrangements.effectiveLogWidth(state)
         if current.count == touches.count, !replacingTouches {
             move(to: current, time: time, arrangements: arrangements)
         } else if touches.count == 2, current.count == 1 {
@@ -1163,11 +1166,7 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         } else {
             rebase(on: current, arrangements: arrangements, time: time)
         }
-        let after = arrangements.effectiveLogWidth(state)
-        if abs(after - before) > 1e-4 {
-            direction = after < before ? -1 : 1
-        }
-        warming = arrangements.nextColumns(fromLogWidth: after, direction: direction).map { [$0] } ?? []
+        warming = arrangements.neighbours(ofLogWidth: arrangements.effectiveLogWidth(state))
         let base = state.columns
         state = arrangements.aligned(state, reference: referencePoint, warming: warming)
         if state.columns != base {

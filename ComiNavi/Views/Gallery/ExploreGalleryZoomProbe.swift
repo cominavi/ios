@@ -592,12 +592,13 @@ final class ExploreGalleryZoomProbe {
             }
         }
 
-        // Every visible cell: section, item, viewport center (model layer),
-        // the center the layout asked for, presentation center, scale, alpha.
+        // Every cell drawn (transparent ones are built ahead): section, item,
+        // viewport center (model layer), the center the layout asked for,
+        // presentation center, scale, alpha.
         var cells: [String] = []
         let presentedOrigin = collectionView.layer.presentation()?.bounds.origin ?? origin
         let arrangements = snapshot.arrangements
-        for cell in collectionView.visibleCells {
+        for cell in collectionView.visibleCells where !cell.isHidden && cell.alpha > 0 {
             guard let indexPath = collectionView.indexPath(for: cell) else { continue }
             let layer = cell.layer
             let presentation = layer.presentation() ?? layer
