@@ -314,27 +314,20 @@ struct SharedPlanItemRow: View {
         }
     }
 
-    /// A 44 pt band with its trailing control centred in it; at
-    /// accessibility sizes the control moves under the text at full width.
-    @ViewBuilder
+    /// A 44 pt band with its trailing control centred in it. The control
+    /// moves under the text when the two would crowd each other (§5.3.1).
     private func band<Leading: View, Trailing: View>(
         @ViewBuilder _ leading: () -> Leading,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 6) {
-                leading()
-                trailing()
-            }
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        } else {
-            HStack(spacing: 8) {
-                leading()
-                trailing()
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        SharedPlanBandLayout(
+            alwaysStacks: dynamicTypeSize.isAccessibilitySize,
+            stacksWhenCrowded: dynamicTypeSize > .large
+        ) {
+            leading()
+            trailing()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A control that is off stays hit-testable, so its tap never falls
@@ -393,6 +386,87 @@ private struct SharedPlanItemRowAccessibilityActions: ViewModifier {
             } else {
                 content
             }
+        }
+    }
+}
+
+/// A row band: its text, and a row button at the trailing edge on one line.
+/// The button is never squeezed into two lines. At sizes above the default
+/// the button moves under the text when the text would no longer fit on one
+/// line beside it, or the button would take more than 45% of the width; at
+/// accessibility sizes it always does. At the default size the text wraps
+/// to two lines beside the button, so rows keep the height of §5.3.1.
+struct SharedPlanBandLayout: Layout {
+    var alwaysStacks: Bool
+    var stacksWhenCrowded: Bool
+    var spacing: CGFloat = 8
+    var stackedSpacing: CGFloat = 6
+    var minHeight: CGFloat = 44
+
+    private struct Plan {
+        var stacked: Bool
+        var leading: CGSize
+        var trailing: CGSize
+    }
+
+    private func plan(width: CGFloat, subviews: Subviews) -> Plan {
+        guard let first = subviews.first else { return Plan(stacked: false, leading: .zero, trailing: .zero) }
+        let trailing = subviews.count > 1 ? subviews[1].sizeThatFits(.unspecified) : .zero
+        guard trailing.width > 0 else {
+            let leading = first.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            return Plan(stacked: false, leading: leading, trailing: .zero)
+        }
+        let beside = max(0, width - trailing.width - spacing)
+        var stacked = alwaysStacks
+        if !stacked, stacksWhenCrowded {
+            let oneLine = first.sizeThatFits(.unspecified)
+            stacked = trailing.width > width * 0.45 || oneLine.width > beside
+        }
+        if stacked {
+            let leading = first.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            return Plan(stacked: true, leading: leading, trailing: CGSize(width: min(trailing.width, width), height: trailing.height))
+        }
+        let leading = first.sizeThatFits(ProposedViewSize(width: beside, height: nil))
+        return Plan(stacked: false, leading: leading, trailing: trailing)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing
+        let plan = plan(width: width, subviews: subviews)
+        if plan.stacked {
+            let height = stackedSpacing + plan.leading.height + stackedSpacing + plan.trailing.height
+            return CGSize(width: width, height: max(minHeight, height))
+        }
+        return CGSize(width: width, height: max(minHeight, plan.leading.height, plan.trailing.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let first = subviews.first else { return }
+        let plan = plan(width: bounds.width, subviews: subviews)
+        if plan.stacked {
+            first.place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY + stackedSpacing),
+                proposal: ProposedViewSize(plan.leading)
+            )
+            if subviews.count > 1 {
+                subviews[1].place(
+                    at: CGPoint(x: bounds.minX, y: bounds.minY + stackedSpacing + plan.leading.height + stackedSpacing),
+                    proposal: ProposedViewSize(plan.trailing)
+                )
+            }
+            return
+        }
+        first.place(
+            at: CGPoint(x: bounds.minX, y: bounds.midY),
+            anchor: .leading,
+            proposal: ProposedViewSize(plan.leading)
+        )
+        if subviews.count > 1 {
+            subviews[1].place(
+                at: CGPoint(x: bounds.maxX, y: bounds.midY),
+                anchor: .trailing,
+                proposal: ProposedViewSize(plan.trailing)
+            )
         }
     }
 }
