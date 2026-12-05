@@ -748,6 +748,102 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertGreaterThan(line ?? -1, 0)
     }
 
+    func testABarsMotionHoldsThenSpringsToRestWithoutTurningBack() throws {
+        // Held: a pinch's bars stay where they are, settled at once.
+        let held = ExploreGalleryBarsMotion.held(at: -170)
+        XCTAssertEqual(held.offset(at: 0), -170)
+        XCTAssertEqual(held.offset(at: 0.3), -170)
+        XCTAssertTrue(held.isSettled(at: 0, displayScale: 3))
+        // From the open search field at the top to a rest far down, from
+        // the open field to the collapsed one, and back up.
+        for (from, to) in [(CGFloat(-170), CGFloat(300)), (-170, -116), (-116, -170), (400, -170)] {
+            let motion = ExploreGalleryBarsMotion(from: from, to: to)
+            XCTAssertEqual(motion.offset(at: 0), from, accuracy: 1e-9)
+            var previous = from
+            var settledAt: Double?
+            for frame in 1...240 {
+                let time = Double(frame) / 120
+                let offset = motion.offset(at: time)
+                // Toward the rest offset in every frame, never past it.
+                XCTAssertGreaterThanOrEqual((offset - previous) * (to - from), -1e-9, "\(from) to \(to)")
+                XCTAssertGreaterThanOrEqual((to - offset) * (to - from), -1e-9, "\(from) to \(to)")
+                previous = offset
+                if settledAt == nil, motion.isSettled(at: time, displayScale: 3) {
+                    settledAt = time
+                }
+            }
+            // Settled within a quarter pixel in about the time a settle takes.
+            let end = try XCTUnwrap(settledAt)
+            XCTAssertEqual(motion.offset(at: end), to, accuracy: 1.0 / 12)
+            XCTAssertLessThan(end, 0.5, "\(from) to \(to)")
+            XCTAssertFalse(motion.isSettled(at: 0, displayScale: 3))
+        }
+        // A retarget starts where the motion is, as fast: nothing jumps.
+        let motion = ExploreGalleryBarsMotion(from: -170, to: 300)
+        let retargeted = motion.retargeted(to: 600, at: 0.05)
+        XCTAssertEqual(retargeted.offset(at: 0), motion.offset(at: 0.05), accuracy: 1e-9)
+        XCTAssertEqual(retargeted.speed(at: 0), motion.speed(at: 0.05), accuracy: 1e-6)
+        // One that starts toward its rest faster than the spring brings it
+        // there is slowed, so it does not pass the rest offset.
+        let fast = ExploreGalleryBarsMotion(from: 0, velocity: 10_000, to: 50)
+        for frame in 0...120 {
+            XCTAssertLessThanOrEqual(fast.offset(at: Double(frame) / 120), 50 + 1e-9)
+        }
+    }
+
+    func testAZoomFrameDrawsTheHeaderWhereTheBarsHoldIt() {
+        let topInset = viewport.topInset
+        // A pinch in at the top of the list: the picture's header goes up
+        // under the bars, but the frame draws it where they hold it.
+        let zoom = pinch(from: 2, offsetY: -topInset, center: CGPoint(x: 201, y: 600), spread: 1.3, steps: 30)
+        var frame = arrangements.frame(for: zoom.states.last!)
+        let picture = frame.pictureHeaderViewportY
+        XCTAssertLessThan(picture, topInset - 1)
+        XCTAssertEqual(frame.headerViewportY, picture, "the picture's header unless the gallery holds it")
+        frame.headerViewportY = topInset
+        XCTAssertEqual(frame.scrollOffsetY, -topInset)
+        XCTAssertEqual(frame.pictureOffsetY, -picture)
+        // The grid's top edge is still below the held header's top: the
+        // header, drawn over it, covers what passes under it; nothing to cut.
+        XCTAssertNil(arrangements.clipLine(of: frame, topInset: topInset))
+        // Deeper, the grid reaches above the header and is cut where the
+        // bars end: nothing shows above them.
+        let deep = pinch(from: 2, offsetY: -topInset, center: CGPoint(x: 201, y: 700), spread: 2.4, steps: 60)
+        var held = arrangements.frame(for: deep.states.last!)
+        held.headerViewportY = topInset
+        XCTAssertEqual(arrangements.clipLine(of: held, topInset: topInset) ?? -1, topInset, accuracy: 1e-9)
+        // A pinch out there: the grid's top edge leaves the held header,
+        // and nothing is drawn above it to cut.
+        let out = pinch(from: 2, offsetY: -topInset, center: CGPoint(x: 201, y: 600), spread: 0.8, steps: 30)
+        var away = arrangements.frame(for: out.states.last!)
+        XCTAssertGreaterThan(away.pictureHeaderViewportY, topInset + 1)
+        away.headerViewportY = topInset
+        XCTAssertNil(arrangements.clipLine(of: away, topInset: topInset))
+    }
+
+    @MainActor
+    func testAZoomFrameBuildsAheadOnlyAsManyCellsAsFitItsTimeBudget() {
+        // Before any build is measured, and while cells are cheap, the count
+        // limit holds; costly cells take fewer, and at least one.
+        let limit = ExploreGalleryLayout.warmingLimit
+        XCTAssertEqual(ExploreGalleryLayout.buildLimit(cellCost: nil), limit)
+        XCTAssertEqual(ExploreGalleryLayout.buildLimit(cellCost: 0.000_11), limit)
+        XCTAssertEqual(ExploreGalleryLayout.buildLimit(cellCost: 0.000_9), 3)
+        XCTAssertEqual(ExploreGalleryLayout.buildLimit(cellCost: 0.001_2), 2)
+        XCTAssertEqual(ExploreGalleryLayout.buildLimit(cellCost: 0.02), 1)
+        // The measured cost rises half way to a dearer build at once, and
+        // falls a fifth of the way toward a cheaper one.
+        XCTAssertEqual(ExploreGalleryLayout.updatedCellBuildCost(nil, adding: 0.001), 0.001)
+        XCTAssertEqual(ExploreGalleryLayout.updatedCellBuildCost(0.000_1, adding: 0.000_9), 0.000_5, accuracy: 1e-12)
+        XCTAssertEqual(ExploreGalleryLayout.updatedCellBuildCost(0.001, adding: 0.000_1), 0.000_82, accuracy: 1e-12)
+        // A frame after costly builds builds fewer ahead.
+        let layout = ExploreGalleryLayout()
+        for _ in 0..<6 {
+            layout.noteCellBuild(seconds: 0.001)
+        }
+        XCTAssertEqual(ExploreGalleryLayout.buildLimit(cellCost: layout.cellBuildCost), 3)
+    }
+
     func testAPinchAtTheTopOfTheListSharesTheCardUnderTheFingersAndSettlesAtTheTop() {
         // At the top of the list a card further down sits in an earlier row
         // of an arrangement with more columns, so the incoming grid, which

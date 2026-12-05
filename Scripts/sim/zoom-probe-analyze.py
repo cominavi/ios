@@ -95,15 +95,20 @@ prints:
   center of the card under the fingers from where the main one draws it,
   in points and in that arrangement's column pitch (reported; the cards'
   text blocks differ, so the centers do).
-- bars: the navigation bar, the search field, the scroll edge effects and
-  the scroll indicator do what they do in a scroll, at every pinch and
-  settle frame. The content offset is the one the frame names (where a
-  scroll shows its header; within 1/3 pt, the pixel grid), so UIKit drives
-  the bars from it. The top inset is the bar bottom, which follows the
-  offset between the collapsed and the open search field. Nothing is drawn
-  above the content a scroll at that offset shows (above both the header
-  and the bar bottom), where the edge effect is off and it would show
-  unblurred. `settle`: the same through the settle.
+- bars: the navigation bar, the search field, the scroll edge effects, the
+  scroll indicator and the header show what a scroll at the frame's content
+  offset shows, at every pinch and settle frame. The content offset is the
+  one the frame names (where the frame draws its header; within 1/3 pt, the
+  pixel grid), so UIKit drives the bars from it. The top inset is the bar
+  bottom, which follows the offset between the collapsed and the open
+  search field. Nothing is drawn above the content a scroll at that offset
+  shows (above both the header and the bar bottom), where the edge effect
+  is off and it would show unblurred. `held`: while fingers are down the
+  offset and the search field's height stay where they were in the frame
+  before the pinch (or the grab); the largest move, limit 1/3 pt. `settle`:
+  the same through the settle, where the offset goes to its rest offset
+  without turning back (`reversals`: steps against the motion so far,
+  more than 1/6 pt, fail).
 - settle: the same for every later pair of settle frames; settle anchor:
   where the anchor is drawn against where the spring puts it. Limit 0.5 pt.
 - hand-off: how far any cell moves between the last spring frame and the
@@ -195,6 +200,9 @@ SETTLE_LIMIT = 0.5
 HANDOFF_LIMIT = 1 / 3 + 1e-6
 VISIBLE_ALPHA = 0.01
 REQUIRE_NO_OVERSHOOT = False
+# True for a log whose pinches arrive whole before their first frame
+# (XCUIElement.pinch, the `xcuitest` scenario): see `input_jump`.
+WHOLE_PINCH_INPUT = False
 # Main-thread milliseconds a frame may take: a third of a 120 Hz frame is
 # left for the render server, so a ProMotion device never misses one.
 WORK_BUDGET_MS = 4.0
@@ -439,14 +447,34 @@ def staying_touches(previous: list, changes: list, touches: list) -> tuple[list,
     return [(touch, origin) for touch, origin in zip(chain[-1], origins) if origin is not None], twist
 
 
-def bars(rows: list[dict], context: list[dict], fail: list[str], name: str) -> dict:
-    """The bars against a scroll at each zoom frame's offset (see "bars")."""
+def bars(
+    rows: list[dict], context: list[dict], fail: list[str], name: str, before: dict | None = None
+) -> dict:
+    """The bars against a scroll at each zoom frame's offset (see "bars").
+    With `before` (the frame before a pinch), the bars must hold where it
+    left them through `rows`; without it (a settle) they must not turn back."""
     opened = max((r["insetTop"] for r in context if "insetTop" in r), default=0)
     offset_error = 0.0
     inset_error = 0.0
     above = []
     edge_off = 0
+    held = 0.0
+    reversals = []
+    direction = 0.0
+    previous_offset = None
     for row in rows:
+        if before is not None and "offsetY" in before and "offsetY" in row:
+            held = max(held, abs(row["offsetY"] - before["offsetY"]))
+            if before.get("searchBar") and row.get("searchBar"):
+                held = max(held, abs(row["searchBar"][1] - before["searchBar"][1]))
+        if before is None and "offsetY" in row:
+            if previous_offset is not None:
+                step = row["offsetY"] - previous_offset
+                if direction and step * direction < 0 and abs(step) > 1 / 6:
+                    reversals.append((row["frame"], round(step, 3)))
+                if abs(step) > 0.01:
+                    direction = step
+            previous_offset = row["offsetY"]
         if "zoomOffsetY" not in row:
             continue
         offset = row["offsetY"]
@@ -475,7 +503,11 @@ def bars(rows: list[dict], context: list[dict], fail: list[str], name: str) -> d
         fail.append(f"the top inset is {inset_error:.3f} pt off a scroll's during the {name}")
     if above:
         fail.append(f"content drawn above what a scroll shows during the {name}: frames {above[:4]}")
-    return {
+    if held > HANDOFF_LIMIT:
+        fail.append(f"the bars moved {held:.3f} pt while the fingers were down")
+    if reversals:
+        fail.append(f"the bars turned back during the {name}: frames {reversals[:4]}")
+    result = {
         "offsetError": round(offset_error, 4),
         "insetError": round(inset_error, 4),
         "above": len(above),
@@ -483,6 +515,11 @@ def bars(rows: list[dict], context: list[dict], fail: list[str], name: str) -> d
         # as in a scroll (UIKit fades it in over about 0.25 s).
         "underFadingEdge": edge_off,
     }
+    if before is not None:
+        result["held"] = round(held, 4)
+    else:
+        result["reversals"] = len(reversals)
+    return result
 
 
 def counter_delta(first: dict, last: dict, name: str) -> int:
@@ -653,14 +690,18 @@ def analyze(
     lead_in: list[dict] | None = None,
 ) -> dict:
     """`lead_in`: for the first gesture, the rows logged before it."""
-    result = analyze_gesture(gesture, previous, last)
+    before = ((previous or lead_in or [])[-1:] or [None])[0]
+    result = analyze_gesture(gesture, previous, last, before)
     # The first frame of a pinch counts too: its cell changes are measured
     # from the last frame logged before it.
     frame_budget(result, (previous or lead_in or [])[-1:] + gesture, result.get("longFrames", []))
     return result
 
 
-def analyze_gesture(gesture: list[dict], previous: list[dict] | None, last: bool) -> dict:
+def analyze_gesture(
+    gesture: list[dict], previous: list[dict] | None, last: bool, before: dict | None = None
+) -> dict:
+    """`before`: the frame logged before the gesture's first."""
     result: dict = {
         "frames": len(gesture),
         "firstFrame": gesture[0]["frame"],
@@ -830,8 +871,8 @@ def analyze_gesture(gesture: list[dict], previous: list[dict] | None, last: bool
     if unshared:
         fail.append(f"two grids drawn without a shared card in frames {unshared[:5]}")
 
-    # The bars follow a pinch as they follow a scroll.
-    result["bars"] = bars(pinch, context, fail, "pinch")
+    # The bars and the header hold while the fingers are down.
+    result["bars"] = bars(pinch, context, fail, "pinch", before)
 
     result["anchor"] = round(anchor_error, 4)
     result["fingers"] = round(max(finger_error, 0.0), 4)
@@ -1496,10 +1537,15 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
 
 def input_jump(row: dict) -> bool:
     """True for a pinch's first frame that already draws arrangements more
-    than one step from the one it started at rest in: the whole pinch
-    arrived before the recognizer began (XCUIElement.pinch does this), so
-    the frame shows a screenful no pinch from rest builds ahead. Such a
-    frame is reported (`inputJumps`) and not held to the budget."""
+    than one step from the one it started at rest in, in a log taken with
+    --whole-pinch-input: the whole pinch arrived before the recognizer
+    began (XCUIElement.pinch does this), so the frame shows a screenful no
+    pinch from rest builds ahead. Such a frame is reported (`inputJumps`)
+    and not held to the budget. Without the flag every first frame is: one
+    that arrives late because the main thread was busy is the costly kind
+    the budget is there to catch."""
+    if not WHOLE_PINCH_INPUT:
+        return False
     if "began" not in (row.get("events") or []) or "restColumns" not in row:
         return False
     drawn = [layer[0] for layer in row.get("layers") or [] if layer[1] > 0]
@@ -1601,9 +1647,15 @@ def main() -> int:
         "--reduce-motion", action="store_true",
         help="the log was taken with Reduce Motion on: fail on any overshoot",
     )
+    parser.add_argument(
+        "--whole-pinch-input", action="store_true",
+        help="the pinches arrive whole before their first frame (XCUIElement.pinch): "
+        "exempt a first frame that jumps past the next arrangement from the frame budget",
+    )
     arguments = parser.parse_args()
-    global REQUIRE_NO_OVERSHOOT
+    global REQUIRE_NO_OVERSHOOT, WHOLE_PINCH_INPUT
     REQUIRE_NO_OVERSHOOT = arguments.reduce_motion
+    WHOLE_PINCH_INPUT = arguments.whole_pinch_input
 
     everything = {}
     failed = False

@@ -337,8 +337,10 @@ def landscape(sim, driver, out):
     time.sleep(2.0)
     try:
         # The first pinch in landscape, near the top edge just under the
-        # search field: it opens with the field collapsing.
-        sim.pinch(0.5, 437, 120, 90, 0.8)
+        # search field (which ends 132 pt down here; a pinch on it never
+        # reaches the gallery). It builds the first cells since the
+        # rotation, and the bars hold through it.
+        sim.pinch(0.5, 437, 150, 90, 0.8)
         time.sleep(SETTLE)
         sim.pinch(2.2, 437, 240, 45, 0.8)
         time.sleep(SETTLE)
@@ -437,7 +439,7 @@ def flick(sim, driver, out):
 # never starts the pinch.
 EXPECTED_GESTURES = {
     "top": 6, "middle": 4, "bottom": 4, "pan": 2, "regrab": 4,
-    "stagger": 3, "touch": 6, "accessibility": 3, "xcuitest": 2, "landscape": 3,
+    "stagger": 3, "touch": 6, "accessibility": 3, "xcuitest": 2, "landscape": 5,
     "outback": 2, "inout": 3, "asym": 4, "flick": 4,
 }
 
@@ -445,6 +447,11 @@ EXPECTED_GESTURES = {
 SCENARIO_SETTINGS = {
     "accessibility": (["--text-size", "accessibility-large"], ["--text-size", "large"]),
 }
+
+# Scenarios whose pinches reach the app whole before their first frame
+# (XCUIElement.pinch): the analyzer exempts such a first frame from the
+# frame budget there, and nowhere else.
+WHOLE_PINCH_INPUT = {"xcuitest"}
 
 # Scenarios that open the gallery themselves: the probe starts with it.
 OPENS_GALLERY = {"accessibility"}
@@ -577,7 +584,8 @@ def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, ud
     report = subprocess.run(
         [sys.executable, "-I", str(SCRIPT_DIR / "zoom-probe-analyze.py"), str(copy),
          "--json", str(arguments.out / f"{name}.json")]
-        + (["--reduce-motion"] if arguments.reduce_motion else []),
+        + (["--reduce-motion"] if arguments.reduce_motion else [])
+        + (["--whole-pinch-input"] if scenario in WHOLE_PINCH_INPUT else []),
         capture_output=True, text=True,
     )
     # Frame times depend on what else the Mac runs: other builds slow the

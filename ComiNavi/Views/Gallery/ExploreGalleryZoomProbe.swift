@@ -455,6 +455,9 @@ final class ExploreGalleryZoomProbe {
                 // The offset the frame sets: where a scroll would show the
                 // header it draws.
                 record.number("zoomOffsetY", Double(frame.scrollOffsetY))
+                // The offset of the scroll that shows the picture's own
+                // top, where the bars come to rest with the zoom.
+                record.number("pictureOffsetY", Double(frame.pictureOffsetY))
                 // columns, weight, opacity, scale, translation x and y.
                 // The scale in full: far down the catalog a millionth of it
                 // is most of a point.

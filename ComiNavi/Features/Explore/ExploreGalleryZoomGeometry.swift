@@ -10,12 +10,28 @@ import Foundation
 // grid come from the same functions here, so the last gesture frame and the
 // first settle frame differ only by one step of the spring, and the end of the
 // settle is the rest layout itself.
+//
+// The chrome around the grid does not zoom. While fingers are down the
+// content offset holds, so the navigation bar, the search field, the scroll
+// edge effects, the scroll indicator and the gallery's header stay where
+// they were, and the grid passes under the header; after the release they
+// spring to the rest offset (`ExploreGalleryBarsMotion`).
 
 /// How much text a gallery card shows under its artwork.
 enum ExploreGalleryCardDetail: Equatable, Sendable {
     case full
     case title
     case artworkOnly
+
+    /// A short name for cache keys: a plain string, so building a key costs
+    /// no runtime type lookup (see `ExploreGalleryCardTextImage.Spec`).
+    var keyPart: String {
+        switch self {
+        case .full: "full"
+        case .title: "title"
+        case .artworkOnly: "artwork"
+        }
+    }
 }
 
 /// The heights of the text block under a card's artwork. The UIKit card
@@ -323,19 +339,108 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
     /// Ascending column counts. A layer with zero weight is a pre-warmed
     /// arrangement whose cells exist at zero opacity.
     var layers: [ExploreGalleryZoomLayer]
-    /// The header's top edge in viewport coordinates. It follows the grid's
-    /// top edge and keeps its rest size.
-    let headerViewportY: CGFloat
+    /// Where the picture itself puts the header's top edge, in viewport
+    /// coordinates: on the grid's top edge (between the arrangements' top
+    /// edges, weighted, in a crossfade), at its rest size.
+    let pictureHeaderViewportY: CGFloat
+    /// Where the frame draws the header's top edge, in viewport
+    /// coordinates: the picture's, unless the gallery holds the header
+    /// with the bars (see `ExploreGalleryBarsMotion`). The header is drawn
+    /// over the cards, opaque, so the grid passes under it.
+    var headerViewportY: CGFloat
     /// The content height of the arrangement with the most weight; the
     /// gallery raises it to keep the content offset it sets valid.
     var contentHeight: CGFloat
 
+    init(layers: [ExploreGalleryZoomLayer], headerViewportY: CGFloat, contentHeight: CGFloat) {
+        self.layers = layers
+        pictureHeaderViewportY = headerViewportY
+        self.headerViewportY = headerViewportY
+        self.contentHeight = contentHeight
+    }
+
     /// The content offset at which the rest layout draws the header where
-    /// this frame draws it: the scroll that shows this picture's top. The
-    /// gallery sets it in every zoom frame, so the bars, their scroll edge
-    /// effects and the scroll indicator follow a zoom as they follow a
-    /// scroll. At a rest pose it is that pose's offset.
+    /// this frame draws it. The gallery sets it in every zoom frame, so the
+    /// bars, their scroll edge effects and the scroll indicator show what a
+    /// scroll at that offset shows.
     var scrollOffsetY: CGFloat { -headerViewportY }
+
+    /// The content offset of the scroll that shows this picture's top: where
+    /// the bars come to rest when the zoom does. At a rest pose it is that
+    /// pose's offset.
+    var pictureOffsetY: CGFloat { -pictureHeaderViewportY }
+}
+
+/// The content offset through a zoom, and with it everything that follows
+/// it: the navigation bar, the search field that collapses into it, the
+/// scroll edge effects, the scroll indicator and the gallery's header.
+///
+/// While fingers are down it holds where it was when they landed, as
+/// Photos holds its bars through a pinch: a pinch moves the grid, not the
+/// chrome around it. (Following the picture's offset instead moved the
+/// search field and the whole header by 50 to 134 pt in the first frame of
+/// a pinch near the top, and each frame that moved the bars cost UIKit 5 to
+/// 11 ms of main-thread time on top of the zoom's own 2 to 5 ms.) Once they
+/// lift, it springs from there to the settle's rest offset, critically
+/// damped, so the bars and the header pass no point twice: a search field
+/// that starts to open or close goes on until it is done. The offset ends
+/// at the rest offset, so the rest layout takes over without moving. The
+/// release frame holds them too (the spring's first frame would move them
+/// a few hundredths of the way), so the zoom's heaviest settle frame does
+/// not also pay for the bars' first move.
+struct ExploreGalleryBarsMotion: Equatable, Sendable {
+    /// Seconds for one undamped oscillation of the follow spring: about a
+    /// quarter of a second to reach the rest offset, as fast as UIKit
+    /// snaps a search field open or closed after a scroll.
+    static let response: Double = 0.25
+
+    let from: CGFloat
+    let velocity: CGFloat
+    let to: CGFloat
+    let spring: ExploreGallerySpring
+
+    init(from: CGFloat, velocity: CGFloat = 0, to: CGFloat) {
+        let spring = ExploreGallerySpring.critical(omega: 2 * Double.pi / Self.response)
+        // A critically damped spring still passes its target once when it
+        // starts toward it faster than omega times the distance (a motion
+        // retargeted while it runs): such a start is slowed to that speed.
+        let omega = CGFloat(spring.angularFrequency)
+        var speed = velocity
+        if (from - to) * speed < 0, abs(speed) > omega * abs(from - to) {
+            speed = -omega * (from - to)
+        }
+        self.from = from
+        self.velocity = speed
+        self.to = to
+        self.spring = spring
+    }
+
+    /// Held where it is: the offset of a pinch.
+    static func held(at offset: CGFloat) -> ExploreGalleryBarsMotion {
+        ExploreGalleryBarsMotion(from: offset, to: offset)
+    }
+
+    func offset(at time: Double) -> CGFloat {
+        to + CGFloat(spring.evaluate(x0: Double(from - to), v0: Double(velocity), time: max(time, 0)).value)
+    }
+
+    func speed(at time: Double) -> CGFloat {
+        CGFloat(spring.evaluate(x0: Double(from - to), v0: Double(velocity), time: max(time, 0)).velocity)
+    }
+
+    /// True once the offset is within a quarter pixel of the rest offset
+    /// and too slow to move another quarter pixel in a frame.
+    func isSettled(at time: Double, displayScale: CGFloat) -> Bool {
+        let tolerance = 1 / max(displayScale, 1) / 4
+        return abs(offset(at: time) - to) < tolerance
+            && abs(speed(at: time)) < tolerance * CGFloat(spring.angularFrequency)
+    }
+
+    /// This motion from `time` on, toward `offset`: it starts where this
+    /// one is then, as fast, so switching to it moves nothing.
+    func retargeted(to offset: CGFloat, at time: Double) -> ExploreGalleryBarsMotion {
+        ExploreGalleryBarsMotion(from: self.offset(at: time), velocity: speed(at: time), to: offset)
+    }
 }
 
 /// The five arrangements for one set of metrics, and the zoom math between them.
