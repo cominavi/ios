@@ -1194,9 +1194,39 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                         items.append((entry, hypot(point.x - middle.x, point.y - middle.y)))
                     }
                 }
-                // Its cells too, with the cards just past the screen's edges.
-                warmTarget[columns] = coverItems(of: columns, pose: pose, in: reach, arrangements: arrangements)
-                    .map(\.item)
+                // Its cells too, with the cards just past the screen's edges:
+                // where it joins a pinch about the middle first, then about
+                // points nearer the corners, which place it up to a card off
+                // (the card under the fingers lines up). A pinch's first
+                // frame then finds the cells it draws built.
+                var cells = coverItems(of: columns, pose: pose, in: reach, arrangements: arrangements).map(\.item)
+                var built = Set(cells)
+                for reference in [
+                    CGPoint(x: viewport.width * 0.25, y: viewport.height * 0.3),
+                    CGPoint(x: viewport.width * 0.75, y: viewport.height * 0.3),
+                    CGPoint(x: viewport.width * 0.25, y: viewport.height * 0.7),
+                    CGPoint(x: viewport.width * 0.75, y: viewport.height * 0.7),
+                ] {
+                    guard let other = arrangements.placement(
+                        of: columns, in: rest, from: rest.columns, reference: reference
+                    ) else { continue }
+                    var state = rest
+                    state.placements[columns] = other.placement
+                    state.links[columns] = other.link
+                    let joins = arrangements.pose(of: columns, in: state)
+                    let card = arrangements[columns].artworkCenter(ofItem: other.link.item)
+                    let otherPose = ExploreGalleryPose.anchoring(
+                        card,
+                        at: joins.viewportPoint(card),
+                        scale: sqrt(joins.scale)
+                    )
+                    for entry in coverItems(of: columns, pose: otherPose, in: viewport, arrangements: arrangements)
+                        where built.insert(entry.item).inserted
+                    {
+                        cells.append(entry.item)
+                    }
+                }
+                warmTarget[columns] = cells
             }
             let ordered = items.sorted { $0.distance < $1.distance }.map(\.entry)
             if !prefetchCovers(of: ordered, arrangements: arrangements) {
