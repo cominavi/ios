@@ -39,7 +39,6 @@ enum UnifiedMapAppearance: Equatable {
         case .light:
             UnifiedMapPalette(
                 mapBackground: UIColor(white: 0.94, alpha: 1),
-                grid: UIColor.black.withAlphaComponent(0.055),
                 pedestrianUnderlay: UIColor.white.withAlphaComponent(0.86),
                 pedestrianFootway: UIColor(white: 0.27, alpha: 0.72),
                 pedestrianSteps: UIColor(red: 0.70, green: 0.34, blue: 0.13, alpha: 0.84),
@@ -60,7 +59,6 @@ enum UnifiedMapAppearance: Equatable {
         case .dark:
             UnifiedMapPalette(
                 mapBackground: UIColor(red: 0.055, green: 0.063, blue: 0.071, alpha: 1),
-                grid: UIColor.white.withAlphaComponent(0.075),
                 pedestrianUnderlay: UIColor.black.withAlphaComponent(0.72),
                 pedestrianFootway: UIColor(white: 0.78, alpha: 0.76),
                 pedestrianSteps: UIColor(red: 0.96, green: 0.57, blue: 0.28, alpha: 0.90),
@@ -84,7 +82,6 @@ enum UnifiedMapAppearance: Equatable {
 
 struct UnifiedMapPalette {
     let mapBackground: UIColor
-    let grid: UIColor
     let pedestrianUnderlay: UIColor
     let pedestrianFootway: UIColor
     let pedestrianSteps: UIColor
@@ -142,7 +139,6 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     let primarySharedPlanCircles: [CatalogBookmarkLocation]
     let locatedUser: LocatedMapUser?
     let destination: MapDestination?
-    let visibleMapLayers: Set<BigSightMapLayer>
     let locationFocusBottomInset: CGFloat
     let onViewportChange: (CatalogMapViewport) -> Void
     let onCameraRotationChange: (CGFloat) -> Void
@@ -150,6 +146,8 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     let onShowCampus: () -> Void
     let onSelectTable: (CatalogMapTable, Int) -> Void
     let onSelectLocatedUser: () -> Void
+    /// A tap on a facility icon passes it; any other tap passes `nil`.
+    var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
     let onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void
     /// Measured map chrome, so camera fits frame content in the uncovered
     /// area. When `nil`, the renderer estimates the chrome from the safe area.
@@ -178,6 +176,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onShowCampus: onShowCampus,
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
+            onSelectFacility: onSelectFacility,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -196,6 +195,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onShowCampus: onShowCampus,
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
+            onSelectFacility: onSelectFacility,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -223,7 +223,6 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             primarySharedPlanCircles: primarySharedPlanCircles,
             locatedUser: locatedUser,
             destination: destination,
-            visibleMapLayers: visibleMapLayers,
             locationFocusBottomInset: locationFocusBottomInset,
             overviewInsets: overviewChromeInsets,
             chromeObstacles: chromeObstacles,
@@ -249,6 +248,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onShowCampus: () -> Void = {}
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
         private var onSelectLocatedUser: () -> Void = {}
+        private var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
         private var lastPublishedCameraRotation: CGFloat?
@@ -343,6 +343,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onShowCampus: @escaping () -> Void,
             onSelectTable: @escaping (CatalogMapTable, Int) -> Void,
             onSelectLocatedUser: @escaping () -> Void,
+            onSelectFacility: @escaping (BigSightFacilityLocation?) -> Void = { _ in },
             onCameraRotationChange: @escaping (CGFloat) -> Void,
             onLocate: @escaping (Int, CGPoint, CatalogMapTable, Int) -> Void
         ) {
@@ -350,6 +351,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             self.onShowCampus = onShowCampus
             self.onSelectTable = onSelectTable
             self.onSelectLocatedUser = onSelectLocatedUser
+            self.onSelectFacility = onSelectFacility
             self.onCameraRotationChange = onCameraRotationChange
             self.onLocate = onLocate
         }
@@ -414,12 +416,18 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         }
 
         @objc private func tap(_ gesture: UITapGestureRecognizer) {
-            guard let mapView = host?.mapView,
-                let renderer,
-                let hit = renderer.hit(at: gesture.location(in: mapView), in: mapView)
-            else { return }
+            guard let mapView = host?.mapView, let renderer else { return }
+            let hit = renderer.hit(at: gesture.location(in: mapView), in: mapView)
+            // A tap anywhere but on a facility closes its callout.
+            if case .facility(let facility) = hit {
+                onSelectFacility(facility)
+            } else {
+                onSelectFacility(nil)
+            }
 
             switch hit {
+            case nil, .facility:
+                break
             case .userLocation:
                 onSelectLocatedUser()
             case .venue(let venue):
@@ -1480,6 +1488,7 @@ enum UnifiedMapMarkerMetrics {
 final class UnifiedBigSightScene: SKScene {
     enum Hit {
         case userLocation
+        case facility(BigSightFacilityLocation)
         case venue(BigSightVenuePlacement)
         case table(CatalogMapTable, Int)
     }
@@ -1495,7 +1504,6 @@ final class UnifiedBigSightScene: SKScene {
         let id: String
         let node: SKNode
         let label: SKLabelNode
-        let layer: BigSightMapLayer?
         let minimumZoom: CGFloat
         let labelMinimumZoom: CGFloat
         let maximumZoom: CGFloat
@@ -1549,7 +1557,6 @@ final class UnifiedBigSightScene: SKScene {
     private var appearance: UnifiedMapAppearance
     private let mapCamera = SKCameraNode()
     private let staticRoot = SKNode()
-    private let campusDetailRoot = SKNode()
     private let pedestrianRoot = SKNode()
     private let markerRoot = SKNode()
     private let venueRoot = SKNode()
@@ -1595,7 +1602,6 @@ final class UnifiedBigSightScene: SKScene {
     private var lastLocatedUserPlacedAt: Date?
     private var lastDestinationSelectedAt: Date?
     private var locationFocusBottomInset: CGFloat = 0
-    private var visibleMapLayers = BigSightMapLayer.defaultVisible
     private var isSearchActive = false
     /// Halls that contain at least one search match. Their badges stay at
     /// full opacity in search mode; the other halls dim.
@@ -1675,10 +1681,6 @@ final class UnifiedBigSightScene: SKScene {
     func isFacilityMarkerVisible(id: String) -> Bool {
         facilityMarkers.first(where: { $0.id == id }).map { !$0.node.isHidden } ?? false
     }
-    func updateVisibleMapLayers(_ layers: Set<BigSightMapLayer>) {
-        visibleMapLayers = layers
-        applyLevelOfDetail()
-    }
     var generatedBlockLabelCount: Int { blockLabels.count }
     var venueMarkerOpacities: [CGFloat] { venueMarkers.map(\.node.alpha) }
     var venueMarkerRotations: [CGFloat] { venueMarkers.map(\.node.zRotation) }
@@ -1754,7 +1756,6 @@ final class UnifiedBigSightScene: SKScene {
         camera = mapCamera
         addChild(mapCamera)
         addChild(staticRoot)
-        staticRoot.addChild(campusDetailRoot)
         staticRoot.addChild(venueRoot)
         staticRoot.addChild(tableRoot)
         staticRoot.addChild(blockLabelRoot)
@@ -1820,7 +1821,6 @@ final class UnifiedBigSightScene: SKScene {
         primarySharedPlanCircles: [CatalogBookmarkLocation] = [],
         locatedUser: LocatedMapUser?,
         destination: MapDestination? = nil,
-        visibleMapLayers: Set<BigSightMapLayer> = BigSightMapLayer.defaultVisible,
         locationFocusBottomInset: CGFloat = 0,
         overviewInsets: MapViewportInsets? = nil,
         chromeObstacles: [CGRect] = [],
@@ -1856,7 +1856,6 @@ final class UnifiedBigSightScene: SKScene {
         let shouldFocusDestination = destination?.selectedAt != lastDestinationSelectedAt
         self.scope = scope
         self.selectedMapID = scope == .venue ? selectedMapID : nil
-        self.visibleMapLayers = visibleMapLayers
         isSearchActive = searchActive
         searchMatchedVenueIDs = searchActive ? Set(searchMatches.map(\.mapID)) : []
         let matchCounts =
@@ -2062,6 +2061,9 @@ final class UnifiedBigSightScene: SKScene {
         if isUserMarker(at: viewPoint, in: view) {
             return .userLocation
         }
+        if !prefersTable, let facility = facility(at: viewPoint) {
+            return .facility(facility)
+        }
         for (venue, local) in venueHits(at: viewPoint, in: view) {
             let isSelectedVenue = scope == .venue && venue.id == selectedMapID
             if prefersTable || (isSelectedVenue && zoomFactor >= 12),
@@ -2079,6 +2081,27 @@ final class UnifiedBigSightScene: SKScene {
             return .venue(venue)
         }
         return nil
+    }
+
+    /// The visible facility icon nearest to `viewPoint`, within a 44 pt
+    /// target or the icon's backing if that is larger.
+    private func facility(at viewPoint: CGPoint) -> BigSightFacilityLocation? {
+        var nearest: (id: String, distance: CGFloat)?
+        for marker in facilityMarkers where !marker.node.isHidden {
+            let center = convertPoint(toView: marker.node.convert(.zero, to: self))
+            let distance = hypot(viewPoint.x - center.x, viewPoint.y - center.y)
+            let radius = max(marker.badgeSize, HitArea.minimum) / 2
+            if distance <= radius, distance < nearest?.distance ?? .infinity {
+                nearest = (marker.id, distance)
+            }
+        }
+        guard let nearest else { return nil }
+        return campus.facilities.first { $0.id == nearest.id }
+    }
+
+    func facilityMarkerViewPoint(id: String) -> CGPoint? {
+        guard let marker = facilityMarkers.first(where: { $0.id == id }) else { return nil }
+        return convertPoint(toView: marker.node.convert(.zero, to: self))
     }
 
     func userMarkerViewPoint(in view: SKView) -> CGPoint? {
@@ -2147,7 +2170,6 @@ final class UnifiedBigSightScene: SKScene {
     private func buildStaticScene() {
         let palette = appearance.palette
         staticRoot.removeAllChildren()
-        campusDetailRoot.removeAllChildren()
         pedestrianRoot.removeAllChildren()
         markerRoot.removeAllChildren()
         venueRoot.removeAllChildren()
@@ -2157,7 +2179,6 @@ final class UnifiedBigSightScene: SKScene {
         venueMarkers = []
         facilityMarkers = []
         blockLabels = []
-        staticRoot.addChild(campusDetailRoot)
         staticRoot.addChild(pedestrianRoot)
         // Markers sit outside `staticRoot`, whose alpha dims the floor plans
         // in search mode. Hall badges keep their own search opacity, so a
@@ -2168,27 +2189,6 @@ final class UnifiedBigSightScene: SKScene {
         staticRoot.addChild(venueRoot)
         staticRoot.addChild(tableRoot)
         staticRoot.addChild(blockLabelRoot)
-
-        let sceneBounds = UnifiedMapProjection.sceneBounds(fromCampus: campus.bounds)
-        let grid = CGMutablePath()
-        let spacing: CGFloat = 100
-        let minX = floor(sceneBounds.minX / spacing) * spacing
-        let maxX = ceil(sceneBounds.maxX / spacing) * spacing
-        let minY = floor(sceneBounds.minY / spacing) * spacing
-        let maxY = ceil(sceneBounds.maxY / spacing) * spacing
-        for x in stride(from: minX, through: maxX, by: spacing) {
-            grid.move(to: CGPoint(x: x, y: minY))
-            grid.addLine(to: CGPoint(x: x, y: maxY))
-        }
-        for y in stride(from: minY, through: maxY, by: spacing) {
-            grid.move(to: CGPoint(x: minX, y: y))
-            grid.addLine(to: CGPoint(x: maxX, y: y))
-        }
-        let gridNode = SKShapeNode(path: grid)
-        gridNode.strokeColor = palette.grid
-        gridNode.lineWidth = 1
-        gridNode.zPosition = -20
-        campusDetailRoot.addChild(gridNode)
 
         for feature in campus.openStreetMapFeatures where feature.points.count > 1 {
             let path = CGMutablePath()
@@ -2326,7 +2326,6 @@ final class UnifiedBigSightScene: SKScene {
                 id: "venue-\(venue.id)",
                 node: venueMarker.node,
                 label: venueMarker.label,
-                layer: nil,
                 minimumZoom: 0,
                 labelMinimumZoom: 0,
                 maximumZoom: 12,
@@ -2380,7 +2379,6 @@ final class UnifiedBigSightScene: SKScene {
                 id: facility.id,
                 node: marker.node,
                 label: marker.label,
-                layer: facility.layer,
                 minimumZoom: facility.minimumZoom,
                 labelMinimumZoom: presentation.labelMinimumZoom,
                 maximumZoom: isInsideVenue ? facility.maximumZoom : .infinity,
@@ -2440,7 +2438,7 @@ final class UnifiedBigSightScene: SKScene {
         default: compactTitle = facility.name
         }
         let labelMinimum =
-            facility.layer == nil
+            facility.kind.labelsEarly
             ? max(facility.minimumZoom, 3.2)
             : max(facility.minimumZoom, 5)
         return (compactTitle, labelMinimum)
@@ -2537,13 +2535,6 @@ final class UnifiedBigSightScene: SKScene {
         switch target {
         case .campusOverview:
             focusCampus(animated: true)
-        case .layer(let layer):
-            let rect = campus.facilities
-                .filter { $0.layer == layer }
-                .reduce(CGRect.null) {
-                    $0.union(CGRect(origin: $1.center, size: CGSize(width: 1, height: 1)))
-                }
-            fitCamera(toCampusRect: rect, rotation: mapCamera.zRotation)
         case .searchMatches:
             let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
             var rect = CGRect.null
@@ -2735,7 +2726,6 @@ final class UnifiedBigSightScene: SKScene {
         // rotation after the scene-to-UIKit coordinate flip. Matching the
         // camera angle therefore keeps marker artwork and text screen-upright.
         let levelRotation = mapCamera.zRotation
-        campusDetailRoot.isHidden = zoom > 18
         pedestrianRoot.alpha = UnifiedMapLevelOfDetail.opacity(
             at: zoom,
             minimumZoom: 0,
@@ -2760,10 +2750,9 @@ final class UnifiedBigSightScene: SKScene {
             marker.node.setScale(mapCamera.xScale)
             marker.node.zRotation = levelRotation
             let isVenue = marker.venueID != nil
-            let isLayerVisible = marker.layer.map(visibleMapLayers.contains) ?? true
             // Search hides facility icons only. Hall badges stay, and halls
             // without a match dim.
-            let isVisible = isLayerVisible && (isVenue || !isSearchActive)
+            let isVisible = isVenue || !isSearchActive
             var searchAlpha: CGFloat = 1
             if isSearchActive, let venueID = marker.venueID,
                 !searchMatchedVenueIDs.contains(venueID)

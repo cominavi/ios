@@ -96,11 +96,8 @@ struct MapView: View {
     @State private var gpsSession: GPSLocationSession?
     @State private var locationBeforeManualPicker: LocatedMapUser?
     @State private var isMapLegendExpanded = true
+    @State private var selectedFacility: BigSightFacilityLocation?
     @State private var chromeFrames = MapChromeFrames()
-    /// Layer choices persist across launches; an empty value means every
-    /// layer is hidden, so the default applies only before the first choice.
-    @AppStorage("map.visibleLayers") private var storedVisibleMapLayers =
-        BigSightMapLayer.storageValue(for: BigSightMapLayer.defaultVisible)
     @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
     @Binding private var selectedDay: Int
     private let dataSource: CirclemsDataSource?
@@ -108,17 +105,6 @@ struct MapView: View {
     private let sharedLocationInbox: SharedLocationInbox?
     private let sharedPlanStore: SharedPlanStore?
     private let onboardingStore: FeatureOnboardingStore
-
-    private var visibleMapLayers: Set<BigSightMapLayer> {
-        BigSightMapLayer.layers(fromStorageValue: storedVisibleMapLayers)
-    }
-
-    private var visibleMapLayersBinding: Binding<Set<BigSightMapLayer>> {
-        Binding(
-            get: { BigSightMapLayer.layers(fromStorageValue: storedVisibleMapLayers) },
-            set: { storedVisibleMapLayers = BigSightMapLayer.storageValue(for: $0) }
-        )
-    }
 
     /// On iPhone the location sheet covers the bottom of the map, so the
     /// map keeps the user above it. On iPad the sheet is a centered form
@@ -198,7 +184,6 @@ struct MapView: View {
             MapControlPanel(
                 model: model,
                 eventDaySelector: eventDaySelector,
-                visibleMapLayers: visibleMapLayersBinding,
                 onGoToSpace: {
                     showsDestinationPicker = true
                 },
@@ -216,6 +201,12 @@ struct MapView: View {
                         genrePlacements: model.genrePlacements,
                         isExpanded: $isMapLegendExpanded
                     )
+                }
+
+                if let selectedFacility, model.phase == .ready, !model.isSearchPresented {
+                    MapFacilityCallout(facility: selectedFacility) {
+                        self.selectedFacility = nil
+                    }
                 }
 
                 MapLocationControls(
@@ -494,7 +485,6 @@ struct MapView: View {
                     primarySharedPlanCircles: model.primarySharedPlanCircles,
                     locatedUser: model.locatedUser,
                     destination: model.destination,
-                    visibleMapLayers: visibleMapLayers,
                     locationFocusBottomInset: currentLocationMapBottomInset,
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
@@ -505,6 +495,9 @@ struct MapView: View {
                     onSelectTable: model.select(table:preferredSubspace:),
                     onSelectLocatedUser: {
                         showsCurrentLocation = true
+                    },
+                    onSelectFacility: { facility in
+                        selectedFacility = facility
                     },
                     onLocate: { mapID, point, table, subspace in
                         activateManualLocationModeForMapPress()
@@ -731,7 +724,6 @@ private struct MapControlPanel: View {
 
     let model: MapScreenModel
     let eventDaySelector: CatalogEventDayBanner?
-    @Binding var visibleMapLayers: Set<BigSightMapLayer>
     let onGoToSpace: () -> Void
     /// Reports the global frame of the banner and selector rows, without the
     /// search panel below them.
@@ -783,7 +775,7 @@ private struct MapControlPanel: View {
                     .style(.inline(statusLimit: 2))
                     .fixedSize(horizontal: true, vertical: false)
             }
-            MapSelectorBar(model: model, visibleMapLayers: $visibleMapLayers)
+            MapSelectorBar(model: model)
         }
     }
 
@@ -795,8 +787,55 @@ private struct MapControlPanel: View {
                 eventDaySelector
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            MapSelectorBar(model: model, visibleMapLayers: $visibleMapLayers)
+            MapSelectorBar(model: model)
         }
+    }
+}
+
+/// The name and one line about a facility the user tapped on the map.
+private struct MapFacilityCallout: View {
+    let facility: BigSightFacilityLocation
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Spacing.medium) {
+            if let assetName = facility.kind.icon.assetName {
+                Image(assetName)
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: IconSize.row, height: IconSize.row)
+                    .foregroundStyle(.primary)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(verbatim: facility.name)
+                    .font(.control)
+                    .foregroundStyle(.primary)
+                Text(verbatim: facility.summary)
+                    .font(.meta)
+                    .foregroundStyle(.secondary)
+            }
+            .wrapsFully()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("map-facility-callout")
+
+            Button(action: onClose) {
+                LucideIcon("xmark", size: IconSize.caption)
+                    .foregroundStyle(.secondary)
+                    .minimumHitArea()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("map-facility-callout-close")
+        }
+        .padding(.leading, Spacing.large)
+        .padding(.vertical, Spacing.small)
+        .frame(maxWidth: ReadableWidth.floatingCard)
+        .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
+        .mapChromeSurface(.panel)
     }
 }
 
@@ -1072,13 +1111,12 @@ private struct MapLocationControlIcon: View {
 
 private struct MapSelectorBar: View {
     let model: MapScreenModel
-    @Binding var visibleMapLayers: Set<BigSightMapLayer>
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // The hall selector and the tools share a row up to XXXL; hall names
-        // are short ("West 1–2", "東7ホール"), so they fit beside three 44 pt
+        // are short ("West 1–2", "東7ホール"), so they fit beside two 44 pt
         // tools. At accessibility sizes, the selector takes its own
         // full-width row and the tools move to the row below, so the hall
         // name does not truncate. This is a fixed choice, not a
@@ -1127,18 +1165,12 @@ private struct MapSelectorBar: View {
         .accessibilityIdentifier("map-venue-selector")
     }
 
-    /// Layers and search in every scope. The genre overlay exists only
-    /// inside a hall, so its button shows only there. A disabled glass
+    /// Search in every scope. The genre overlay exists only inside a hall,
+    /// so its button shows only there. A disabled glass
     /// circle on the campus read as a faint gap in the row. The HStack keeps
     /// one `Spacing.small` gap between the buttons that show.
     private var tools: some View {
         HStack(spacing: Spacing.small) {
-            MapLayerMenu(
-                eventNumber: model.eventNumber,
-                availableLayers: model.availableMapLayers,
-                visibleMapLayers: $visibleMapLayers
-            )
-
             if isGenreOverlayAvailable {
                 Button {
                     model.toggleGenreOverlay()
@@ -1191,132 +1223,6 @@ private struct MapSelectorBar: View {
         )
     }
 
-}
-
-private struct MapLayerMenu: View {
-    let eventNumber: Int
-    let availableLayers: Set<BigSightMapLayer>
-    @Binding var visibleMapLayers: Set<BigSightMapLayer>
-
-    private var shownLayers: Set<BigSightMapLayer> {
-        visibleMapLayers.intersection(availableLayers)
-    }
-
-    private var activeQuickView: MapQuickView? {
-        MapQuickView.matching(visibleMapLayers, available: availableLayers)
-    }
-
-    private var showsEveryLayer: Bool {
-        shownLayers == availableLayers
-    }
-
-    var body: some View {
-        Menu {
-            // Toggles give the active preset a system checkmark, and a menu
-            // shows the second text of a toggle label as its caption. A custom
-            // layer mix checks no preset.
-            Section {
-                ForEach(availableQuickViews) { quickView in
-                    Toggle(isOn: quickViewBinding(quickView)) {
-                        Text(verbatim: quickView.title)
-                        Text(verbatim: quickView.subtitle)
-                    }
-                    .accessibilityLabel(Text(verbatim: quickView.title))
-                }
-            }
-
-            Section("Layers") {
-                ForEach(BigSightMapLayer.allCases) { layer in
-                    if availableLayers.contains(layer) {
-                        Toggle(isOn: binding(for: layer)) {
-                            Label {
-                                Text(verbatim: layer.title)
-                            } icon: {
-                                LucideIcon(layer.systemImage)
-                            }
-                        }
-                    } else {
-                        // A disabled button, not a toggle: a layer with no
-                        // data must never show a checkmark. The title, the
-                        // caption, and the image are direct children of the
-                        // label, which is the form in which a menu keeps the
-                        // second text as a caption.
-                        Button {} label: {
-                            Text(verbatim: layer.title)
-                            Text("No data for C\(eventNumber)")
-                            Image(LucideIcon.assetName(for: layer.systemImage))
-                                .renderingMode(.template)
-                        }
-                        .disabled(true)
-                        // A menu item does not export its value, so the
-                        // caption is part of the label.
-                        .accessibilityLabel(
-                            Text(verbatim: layer.title) + Text(verbatim: ", ")
-                                + Text("No data for C\(eventNumber)")
-                        )
-                    }
-                }
-            }
-
-            Section {
-                if showsEveryLayer {
-                    Button {
-                        visibleMapLayers = []
-                    } label: {
-                        LucideLabel("Hide All Layers", icon: "eye.slash")
-                    }
-                } else {
-                    Button {
-                        visibleMapLayers = BigSightMapLayer.defaultVisible
-                    } label: {
-                        LucideLabel("Show All Layers", icon: "eye")
-                    }
-                }
-            }
-        } label: {
-            MapChromeIconLabel(icon: "square.3.layers.3d", isActive: !showsEveryLayer)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Map layers")
-        .accessibilityValue(accessibilityValue)
-        .accessibilityIdentifier("map-layer-button")
-    }
-
-    private var availableQuickViews: [MapQuickView] {
-        MapQuickView.allCases.filter { quickView in
-            quickView.requiredLayer.map { availableLayers.contains($0) } ?? true
-        }
-    }
-
-    private var accessibilityValue: String {
-        if let activeQuickView {
-            return activeQuickView.title
-        }
-        return String(localized: "\(shownLayers.count) of \(availableLayers.count) shown")
-    }
-
-    private func quickViewBinding(_ quickView: MapQuickView) -> Binding<Bool> {
-        Binding(
-            get: { activeQuickView == quickView },
-            set: { isOn in
-                guard isOn else { return }
-                visibleMapLayers = quickView.layers
-            }
-        )
-    }
-
-    private func binding(for layer: BigSightMapLayer) -> Binding<Bool> {
-        Binding(
-            get: { visibleMapLayers.contains(layer) },
-            set: { isVisible in
-                if isVisible {
-                    visibleMapLayers.insert(layer)
-                } else {
-                    visibleMapLayers.remove(layer)
-                }
-            }
-        )
-    }
 }
 
 private struct MapSearchField: View {
