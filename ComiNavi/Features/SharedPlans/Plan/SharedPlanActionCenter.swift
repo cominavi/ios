@@ -665,6 +665,7 @@ struct SharedPlanUndoToast: View {
                     if value.translation.height > 12 { dismiss() }
                 })
                 .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("shared-plan-toast")
                 .modifier(SharedPlanUndoToastAction(isOn: offer.record != nil, undo: undo))
             }
         }

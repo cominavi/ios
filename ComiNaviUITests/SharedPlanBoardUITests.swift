@@ -43,6 +43,20 @@ final class SharedPlanBoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testAControlThatIsOffSaysWhyAndOpensNothing() throws {
+        let app = launchSummerRun(scenario: "summer-run-no-lease")
+        let tick = app.buttons["\(standRow):tick"]
+        XCTAssertTrue(tick.waitForExistence(timeout: 60))
+
+        // Editing is off on a device that has never connected: the tick
+        // says why instead of letting the tap open the item.
+        tick.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shared-plan-toast"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["shared-plan-item-more"].exists)
+        XCTAssertEqual(tick.label, "Mark as Bought")
+    }
+
+    @MainActor
     func testAFriendsNewRowAboveDoesNotMoveWhatYouRead() throws {
         let app = launchSummerRun(arguments: ["-cominavi-scenario-peers", "step"])
         let board = app.descendants(matching: .any)["shared-plan-board"]
@@ -76,9 +90,9 @@ final class SharedPlanBoardUITests: XCTestCase {
     // MARK: Helpers
 
     @MainActor
-    private func launchSummerRun(arguments: [String] = []) -> XCUIApplication {
+    private func launchSummerRun(scenario: String = "summer-run", arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication.cominavi(
-            ["-cominavi-scenario", "summer-run", "-cominavi-ui-testing-hide-debugger"] + arguments,
+            ["-cominavi-scenario", scenario, "-cominavi-ui-testing-hide-debugger"] + arguments,
             initialTab: .plans
         )
         app.launch()
