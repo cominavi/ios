@@ -528,6 +528,24 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             return cell
         }
 
+        #if DEBUG
+            func collectionView(
+                _ collectionView: UICollectionView,
+                willDisplay cell: UICollectionViewCell,
+                forItemAt indexPath: IndexPath
+            ) {
+                ExploreGalleryZoomProbe.shared?.count(.cellShown)
+            }
+
+            func collectionView(
+                _ collectionView: UICollectionView,
+                didEndDisplaying cell: UICollectionViewCell,
+                forItemAt indexPath: IndexPath
+            ) {
+                ExploreGalleryZoomProbe.shared?.count(.cellRemoved)
+            }
+        #endif
+
         func collectionView(
             _ collectionView: UICollectionView,
             viewForSupplementaryElementOfKind kind: String,
@@ -592,6 +610,16 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         }
 
         @objc func handlePinch(_ gesture: ExploreGalleryPinchGestureRecognizer) {
+            #if DEBUG
+                if let probe = ExploreGalleryZoomProbe.shared {
+                    probe.time("pinch") { followPinch(gesture) }
+                    return
+                }
+            #endif
+            followPinch(gesture)
+        }
+
+        private func followPinch(_ gesture: ExploreGalleryPinchGestureRecognizer) {
             guard let collectionView, let arrangements = layout?.arrangements else { return }
             // Touch times, so the release velocity does not depend on when
             // the main thread got to the event.
@@ -1146,6 +1174,12 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 let durations = self.frameDurations.sorted()
                 self.frameClock = (link.timestamp, durations[durations.count / 2])
                 if case .settling = self.phase {
+                    #if DEBUG
+                        if let probe = ExploreGalleryZoomProbe.shared {
+                            probe.time("settle") { self.settleTick(link) }
+                            return
+                        }
+                    #endif
                     self.settleTick(link)
                 }
             }
@@ -1497,6 +1531,16 @@ final class ExploreTouchCancellingCollectionView: UICollectionView {
     private var lastLaidOutWidth: CGFloat = 0
 
     override func layoutSubviews() {
+        #if DEBUG
+            if let probe = ExploreGalleryZoomProbe.shared {
+                probe.time("layout") { layOutSubviews() }
+                return
+            }
+        #endif
+        layOutSubviews()
+    }
+
+    private func layOutSubviews() {
         let width = bounds.width
         guard lastLaidOutWidth > 0, width != lastLaidOutWidth, width > 0 else {
             if width > 0 {

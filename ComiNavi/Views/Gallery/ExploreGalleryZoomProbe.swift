@@ -84,6 +84,10 @@ final class ExploreGalleryZoomProbe {
         /// drawn at zero opacity: nothing on screen loads or shows gray.
         case aheadArtworkRequest
         case aheadPlaceholderShown
+        /// A cell added to the collection view's visible cells, and one
+        /// taken out of them (into the reuse queue).
+        case cellShown
+        case cellRemoved
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
