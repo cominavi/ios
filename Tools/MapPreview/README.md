@@ -1,0 +1,133 @@
+# Venue map preview and registration tool
+
+A local web page that draws our vector map of Tokyo Big Sight with the app's
+own venue style, over the GSI aerial photo and over the official hall maps. It
+places the catalog's tables through a fitted transform per hall, measures
+position errors in metres, and checks the data. It replaces the old
+drag-to-align tool (`Tools/MapAlignment`). The design it implements is
+[`docs/design/map-vector.md`](../../docs/design/map-vector.md); the data
+contract is in [`Tools/MapData`](../MapData/README.md).
+
+Python 3.9 or later, standard library only. The page loads MapLibre GL JS
+6.21.0 from unpkg, so it needs a network connection.
+
+## Run it
+
+```sh
+python3 Tools/MapPreview/serve.py --event 109
+```
+
+It opens <http://127.0.0.1:8766/>. The terminal lists the files it found:
+
+| What | Default, in order | Option |
+|---|---|---|
+| Base map | `ComiNavi/Resources/MapData/BigSight/base.geojson`, else the fixture | `--base-map` |
+| Event layer | `ComiNavi/Resources/MapData/EventLayers/comiket-<N>.json`, else `../server/src/lib/event-layer/data/comiket-<N>.json` (a sibling `cominavi/server` checkout), else the fixture | `--event-layer` |
+| Registration | `ComiNavi/Resources/MapData/BigSight/registration-c<N>.json` (made by the first save) | `--registration` |
+| Catalog (tables) | `../collector/out/catalog-seed/webcatalog<N>.db`, else the newest `main.sqlite` the Debug app downloaded in a simulator | `--catalog` |
+| Official maps | the newest `image.sqlite` the Debug app downloaded in a simulator | `--image-database` |
+| Styles | `ComiNavi/Resources/MapStyles/VenueLight.json` and `VenueDark.json`, the files the app bundles | — |
+
+Without a catalog the page draws no tables; without an image database it draws
+no official map. Both are optional. The page marks a fixture in yellow, so a
+review never mistakes it for real data.
+
+`--port` changes the port; `--no-open` does not open a browser.
+
+## What the page does
+
+- **View.** Level 1F, 2F or 4F, light or dark, the event day and an optional
+  local time (event features with `from`/`until` outside it disappear), and the
+  label language. The filters are the ones the app sets: see "Style" in the
+  design.
+- **Underlays.** Opacity sliders for the GSI aerial photo, the official map of
+  each registered hall, and the vector fills. *Check against photo* shows the
+  photo with faint fills, so the outlines lie on the photo.
+- **Measure.** Turn it on and click a point on the photo: the page shows the
+  distance in metres to the nearest edge of a base map or event layer feature
+  on the current level, and draws the line to it.
+- **Register a hall.** Choose a catalog hall (`ComiketAreaWC` with an
+  `allFilename`) and its base map hall. *Add four corners*, then for each corner
+  click it on the official map (the pane on the right; scroll to zoom, drag to
+  pan) and then on the aerial photo. You can type map units instead, and drag a
+  numbered marker on the map to adjust a photo point. With three or more points
+  the page fits the least-squares affine in local metres and shows each point's
+  residual and the RMS in metres; the tables, block letters and official map
+  move at once. A residual above 1 m is red. *Save registration* needs four or
+  more points per hall; the server refits from the points, checks the result
+  and writes `registration-c<N>.json` in the schema's format. Use inner
+  corners of the hall walls: the hall polygon is the inner wall, and every
+  table must lie inside it.
+- **Checks.** The same checks as the command line, on the files the page shows.
+
+The units of the official map are the catalog's high-resolution units
+(`ComiketLayoutWC.xpos2`/`ypos2`), the pixels of the `LWMP<day><filename>`
+images. A hall's part of the image is its `ComiketAreaWC` box; when that box
+does not hold the hall's tables (C108 西２ has a wrong `x2`), the tool uses the
+low-resolution box scaled up.
+
+## Command-line checks
+
+```sh
+python3 Tools/MapPreview/check.py                                  # what Scripts/check runs
+python3 Tools/MapPreview/check.py --event 109 --catalog path/to/webcatalog109.db
+python3 Tools/MapPreview/check.py --event-layer ../server/src/lib/event-layer/data/comiket-109.json
+python3 -m unittest discover -s Tools/MapPreview/tests             # the checks' own tests
+```
+
+| Check | Fails when |
+|---|---|
+| Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a doorway's `connects` or a label's `labelFor` does not resolve. |
+| Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. |
+| Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform disagrees with a refit of the points by more than 5 cm. |
+| Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon. Skipped without a catalog, as in CI. Warns when the catalog is not the one the points were taken from, or a hall with tables has no registration. |
+| Styles | `VenueLight.json` or `VenueDark.json` differs from what `make_styles.py` writes. |
+
+Warnings do not fail the check unless you pass `--strict`.
+
+## The venue styles
+
+`make_styles.py` writes `ComiNavi/Resources/MapStyles/VenueLight.json` and
+`VenueDark.json` from one layer list and two palettes. Edit the script and run
+it:
+
+```sh
+python3 Tools/MapPreview/make_styles.py
+```
+
+The files are in the app target's synchronized `ComiNavi` folder, so Xcode
+bundles them with `AmericanaLight.json` and `AmericanaDark.json`; no project
+file change is needed.
+
+## Aerial photo terms
+
+The underlay is the GSI tile set 全国最新写真（シームレス）,
+`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg`, zoom 14 to
+18. The [tile list](https://maps.gsi.go.jp/development/ichiran.html) puts it in
+"基本測量成果以外で出典の記載のみで利用可能なもの": it needs no application
+under the Survey Act, only the source. Tiles read in real time by software
+need only the source, written as 「国土地理院」 or 「地理院タイル」 with a link to
+the tile list; the page shows that attribution while the photo is visible.
+The [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)
+(PDL 1.0) also ask that a work made by editing the content says so, for example
+「地理院タイル（全国最新写真（シームレス））を加工して作成」, and that it does not
+look as if GSI made it. The base map (#78) records `aerial` sources, and the
+app's attributions must carry that line. Do not bulk-download tiles: the tool
+loads only the tiles in view.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `serve.py` | The local server: data, official map images, saving the registration. |
+| `web/` | The page: `index.html`, `app.js`, `app.css`. |
+| `mapdata.py` | Paths, the catalog reader, the affine fit, polygon helpers. |
+| `checks.py` | The checks, shared by `check.py` and the page. |
+| `schema_lite.py` | A small JSON Schema validator for the keywords the schemas use. |
+| `check.py` | The command-line checks. |
+| `make_styles.py` | Writes the venue styles. |
+| `tests/` | `unittest` tests for the checks, the fit and the styles. |
+
+The old calibration files (`Tools/MapAlignment/calibration*.json`) were removed
+with the old tool: no code read them. `BigSightCampus.swift` holds the hand
+calibration in code until #80 replaces it with the registration.
