@@ -43,7 +43,7 @@ struct AccountDeletionScreen: View {
             } action: { _, isPastTitle in
                 withAnimation(.easeOut(duration: 0.15)) { showsBarTitle = isPastTitle }
             }
-            .modifier(TopScrollEdge(isHard: showsBarTitle))
+            .modifier(ScrollEdges(isTopHard: showsBarTitle))
             .profileBottomBar { bottomBar }
             .navigationTitle(Text("Delete Account", tableName: "Profile"))
             .navigationBarTitleDisplayMode(.inline)
@@ -150,7 +150,7 @@ struct AccountDeletionScreen: View {
                     tint: .orange,
                     title: Text("Plans you own end for everyone in them", tableName: "Profile"),
                     detail: Text(
-                        "To keep one going, first make someone else its owner in Shared Plans.",
+                        "Your plans couldn't be checked just now. To keep one going, first make someone else its owner in Shared Plans.",
                         tableName: "Profile"
                     )
                 )
@@ -240,6 +240,10 @@ struct AccountDeletionScreen: View {
             }
             caption
         }
+        // At the largest text sizes the bar took 40% of the screen and left
+        // half of it for the page it confirms; capped, it stays readable.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .modifier(OpaqueBottomBar())
     }
 
     /// One line under the control that changes its words but never its
@@ -290,31 +294,11 @@ struct AccountDeletionScreen: View {
             planCheck = .unavailable
             return
         }
-        let store = AppData.sharedPlanStore(for: userID)
-        // The cached list stays when the refresh fails; plans whose members
-        // can't be loaded are still named. The member lists load side by
-        // side, so the wait is one request, not one per plan.
-        await store.refresh()
-        let ownedPlanIDs = store.plans.filter(\.isOwnedActive).map(\.id)
-        await withTaskGroup(of: Void.self) { group in
-            for planID in ownedPlanIDs {
-                group.addTask { await Self.refreshMembers(of: planID, in: store) }
-            }
-        }
-        withAnimation(.easeOut(duration: 0.2)) {
-            planCheck = .checked(AccountDeletionImpact.ownedPlans(
-                plans: store.plans,
-                membersByPlanID: store.membersByPlanID,
-                userID: userID
-            ))
-        }
-    }
-
-    /// A plan whose members fail to load keeps its cached list, or none,
-    /// and `AccountDeletionImpact` names it either way.
-    @MainActor
-    private static func refreshMembers(of planID: String, in store: SharedPlanStore) async {
-        try? await store.refreshMembers(planID: planID)
+        let check = await AccountDeletionImpact.check(
+            store: AppData.sharedPlanStore(for: userID),
+            userID: userID
+        )
+        withAnimation(.easeOut(duration: 0.2)) { planCheck = check }
     }
 
     private func delete() {
@@ -432,17 +416,49 @@ private struct DeletionDivider: View {
     }
 }
 
-/// On iOS 26 the bar over a scrolled page fades the content only softly, so
-/// the cards' headings ran under the close button. Once the page's title has
-/// scrolled away the edge is hard, which gives the bar a solid backing; at
-/// the top it stays soft, so the sheet shows no bar slab over nothing.
-/// iOS 18's bar does this by itself.
-private struct TopScrollEdge: ViewModifier {
-    let isHard: Bool
+/// On iOS 26 the bars over a scrolled page fade the content only softly, so
+/// the cards' headings ran under the close button and blurred card text
+/// showed behind the caption under the delete control. Once the page's
+/// title has scrolled away the top edge is hard, which gives the bar a solid
+/// backing; at the top it stays soft, so the sheet shows no bar slab over
+/// nothing. The bottom edge is always hard: the bottom bar is always there.
+/// iOS 18's bars do this by themselves.
+private struct ScrollEdges: ViewModifier {
+    let isTopHard: Bool
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
-            content.scrollEdgeEffectStyle(isHard ? .hard : .soft, for: .top)
+            content
+                .scrollEdgeEffectStyle(isTopHard ? .hard : .soft, for: .top)
+                .scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            content
+        }
+    }
+}
+
+/// On iOS 26 even the hard bottom edge let the cards' text ghost through
+/// around the caption under the delete control. The bar is backed with the
+/// page's own background, from the hard edge's line down to the bottom of
+/// the screen, so the caption sits on a clean surface. iOS 18's bar is
+/// already opaque.
+private struct OpaqueBottomBar: ViewModifier {
+    /// More than the bar's bottom padding and the largest home-indicator
+    /// inset together.
+    private static let overhang: CGFloat = 120
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.background {
+                Color(uiColor: .systemGroupedBackground)
+                    // `profileBottomBar` insets the bar by `Spacing.large`
+                    // on iOS 26. The bar's area ends above the home
+                    // indicator and ignoring the safe area does not reach
+                    // past it there, so the backing runs on past the bottom
+                    // of the sheet, which clips it.
+                    .padding(.horizontal, -Spacing.large)
+                    .padding(.bottom, -Self.overhang)
+            }
         } else {
             content
         }

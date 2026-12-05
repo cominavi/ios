@@ -3999,7 +3999,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ボタンが満たされるまで押し続けてください。"
+            "value" : "ボタンがいっぱいになるまで押し続けてください。"
           }
         },
         "ko" : {
@@ -8739,7 +8739,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.msのアカウントとそのお気に入り"
+            "value" : "Circle.msのアカウントとお気に入り"
           }
         },
         "ko" : {
@@ -9200,6 +9200,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的計畫和收藏會保留在帳號中，這部 iPhone 上的副本將被移除"
+          }
+        }
+      }
+    },
+    "Your plans couldn't be checked just now. To keep one going, first make someone else its owner in Shared Plans." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plans couldn't be checked just now. To keep one going, first make someone else its owner in Shared Plans."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いまはプランを確認できませんでした。続けたいプランは、先に共有プランでほかの人をオーナーにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 플랜을 확인할 수 없었습니다. 계속 사용하려면 먼저 공유 플랜에서 다른 사람을 소유자로 지정하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法检查你的计划。如需保留，请先在共享计划中将其他人设为所有者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫時無法檢查你的計畫。如需保留，請先在共享計畫中將其他人設為所有者"
           }
         }
       }
