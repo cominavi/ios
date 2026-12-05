@@ -178,6 +178,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// The coming at-rest prefetch of the neighbouring arrangements'
         /// covers (see `prefetchNeighbourCovers`).
         private var neighbourPrefetch: Task<Void, Never>?
+        /// Every cell this collection view has made. A cell lives as long as
+        /// the collection view, in use or waiting for reuse.
+        private var madeCells: Set<ObjectIdentifier> = []
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
         private var drawnWarming: Set<Int> = []
@@ -494,6 +497,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 withReuseIdentifier: ExploreGalleryCardCell.reuseIdentifier,
                 for: indexPath
             ) as! ExploreGalleryCardCell
+            madeCells.insert(ObjectIdentifier(cell))
             guard let layout, let arrangements = layout.arrangements,
                   circles.indices.contains(indexPath.item)
             else { return cell }
@@ -804,6 +808,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             collectionView.panGestureRecognizer.isEnabled = false
             longPress?.isEnabled = false
             settleOffset = nil
+            cancelNeighbourPrefetch()
             if case .rest = phase {
                 collectionView.setContentOffset(collectionView.contentOffset, animated: false)
                 zoomOffsetY = collectionView.contentOffset.y
@@ -890,19 +895,22 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     width: size.width * grow,
                     height: size.height * grow
                 )
-                let items = coverItems(of: layer.columns, pose: layer.pose, in: region, arrangements: arrangements)
-                    .filter { !prefetchedItems.contains($0) }
+                let items = coverItems(
+                    of: layer.columns, pose: layer.pose, in: region, arrangements: arrangements,
+                    excluding: prefetchedItems
+                )
                 guard prefetchCovers(of: items, arrangements: arrangements) else { return }
             }
         }
 
         /// The cards of `columns` drawn with `pose` in the viewport rect
-        /// `region`, nearest its middle first.
+        /// `region`, nearest its middle first, leaving out `excluding`.
         private func coverItems(
             of columns: Int,
             pose: ExploreGalleryPose,
             in region: CGRect,
-            arrangements: ExploreGalleryArrangements
+            arrangements: ExploreGalleryArrangements,
+            excluding: Set<ExploreGalleryLayoutItem> = []
         ) -> [ExploreGalleryLayoutItem] {
             let arrangement = arrangements[columns]
             let center = pose.restPoint(CGPoint(x: region.midX, y: region.midY))
@@ -912,8 +920,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             return arrangement.items(in: pose.restRect(region))
                 .filter { circles.indices.contains($0) }
-                .sorted { distance($0) < distance($1) }
                 .map { ExploreGalleryLayoutItem(columns: columns, item: $0) }
+                .filter { !excluding.contains($0) }
+                .sorted { distance($0.item) < distance($1.item) }
         }
 
         /// Starts loading the covers of `items` in order, at the size their
@@ -957,6 +966,29 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private func cancelNeighbourPrefetch() {
             neighbourPrefetch?.cancel()
             neighbourPrefetch = nil
+            ExploreGalleryCardViewPool.shared.stopFilling()
+        }
+
+        /// About how many cells a zoom draws at once at most: the three
+        /// arrangements with the most cards on screen, each over the screen
+        /// and a row past its top and bottom edges.
+        private func zoomCellEstimate(_ arrangements: ExploreGalleryArrangements) -> Int {
+            guard let collectionView else { return 0 }
+            let height = collectionView.bounds.height
+            let counts = arrangements.columnRange.map { columns in
+                let arrangement = arrangements[columns]
+                let rows = Int(ceil(height / max(arrangement.rowPitch, 1))) + 2
+                return min(rows * columns, arrangement.itemCount)
+            }
+            return counts.sorted(by: >).prefix(3).reduce(0, +)
+        }
+
+        /// Makes, while the grid rests, the card views of the cells a zoom
+        /// from here still has to create.
+        private func fillCardViewPool(_ arrangements: ExploreGalleryArrangements) {
+            ExploreGalleryCardViewPool.shared.fill(
+                to: max(zoomCellEstimate(arrangements) - madeCells.count, 0)
+            )
         }
 
         private func prefetchNeighbourCovers() {
@@ -994,6 +1026,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 scheduleNeighbourPrefetch(after: .milliseconds(150))
             }
             prefetchedItems = []
+            fillCardViewPool(arrangements)
         }
 
         /// The settle's offset `time` after its start: from where the bars
