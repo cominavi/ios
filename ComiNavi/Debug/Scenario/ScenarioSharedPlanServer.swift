@@ -68,7 +68,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     private let scenario: AppScenario.Name
     private let launchDate: Date
-    private let restLatency: Duration
+    nonisolated let restLatency: Duration
     private let me = ScenarioCast.mika
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []

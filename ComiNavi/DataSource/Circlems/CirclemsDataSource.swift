@@ -209,6 +209,9 @@ final class CirclemsDataSource {
 
     private(set) var mapCatalog: (any MapCatalog)!
     private(set) var userPlanStore: any UserPlanStoring
+    /// The ComiNavi account whose favorites and X results `userPlanStore`
+    /// keeps on this iPhone, or nil while they are kept in memory only.
+    private(set) var userDataAccountID: String?
     private(set) var bookmarkSyncCoordinator: BookmarkSyncCoordinator!
     
     public var comiket: Comiket!
@@ -282,6 +285,7 @@ final class CirclemsDataSource {
            let userPlanStore = try? SQLiteUserPlanStore(path: userPlanURL.path)
         {
             self.userPlanStore = userPlanStore
+            userDataAccountID = verifiedPublicUserID
         } else {
             // Never substitute a Circle.ms numeric ID (or zero) before the
             // provider-neutral ComiNavi identity has been verified.
@@ -1184,6 +1188,30 @@ final class CirclemsDataSource {
         } catch {
             return []
         }
+    }
+
+    /// The extension records of the circles with these public IDs.
+    func getCircleExtensions(
+        publicCircleIDs: [Int]
+    ) async throws -> [CirclemsDataSchema.ComiketCircleExtend] {
+        let uniqueIDs = Array(Set(publicCircleIDs.filter { $0 > 0 })).sorted()
+        var records: [CirclemsDataSchema.ComiketCircleExtend] = []
+        for start in stride(from: 0, to: uniqueIDs.count, by: 400) {
+            let batch = Array(uniqueIDs[start ..< min(start + 400, uniqueIDs.count)])
+            let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
+            let arguments = StatementArguments([Int(comiketId) ?? 0] + batch)
+            records += try await sqliteMain.read { database in
+                try CirclemsDataSchema.ComiketCircleExtend.fetchAll(
+                    database,
+                    sql: """
+                        SELECT * FROM ComiketCircleExtend
+                        WHERE comiketNo = ? AND WCId IN (\(placeholders))
+                        """,
+                    arguments: arguments
+                )
+            }
+        }
+        return records
     }
 
     func getCircleDetails(circleID: Int) async -> CatalogCircleDetails {

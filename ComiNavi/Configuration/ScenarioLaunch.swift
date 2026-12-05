@@ -28,4 +28,22 @@ enum ScenarioLaunch {
         isActive
             || ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-hide-debugger")
     }
+
+    #if DEBUG
+    /// `-cominavi-notifications authorized|denied|not-determined`: what the
+    /// notification settings report instead of the system's answer, so every
+    /// state of Notification Settings can be shown on a simulator.
+    static var notificationAuthorization: ProfileNotificationAuthorization? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.lastIndex(of: "-cominavi-notifications"),
+              arguments.indices.contains(index + 1)
+        else { return nil }
+        switch arguments[index + 1] {
+        case "authorized": return .authorized
+        case "denied": return .denied
+        case "not-determined": return .notDetermined
+        default: return nil
+        }
+    }
+    #endif
 }

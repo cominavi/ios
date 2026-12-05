@@ -41,6 +41,45 @@ final class FollowingImportStoreTests: XCTestCase {
         XCTAssertEqual(source.lastSeenAt, secondDate)
     }
 
+    func testClearingOneEventKeepsTheOtherEventsSearch() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("x-search-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let stores: [any UserPlanStoring] = [
+            InMemoryUserPlanStore(),
+            try SQLiteUserPlanStore(path: directory.appendingPathComponent("plan.sqlite").path),
+        ]
+        let date = Date(timeIntervalSince1970: 100)
+        for store in stores {
+            try await store.mergeFollowingImport(
+                state: state(importedAt: date, matchedCircleCount: 1),
+                sources: [source(publicID: 101, importedAt: date)]
+            )
+            let otherState = FollowingImportState(
+                eventNumber: 109,
+                twitterUserName: "owner",
+                importedAt: date,
+                nextAllowedAt: date,
+                followingCount: 1,
+                matchedCircleCount: 1
+            )
+            try await store.mergeFollowingImport(
+                state: otherState,
+                sources: [source(publicID: 201, importedAt: date, eventNumber: 109)]
+            )
+
+            try await store.clearFollowingImport(eventNumber: 108)
+
+            let cleared = try await store.followingImportState(eventNumber: 108)
+            XCTAssertNil(cleared)
+            let clearedSources = try await store.importedCircleSources(eventNumber: 108)
+            XCTAssertTrue(clearedSources.isEmpty)
+            let kept = try await store.importedCircleSources(eventNumber: 109)
+            XCTAssertEqual(kept.map(\.publicCircleID), [201])
+        }
+    }
+
     private func state(
         importedAt: Date,
         matchedCircleCount: Int
@@ -55,9 +94,9 @@ final class FollowingImportStoreTests: XCTestCase {
         )
     }
 
-    private func source(publicID: Int, importedAt: Date) -> ImportedCircleSource {
+    private func source(publicID: Int, importedAt: Date, eventNumber: Int = 108) -> ImportedCircleSource {
         ImportedCircleSource(
-            eventNumber: 108,
+            eventNumber: eventNumber,
             publicCircleID: publicID,
             twitterUserID: "x-\(publicID)",
             twitterUserName: "circle_\(publicID)",

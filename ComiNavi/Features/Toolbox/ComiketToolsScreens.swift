@@ -1,40 +1,42 @@
 import SwiftUI
 import UIKit
 
-/// The Toolbox hub: venue quick actions first, then the selected event's notices,
-/// then links to the checklist, reminders, and official links.
-struct ComiketToolboxView: View {
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var checklistStore: ComiketChecklistStore
-    @State private var reminderStore: ComiketReminderStore
-    @State private var searchText = ""
+/// The Comiket Tools pages. Each is a row of the Profile root; the old
+/// Toolbox hub that grouped them is gone.
+struct ComiketChecklistScreen: View {
+    let store: ComiketChecklistStore
+
+    var body: some View {
+        List {
+            ToolboxChecklistSection(store: store)
+        }
+        .listSectionSpacing(.compact)
+        .readableFormWidth(ReadableWidth.form)
+        .navigationTitle(Text("Day-of Checklist", tableName: "Profile"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct ComiketGettingThereScreen: View {
     @State private var copiedVenue = false
-    @State private var isNoticeExpanded = true
-    private let event: CatalogEvent?
 
-    @MainActor
-    init(
-        event: CatalogEvent? = nil,
-        checklistStore: ComiketChecklistStore = ComiketChecklistStore(),
-        reminderStore: ComiketReminderStore = ComiketReminderStore()
-    ) {
-        self.event = event
-        _checklistStore = State(initialValue: checklistStore)
-        _reminderStore = State(initialValue: reminderStore)
+    var body: some View {
+        List {
+            ToolboxQuickAccess(copiedVenue: $copiedVenue)
+        }
+        .listSectionSpacing(.compact)
+        .readableFormWidth(ReadableWidth.form)
+        .navigationTitle(Text("Getting to Big Sight", tableName: "Profile"))
+        .navigationBarTitleDisplayMode(.inline)
     }
+}
 
-    /// Re-evaluated on every render, so event-specific content disappears once
-    /// the edition's validity window ends even if the screen stays open.
-    private var edition: ComiketToolboxEdition? {
-        ComiketToolboxEdition.current(forEventNumber: event?.number)
-    }
+struct ComiketOfficialLinksScreen: View {
+    let edition: ComiketToolboxEdition?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var searchText = ""
 
-    private var showsReminders: Bool {
-        edition?.eventNumber == ComiketEventReminderCatalog.eventNumber
-    }
-
-    private var searchResults: [ComiketToolboxSection] {
+    private var sections: [ComiketToolboxSection] {
         ComiketToolboxCatalog.sections(for: edition, matching: searchText)
     }
 
@@ -47,133 +49,42 @@ struct ComiketToolboxView: View {
 
     var body: some View {
         List {
-            if searchText.isEmpty {
-                ToolboxQuickAccess(copiedVenue: $copiedVenue)
-
-                if let edition {
-                    ToolboxEditionNotice(edition: edition, isExpanded: $isNoticeExpanded)
-                }
-
-                Section {
-                    NavigationLink {
-                        ToolboxChecklistScreen(store: checklistStore)
-                    } label: {
-                        ToolboxHubRow(title: "Day-of checklist", icon: "list-checks") {
-                            Text(
-                                verbatim:
-                                    "\(checklistStore.completedCount)/\(ComiketChecklistCatalog.items.count)"
-                            )
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .singleLineToken()
-                        }
-                    }
-                    .accessibilityIdentifier("toolbox-open-checklist")
-
-                    if let edition, showsReminders {
-                        NavigationLink {
-                            ToolboxReminderScreen(store: reminderStore, edition: edition)
-                        } label: {
-                            ToolboxHubRow(title: "Event reminders", icon: "calendar-clock")
-                        }
-                        .accessibilityIdentifier("toolbox-open-reminders")
-                    }
-
-                    NavigationLink {
-                        ToolboxResourcesScreen(
-                            sections: ComiketToolboxCatalog.sections(for: edition)
-                        )
-                    } label: {
-                        ToolboxHubRow(title: "Official links", icon: "globe")
-                    }
-                    .accessibilityIdentifier("toolbox-open-official-links")
-                } footer: {
-                    // Without an edition, a footnote explains the missing notices and
-                    // reminders instead of a separate card that competes with the actions.
-                    if edition == nil {
-                        ToolboxNoEditionNote(event: event)
-                    }
-                }
-            } else {
-                ForEach(searchResults) { section in
-                    ToolboxResourceSectionView(section: section)
-                }
+            ForEach(sections) { section in
+                ToolboxResourceSectionView(section: section)
             }
         }
         .overlay {
-            if !searchText.isEmpty, searchResults.isEmpty {
+            if !searchText.isEmpty, sections.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             }
         }
         .readableFormWidth()
         .hardTopScrollEdge()
-        .navigationTitle("Toolbox")
+        .navigationTitle(Text("Official Links", tableName: "Profile"))
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(
             text: $searchText,
             placement: searchPlacement,
             prompt: "Search official links"
         )
-        .task {
-            await reminderStore.refresh()
-        }
-        .onChange(of: scenePhase) {
-            guard scenePhase == .active else { return }
-            Task { await reminderStore.refresh() }
-        }
-        .onChange(of: reminderStore.errorMessage) { _, message in
-            guard let message else { return }
-            AppToast.showError(
-                String(localized: "Could not update reminders"),
-                subtitle: message
-            )
-            reminderStore.dismissError()
-        }
     }
 }
 
-private struct ToolboxChecklistScreen: View {
-    let store: ComiketChecklistStore
-
-    var body: some View {
-        List {
-            ToolboxChecklistSection(store: store)
-        }
-        .readableFormWidth()
-        .navigationTitle("Day-of checklist")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-private struct ToolboxReminderScreen: View {
-    let store: ComiketReminderStore
+struct ComiketNoticesScreen: View {
     let edition: ComiketToolboxEdition
 
     var body: some View {
         List {
-            ToolboxReminderSection(store: store, edition: edition)
+            ToolboxEditionNotice(edition: edition)
         }
-        .readableFormWidth()
-        .navigationTitle("Event reminders")
+        .listSectionSpacing(.compact)
+        .readableFormWidth(ReadableWidth.form)
+        .navigationTitle(Text("Notices", tableName: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-private struct ToolboxResourcesScreen: View {
-    let sections: [ComiketToolboxSection]
-
-    var body: some View {
-        List {
-            ForEach(sections) { section in
-                ToolboxResourceSectionView(section: section)
-            }
-        }
-        .readableFormWidth()
-        .navigationTitle("Official links")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-private struct ToolboxReminderSection: View {
+struct ComiketReminderSection: View {
     let store: ComiketReminderStore
     let edition: ComiketToolboxEdition
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -193,19 +104,10 @@ private struct ToolboxReminderSection: View {
 
     var body: some View {
         Section {
-            IconRow(icon: "calendar-clock", iconStyle: .orange, textStyle: .headline) {
-                VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                    Text("\(edition.shortName) event reminders")
-                        .font(.rowTitle)
-                        .wrapsFully()
-
-                    Text("Get a Time Sensitive alert 15 minutes before each selected time, on both event days.")
-                        .font(.rowSubtitle)
-                        .foregroundStyle(.secondary)
-                        .wrapsFully()
-                }
-            }
-            .accessibilityElement(children: .combine)
+            Text("Get a Time Sensitive alert 15 minutes before each selected time, on both event days.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .wrapsFully()
 
             if store.isSchedulable {
                 ForEach(ComiketReminderKind.allCases) { kind in
@@ -240,6 +142,8 @@ private struct ToolboxReminderSection: View {
                     .wrapsFully()
                     .accessibilityIdentifier("toolbox-reminders-ended")
             }
+        } header: {
+            Text("Event Reminders · \(edition.shortName)", tableName: "Profile")
         } footer: {
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
                 if store.isSchedulable {
@@ -337,16 +241,9 @@ private struct ToolboxResourceSectionView: View {
     }
 }
 
-/// The selected edition's dated notices, collapsible so the hub links stay close.
+/// The selected edition's dated notices.
 private struct ToolboxEditionNotice: View {
     let edition: ComiketToolboxEdition
-    @Binding var isExpanded: Bool
-
-    /// 6 pt: off the spacing scale on purpose; a bullet sized to the x-height.
-    private static let bulletSize: CGFloat = 6
-    /// Half the x-height of `rowSubtitle` text, so the bullet centers on the
-    /// lowercase letters of the first line instead of sitting on the baseline.
-    @ScaledMetric(relativeTo: .subheadline) private var bulletLift = 3.5
 
     /// A date such as "Jul 30, 2026" that never splits across two lines.
     private var verifiedDate: String {
@@ -354,104 +251,19 @@ private struct ToolboxEditionNotice: View {
     }
 
     var body: some View {
-        // Read the scaled metric once; alignment guide closures are Sendable.
-        let lift = bulletLift
         Section {
-            DisclosureGroup(isExpanded: $isExpanded) {
-                VStack(alignment: .leading, spacing: Spacing.medium) {
-                    ForEach(edition.notices) { notice in
-                        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                            Circle()
-                                .fill(.orange)
-                                .frame(width: Self.bulletSize, height: Self.bulletSize)
-                                .alignmentGuide(.firstTextBaseline) { dimensions in
-                                    dimensions[VerticalAlignment.center] + lift
-                                }
-                                .accessibilityHidden(true)
-                            Text(notice.text)
-                                .font(.rowSubtitle)
-                                .foregroundStyle(.secondary)
-                                .wrapsFully()
-                        }
-                    }
-
-                    Text(
-                        "Checked against official posts on \(verifiedDate). Check live notices again before you travel."
-                    )
-                    .font(.meta)
-                    .foregroundStyle(.secondary)
+            ForEach(edition.notices) { notice in
+                Text(notice.text)
                     .wrapsFully()
-                }
-                .accessibilityElement(children: .combine)
-            } label: {
-                IconRow(icon: "circle-alert", iconStyle: .orange, textStyle: .headline) {
-                    Text("\(edition.shortName) notices")
-                        .font(.rowTitle)
-                        .wrapsFully()
-                }
             }
-            .accessibilityIdentifier("toolbox-edition-notice")
+        } header: {
+            Text("\(edition.shortName) notices")
+        } footer: {
+            Text(
+                "Checked against official posts on \(verifiedDate). Check live notices again before you travel."
+            )
         }
-    }
-}
-
-/// Footer of the hub links, shown instead of notices and reminders when no
-/// edition matches the selected event or the matching edition has ended.
-private struct ToolboxNoEditionNote: View {
-    let event: CatalogEvent?
-
-    var body: some View {
-        Group {
-            if let event {
-                Text("Event notices and reminders for \(event.shortName) are not available.")
-            } else {
-                Text("Event notices and reminders are not available.")
-            }
-        }
-        .font(.meta)
-        .foregroundStyle(.secondary)
-        .wrapsFully()
-        .accessibilityIdentifier("toolbox-no-edition")
-    }
-}
-
-/// A hub row: a leading icon, a title that wraps, and an optional trailing
-/// accessory such as a count. The accessory sits next to the title while the
-/// title fits on one line beside it. When it does not (long translations,
-/// accessibility sizes), the accessory moves under the title as a `Font.meta`
-/// line, so the title gets the full width and never breaks inside a word.
-private struct ToolboxHubRow<Accessory: View>: View {
-    let title: LocalizedStringResource
-    let icon: String
-    @ViewBuilder let accessory: Accessory
-
-    var body: some View {
-        IconRow(icon: icon, textStyle: .body) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                    Text(title)
-                        .wrapsFully()
-                        .layoutPriority(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    accessory
-                }
-
-                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                    Text(title)
-                        .wrapsFully()
-                    accessory
-                        .font(.meta)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-}
-
-extension ToolboxHubRow where Accessory == EmptyView {
-    init(title: LocalizedStringResource, icon: String) {
-        self.init(title: title, icon: icon) { EmptyView() }
+        .accessibilityIdentifier("toolbox-edition-notice")
     }
 }
 
@@ -460,7 +272,7 @@ private struct ToolboxQuickAccess: View {
     @Environment(\.appHapticFeedback) private var hapticFeedback
 
     var body: some View {
-        Section("Quick access") {
+        Section {
             Link(destination: ComiketToolboxCatalog.venueMapsURL) {
                 ToolboxActionRow(
                     title: "Transit to Tokyo Big Sight",
@@ -485,7 +297,7 @@ private struct ToolboxQuickAccess: View {
                 }
             } label: {
                 ToolboxActionRow(
-                    title: copiedVenue ? "Venue copied" : "Copy venue and map link",
+                    title: copiedVenue ? "Venue copied" : LocalizedStringResource("Copy Venue Address", table: "Profile"),
                     detail: "Copies the address and a Maps link.",
                     icon: copiedVenue ? "check" : "copy",
                     accessory: .none
@@ -627,13 +439,6 @@ private struct ToolboxResourceRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens in browser")
-    }
-}
-
-#Preview {
-    // The Toolbox is pushed inside the Profile stack, so it owns no stack itself.
-    NavigationStack {
-        ComiketToolboxView()
     }
 }
 

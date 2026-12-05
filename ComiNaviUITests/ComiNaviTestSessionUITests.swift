@@ -21,6 +21,8 @@ final class ComiNaviTestSessionUITests: XCTestCase {
             app.staticTexts["Test \(label)"].waitForExistence(timeout: 60),
             "the profile shows the test user"
         )
+        // Sign Out and Delete Account live on the Account page.
+        app.buttons["profile-account"].tap()
         let deleteAccount = app.buttons["profile-delete-account"]
         for _ in 0..<6 where !deleteAccount.exists {
             app.swipeUp()

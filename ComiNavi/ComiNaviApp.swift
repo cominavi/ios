@@ -80,7 +80,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         UNUserNotificationCenter.current().delegate = self
         Task { @MainActor in
             let settings = await UNUserNotificationCenter.current().notificationSettings()
-            if [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) {
+            if [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus),
+               PushDevicePreference.isEnabled
+            {
                 application.registerForRemoteNotifications()
             }
         }

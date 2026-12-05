@@ -89,7 +89,7 @@ struct FavoriteColorLabelsScreen: View {
             }
         }
         .readableFormWidth()
-        .navigationTitle("Color labels")
+        .navigationTitle(Text("Color Labels", tableName: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             labels = store.customLabels
@@ -810,14 +810,14 @@ struct FavoriteMapPDFScreen: View {
             }
         }
         // The same name as the Profile row that opens this screen.
-        .navigationTitle("Printable favorite map")
+        .navigationTitle(Text("Printable Map", tableName: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
                     FavoriteColorLabelsScreen(store: colorLabelStore)
                 } label: {
-                    Label("Color labels", systemImage: "tag")
+                    Label { Text("Color Labels", tableName: "Profile") } icon: { Image(systemName: "tag") }
                 }
             }
 

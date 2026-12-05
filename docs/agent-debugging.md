@@ -27,21 +27,45 @@ $S shot day-1-west              # build/sim-shots/day-1-west.png
 `scenario <name> [tab] [app args...]` terminates the app and launches it with
 `-cominavi-scenario <name>`, English, a hidden debugger, and the tab (`map`,
 `explore`, `plans` or `profile`; default `plans`). It returns when the tab
-bar is up, and for `map` and `explore` when the catalog has opened.
+bar is up, and for `map` and `explore` when the catalog has opened. Set
+`COMINAVI_SIM_LANGUAGE` to `ja`, `ko`, `zh-Hans` or `zh-Hant` to launch in
+that language instead.
 
 ## Scenarios
 
 | Name | What is there | Use it for |
 | --- | --- | --- |
-| `signed-out` | No ComiNavi account. | Signed-out screens, such as Plan with Friends on a circle page. |
-| `signed-in` | Mika with a generated avatar and no plans. | Empty states, creating a plan, Profile and Edit Profile. |
-| `team` | Mika and five friends, three plans (one archived), ten notifications with a conflict, and a stored Import from X with 12 circles. Friends do not edit unless asked (`-cominavi-scenario-peers step`). | Plan editor, circle purchases, conflicts, notifications, members, Profile. |
+| `signed-out` | The demo catalog without an account. | The signed-out Profile and other signed-out screens, such as Plan with Friends on a circle page. |
+| `signed-in` | Mika with a generated avatar, signed in with Google only, and no plans. | Empty states, creating a plan, Profile, Account, a Circle.ms account that is not linked. |
+| `team` | Mika and five friends, three plans (one archived), ten notifications with a conflict, and a stored Find Circles from X result with 12 circles. Mika is linked to Circle.ms, Google and Apple (hidden email). Friends do not edit unless asked (`-cominavi-scenario-peers step`). | Plan editor, circle purchases, conflicts, notifications, members, Profile, Circle.ms. |
 | `team-live` | `team`, with one friend edit every 8 s. | Live sync, notification arrival, layout under changing data. |
 | `invite` | `team`, plus an invitation to a fourth plan that opens at launch. | The invitation sheet and joining. |
-| `x-import` | `signed-in`, with a working Import from X. | The import form, progress, and result. |
+| `x-import` | `signed-in`, with a working Find Circles from X. | Find Circles from X: the form, progress, review and result. |
 | `summer-run` | Mika and five friends in one plan, Summer Run, with Day 1 and Day 2 circles, every item status and every kind of decision. Friends edit only when asked. | Shared Plans board, item statuses, decisions, notes, people. |
 | `summer-run-no-lease` | `summer-run` on a device that has never connected to the plan: the sync socket is refused and editing is disabled. | The disabled-editing state (design §8.1). |
 | `summer-run-unsent` | `summer-run` where the server refuses the first sync frame as an invalid change (`SP-SC-001`); later sessions sync normally. | The "Some changes weren't sent" notice and Unsent Changes (design §5.19): Try Again clears it. |
+
+These launch arguments change a scenario for Profile work:
+
+- `-cominavi-scenario-profile offline` makes every name and photo change
+  fail as if the iPhone were offline, so changes wait in the outbox and the
+  account row says "Will update when you're online". Needs Your Attention
+  does not list a change that only waits for a connection, and the Profile
+  tab has no badge for it.
+- `-cominavi-scenario-circlems refused` makes every copy to Circle.ms fail
+  with `provider_credential_unavailable`, as the service answers when
+  Circle.ms refuses the connection it keeps. The Circle.ms page then says
+  "Couldn't connect" and offers Sign In Again.
+- `-cominavi-scenario-plans slow` makes every Shared Plans request take
+  3 s instead of 120 ms, so loading states stay on screen long enough to
+  see, for example "Checking your plans…" in Delete Account.
+- `-cominavi-notifications authorized|denied|not-determined` makes
+  Notification Settings report that system permission instead of asking the
+  simulator.
+
+Sign out and Delete Account work in every signed-in scenario: the fake
+service ends the session after a short wait, and Profile shows the
+signed-out state until the app is relaunched.
 
 The data:
 
@@ -53,7 +77,7 @@ The data:
 - **Day 2 Sweets** (4 circles, Aoi, Mika and Yuki). **C104 trial** is
   archived. **Day 2 Kabe** (3 circles) exists only in `invite`, behind the
   invitation token `scnInvite01A`.
-- **Import from X.** 40 followed accounts, 12 of them C104 circles in the demo
+- **Find Circles from X.** 40 followed accounts, 12 of them C104 circles in the demo
   catalog. `x-import` streams three pages 900 ms apart.
 - **Summer Run** (`summer-run`; `ComiNavi/Debug/Scenario/ScenarioSummerRunSeed.swift`).
   Eight Day 1 West circles and four Day 2 East circles. Each item shows one
@@ -173,26 +197,40 @@ exposes its column count as the value of `explore-gallery` (`"2 columns"`).
 
 ## Traps
 
-- **Sheets the tree does not show.** AXe did not list the Edit Profile sheet:
-  `ui` kept showing the Profile screen under it. When the tree and the
-  screenshot disagree, trust the screenshot and tap by coordinates.
+- **Sheets the tree does not show.** AXe has missed sheets before: `ui` kept
+  showing the screen under them. When the tree and the screenshot disagree,
+  trust the screenshot and tap by coordinates.
+- **Profile rows load in two steps.** The Find Circles from X status ("12
+  found · Dec 4" / 「12件・12月4日」) and the Inbox count arrive just
+  after the root. The rows keep their height, but wait for the value before
+  a screenshot, then swipe slowly (`swipe 200 650 200 250 1.0`) and pause a
+  second before `tap-id`; a tap during the fling only stops the scroll.
+- **Rows under the tab bar.** `tap-id` reports success for a row hidden under
+  the floating tab bar, and the tap lands on the bar. Scroll the row up first.
+- **The photo picker.** Account's Change Photo → Choose Photo opens the system
+  picker, which the tree does not describe. Add a photo with
+  `xcrun simctl addmedia <udid> <file>` and tap its thumbnail by coordinates;
+  the crop's Choose button is `profile-crop-choose`.
 - **Scrolling.** `axe gesture scroll-down --until-id` did not scroll the plan
   editor. Use `swipe 200 650 200 350 0.4` and check `ui` between swipes.
+- **An empty field reads as its placeholder.** The Account Name field's
+  placeholder is the saved name, and `ui` reports an empty field's
+  placeholder as its value: `value="Mika"` can mean the field is empty. Look
+  at the screenshot. `driver cmd key delete` deletes as expected; `type`
+  types at the cursor and does not replace the text.
 - **The keyboard moves sheets.** The Create a plan sheet moves up when the
   keyboard opens. Read positions again after typing.
 - **Driver zoom-out on a tall element.** XCUITest starts a zoom-out pinch with
   the fingers near the element's edges. `explore-gallery` runs under the
   floating tab bar, so a zoom-out on it can tap a tab. Pinch a cell instead.
-- **The first Import from X page is late.** The import loads every catalog
-  circle before the first page, so the first progress appears after a few
-  seconds. Wait for the `Accounts fetched` value to change.
+- **The first Find Circles from X progress is late.** The search reads every
+  catalog circle and indexes their X links before the first page, so the
+  first progress appears after several seconds in a Debug build, and the
+  review about 15 s after Find Circles. Wait for `x-search-add`.
 - **The first launch after an install is slow.** The map index is built from
   the bundled catalog. `scenario … map` waits up to 180 s.
 - **Circle cuts are blank.** The demo image database holds blank cut templates
   (space code only). That is the data, not a loading failure.
-- **Two counts for Import from X.** A fresh import counts catalog rows, so a
-  circle with two spaces counts twice (13 for 12 accounts). The stored import
-  in `team` counts circles (12).
 
 ## Tests
 
@@ -215,8 +253,8 @@ Scripts/test unit ScenarioSharedPlanServerTests ScenarioSummerRunTests
 | `ComiNavi/Debug/Scenario/ScenarioCast.swift`, `ScenarioSeed.swift` | People, plans, the friend script, X accounts |
 | `ComiNavi/Debug/Scenario/ScenarioSharedPlanServer.swift` | The Shared Plan service: REST, sync protocol, notifications, invitations |
 | `ComiNavi/Debug/Scenario/ScenarioPeerDirector.swift` | Live and stepped friend edits |
-| `ComiNavi/Debug/Scenario/ScenarioProfileService.swift`, `ScenarioAvatars.swift` | Profile, avatars |
-| `ComiNavi/Debug/Scenario/ScenarioFollowingImport.swift` | Import from X |
+| `ComiNavi/Debug/Scenario/ScenarioProfileService.swift`, `ScenarioAvatars.swift`, `ScenarioAccountService.swift` | Profile, avatars, sign out, account deletion, Circle.ms copying, push device |
+| `ComiNavi/Debug/Scenario/ScenarioFollowingImport.swift` | Find Circles from X |
 | `ComiNavi/Configuration/ScenarioLaunch.swift` | The flags the rest of the app reads |
 
 To add a scenario, add a case to `AppScenario.Name`, give it data in

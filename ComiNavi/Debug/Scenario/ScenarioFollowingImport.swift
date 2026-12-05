@@ -56,8 +56,9 @@ struct ScenarioFollowingImportService: FollowingImportServicing {
         eventNumber: Int,
         importedAt: Date
     ) -> (state: FollowingImportState, sources: [ImportedCircleSource]) {
-        let matched = zip(ScenarioSeed.xAccounts, accounts).compactMap { seed, account in
-            seed.wcID.map { (wcID: $0, account: account) }
+        // One source per matched space, as a real search stores them.
+        let matched = zip(ScenarioSeed.xAccounts, accounts).flatMap { seed, account in
+            seed.wcIDs.map { (wcID: $0, account: account) }
         }
         let sources = matched.map { match in
             ImportedCircleSource(

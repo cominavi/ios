@@ -62,6 +62,17 @@ enum AppData {
         return CominaviServiceClient.shared
     }
 
+    /// Sign out, account deletion, Circle.ms copying and the push device.
+    static var profileAccountService: any ProfileAccountServicing {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.accountService }
+        #endif
+        return LiveProfileAccountService()
+    }
+
+    static let notificationAuthorization: any ProfileNotificationAuthorizing =
+        SystemNotificationAuthorization()
+
     /// Loads avatar pictures for `AuthenticatedProfileAvatar`.
     static var avatarLoader: any CominaviAvatarLoading {
         #if DEBUG
@@ -164,6 +175,13 @@ enum AppData {
         userState.installPersistedUser(nil)
         await clearSharedPlanUserData()
         profileStore.clear()
+        // As on sign-out: stop a running search and forget the deleted
+        // account's results, which the Profile root would still show.
+        XCircleSearch.resetAll()
+        // The account's choices kept in UserDefaults: Not a Match, the
+        // notification reminder, Circle.ms copying.
+        AccountDefaults.removeAll(publicUserID: publicUserID)
+        CirclemsCopyStore.forget(userID: publicUserID)
         catalogLibrary.reset()
         sharedPlanInvitationInbox.clear()
 

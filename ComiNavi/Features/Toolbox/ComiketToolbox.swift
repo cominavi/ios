@@ -197,6 +197,23 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
 
     static let all: [ComiketToolboxEdition] = [.c108]
 
+    /// Whether a Comiket held on `days` is over at `now`: its last day has
+    /// ended in Tokyo. A Comiket without known days is not over, so the
+    /// rows that wait for its notices and reminders still say they come.
+    static func hasEnded(days: [DateComponents], now: Date = Date()) -> Bool {
+        let calendar = ComiketEventReminderCatalog.tokyoCalendar
+        let lastDay = days
+            .compactMap { components -> Date? in
+                var components = components
+                components.timeZone = calendar.timeZone
+                return calendar.date(from: components)
+            }
+            .max()
+        guard let lastDay, let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: lastDay))
+        else { return false }
+        return now >= end
+    }
+
     /// The edition for the selected event, if it is still valid at `now`.
     ///
     /// Without a selected event, the newest edition that is still valid is used.
@@ -692,19 +709,28 @@ enum ComiketChecklistCatalog {
 @MainActor
 @Observable
 final class ComiketChecklistStore {
-    private static let completedKey = "comiket.toolbox.checklist.completed.v1"
+    /// Ticks are kept per Comiket, so last summer's ticks do not carry over.
+    /// The checklist without an open catalog uses event 0.
+    static func completedKey(eventNumber: Int) -> String {
+        "comiket.toolbox.checklist.completed.v2.c\(eventNumber)"
+    }
 
+    let eventNumber: Int
     private let defaults: UserDefaults
+    private let completedKey: String
     private(set) var completedIDs: Set<String>
 
-    init(defaults: UserDefaults = .standard) {
+    init(eventNumber: Int, defaults: UserDefaults = .standard) {
+        self.eventNumber = eventNumber
         self.defaults = defaults
+        completedKey = Self.completedKey(eventNumber: eventNumber)
         let knownIDs = Set(ComiketChecklistCatalog.items.map(\.id))
-        let storedIDs = Set(defaults.stringArray(forKey: Self.completedKey) ?? [])
+        let storedIDs = Set(defaults.stringArray(forKey: completedKey) ?? [])
         completedIDs = storedIDs.intersection(knownIDs)
     }
 
     var completedCount: Int { completedIDs.count }
+    var totalCount: Int { ComiketChecklistCatalog.items.count }
 
     func isCompleted(_ item: ComiketChecklistItem) -> Bool {
         completedIDs.contains(item.id)
@@ -725,6 +751,6 @@ final class ComiketChecklistStore {
     }
 
     private func persist() {
-        defaults.set(completedIDs.sorted(), forKey: Self.completedKey)
+        defaults.set(completedIDs.sorted(), forKey: completedKey)
     }
 }

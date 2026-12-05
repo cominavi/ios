@@ -85,6 +85,8 @@ enum ScenarioSeed {
 
     // Day 1, East 2 (plan C).
     static let kakiNoTane = 19_000_246
+    /// The b space of 柿の種一粒, which has East Ｎ01a and b.
+    static let kakiNoTaneSpaceB = 19_000_247
     static let remnants = 19_023_379
 
     // Day 2, East 123 wall (plan D, the invitation).
@@ -248,55 +250,56 @@ enum ScenarioSeed {
 
     // MARK: - Import from X
 
-    /// An X account that the import returns. `wcID` is set for accounts that
-    /// are C104 circles in the demo catalog.
+    /// An X account that the import returns. `wcIDs` are the public IDs of
+    /// the demo catalog's C104 spaces whose links name the account: two for
+    /// a circle with two spaces, as a real search finds them.
     struct XAccount: Sendable {
         let userName: String
         let name: String
-        let wcID: Int?
+        let wcIDs: [Int]
     }
 
     static let xAccounts: [XAccount] = [
-        XAccount(userName: "kasei_428", name: "カセイ", wcID: smycke),
-        XAccount(userName: "hoshino_draws", name: "Hoshino", wcID: nil),
-        XAccount(userName: "gs_circle", name: "BRAYAN", wcID: gloomySunday),
-        XAccount(userName: "mochi_daily", name: "もち", wcID: nil),
-        XAccount(userName: "tsuki_sketch", name: "Tsuki", wcID: nil),
-        XAccount(userName: "tazikara", name: "畑下 田んぼ", wcID: noukouchi),
-        XAccount(userName: "kuro_neko_art", name: "くろねこ", wcID: nil),
-        XAccount(userName: "umi_no_oto", name: "海の音", wcID: nil),
-        XAccount(userName: "Credens_Credit", name: "朽木 唯", wcID: credensCredit),
-        XAccount(userName: "sakura_print", name: "Sakura Print", wcID: nil),
-        XAccount(userName: "yoru_cafe", name: "夜カフェ", wcID: nil),
-        XAccount(userName: "jumtakeshi", name: "じゅン", wcID: purinNoFuta),
-        XAccount(userName: "pixel_kaze", name: "pixel kaze", wcID: nil),
-        XAccount(userName: "natsu_matsuri_k", name: "なつまつり", wcID: nil),
-        XAccount(userName: "boyonchan", name: "ぼよん", wcID: sakuraDream),
-        XAccount(userName: "aozora_note", name: "あおぞら", wcID: nil),
-        XAccount(userName: "momo_illust", name: "もも", wcID: nil),
-        XAccount(userName: "kumo_studio", name: "Kumo Studio", wcID: nil),
-        XAccount(userName: "DORUKO4", name: "どるこ", wcID: irukaGoya),
-        XAccount(userName: "hikari_doujin", name: "ひかり", wcID: nil),
-        XAccount(userName: "shiro_usagi_k", name: "しろうさぎ", wcID: nil),
-        XAccount(userName: "tanuki_works", name: "Tanuki Works", wcID: nil),
-        XAccount(userName: "ancoromochi0721", name: "あんころもち", wcID: 19_015_516),
-        XAccount(userName: "neon_tokyo_c", name: "NEON TOKYO", wcID: nil),
-        XAccount(userName: "ame_furu_hi", name: "雨の日", wcID: nil),
-        XAccount(userName: "koharu_pen", name: "こはる", wcID: nil),
-        XAccount(userName: "narnashi_", name: "柿野なしこ", wcID: kakiNoTane),
-        XAccount(userName: "fuyu_no_hoshi", name: "冬の星", wcID: nil),
-        XAccount(userName: "kitsune_lab", name: "Kitsune Lab", wcID: nil),
-        XAccount(userName: "shiriya_shiriya", name: "シリ蔵", wcID: remnants),
-        XAccount(userName: "riku_gamedev", name: "Riku", wcID: nil),
-        XAccount(userName: "mizu_iro_k", name: "みずいろ", wcID: nil),
-        XAccount(userName: "yumiyunoaka", name: "ゆうみ", wcID: 19_005_091),
-        XAccount(userName: "hana_bira_7", name: "はなびら", wcID: nil),
-        XAccount(userName: "sora_tobu_ink", name: "空とぶインク", wcID: nil),
-        XAccount(userName: "yume_kobo_z", name: "夢工房", wcID: nil),
-        XAccount(userName: "Michino934", name: "みちのく", wcID: 19_004_453),
-        XAccount(userName: "ginga_tetsu_k", name: "ぎんが", wcID: nil),
-        XAccount(userName: "kaze_no_uta", name: "風の歌", wcID: nil),
-        XAccount(userName: "ichigo_milk_c", name: "いちごみるく", wcID: nil),
+        XAccount(userName: "kasei_428", name: "カセイ", wcIDs: [smycke]),
+        XAccount(userName: "hoshino_draws", name: "Hoshino", wcIDs: []),
+        XAccount(userName: "gs_circle", name: "BRAYAN", wcIDs: [gloomySunday]),
+        XAccount(userName: "mochi_daily", name: "もち", wcIDs: []),
+        XAccount(userName: "tsuki_sketch", name: "Tsuki", wcIDs: []),
+        XAccount(userName: "tazikara", name: "畑下 田んぼ", wcIDs: [noukouchi]),
+        XAccount(userName: "kuro_neko_art", name: "くろねこ", wcIDs: []),
+        XAccount(userName: "umi_no_oto", name: "海の音", wcIDs: []),
+        XAccount(userName: "Credens_Credit", name: "朽木 唯", wcIDs: [credensCredit]),
+        XAccount(userName: "sakura_print", name: "Sakura Print", wcIDs: []),
+        XAccount(userName: "yoru_cafe", name: "夜カフェ", wcIDs: []),
+        XAccount(userName: "jumtakeshi", name: "じゅン", wcIDs: [purinNoFuta]),
+        XAccount(userName: "pixel_kaze", name: "pixel kaze", wcIDs: []),
+        XAccount(userName: "natsu_matsuri_k", name: "なつまつり", wcIDs: []),
+        XAccount(userName: "boyonchan", name: "ぼよん", wcIDs: [sakuraDream]),
+        XAccount(userName: "aozora_note", name: "あおぞら", wcIDs: []),
+        XAccount(userName: "momo_illust", name: "もも", wcIDs: []),
+        XAccount(userName: "kumo_studio", name: "Kumo Studio", wcIDs: []),
+        XAccount(userName: "DORUKO4", name: "どるこ", wcIDs: [irukaGoya]),
+        XAccount(userName: "hikari_doujin", name: "ひかり", wcIDs: []),
+        XAccount(userName: "shiro_usagi_k", name: "しろうさぎ", wcIDs: []),
+        XAccount(userName: "tanuki_works", name: "Tanuki Works", wcIDs: []),
+        XAccount(userName: "ancoromochi0721", name: "あんころもち", wcIDs: [19_015_516]),
+        XAccount(userName: "neon_tokyo_c", name: "NEON TOKYO", wcIDs: []),
+        XAccount(userName: "ame_furu_hi", name: "雨の日", wcIDs: []),
+        XAccount(userName: "koharu_pen", name: "こはる", wcIDs: []),
+        XAccount(userName: "narnashi_", name: "柿野なしこ", wcIDs: [kakiNoTane, kakiNoTaneSpaceB]),
+        XAccount(userName: "fuyu_no_hoshi", name: "冬の星", wcIDs: []),
+        XAccount(userName: "kitsune_lab", name: "Kitsune Lab", wcIDs: []),
+        XAccount(userName: "shiriya_shiriya", name: "シリ蔵", wcIDs: [remnants]),
+        XAccount(userName: "riku_gamedev", name: "Riku", wcIDs: []),
+        XAccount(userName: "mizu_iro_k", name: "みずいろ", wcIDs: []),
+        XAccount(userName: "yumiyunoaka", name: "ゆうみ", wcIDs: [19_005_091]),
+        XAccount(userName: "hana_bira_7", name: "はなびら", wcIDs: []),
+        XAccount(userName: "sora_tobu_ink", name: "空とぶインク", wcIDs: []),
+        XAccount(userName: "yume_kobo_z", name: "夢工房", wcIDs: []),
+        XAccount(userName: "Michino934", name: "みちのく", wcIDs: [19_004_453]),
+        XAccount(userName: "ginga_tetsu_k", name: "ぎんが", wcIDs: []),
+        XAccount(userName: "kaze_no_uta", name: "風の歌", wcIDs: []),
+        XAccount(userName: "ichigo_milk_c", name: "いちごみるく", wcIDs: []),
     ]
 
     static let xUserName = "mika_c104"

@@ -137,7 +137,7 @@ struct EntryView: View {
                     await recoverCompletedCirclemsFlowIfPossible()
                     await recoverCompletedGoogleFlowIfPossible()
                     await recoverCompletedAppleFlowIfPossible()
-                    try? await profileStore.drainPendingMutation()
+                    await profileStore.drainPendingChanges()
                     guard profileStore.isIdentityVerified,
                           let userID = profileStore.profile?.id else { continue }
                     await AppData.sharedPlanStore(for: userID).networkBecameReachable()
@@ -154,7 +154,7 @@ struct EntryView: View {
                     await recoverCompletedCirclemsFlowIfPossible()
                     await recoverCompletedGoogleFlowIfPossible()
                     await recoverCompletedAppleFlowIfPossible()
-                    try? await profileStore.drainPendingMutation()
+                    await profileStore.drainPendingChanges()
                     guard profileStore.isIdentityVerified,
                           let userID = profileStore.profile?.id else { return }
                     await AppData.sharedPlanStore(for: userID).drainRESTOutbox()
@@ -180,7 +180,7 @@ struct EntryView: View {
                         .notificationSettings()
                     if [.authorized, .provisional, .ephemeral].contains(
                         settings.authorizationStatus
-                    ) {
+                    ), PushDevicePreference.isEnabled {
                         UIApplication.shared.registerForRemoteNotifications()
                     }
                 }

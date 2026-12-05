@@ -16,37 +16,77 @@ struct FollowingImportedCircle: Identifiable, Sendable {
   var isCombinedAB: Bool { circles.count == 2 }
 }
 
+/// The catalog's circles by the X handles in their links. Reading every
+/// circle's links is the slow part of matching, so a search builds this once
+/// and each page of follows only looks its handles up.
+struct FollowingCircleHandleIndex: Sendable {
+  private struct Entry: Sendable {
+    /// The circle's place in catalog order, then the handle's place among
+    /// the circle's links: matches come out in this order.
+    let circleOrder: Int
+    let handleOrder: Int
+    let publicCircleID: Int
+    let circle: CirclemsDataSchema.ComiketCircleWC
+  }
+
+  private let entriesByHandle: [String: [Entry]]
+
+  init(
+    circles: [CirclemsDataSchema.ComiketCircleWC],
+    extensions: [CirclemsDataSchema.ComiketCircleExtend]
+  ) {
+    let extensionByCircleID = Dictionary(
+      extensions.map { ($0.id, $0) },
+      uniquingKeysWith: { first, _ in first }
+    )
+    var entries: [String: [Entry]] = [:]
+    for (circleOrder, circle) in circles.enumerated() {
+      guard let extensionRecord = extensionByCircleID[circle.id] else { continue }
+      let handles = FollowingCircleMatcher.xHandles(circle: circle, extensionRecord: extensionRecord)
+      for (handleOrder, handle) in handles.enumerated() {
+        entries[handle, default: []].append(Entry(
+          circleOrder: circleOrder,
+          handleOrder: handleOrder,
+          publicCircleID: extensionRecord.WCId,
+          circle: circle
+        ))
+      }
+    }
+    entriesByHandle = entries
+  }
+
+  /// One match per circle and account, in catalog order.
+  func match(accounts: [FollowingAccount]) -> [FollowingCircleMatch] {
+    var found: [(entry: Entry, accountOrder: Int, account: FollowingAccount)] = []
+    for (accountOrder, account) in accounts.enumerated() {
+      for entry in entriesByHandle[account.userName.lowercased()] ?? [] {
+        found.append((entry, accountOrder, account))
+      }
+    }
+    found.sort {
+      ($0.entry.circleOrder, $0.entry.handleOrder, $0.accountOrder)
+        < ($1.entry.circleOrder, $1.entry.handleOrder, $1.accountOrder)
+    }
+    var matchedSources: Set<String> = []
+    return found.compactMap { item in
+      guard matchedSources.insert("\(item.entry.publicCircleID):\(item.account.id)").inserted
+      else { return nil }
+      return FollowingCircleMatch(
+        publicCircleID: item.entry.publicCircleID,
+        circle: item.entry.circle,
+        account: item.account
+      )
+    }
+  }
+}
+
 enum FollowingCircleMatcher {
   static func match(
     accounts: [FollowingAccount],
     circles: [CirclemsDataSchema.ComiketCircleWC],
     extensions: [CirclemsDataSchema.ComiketCircleExtend]
   ) -> [FollowingCircleMatch] {
-    let accountsByHandle = Dictionary(
-      grouping: accounts,
-      by: { $0.userName.lowercased() }
-    )
-    let extensionByCircleID = Dictionary(
-      extensions.map { ($0.id, $0) },
-      uniquingKeysWith: { first, _ in first }
-    )
-    var matchedSources: Set<String> = []
-
-    return circles.flatMap { circle -> [FollowingCircleMatch] in
-      guard let extensionRecord = extensionByCircleID[circle.id] else { return [] }
-      return xHandles(circle: circle, extensionRecord: extensionRecord)
-        .flatMap { accountsByHandle[$0] ?? [] }
-        .filter { account in
-          matchedSources.insert("\(extensionRecord.WCId):\(account.id)").inserted
-        }
-        .map { account in
-          FollowingCircleMatch(
-            publicCircleID: extensionRecord.WCId,
-            circle: circle,
-            account: account
-          )
-        }
-    }
+    FollowingCircleHandleIndex(circles: circles, extensions: extensions).match(accounts: accounts)
   }
 
   static func resolveImportedCircles(
@@ -89,7 +129,7 @@ enum FollowingCircleMatcher {
     }
   }
 
-  private static func xHandles(
+  static func xHandles(
     circle: CirclemsDataSchema.ComiketCircleWC,
     extensionRecord: CirclemsDataSchema.ComiketCircleExtend
   ) -> [String] {

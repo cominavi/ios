@@ -31,6 +31,7 @@ struct ContentView: View {
     @State private var exploreColumnWidth: CGFloat?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     private let externalSelection: Binding<AppTab>?
     private let catalogResetAction: CatalogResetAction?
 
@@ -112,14 +113,16 @@ struct ContentView: View {
 
             Tab(value: AppTab.profile) {
                 NavigationStack {
-                    ProfileScreen(
+                    ProfileRootScreen(
                         catalogLibrary: catalogLibrary,
-                        sharedLocationInbox: sharedLocationInbox
+                        sharedLocationInbox: sharedLocationInbox,
+                        onOpenSharedPlans: { selection.wrappedValue = .plans }
                     )
                 }
             } label: {
                 ProfileTabLabel(profileStore: AppData.profileStore)
             }
+            .badge(profileAttentionCount)
         }
         // iPad shows a sidebar the user can collapse into the tab bar instead
         // of a text-only floating bar over the map; iPhone keeps the tab bar.
@@ -140,6 +143,15 @@ struct ContentView: View {
             if catalogLibrary.phase == .idle {
                 catalogLibrary.start()
             }
+            CirclemsAutoCopy.shared.start(catalogLibrary: catalogLibrary)
+        }
+        // "Copy to Circle.ms" also catches up when the app opens, a catalog
+        // opens or the account is verified, not only when Profile is open.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { CirclemsAutoCopy.shared.copyIfDue() }
+        }
+        .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
+            if verified { CirclemsAutoCopy.shared.copyIfDue() }
         }
         .onChange(of: catalogLibrary.errorMessage) { _, message in
             guard let message, readyDataSource != nil else { return }
@@ -152,6 +164,7 @@ struct ContentView: View {
         .onChange(of: readyDataSourceID, initial: true) {
             restoreRememberedDay()
             handlePendingSharedLocation()
+            CirclemsAutoCopy.shared.copyIfDue()
         }
         .onChange(of: selectedDay) { _, day in
             guard let circle = readyDataSource else { return }
@@ -191,6 +204,12 @@ struct ContentView: View {
 
     private var readyDataSourceID: ObjectIdentifier? {
         readyDataSource.map(ObjectIdentifier.init)
+    }
+
+    /// Things in Needs Your Attention, shown as the Profile tab badge.
+    private var profileAttentionCount: Int {
+        guard AppData.profileStore.profile != nil else { return 0 }
+        return ProfileAttention.shared.items().count
     }
 
     /// Map and Explore depend on one catalog instance, so only they rebuild
@@ -454,18 +473,61 @@ private struct ProfileTabLabel: View {
         } icon: {
             if let avatarURL = profileStore.profile?.avatarURL {
                 // The toolbar glyph size, so the photo matches the
-                // "person.circle" glyph that it replaces.
+                // "person.circle" glyph that it replaces. Decorative, so
+                // VoiceOver names the tab "Profile", not the picture.
                 AuthenticatedProfileAvatar(
                     url: avatarURL,
                     size: IconSize.action,
-                    revision: profileStore.profile?.revision
+                    revision: profileStore.profile?.avatarVersion
+                        ?? profileStore.profile?.revision,
+                    isDecorative: true
                 )
                 .clipShape(.circle)
                 .accessibilityHidden(true)
+            } else if let profile = profileStore.profile {
+                ProfileTabMonogram(name: profileStore.displayName ?? "", seed: profile.id)
             } else {
                 Image(LucideIcon.assetName(for: "person.circle"))
             }
         }
+    }
+}
+
+/// The monogram that Profile shows for a person without a photo, drawn
+/// into an image because a tab item shows only images.
+private struct ProfileTabMonogram: View {
+    let name: String
+    let seed: String
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+
+    /// Rendered monograms by initial, seed, appearance and scale, so the
+    /// tab bar's updates don't render the image again.
+    private static var images: [String: UIImage] = [:]
+
+    var body: some View {
+        if let image = rendered() {
+            Image(uiImage: image)
+                .renderingMode(.original)
+                .accessibilityHidden(true)
+        } else {
+            Image(LucideIcon.assetName(for: "person.circle"))
+        }
+    }
+
+    private func rendered() -> UIImage? {
+        let initial = ProfileMonogram.initial(of: name)
+        let key = "\(initial)|\(seed)|\(colorScheme == .dark ? "dark" : "light")|\(displayScale)"
+        if let image = Self.images[key] { return image }
+        let renderer = ImageRenderer(
+            content: ProfileMonogram(name: name, seed: seed, size: IconSize.action)
+                .environment(\.colorScheme, colorScheme)
+        )
+        renderer.scale = displayScale
+        // A tab bar tints template images; the monogram keeps its colours.
+        let image = renderer.uiImage?.withRenderingMode(.alwaysOriginal)
+        Self.images[key] = image
+        return image
     }
 }
 

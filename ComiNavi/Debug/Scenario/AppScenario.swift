@@ -47,6 +47,7 @@ final class AppScenario: Sendable {
         var hasPendingInvitation: Bool { self == .invite }
         var seedsStoredXImport: Bool { hasTeam }
         var defaultPeerMode: PeerMode { self == .teamLive ? .live : .off }
+        var isSignedIn: Bool { self != .signedOut }
     }
 
     /// How the fake friends edit plan A after launch.
@@ -61,6 +62,16 @@ final class AppScenario: Sendable {
 
     static let launchArgument = "-cominavi-scenario"
     static let peersLaunchArgument = "-cominavi-scenario-peers"
+    /// `-cominavi-scenario-profile offline`: name and photo changes fail as
+    /// if the iPhone were offline, so they wait in the outbox.
+    static let profileLaunchArgument = "-cominavi-scenario-profile"
+    /// `-cominavi-scenario-circlems refused`: copying to Circle.ms fails
+    /// as the service answers when Circle.ms refuses the connection it keeps.
+    static let circlemsLaunchArgument = "-cominavi-scenario-circlems"
+    /// `-cominavi-scenario-plans slow`: every Shared Plans request takes
+    /// 3 s, so loading states stay on screen long enough to see.
+    static let plansLaunchArgument = "-cominavi-scenario-plans"
+    static let slowPlansLatency = Duration.seconds(3)
     static let serviceOrigin = URL(string: "https://scenario.cominavi.test")!
     static let stepNotificationName = "net.cominavi.scenario.step"
     static let log = Logger(
@@ -76,16 +87,32 @@ final class AppScenario: Sendable {
     let peerMode: PeerMode
     let avatars: ScenarioAvatarStore
     let profileService: ScenarioProfileService
+    let accountService: ScenarioAccountService
     let sharedPlanServer: ScenarioSharedPlanServer
     let followingImport: ScenarioFollowingImportService
     let peers: ScenarioPeerDirector
 
-    init(name: Name, peerMode: PeerMode? = nil, now: Date = Date()) {
+    init(
+        name: Name,
+        peerMode: PeerMode? = nil,
+        profileOffline: Bool = false,
+        circlemsRefused: Bool = false,
+        plansSlow: Bool = false,
+        now: Date = Date()
+    ) {
         self.name = name
         self.peerMode = peerMode ?? name.defaultPeerMode
         avatars = ScenarioAvatarStore(members: ScenarioCast.all + ScenarioCast.former)
-        profileService = ScenarioProfileService(avatars: avatars, isSignedIn: name != .signedOut)
-        sharedPlanServer = ScenarioSharedPlanServer(scenario: name, now: now)
+        profileService = ScenarioProfileService(
+            avatars: avatars,
+            linksEveryProvider: name.hasTeam,
+            isSignedIn: name.isSignedIn,
+            isOffline: profileOffline
+        )
+        accountService = ScenarioAccountService(profileService: profileService, circlemsRefused: circlemsRefused)
+        sharedPlanServer = plansSlow
+            ? ScenarioSharedPlanServer(scenario: name, now: now, restLatency: Self.slowPlansLatency)
+            : ScenarioSharedPlanServer(scenario: name, now: now)
         followingImport = ScenarioFollowingImportService()
         peers = ScenarioPeerDirector(
             server: sharedPlanServer,
@@ -118,7 +145,37 @@ final class AppScenario: Sendable {
             }
             peerMode = mode
         }
-        return AppScenario(name: name, peerMode: peerMode)
+        var profileOffline = false
+        if let profileIndex = arguments.lastIndex(of: profileLaunchArgument) {
+            let rawMode = arguments.indices.contains(profileIndex + 1) ? arguments[profileIndex + 1] : ""
+            guard rawMode == "offline" else {
+                fatalError("Unknown scenario profile mode '\(rawMode)'. Use offline.")
+            }
+            profileOffline = true
+        }
+        var circlemsRefused = false
+        if let circlemsIndex = arguments.lastIndex(of: circlemsLaunchArgument) {
+            let rawMode = arguments.indices.contains(circlemsIndex + 1) ? arguments[circlemsIndex + 1] : ""
+            guard rawMode == "refused" else {
+                fatalError("Unknown scenario Circle.ms mode '\(rawMode)'. Use refused.")
+            }
+            circlemsRefused = true
+        }
+        var plansSlow = false
+        if let plansIndex = arguments.lastIndex(of: plansLaunchArgument) {
+            let rawMode = arguments.indices.contains(plansIndex + 1) ? arguments[plansIndex + 1] : ""
+            guard rawMode == "slow" else {
+                fatalError("Unknown scenario plans mode '\(rawMode)'. Use slow.")
+            }
+            plansSlow = true
+        }
+        return AppScenario(
+            name: name,
+            peerMode: peerMode,
+            profileOffline: profileOffline,
+            circlemsRefused: circlemsRefused,
+            plansSlow: plansSlow
+        )
     }
 
     /// Runs once from `application(_:didFinishLaunchingWithOptions:)`, before
@@ -134,6 +191,7 @@ final class AppScenario: Sendable {
             publicUserID: ScenarioCast.mika.userID
         )
         SharedPlanLensStorage.removeAll()
+        AccountDefaults.removeAll(publicUserID: ScenarioCast.mika.userID)
         avatars.renderAll()
         profileService.prepare {
             // Avatar views read the shared image cache before the loader, so
@@ -181,6 +239,12 @@ final class AppScenario: Sendable {
                 state: seed.state,
                 sources: seed.sources
             )
+            // Profile may have read the results before they were written.
+            if let search = XCircleSearch.existing(eventNumber: dataSource.comiket.number),
+               !search.isSearching
+            {
+                await search.load()
+            }
         } catch {
             log.error("Seeding the X import failed: \(error.localizedDescription, privacy: .public)")
         }

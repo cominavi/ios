@@ -226,10 +226,10 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
   scenario <name> [tab] [app args...]
                            Relaunch in a Debug scenario (signed-out, signed-in, team, team-live,
                            invite, x-import, summer-run, summer-run-no-lease, summer-run-unsent) on a tab
-                           (map, explore, plans, profile; default plans) in English,
-                           and wait until the tab is up. Add -cominavi-scenario-date
-                           2024-08-11T10:30 to make it that moment (venue time), e.g. a
-                           C104 event day
+                           (map, explore, plans, profile; default plans) and wait until the tab is up.
+                           English unless COMINAVI_SIM_LANGUAGE is ja, ko, zh-Hans
+                           or zh-Hant. Add -cominavi-scenario-date 2024-08-11T10:30 to make
+                           it that moment (venue time), e.g. a C104 event day
   step                     Play the next scripted friend edit (-cominavi-scenario-peers step)
   logs [minutes]           The app's scenario and Shared Plan log lines (default 5)
   terminate                Terminate the app
@@ -398,17 +398,26 @@ case "${cmd}" in
       map|explore|plans|profile) ;;
       *) echo "scenario tab must be map, explore, plans or profile" >&2; exit 64 ;;
     esac
+    language="${COMINAVI_SIM_LANGUAGE:-en}"
+    case "${language}" in
+      en) locale=en_US; plans_tab="Shared Plans" ;;
+      ja) locale=ja_JP; plans_tab="共有プラン" ;;
+      ko) locale=ko_KR; plans_tab="공유 플랜" ;;
+      zh-Hans) locale=zh_CN; plans_tab="共享计划" ;;
+      zh-Hant) locale=zh_TW; plans_tab="共享計畫" ;;
+      *) echo "COMINAVI_SIM_LANGUAGE must be en, ja, ko, zh-Hans or zh-Hant" >&2; exit 64 ;;
+    esac
     xcrun simctl terminate "${udid}" "${bundle_id}" 2>/dev/null || true
     xcrun simctl launch "${udid}" "${bundle_id}" \
       -cominavi-scenario "${name}" \
       -cominavi-ui-testing-hide-debugger \
       -cominavi-ui-testing-initial-tab "${tab}" \
-      -AppleLanguages "(en)" -AppleLocale en_US \
+      -AppleLanguages "(${language})" -AppleLocale "${locale}" \
       "$@" >/dev/null
     # The tab bar appears once the profile loads. Map and Explore then need
     # the bundled catalog, which opens in a few seconds (longer on the first
     # launch after an install, while the map index builds).
-    "$0" wait 'RadioButton "Shared Plans"' 60 >/dev/null
+    "$0" wait "RadioButton \"${plans_tab}\"" 60 >/dev/null
     case "${tab}" in
       map) "$0" wait 'id=global-event-day-banner' 180 >/dev/null ;;
       explore) "$0" wait 'id=global-event-day-toolbar-button' 180 >/dev/null ;;

@@ -192,8 +192,10 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
             importedAt: Date(timeIntervalSince1970: 1_723_200_000)
         )
         XCTAssertEqual(seed.state.followingCount, 40)
-        XCTAssertEqual(seed.state.matchedCircleCount, 12)
-        XCTAssertEqual(seed.sources.count, 12)
+        // Twelve circles in thirteen spaces: 柿の種一粒 has East Ｎ01a and b,
+        // and a search stores and counts each space.
+        XCTAssertEqual(seed.state.matchedCircleCount, 13)
+        XCTAssertEqual(seed.sources.count, 13)
         XCTAssertTrue(ScenarioFollowingImportService.accounts.allSatisfy { $0.profilePicture == nil })
     }
 
@@ -206,6 +208,16 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
             "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-peers", "step",
         ])
         XCTAssertEqual(stepped?.peerMode, .step)
+        XCTAssertEqual(stepped?.accountService.circlemsRefused, false)
+        let refused = AppScenario.parse(arguments: [
+            "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-circlems", "refused",
+        ])
+        XCTAssertEqual(refused?.accountService.circlemsRefused, true)
+        XCTAssertEqual(refused?.sharedPlanServer.restLatency, .milliseconds(120))
+        let slow = AppScenario.parse(arguments: [
+            "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-plans", "slow",
+        ])
+        XCTAssertEqual(slow?.sharedPlanServer.restLatency, .seconds(3))
     }
 
     private func makeStore(_ server: ScenarioSharedPlanServer) -> SharedPlanStore {
