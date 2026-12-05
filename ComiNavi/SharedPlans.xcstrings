@@ -3361,6 +3361,41 @@
         }
       }
     },
+    "%@ ×%lld" : {
+      "comment" : "An item and how many copies, like Book ×2; the two stay on one line",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ×%lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@×%lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ×%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@×%lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@×%lld"
+          }
+        }
+      }
+    },
     "%@'s change is kept" : {
       "comment" : "Decide: keeping an item keeps the change this person made to it",
       "localizations" : {

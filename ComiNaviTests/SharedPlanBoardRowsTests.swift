@@ -128,6 +128,14 @@ final class SharedPlanBoardRowsTests: XCTestCase {
         XCTAssertEqual(row.verb, .decide)
     }
 
+    func testAShortItemNameNeverBreaksInsideButStillBreaksAtSpaces() {
+        let joiner = "\u{2060}"
+        XCTAssertEqual(SharedPlanText.keepingWhole("新刊"), "新\(joiner)刊")
+        XCTAssertEqual(SharedPlanText.keepingWhole("CD 2"), "C\(joiner)D 2")
+        let long = String(repeating: "あ", count: SharedPlanText.wholeNameLimit + 1)
+        XCTAssertEqual(SharedPlanText.keepingWhole(long), long, "A long name wraps as usual")
+    }
+
     func testABoughtCountWrapsOnlyAfterItsSeparator() {
         let nbsp = "\u{00A0}"
         XCTAssertEqual(

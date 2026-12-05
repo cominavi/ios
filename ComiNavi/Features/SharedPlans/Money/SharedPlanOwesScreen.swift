@@ -274,7 +274,7 @@ struct SharedPlanOwesBreakdownScreen: View {
         NavigationLink(value: SharedPlansRoute.circle(planID: model.planID, wcID: line.wcID)) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: [line.itemName, SharedPlanText.quantitySuffix(line.copies)].compactMap { $0 }.joined(separator: " "))
+                    Text(verbatim: SharedPlanText.withCopies(line.itemName, line.copies))
                         .foregroundStyle(.primary)
                     Text(verbatim: model.circleName(line.wcID))
                         .font(.footnote)
@@ -323,7 +323,7 @@ struct SharedPlanUnpricedScreen: View {
                         ForEach(items) { item in
                             HStack(spacing: 8) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: [item.itemName, SharedPlanText.quantitySuffix(item.copies)].compactMap { $0 }.joined(separator: " "))
+                                    Text(verbatim: SharedPlanText.withCopies(item.itemName, item.copies))
                                     Text(verbatim: model.circleName(item.wcID))
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)

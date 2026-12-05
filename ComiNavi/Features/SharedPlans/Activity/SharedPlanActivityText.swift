@@ -64,7 +64,7 @@ enum SharedPlanActivityText {
         let someItem = String(localized: "an item", table: "SharedPlans", comment: "Activity: an item whose name is unknown")
         let item = items.first ?? someItem
         func withCopies(_ name: String, _ copies: Int) -> String {
-            [name, SharedPlanText.quantitySuffix(copies)].compactMap { $0 }.joined(separator: " ")
+            SharedPlanText.withCopies(name, copies)
         }
 
         switch group.family {

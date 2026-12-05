@@ -69,6 +69,35 @@ enum SharedPlanText {
         return text[..<start] + gap + count
     }
 
+    /// An item and its copies as one unit: a no-break space before "×2"
+    /// in English and Korean, none in Japanese and Chinese (§5.2.4). One
+    /// copy is the name alone. A short name is kept whole too, since a
+    /// Japanese name may otherwise break between any two characters.
+    static func withCopies(_ name: String, _ copies: Int) -> String {
+        let name = keepingWhole(name)
+        guard copies >= 2 else { return name }
+        return String(localized: "\(name) ×\(copies)", table: "SharedPlans", comment: "An item and how many copies, like Book ×2; the two stay on one line")
+    }
+
+    /// The longest name kept on one line; a longer one wraps as usual.
+    static let wholeNameLimit = 12
+
+    /// "新刊セット" with a word joiner (U+2060) between its characters, so a
+    /// sentence wraps before or after it, not inside. Spaces still break.
+    static func keepingWhole(_ name: String) -> String {
+        guard name.count <= wholeNameLimit else { return name }
+        var result = ""
+        var previous: Character?
+        for character in name {
+            if let previous, !previous.isWhitespace, !character.isWhitespace {
+                result.append("\u{2060}")
+            }
+            result.append(character)
+            previous = character
+        }
+        return result
+    }
+
     // MARK: Status (§3.3)
 
     /// The glyph that starts an item's status line. It is never a face.
