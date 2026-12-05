@@ -1,11 +1,15 @@
 import SwiftUI
 
-private enum SharedPlansRoute: Hashable {
+enum SharedPlansRoute: Hashable {
     /// A plan other than the tab's own, such as an archived one.
     case plan(String)
     case circle(planID: String, wcID: Int)
     case people(String)
     case yourWants(String)
+    /// A member's Person page; your own is Your wants (§5.13).
+    case person(planID: String, userID: String)
+    case removedPeople(String)
+    case archivedPlans
 }
 
 private enum SharedPlansSheet: Identifiable {
@@ -123,6 +127,14 @@ struct SharedPlansScreen: View {
                         SharedPlanYourWantsScreen(model: model(planID)) { wcID in
                             navigationPath.append(.circle(planID: planID, wcID: wcID))
                         }
+                    case let .person(planID, userID):
+                        SharedPlanPersonScreen(model: model(planID), userID: userID, features: features) { wcID in
+                            navigationPath.append(.circle(planID: planID, wcID: wcID))
+                        }
+                    case let .removedPeople(planID):
+                        SharedPlanRemovedPeopleScreen(model: model(planID), features: features)
+                    case .archivedPlans:
+                        SharedPlanArchivedPlansScreen(store: store)
                     }
                 }
         }

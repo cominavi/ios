@@ -46,8 +46,19 @@ final class SharedPlanStore {
         }
     }
     private(set) var syncStatuses: [String: SharedPlanSyncConnectionStatus] = [:] {
-        didSet { publishEditorProjectionChanges(for: Set(oldValue.keys).union(syncStatuses.keys)) }
+        didSet {
+            publishEditorProjectionChanges(for: Set(oldValue.keys).union(syncStatuses.keys))
+            // A plan was up to date until the moment it stops being in sync.
+            for (planID, old) in oldValue {
+                guard case .synchronized = old else { continue }
+                if case .synchronized = syncStatuses[planID] { continue }
+                lastSynchronizedAt[planID] = Date()
+            }
+        }
     }
+    /// When each plan stopped being up to date with the server in this
+    /// launch, for People and Settings' "Last synced" (design §5.12).
+    private(set) var lastSynchronizedAt: [String: Date] = [:]
     private(set) var localEditLimits: [String: SharedPlanLocalEditLimit] = [:] {
         didSet {
             publishEditorProjectionChanges(for: Self.changedPlanIDs(

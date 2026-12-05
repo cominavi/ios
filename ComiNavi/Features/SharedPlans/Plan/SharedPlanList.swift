@@ -71,6 +71,8 @@ struct SharedPlanLineRowData: Equatable {
     let text: String
     let isAccent: Bool
     let isSecondary: Bool
+    /// Red, for an action that removes something.
+    var isDestructive = false
 }
 
 /// What a list asks its screen for.
@@ -552,7 +554,8 @@ struct SharedPlanLineRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(
-            data.isAccent ? AnyShapeStyle(Color.sharedPlanAccentText)
+            data.isDestructive ? AnyShapeStyle(.red)
+                : data.isAccent ? AnyShapeStyle(Color.sharedPlanAccentText)
                 : data.isSecondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)
         )
         .padding(.leading, data.symbol == nil ? 16 : 14)

@@ -68,6 +68,24 @@ struct SharedPlanBoard: Equatable, Sendable {
         let isActive: Bool
         let colorIndex: Int
         let monogram: String
+
+        /// Every member with their colour and monogram (§3.8), by user ID.
+        static func identities(of members: [SharedPlanMember]) -> [String: Member] {
+            let colors = SharedPlanMemberIdentity.colorIndices(members: members)
+            let monograms = SharedPlanMemberIdentity.monograms(members: members)
+            var result: [String: Member] = [:]
+            for member in members {
+                result[member.userID] = Member(
+                    userID: member.userID,
+                    displayName: member.displayName,
+                    avatarURL: member.avatarURL,
+                    isActive: member.membershipStatus == .active,
+                    colorIndex: colors[member.userID] ?? 0,
+                    monogram: monograms[member.userID] ?? ""
+                )
+            }
+            return result
+        }
     }
 
     struct Mark: Equatable, Sendable {
@@ -298,19 +316,7 @@ final class SharedPlanBoardBuilder {
             cachedMembers = members
             cachedMe = me
         }
-        let colors = SharedPlanMemberIdentity.colorIndices(members: members)
-        let monograms = SharedPlanMemberIdentity.monograms(members: members)
-        var memberInfo: [String: SharedPlanBoard.Member] = [:]
-        for member in members {
-            memberInfo[member.userID] = SharedPlanBoard.Member(
-                userID: member.userID,
-                displayName: member.displayName,
-                avatarURL: member.avatarURL,
-                isActive: member.membershipStatus == .active,
-                colorIndex: colors[member.userID] ?? 0,
-                monogram: monograms[member.userID] ?? ""
-            )
-        }
+        let memberInfo = SharedPlanBoard.Member.identities(of: members)
         let activeIDs = Set(memberInfo.values.filter(\.isActive).map(\.userID))
 
         var order: [UUID: Int] = [:]

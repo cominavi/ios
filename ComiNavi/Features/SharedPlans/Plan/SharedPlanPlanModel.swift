@@ -135,6 +135,12 @@ final class SharedPlanPlanModel {
     /// Why ticks, verbs and Me Too are off, or nil when editing works (§8.1).
     var disabledReason: String? {
         if let plan, plan.lifecycle != .active {
+            if plan.role == .owner {
+                return String(localized: "Archived. You can reopen it.", table: "SharedPlans", comment: "Why editing is off, for the plan's owner")
+            }
+            if let owner = store.membersByPlanID[planID]?.first(where: { $0.role == .owner }) {
+                return String(localized: "Archived. Only \(owner.displayName) can reopen it.", table: "SharedPlans", comment: "Why editing is off; the argument is the plan's owner")
+            }
             return String(localized: "This plan is archived.", table: "SharedPlans", comment: "Why editing is off")
         }
         if let limit = store.localEditLimits[planID] {
