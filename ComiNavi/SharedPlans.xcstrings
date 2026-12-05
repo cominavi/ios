@@ -1973,6 +1973,41 @@
         }
       }
     },
+    "Add the Circle Only" : {
+      "comment" : "Add an Item: add the circle to the plan without an item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the Circle Only"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークルだけ追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클만 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只添加社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只加入社團"
+          }
+        }
+      }
+    },
     "Add the first circle" : {
       "comment" : "Empty plan title",
       "localizations" : {
@@ -10447,6 +10482,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想要的 · %lld"
+          }
+        }
+      }
+    },
+    "What do you want at %@?" : {
+      "comment" : "Add an Item title right after adding a circle; the argument is the circle's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What do you want at %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で欲しい物は？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 뭘 사고 싶어요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想在 %@ 买什么？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想在 %@ 買什麼？"
           }
         }
       }

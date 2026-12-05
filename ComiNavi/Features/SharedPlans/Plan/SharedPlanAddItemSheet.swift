@@ -1,9 +1,23 @@
 import SwiftUI
 
-/// Add an Item at a circle already in the plan (design §5.9).
+/// Add an Item (design §5.9). A circle not in the plan yet is added with
+/// the item in one batch, or on its own with Add the Circle Only.
 struct SharedPlanAddItemSheet: View {
+    enum Prompt {
+        /// "Add an Item", with the circle's name under it.
+        case addItem
+        /// "What do you want at QP:flapper?" with Not Now, right after the
+        /// circle was added (§5.8).
+        case firstWant
+    }
+
     let model: SharedPlanPlanModel
     let wcID: Int
+    var prompt: Prompt = .addItem
+    /// Pushed inside another sheet's navigation stack, so no stack of its own.
+    var isPushed = false
+    /// Ends the whole flow; the sheet dismisses itself when this is nil.
+    var onFinish: (() -> Void)?
     @State private var actions: SharedPlanActionCenter
     @State private var name = ""
     @State private var quantity = 1
@@ -12,9 +26,18 @@ struct SharedPlanAddItemSheet: View {
     @FocusState private var nameIsFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(model: SharedPlanPlanModel, wcID: Int) {
+    init(
+        model: SharedPlanPlanModel,
+        wcID: Int,
+        prompt: Prompt = .addItem,
+        isPushed: Bool = false,
+        onFinish: (() -> Void)? = nil
+    ) {
         self.model = model
         self.wcID = wcID
+        self.prompt = prompt
+        self.isPushed = isPushed
+        self.onFinish = onFinish
         _actions = State(initialValue: SharedPlanActionCenter(
             store: model.store,
             planID: model.planID,
@@ -38,6 +61,9 @@ struct SharedPlanAddItemSheet: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var unitPrice: Int? { Int(price.filter(\.isNumber)) }
     private var circle: SharedPlanBoard.Circle? { model.board?.circle(wcID) }
+    private var circleKey: SharedPlanCircleKey? {
+        circle?.key ?? model.plan.flatMap { SharedPlanCircleKey(comiketNo: $0.comiketNo, wcID: wcID) }
+    }
 
     private var similar: [SharedPlanBoard.Item] {
         guard trimmedName.count >= 1, let circle else { return [] }
@@ -45,7 +71,28 @@ struct SharedPlanAddItemSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if isPushed {
+            form.sharedPlanActions(actions)
+        } else {
+            NavigationStack { form }
+                .sharedPlanActions(actions)
+        }
+    }
+
+    private var title: String {
+        switch prompt {
+        case .addItem:
+            String(localized: "Add an Item", table: "SharedPlans", comment: "Row and sheet title: add an item at this circle")
+        case .firstWant:
+            String(localized: "What do you want at \(model.circleName(wcID))?", table: "SharedPlans", comment: "Add an Item title right after adding a circle; the argument is the circle's name")
+        }
+    }
+
+    private func finish() {
+        if let onFinish { onFinish() } else { dismiss() }
+    }
+
+    private var form: some View {
             Form {
                 Section {
                     TextField(text: $name) {
@@ -71,6 +118,18 @@ struct SharedPlanAddItemSheet: View {
                         }
                     }
                     .padding(.vertical, 4)
+                } header: {
+                    if prompt == .firstWant {
+                        // The question names the circle, so it wraps here
+                        // instead of being cut off between the bar buttons.
+                        Text(verbatim: title)
+                            .font(.title2.bold())
+                            .foregroundStyle(Color.primary)
+                            .textCase(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 8)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                 }
                 Section {
                     Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
@@ -127,17 +186,32 @@ struct SharedPlanAddItemSheet: View {
                         Text("Similar items here", tableName: "SharedPlans", comment: "Add an Item section")
                     }
                 }
+                if circle == nil {
+                    Section {
+                        Button(action: addCircleOnly) {
+                            Text("Add the Circle Only", tableName: "SharedPlans", comment: "Add an Item: add the circle to the plan without an item")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .disabled(isAdding || model.disabledReason != nil)
+                        .accessibilityIdentifier("shared-plan-add-circle-only")
+                    }
+                }
             }
-            .navigationTitle(String(localized: "Add an Item", table: "SharedPlans", comment: "Row and sheet title: add an item at this circle"))
+            .navigationTitle(prompt == .addItem ? title : "")
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(SharedPlanAddItemSubtitle(text: model.circleName(wcID)))
+            .navigationBarBackButtonHidden(isPushed)
+            .modifier(SharedPlanAddItemSubtitle(text: prompt == .addItem ? model.circleName(wcID) : ""))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("Cancel", tableName: "SharedPlans", comment: "Button")
+                    Button(action: finish) {
+                        switch prompt {
+                        case .addItem:
+                            Text("Cancel", tableName: "SharedPlans", comment: "Button")
+                        case .firstWant:
+                            Text("Not Now", tableName: "SharedPlans", comment: "Button: leave without joining")
+                        }
                     }
+                    .accessibilityIdentifier("shared-plan-add-item-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: add) {
@@ -148,8 +222,6 @@ struct SharedPlanAddItemSheet: View {
                 }
             }
             .onAppear { nameIsFocused = true }
-        }
-        .sharedPlanActions(actions)
     }
 
     private func chipTitle(_ preset: (term: String, meaning: String?)) -> String {
@@ -160,7 +232,7 @@ struct SharedPlanAddItemSheet: View {
     }
 
     private func add() {
-        guard !trimmedName.isEmpty, !isAdding, let me = model.me, let circle else { return }
+        guard !trimmedName.isEmpty, !isAdding, let me = model.me, let key = circleKey else { return }
         isAdding = true
         let need = SharedPlanPurchaseNeed(
             id: UUID(),
@@ -173,10 +245,37 @@ struct SharedPlanAddItemSheet: View {
         )
         let store = model.store
         let planID = model.planID
+        let isInPlan = circle != nil
         Task {
             do {
-                _ = try await store.createPurchaseNeed(need, circle: circle.key, planID: planID)
-                dismiss()
+                if isInPlan {
+                    _ = try await store.createPurchaseNeed(need, circle: key, planID: planID)
+                } else {
+                    // The circle and the want in one batch (§5.9).
+                    try await store.addCircles([key], wanting: need, at: key, to: planID)
+                }
+                finish()
+            } catch {
+                isAdding = false
+                AppToast.showError(
+                    String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
+                    subtitle: error.localizedDescription
+                )
+            }
+        }
+    }
+}
+
+extension SharedPlanAddItemSheet {
+    fileprivate func addCircleOnly() {
+        guard !isAdding, let key = circleKey else { return }
+        isAdding = true
+        let store = model.store
+        let planID = model.planID
+        Task {
+            do {
+                try await store.addCircles([key], to: planID)
+                finish()
             } catch {
                 isAdding = false
                 AppToast.showError(
