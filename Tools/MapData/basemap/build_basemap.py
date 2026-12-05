@@ -210,8 +210,8 @@ HALL_NAMES = {"E": ("東", "East"), "W": ("西", "West"), "S": ("南", "South")}
 # holes, ja, en, note)
 INSET_4F_WALKWAYS = [
     ("walkway.rooftop-exhibition-area", "plaza", [4], "west",
-     [(425.0, 247.0), (440.0, 247.0), (440.0, 248.5), (451.0, 251.0), (451.0, 343.0), (420.0, 343.0),
-      (413.0, 335.0), (405.0, 335.0), (405.0, 285.0), (425.0, 285.0)], [],
+     [(425.25, 247.0), (440.0, 247.0), (440.0, 248.5), (451.0, 251.0), (451.0, 343.0), (420.0, 343.0),
+      (413.0, 335.0), (405.0, 335.0), (405.0, 285.0), (425.25, 285.0)], [],
      "屋上展示場", "Rooftop Exhibition Area", "4F, open-air, east of W3/W4"),
     ("walkway.s34-corridor", "corridor", [4], "west",
      [(405.0, 224.0), (448.0, 224.0), (440.0, 233.0), (440.0, 250.0), (405.0, 250.0)], [],
@@ -308,17 +308,25 @@ AERIAL_WALKWAYS = [
 _EAST_NORTH_WALL, _EAST_SOUTH_WALL = 460.0, 493.75
 
 
+# The middle of each East hall's wall on the Galleria. The plan puts a stair core
+# there and a bank of doors on each side of it, about 10.5 points away.
+EAST_NORTH_CENTRES = {"e1": 435.2, "e2": 377.2, "e3": 319.2}
+EAST_SOUTH_CENTRES = {"e4": 405.7, "e5": 347.7, "e6": 289.7}
+EAST_DOOR_OFFSETS = (-10.5, 10.5)
+
+
 def galleria_1f():
-    """The 1F Galleria, rect(258.0, 465.3, 466.0, 487.5), with the foyer that
-    reaches each hall's wall at the middle of the hall (20 points wide)."""
-    north, south = [(319.2, _EAST_NORTH_WALL), (377.2, _EAST_NORTH_WALL), (435.2, _EAST_NORTH_WALL)], \
-        [(405.7, _EAST_SOUTH_WALL), (347.7, _EAST_SOUTH_WALL), (289.7, _EAST_SOUTH_WALL)]
+    """The 1F Galleria, rect(258.0, 465.3, 466.0, 487.5), with the two foyers
+    that reach each East hall's wall at its door banks (5 to 16 points either
+    side of the stair core in the middle)."""
     ring = [(258.0, 465.3)]
-    for cx, wall in north:
-        ring += [(cx - 10, 465.3), (cx - 10, wall), (cx + 10, wall), (cx + 10, 465.3)]
+    for cx in sorted(EAST_NORTH_CENTRES.values()):
+        for a, b in ((-16, -5), (5, 16)):
+            ring += [(cx + a, 465.3), (cx + a, _EAST_NORTH_WALL), (cx + b, _EAST_NORTH_WALL), (cx + b, 465.3)]
     ring += [(466.0, 465.3), (466.0, 487.5)]
-    for cx, wall in south:
-        ring += [(cx + 10, 487.5), (cx + 10, wall), (cx - 10, wall), (cx - 10, 487.5)]
+    for cx in sorted(EAST_SOUTH_CENTRES.values(), reverse=True):
+        for a, b in ((16, 5), (-5, -16)):
+            ring += [(cx + a, 487.5), (cx + a, _EAST_SOUTH_WALL), (cx + b, _EAST_SOUTH_WALL), (cx + b, 487.5)]
     ring += [(258.0, 487.5)]
     return ring
 
@@ -360,22 +368,15 @@ WALKWAYS = [
 ]
 
 # --- Doorways: official plan ---------------------------------------------------
-# One point per hall wall that opens on a walkway, at the middle of the shared
-# wall; it stands for the doors along that wall. Points are on the hall's
+# A point on a hall wall that opens on a walkway. On the East halls it is each
+# bank of doors on the Galleria; elsewhere the middle of the shared wall, which
+# stands for the doors along it. Points are on the hall's
 # outline. (id, kind, connects, levels, building transform, inset4f, point, note)
 PLAN_DOORWAYS = [
-    ("doorway.e1-galleria", "door", ("hall.e1", "walkway.east-galleria-1f"), [1], "east", False,
-     (435.2, _EAST_NORTH_WALL), "E1's wall on the Galleria"),
-    ("doorway.e2-galleria", "door", ("hall.e2", "walkway.east-galleria-1f"), [1], "east", False,
-     (377.2, _EAST_NORTH_WALL), "E2's wall on the Galleria"),
-    ("doorway.e3-galleria", "door", ("hall.e3", "walkway.east-galleria-1f"), [1], "east", False,
-     (319.2, _EAST_NORTH_WALL), "E3's wall on the Galleria"),
-    ("doorway.e4-galleria", "door", ("hall.e4", "walkway.east-galleria-1f"), [1], "east", False,
-     (405.7, _EAST_SOUTH_WALL), "E4's wall on the Galleria"),
-    ("doorway.e5-galleria", "door", ("hall.e5", "walkway.east-galleria-1f"), [1], "east", False,
-     (347.7, _EAST_SOUTH_WALL), "E5's wall on the Galleria"),
-    ("doorway.e6-galleria", "door", ("hall.e6", "walkway.east-galleria-1f"), [1], "east", False,
-     (289.7, _EAST_SOUTH_WALL), "E6's wall on the Galleria"),
+    *[(f"doorway.{hall}-galleria-{n}", "door", (f"hall.{hall}", "walkway.east-galleria-1f"), [1], "east", False,
+       (cx + dx, wall), f"{hall.upper()}'s doors on the Galleria, bank {n} of 2")
+      for centres, wall in ((EAST_NORTH_CENTRES, _EAST_NORTH_WALL), (EAST_SOUTH_CENTRES, _EAST_SOUTH_WALL))
+      for hall, cx in centres.items() for n, dx in enumerate(EAST_DOOR_OFFSETS, 1)],
     ("doorway.e7-link-space", "opening", ("hall.e7", "walkway.link-space"), [1], "east-new", False,
      (225.0, 484.5), "E7's wall on the Link Space"),
     ("doorway.e8-link-space", "opening", ("hall.e8", "walkway.link-space"), [1], "east-new", False,
