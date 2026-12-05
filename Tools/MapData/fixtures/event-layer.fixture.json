@@ -209,8 +209,50 @@
             35.6305
           ],
           [
-            139.793,
-            35.63
+            139.7925,
+            35.6302
+          ],
+          [
+            139.7931,
+            35.6299
+          ]
+        ]
+      },
+      "properties": {
+        "id": "route.am-queue-to-west.1f",
+        "class": "route",
+        "kind": "arrival",
+        "tickets": [
+          "am"
+        ],
+        "levels": [
+          1
+        ],
+        "days": [
+          1
+        ],
+        "continuesTo": "route.am-queue-to-west.2f",
+        "via": "vertical.plaza-stairs-1",
+        "source": {
+          "kind": "official",
+          "url": "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",
+          "note": "Fixture: not real C109 data"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.7931,
+            35.6299
+          ],
+          [
+            139.7938,
+            35.6297
           ],
           [
             139.7944,
@@ -219,19 +261,124 @@
         ]
       },
       "properties": {
-        "id": "route.am-queue-to-west",
+        "id": "route.am-queue-to-west.2f",
         "class": "route",
         "kind": "arrival",
         "tickets": [
           "am"
         ],
         "levels": [
-          1,
           2
         ],
         "days": [
           1
         ],
+        "source": {
+          "kind": "official",
+          "url": "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",
+          "note": "Fixture: not real C109 data"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7905,
+              35.6312
+            ],
+            [
+              139.7909,
+              35.6312
+            ],
+            [
+              139.7909,
+              35.6315
+            ],
+            [
+              139.7905,
+              35.6315
+            ],
+            [
+              139.7905,
+              35.6312
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "area.ticket-exchange-rinkai",
+        "class": "area",
+        "kind": "ticketExchange",
+        "levels": [
+          1
+        ],
+        "days": [
+          1,
+          2
+        ],
+        "until": "12:30",
+        "name": {
+          "ja": "リストバンド交換所（りんかい線駅前）",
+          "en": "Wristband exchange (Rinkai Line station)"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",
+          "note": "Fixture: not real C109 data"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7936,
+              35.6299
+            ],
+            [
+              139.794,
+              35.6299
+            ],
+            [
+              139.794,
+              35.6301
+            ],
+            [
+              139.7936,
+              35.6301
+            ],
+            [
+              139.7936,
+              35.6299
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "area.ticket-exchange-plaza",
+        "class": "area",
+        "kind": "ticketExchange",
+        "levels": [
+          2
+        ],
+        "days": [
+          1,
+          2
+        ],
+        "from": "12:30",
+        "name": {
+          "ja": "リストバンド交換所（エントランスプラザ）",
+          "en": "Wristband exchange (Entrance Plaza)"
+        },
         "source": {
           "kind": "official",
           "url": "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",

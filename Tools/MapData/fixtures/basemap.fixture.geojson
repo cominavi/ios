@@ -430,6 +430,31 @@
         },
         "checkedOn": "2026-12-06"
       }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          139.7931,
+          35.6299
+        ]
+      },
+      "properties": {
+        "id": "vertical.plaza-stairs-1",
+        "class": "vertical",
+        "kind": "stairs",
+        "levels": [
+          1,
+          2
+        ],
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
     }
   ]
 }
