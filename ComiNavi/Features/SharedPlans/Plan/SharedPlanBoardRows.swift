@@ -16,6 +16,11 @@ enum SharedPlanBoardRows {
 
     static func itemID(wcID: Int, hash: String) -> String { "item:\(wcID):\(hash)" }
 
+    /// Why a circle being combined cannot change yet (§3.6, §8.1).
+    static var combiningReason: String {
+        String(localized: "This circle is being combined. Try again in a moment.", table: "SharedPlans", comment: "Error")
+    }
+
     /// Every wanted copy of the item is bought.
     static func isFullyBought(_ item: SharedPlanBoard.Item) -> Bool {
         item.wanted > 0 && item.bought >= item.wanted
@@ -102,7 +107,7 @@ enum SharedPlanBoardRows {
             verb: circle.isCombining ? nil : verb(for: item, in: circle),
             isTicked: isTicked(item, me: board.me),
             canEdit: editable,
-            disabledReason: editable ? nil : context.disabledReason,
+            disabledReason: editable ? nil : context.disabledReason ?? combiningReason,
             accessibilityLabel: SharedPlanText.accessibilityLabel(for: item, in: board, status: statusText),
             highlightGeneration: context.highlightGenerations[id] ?? 0,
             removedBy: nil

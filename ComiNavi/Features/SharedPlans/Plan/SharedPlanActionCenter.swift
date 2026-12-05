@@ -39,7 +39,9 @@ final class SharedPlanActionCenter {
     struct UndoOffer: Identifiable, Equatable {
         let id = UUID()
         let message: String
-        let record: SharedPlanUndoRecord
+        /// Nil for a toast that only explains, such as why a control is
+        /// off; it has no Undo button.
+        let record: SharedPlanUndoRecord?
 
         static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     }
@@ -467,6 +469,20 @@ final class SharedPlanActionCenter {
         }
     }
 
+    /// Says why a row control is off, in the same place as the Undo
+    /// toast, instead of letting the tap fall through to the row (§8.1).
+    func explain(_ reason: String) {
+        let offer = UndoOffer(message: reason, record: nil)
+        undoOffer = offer
+        undoDismissal?.cancel()
+        undoDismissal = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, self?.undoOffer?.id == offer.id else { return }
+            self?.undoOffer = nil
+        }
+        AccessibilityNotification.Announcement(reason).post()
+    }
+
     func dismissUndo() {
         undoDismissal?.cancel()
         undoOffer = nil
@@ -581,7 +597,7 @@ private struct SharedPlanActionPresenter: ViewModifier {
             }
             .overlay(alignment: .bottom) {
                 SharedPlanUndoToast(offer: center.undoOffer) {
-                    if let offer = center.undoOffer { center.undo(offer.record) }
+                    if let record = center.undoOffer?.record { center.undo(record) }
                 } dismiss: {
                     center.dismissUndo()
                 }
@@ -591,6 +607,20 @@ private struct SharedPlanActionPresenter: ViewModifier {
             .sensoryFeedback(.selection, trigger: center.selectionFeedback)
             .onAppear { center.undoManager = undoManager }
             .onChange(of: undoManager) { _, manager in center.undoManager = manager }
+    }
+}
+
+/// The toast's Undo for VoiceOver, when it has one.
+private struct SharedPlanUndoToastAction: ViewModifier {
+    let isOn: Bool
+    let undo: () -> Void
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.accessibilityAction(named: Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change"), undo)
+        } else {
+            content
+        }
     }
 }
 
@@ -609,17 +639,19 @@ struct SharedPlanUndoToast: View {
                         .font(.subheadline)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(action: undo) {
-                        Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change")
-                            .font(.subheadline.weight(.semibold))
+                    if offer.record != nil {
+                        Button(action: undo) {
+                            Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(.primary)
+                        .accessibilityIdentifier("shared-plan-undo")
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(.primary)
-                    .accessibilityIdentifier("shared-plan-undo")
                 }
                 .padding(.leading, 18)
-                .padding(.trailing, 10)
+                .padding(.trailing, offer.record == nil ? 18 : 10)
                 .padding(.vertical, 8)
                 .frame(minHeight: 52)
                 .background(.regularMaterial, in: .capsule)
@@ -633,7 +665,7 @@ struct SharedPlanUndoToast: View {
                     if value.translation.height > 12 { dismiss() }
                 })
                 .accessibilityElement(children: .contain)
-                .accessibilityAction(named: Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change"), undo)
+                .modifier(SharedPlanUndoToastAction(isOn: offer.record != nil, undo: undo))
             }
         }
         .animation(.spring(duration: 0.35, bounce: 0.2), value: offer?.id)

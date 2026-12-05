@@ -25,7 +25,8 @@ enum SharedPlanItemHandlers {
                 },
                 addPrice: { withItem(data, model) { actions.addPrice($0, in: $1) } },
                 changeQuantity: { openItem(SharedPlanItemReference(wcID: data.wcID, hash: data.hash)) },
-                soldOut: { withItem(data, model) { actions.setSoldOut($0, in: $1, true) } }
+                soldOut: { withItem(data, model) { actions.setSoldOut($0, in: $1, true) } },
+                explainDisabled: { actions.explain($0) }
             )
         }
         handlers.leadingSwipe = { id in

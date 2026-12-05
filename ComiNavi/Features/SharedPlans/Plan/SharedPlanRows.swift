@@ -58,6 +58,8 @@ struct SharedPlanItemRowActions {
     var changeQuantity: () -> Void = {}
     /// Marks the item sold out (VoiceOver only).
     var soldOut: () -> Void = {}
+    /// Says why a control that is off cannot be used (§8.1).
+    var explainDisabled: (String) -> Void = { _ in }
 }
 
 /// The first row of a circle's section (§5.2.6).
@@ -117,16 +119,18 @@ struct SharedPlanItemRow: View {
     // MARK: Tick (§5.3.3)
 
     private var tick: some View {
-        Button(action: actions.tick) {
+        Button {
+            guarded(data.canEdit, actions.tick)
+        } label: {
             Image(systemName: data.isTicked ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(data.isTicked ? Color.sharedPlanAccentText : Color(uiColor: .tertiaryLabel))
+                .opacity(isOff(data.canEdit) && data.isTicked ? 0.45 : 1)
                 .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : data.isTicked)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(!data.canEdit || data.removedBy != nil)
         .padding(.leading, 8)
         .accessibilityLabel(data.isTicked
             ? Text("Mark as Not Bought", tableName: "SharedPlans")
@@ -168,12 +172,14 @@ struct SharedPlanItemRow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize()
         } else if data.showsAddPrice {
-            Button(action: actions.addPrice) {
+            Button {
+                guarded(data.canEdit, actions.addPrice)
+            } label: {
                 Text("Add Price", tableName: "SharedPlans")
                     .font(.footnote)
+                    .foregroundStyle(isOff(data.canEdit) ? Color.secondary : Color.accentColor)
             }
             .buttonStyle(.borderless)
-            .disabled(!data.canEdit)
             .fixedSize()
         }
     }
@@ -192,15 +198,16 @@ struct SharedPlanItemRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } trailing: {
             if data.showsMeToo {
-                Button(action: actions.meToo) {
+                Button {
+                    guarded(data.canEdit, actions.meToo)
+                } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
                             .font(.caption.weight(.bold))
                         Text("Me Too", tableName: "SharedPlans")
                     }
                 }
-                .buttonStyle(SharedPlanRowButtonStyle(font: .footnote.weight(.semibold)))
-                .disabled(!data.canEdit || data.removedBy != nil)
+                .buttonStyle(SharedPlanRowButtonStyle(font: .footnote.weight(.semibold), isDimmed: isOff(data.canEdit)))
                 .accessibilityIdentifier("\(data.id):me-too")
             }
         }
@@ -263,7 +270,10 @@ struct SharedPlanItemRow: View {
     @ViewBuilder
     private var verbButton: some View {
         if let verb = data.verb {
-            Button(action: actions.verb) {
+            let isAllowed = data.canEdit || verb == .decide
+            Button {
+                guarded(isAllowed, actions.verb)
+            } label: {
                 HStack(spacing: 5) {
                     switch verb {
                     case .decide:
@@ -276,8 +286,7 @@ struct SharedPlanItemRow: View {
                     }
                 }
             }
-            .buttonStyle(SharedPlanRowButtonStyle(font: .subheadline.weight(.semibold)))
-            .disabled((!data.canEdit && verb == .illBuy) || data.removedBy != nil)
+            .buttonStyle(SharedPlanRowButtonStyle(font: .subheadline.weight(.semibold), isDimmed: isOff(isAllowed)))
             .accessibilityIdentifier("\(data.id):verb")
         }
     }
@@ -326,6 +335,22 @@ struct SharedPlanItemRow: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
+    }
+
+    /// A control that is off stays hit-testable, so its tap never falls
+    /// through to the row and opens the Item sheet (§5.3.1): it says why
+    /// instead. On a row that a friend just removed it does nothing.
+    private func guarded(_ isAllowed: Bool, _ action: () -> Void) {
+        if data.removedBy != nil { return }
+        if isAllowed {
+            action()
+        } else if let reason = data.disabledReason {
+            actions.explainDisabled(reason)
+        }
+    }
+
+    private func isOff(_ isAllowed: Bool) -> Bool {
+        !isAllowed || data.removedBy != nil
     }
 
     private func playHighlight() {
@@ -478,12 +503,14 @@ struct SharedPlanCircleCut: View {
 /// fill around the label, inside a target 44 pt high (§5.3.1).
 struct SharedPlanRowButtonStyle: ButtonStyle {
     let font: Font
+    /// Drawn as off while still taking its own taps (§5.3.1).
+    var isDimmed = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(font)
-            .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
+            .foregroundStyle(isEnabled && !isDimmed ? Color.primary : Color.secondary)
             .padding(.horizontal, 11)
             .frame(minHeight: 30)
             .background(Color(uiColor: .tertiarySystemFill), in: .capsule)
