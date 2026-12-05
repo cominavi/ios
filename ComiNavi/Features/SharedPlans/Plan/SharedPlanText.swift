@@ -57,6 +57,18 @@ enum SharedPlanText {
         quantity >= 2 ? "×\(quantity)" : nil
     }
 
+    /// "Sold out · 1 of 2 bought" with no-break spaces inside the count,
+    /// so a status that wraps breaks after the separator and never between
+    /// "2 of" and "4 bought".
+    static func keepingCountTogether(_ text: String) -> String {
+        guard let separator = text.firstIndex(where: { $0 == "·" || $0 == "\u{30FB}" }) else { return text }
+        let start = text.index(after: separator)
+        let tail = text[start...]
+        let gap = tail.prefix { $0 == " " }
+        let count = tail.dropFirst(gap.count).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return text[..<start] + gap + count
+    }
+
     // MARK: Status (§3.3)
 
     /// The glyph that starts an item's status line. It is never a face.
@@ -105,7 +117,7 @@ enum SharedPlanText {
 
         case let .soldOut(reporter, bought, wanted, wholeCircle):
             if bought > 0, !wholeCircle {
-                return String(localized: "Sold out · \(bought) of \(wanted) bought", table: "SharedPlans", comment: "Item status: sold out after some copies were bought")
+                return keepingCountTogether(String(localized: "Sold out · \(bought) of \(wanted) bought", table: "SharedPlans", comment: "Item status: sold out after some copies were bought"))
             }
             if wholeCircle {
                 if let reporter {
@@ -166,7 +178,7 @@ enum SharedPlanText {
                 sentence = String(localized: "\(ordered.count) people are buying", table: "SharedPlans", comment: "Item status: three or more people are buying")
             }
             if bought > 0 {
-                sentence += String(localized: " · \(bought) of \(wanted) bought", table: "SharedPlans", comment: "Appended to a buying status when some copies are bought; starts with a separator")
+                sentence += keepingCountTogether(String(localized: " · \(bought) of \(wanted) bought", table: "SharedPlans", comment: "Appended to a buying status when some copies are bought; starts with a separator"))
             }
             return sentence
 
@@ -213,7 +225,7 @@ enum SharedPlanText {
                 ? String(localized: "You're buying", table: "SharedPlans", comment: "Item status")
                 : String(localized: "\(name(first, in: board)) is buying", table: "SharedPlans", comment: "Item status")
             if want.bought > 0 {
-                line += String(localized: " · \(want.bought) of \(want.wanted) bought", table: "SharedPlans", comment: "Appended to a buying status when some copies are bought; starts with a separator")
+                line += keepingCountTogether(String(localized: " · \(want.bought) of \(want.wanted) bought", table: "SharedPlans", comment: "Appended to a buying status when some copies are bought; starts with a separator"))
             }
             return line
         }

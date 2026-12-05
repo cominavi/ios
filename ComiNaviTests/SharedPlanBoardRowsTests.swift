@@ -128,6 +128,24 @@ final class SharedPlanBoardRowsTests: XCTestCase {
         XCTAssertEqual(row.verb, .decide)
     }
 
+    func testABoughtCountWrapsOnlyAfterItsSeparator() {
+        let nbsp = "\u{00A0}"
+        XCTAssertEqual(
+            SharedPlanText.keepingCountTogether(" · 2 of 4 bought"),
+            " · 2\(nbsp)of\(nbsp)4\(nbsp)bought"
+        )
+        XCTAssertEqual(
+            SharedPlanText.keepingCountTogether("Sold out · 1 of 2 bought"),
+            "Sold out · 1\(nbsp)of\(nbsp)2\(nbsp)bought"
+        )
+        XCTAssertEqual(
+            SharedPlanText.keepingCountTogether(" · 2개 중 1개 구매함"),
+            " · 2개\(nbsp)중\(nbsp)1개\(nbsp)구매함"
+        )
+        XCTAssertEqual(SharedPlanText.keepingCountTogether("・2個中1個買えた"), "・2個中1個買えた")
+        XCTAssertEqual(SharedPlanText.keepingCountTogether("Bought by you"), "Bought by you")
+    }
+
     func testARowFollowsWhetherThePlanCanBeEdited() async throws {
         let plan = try await BoardPlan()
         try await plan.want("CD", by: "aoi")
