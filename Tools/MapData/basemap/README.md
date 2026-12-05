@@ -38,14 +38,15 @@ python3 Tools/MapData/basemap/build_basemap.py \
 python3 Tools/MapData/basemap/measure_outlines.py ComiNavi/Resources/MapData/BigSight/base.geojson
 ```
 
-`osm-ways.json` is the input for the five OpenStreetMap ways (543048841,
-577366022, 154080995, 740163677, 154080988) and their nodes, as of its
-`timestamp_osm_base`. © OpenStreetMap contributors, ODbL 1.0. To take later
+`osm-ways.json` is the input for the OpenStreetMap ways and their nodes: the
+five buildings (543048841, 577366022, 154080995, 740163677, 154080988), the
+Yagura Bridge (541645572), its north stairs (438228292) and the escalator
+beside them (181086815). © OpenStreetMap contributors, ODbL 1.0. To take later
 edits, fetch each way from the OpenStreetMap API, one request each, and pass the
 merged answer with `--osm`:
 
 ```sh
-for w in 543048841 577366022 154080995 740163677 154080988; do
+for w in 543048841 577366022 154080995 740163677 154080988 541645572 438228292 181086815; do
   curl -s "https://api.openstreetmap.org/api/0.6/way/$w/full.json" -o "way-$w.json"; sleep 1
 done
 jq -s '{elements: (map(.elements) | add)}' way-*.json > osm.json
