@@ -11,6 +11,7 @@ struct SharedPlanCircleScreen: View {
     @State private var actions: SharedPlanActionCenter
     @State private var notes: SharedPlanNotesModel?
     @State private var openItem: SharedPlanItemReference?
+    @State private var decide: SharedPlanDecideReference?
     @State private var removedBy: String?
     @State private var scrollRequest = 0
     @State private var circlePage: SharedPlanCirclePage?
@@ -55,6 +56,9 @@ struct SharedPlanCircleScreen: View {
         .sharedPlanActions(actions)
         .sheet(item: $openItem) { reference in
             SharedPlanItemSheet(model: model, reference: reference)
+        }
+        .sheet(item: $decide) { reference in
+            SharedPlanDecideSheet(model: model, actions: actions, decisionID: reference.id)
         }
         .sheet(item: $circlePage) { page in
             NavigationStack {
@@ -204,7 +208,12 @@ struct SharedPlanCircleScreen: View {
     // MARK: Handlers
 
     private func handlers(circle: SharedPlanBoard.Circle, board: SharedPlanBoard) -> SharedPlanListHandlers {
-        var handlers = SharedPlanItemHandlers.make(model: model, actions: actions) { openItem = $0 }
+        var handlers = SharedPlanItemHandlers.make(
+            model: model,
+            actions: actions,
+            openItem: { openItem = $0 },
+            openDecision: { decide = $0 }
+        )
         let itemSelect = handlers.select
         handlers.select = { id in
             if id == "add-item" {

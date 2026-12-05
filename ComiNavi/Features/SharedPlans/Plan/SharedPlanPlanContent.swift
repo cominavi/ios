@@ -54,7 +54,7 @@ struct SharedPlanPlanContentBuilder {
         if store.documentSnapshots[model.planID]?.syncIssue != nil {
             result.notices.append(.unsent)
         }
-        if !board.decisions.isEmpty { result.notices.append(.decide) }
+        if !model.openDecisions.isEmpty { result.notices.append(.decide) }
         if model.disabledReason != nil, !result.notices.contains(.unsent) {
             result.notices.append(.cantEdit)
         }
@@ -240,7 +240,7 @@ struct SharedPlanPlanContentBuilder {
                 buttonTitle: nil
             )
         case .decide:
-            let count = board.decisions.count
+            let count = model.openDecisions.count
             if count > 0 {
                 data = SharedPlanNoticeRowData(
                     symbol: "exclamationmark.triangle.fill",

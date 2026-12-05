@@ -25,6 +25,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     @State private var notices = SharedPlanPlanNotices()
     @State private var memory = SharedPlanLensMemory()
     @State private var openItem: SharedPlanItemReference?
+    @State private var decide: SharedPlanDecideReference?
     @State private var showsSyncText = false
     @State private var lensBarHeight: CGFloat = 0
     /// Favorites for this Comiket, counted when the plan is empty.
@@ -60,6 +61,9 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             .sharedPlanActions(actions)
             .sheet(item: $openItem) { reference in
                 SharedPlanItemSheet(model: model, reference: reference)
+            }
+            .sheet(item: $decide) { reference in
+                SharedPlanDecideSheet(model: model, actions: actions, decisionID: reference.id)
             }
             .onAppear(perform: decideNotices)
             .onChange(of: lens) { _, lens in
@@ -318,7 +322,8 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
         var handlers = SharedPlanItemHandlers.make(
             model: model,
             actions: actions,
-            openItem: { openItem = $0 }
+            openItem: { openItem = $0 },
+            openDecision: { decide = $0 }
         )
         let itemSelect = handlers.select
         handlers.select = { id in
@@ -363,17 +368,8 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     }
 
     private func openFirstDecision() {
-        guard let board = model.board else { return }
-        for decision in board.decisions.sorted(by: { $0.order < $1.order }) {
-            if let hash = decision.itemHash ?? decision.needID.flatMap({ needID in
-                board.circle(decision.wcID)?.items.first { $0.wants.contains { $0.needID == needID } }?.hash
-            }) {
-                openItem = SharedPlanItemReference(wcID: decision.wcID, hash: hash)
-                return
-            }
-            navigation.openCircle(decision.wcID)
-            return
-        }
+        guard let first = model.openDecisions.first else { return }
+        decide = SharedPlanDecideReference(id: first.id)
     }
 }
 

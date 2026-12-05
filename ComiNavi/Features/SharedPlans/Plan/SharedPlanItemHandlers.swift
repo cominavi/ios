@@ -6,7 +6,8 @@ enum SharedPlanItemHandlers {
     static func make(
         model: SharedPlanPlanModel,
         actions: SharedPlanActionCenter,
-        openItem: @escaping (SharedPlanItemReference) -> Void
+        openItem: @escaping (SharedPlanItemReference) -> Void,
+        openDecision: ((SharedPlanDecideReference) -> Void)? = nil
     ) -> SharedPlanListHandlers {
         var handlers = SharedPlanListHandlers()
         handlers.select = { id in
@@ -20,7 +21,17 @@ enum SharedPlanItemHandlers {
                 verb: {
                     switch data.verb {
                     case .illBuy: withItem(data, model) { actions.illBuy($0, in: $1) }
-                    case .decide, nil: openItem(SharedPlanItemReference(wcID: data.wcID, hash: data.hash))
+                    case .decide:
+                        // A removal that settles itself has no question;
+                        // the item sheet says what is going on.
+                        if let openDecision,
+                           let decision = model.openDecision(wcID: data.wcID, hash: data.hash)
+                        {
+                            openDecision(SharedPlanDecideReference(id: decision.id))
+                        } else {
+                            openItem(SharedPlanItemReference(wcID: data.wcID, hash: data.hash))
+                        }
+                    case nil: openItem(SharedPlanItemReference(wcID: data.wcID, hash: data.hash))
                     }
                 },
                 addPrice: { withItem(data, model) { actions.addPrice($0, in: $1) } },

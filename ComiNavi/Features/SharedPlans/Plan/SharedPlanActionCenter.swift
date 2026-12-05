@@ -411,19 +411,6 @@ final class SharedPlanActionCenter {
         }
     }
 
-    func keepBuyer(_ buyer: String, of want: SharedPlanBoard.Want, in circle: SharedPlanBoard.Circle) {
-        guard let board = board() else { return }
-        let who = SharedPlanText.name(buyer, in: board)
-        run(undo: String(localized: "\(who) buys it", table: "SharedPlans", comment: "Decide: keep this person as the buyer; also the Undo toast after it")) {
-            try SharedPlanWritePlanner.keepBuyer(buyer, of: want, in: circle)
-        }
-    }
-
-    func settleBoughtCount(of want: SharedPlanBoard.Want, to quantity: Int, in circle: SharedPlanBoard.Circle) {
-        run(undo: String(localized: "Corrected the bought count", table: "SharedPlans", comment: "Undo toast after Correct Bought Count")) {
-            try SharedPlanWritePlanner.settleBoughtCount(of: want, to: quantity, in: circle)
-        }
-    }
 
     // MARK: Running a batch
 
@@ -439,40 +426,66 @@ final class SharedPlanActionCenter {
         feedback: Feedback? = nil,
         _ plan: () throws -> SharedPlanWritePlan
     ) {
+        guard let writes = planned(feedback: feedback, plan) else { return }
+        Task { await send(writes, undo: message) }
+    }
+
+    /// `run`, waiting until the store has the writes. True when every
+    /// write was recorded.
+    @discardableResult
+    func perform(
+        undo message: String,
+        feedback: Feedback? = nil,
+        _ plan: () throws -> SharedPlanWritePlan
+    ) async -> Bool {
+        guard let writes = planned(feedback: feedback, plan) else { return false }
+        return await send(writes, undo: message)
+    }
+
+    private func planned(
+        feedback: Feedback?,
+        _ plan: () throws -> SharedPlanWritePlan
+    ) -> SharedPlanWritePlan? {
         let writes: SharedPlanWritePlan
         do {
             writes = try plan()
         } catch let error as SharedPlanWritePlanError {
             AppToast.showError(Self.text(for: error), subtitle: nil)
-            return
+            return nil
         } catch {
             AppToast.showError(error.localizedDescription, subtitle: nil)
-            return
+            return nil
         }
-        guard !writes.isEmpty else { return }
+        guard !writes.isEmpty else { return nil }
         switch feedback {
         case .success: successFeedback += 1
         case .selection: selectionFeedback += 1
         case nil: break
         }
-        Task { [store, planID] in
-            do {
-                let outcome = try await store.perform(writes, planID: planID)
-                if let record = outcome.undo {
-                    offerUndo(message, record)
-                }
-                if let failure = outcome.failure {
-                    AppToast.showError(
-                        String(localized: "Some changes weren't recorded. Try again.", table: "SharedPlans", comment: "Toast after a batch stopped part way"),
-                        subtitle: failure.localizedDescription
-                    )
-                }
-            } catch {
-                AppToast.showError(
-                    String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
-                    subtitle: error.localizedDescription
-                )
+        return writes
+    }
+
+    @discardableResult
+    private func send(_ writes: SharedPlanWritePlan, undo message: String) async -> Bool {
+        do {
+            let outcome = try await store.perform(writes, planID: planID)
+            if let record = outcome.undo {
+                offerUndo(message, record)
             }
+            if let failure = outcome.failure {
+                AppToast.showError(
+                    String(localized: "Some changes weren't recorded. Try again.", table: "SharedPlans", comment: "Toast after a batch stopped part way"),
+                    subtitle: failure.localizedDescription
+                )
+                return false
+            }
+            return true
+        } catch {
+            AppToast.showError(
+                String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
+                subtitle: error.localizedDescription
+            )
+            return false
         }
     }
 

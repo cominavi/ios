@@ -15,6 +15,7 @@ struct SharedPlanItemSheet: View {
     @State private var actions: SharedPlanActionCenter
     @State private var editing: EditTarget?
     @State private var correctsBoughtCount = false
+    @State private var decide: SharedPlanDecideReference?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -69,6 +70,9 @@ struct SharedPlanItemSheet: View {
                 }
             }
         }
+        .sheet(item: $decide) { reference in
+            SharedPlanDecideSheet(model: model, actions: actions, decisionID: reference.id)
+        }
         .sheet(isPresented: $correctsBoughtCount) {
             if let item, let circle, let board {
                 SharedPlanCorrectCountSheet(item: item, board: board) { want, quantity in
@@ -118,7 +122,6 @@ struct SharedPlanItemSheet: View {
     ) -> some View {
         List {
             summary(item: item, circle: circle, board: board)
-            decisionSection(item: item, circle: circle, board: board)
             wantsSection(item: item, circle: circle, board: board)
             buyingSection(item: item, circle: circle, board: board)
             soldOutSection(item: item, circle: circle, board: board)
@@ -212,44 +215,6 @@ struct SharedPlanItemSheet: View {
             parts.append(String(localized: "\(SharedPlanText.yen(price * item.wanted)) in all", table: "SharedPlans", comment: "Item sheet: the price of every copy"))
         }
         return parts.joined(separator: SharedPlanText.separator)
-    }
-
-    @ViewBuilder
-    private func decisionSection(
-        item: SharedPlanBoard.Item,
-        circle: SharedPlanBoard.Circle,
-        board: SharedPlanBoard
-    ) -> some View {
-        let overClaimed = item.wants.filter(\.isOverClaimed)
-        if !overClaimed.isEmpty {
-            Section {
-                ForEach(overClaimed) { want in
-                    ForEach(want.buyers, id: \.userID) { buyer in
-                        Button {
-                            actions.keepBuyer(buyer.userID, of: want, in: circle)
-                        } label: {
-                            HStack(spacing: 12) {
-                                SharedPlanFace(member: board.member(buyer.userID), size: 32)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(SharedPlanText.name(buyer.userID, in: board)) buys it", tableName: "SharedPlans", comment: "Decide: keep this person as the buyer; also the Undo toast after it")
-                                        .font(.body.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text("For \(SharedPlanText.name(want.requesterUserID, in: board, subject: false))", tableName: "SharedPlans", comment: "Decide: whose want it is")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .frame(minHeight: 44)
-                        }
-                        .disabled(!canEdit)
-                    }
-                }
-            } header: {
-                Text("Who Buys It?", tableName: "SharedPlans", comment: "Item sheet section: choose one buyer when two said they would buy")
-            } footer: {
-                Text("Everyone in the plan will see your choice.", tableName: "SharedPlans", comment: "Decide footer")
-            }
-        }
     }
 
     private func wantsSection(
@@ -477,7 +442,7 @@ struct SharedPlanItemSheet: View {
 
     // MARK: Bottom action
 
-    private enum NextStep { case markBought, illBuy, wantToo, none }
+    private enum NextStep: Equatable { case decide(String), markBought, illBuy, wantToo, none }
 
     /// The item's next step for you, first match wins (§5.6 Bottom).
     private func nextStep(
@@ -485,6 +450,9 @@ struct SharedPlanItemSheet: View {
         circle: SharedPlanBoard.Circle,
         board: SharedPlanBoard
     ) -> NextStep {
+        if let decision = model.openDecision(wcID: circle.key.wcID, hash: item.hash) {
+            return .decide(decision.id)
+        }
         let capacity = SharedPlanWritePlanner.boughtCapacity(item, me: board.me ?? "")
         if capacity.ownUnbought > 0 { return .markBought }
         if !item.wantsNeedingBuyer.isEmpty, !SharedPlanBoardRows.isSoldOut(item, in: circle) { return .illBuy }
@@ -499,6 +467,12 @@ struct SharedPlanItemSheet: View {
         circle: SharedPlanBoard.Circle
     ) -> some View {
         switch step {
+        case .decide(let id):
+            SharedPlanPrimaryButton(
+                title: String(localized: "Decide", table: "SharedPlans", comment: "Verb: settle a disagreement about the item"),
+                systemImage: "exclamationmark.triangle",
+                isEnabled: true
+            ) { decide = SharedPlanDecideReference(id: id) }
         case .markBought:
             SharedPlanPrimaryButton(
                 title: String(localized: "Mark as Bought", table: "SharedPlans", comment: "Action"),
