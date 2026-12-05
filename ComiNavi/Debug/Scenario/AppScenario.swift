@@ -124,6 +124,7 @@ final class AppScenario: Sendable {
         try? DirectoryManager.shared.removeApplicationSupportData(
             publicUserID: ScenarioCast.mika.userID
         )
+        SharedPlanLensStorage.removeAll()
         avatars.renderAll()
         profileService.prepare {
             // Avatar views read the shared image cache before the loader, so

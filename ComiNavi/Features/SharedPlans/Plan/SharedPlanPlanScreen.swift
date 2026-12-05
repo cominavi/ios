@@ -356,5 +356,17 @@ enum SharedPlanLensStorage {
         defaults.set(lens.rawValue, forKey: key(planID))
     }
 
-    private static func key(_ planID: String) -> String { "SharedPlans.lens.\(planID)" }
+    /// Forgets every lens stored under this storage namespace, so a Debug
+    /// scenario opens on All at every launch.
+    static func removeAll(defaults: UserDefaults = .standard) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    /// Bound to the storage namespace, like the app's other device state,
+    /// so a scenario never reads a lens a real account chose.
+    private static var prefix: String { "SharedPlans.lens.\(AppEnvironment.current.storageNamespace)." }
+
+    private static func key(_ planID: String) -> String { prefix + planID }
 }
