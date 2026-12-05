@@ -1195,8 +1195,12 @@ actor SharedPlanAutomergeDocument {
         guard let need = try activeNeedObject(id: needID, circle: key) else {
             throw SharedPlanError.planNotFound
         }
-        let conflict = try document.getAll(obj: need, key: Key.wantedQuantity).count > 1
         let current = Self.int(in: document, object: need, key: Key.wantedQuantity)
+        let conflict = try current == quantity && hasRegisterConflict(
+            object: need,
+            key: Key.wantedQuantity,
+            path: Self.needPath(needID, circle: key) + [Key.wantedQuantity]
+        )
         guard current != quantity || conflict
         else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
@@ -1234,7 +1238,11 @@ actor SharedPlanAutomergeDocument {
               let allocations = try mapObject(in: need, key: Key.buyerAllocations)
         else { throw SharedPlanError.planNotFound }
         let existing = Self.int(in: document, object: allocations, key: buyerUserID) ?? 0
-        let conflict = try document.getAll(obj: allocations, key: buyerUserID).count > 1
+        let conflict = try existing == quantity && hasRegisterConflict(
+            object: allocations,
+            key: buyerUserID,
+            path: Self.needPath(needID, circle: key) + [Key.buyerAllocations, buyerUserID]
+        )
         guard existing != quantity || conflict else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
             if conflict, existing == quantity {
@@ -1271,8 +1279,12 @@ actor SharedPlanAutomergeDocument {
         guard let need = try activeNeedObject(id: needID, circle: key) else {
             throw SharedPlanError.planNotFound
         }
-        let conflict = try document.getAll(obj: need, key: Key.fulfilledQuantity).count > 1
         let current = Self.int(in: document, object: need, key: Key.fulfilledQuantity)
+        let conflict = try current == quantity && hasRegisterConflict(
+            object: need,
+            key: Key.fulfilledQuantity,
+            path: Self.needPath(needID, circle: key) + [Key.fulfilledQuantity]
+        )
         guard current != quantity || conflict
         else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
@@ -1309,7 +1321,11 @@ actor SharedPlanAutomergeDocument {
               let communication = try mapObject(in: circle, key: Key.communicationState)
         else { throw SharedPlanError.syncProtocolViolation }
         let current = try jsonValue(in: communication, key: communicationKey)
-        let conflict = try document.getAll(obj: communication, key: communicationKey).count > 1
+        let conflict = try current == value && hasRegisterConflict(
+            object: communication,
+            key: communicationKey,
+            path: [Key.circles, String(key.wcID), Key.communicationState, communicationKey]
+        )
         guard current != value || conflict else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
             if conflict, current == value {
@@ -3408,6 +3424,20 @@ actor SharedPlanAutomergeDocument {
               try presence(for: circle) == .present
         else { return nil }
         return circle
+    }
+
+    /// Whether a register holds writes made at once. Automerge's `getAll`
+    /// returns a set, so two people writing the same value read as one
+    /// value there; the operation ledger keeps both, and the conflict
+    /// inventory the Decide sheet answers is built from the ledger. A write
+    /// of the value already shown still closes such a conflict.
+    private func hasRegisterConflict(object: ObjId, key: String, path: [String]) throws -> Bool {
+        if try document.getAll(obj: object, key: key).count > 1 { return true }
+        return try conflictInventory().contains { $0.kind == .scalar && $0.path == path }
+    }
+
+    private static func needPath(_ needID: UUID, circle key: SharedPlanCircleKey) -> [String] {
+        [Key.circles, String(key.wcID), Key.needs, needID.uuidString.lowercased()]
     }
 
     private func activeNeedObject(id: UUID, circle key: SharedPlanCircleKey) throws -> ObjId? {
