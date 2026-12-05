@@ -295,8 +295,7 @@ struct SharedPlansScreen: View {
     @ViewBuilder
     private var primaryPlanHome: some View {
         if !store.isLoaded || !hasLoadedPrimaryPreference || (activePlans.isEmpty && !hasRefreshed) {
-            SharedPlanSkeleton()
-                .background(Color(uiColor: .systemGroupedBackground))
+            SharedPlanLoadingPlan()
                 .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
                 .navigationBarTitleDisplayMode(.inline)
         } else if let primaryPlan {
@@ -315,8 +314,7 @@ struct SharedPlansScreen: View {
             .toolbar { planListToolbar }
         } else {
             // Plans exist and the one to open is being chosen (§5.1).
-            SharedPlanSkeleton()
-                .background(Color(uiColor: .systemGroupedBackground))
+            SharedPlanLoadingPlan()
                 .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
                 .navigationBarTitleDisplayMode(.inline)
         }

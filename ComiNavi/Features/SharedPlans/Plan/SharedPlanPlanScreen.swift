@@ -66,8 +66,8 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             }
             .task(id: model.planID) { await model.load() }
             .task(id: model.store.syncStatuses[model.planID]) {
-                // Claims name buyers, which the store checks against a
-                // member list fetched in this session.
+                // Claims for other people name buyers, which the store
+                // checks against the latest complete member list.
                 if case .synchronized = model.store.syncStatuses[model.planID] {
                     try? await model.store.refreshAllAllocationMembers(planID: model.planID)
                 }
@@ -81,6 +81,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     private var lensBar: some View {
         SharedPlanLensBar(lens: $lens, counts: model.board?.counts ?? .init(all: 0, toBuy: 0, needsBuyer: 0))
             .disabled(model.board == nil)
+            .redacted(reason: model.board == nil ? .placeholder : [])
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height
             } action: { height in
@@ -317,7 +318,7 @@ private struct SharedPlanSubtitle: ViewModifier {
 /// `safeAreaBar` on iOS 26, an inset on `.bar` material on iOS 18. At
 /// accessibility sizes and compact height the chips are the list's first
 /// row instead, and the attached bar holds nothing.
-private struct SharedPlanLensBarPlacement<Bar: View>: ViewModifier {
+struct SharedPlanLensBarPlacement<Bar: View>: ViewModifier {
     let isInList: Bool
     @ViewBuilder let bar: () -> Bar
 

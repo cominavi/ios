@@ -33,6 +33,56 @@ struct SharedPlanSkeleton: View {
     }
 }
 
+/// The tab root while the plan list loads: the skeleton under the Plan
+/// screen's own chrome, a people placeholder, Add and the lens bar, so
+/// nothing changes height or place when the plan arrives (§5.2.7).
+struct SharedPlanLoadingPlan: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    var body: some View {
+        SharedPlanSkeleton()
+            .background(Color(uiColor: .systemGroupedBackground))
+            .modifier(SharedPlanLensBarPlacement(isInList: lensBarIsInList) {
+                SharedPlanLensBar(
+                    lens: .constant(.all),
+                    counts: .init(all: 0, toBuy: 0, needsBuyer: 0)
+                )
+                .redacted(reason: .placeholder)
+                .disabled(true)
+                .accessibilityHidden(true)
+            })
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: -8) {
+                        ForEach(0 ..< 3, id: \.self) { _ in
+                            Circle()
+                                .fill(Color(uiColor: .tertiarySystemFill))
+                                .frame(width: 28, height: 28)
+                        }
+                    }
+                    .fixedSize()
+                    .accessibilityHidden(true)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {} label: {
+                        Label {
+                            Text("Add Circles", tableName: "SharedPlans", comment: "Add to Plan button with nothing selected")
+                        } icon: {
+                            Image(systemName: "plus")
+                        }
+                    }
+                    .disabled(true)
+                }
+            }
+    }
+
+    /// The same rule as the Plan screen's.
+    private var lensBarIsInList: Bool {
+        dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
+    }
+}
+
 /// Sample rows for the skeleton and the intro block.
 enum SharedPlanSampleRows {
     static func placeholder(_ index: Int) -> SharedPlanItemRowData {
