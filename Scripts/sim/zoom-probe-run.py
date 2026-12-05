@@ -324,10 +324,10 @@ def xcuitest(sim, driver, out):
     # XCUIElement.pinch spans the element, and the gallery runs under the
     # tab bar, so pinch a card in the middle of the screen instead (the
     # demo data's third circle).
-    card = ("id", "explore-gallery-circle-9721")
-    driver.command("pinch", "0.4", "-1.5", *card)
+    card = "explore-gallery-circle-9721"
+    driver.command("pinch", card, "0.4", "-1.5")
     time.sleep(SETTLE)
-    driver.command("pinch", "2.5", "1.5", *card)
+    driver.command("pinch", card, "2.5", "1.5")
     time.sleep(SETTLE)
 
 
