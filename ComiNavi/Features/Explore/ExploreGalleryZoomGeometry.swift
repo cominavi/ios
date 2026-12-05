@@ -164,6 +164,43 @@ struct ExploreGalleryArrangement: Equatable, Sendable {
         let column = min(max(Int(floor((point.x - gridOrigin.x) / columnPitch)), 0), columns - 1)
         return min(row * columns + column, itemCount - 1)
     }
+
+    /// The card under `point`: the one whose frame (artwork and text)
+    /// holds it, or else the one whose frame is closest, closest artwork
+    /// center first on a tie. Over a gap, the card beside the fingers; over
+    /// the header, one in the first row.
+    func item(under point: CGPoint) -> Int? {
+        guard itemCount > 0 else { return nil }
+        // The grid cell under the point, even an empty one past the last
+        // card, so the cards around it are the ones searched.
+        let row = min(max(Int(floor((point.y - gridOrigin.y) / rowPitch)), 0), rowCount - 1)
+        let column = min(max(Int(floor((point.x - gridOrigin.x) / columnPitch)), 0), columns - 1)
+        var best: (item: Int, distance: CGFloat, center: CGFloat)?
+        for candidateRow in max(row - 1, 0)...min(row + 1, rowCount - 1) {
+            for candidateColumn in max(column - 1, 0)...min(column + 1, columns - 1) {
+                let item = candidateRow * columns + candidateColumn
+                guard item < itemCount else { continue }
+                let frame = frame(ofItem: item)
+                let dx = max(frame.minX - point.x, 0, point.x - frame.maxX)
+                let dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
+                let distance = hypot(dx, dy)
+                let artwork = artworkFrame(ofItem: item)
+                let center = hypot(artwork.midX - point.x, artwork.midY - point.y)
+                if let current = best,
+                   (current.distance, current.center) <= (distance, center)
+                {
+                    continue
+                }
+                best = (item, distance, center)
+            }
+        }
+        return best?.item
+    }
+
+    func artworkCenter(ofItem index: Int) -> CGPoint {
+        let frame = artworkFrame(ofItem: index)
+        return CGPoint(x: frame.midX, y: frame.midY)
+    }
 }
 
 /// A similarity transform from rest content coordinates to viewport
@@ -236,6 +273,14 @@ struct ExploreGalleryPose: Equatable, Sendable {
     var isRest: Bool { scale == 1 }
 }
 
+/// How an arrangement joined a zoom: it draws `item`'s artwork exactly where
+/// the arrangement with `partner` columns draws it, so the card under the
+/// fingers is the same card in both while they crossfade.
+struct ExploreGalleryZoomLink: Equatable, Sendable {
+    let item: Int
+    let partner: Int
+}
+
 /// The zoom state: one arrangement, its pose, and where every other
 /// arrangement drawn in the same zoom sits relative to it.
 struct ExploreGalleryZoomState: Equatable, Sendable {
@@ -246,6 +291,9 @@ struct ExploreGalleryZoomState: Equatable, Sendable {
     /// drawn at the same on-screen item width, so this one point fixes its
     /// pose, and the pose follows the fingers exactly as `pose` does.
     var placements: [Int: CGPoint] = [:]
+    /// For each arrangement that joined this zoom: the card it shares with
+    /// the arrangement it was placed from.
+    var links: [Int: ExploreGalleryZoomLink] = [:]
 }
 
 /// One arrangement as it is drawn in a frame.
@@ -269,12 +317,9 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
     /// The header's top edge in viewport coordinates. It follows the grid's
     /// top edge and keeps its rest size.
     let headerViewportY: CGFloat
-    /// The vertical content offset that keeps the content under the fingers
-    /// where it is if the zoom stopped here. Written to the scroll view every
-    /// frame so the scroll indicator and the navigation bar follow. A pinch
-    /// leaves it where it was, so the bars hold still under a pinch.
-    let scrollOffsetY: CGFloat
-    let contentHeight: CGFloat
+    /// The content height of the arrangement with the most weight; the
+    /// gallery raises it to keep the content offset it holds valid.
+    var contentHeight: CGFloat
 }
 
 /// The five arrangements for one set of metrics, and the zoom math between them.
@@ -333,7 +378,7 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     }
 
     /// The grid origins on top of each other; used only for an arrangement
-    /// that `aligned(_:reference:viewport:warming:)` has not placed.
+    /// that `aligned(_:reference:warming:)` has not placed.
     private func fallbackPlacement(of columns: Int, base: Int) -> CGPoint {
         let origin = self[base].gridOrigin
         let ratio = restRatio(of: columns, to: base)
@@ -358,65 +403,36 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         return ExploreGalleryZoomState(
             columns: columns,
             pose: pose(of: columns, in: state),
-            placements: placements
+            placements: placements,
+            links: state.links
         )
     }
 
     // MARK: Placement
 
-    /// The rest point of `columns` that stands where `point` of `source`
-    /// stands: the row that holds the item under `point`, at the same height
-    /// within it, and the same fraction of the grid's width. As in Photos, the
-    /// row under the fingers stays under them and the incoming grid spreads
-    /// about the fingers sideways, so no column is cut off on one side while
-    /// the other side is empty.
-    func correspondingPoint(_ point: CGPoint, from source: Int, to columns: Int) -> CGPoint {
-        let from = self[source]
-        let to = self[columns]
-        let ratio = to.itemSize.width / from.itemSize.width
-        let x = to.gridOrigin.x + (point.x - from.gridOrigin.x) * to.gridWidth / max(from.gridWidth, 1)
-        let rowPosition = (point.y - from.gridOrigin.y) / from.rowPitch
-        guard from.itemCount > 0, to.itemCount > 0, rowPosition >= 0 else {
-            // Above the grid (on the header): the grid tops stay together.
-            return CGPoint(x: x, y: to.gridOrigin.y + (point.y - from.gridOrigin.y) * ratio)
-        }
-        let row = min(Int(floor(rowPosition)), from.rowCount - 1)
-        let column = min(
-            max(Int(floor((point.x - from.gridOrigin.x) / from.columnPitch)), 0),
-            from.columns - 1
-        )
-        let item = min(row * from.columns + column, from.itemCount - 1)
-        let withinRow = point.y - from.gridOrigin.y - CGFloat(row) * from.rowPitch
-        let targetRow = item / to.columns
-        return CGPoint(
-            x: x,
-            y: to.gridOrigin.y + CGFloat(targetRow) * to.rowPitch + withinRow * ratio
-        )
-    }
-
-    /// Where `columns` goes in `state` when it joins the zoom: its rest point
-    /// that corresponds to the one of `source` under `reference`, moved into
-    /// its own scroll range as far as `source` is inside its range. Fixed
-    /// from then on, so the arrangement follows the fingers like every other,
-    /// and settling in it moves the grid only by the scale about the fingers.
+    /// Where `columns` goes in `state` when it joins the zoom from `source`:
+    /// it draws the artwork of the card under `reference` (the fingers) in
+    /// `source` exactly where `source` draws it, at the same on-screen item
+    /// width. The card under the fingers stays the same card through the
+    /// crossfade; the rest of the incoming grid sits where its own order puts
+    /// it around that card, even past an edge of the screen or of the scroll
+    /// range, and the settle brings it to rest. Fixed from then on, so the
+    /// arrangement follows the fingers like every other.
     func placement(
         of columns: Int,
         in state: ExploreGalleryZoomState,
         from source: Int,
-        reference: CGPoint,
-        viewport: ExploreGalleryViewport
-    ) -> CGPoint {
-        let sourcePoint = pose(of: source, in: state).restPoint(reference)
-        var point = correspondingPoint(sourcePoint, from: source, to: columns)
-        let sourceOffset = sourcePoint.y - reference.y
-        let sourceRange = viewport.offsetRange(contentHeight: self[source].contentHeight)
-        let overscroll = sourceOffset - min(max(sourceOffset, sourceRange.lowerBound), sourceRange.upperBound)
-        let range = viewport.offsetRange(contentHeight: self[columns].contentHeight)
-        let offset = min(max(point.y - reference.y, range.lowerBound), range.upperBound) + overscroll
-        point.y = reference.y + offset
-        let ratio = restRatio(of: columns, to: state.columns)
-        let base = state.pose.restPoint(reference)
-        return CGPoint(x: base.x - ratio * point.x, y: base.y - ratio * point.y)
+        reference: CGPoint
+    ) -> (placement: CGPoint, link: ExploreGalleryZoomLink)? {
+        let sourcePose = pose(of: source, in: state)
+        guard let item = self[source].item(under: sourcePose.restPoint(reference)) else { return nil }
+        let scale = state.pose.scale * restRatio(of: columns, to: state.columns)
+        let shown = sourcePose.viewportPoint(self[source].artworkCenter(ofItem: item))
+        let center = self[columns].artworkCenter(ofItem: item)
+        // Where the arrangement's rest origin is drawn, as a rest point of
+        // the base arrangement.
+        let origin = CGPoint(x: shown.x - scale * center.x, y: shown.y - scale * center.y)
+        return (state.pose.restPoint(origin), ExploreGalleryZoomLink(item: item, partner: source))
     }
 
     /// The arrangements a frame of `state` draws: those with crossfade weight
@@ -429,31 +445,40 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     }
 
     /// `state` with a placement for every arrangement its frame draws.
-    /// Arrangements no longer drawn lose theirs. A new one is placed from the
-    /// heaviest arrangement already placed, at `reference`.
+    /// Arrangements no longer drawn lose theirs. A new one is placed from its
+    /// neighbour on the side of the arrangement with the most weight, at
+    /// `reference`, so the two arrangements of any crossfade share the card
+    /// under the fingers.
     func aligned(
         _ state: ExploreGalleryZoomState,
         reference: CGPoint,
-        viewport: ExploreGalleryViewport,
         warming: Set<Int> = []
     ) -> ExploreGalleryZoomState {
         let drawn = drawnColumns(state, warming: warming)
         var result = state
         result.placements = state.placements.filter { drawn.contains($0.key) && $0.key != state.columns }
-        let missing = drawn.filter { $0 != state.columns && result.placements[$0] == nil }
+        func isPlaced(_ columns: Int) -> Bool {
+            columns == state.columns || result.placements[columns] != nil
+        }
+        result.links = state.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
+        let missing = drawn.filter { !isPlaced($0) }
         guard !missing.isEmpty else { return result }
         let shares = weights(forLogWidth: effectiveLogWidth(state))
         func weight(_ columns: Int) -> CGFloat { shares[clamped(columns) - columnRange.lowerBound] }
-        // Nearest first, so an arrangement two steps away is placed from its
-        // neighbour when that one is the heaviest.
-        for columns in missing.sorted(by: { abs($0 - state.columns) < abs($1 - state.columns) }) {
+        let heaviest = columnRange.max { weight($0) < weight($1) } ?? state.columns
+        // Nearest the heaviest first, so each one's neighbour toward it is
+        // already placed.
+        for columns in missing.sorted(by: { abs($0 - heaviest) < abs($1 - heaviest) }) {
+            let neighbour = columns + (columns > heaviest ? -1 : 1)
             let placed = [state.columns] + result.placements.keys.sorted()
-            let source = placed.max {
-                (weight($0), -abs($0 - columns)) < (weight($1), -abs($1 - columns))
-            } ?? state.columns
-            result.placements[columns] = placement(
-                of: columns, in: result, from: source, reference: reference, viewport: viewport
-            )
+            let source = isPlaced(neighbour)
+                ? neighbour
+                : placed.min { abs($0 - columns) < abs($1 - columns) } ?? state.columns
+            guard let joined = placement(of: columns, in: result, from: source, reference: reference) else {
+                continue
+            }
+            result.placements[columns] = joined.placement
+            result.links[columns] = joined.link
         }
         return result
     }
@@ -585,25 +610,19 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
 
     // MARK: Frame
 
-    /// The frame for `state`. The live scroll offset is the one at which the
-    /// content under `reference` (the fingers; the viewport center by
-    /// default) would rest. `warming` adds arrangements at zero weight so
+    /// The frame for `state`. `warming` adds arrangements at zero weight so
     /// their cells exist before they fade in.
     func frame(
         for state: ExploreGalleryZoomState,
-        viewportSize: CGSize,
-        warming: Set<Int> = [],
-        reference: CGPoint? = nil
+        warming: Set<Int> = []
     ) -> ExploreGalleryZoomFrame {
         let x = effectiveLogWidth(state)
         let shares = self.weights(forLogWidth: x)
         let presence = self.weights(forLogWidth: x, margin: Self.prewarmMargin)
         var layers: [ExploreGalleryZoomLayer] = []
         var headerY: CGFloat = 0
-        var offsetY: CGFloat = 0
         var contentHeight: CGFloat = 0
         var heaviest: CGFloat = -1
-        let center = reference ?? CGPoint(x: viewportSize.width / 2, y: viewportSize.height / 2)
         for (index, columns) in columnRange.enumerated() {
             let weight = shares[index]
             guard weight > 0 || presence[index] > 0 || warming.contains(columns) else { continue }
@@ -619,7 +638,6 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
             let arrangement = self[columns]
             headerY += weight
                 * (pose.scale * arrangement.gridOrigin.y + pose.translation.y - metrics.headerHeight)
-            offsetY += weight * (pose.restPoint(center).y - center.y)
             if weight > heaviest {
                 heaviest = weight
                 contentHeight = arrangement.contentHeight
@@ -628,7 +646,6 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         return ExploreGalleryZoomFrame(
             layers: layers,
             headerViewportY: headerY,
-            scrollOffsetY: offsetY,
             contentHeight: contentHeight
         )
     }
@@ -737,6 +754,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
     let anchor: CGPoint
     /// Where the other arrangements sit, relative to `columns`.
     let placements: [Int: CGPoint]
+    let links: [Int: ExploreGalleryZoomLink]
     /// (log scale, anchor viewport x, anchor viewport y) at release.
     private(set) var start: SIMD3<Double>
     private(set) var velocity: SIMD3<Double>
@@ -779,9 +797,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         // The arrangement it settles in, and the ones the spring may carry it
         // toward, are placed now from the frame at release.
         let warming = Set([columns - 1, columns, columns + 1].map(arrangements.clamped))
-        let aligned = arrangements.aligned(
-            state, reference: referencePoint, viewport: viewport, warming: warming
-        )
+        let aligned = arrangements.aligned(state, reference: referencePoint, warming: warming)
         let rebased = arrangements.rebased(aligned, to: columns)
         let anchor = rebased.pose.restPoint(referencePoint)
         let glides = glides && abs(velocity.point.dy) >= Self.minimumGlideSpeed
@@ -796,6 +812,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         self.columns = columns
         self.anchor = anchor
         placements = rebased.placements
+        links = rebased.links
         let start = SIMD3(Double(log(rebased.pose.scale)), Double(referencePoint.x), Double(referencePoint.y))
         let target = SIMD3(0, Double(anchor.x - restOffset.x), Double(anchor.y - restOffset.y))
         let releaseVelocity = SIMD3(
@@ -906,6 +923,22 @@ struct ExploreGallerySettle: Equatable, Sendable {
         return CGPoint(x: value.y, y: value.z)
     }
 
+    /// How far the settle has come at `time`: 0 at its start, 1 at rest.
+    /// One minus the largest share of a component's starting distance that
+    /// is still to go; a spring that passes its target counts as there.
+    func progress(at time: Double) -> Double {
+        let value = components(at: time).value
+        let tolerance = SIMD3(1e-6, 1e-3, 1e-3)
+        var remaining = 0.0
+        for index in 0..<3 {
+            let distance = abs(start[index] - target[index])
+            guard distance > tolerance[index] else { continue }
+            let left = (value[index] - target[index]) * (start[index] - target[index]) / distance
+            remaining = max(remaining, left / distance)
+        }
+        return min(max(1 - remaining, 0), 1)
+    }
+
     /// The zoom state `time` seconds after release. Once settled it is the
     /// rest pose exactly.
     func state(at time: Double) -> ExploreGalleryZoomState {
@@ -920,7 +953,8 @@ struct ExploreGallerySettle: Equatable, Sendable {
                 at: CGPoint(x: value.y, y: value.z),
                 scale: CGFloat(exp(value.x))
             ),
-            placements: placements
+            placements: placements,
+            links: links
         )
     }
 
@@ -928,7 +962,8 @@ struct ExploreGallerySettle: Equatable, Sendable {
         ExploreGalleryZoomState(
             columns: columns,
             pose: .rest(boundsOrigin: restOffset),
-            placements: placements
+            placements: placements,
+            links: links
         )
     }
 
@@ -990,15 +1025,19 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         let point: CGPoint
     }
 
-    /// How far back the release velocity looks.
+    /// How far back the release velocity looks at most.
     static let velocityWindow: Double = 0.1
+    /// The release velocity's span in touch intervals: the last few, so
+    /// fingers that slow before they lift release at the speed they lifted
+    /// with, as UIKit's gesture velocities do, and the release frame does
+    /// not lurch ahead of their last step.
+    static let velocityIntervals: Double = 2.5
 
     init(
         state: ExploreGalleryZoomState,
         touches: [CGPoint],
         time: Double,
-        arrangements: ExploreGalleryArrangements,
-        viewport: ExploreGalleryViewport
+        arrangements: ExploreGalleryArrangements
     ) {
         let touches = Array(touches.prefix(2))
         self.touches = touches
@@ -1007,7 +1046,7 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         rawLogWidth = arrangements.unrubberBanded(arrangements.effectiveLogWidth(state))
         startRawLogWidth = rawLogWidth
         startDistance = Self.distance(of: touches)
-        self.state = arrangements.aligned(state, reference: referencePoint, viewport: viewport)
+        self.state = arrangements.aligned(state, reference: referencePoint)
         samples = [Sample(
             time: time,
             logWidth: arrangements.effectiveLogWidth(state),
@@ -1024,7 +1063,6 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         touches newTouches: [CGPoint],
         time: Double,
         arrangements: ExploreGalleryArrangements,
-        viewport: ExploreGalleryViewport,
         replacingTouches: Bool = false
     ) -> ExploreGalleryZoomState {
         let current = Array(newTouches.prefix(2))
@@ -1052,16 +1090,21 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
             direction = after < before ? -1 : 1
         }
         warming = arrangements.nextColumns(fromLogWidth: after, direction: direction).map { [$0] } ?? []
-        state = arrangements.aligned(state, reference: referencePoint, viewport: viewport, warming: warming)
+        state = arrangements.aligned(state, reference: referencePoint, warming: warming)
         return state
     }
 
-    /// The velocity over the last `velocityWindow` seconds before `time`,
-    /// by least squares; zero when the touches were still. A finger that
-    /// stops sends no touches, so the velocity also fades out once the
-    /// fingers have been still for longer than about two touch intervals.
+    /// The velocity over the last `velocityIntervals` touch intervals
+    /// (within `velocityWindow` of `time`), by least squares; zero when the
+    /// touches were still. A finger that stops sends no touches, so the
+    /// velocity also fades out once the fingers have been still for longer
+    /// than about two touch intervals.
     func releaseVelocity(at time: Double) -> ExploreGalleryVelocity {
-        let recent = samples.filter { time - $0.time <= Self.velocityWindow }
+        guard let newest = samples.last else { return .zero }
+        let span = min(Self.velocityWindow, Self.velocityIntervals * typicalInterval)
+        let recent = samples.filter {
+            newest.time - $0.time <= span + 1e-6 && time - $0.time <= Self.velocityWindow
+        }
         guard recent.count >= 2,
               let first = recent.first, let last = recent.last,
               last.time - first.time >= 0.008
@@ -1094,13 +1137,18 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     /// 0 once no touch has moved for 3.5 intervals.
     private func holdFactor(at time: Double) -> Double {
         guard let last = samples.last else { return 0 }
+        let typical = typicalInterval
+        let still = time - last.time
+        return min(max(1 - (still - 1.5 * typical) / (2 * typical), 0), 1)
+    }
+
+    /// The usual time between touch events: the median interval.
+    private var typicalInterval: Double {
         let intervals = zip(samples, samples.dropFirst())
             .map { $1.time - $0.time }
             .filter { $0 > 0.001 }
             .sorted()
-        let typical = intervals.isEmpty ? 1.0 / 60 : intervals[intervals.count / 2]
-        let still = time - last.time
-        return min(max(1 - (still - 1.5 * typical) / (2 * typical), 0), 1)
+        return intervals.isEmpty ? 1.0 / 60 : intervals[intervals.count / 2]
     }
 
     private mutating func move(

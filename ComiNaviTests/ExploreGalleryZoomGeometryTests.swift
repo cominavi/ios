@@ -62,7 +62,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         _ state: ExploreGalleryZoomState,
         items: Range<Int> = 0..<40
     ) -> [Int: [CGRect]] {
-        let frame = arrangements.frame(for: state, viewportSize: viewport.size)
+        let frame = arrangements.frame(for: state)
         var result: [Int: [CGRect]] = [:]
         for layer in frame.layers {
             result[layer.columns] = items.map {
@@ -153,7 +153,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         let first = [CGPoint(x: 140, y: 420), CGPoint(x: 260, y: 560)]
         let center = ExploreGalleryPinchTracker.reference(of: first)
         let state = restState(columns: 2, offsetY: 300, under: center)
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         XCTAssertEqual(tracker.state, state, "Touching down moves nothing")
         let content = first.map { state.pose.restPoint($0) }
         let startLogWidth = arrangements.effectiveLogWidth(state)
@@ -177,7 +177,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                 CGPoint(x: mid.x - rotated.x, y: mid.y - rotated.y),
                 CGPoint(x: mid.x + rotated.x, y: mid.y + rotated.y),
             ]
-            let drawn = tracker.update(touches: touches, time: Double(step) / 60, arrangements: arrangements, viewport: viewport)
+            let drawn = tracker.update(touches: touches, time: Double(step) / 60, arrangements: arrangements)
             let reference = ExploreGalleryPinchTracker.reference(of: touches)
             // P(a) = c.
             assertEqual(drawn.pose.viewportPoint(tracker.anchor), reference, "step \(step)")
@@ -197,14 +197,14 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testARadialPinchKeepsEachFingerOnItsContent() {
         let first = [CGPoint(x: 120, y: 500), CGPoint(x: 282, y: 500)]
         let state = restState(columns: 3, offsetY: -170, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         let content = first.map { state.pose.restPoint($0) }
         for spread in stride(from: CGFloat(1), through: 1.6, by: 0.05) {
             let touches = [
                 CGPoint(x: 201 - 81 * spread, y: 500 + 10 * spread),
                 CGPoint(x: 201 + 81 * spread, y: 500 + 10 * spread),
             ]
-            let drawn = tracker.update(touches: touches, time: Double(spread), arrangements: arrangements, viewport: viewport)
+            let drawn = tracker.update(touches: touches, time: Double(spread), arrangements: arrangements)
             for (point, touch) in zip(content, touches) {
                 assertEqual(drawn.pose.viewportPoint(point), touch, accuracy: 1e-9)
             }
@@ -227,15 +227,14 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
             state: restState(columns: columns, offsetY: offsetY, under: center),
             touches: touches(1),
             time: 0,
-            arrangements: arrangements,
-            viewport: viewport
+            arrangements: arrangements
         )
         var states: [ExploreGalleryZoomState] = []
         var all: [[CGPoint]] = []
         for step in 1...steps {
             let current = touches(pow(spread, CGFloat(step) / CGFloat(steps)))
             states.append(tracker.update(
-                touches: current, time: Double(step) / 120, arrangements: arrangements, viewport: viewport
+                touches: current, time: Double(step) / 120, arrangements: arrangements
             ))
             all.append(current)
         }
@@ -256,7 +255,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                 var joined: [Int: [CGPoint]] = [:]
                 var seen: Set<Int> = []
                 for (state, touches) in zip(run.states, run.touches) {
-                    let frame = arrangements.frame(for: state, viewportSize: viewport.size)
+                    let frame = arrangements.frame(for: state)
                     let drawn = Set(frame.layers.map(\.columns))
                     joined = joined.filter { drawn.contains($0.key) }
                     for layer in frame.layers {
@@ -278,81 +277,152 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
     }
 
-    func testAnArrangementJoinsWithTheRowUnderTheFingersAndTheSameShareOfTheWidth() {
-        let reference = CGPoint(x: 262, y: 540)
+    /// Where `pose` draws the artwork of `item` in `arrangement`.
+    private func artwork(_ item: Int, _ arrangement: ExploreGalleryArrangement, _ pose: ExploreGalleryPose) -> CGRect {
+        pose.viewportRect(arrangement.artworkFrame(ofItem: item))
+    }
+
+    private func assertSameArtwork(
+        _ a: CGRect, _ b: CGRect, _ message: @autoclosure () -> String = "",
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        // Centers exactly; sizes to the pixel rounding of the artwork height.
+        XCTAssertEqual(a.midX, b.midX, accuracy: 1e-9, message(), file: file, line: line)
+        XCTAssertEqual(a.midY, b.midY, accuracy: 1e-9, message(), file: file, line: line)
+        XCTAssertEqual(a.width, b.width, accuracy: 1e-9, message(), file: file, line: line)
+        XCTAssertEqual(a.height, b.height, accuracy: 0.5, message(), file: file, line: line)
+    }
+
+    func testTheCardUnderTheFingersIsTheOneWhoseFrameHoldsThem() {
+        let grid = arrangements[2]
+        let first = grid.frame(ofItem: 0)
+        let second = grid.frame(ofItem: 1)
+        // On the artwork and on the text.
+        XCTAssertEqual(grid.item(under: CGPoint(x: first.midX, y: first.minY + 10)), 0)
+        XCTAssertEqual(grid.item(under: CGPoint(x: second.midX, y: second.maxY - 2)), 1)
+        // In the gap between two columns: the nearer card.
+        XCTAssertEqual(grid.item(under: CGPoint(x: first.maxX + 2, y: first.midY)), 0)
+        XCTAssertEqual(grid.item(under: CGPoint(x: second.minX - 2, y: first.midY)), 1)
+        // In the gap between two rows: the nearer row.
+        let below = grid.frame(ofItem: 2)
+        XCTAssertEqual(grid.item(under: CGPoint(x: first.midX, y: first.maxY + 3)), 0)
+        XCTAssertEqual(grid.item(under: CGPoint(x: first.midX, y: below.minY - 3)), 2)
+        // Over the header: the first row.
+        XCTAssertEqual(grid.item(under: CGPoint(x: second.midX, y: 10)), 1)
+        // Beside the last card of a short last row: that card; far past it,
+        // the nearest card, which is in the row above.
+        let short = ExploreGalleryArrangement(columns: 3, metrics: metrics(items: 7))
+        let last = short.frame(ofItem: 6)
+        XCTAssertEqual(short.item(under: CGPoint(x: last.maxX + 4, y: last.midY)), 6)
+        let empty = CGPoint(x: short.frame(ofItem: 5).midX, y: last.minY + 4)
+        XCTAssertEqual(short.item(under: empty), 5)
+    }
+
+    func testAnArrangementJoinsWithTheCardUnderTheFingersInPlace() {
         let state = ExploreGalleryZoomState(
             columns: 2,
             pose: ExploreGalleryPose(scale: 0.8, translation: CGPoint(x: 40, y: -2_000))
         )
-        for columns in [1, 3] {
-            let aligned = arrangements.aligned(state, reference: reference, viewport: viewport, warming: [columns])
-            XCTAssertNotNil(aligned.placements[columns])
-            let source = arrangements.pose(of: 2, in: aligned)
-            let target = arrangements.pose(of: columns, in: aligned)
-            let from = arrangements[2]
-            let to = arrangements[columns]
-            // The same on-screen item width.
-            XCTAssertEqual(target.scale * to.itemSize.width, source.scale * from.itemSize.width, accuracy: 1e-9)
-            // The item under the fingers starts the same row on screen in both.
-            let point = source.restPoint(reference)
-            let row = Int(floor((point.y - from.gridOrigin.y) / from.rowPitch))
-            let column = Int(floor((point.x - from.gridOrigin.x) / from.columnPitch))
-            let item = row * 2 + column
-            XCTAssertEqual(
-                target.viewportRect(to.frame(ofItem: item)).minY,
-                source.viewportRect(from.frame(ofItem: item)).minY,
-                accuracy: 1e-9, "columns \(columns)"
-            )
-            // The fingers are at the same share of either grid's width.
-            func share(_ pose: ExploreGalleryPose, _ arrangement: ExploreGalleryArrangement) -> CGFloat {
-                (reference.x - pose.viewportPoint(arrangement.gridOrigin).x) / (pose.scale * arrangement.gridWidth)
-            }
-            XCTAssertEqual(share(target, to), share(source, from), accuracy: 1e-9, "columns \(columns)")
-            // Rebasing is the same picture.
-            assertSamePicture(arrangements.rebased(aligned, to: columns), aligned, accuracy: 1e-7)
-        }
-    }
-
-    func testAnArrangementJoinsInsideItsOwnScrollRange() {
-        let reference = CGPoint(x: 200, y: 520)
-        let bottom = arrangements[2].contentHeight - viewport.size.height + viewport.bottomInset
-        for offsetY in [-viewport.topInset, bottom] {
-            let state = restState(columns: 2, offsetY: offsetY, under: reference)
+        let source = arrangements.pose(of: 2, in: state)
+        let from = arrangements[2]
+        for reference in [
+            CGPoint(x: 262, y: 540), CGPoint(x: 201, y: 610), CGPoint(x: 90, y: 300), CGPoint(x: 330, y: 760),
+        ] {
             for columns in [1, 3] {
-                let aligned = arrangements.aligned(state, reference: reference, viewport: viewport, warming: [columns])
-                let point = arrangements.pose(of: columns, in: aligned).restPoint(reference)
-                let range = viewport.offsetRange(contentHeight: arrangements[columns].contentHeight)
-                let offset = point.y - reference.y
-                XCTAssertGreaterThanOrEqual(offset, range.lowerBound - 1e-9, "columns \(columns), from \(offsetY)")
-                XCTAssertLessThanOrEqual(offset, range.upperBound + 1e-9, "columns \(columns), from \(offsetY)")
+                let aligned = arrangements.aligned(state, reference: reference, warming: [columns])
+                XCTAssertNotNil(aligned.placements[columns])
+                guard let link = aligned.links[columns] else {
+                    XCTFail("columns \(columns) joined without a shared card")
+                    continue
+                }
+                XCTAssertEqual(link.partner, 2)
+                XCTAssertEqual(link.item, from.item(under: source.restPoint(reference)))
+                let target = arrangements.pose(of: columns, in: aligned)
+                let to = arrangements[columns]
+                // The same on-screen item width.
+                XCTAssertEqual(target.scale * to.itemSize.width, source.scale * from.itemSize.width, accuracy: 1e-9)
+                // The card under the fingers is drawn in the same place in both.
+                assertSameArtwork(
+                    artwork(link.item, to, target), artwork(link.item, from, source),
+                    "columns \(columns), fingers at \(reference)"
+                )
+                // Rebasing is the same picture.
+                assertSamePicture(arrangements.rebased(aligned, to: columns), aligned, accuracy: 1e-7)
+                XCTAssertEqual(arrangements.rebased(aligned, to: columns).links, aligned.links)
             }
         }
     }
 
-    func testSettlingWhereTheFingersLeftItOnlyScalesTheGridVertically() {
+    func testEveryCrossfadeSharesTheCardUnderTheFingers() {
         let bottom = arrangements[2].contentHeight - viewport.size.height + viewport.bottomInset
         for (offsetY, center) in [
             (CGFloat(2_400), CGPoint(x: 230, y: 520)),
             (-viewport.topInset, CGPoint(x: 150, y: 400)),
             (bottom, CGPoint(x: 280, y: 700)),
         ] {
-            for (spread, columns) in [(CGFloat(0.62), 3), (1.75, 1)] {
-                let run = pinch(from: 2, offsetY: offsetY, center: center, spread: spread)
-                let settle = ExploreGallerySettle(
-                    releasing: run.tracker.state,
-                    referencePoint: run.tracker.referencePoint,
-                    velocity: .zero,
-                    arrangements: arrangements,
-                    viewport: viewport,
-                    spring: .standard
-                )
-                XCTAssertEqual(settle.columns, columns, "offset \(offsetY), spread \(spread)")
-                // The rest offset is on the pixel grid: a sixth of a point at most.
-                XCTAssertEqual(
-                    settle.target.z, settle.start.z, accuracy: 1.0 / 6 + 1e-9,
-                    "offset \(offsetY), spread \(spread)"
-                )
+            // Out through every level and past 5, and in past 1.
+            for spread: CGFloat in [0.2, 2.6] {
+                let run = pinch(from: 2, offsetY: offsetY, center: center, spread: spread, steps: 160)
+                var crossfades = 0
+                for state in run.states {
+                    let frame = arrangements.frame(for: state)
+                    let shown = frame.layers.filter { $0.weight > 0 }
+                    guard shown.count == 2 else { continue }
+                    crossfades += 1
+                    let pair = Set(shown.map(\.columns))
+                    let link = state.links.first { pair == [$0.key, $0.value.partner] }
+                    guard let (columns, shared) = link else {
+                        XCTFail("columns \(pair) crossfade without a shared card")
+                        continue
+                    }
+                    let own = shown.first { $0.columns == columns }!
+                    let partner = shown.first { $0.columns == shared.partner }!
+                    assertSameArtwork(
+                        artwork(shared.item, arrangements[columns], own.pose),
+                        artwork(shared.item, arrangements[shared.partner], partner.pose),
+                        "columns \(pair), offset \(offsetY), spread \(spread)"
+                    )
+                }
+                XCTAssertGreaterThan(crossfades, spread < 1 ? 9 : 3, "offset \(offsetY), spread \(spread)")
             }
+        }
+    }
+
+    func testSettlingInTheMiddleOfTheCatalogDoesNotMoveTheRowUnderTheFingers() {
+        let center = CGPoint(x: 230, y: 520)
+        for (spread, columns) in [(CGFloat(0.62), 3), (1.75, 1)] {
+            let run = pinch(from: 2, offsetY: 2_400, center: center, spread: spread)
+            let settle = ExploreGallerySettle(
+                releasing: run.tracker.state,
+                referencePoint: run.tracker.referencePoint,
+                velocity: .zero,
+                arrangements: arrangements,
+                viewport: viewport,
+                spring: .standard
+            )
+            XCTAssertEqual(settle.columns, columns, "spread \(spread)")
+            // The rest offset is on the pixel grid: a sixth of a point at most.
+            XCTAssertEqual(settle.target.z, settle.start.z, accuracy: 1.0 / 6 + 1e-9, "spread \(spread)")
+        }
+    }
+
+    func testASettleBringsAGridPlacedPastItsEndsBackIntoItsScrollRange() {
+        let bottom = arrangements[2].contentHeight - viewport.size.height + viewport.bottomInset
+        for (offsetY, center) in [(-viewport.topInset, CGPoint(x: 150, y: 600)), (bottom, CGPoint(x: 280, y: 400))] {
+            let run = pinch(from: 2, offsetY: offsetY, center: center, spread: 0.62)
+            let settle = ExploreGallerySettle(
+                releasing: run.tracker.state,
+                referencePoint: run.tracker.referencePoint,
+                velocity: .zero,
+                arrangements: arrangements,
+                viewport: viewport,
+                spring: .standard
+            )
+            XCTAssertEqual(settle.columns, 3)
+            // The settle starts from the picture the fingers left.
+            assertSamePicture(settle.state(at: 0), run.tracker.state, accuracy: 1e-6)
+            let range = viewport.offsetRange(contentHeight: arrangements[3].contentHeight)
+            XCTAssertTrue(range.contains(settle.restOffset.y), "offset \(offsetY)")
         }
     }
 
@@ -388,11 +458,10 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testARestStateDrawsOnlyItsOwnArrangement() {
         for columns in arrangements.columnRange {
             let state = ExploreGalleryZoomState(columns: columns, pose: .rest(boundsOrigin: CGPoint(x: 0, y: 500)))
-            let frame = arrangements.frame(for: state, viewportSize: viewport.size)
+            let frame = arrangements.frame(for: state)
             XCTAssertEqual(frame.layers.map(\.columns), [columns])
             XCTAssertEqual(frame.layers.first?.opacity, 1)
             XCTAssertEqual(frame.layers.first?.pose, state.pose)
-            XCTAssertEqual(frame.scrollOffsetY, 500, accuracy: 1e-9)
             XCTAssertEqual(frame.contentHeight, arrangements[columns].contentHeight)
         }
     }
@@ -425,9 +494,9 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testPinchingPastOneColumnResistsAndKeepsTheCentroid() {
         let first = [CGPoint(x: 150, y: 450), CGPoint(x: 250, y: 550)]
         let state = restState(columns: 1, offsetY: 0, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         let touches = [CGPoint(x: 20, y: 320), CGPoint(x: 380, y: 680)]
-        let drawn = tracker.update(touches: touches, time: 0.1, arrangements: arrangements, viewport: viewport)
+        let drawn = tracker.update(touches: touches, time: 0.1, arrangements: arrangements)
         let logWidth = arrangements.effectiveLogWidth(drawn)
         XCTAssertGreaterThan(logWidth, arrangements.logWidthRange.upperBound)
         XCTAssertLessThan(logWidth, arrangements.logWidthRange.upperBound + ExploreGalleryArrangements.rubberBandLimit)
@@ -439,7 +508,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     private func releasedTracker() -> ExploreGalleryPinchTracker {
         let first = [CGPoint(x: 130, y: 430), CGPoint(x: 270, y: 590)]
         let state = restState(columns: 2, offsetY: 900, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         for step in 1...20 {
             let t = CGFloat(step)
             tracker.update(
@@ -448,8 +517,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                     CGPoint(x: 270 - 3 * t, y: 590 - 2 * t + 1.5 * t),
                 ],
                 time: Double(step) / 120,
-                arrangements: arrangements,
-                viewport: viewport
+                arrangements: arrangements
             )
         }
         return tracker
@@ -512,11 +580,11 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         let rest = settle.state(at: time)
         XCTAssertEqual(rest, settle.restState)
         XCTAssertEqual(rest.pose, .rest(boundsOrigin: settle.restOffset))
-        let frame = arrangements.frame(for: rest, viewportSize: viewport.size)
+        let frame = arrangements.frame(for: rest)
         XCTAssertEqual(frame.layers.map(\.columns), [settle.columns])
         // The last spring frame is within a quarter pixel of the rest pose.
         let last = settle.state(at: time - 1.0 / 120)
-        let lastFrame = arrangements.frame(for: last, viewportSize: viewport.size)
+        let lastFrame = arrangements.frame(for: last)
         let restPose = frame.layers[0].pose
         if let lastPose = lastFrame.layers.first(where: { $0.columns == settle.columns })?.pose {
             for item in 0..<40 {
@@ -622,16 +690,15 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testTheReleaseVelocityIsTheRecentSlope() {
         let first = [CGPoint(x: 150, y: 450), CGPoint(x: 250, y: 550)]
         let state = restState(columns: 3, offsetY: 400, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         // Still for a while, then a steady pan of 600 pt/s down.
-        tracker.update(touches: first, time: 0.5, arrangements: arrangements, viewport: viewport)
+        tracker.update(touches: first, time: 0.5, arrangements: arrangements)
         for step in 1...12 {
             let dy = CGFloat(step) * 5
             tracker.update(
                 touches: first.map { CGPoint(x: $0.x, y: $0.y + dy) },
                 time: 0.5 + Double(step) / 120,
-                arrangements: arrangements,
-                viewport: viewport
+                arrangements: arrangements
             )
         }
         let velocity = tracker.releaseVelocity(at: 0.6)
@@ -648,22 +715,41 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertLessThan(fading, 600)
     }
 
+    func testFingersThatSlowBeforeTheyLiftReleaseAtTheirLastSpeed() {
+        let first = [CGPoint(x: 150, y: 450), CGPoint(x: 250, y: 550)]
+        let state = restState(columns: 3, offsetY: 400, under: ExploreGalleryPinchTracker.reference(of: first))
+        for rate in [120.0, 60.0] {
+            var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
+            // 600 pt/s down, then two touch intervals at 150 pt/s.
+            var dy: CGFloat = 0
+            for step in 1...12 {
+                dy += CGFloat((step <= 10 ? 600 : 150) / rate)
+                tracker.update(
+                    touches: first.map { CGPoint(x: $0.x, y: $0.y + dy) },
+                    time: Double(step) / rate,
+                    arrangements: arrangements
+                )
+            }
+            XCTAssertEqual(tracker.releaseVelocity(at: 12 / rate).point.dy, 150, accuracy: 1e-6, "\(rate) Hz")
+        }
+    }
+
     // MARK: Touch-count changes
 
     func testLiftingOneFingerMovesNothingAndTheOtherFingerPans() {
         let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
         let state = restState(columns: 2, offsetY: 200, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         let pinched = [CGPoint(x: 120, y: 380), CGPoint(x: 290, y: 545)]
-        let before = tracker.update(touches: pinched, time: 0.05, arrangements: arrangements, viewport: viewport)
+        let before = tracker.update(touches: pinched, time: 0.05, arrangements: arrangements)
         // The first finger lifts; the second has not moved.
-        let after = tracker.update(touches: [pinched[1]], time: 0.06, arrangements: arrangements, viewport: viewport)
+        let after = tracker.update(touches: [pinched[1]], time: 0.06, arrangements: arrangements)
         XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
         assertEqual(after.pose.translation, before.pose.translation, accuracy: 1e-9)
         // Lifting with the other finger already moved: only its motion shows.
         let content = after.pose.restPoint(pinched[1])
         let moved = CGPoint(x: pinched[1].x - 30, y: pinched[1].y + 70)
-        let panned = tracker.update(touches: [moved], time: 0.08, arrangements: arrangements, viewport: viewport)
+        let panned = tracker.update(touches: [moved], time: 0.08, arrangements: arrangements)
         XCTAssertEqual(panned.pose.scale, before.pose.scale, accuracy: 1e-12)
         assertEqual(panned.pose.viewportPoint(content), moved)
     }
@@ -671,11 +757,11 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testAFingerLiftedWhileTheOtherMovesHoldsTheMovingFinger() {
         let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
         let state = restState(columns: 4, offsetY: 900, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
-        let before = tracker.update(touches: first, time: 0.01, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
+        let before = tracker.update(touches: first, time: 0.01, arrangements: arrangements)
         let content = before.pose.restPoint(first[1])
         let moved = CGPoint(x: 262, y: 530)
-        let after = tracker.update(touches: [moved], time: 0.02, arrangements: arrangements, viewport: viewport)
+        let after = tracker.update(touches: [moved], time: 0.02, arrangements: arrangements)
         assertEqual(after.pose.viewportPoint(content), moved)
         XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
     }
@@ -683,19 +769,19 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testAFingerLandingMovesNothingAndStartsANewPinch() {
         let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
         let state = restState(columns: 2, offsetY: 200, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
-        tracker.update(touches: [first[0]], time: 0.02, arrangements: arrangements, viewport: viewport)
-        let single = tracker.update(touches: [CGPoint(x: 150, y: 410)], time: 0.03, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
+        tracker.update(touches: [first[0]], time: 0.02, arrangements: arrangements)
+        let single = tracker.update(touches: [CGPoint(x: 150, y: 410)], time: 0.03, arrangements: arrangements)
         // A second finger lands while the first stays put.
         let pair = [CGPoint(x: 150, y: 410), CGPoint(x: 300, y: 600)]
-        let landed = tracker.update(touches: pair, time: 0.04, arrangements: arrangements, viewport: viewport)
+        let landed = tracker.update(touches: pair, time: 0.04, arrangements: arrangements)
         XCTAssertEqual(landed.pose.scale, single.pose.scale, accuracy: 1e-12)
         assertEqual(landed.pose.translation, single.pose.translation, accuracy: 1e-9)
         // The new pair pinches about its own centroid from its own distance.
         let content = pair.map { landed.pose.restPoint($0) }
         // 1.3 times as far apart, about the same centroid, no twist.
         let spread = [CGPoint(x: 127.5, y: 381.5), CGPoint(x: 322.5, y: 628.5)]
-        let pinched = tracker.update(touches: spread, time: 0.06, arrangements: arrangements, viewport: viewport)
+        let pinched = tracker.update(touches: spread, time: 0.06, arrangements: arrangements)
         for (point, touch) in zip(content, spread) {
             assertEqual(pinched.pose.viewportPoint(point), touch, accuracy: 1e-9)
         }
@@ -704,14 +790,14 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
     func testAFingerSwappedForAnotherInOneEventMovesNothing() {
         let first = [CGPoint(x: 140, y: 400), CGPoint(x: 260, y: 520)]
         let state = restState(columns: 3, offsetY: 400, under: ExploreGalleryPinchTracker.reference(of: first))
-        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements, viewport: viewport)
+        var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         let pinched = [CGPoint(x: 130, y: 390), CGPoint(x: 275, y: 530)]
-        let before = tracker.update(touches: pinched, time: 0.02, arrangements: arrangements, viewport: viewport)
+        let before = tracker.update(touches: pinched, time: 0.02, arrangements: arrangements)
         // The second finger lifts as a third lands far away, in one event:
         // as many touches as before, but not the same ones.
         let swapped = [pinched[0], CGPoint(x: 90, y: 700)]
         let after = tracker.update(
-            touches: swapped, time: 0.03, arrangements: arrangements, viewport: viewport,
+            touches: swapped, time: 0.03, arrangements: arrangements,
             replacingTouches: true
         )
         XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
@@ -720,7 +806,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         let content = swapped.map { after.pose.restPoint($0) }
         // 1.2 times as far apart about the centroid (110, 545), no twist.
         let spread = [CGPoint(x: 134, y: 359), CGPoint(x: 86, y: 731)]
-        let pinchedAgain = tracker.update(touches: spread, time: 0.05, arrangements: arrangements, viewport: viewport)
+        let pinchedAgain = tracker.update(touches: spread, time: 0.05, arrangements: arrangements)
         for (point, touch) in zip(content, spread) {
             assertEqual(pinchedAgain.pose.viewportPoint(point), touch, accuracy: 1e-9)
         }
@@ -768,6 +854,25 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(slow.restOffset.y, 3_000)
     }
 
+    func testASettleProgressesFromItsStartToItsRest() {
+        let run = pinch(from: 2, offsetY: 2_400, center: CGPoint(x: 230, y: 520), spread: 0.62)
+        let settle = ExploreGallerySettle(
+            releasing: run.tracker.state,
+            referencePoint: run.tracker.referencePoint,
+            velocity: ExploreGalleryVelocity(logWidth: -1.5, point: CGVector(dx: 40, dy: -30)),
+            arrangements: arrangements,
+            viewport: viewport,
+            spring: .standard
+        )
+        XCTAssertEqual(settle.progress(at: 0), 0, accuracy: 1e-12)
+        XCTAssertEqual(settle.progress(at: 3), 1, accuracy: 1e-6)
+        for step in 0...360 {
+            let progress = settle.progress(at: Double(step) / 120)
+            XCTAssertGreaterThanOrEqual(progress, 0)
+            XCTAssertLessThanOrEqual(progress, 1)
+        }
+    }
+
     func testAGlidePastTheEndStopsAtTheEndWithoutPassingIt() {
         let reference = CGPoint(x: 200, y: 500)
         let height = arrangements[3].contentHeight
@@ -802,7 +907,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(closing.tracker.warming, [3])
         XCTAssertNotNil(closing.tracker.state.placements[3])
         let frame = arrangements.frame(
-            for: closing.tracker.state, viewportSize: viewport.size, warming: closing.tracker.warming
+            for: closing.tracker.state, warming: closing.tracker.warming
         )
         XCTAssertEqual(frame.layers.first { $0.columns == 3 }?.weight, 0)
         XCTAssertEqual(frame.layers.first { $0.columns == 3 }?.opacity, 0)
@@ -834,7 +939,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         layout.prepareMetricsIfNeeded()
         let state = arrangements.aligned(
             restState(columns: 2, offsetY: 1_000, under: CGPoint(x: 200, y: 500)),
-            reference: CGPoint(x: 200, y: 500), viewport: viewport, warming: [4]
+            reference: CGPoint(x: 200, y: 500), warming: [4]
         )
         let rect = view.bounds
         let onScreen = arrangements[4].items(in: arrangements.pose(of: 4, in: state).restRect(
@@ -843,7 +948,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertGreaterThan(onScreen, ExploreGalleryLayout.warmingBudget)
         var counts: [Int] = []
         for _ in 0..<(onScreen / ExploreGalleryLayout.warmingBudget + 2) {
-            layout.setZoomFrame(arrangements.frame(for: state, viewportSize: viewport.size, warming: [4]))
+            layout.setZoomFrame(arrangements.frame(for: state, warming: [4]))
             let attributes = layout.layoutAttributesForElements(in: rect) ?? []
             counts.append(attributes.filter {
                 $0.representedElementCategory == .cell
@@ -866,7 +971,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         // A zoom that moves fast toward the arrangement builds the rest of
         // it a frame before it fades in.
         layout.setZoomFrame(nil)
-        let still = arrangements.frame(for: state, viewportSize: viewport.size, warming: [4])
+        let still = arrangements.frame(for: state, warming: [4])
         var fast: [Int] = []
         for lead: CGFloat in [0.03, 0.02, 0.01] {
             let layers = still.layers.map {
@@ -878,7 +983,6 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
             layout.setZoomFrame(ExploreGalleryZoomFrame(
                 layers: layers,
                 headerViewportY: still.headerViewportY,
-                scrollOffsetY: still.scrollOffsetY,
                 contentHeight: still.contentHeight
             ))
             fast.append(layout.warmItems[4]?.count ?? 0)

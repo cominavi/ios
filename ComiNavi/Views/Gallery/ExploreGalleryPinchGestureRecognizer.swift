@@ -107,8 +107,11 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
 
     private func lift(_ touches: Set<UITouch>) {
         let isActive = state == .began || state == .changed
-        if isActive {
-            // Where the lifting fingers left the screen counts first.
+        if isActive, !activeTouches.allSatisfy({ touches.contains($0) }) {
+            // Where the lifting fingers left the screen counts first. When
+            // the last fingers lift, it does not: the settle goes on from
+            // the picture on screen, so the release frame is one spring
+            // step from it.
             onTouchesChanged?()
         }
         activeTouches.removeAll { touches.contains($0) }

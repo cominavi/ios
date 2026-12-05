@@ -160,9 +160,17 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// median, so one odd link callback (a frame the link reports far
         /// longer than the display's) does not move the frame grid.
         private var frameDurations: [CFTimeInterval] = []
-        /// When the last picture a pinch changed reaches the screen. The
-        /// release starts the spring from that picture at that time.
-        private var pinchPresentation: CFTimeInterval?
+        /// The last pinch pictures that moved, one per frame, oldest first:
+        /// when each reaches the screen and when its touches were made. The
+        /// release starts the spring from the newest at its touch time.
+        private var pinchPictures: [PinchPicture] = []
+        /// The content offset that drives the bars and the scroll indicator
+        /// during a zoom. A pinch holds it where the zoom found it, so the
+        /// search field never collapses or opens under the fingers; a settle
+        /// moves it from there to its rest offset as the spring progresses.
+        private var zoomOffsetY: CGFloat?
+        /// The settle's offset at its start and how far its spring has come.
+        private var settleOffset: (start: CGFloat, progress: Double)?
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
         private var drawnWarming: Set<Int> = []
@@ -174,6 +182,12 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             var probeFingerContent: [CGPoint] = []
             var probeReleaseVelocity: ExploreGalleryVelocity?
             var probeSettleTime: Double?
+            /// The touch time of the pinch picture drawn in this frame.
+            var probeTouchTime: CFTimeInterval?
+            /// At a release: the newest pinch picture's touch time, and the
+            /// presentation and touch time of the last one drawn in an
+            /// earlier frame.
+            var probeReleaseClock: [CFTimeInterval]?
             /// When the picture drawn in this frame was expected to reach
             /// the screen; nil when the frame drew nothing.
             var probePresented: CFTimeInterval?
@@ -572,18 +586,19 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     state: state,
                     touches: touches,
                     time: now,
-                    arrangements: arrangements,
-                    viewport: viewport(of: collectionView)
+                    arrangements: arrangements
                 )
                 phase = .pinching(tracker)
                 #if DEBUG
                     probeEvents.append("began")
                     probeFingerContent = touches.map { tracker.state.pose.restPoint($0) }
                 #endif
-                draw(tracker.state, arrangements: arrangements, reference: tracker.referencePoint)
-                pinchPresentation = presentationTime(ofDrawAt: CACurrentMediaTime())
+                draw(tracker.state, arrangements: arrangements)
+                pinchPictures = []
+                notePinchPicture(touchTime: now)
                 #if DEBUG
-                    probePresented = pinchPresentation
+                    probePresented = presentationTime(ofDrawAt: CACurrentMediaTime())
+                    probeTouchTime = now
                 #endif
                 startDisplayLink()
 
@@ -598,15 +613,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     probeReleaseVelocity = velocity
                 #endif
                 // A drag with one finger glides on like a scroll; a pinch
-                // springs back to its rest pose. The spring starts from the
-                // last pinch picture when that reaches the screen.
+                // springs back to its rest pose, from the last pinch picture.
                 startSettle(
                     from: tracker.state,
                     referencePoint: tracker.referencePoint,
                     velocity: velocity,
                     arrangements: arrangements,
                     glides: tracker.touches.count == 1,
-                    origin: pinchPresentation
+                    origin: releaseOrigin()
                 )
 
             default:
@@ -627,11 +641,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             pinchTouchIDs = ids
             let previousTouches = tracker.touches
             let previousCount = previousTouches.count
+            let touchTime = gesture.eventTime > 0 ? gesture.eventTime : CACurrentMediaTime()
             let state = tracker.update(
                 touches: touches,
-                time: gesture.eventTime > 0 ? gesture.eventTime : CACurrentMediaTime(),
+                time: touchTime,
                 arrangements: arrangements,
-                viewport: viewport(of: collectionView),
                 replacingTouches: replaced
             )
             let warmingChanged = tracker.warming != drawnWarming
@@ -643,15 +657,69 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     probeRebases.append((previousTouches, touches))
                 }
             #endif
-            // A touch event that moves nothing (a lift at the last position)
-            // draws nothing: the picture on screen stays the one the release
-            // starts from.
+            // A touch event that moves nothing draws nothing.
             guard touches != previousTouches || replaced || warmingChanged else { return }
-            draw(state, arrangements: arrangements, warming: tracker.warming, reference: tracker.referencePoint)
-            pinchPresentation = presentationTime(ofDrawAt: CACurrentMediaTime())
+            let moved = drawnState.map { !Self.samePicture($0, state) } ?? true
+            draw(state, arrangements: arrangements, warming: tracker.warming)
+            if moved {
+                notePinchPicture(touchTime: touchTime)
+            }
             #if DEBUG
-                probePresented = pinchPresentation
+                probePresented = presentationTime(ofDrawAt: CACurrentMediaTime())
+                if moved {
+                    probeTouchTime = touchTime
+                }
             #endif
+        }
+
+        private func notePinchPicture(touchTime: CFTimeInterval) {
+            guard let presentation = presentationTime(ofDrawAt: CACurrentMediaTime()) else {
+                pinchPictures = []
+                return
+            }
+            let picture = PinchPicture(presentation: presentation, touchTime: touchTime)
+            if let last = pinchPictures.last, abs(last.presentation - presentation) < 1e-6 {
+                pinchPictures[pinchPictures.count - 1] = picture
+            } else {
+                pinchPictures = Array((pinchPictures + [picture]).suffix(2))
+            }
+        }
+
+        /// When the spring starts, on the screen's clock: the frame this
+        /// release draws shows the spring at its time since then.
+        ///
+        /// The spring starts from the newest pinch picture at that picture's
+        /// touch time. Each frame shows the touches of one frame later than
+        /// the frame before it, so this frame shows the touch time of the
+        /// last picture drawn in an earlier frame plus the frames since. The
+        /// spring's time is that less the newest picture's touch time: a
+        /// whole frame when the fingers lift a frame after their last move,
+        /// the rest of the frame when they move part of a frame and lift in
+        /// the same one (the release frame then moves by the fingers' part
+        /// step and the spring's rest of the step), and no more than one
+        /// frame when the fingers held still before they lifted.
+        private func releaseOrigin() -> CFTimeInterval? {
+            guard let newest = pinchPictures.last, let clock = frameClock,
+                  let presented = presentationTime(ofDrawAt: CACurrentMediaTime())
+            else { return nil }
+            let earlier = pinchPictures.last { $0.presentation < presented - clock.duration / 2 }
+            let shown = earlier.map { presented - $0.presentation + $0.touchTime } ?? newest.touchTime
+            let time = min(max(shown - newest.touchTime, 0), clock.duration)
+            #if DEBUG
+                probeReleaseClock = [
+                    newest.touchTime, earlier?.presentation ?? .nan, earlier?.touchTime ?? .nan,
+                ]
+            #endif
+            return presented - time
+        }
+
+        /// True when two states draw the same picture to well under a pixel:
+        /// a touch event whose positions differ only by rounding.
+        private static func samePicture(_ a: ExploreGalleryZoomState, _ b: ExploreGalleryZoomState) -> Bool {
+            guard a.columns == b.columns, a.placements == b.placements else { return false }
+            return abs(log(a.pose.scale / b.pose.scale)) < 1e-7
+                && abs(a.pose.translation.x - b.pose.translation.x) < 1e-3
+                && abs(a.pose.translation.y - b.pose.translation.y) < 1e-3
         }
 
         private func viewportTouches(
@@ -689,16 +757,20 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             collectionView.panGestureRecognizer.isEnabled = false
             longPress?.isEnabled = false
+            settleOffset = nil
             if case .rest = phase {
                 collectionView.setContentOffset(collectionView.contentOffset, animated: false)
+                zoomOffsetY = collectionView.contentOffset.y
                 return ExploreGalleryZoomState(
                     columns: layout.restColumns,
                     pose: .rest(boundsOrigin: collectionView.bounds.origin)
                 )
             }
-            // A touch that grabs a settle continues from the frame on screen.
-            // Arrangements that are not visible lose their placement, so the
-            // next one to fade in is placed under the new fingers.
+            // A touch that grabs a settle continues from the frame on screen,
+            // with the bars where the settle left them. Arrangements that are
+            // not visible lose their placement, so the next one to fade in is
+            // placed under the new fingers.
+            zoomOffsetY = collectionView.contentOffset.y
             guard var state = drawnState else {
                 return ExploreGalleryZoomState(
                     columns: layout.restColumns,
@@ -712,54 +784,51 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             return state
         }
 
-        /// Draws one zoom frame: the layout places every cell from `state`,
-        /// and the content offset follows so the navigation bar and the
-        /// scroll indicator move with the grid.
+        /// Draws one zoom frame: the layout places every cell from `state`.
+        /// The picture is locked to the viewport, so the content offset only
+        /// drives the bars and the scroll indicator: `offsetY` in a settle,
+        /// and in a pinch the offset the zoom found.
         private func draw(
             _ state: ExploreGalleryZoomState,
             arrangements: ExploreGalleryArrangements,
             warming: Set<Int> = [],
-            reference: CGPoint? = nil,
-            settlingTo restOffsetY: CGFloat? = nil
+            offsetY: CGFloat? = nil
         ) {
             guard let collectionView, let layout else { return }
             let start = CACurrentMediaTime()
             drawnState = state
             drawnWarming = warming
-            let frame = arrangements.frame(
-                for: state, viewportSize: collectionView.bounds.size, warming: warming, reference: reference
-            )
-            // The picture is locked to the viewport, so the offset only
-            // moves the bars and the scroll indicator. It stays inside the
-            // scrollable range: UIKit pulls an offset outside it back during
-            // its own layout pass, and a zoom that shrinks the grid at the
-            // top would otherwise collapse and reopen the search field.
+            var frame = arrangements.frame(for: state, warming: warming)
             let insets = collectionView.adjustedContentInset
-            let minimumY = -insets.top
-            let maximumY = max(
-                minimumY,
-                frame.contentHeight - collectionView.bounds.height + insets.bottom
+            let currentY = collectionView.contentOffset.y
+            let targetY = max(offsetY ?? zoomOffsetY ?? currentY, -insets.top)
+            // The content stays tall enough for the offset, or UIKit would
+            // pull the offset back (and the bars with it) in its own layout
+            // pass.
+            frame.contentHeight = max(
+                frame.contentHeight,
+                max(targetY, currentY) + collectionView.bounds.height - insets.bottom
             )
-            var offsetY = min(max(frame.scrollOffsetY, minimumY), maximumY)
-            // A settle's offset stops at its rest offset instead of swinging
-            // past it with the spring: past the top it would start to
-            // collapse the search field, which the rest pose then reopens.
-            if let restOffsetY {
-                offsetY = collectionView.contentOffset.y <= restOffsetY
-                    ? min(offsetY, restOffsetY)
-                    : max(offsetY, restOffsetY)
-            }
             UIView.performWithoutAnimation {
                 layout.setZoomFrame(frame)
-                let offset = collectionView.contentOffset
-                if abs(offset.y - offsetY) >= 1 / max(collectionView.traitCollection.displayScale, 1) / 2 {
-                    collectionView.contentOffset = CGPoint(x: offset.x, y: offsetY)
+                if abs(currentY - targetY) >= 1 / max(collectionView.traitCollection.displayScale, 1) / 2 {
+                    collectionView.contentOffset = CGPoint(x: collectionView.contentOffset.x, y: targetY)
                 }
                 collectionView.layoutIfNeeded()
             }
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
             #endif
+        }
+
+        /// The settle's offset `time` after its start: from where the bars
+        /// were to the rest offset, as far as the spring has come and never
+        /// back, so the search field changes at most once.
+        private func settleOffsetY(_ settle: ExploreGallerySettle, at time: Double) -> CGFloat {
+            let start = settleOffset?.start ?? collectionView?.contentOffset.y ?? settle.restOffset.y
+            let progress = max(settleOffset?.progress ?? 0, settle.progress(at: time))
+            settleOffset = (start, progress)
+            return settle.restOffset.y + (start - settle.restOffset.y) * CGFloat(1 - progress)
         }
 
         private func startSettle(
@@ -782,22 +851,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 columns: columns,
                 glides: glides
             )
-            // The spring starts from the picture on screen: the last pinch
-            // picture, from the frame it reached the screen or, when the
-            // fingers held still before they lifted, from the frame before
-            // this one. A lift that comes a display frame or more after the
-            // last move would leave this frame showing that picture again,
-            // so the release draws the spring's first step itself.
-            var start = origin
+            // The release frame draws the spring at its own display time
+            // from `origin` (see `releaseOrigin`).
+            let start = origin
             var time: CFTimeInterval = 0
-            if let origin, let clock = frameClock,
-               let presented = presentationTime(ofDrawAt: CACurrentMediaTime())
-            {
-                let shown = max(origin, presented - clock.duration)
-                start = shown
-                time = presented - shown
+            if let origin, let presented = presentationTime(ofDrawAt: CACurrentMediaTime()) {
+                time = max(presented - origin, 0)
             }
             phase = .settling(settle, startTime: start)
+            settleOffset = (collectionView.contentOffset.y, 0)
             #if DEBUG
                 probeSettleTime = nil
             #endif
@@ -805,7 +867,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 finishSettle(settle)
                 return
             }
-            if time > 0 {
+            if start != nil {
                 #if DEBUG
                     probeSettleTime = time
                     probePresented = start.map { $0 + time }
@@ -814,8 +876,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     settle.state(at: time),
                     arrangements: arrangements,
                     warming: [settle.columns],
-                    reference: settle.anchorPoint(at: time),
-                    settlingTo: settle.restOffset.y
+                    offsetY: settleOffsetY(settle, at: time)
                 )
             }
             startDisplayLink()
@@ -884,6 +945,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 settle = retargeted
                 phase = .settling(retargeted, startTime: origin + time)
                 time = 0
+                // The bars go on from where they are toward the new rest.
+                settleOffset = (collectionView.contentOffset.y, 0)
             }
             #if DEBUG
                 probeSettleTime = time
@@ -898,8 +961,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     settle.state(at: time),
                     arrangements: arrangements,
                     warming: [settle.columns],
-                    reference: settle.anchorPoint(at: time),
-                    settlingTo: settle.restOffset.y
+                    offsetY: settleOffsetY(settle, at: time)
                 )
             }
         }
@@ -927,6 +989,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             drawnState = nil
             drawnWarming = []
+            zoomOffsetY = nil
+            settleOffset = nil
             phase = .rest
             collectionView.panGestureRecognizer.isEnabled = true
             longPress?.isEnabled = true
@@ -1072,6 +1136,13 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
     }
 }
 
+/// A pinch picture that moved: when it reaches the screen and when the
+/// touches it follows were made.
+private struct PinchPicture {
+    let presentation: CFTimeInterval
+    let touchTime: CFTimeInterval
+}
+
 /// Calls `onChange` after every change to the model's bookmarks.
 @MainActor
 private final class ExploreGalleryBookmarkObserver {
@@ -1197,9 +1268,13 @@ extension ExploreGalleryCollection.Coordinator: ExploreGalleryZoomProbeSource {
             releaseVelocity: probeReleaseVelocity
         )
         snapshot.presented = probePresented
+        snapshot.touchTime = probeTouchTime
+        snapshot.releaseClock = probeReleaseClock
         snapshot.rebases = probeRebases
         probeEvents = []
         probePresented = nil
+        probeTouchTime = nil
+        probeReleaseClock = nil
         probeRebases = []
         if let collectionView {
             snapshot.viewport = viewport(of: collectionView)

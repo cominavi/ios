@@ -28,6 +28,12 @@ struct ExploreGalleryZoomProbeSnapshot {
     /// When the picture this frame drew was expected to reach the screen;
     /// nil when it drew nothing.
     var presented: CFTimeInterval?
+    /// When the touches of the pinch picture this frame drew were made.
+    var touchTime: CFTimeInterval?
+    /// At a release: the newest pinch picture's touch time, and the
+    /// presentation and touch time of the last one drawn in an earlier frame
+    /// (nan without one).
+    var releaseClock: [CFTimeInterval]?
     /// The touches before and after each change of the fingers that are
     /// down in this frame.
     var rebases: [(before: [CGPoint], after: [CGPoint])] = []
@@ -276,6 +282,12 @@ final class ExploreGalleryZoomProbe {
         if let presented = snapshot.presented {
             record.number("presented", presented)
         }
+        if let touchTime = snapshot.touchTime {
+            record.number("touchTime", touchTime)
+        }
+        if let clock = snapshot.releaseClock, snapshot.events.contains("release") {
+            record.numbers("releaseClock", clock.map { $0.isNaN ? -1 : $0 })
+        }
         if !snapshot.rebases.isEmpty {
             // [[before x, y, ...], [after x, y, ...]] per change.
             record.array("rebases", snapshot.rebases.map { change in
@@ -298,7 +310,6 @@ final class ExploreGalleryZoomProbe {
             let logWidth = arrangements.effectiveLogWidth(state)
             record.number("logWidth", Double(logWidth))
             if let frame = snapshot.zoomFrame {
-                record.number("scrollOffsetY", Double(frame.scrollOffsetY))
                 // columns, weight, opacity, scale, translation x and y.
                 // The scale in full: far down the catalog a millionth of it
                 // is most of a point.
@@ -352,6 +363,14 @@ final class ExploreGalleryZoomProbe {
                         settle: settle, arrangements: arrangements,
                         frame: snapshot.zoomFrame, viewport: viewport
                     ))
+                    // The picture the spring starts from, which the release
+                    // frame may draw only one step on: columns, scale,
+                    // translation x and y of each drawn layer.
+                    record.array("settleStartLayers", arrangements.frame(for: settle.state(at: 0)).layers
+                        .filter { $0.weight > 0 }
+                        .map {
+                            "[\($0.columns),\(Double($0.pose.scale)),\(JSONLine.format(Double($0.pose.translation.x))),\(JSONLine.format(Double($0.pose.translation.y)))]"
+                        })
                 }
             }
             // The tracker's anchor is a rest point of the state's arrangement,
@@ -434,7 +453,7 @@ final class ExploreGalleryZoomProbe {
                 let drawn = frame.layers.filter { $0.opacity > 0 }
                 if drawn.count > 1, let heaviest = drawn.max(by: { $0.weight < $1.weight }) {
                     let arrangement = arrangements[heaviest.columns]
-                    if let item = arrangement.nearestItem(to: heaviest.pose.restPoint(reference)) {
+                    if let item = arrangement.item(under: heaviest.pose.restPoint(reference)) {
                         let here = heaviest.pose.viewportPoint(arrangement.center(ofItem: item))
                         var copies: [String] = []
                         for layer in drawn where layer.columns != heaviest.columns {
@@ -449,6 +468,34 @@ final class ExploreGalleryZoomProbe {
                         }
                         record.array("crossfadeCard", copies)
                     }
+                }
+                // The card two drawn arrangements share, as each draws its
+                // artwork (from the cells' model layers): [columns, partner,
+                // item, x, y, width, height, partner x, y, width, height].
+                // Logged in every frame that draws two arrangements; an
+                // entry without rectangles has a card without a cell.
+                let shown = Set(drawn.map(\.columns))
+                if shown.count > 1 {
+                    var shared: [String] = []
+                    for (columns, link) in state.links.sorted(by: { $0.key < $1.key })
+                        where shown.contains(columns) && shown.contains(link.partner)
+                    {
+                        var entry = "[\(columns),\(link.partner),\(link.item)"
+                        if let own = Self.artworkRect(
+                            item: link.item, arrangement: arrangements[columns], in: collectionView
+                        ),
+                            let partner = Self.artworkRect(
+                                item: link.item, arrangement: arrangements[link.partner], in: collectionView
+                            )
+                        {
+                            for rect in [own, partner] {
+                                entry += "," + [rect.minX, rect.minY, rect.width, rect.height]
+                                    .map { JSONLine.format(Double($0)) }.joined(separator: ",")
+                            }
+                        }
+                        shared.append(entry + "]")
+                    }
+                    record.array("sharedCards", shared)
                 }
             }
         }
@@ -565,6 +612,26 @@ final class ExploreGalleryZoomProbe {
             settle.target.y - settle.start.y, settle.target.z - settle.start.z,
             Double(target.x), Double(target.y), Double(glide), Double(needed(heaviest).y),
         ]
+    }
+
+    /// Where the cell for `item` draws its artwork, in viewport coordinates,
+    /// through the cell's model layer.
+    private static func artworkRect(
+        item: Int,
+        arrangement: ExploreGalleryArrangement,
+        in collectionView: UICollectionView
+    ) -> CGRect? {
+        let indexPath = IndexPath(
+            item: item,
+            section: ExploreGalleryLayout.section(forColumns: arrangement.columns)
+        )
+        guard let cell = collectionView.cellForItem(at: indexPath), !cell.isHidden else { return nil }
+        let layer = cell.layer
+        let scale = layer.transform.m11
+        let origin = collectionView.layer.bounds.origin
+        let minX = layer.position.x - scale * layer.bounds.width * layer.anchorPoint.x - origin.x
+        let minY = layer.position.y - scale * layer.bounds.height * layer.anchorPoint.y - origin.y
+        return CGRect(x: minX, y: minY, width: scale * layer.bounds.width, height: scale * arrangement.artworkHeight)
     }
 
     /// Where `restPoint` of the cell for `item` is drawn, in viewport
