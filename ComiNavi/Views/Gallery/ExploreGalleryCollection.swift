@@ -160,6 +160,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// The display's frame grid, from the zoom's display link: the start
         /// of the last display frame it saw and the usual frame length.
         private var frameClock: (timestamp: CFTimeInterval, duration: CFTimeInterval)?
+        /// The display frame (its clock timestamp) whose draw last built or
+        /// retired cells ahead: the budgets are per display frame, and the
+        /// touches can come more than once in one.
+        private var cellChangeFrame: CFTimeInterval?
         /// The lengths of the last few display frames. The clock takes their
         /// median, so one odd link callback (a frame the link reports far
         /// longer than the display's) does not move the frame grid.
@@ -904,6 +908,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         ) {
             guard let collectionView, let layout else { return }
             let start = CACurrentMediaTime()
+            var changes = changes
+            if changes != .hold, let clock = frameClock?.timestamp {
+                if clock == cellChangeFrame {
+                    changes = .hold
+                } else {
+                    cellChangeFrame = clock
+                }
+            }
             drawnState = state
             drawnWarming = warming
             var frame = arrangements.frame(for: state, warming: warming)
