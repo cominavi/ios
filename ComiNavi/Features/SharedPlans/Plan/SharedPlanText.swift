@@ -140,11 +140,13 @@ enum SharedPlanText {
             case 1:
                 let isMe = ordered[0] == board.me
                 let who = name(ordered[0], in: board)
-                if wanted >= 3 {
+                // "Both" and "all 3" only while nothing is bought: after
+                // that the one named is buying what is left, not every copy.
+                if bought == 0, wanted >= 3 {
                     sentence = isMe
                         ? String(localized: "You're buying all \(wanted)", table: "SharedPlans", comment: "Item status: you are buying every copy, three or more")
                         : String(localized: "\(who) is buying all \(wanted)", table: "SharedPlans", comment: "Item status: one person is buying every copy, three or more")
-                } else if wanted == 2 {
+                } else if bought == 0, wanted == 2 {
                     sentence = isMe
                         ? String(localized: "You're buying both", table: "SharedPlans", comment: "Item status: you are buying both copies")
                         : String(localized: "\(who) is buying both", table: "SharedPlans", comment: "Item status: one person is buying both copies")
