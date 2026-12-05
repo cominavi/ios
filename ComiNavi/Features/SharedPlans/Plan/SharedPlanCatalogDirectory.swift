@@ -276,7 +276,7 @@ final class SharedPlanCatalogDirectory {
     }
 
     /// The catalog day that is today in the venue's time zone, if any.
-    func today(now: Date = .now) -> Int? {
+    func today(now: Date = EventClock.now) -> Int? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
         let parts = calendar.dateComponents([.year, .month, .day], from: now)

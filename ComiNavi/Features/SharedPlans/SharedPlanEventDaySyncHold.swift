@@ -34,7 +34,7 @@ struct SharedPlanEventDaySyncHold: ViewModifier {
         guard scenePhase == .active,
               let comiket,
               let userID,
-              Self.isEventDay(comiket.days, at: .now),
+              Self.isEventDay(comiket.days, at: EventClock.now),
               let planID = SharedPlanPrimaryPlanPreference().planID(
                   userID: userID,
                   comiketNo: comiket.number

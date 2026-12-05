@@ -227,7 +227,9 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
                            Relaunch in a Debug scenario (signed-out, signed-in, team, team-live,
                            invite, x-import, summer-run, summer-run-no-lease) on a tab
                            (map, explore, plans, profile; default plans) in English,
-                           and wait until the tab is up
+                           and wait until the tab is up. Add -cominavi-scenario-date
+                           2024-08-11T10:30 to make it that moment (venue time), e.g. a
+                           C104 event day
   step                     Play the next scripted friend edit (-cominavi-scenario-peers step)
   logs [minutes]           The app's scenario and Shared Plan log lines (default 5)
   terminate                Terminate the app

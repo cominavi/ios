@@ -110,6 +110,22 @@ Shared Plans tab keeps its selected plan's session open while the tab is on
 screen, whichever plan screen is pushed, and on the event's days the app keeps
 it open on every tab. Check `logs` for `Sync session opened`.
 
+## Event days
+
+Some things happen only on the event's days: the plan keeps syncing on every
+tab, the plan opens at "Today", and the next-circle accessory shows (design
+§5.5, §9.5). The scenarios' catalog is C104, 11 and 12 August 2024. Add
+`-cominavi-scenario-date` to move the app's idea of now to a moment in venue
+time (Asia/Tokyo); the clock runs on from there. Times on events and marks
+stay real.
+
+```sh
+$S scenario summer-run plans -cominavi-scenario-date 2024-08-11T10:30   # Day 1, mid-morning
+```
+
+`EventClock` (`ComiNavi/Configuration/EventClock.swift`) reads it, in Debug
+builds only.
+
 ## Logs
 
 ```sh
