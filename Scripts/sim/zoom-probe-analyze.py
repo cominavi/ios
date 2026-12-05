@@ -1434,6 +1434,7 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
     over = []
     shown_builds = 0
     settle_builds = []
+    jumps = []
     for a, b in zip(gesture, gesture[1:]):
         if b["phase"] not in ("pinch", "settle") or "mainCpuMs" not in b:
             continue
@@ -1443,6 +1444,9 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
             settle_builds.append({"frame": b["frame"], "shownBuilds": built_shown, **cell_changes(a, b)})
         cpu = b["mainCpuMs"]
         if cpu <= FRAME_120_MS:
+            continue
+        if input_jump(b):
+            jumps.append({"frame": b["frame"], "cpu": round(cpu, 2), "shownBuilds": built_shown})
             continue
         timers = b.get("timersMs") or {}
         zoom = timers.get("pinch", 0) + timers.get("settle", 0)
@@ -1468,8 +1472,11 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
         "missedBuilding": sum(1 for entry in long if entry["cells"] > 0),
         "missedBusy": len(busy_missed),
         "shownBuilds": shown_builds,
+        "inputJumps": len(jumps),
     }
     result["overCpuFrames"] = over
+    if jumps:
+        result["inputJumpFrames"] = jumps
     if over:
         worst = max(over, key=lambda entry: entry["cpu"])
         fail.append(
@@ -1485,6 +1492,18 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
         fail.append(
             f"{len(busy_missed)} missed frames spent {HALF_FRAME_MS:.0f} ms or more of main-thread CPU, worst {worst}"
         )
+
+
+def input_jump(row: dict) -> bool:
+    """True for a pinch's first frame that already draws arrangements more
+    than one step from the one it started at rest in: the whole pinch
+    arrived before the recognizer began (XCUIElement.pinch does this), so
+    the frame shows a screenful no pinch from rest builds ahead. Such a
+    frame is reported (`inputJumps`) and not held to the budget."""
+    if "began" not in (row.get("events") or []) or "restColumns" not in row:
+        return False
+    drawn = [layer[0] for layer in row.get("layers") or [] if layer[1] > 0]
+    return bool(drawn) and min(abs(columns - row["restColumns"]) for columns in drawn) > 1
 
 
 def cell_changes(a: dict, b: dict) -> dict:
