@@ -70,6 +70,10 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 if !isNil, notices == SharedPlanPlanNotices() { decideNotices() }
             }
             .task(id: model.planID) { await model.load() }
+            // A catalog that opens after the plan names its circles then.
+            .task(id: model.isCatalogOpen) {
+                if model.isCatalogOpen { await model.loadCatalog() }
+            }
             .task(id: model.store.syncStatuses[model.planID]) {
                 // Claims for other people name buyers, which the store
                 // checks against the latest complete member list.
@@ -102,6 +106,12 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     @ViewBuilder
     private var content: some View {
         if let board = model.board {
+            // The board's first frame already has its notices: deciding
+            // them in `onChange` would draw the rows one frame without
+            // them, then push every row down.
+            let notices = notices == SharedPlanPlanNotices()
+                ? SharedPlanPlanContentBuilder.notices(model: model, board: board)
+                : notices
             let builder = SharedPlanPlanContentBuilder(
                 model: model, board: board, lens: lens, notices: notices, memory: memory
             )

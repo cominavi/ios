@@ -66,8 +66,28 @@ final class SharedPlanPlanModel {
         }
     }
 
+    /// The open catalog is this plan's Comiket and has not looked up the
+    /// plan's circles yet. A board shown now has no day or hall headings
+    /// and no circle names, and every row moves down a moment later when
+    /// they arrive, so the board waits for the first lookup, which reads
+    /// the device's catalog. Circles added later do not hide the board.
+    var isWaitingForCatalog: Bool {
+        guard store.boardSources[planID]?.circles.isEmpty == false, isCatalogOpen else {
+            return false
+        }
+        return !directory.hasLookedUp
+    }
+
+    /// The open catalog is ready and is this plan's Comiket.
+    var isCatalogOpen: Bool {
+        guard let plan, let dataSource = catalogDataSource, dataSource.readiness == .ready,
+              let catalog = dataSource.comiket as Comiket?
+        else { return false }
+        return catalog.number == plan.comiketNo
+    }
+
     var board: SharedPlanBoard? {
-        guard !isWaitingForMembers else { return nil }
+        guard !isWaitingForMembers, !isWaitingForCatalog else { return nil }
         return store.board(planID: planID, me: me, places: directory.places)
     }
 

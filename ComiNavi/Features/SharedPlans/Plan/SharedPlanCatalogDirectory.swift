@@ -36,6 +36,8 @@ final class SharedPlanCatalogDirectory {
     private(set) var cuts: [Int: UIImage] = [:]
     /// The catalog days, 1-based, with their dates.
     private(set) var days: [Int: DateComponents] = [:]
+    /// Whether a lookup in the open catalog has finished, found or not.
+    private(set) var hasLookedUp = false
 
     @ObservationIgnored private var requested: Set<Int> = []
     @ObservationIgnored private var blockAreas: [Int: String]?
@@ -66,6 +68,7 @@ final class SharedPlanCatalogDirectory {
             comiketNo = catalog.number
             circles = [:]
             cuts = [:]
+            hasLookedUp = false
             requested = []
             blockAreas = nil
             days = Dictionary(
@@ -166,6 +169,7 @@ final class SharedPlanCatalogDirectory {
             )
         }
         circles = loaded
+        hasLookedUp = true
 
         for wcID in missing {
             guard let circle = loaded[wcID] else { continue }
