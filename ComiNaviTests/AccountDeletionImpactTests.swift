@@ -34,6 +34,17 @@ final class AccountDeletionImpactTests: XCTestCase {
         XCTAssertEqual(owned, [.init(id: "unknown", name: "Plan unknown", otherMemberCount: nil)])
     }
 
+    /// Nothing can be deleted while a plan that ends for friends could still
+    /// be named; once the check has ended, or can't run, deleting is open.
+    func testDeletionWaitsUntilThePlansAreChecked() {
+        XCTAssertFalse(AccountDeletionImpact.PlanCheck.checking.allowsDeletion)
+        XCTAssertTrue(AccountDeletionImpact.PlanCheck.checked([]).allowsDeletion)
+        XCTAssertTrue(AccountDeletionImpact.PlanCheck.checked([
+            .init(id: "shared", name: "Plan shared", otherMemberCount: 2),
+        ]).allowsDeletion)
+        XCTAssertTrue(AccountDeletionImpact.PlanCheck.unavailable.allowsDeletion)
+    }
+
     private func plan(
         _ id: String,
         ownership: SharedPlanOwnership,
