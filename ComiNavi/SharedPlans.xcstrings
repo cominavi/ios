@@ -736,6 +736,41 @@
         }
       }
     },
+    "%@, %@" : {
+      "comment" : "An event date: the weekday, then the month and day",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@（%1$@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ (%1$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@（%1$@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@（%1$@）"
+          }
+        }
+      }
+    },
     "%@, %@ — check with each other" : {
       "comment" : "Who bought a copy is unclear; the two buyers should check",
       "localizations" : {
@@ -2265,7 +2300,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "統合中…"
+            "value" : "まとめています…"
           }
         },
         "ko" : {
@@ -6299,7 +6334,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このサークルは統合中です。少し待ってからもう一度お試しください。"
+            "value" : "このサークルはまとめている途中です。少し待ってからもう一度お試しください。"
           }
         },
         "ko" : {

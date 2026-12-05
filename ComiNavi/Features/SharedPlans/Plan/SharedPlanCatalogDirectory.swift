@@ -211,10 +211,17 @@ final class SharedPlanCatalogDirectory {
             day: components.day,
             hour: 12
         )) else { return nil }
-        let formatter = DateFormatter()
-        formatter.timeZone = calendar.timeZone
-        formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
-        return formatter.string(from: date)
+        func format(_ template: String) -> String {
+            let formatter = DateFormatter()
+            formatter.timeZone = calendar.timeZone
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            return formatter.string(from: date)
+        }
+        // Composed in the catalog, so Japanese gets full-width brackets:
+        // "Sun, Aug 11", 「8月11日（日）」.
+        let weekday = format("EEE")
+        let monthDay = format("MMMd")
+        return String(localized: "\(weekday), \(monthDay)", table: "SharedPlans", comment: "An event date: the weekday, then the month and day")
     }
 
     /// The catalog day that is today in the venue's time zone, if any.
