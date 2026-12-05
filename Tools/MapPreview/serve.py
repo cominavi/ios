@@ -186,6 +186,19 @@ def problems() -> list[dict[str, str]]:
     return [{"severity": p.severity, "file": p.file, "where": p.where, "message": p.message} for p in found]
 
 
+def catalog_sha_for_save(existing: Any, current: str | None, confirmed: bool) -> str:
+    """The catalog the saved points belong to.
+
+    A file keeps the catalog its points were taken from, so the table check
+    keeps warning after a catalog update, until the person confirms in the page
+    that the points were checked against the loaded catalog.
+    """
+    stored = existing.get("catalogSha256") if isinstance(existing, dict) else None
+    if isinstance(stored, str) and stored and not confirmed:
+        return stored
+    return current or stored or "0" * 64
+
+
 def save_registration(payload: Any) -> dict[str, Any]:
     """Refit every hall from its points, check the result, and write it."""
     if not isinstance(payload, dict) or not isinstance(payload.get("halls"), list):
@@ -218,7 +231,11 @@ def save_registration(payload: Any) -> dict[str, Any]:
         "schema": "cominavi.registration",
         "schemaVersion": 1,
         "comiketNo": SETTINGS.event,
-        "catalogSha256": SETTINGS.catalog_sha or payload.get("catalogSha256") or "0" * 64,
+        "catalogSha256": catalog_sha_for_save(
+            mapdata.load_json(SETTINGS.registration) if SETTINGS.registration.exists() else None,
+            SETTINGS.catalog_sha,
+            payload.get("catalogConfirmed") is True,
+        ),
         "halls": sorted(halls, key=lambda h: h["areaId"]),
     }
     # Rounding the stored points moves the refit by far less than the tolerance,
@@ -241,6 +258,21 @@ def save_registration(payload: Any) -> dict[str, Any]:
     temporary.replace(path)
     print(f"Saved {checks.display(path)} ({len(halls)} halls)")
     return document
+
+
+def same_origin(headers: Any, port: int) -> bool:
+    """A write must come from this page: a loopback Host, our Origin, JSON.
+
+    A JSON content type makes a browser send a CORS preflight, which this
+    server never answers, so another site cannot post here even to loopback.
+    """
+    allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    if headers.get("Host") not in allowed:
+        return False
+    origin = headers.get("Origin")
+    if origin is not None and origin not in {f"http://{host}" for host in allowed}:
+        return False
+    return (headers.get("Content-Type") or "").split(";")[0].strip() == "application/json"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -282,6 +314,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if urlparse(self.path).path != "/api/registration":
             self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        if not same_origin(self.headers, self.server.server_address[1]):
+            # Only this page may write: no other site open in the browser.
+            self.send_json({"ok": False, "error": "Cross-origin request refused."}, HTTPStatus.FORBIDDEN)
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
