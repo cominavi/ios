@@ -432,44 +432,26 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// arrangement follows the fingers like every other.
     ///
     /// At the top of the list a card further down sits in an earlier row of
-    /// an arrangement with more columns, so sharing it would draw the
-    /// incoming grid lower than the one it joins from, with empty space
-    /// above it that the settle then closes by moving the whole grid up.
-    /// `listTop` is the viewport y of a grid's top when the list is scrolled
-    /// to its top (the open top inset plus the header). When the card under
-    /// the fingers would draw the incoming grid's top below both that line
-    /// and the source's grid top, the arrangements share their first card
-    /// instead: the incoming grid starts where the source's does, and a pinch
-    /// at the top of the list leaves no more space above the grid than its
-    /// own scale does.
+    /// an arrangement with more columns, so the incoming grid starts lower
+    /// than the one it joins, with the header above it, as a scroll pulled
+    /// past its top draws it. The content under the fingers stays the same
+    /// content all the same; the settle rests at the top of the list, and
+    /// its spring carries the grid up the way a scroll view springs back.
     func placement(
         of columns: Int,
         in state: ExploreGalleryZoomState,
         from source: Int,
-        reference: CGPoint,
-        listTop: CGFloat? = nil
+        reference: CGPoint
     ) -> (placement: CGPoint, link: ExploreGalleryZoomLink)? {
         let sourcePose = pose(of: source, in: state)
-        guard let under = self[source].item(under: sourcePose.restPoint(reference)) else { return nil }
+        guard let item = self[source].item(under: sourcePose.restPoint(reference)) else { return nil }
         let scale = state.pose.scale * restRatio(of: columns, to: state.columns)
-        func origin(sharing item: Int) -> CGPoint {
-            let shown = sourcePose.viewportPoint(self[source].artworkCenter(ofItem: item))
-            let center = self[columns].artworkCenter(ofItem: item)
-            // Where the arrangement's rest origin is drawn, in the viewport.
-            return CGPoint(x: shown.x - scale * center.x, y: shown.y - scale * center.y)
-        }
-        var item = under
-        var drawnOrigin = origin(sharing: under)
-        if let listTop, under != 0 {
-            let top = drawnOrigin.y + scale * self[columns].gridOrigin.y
-            let sourceTop = sourcePose.viewportPoint(self[source].gridOrigin).y
-            if top > max(listTop, sourceTop) + 0.5 {
-                item = 0
-                drawnOrigin = origin(sharing: 0)
-            }
-        }
-        // As a rest point of the base arrangement.
-        return (state.pose.restPoint(drawnOrigin), ExploreGalleryZoomLink(item: item, partner: source))
+        let shown = sourcePose.viewportPoint(self[source].artworkCenter(ofItem: item))
+        let center = self[columns].artworkCenter(ofItem: item)
+        // Where the arrangement's rest origin is drawn, as a rest point of
+        // the base arrangement.
+        let origin = CGPoint(x: shown.x - scale * center.x, y: shown.y - scale * center.y)
+        return (state.pose.restPoint(origin), ExploreGalleryZoomLink(item: item, partner: source))
     }
 
     /// The arrangements a frame of `state` draws: those with crossfade weight
@@ -500,13 +482,10 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// picture), so it shares the card that was under the old fingers. Once
     /// it has no weight it loses that placement and joins again from the
     /// fingers, so the next crossfade into it shares the card under them.
-    ///
-    /// `listTop`: see `placement(of:in:from:reference:listTop:)`.
     func aligned(
         _ state: ExploreGalleryZoomState,
         reference: CGPoint,
-        warming: Set<Int> = [],
-        listTop: CGFloat? = nil
+        warming: Set<Int> = []
     ) -> ExploreGalleryZoomState {
         let drawn = drawnColumns(state, warming: warming)
         let shares = weights(forLogWidth: effectiveLogWidth(state))
@@ -539,9 +518,7 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
             let source = isPlaced(neighbour)
                 ? neighbour
                 : placed.min { abs($0 - columns) < abs($1 - columns) } ?? result.columns
-            guard let joined = placement(
-                of: columns, in: result, from: source, reference: reference, listTop: listTop
-            ) else {
+            guard let joined = placement(of: columns, in: result, from: source, reference: reference) else {
                 continue
             }
             result.placements[columns] = joined.placement
@@ -939,8 +916,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         viewport: ExploreGalleryViewport,
         spring: ExploreGallerySpring,
         columns requestedColumns: Int? = nil,
-        glides: Bool = false,
-        listTop: CGFloat? = nil
+        glides: Bool = false
     ) {
         let logWidth = arrangements.effectiveLogWidth(state)
         let columns = requestedColumns.map(arrangements.clamped)
@@ -948,7 +924,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         // The arrangement it settles in, and the ones the spring may carry it
         // toward, are placed now from the frame at release.
         let warming = Set([columns - 1, columns, columns + 1].map(arrangements.clamped))
-        let aligned = arrangements.aligned(state, reference: referencePoint, warming: warming, listTop: listTop)
+        let aligned = arrangements.aligned(state, reference: referencePoint, warming: warming)
         let rebased = arrangements.rebased(aligned, to: columns)
         let anchor = rebased.pose.restPoint(referencePoint)
         let glides = glides && abs(velocity.point.dy) >= Self.minimumGlideSpeed
@@ -1207,9 +1183,6 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     /// The arrangements either side of the one nearest the drawn width;
     /// their cells are built ahead, a few per frame.
     private(set) var warming: Set<Int>
-    /// Where a grid's top is drawn with the list scrolled to its top; see
-    /// `ExploreGalleryArrangements.placement(of:in:from:reference:listTop:)`.
-    let listTop: CGFloat?
     private var samples: [Sample] = []
 
     private struct Sample: Equatable, Sendable {
@@ -1230,10 +1203,8 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         state: ExploreGalleryZoomState,
         touches: [CGPoint],
         time: Double,
-        arrangements: ExploreGalleryArrangements,
-        listTop: CGFloat? = nil
+        arrangements: ExploreGalleryArrangements
     ) {
-        self.listTop = listTop
         let touches = Array(touches.prefix(2))
         self.touches = touches
         let referencePoint = Self.reference(of: touches)
@@ -1243,7 +1214,7 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         startDistance = Self.distance(of: touches)
         let warming = arrangements.neighbours(ofLogWidth: arrangements.effectiveLogWidth(state))
         self.warming = warming
-        let aligned = arrangements.aligned(state, reference: referencePoint, warming: warming, listTop: listTop)
+        let aligned = arrangements.aligned(state, reference: referencePoint, warming: warming)
         self.state = aligned
         anchor = aligned.pose.restPoint(referencePoint)
         samples = [Sample(
@@ -1285,7 +1256,7 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         }
         warming = arrangements.neighbours(ofLogWidth: arrangements.effectiveLogWidth(state))
         let base = state.columns
-        state = arrangements.aligned(state, reference: referencePoint, warming: warming, listTop: listTop)
+        state = arrangements.aligned(state, reference: referencePoint, warming: warming)
         if state.columns != base {
             // The frame moved to another base arrangement: hold the same
             // content, as a rest point of the new base.

@@ -748,16 +748,17 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertGreaterThan(line ?? -1, 0)
     }
 
-    func testAnArrangementJoiningAtTheTopOfTheListStartsNoLowerThanTheGridItJoins() {
+    func testAPinchAtTheTopOfTheListSharesTheCardUnderTheFingersAndSettlesAtTheTop() {
         // At the top of the list a card further down sits in an earlier row
-        // of an arrangement with more columns. Shared, it would draw the
-        // incoming grid well below the one it joins, and the settle would
-        // move the whole grid up by as much. Instead the incoming grid starts
-        // where the other one does: they share their first card.
+        // of an arrangement with more columns, so the incoming grid, which
+        // shares the card under the fingers, starts lower than the one it
+        // joins. It still shares that card in every crossfade frame: the
+        // content under the fingers stays the same content. The settle then
+        // rests at the top of the list, and its spring carries the grid up.
         let listTop = viewport.topInset + metrics().headerHeight
-        var joinsAtTheTop = 0
+        var startsLower = 0
         for center in [CGPoint(x: 150, y: 520), CGPoint(x: 290, y: 700), CGPoint(x: 120, y: 330), CGPoint(x: 250, y: 420)] {
-            for spreads: [CGFloat] in [[1, 0.3, 1], [1, 2.4, 1], [1, 0.25, 1.9, 1]] {
+            for spreads: [CGFloat] in [[1, 0.3], [1, 0.25, 1.9, 1]] {
                 let label = "fingers at \(center), spreads \(spreads)"
                 func touches(_ factor: CGFloat) -> [CGPoint] {
                     [CGPoint(x: center.x - 60 * factor, y: center.y), CGPoint(x: center.x + 60 * factor, y: center.y)]
@@ -766,10 +767,10 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                     state: restState(columns: 2, offsetY: -viewport.topInset, under: center),
                     touches: touches(1),
                     time: 0,
-                    arrangements: arrangements,
-                    listTop: listTop
+                    arrangements: arrangements
                 )
                 var step = 0
+                var crossfades = 0
                 for (from, to) in zip(spreads, spreads.dropFirst()) {
                     for index in 1...160 {
                         step += 1
@@ -778,39 +779,35 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                             time: Double(step) / 120,
                             arrangements: arrangements
                         )
-                        let shown = arrangements.frame(for: state).layers.filter { $0.weight > 0 }
-                        guard shown.count == 2 else { continue }
-                        let pair = Set(shown.map(\.columns))
-                        guard let (columns, link) = state.links.first(where: { pair == [$0.key, $0.value.partner] })
-                        else {
-                            XCTFail("columns \(pair) crossfade without a shared card; \(label), step \(step)")
-                            continue
+                        if assertSharesTheCardUnderTheFingers(state, reference: center, "\(label), step \(step)") {
+                            crossfades += 1
                         }
-                        let own = shown.first { $0.columns == columns }!
-                        let partner = shown.first { $0.columns == link.partner }!
-                        let top = own.pose.viewportPoint(arrangements[columns].gridOrigin).y
-                        let partnerTop = partner.pose.viewportPoint(arrangements[link.partner].gridOrigin).y
-                        // Within the pixel rounding of the artwork heights.
-                        XCTAssertLessThanOrEqual(
-                            top, max(listTop, partnerTop) + 0.5,
-                            "\(columns) columns start below the grid they join; \(label), step \(step)"
-                        )
-                        // Either way the two draw the card they share in one place.
-                        assertSameArtwork(
-                            artwork(link.item, arrangements[columns], own.pose),
-                            artwork(link.item, arrangements[link.partner], partner.pose),
-                            "\(label), step \(step)"
-                        )
-                        let under = arrangements[link.partner].item(under: partner.pose.restPoint(center))
-                        if link.item != under {
-                            XCTAssertEqual(link.item, 0, "\(label), step \(step)")
-                            joinsAtTheTop += 1
+                        let tops = arrangements.frame(for: state).layers.filter { $0.weight > 0 }.map {
+                            $0.pose.viewportPoint(arrangements[$0.columns].gridOrigin).y
+                        }
+                        if let top = tops.max(), top > listTop + 1 {
+                            startsLower += 1
                         }
                     }
                 }
+                XCTAssertGreaterThan(crossfades, 10, label)
+                guard spreads.last! < 1 else { continue }
+                // Released out at 4 or 5 columns: it rests at the top.
+                let settle = ExploreGallerySettle(
+                    releasing: tracker.state,
+                    referencePoint: tracker.referencePoint,
+                    velocity: tracker.releaseVelocity(at: Double(step) / 120),
+                    arrangements: arrangements,
+                    viewport: viewport,
+                    spring: .standard
+                )
+                XCTAssertEqual(settle.restOffset.y, -viewport.topInset, accuracy: 1e-9, label)
+                XCTAssertEqual(
+                    settle.state(at: 5).pose.translation.y, settle.restState.pose.translation.y, accuracy: 0.5, label
+                )
             }
         }
-        XCTAssertGreaterThan(joinsAtTheTop, 50, "some pinches at the top share the first card")
+        XCTAssertGreaterThan(startsLower, 50, "some pinches at the top draw the incoming grid lower")
     }
 
     func testAPinchThatPansSharesTheCardUnderTheFingersInEveryCrossfade() {
@@ -827,8 +824,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                         state: restState(columns: 2, offsetY: offsetY, under: start),
                         touches: [CGPoint(x: start.x - 70, y: start.y), CGPoint(x: start.x + 70, y: start.y)],
                         time: 0,
-                        arrangements: arrangements,
-                        listTop: viewport.topInset + metrics().headerHeight
+                        arrangements: arrangements
                     )
                     let total = (spreads.count - 1) * 160
                     var step = 0
