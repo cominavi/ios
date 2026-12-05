@@ -154,7 +154,7 @@ struct SharedPlanPlanContentBuilder {
         let wcID = circle.key.wcID
         var rows: [SharedPlanListContent.Row] = [.init(
             id: "circle:\(wcID)",
-            content: .circle(circleRow(circle)),
+            content: .circle(circleRow(circle, shown: lens == .all ? circle.items.count : items.count)),
             isNavigable: true
         )]
         for item in items {
@@ -193,19 +193,21 @@ struct SharedPlanPlanContentBuilder {
         return .init(id: "circle:\(wcID)", kind: .card, rows: rows)
     }
 
-    private func circleRow(_ circle: SharedPlanBoard.Circle) -> SharedPlanCircleRowData {
+    /// The circle row counts the items the lens shows under it, as the day
+    /// header does (§5.2.5, §5.2.6).
+    private func circleRow(_ circle: SharedPlanBoard.Circle, shown: Int) -> SharedPlanCircleRowData {
         let wcID = circle.key.wcID
         let catalog = model.catalog(wcID)
         let name = model.circleName(wcID)
         let detail = SharedPlanBoardRows.circleDetail(catalog, otherComiket: model.otherComiket)
-        let count = String(localized: "\(circle.items.count) items", table: "SharedPlans", comment: "VoiceOver: a number of items")
+        let count = String(localized: "\(shown) items", table: "SharedPlans", comment: "VoiceOver: a number of items")
         let label = [name, detail, count].filter { !$0.isEmpty }.joined(separator: ", ")
         return SharedPlanCircleRowData(
             wcID: wcID,
             name: name,
             detail: detail,
             isSoldOut: circle.soldOut != nil,
-            itemCount: circle.items.count,
+            itemCount: shown,
             hasCut: model.directory.cuts[wcID] != nil,
             accessibilityLabel: label
         )
