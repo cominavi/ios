@@ -313,24 +313,26 @@ struct SharedPlanItemSheet: View {
         Group {
             HStack(spacing: 12) {
                 SharedPlanFace(member: board.member(want.requesterUserID), size: 32)
-                Stepper(
-                    value: Binding(
-                        get: { want.wanted },
-                        set: { actions.changeQuantity(of: want, to: $0, item: item, in: circle) }
-                    ),
-                    in: max(1, want.bought) ... SharedPlanWritePlanner.maximumQuantity
-                ) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("You · ×\(want.wanted)", tableName: "SharedPlans", comment: "Item sheet: your quantity")
-                            .font(.body)
-                            .contentTransition(.numericText(value: Double(want.wanted)))
-                        Text(verbatim: SharedPlanText.wantLine(want, in: board))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                // A disabled system stepper still draws its + at full
+                // strength, so a read-only sheet shows the quantity alone;
+                // the reason sits above the bottom capsule.
+                if canEdit {
+                    Stepper(
+                        value: Binding(
+                            get: { want.wanted },
+                            set: { actions.changeQuantity(of: want, to: $0, item: item, in: circle) }
+                        ),
+                        in: max(1, want.bought) ... SharedPlanWritePlanner.maximumQuantity
+                    ) {
+                        myQuantity(want, board: board)
                     }
+                    .accessibilityIdentifier("shared-plan-my-quantity")
+                } else {
+                    myQuantity(want, board: board)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("shared-plan-my-quantity")
                 }
-                .disabled(!canEdit)
-                .accessibilityIdentifier("shared-plan-my-quantity")
             }
             // Once something is bought for you, the stepper's subtitle says
             // by whom and its minimum keeps the count; there is no removal.
@@ -342,6 +344,17 @@ struct SharedPlanItemSheet: View {
                 }
                 .disabled(!canEdit)
             }
+        }
+    }
+
+    private func myQuantity(_ want: SharedPlanBoard.Want, board: SharedPlanBoard) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("You · ×\(want.wanted)", tableName: "SharedPlans", comment: "Item sheet: your quantity")
+                .font(.body)
+                .contentTransition(.numericText(value: Double(want.wanted)))
+            Text(verbatim: SharedPlanText.wantLine(want, in: board))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 
