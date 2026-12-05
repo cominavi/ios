@@ -180,6 +180,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
+        renderer.drawsVenueFromVectorMap = host.usesVectorBaseMap
         host.mapView.presentScene(renderer)
         host.mapView.ignoresSiblingOrder = true
         host.mapView.shouldCullNonVisibleNodes = true
@@ -525,6 +526,17 @@ final class UnifiedMapHostView: UIView {
     }()
 
     let basemapView: MLNMapView
+    /// `VectorBaseMapSwitch`, read once when the map is created: MapLibre
+    /// draws the venue from our base map, and the scene hides the raster.
+    let usesVectorBaseMap: Bool
+    /// The level the vector venue shows (`docs/design/map-vector.md`,
+    /// "Levels"). The level switcher (#82) sets it.
+    var venueLevel = VenueStyleFilter.defaultLevel {
+        didSet {
+            guard venueLevel != oldValue, usesVectorBaseMap, let style = basemapView.style else { return }
+            VectorVenueStyle.apply(level: venueLevel, to: style)
+        }
+    }
     let mapView = SKView(frame: .zero)
     let compassButton = MapCompassButton(type: .system)
     private let dataAttributionButton = MapAttributionButton(type: .system)
@@ -566,10 +578,19 @@ final class UnifiedMapHostView: UIView {
         case free
     }
 
-    init(frame: CGRect = .zero, appearance: UnifiedMapAppearance = .light) {
+    init(
+        frame: CGRect = .zero,
+        appearance: UnifiedMapAppearance = .light,
+        usesVectorBaseMap: Bool = VectorBaseMapSwitch.isEnabled
+    ) {
         self.appearance = appearance
+        self.usesVectorBaseMap = usesVectorBaseMap
         _ = Self.ambientCacheConfiguration
-        basemapView = MLNMapView(frame: .zero, styleURL: Self.styleURL(for: appearance))
+        if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: VenueStyleFilter.defaultLevel) {
+            basemapView = MLNMapView(frame: .zero, styleJSON: json)
+        } else {
+            basemapView = MLNMapView(frame: .zero, styleURL: Self.styleURL(for: appearance))
+        }
         super.init(frame: frame)
         backgroundColor = appearance.palette.mapBackground
 
@@ -664,7 +685,9 @@ final class UnifiedMapHostView: UIView {
         dataAttributionButton.layer.cornerCurve = .continuous
         dataAttributionButton.accessibilityLabel = String(localized: "Map data attribution")
         dataAttributionButton.accessibilityValue =
-            "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
+            usesVectorBaseMap
+            ? "OpenStreetMap, OpenStreetMap US, OpenMapTiles, MapLibre, and \(VectorVenueAttribution.accessibilityName)"
+            : "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
         dataAttributionButton.accessibilityIdentifier = "map-data-attribution-button"
         dataAttributionButton.translatesAutoresizingMaskIntoConstraints = false
         dataAttributionButton.menu = UIMenu(
@@ -680,7 +703,9 @@ final class UnifiedMapHostView: UIView {
                 ),
                 attributionAction(title: "OpenMapTiles", url: "https://www.openmaptiles.org"),
                 attributionAction(title: "MapLibre", url: "https://maplibre.org"),
-            ]
+            ] + (usesVectorBaseMap
+                ? [attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL)]
+                : [])
         )
         dataAttributionButton.showsMenuAsPrimaryAction = true
         addSubview(dataAttributionButton)
@@ -826,7 +851,11 @@ final class UnifiedMapHostView: UIView {
         self.appearance = appearance
         backgroundColor = appearance.palette.mapBackground
         applyChromeAppearance()
-        basemapView.styleURL = Self.styleURL(for: appearance)
+        if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: venueLevel) {
+            basemapView.styleJSON = json
+        } else {
+            basemapView.styleURL = Self.styleURL(for: appearance)
+        }
         beginBasemapLoad()
         lastBasemapCamera = nil
         applyRequestedBasemapCamera()
@@ -958,6 +987,17 @@ final class UnifiedMapHostView: UIView {
         compassButton.accessibilityValue = compassState == .gridAligned
             ? String(localized: "Grid aligned")
             : nil
+    }
+
+    /// Americana under the vector venue, or nil (and the Americana style
+    /// alone) when a bundled file is missing or malformed.
+    private static func vectorStyleJSON(for appearance: UnifiedMapAppearance, level: Int) -> String? {
+        do {
+            return try VectorVenueStyle.styleJSON(for: appearance, level: level)
+        } catch {
+            assertionFailure("Unable to compose the vector venue style: \(error)")
+            return nil
+        }
     }
 
     private static func styleURL(for appearance: UnifiedMapAppearance) -> URL {
@@ -1157,6 +1197,17 @@ final class MapVenueAccessibilityElement: UIAccessibilityElement {
 }
 
 extension UnifiedMapHostView: MLNMapViewDelegate {
+    nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+        Task { @MainActor [weak self] in
+            // The style was composed for the level at the time; the level
+            // may have changed while it loaded.
+            guard let self, self.usesVectorBaseMap, self.venueLevel != VenueStyleFilter.defaultLevel,
+                let style = self.basemapView.style
+            else { return }
+            VectorVenueStyle.apply(level: self.venueLevel, to: style)
+        }
+    }
+
     nonisolated func mapViewDidFinishLoadingMap(_ mapView: MLNMapView) {
         Task { @MainActor [weak self] in
             self?.setBasemapState(.ready)
@@ -1591,6 +1642,19 @@ final class UnifiedBigSightScene: SKScene {
 
     private(set) var scope: MapScreenModel.Scope = .campus
     private(set) var selectedMapID: Int?
+    /// With `VectorBaseMapSwitch` on, MapLibre draws the venue from our base
+    /// map. The scene then hides everything it draws from other sources: the
+    /// official raster artwork, its floors, tables and block letters, the
+    /// OpenStreetMap footways, and the facility icons. Hall badges, circle
+    /// overlays and the user's position stay.
+    var drawsVenueFromVectorMap = false {
+        didSet {
+            guard drawsVenueFromVectorMap != oldValue else { return }
+            staticRoot.isHidden = drawsVenueFromVectorMap
+            applyLevelOfDetail()
+        }
+    }
+    var isRasterVenueHidden: Bool { staticRoot.isHidden }
     var onViewportChange: ((CatalogMapViewport) -> Void)?
     var onCameraChange: (() -> Void)?
     var onSemanticScopeChange: ((MapScreenModel.Scope, Int?) -> Void)?
@@ -2823,6 +2887,11 @@ final class UnifiedBigSightScene: SKScene {
         // rotation after the scene-to-UIKit coordinate flip. Matching the
         // camera angle therefore keeps marker artwork and text screen-upright.
         let levelRotation = mapCamera.zRotation
+        // The vector map names the halls from its own zoom on; the badges
+        // give way to the names.
+        let vectorBadgeOpacity =
+            drawsVenueFromVectorMap
+            ? CGFloat(VectorVenueZoom.hallBadgeOpacity(mapZoom: basemapCamera.zoomLevel)) : 1
         pedestrianRoot.alpha = UnifiedMapLevelOfDetail.opacity(
             at: zoom,
             minimumZoom: 0,
@@ -2849,7 +2918,7 @@ final class UnifiedBigSightScene: SKScene {
             let isVenue = marker.venueID != nil
             // Search hides facility icons only. Hall badges stay, and halls
             // without a match dim.
-            let isVisible = isVenue || !isSearchActive
+            let isVisible = isVenue ? vectorBadgeOpacity > 0 : (!isSearchActive && !drawsVenueFromVectorMap)
             var searchAlpha: CGFloat = 1
             if isSearchActive, let venueID = marker.venueID,
                 !searchMatchedVenueIDs.contains(venueID)
@@ -2862,7 +2931,7 @@ final class UnifiedBigSightScene: SKScene {
                     at: zoom,
                     minimumZoom: marker.minimumZoom,
                     maximumZoom: marker.maximumZoom
-                ) * searchAlpha
+                ) * searchAlpha * (isVenue ? vectorBadgeOpacity : 1)
                 : 0
             marker.node.isHidden = marker.node.alpha <= 0
             marker.label.alpha = UnifiedMapLevelOfDetail.opacity(
