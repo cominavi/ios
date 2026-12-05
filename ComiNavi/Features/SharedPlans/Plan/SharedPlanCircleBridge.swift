@@ -65,6 +65,9 @@ struct SharedPlanCircleDetailItemRow: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The row is a plain-style link; without a shape only its text
+        // answers a tap.
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 
