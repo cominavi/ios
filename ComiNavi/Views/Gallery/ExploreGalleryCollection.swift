@@ -646,7 +646,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     state: state,
                     touches: start.touches,
                     time: start.time,
-                    arrangements: arrangements
+                    arrangements: arrangements,
+                    listTop: listTop(arrangements)
                 )
                 #if DEBUG
                     probeEvents.append("began")
@@ -1158,13 +1159,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             )
             let viewport = CGRect(origin: .zero, size: collectionView.bounds.size)
             let middle = CGPoint(x: viewport.midX, y: viewport.midY)
+            let listTop = self.listTop(arrangements)
             let overscan = ExploreGalleryLayout.overscan
             let reach = viewport.insetBy(dx: -viewport.width * overscan, dy: -viewport.height * overscan)
             var items: [(entry: ExploreGalleryLayoutItem, distance: CGFloat)] = []
             var warmTarget: [Int: [Int]] = [:]
             for columns in [rest.columns - 1, rest.columns + 1] where arrangements.columnRange.contains(columns) {
                 guard let placed = arrangements.placement(
-                    of: columns, in: rest, from: rest.columns, reference: middle
+                    of: columns, in: rest, from: rest.columns, reference: middle, listTop: listTop
                 ) else { continue }
                 var state = rest
                 state.placements[columns] = placed.placement
@@ -1203,7 +1205,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     CGPoint(x: viewport.width * 0.75, y: viewport.height * 0.7),
                 ] {
                     guard let other = arrangements.placement(
-                        of: columns, in: rest, from: rest.columns, reference: reference
+                        of: columns, in: rest, from: rest.columns, reference: reference, listTop: listTop
                     ) else { continue }
                     var state = rest
                     state.placements[columns] = other.placement
@@ -1274,7 +1276,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 viewport: viewport(of: collectionView),
                 spring: UIAccessibility.isReduceMotionEnabled ? .reducedMotion : .standard,
                 columns: columns,
-                glides: glides
+                glides: glides,
+                listTop: listTop(arrangements)
             )
             // The release frame draws the spring at its own display time
             // from `origin` (see `releaseOrigin`).
@@ -1414,6 +1417,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     changes: .settle
                 )
             }
+        }
+
+        /// Where a grid's top is drawn, in viewport points, with the list
+        /// scrolled to its top and the search field open: an arrangement that
+        /// joins a zoom near the top of the list starts no lower than this or
+        /// than the grid it joins (see `ExploreGalleryArrangements.placement`).
+        private func listTop(_ arrangements: ExploreGalleryArrangements) -> CGFloat? {
+            guard let collectionView else { return nil }
+            return viewport(of: collectionView).topInset + arrangements.metrics.headerHeight
         }
 
         /// The scroll geometry a settle rests in. With a search field that
