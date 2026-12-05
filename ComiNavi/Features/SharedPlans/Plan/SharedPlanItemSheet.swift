@@ -54,7 +54,7 @@ struct SharedPlanItemSheet: View {
             .modifier(SharedPlanItemSubtitle(text: subtitle))
             .toolbar { toolbar }
         }
-        .presentationDetents(Self.detents)
+        .sharedPlanSheetDetents(Self.detents)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         // The toast sits above the bottom capsule: 50 pt and its 8 pt
         // margin, and the reason line above it when editing is off.
@@ -622,6 +622,26 @@ struct SharedPlanHardBottomEdge: ViewModifier {
     }
 }
 
+/// How a Shared Plans sheet sits (§5.21): its own detents on iPhone in
+/// portrait, `.large` in landscape where the height is short, and a form
+/// sheet on iPad, where detents do not apply.
+struct SharedPlanSheetSizing: ViewModifier {
+    let detents: Set<PresentationDetent>
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents(verticalSizeClass == .compact ? [.large] : detents)
+            .presentationSizing(.form)
+    }
+}
+
+extension View {
+    func sharedPlanSheetDetents(_ detents: Set<PresentationDetent>) -> some View {
+        modifier(SharedPlanSheetSizing(detents: detents))
+    }
+}
+
 /// The one primary action at the bottom of a screen: a lime capsule with a
 /// near-black label (§5). Always attached; its contents change.
 struct SharedPlanBottomBar<Bar: View>: ViewModifier {
@@ -631,12 +651,14 @@ struct SharedPlanBottomBar<Bar: View>: ViewModifier {
         if #available(iOS 26, *) {
             content.safeAreaBar(edge: .bottom) {
                 bar()
+                    .frame(maxWidth: 420)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)
             }
         } else {
             content.safeAreaInset(edge: .bottom, spacing: 0) {
                 bar()
+                    .frame(maxWidth: 420)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                     .background(.bar)
@@ -779,7 +801,7 @@ struct SharedPlanEditNameSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .sharedPlanSheetDetents([.medium])
     }
 }
 
@@ -836,6 +858,6 @@ struct SharedPlanCorrectCountSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .sharedPlanSheetDetents([.medium])
     }
 }

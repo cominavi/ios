@@ -75,7 +75,7 @@ struct SharedPlanDecideSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .sharedPlanSheetDetents([.medium, .large])
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .sensoryFeedback(.success, trigger: decidedCount)
         .onAppear {

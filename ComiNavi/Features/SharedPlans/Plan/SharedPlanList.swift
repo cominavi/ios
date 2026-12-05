@@ -219,8 +219,17 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
             section.contentInsets.top = 6
             section.contentInsets.bottom = 14
         }
+        // A readable width of 680 pt, centred, on wide screens (§5.21).
+        let width = environment.container.effectiveContentSize.width
+        let side = (width - Self.readableWidth) / 2
+        if side > section.contentInsets.leading {
+            section.contentInsets.leading = side
+            section.contentInsets.trailing = side
+        }
         return section
     }
+
+    static let readableWidth: CGFloat = 680
 
     // MARK: Cells
 

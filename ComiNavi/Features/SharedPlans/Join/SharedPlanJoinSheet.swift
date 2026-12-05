@@ -114,7 +114,7 @@ struct SharedPlanJoinSheet: View {
         .background(Color(uiColor: .systemGroupedBackground))
         // As tall as what it shows, like the system's own small sheets;
         // longer text at large type sizes scrolls.
-        .presentationDetents(fittedDetents)
+        .sharedPlanSheetDetents(fittedDetents)
         .presentationDragIndicator(.visible)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .interactiveDismissDisabled(isJoining)
