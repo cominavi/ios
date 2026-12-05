@@ -61,10 +61,12 @@ class Simulator:
     def __init__(self, udid: str, overlay: bool) -> None:
         self.udid = udid
         self.overlay = overlay
+        # Launch arguments of the current scenario.
+        self.extra: list[str] = []
 
     @property
     def arguments(self) -> list[str]:
-        return ARGUMENTS + (["-cominavi-debug-zoom-overlay"] if self.overlay else [])
+        return ARGUMENTS + (["-cominavi-debug-zoom-overlay"] if self.overlay else []) + self.extra
 
     def launch(self) -> None:
         run("xcrun", "simctl", "terminate", self.udid, BUNDLE, check=False, quiet=True)
@@ -120,7 +122,13 @@ class Simulator:
         )
 
     def scroll(self, direction: str, distance: float = 0.6) -> None:
-        self.axe("gesture", f"scroll-{direction}", "--distance", f"{distance}")
+        """Moves through the list: "down" toward its end, "up" toward its top.
+
+        AXe names its presets after the finger's direction, the opposite
+        of the content's.
+        """
+        finger = {"down": "up", "up": "down"}[direction]
+        self.axe("gesture", f"scroll-{finger}", "--distance", f"{distance}")
 
 
 class Driver:
@@ -173,10 +181,10 @@ def top(sim, driver, out):
 
 
 def middle(sim, driver, out):
-    for _ in range(4):
-        sim.scroll("down", 0.6)
-        time.sleep(0.8)
-    time.sleep(1.5)
+    # Launched halfway through the catalog (see LAUNCH_ARGUMENTS); a fling
+    # first, so the pinches follow a deceleration.
+    sim.scroll("down", 0.6)
+    time.sleep(2.0)
     sim.pinch(0.45, 110, 380, 90, 0.8)
     time.sleep(SETTLE)
     sim.pinch(2.4, 250, 640, 50, 0.8)
@@ -188,16 +196,16 @@ def middle(sim, driver, out):
 
 
 def bottom(sim, driver, out):
-    # Five columns make the grid short enough to reach its end quickly.
-    sim.pinch(0.3, 201, 480, 160, 0.6)
-    time.sleep(SETTLE)
-    for _ in range(14):
-        sim.scroll("down", 0.9)
-        time.sleep(0.25)
-    time.sleep(2.5)
-    sim.pinch(2.5, 201, 650, 50, 0.9)     # in near the end
-    time.sleep(SETTLE)
+    # Launched at the end of the catalog (see LAUNCH_ARGUMENTS).
     sim.pinch(0.4, 201, 400, 130, 0.9)    # out at the end
+    time.sleep(SETTLE)
+    for _ in range(3):                    # against the end again
+        sim.scroll("down", 0.6)
+        time.sleep(0.4)
+    time.sleep(2.0)
+    sim.pinch(2.5, 201, 650, 50, 0.9)     # in at the end
+    time.sleep(SETTLE)
+    sim.pinch(0.5, 201, 760, 110, 0.3)    # fast out near the bottom edge
     time.sleep(SETTLE)
     sim.pinch(1.6, 120, 720, 60, 0.4)
     time.sleep(SETTLE)
@@ -276,6 +284,21 @@ def landscape(sim, driver, out):
     time.sleep(SETTLE + 1)
 
 
+# How many pinches each scenario's log must hold. A shortfall means a step
+# missed the gallery (a swipe that starts on the tab bar switches tabs).
+# The first swipe of "pan" moves both fingers together, which scrolls and
+# never starts the pinch.
+EXPECTED_GESTURES = {
+    "top": 6, "middle": 4, "bottom": 4, "pan": 2, "regrab": 4,
+    "stagger": 3, "xcuitest": 2, "landscape": 3,
+}
+
+# Extra launch arguments per scenario: where in the catalog it starts.
+LAUNCH_ARGUMENTS = {
+    "middle": ["-cominavi-debug-zoom-probe-scroll-to", "0.5"],
+    "bottom": ["-cominavi-debug-zoom-probe-scroll-to", "1"],
+}
+
 SCENARIOS = {
     "top": (False, top),
     "middle": (False, middle),
@@ -345,6 +368,7 @@ def run_scenarios(names, sim, driver, arguments, udid) -> bool:
             failed = True
             continue
         started = time.time()
+        sim.extra = LAUNCH_ARGUMENTS.get(scenario, [])
         sim.launch()
         if needs_driver:
             # XCUITest relaunches the app with these arguments when it cannot
@@ -374,9 +398,15 @@ def run_scenarios(names, sim, driver, arguments, udid) -> bool:
             + (["--reduce-motion"] if arguments.reduce_motion else []),
             capture_output=True, text=True,
         )
-        (arguments.out / f"{name}.txt").write_text(report.stdout)
-        print(report.stdout.strip())
-        failed = failed or report.returncode != 0
+        output = report.stdout
+        logged = sum(
+            len(results) for results in json.loads((arguments.out / f"{name}.json").read_text()).values()
+        )
+        if logged != EXPECTED_GESTURES[scenario]:
+            output += f"FAIL: {logged} pinches logged, {EXPECTED_GESTURES[scenario]} performed\n"
+        (arguments.out / f"{name}.txt").write_text(output)
+        print(output.strip())
+        failed = failed or report.returncode != 0 or logged != EXPECTED_GESTURES[scenario]
     return failed
 
 

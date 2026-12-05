@@ -40,8 +40,8 @@ prints:
 - counters between release and the end of the settle: reloads,
   reconfigures, full invalidations, placeholder flashes (a cell that drew a
   cover showing the loading fill again) must be 0; artwork requests may
-  come only from cells built in that time (cells scrolling in); a visible
-  loading fill is allowed only on such cells.
+  come only from cells built in that time (cells scrolling in); a cell that
+  showed its cover at release must not show the loading fill after it.
 - work: the main-thread time of the zoom's own frame work, cell builds
   included (max, p95); missed: display frames without a sample during the
   pinch and the settle (the main thread was busy past a frame).
@@ -177,6 +177,14 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         "failures": [],
     }
     fail = result["failures"]
+
+    # Where in the content the gesture starts: 0 at the top, 1 at the end.
+    first = gesture[0]
+    if "contentHeight" in first:
+        lowest = -first["insetTop"]
+        highest = first["contentHeight"] + first["insetBottom"] - first["viewport"][1]
+        if highest > lowest:
+            result["startPosition"] = round((first["offsetY"] - lowest) / (highest - lowest), 3)
 
     # A pinch that lands during a settle takes the settle's state: the grab
     # frame moves the cells by a similarity no larger than the spring's
@@ -430,8 +438,15 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
     if handoff > HANDOFF_LIMIT:
         fail.append(f"hand-off {handoff:.3f} pt")
 
-    # After the settle nothing moves.
-    tail = [r for r in gesture[settled_index:] if r["phase"] == "rest"]
+    # After the settle nothing moves. The probe logs a short quiet tail after
+    # the settle and then stops; rows after a gap belong to whatever the
+    # attendee did next (a scroll), not to this zoom.
+    tail = []
+    for row in gesture[settled_index:]:
+        if tail and row["t"] - tail[-1]["t"] > 0.1:
+            break
+        if row["phase"] == "rest":
+            tail.append(row)
     offsets = {r["offsetY"] for r in tail}
     moved = 0.0
     for a, b in zip(tail, tail[1:]):
@@ -478,20 +493,33 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
             f"artwork requests +{deltas['artworkRequest']} > new cells +{deltas['cellForItem']}"
         )
 
-    # A visible loading fill after release only on a cell that was not there.
-    at_release = set(cells_by_path(release))
+    # After release a loading fill may show only on a cell that was not
+    # visible at release (it scrolled in or its layer faded in) or that was
+    # still loading then; a cell that showed its cover at release must not
+    # turn gray.
+    def is_gray(cell) -> bool:
+        return len(cell) > 10 and bool(cell[10])
+
+    visible_at_release = {
+        path: cell for path, cell in cells_by_path(release).items() if cell[9] >= VISIBLE_ALPHA
+    }
     gray = 0
     gray_new = 0
+    gray_loading = 0
     for row in gesture[release_index:]:
         for path, cell in cells_by_path(row).items():
-            if len(cell) > 10 and cell[10] and cell[9] >= VISIBLE_ALPHA:
-                if path in at_release:
-                    gray += 1
-                else:
-                    gray_new += 1
-    result["grayAfterRelease"] = {"old": gray, "scrolledIn": gray_new}
+            if not is_gray(cell) or cell[9] < VISIBLE_ALPHA:
+                continue
+            before = visible_at_release.get(path)
+            if before is None:
+                gray_new += 1
+            elif is_gray(before):
+                gray_loading += 1
+            else:
+                gray += 1
+    result["grayAfterRelease"] = {"old": gray, "stillLoading": gray_loading, "scrolledIn": gray_new}
     if gray:
-        fail.append(f"loading fill on {gray} cell-frames that were on screen at release")
+        fail.append(f"loading fill on {gray} cell-frames that showed a cover at release")
 
     gray_pinch = sum(
         1 for row in pinch for cell in row.get("cells", [])
@@ -524,7 +552,8 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
 def describe(index: int, result: dict) -> str:
     status = "PASS" if not result["failures"] else "FAIL"
     parts = [
-        f"gesture {index} (frame {result['firstFrame']}, {result['pinchFrames']} pinch, "
+        f"gesture {index} (frame {result['firstFrame']}, at {result.get('startPosition')} of the content, "
+        f"{result['pinchFrames']} pinch, "
         f"{result.get('settleFrames', 0)} settle frames, to {result.get('settleColumns')} columns): {status}",
         f"  anchor {result['anchor']} pt, fingers {result['fingers']} pt "
         f"(twist {result['fingerTwist']} pt), scale {result['scale'] * 100:.3f} %, "

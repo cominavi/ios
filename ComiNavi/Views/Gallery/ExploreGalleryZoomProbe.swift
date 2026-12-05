@@ -41,6 +41,11 @@ protocol ExploreGalleryZoomProbeSource: AnyObject {
 /// `-cominavi-debug-zoom-overlay` also draws crosses over the app: red at the
 /// finger centroid, green where the anchor is drawn, blue at the touches and
 /// cyan where their content is drawn.
+///
+/// `-cominavi-debug-zoom-probe-scroll-to <fraction>` scrolls the gallery once,
+/// when it first has content, to that fraction of its scrollable range
+/// (1 is the end), so a run can pinch at the end of a catalog that is too
+/// long to scroll through.
 @MainActor
 final class ExploreGalleryZoomProbe {
     enum Counter: String, CaseIterable {
@@ -68,10 +73,17 @@ final class ExploreGalleryZoomProbe {
         probe.collectionView = collectionView
         probe.source = source
         probe.showsOverlay = arguments.contains("-cominavi-debug-zoom-overlay")
+        if let index = arguments.firstIndex(of: "-cominavi-debug-zoom-probe-scroll-to"),
+           arguments.indices.contains(index + 1),
+           let fraction = Double(arguments[index + 1])
+        {
+            probe.scrollFraction = min(max(fraction, 0), 1)
+        }
         probe.start()
     }
 
     private var counters: [Counter: Int] = [:]
+    private var scrollFraction: Double?
     private weak var collectionView: UICollectionView?
     private weak var source: ExploreGalleryZoomProbeSource?
     private var link: CADisplayLink?
@@ -151,6 +163,7 @@ final class ExploreGalleryZoomProbe {
 
     private func sample(target: CFTimeInterval) {
         guard let collectionView, let source else { return }
+        scrollIfRequested(collectionView)
         let snapshot = source.probeSnapshot()
         let pinch = collectionView.gestureRecognizers?
             .first { $0 is ExploreGalleryPinchGestureRecognizer } as? ExploreGalleryPinchGestureRecognizer
@@ -171,6 +184,11 @@ final class ExploreGalleryZoomProbe {
         }
         // Log a short tail after activity, then stay quiet.
         guard quietFrames < 30 else {
+            if quietFrames == 30 {
+                // The tail is complete: write it out for a reader that does
+                // not wait for the next activity.
+                flush()
+            }
             overlay?.update(red: nil, green: nil, blue: [], cyan: [])
             return
         }
@@ -192,6 +210,8 @@ final class ExploreGalleryZoomProbe {
         record.number("restColumns", Double(snapshot.restColumns))
         record.number("offsetY", origin.y)
         record.number("insetTop", collectionView.adjustedContentInset.top)
+        record.number("insetBottom", collectionView.adjustedContentInset.bottom)
+        record.number("contentHeight", collectionView.contentSize.height)
         record.number("viewY", collectionView.convert(CGPoint.zero, to: nil).y)
         record.numbers("viewport", [Double(collectionView.bounds.width), Double(collectionView.bounds.height)])
         // The width the arrangements were built for, against the width the
@@ -383,6 +403,23 @@ final class ExploreGalleryZoomProbe {
                 cyan: cyan.map(toWindow)
             )
         }
+    }
+
+    /// Scrolls once to `scrollFraction` of the scrollable range, at rest and
+    /// on a whole pixel.
+    private func scrollIfRequested(_ collectionView: UICollectionView) {
+        guard let fraction = scrollFraction, source?.probeSnapshot().phase == "rest" else { return }
+        let insets = collectionView.adjustedContentInset
+        let lowest = -insets.top
+        let highest = collectionView.contentSize.height + insets.bottom - collectionView.bounds.height
+        guard highest > lowest + collectionView.bounds.height else { return }
+        scrollFraction = nil
+        let scale = max(collectionView.traitCollection.displayScale, 1)
+        let y = (lowest + (highest - lowest) * fraction) * scale
+        collectionView.contentOffset = CGPoint(
+            x: collectionView.contentOffset.x,
+            y: (fraction == 1 ? y.rounded(.down) : y.rounded()) / scale
+        )
     }
 
     private func flush() {
