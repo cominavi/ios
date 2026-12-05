@@ -138,7 +138,7 @@ Actor `a` throughout. Store methods: `createPurchaseNeed` (store L1805), `delete
 
 **Change my quantity** to `q` (your own want, the stepper in the item sheet): the stepper's minimum is bought(n). `setWantedQuantity(q)`. If `q` is below claimed(n), the same batch lowers the buyers' allocations, newest claim first, never below what each has bought; the stepper first asks "Ren is buying 2. Change to 1? Ren will see the change." / 「Renが2個買う予定です。1個に変更しますか？Renに通知されます。」
 
-**Remove My Want** (your own want): `deletePurchaseNeed`. Not offered when bought(n) > 0; the row says "Ren already bought 1 for you" / 「Renがすでに1個買いました」 instead. Confirmation when someone is buying it: "Ren is buying this for you. Remove it anyway? Ren will see that you don't need it." / 「Renが買う予定です。それでも削除しますか？Renに通知されます。」
+**Remove My Want** (your own want): `deletePurchaseNeed`. Not offered when bought(n) > 0; the want's own row already says who bought it ("Bought by Ren"). Confirmation when someone is buying it: "Ren is buying this for you. Remove it anyway? Ren will see that you don't need it." / 「Renが買う予定です。それでも削除しますか？Renに通知されます。」
 
 **I'll Buy**: for each want with unclaimed(n) > 0, oldest first: `setBuyerAllocation(buyer: a, quantity: allocation(n, a) + unclaimed(n))`. Hidden when the item or circle is sold out.
 
@@ -343,7 +343,7 @@ The background is `systemGroupedBackground`.
 #### 5.2.2 Navigation bar
 
 - **Title**: the plan name, inline, with `.toolbarTitleMenu` so the system draws "Summer run ⌄". Menu contents in §5.11. A long name truncates in the middle of the title space; the leading face pile takes about 90 pt, leaving about 190 pt for the title and its chevron at 402 pt.
-- **Subtitle** (iOS 26 `.navigationSubtitle`): "C104 · 6 people" / 「C104・6人」, replaced by the sync text when it is not up to date (§8.2). The subtitle is always present, so its line never appears or disappears.
+- **Subtitle** (iOS 26 `.navigationSubtitle`): "C104 · 6 people" / 「C104・6人」, replaced by the sync text when it is not up to date (§8.2), and by the reason when editing is not possible (§8.1), ahead of "Offline". The subtitle is always present, so its line never appears or disappears.
 - **iOS 18 sync glyph**: a fixed 44 × 44 trailing toolbar item, before Add, that is empty when synced and shows `icloud.slash` (or `exclamationmark.icloud`) with opacity 0/1 otherwise; tapping it shows the sync text in a popover. The bar's height never changes.
 - **Leading item**: the **people button**, Apple's collaboration pattern (Notes, Freeform): up to three 28 pt faces overlapping by 8 pt, then "+3" in `.caption.semibold`. It opens People and Settings (§5.12); the title menu has the same destination as a labelled item. Until §5.12 is built, both open the existing plan information screen. On iOS 26 the item uses `.sharedBackgroundVisibility(.hidden)` so the faces are not wrapped in a glass halo; the faces carry no rings. `.accessibilityShowsLargeContentViewer()`, label "People: Mika, Aoi, Ren and 3 more" / 「メンバー：Mika、Aoi、Ren 他3人」, hint "Opens people and settings".
 - **Trailing item**: **Add** (`plus`): opens Add to Plan (§5.8). VoiceOver "Add Circles" / 「サークルを追加」. Hidden when editing is not possible (§8.1).
@@ -352,9 +352,9 @@ There is no bell and no info glyph. Notifications live in Profile; plan activity
 
 #### 5.2.3 Lens bar
 
-Attached for the life of the screen under the navigation bar: `safeAreaBar(edge: .top)` on iOS 26, so the bar's scroll-edge effect covers it; on iOS 18 a `safeAreaInset(edge: .top)` on `.bar` material, with `.toolbarBackground(.visible, for: .navigationBar)` in the same material and one hairline under the inset, so there is no seam. Its contents change; the bar itself is never attached conditionally (dx §12.2 #15). At compact height (iPhone landscape) and at accessibility text sizes, the chips are the first row of the list instead and scroll away.
+Attached for the life of the screen under the navigation bar: `safeAreaBar(edge: .top)` on iOS 26, so the bar's scroll-edge effect covers it; on iOS 18 a `safeAreaInset(edge: .top)` on `.bar` material, with `.toolbarBackground(.visible, for: .navigationBar)` in the same material and one hairline under the inset, so there is no seam. Its contents change; the bar itself is never attached conditionally (dx §12.2 #15). At compact height (iPhone landscape) and at accessibility text sizes, the chips are the first row of the list instead and scroll away; the bar is still attached, empty, and the list's top inset drops to 0.
 
-Three **lens chips**, single selection, 16 pt leading inset, 8 pt apart. They fit without scrolling at 375 pt in English and Japanese at the default size (checked in the screenshot matrix); at larger sizes the row scrolls with a trailing edge fade.
+Three **lens chips**, single selection, 16 pt leading inset under the bar (none in the list row, which already has the cell's inset), 8 pt apart. They fit without scrolling at 375 pt in English and Japanese at the default size (checked in the screenshot matrix); at larger sizes the row scrolls with a trailing edge fade.
 
 | Lens | English | Japanese | Count | Shows |
 |---|---|---|---|---|
@@ -362,9 +362,9 @@ Three **lens chips**, single selection, 16 pt leading inset, 8 pt apart. They fi
 | To Buy | To Buy | 買う物 | your unbought items that are not sold out | Circles where you are buying something; your items as errand rows (§5.3.2); a last row per circle "Also wanted here: 2 more" / 「ここで他に2点」 → Circle screen. |
 | Needs a Buyer | Needs a Buyer | 買う人募集 | items with a want that needs a buyer | Items with any want that needs a buyer and is not sold out. |
 
-Chip: on iOS 26, glass capsules in a `GlassEffectContainer` with `.glassEffect(.regular.interactive())`; the selected chip is tinted lime with a near-black label. On iOS 18, a `.thinMaterial` capsule fill, selected lime. 34 pt visible, 44 pt hit area; label `.subheadline.semibold`, count `.subheadline` `.secondary` with `.monospacedDigit()` and a minimum width of two digits, so a count gaining a digit never shifts the chips beside it. Chip text is capped at `.accessibility1` with the large content viewer. One highlight slides between chips (one `matchedGeometryEffect`, dx §12.2 #17). `.sensoryFeedback(.selection)`. The container is `.accessibilityElement(children: .contain)` labelled "Show" / 「表示」; each chip reads "To Buy, 2 items" with `.isSelected`.
+Chip: on iOS 26, glass capsules in a `GlassEffectContainer` with `.glassEffect(.regular.interactive())`; the selected chip is tinted lime with a near-black label. On iOS 18, a `.thinMaterial` capsule fill, selected lime. at least 34 pt visible (7 pt vertical padding, so the capsule grows with the text), 44 pt hit area; label `.subheadline.semibold`, count `.subheadline` `.secondary` with `.monospacedDigit()` and a minimum width of two digits, so a count gaining a digit never shifts the chips beside it. Chip text is capped at `.accessibility1` with the large content viewer. One highlight slides between chips (dx §12.2 #17): a single capsule drawn behind the row at the selected chip's bounds, read through an anchor preference and animated with a spring on the lens. The chip's own glass stays attached and turns to `.identity` when selected, so the view structure never changes and the label never fades mid-switch. `.sensoryFeedback(.selection)`. The container is `.accessibilityElement(children: .contain)` labelled "Show" / 「表示」; each chip reads "To Buy, 2 items" with `.isSelected`.
 
-The selected lens persists per plan. A plan you have never filtered opens on All, on every day; the day-of "what next" is the accessory (§5.5).
+The selected lens persists per plan, in this device's defaults under a key namespaced by the server environment; a Debug scenario launch clears it. A plan you have never filtered opens on All, on every day; the day-of "what next" is the accessory (§5.5).
 
 #### 5.2.4 List structure
 
@@ -380,7 +380,7 @@ Top to bottom:
    A decision that arrives while you are looking shows on its item's status line and is announced; the notice row appears the next time the screen appears.
 2. **You section** (no header), decided on appear like the notices:
    - **Your wants**: `heart` + "Your wants · 3 · 1 bought" / 「自分の欲しい物・3点・1点買えた」, chevron → Your wants (§5.13). Shown when you want anything in this plan.
-   - **Latest activity**: the actor's 28 pt face, one line `.subheadline` "Ren bought 新刊セット ×3 at QP:flapper" / 「RenがQP:flapperで新刊セット×3を買えた」, time `.footnote` secondary trailing ("10:42"), chevron → Activity (§5.17). Shown when there is activity in the last 24 hours.
+   - **Latest activity**: the actor's 28 pt face, one line `.subheadline` "Ren bought 新刊セット ×3 at QP:flapper" / 「RenがQP:flapperで新刊セット×3を買えた」, time `.footnote` secondary trailing ("10:42"), chevron → Activity (§5.17). At accessibility sizes the sentence wraps and the time moves under it. Shown when there is activity in the last 24 hours.
 3. **Day header section** per day (§5.2.5), then **hall header sections** and **circle sections**: each circle is one section whose first row is the circle row (§5.2.6) and whose next rows are item rows (§5.3). A circle with no items has one row "Nothing wanted yet · Add an Item" / 「まだ欲しい物がありません・アイテムを追加」 → Add an Item (§5.9).
 4. **Earlier** / 「過去の日」 (event days only): one section with an outline row per earlier day, "Day 1 · Sun, Aug 11 — 7 of 9 bought, 1 sold out" / 「1日目（日）8/11 — 9点中7点買えた・1点完売」, collapsed; expanding shows that day's circles inline (`UICellAccessory.outlineDisclosure`).
 
@@ -390,7 +390,7 @@ On the event days the current day's sections come first and earlier days fold in
 
 Each is its own header-only section, so adding a circle never re-composes another circle's header.
 
-- **Day header**: `UIListContentConfiguration.prominentInsetGroupedHeader()`, `.title3.bold` "Day 1 · Sun, Aug 11" / 「1日目・8月11日（日）」; on the day itself "Today · Day 1" / 「今日・1日目」. Second line `.subheadline` secondary, counting what the lens shows: "8 circles · 3 of 10 bought" / 「8サークル・10点中3点買えた」. `.isHeader`.
+- **Day header**: `UIListContentConfiguration.prominentInsetGroupedHeader()`, `.title3.bold` "Day 1 · Sun, Aug 11" / 「1日目・8月11日（日）」, the weekday in full-width brackets after the date in Japanese, Korean and Chinese; on the day itself "Today · Day 1" / 「今日・1日目」. Second line `.subheadline` secondary, counting what the lens shows: "8 circles · 3 of 10 bought" / 「8サークル・10点中3点買えた」. `.isHeader`.
 - **Hall header**: `.footnote.semibold` secondary, "East 1–3" / 「東1–3ホール」. English is not uppercased.
 
 #### 5.2.6 Circle row
@@ -402,7 +402,7 @@ The first row of each circle section: a real cell with highlight and the system 
              East A04a · Wall
 ```
 
-- Circle cut thumbnail 30 × 42 pt, radius 6, hairline. Hidden at accessibility text sizes.
+- Circle cut thumbnail 30 × 42 pt, radius 6, hairline. Hidden at accessibility text sizes, where the row stacks: the name and space, then the pill and "3 items" on a line of their own under them.
 - Name `.headline`, one line, tail truncation at default sizes, wraps at accessibility sizes. Full-width ASCII is folded to half-width for display ("ＱＰ：ｆｌａｐｐｅｒ" reads "QP:flapper"); kana and kanji are untouched.
 - Second line `.footnote` secondary: the space as one token ("East A04a" / 「東A04a」, `SpaceToken`), then " · Wall" / 「・壁」 for wall circles.
 - Trailing: "Sold out" / 「完売」 pill (`.caption.semibold`, capsule, `Color.primary.opacity(0.08)` fill) when the whole circle is sold out; the item count `.subheadline` secondary `.monospacedDigit()`; the disclosure chevron.
@@ -440,7 +440,7 @@ One component for every list of items (Plan screen, Circle screen, circle detail
 
 **Want chip** (display only, never a button): capsule 26 pt; 20 pt face, 4 pt gap, name `.footnote.semibold`, then " ×2" `.footnote` `.monospacedDigit()` only when the quantity is 2 or more; fill = member colour at 12% (light) / 22% (dark), text primary. Your chip reads "You" / 「自分」. A trailing `checkmark` (`.caption2.bold`) marks a want fully bought.
 
-**Row buttons** (Me Too and the verb): a flat capsule on `tertiarySystemFill`, 30 pt visible inside a 44 pt hit area, 11 pt horizontal padding, primary label (secondary when disabled), dimmed while pressed. They read as buttons beside the display-only chips, which are tinted by member colour.
+**Row buttons** (Me Too and the verb): a flat capsule on `tertiarySystemFill`, 30 pt visible inside a 44 pt hit area, 11 pt horizontal padding, primary label (secondary when off), dimmed while pressed. They read as buttons beside the display-only chips, which are tinted by member colour.
 
 **Me Too**: a row button, `plus` + "Me Too" / 「自分も欲しい」 in `.footnote.semibold`. Hidden when the item is sold out.
 
@@ -454,7 +454,7 @@ One component for every list of items (Plan screen, Circle screen, circle detail
 
 **Hit areas**: the tick sits alone in the leading column; Me Too and the verb sit in the trailing column, each centred in its own 44 pt band, and the bands do not overlap. The status line uses the full width when no verb shows; its height never changes.
 
-**Taps**: selecting the cell opens the Item sheet (§5.6). The tick, Me Too and the verb are SwiftUI `Button`s laid out beside the text, never inside another button's label, so each takes only its own taps. A UI test asserts that tapping each of them never opens the Item sheet and that tapping the name does.
+**Taps**: selecting the cell opens the Item sheet (§5.6). A tick, Me Too, verb or Add Price that is off (§8.1) is drawn dimmed but still takes its tap: it shows the reason as a toast with no Undo, announced to VoiceOver, and opens nothing. The tick, Me Too and the verb are SwiftUI `Button`s laid out beside the text, never inside another button's label, so each takes only its own taps. A UI test asserts that tapping each of them never opens the Item sheet and that tapping the name does.
 
 **Height**: about 124 pt at the default size (8 + 22 + 44 + 44 + 6). Rows of one circle share the same structure, so the list never re-flows when one row changes state.
 
@@ -471,7 +471,7 @@ About 80 pt. Line 2 is "for" / 「〜の分」 followed by the chips of the want
 
 #### 5.3.3 The tick
 
-The tick is the one control that records a purchase, on every screen and every day, as Reminders' circle is. Its effect is §3.4 "Bought": immediate for your own part; a confirmation when someone else is buying; a count question when your part is 2 or more. Confirmations and the count question are alerts. While you are buying part of the item, the tick is filled once every copy you took is bought, whoever still has copies to buy; otherwise it is filled when every wanted copy is bought. Tapping a filled tick is Not Bought. Haptic `.success` and `.symbolEffect(.bounce)` on the check. Disabled (with the row's reason as its VoiceOver hint) while edits are not allowed (§8.1). An item you ticked offline shows a `clock` glyph after its status, VoiceOver "Not sent yet", until the change is acknowledged.
+The tick is the one control that records a purchase, on every screen and every day, as Reminders' circle is. Its effect is §3.4 "Bought": immediate for your own part; a confirmation when someone else is buying; a count question when your part is 2 or more. Confirmations and the count question are alerts. While you are buying part of the item, the tick is filled once every copy you took is bought, whoever still has copies to buy; otherwise it is filled when every wanted copy is bought. Tapping a filled tick is Not Bought. Haptic `.success` and `.symbolEffect(.bounce)` on the check. Off (dimmed, with the row's reason as its VoiceOver hint) while edits are not allowed (§8.1); a tap then shows the reason (§5.3.1). An item you ticked offline shows a `clock` glyph after its status, VoiceOver "Not sent yet", until the change is acknowledged.
 
 #### 5.3.4 Swipe actions and context menu
 
@@ -494,7 +494,7 @@ Push from a circle row, the To Buy "Also wanted here" row, the accessory, the ma
 - **Navigation**: inline title = circle name (half-width folded); subtitle (iOS 26) "East A04a · Day 1" / 「東A04a・1日目」. Trailing toolbar: a More menu (`ellipsis` on iOS 26, `ellipsis.circle` on iOS 18; VoiceOver "More"): "Circle Page" (catalog detail as a sheet, §5.10), "Show on Map", divider, "Everything Here Sold Out" / 「全部完売」 or "Available Again" / 「完売を取り消す」, "I Can't Get My Items Here" / 「ここでは買えない」 (when you are buying here; confirmation "Your 2 items here will need a buyer." / 「ここで買う予定の2点が募集中に戻ります。」), divider, "Remove from Plan…" / 「プランから外す…」 (destructive; disabled when anything here is bought or editing is off). Its confirmation reads "Remove QP:flapper from Summer run?" / 「QP:flapperを「夏コミ買い出し」から外しますか？」, with "Its items leave the list for everyone." / 「ここの欲しい物も全員のリストから消えます。」 when the circle has items; once removed, the Circle screen closes. "Show on Map" switches to the Map tab at the circle's space, the way a shared location link does.
 - **List** (inset grouped, the same container as the Plan screen):
   1. **Header** (clear row): cut 88 × 125 pt (radius 8, hairline) left; right column: name `.title3.bold` (wraps), pen name `.subheadline` secondary, space token `.headline.monospacedDigit()` "East A04a", "Day 1 · Sun, Aug 11 · Wall" `.footnote` secondary, genre `.footnote` secondary. When the whole circle is sold out, a line under it: "Everything here sold out · Hina, 10:58" with an **Available Again** text button.
-  2. **Items** section, header "Wanted Here · 3" / 「ここで欲しい物・3」: item rows (§5.3) with ticks. Last row: "Add an Item" / 「アイテムを追加」 (`plus`, accent text colour: olive `#4F6B00` light, lime dark) → Add an Item (§5.9). Footer, one line, digits rolling (`.contentTransition(.numericText())` on the digit `Text` only): "You bought 1 here · ¥1,500" / 「ここで1点買えた・1,500円」, or "Nothing bought here yet" / 「ここではまだ買えていません」.
+  2. **Items** section, header "Wanted Here · 3" / 「ここで欲しい物・3」: item rows (§5.3) with ticks. Last row: "Add an Item" / 「アイテムを追加」 (`plus`, accent text colour: olive `#4F6B00` light, lime dark) → Add an Item (§5.9). Footer, one line, digits rolling (`.contentTransition(.numericText())` on the digit `Text` only): "You bought 1 here · ¥1,500" / 「ここで1点買えた・1,500円」, or "You haven't bought anything here yet" / 「ここで自分はまだ買っていません」, worded from your side because the sum counts only what you bought.
   3. **Notes** section, header "Notes" / 「メモ」: a `TextField(axis: .vertical)` with 3–10 lines, placeholder "Cash only, line starts at the wall…" / 「現金のみ、列は壁側から…」. One footer line: "Everyone in the plan can edit this." / 「プランのメンバー全員が編集できます。」, whose text becomes "Saving…" / 「保存中…」 in the same line while a save has waited more than 3 s. Saving rules in §9.8. While the field is focused and someone else edits the notes, a line under the field reads "Hina edited the notes" / 「Hinaがメモを編集しました」 and the merged text appears when the field loses focus.
 - **Bottom**: nothing. The tab bar stays visible; on iOS 26 the next-circle accessory sits above it (§5.5). The ticks are the screen's actions, so no bar is needed and nothing changes the bottom safe area on push or pop.
 - **Removed while open**: if someone removes this circle or an item you are looking at, the screen stays and the content is replaced in place by "Aoi removed this circle" / 「Aoiがこのサークルを削除しました」 with a Back button. Nothing pops or dismisses by itself.
@@ -516,16 +516,16 @@ The answer to "what next, where" at the thumb.
 
 Opened by selecting an item row. Everything about one item, with every action visible.
 
-- Sheet, `.presentationDetents([.medium, .large])`, NavigationStack. Inline title = item name; subtitle "QP:flapper · East A04a". Toolbar: close (leading; `role: .close` on iOS 26, "Done" on iOS 18); More menu (trailing): "Edit Name and Price" / 「名前と価格を編集」 or "Fix My Name and Price" (§3.4; your own want only), "Correct Bought Count…" / 「買えた数を直す…」 (when anything is bought), "Remove for Everyone…" / 「全員分を削除…」 (destructive, confirmation "Remove 新刊セット for Aoi, Ren and you?" / 「Aoi、Ren、自分の新刊セットを削除しますか？」; disabled when anything is bought).
+- Sheet with detents `.fraction(0.64)` and `.large`, so the short detent shows the summary and every want above the bottom capsule; NavigationStack. Inline title = item name; subtitle "QP:flapper · East A04a". Toolbar: close (leading; `role: .close` on iOS 26, "Done" on iOS 18); More menu (trailing): "Edit Name and Price" / 「名前と価格を編集」 or "Fix My Name and Price" (§3.4; your own want only), "Correct Bought Count…" / 「買えた数を直す…」 (when anything is bought), "Remove for Everyone…" / 「全員分を削除…」 (destructive, confirmation "Remove 新刊セット for Aoi, Ren and you?" / 「Aoi、Ren、自分の新刊セットを削除しますか？」; disabled when anything is bought).
 - **List** (inset grouped):
   1. **Summary** (clear row): status (§3.3) at `.headline`, then `.subheadline` secondary "¥3,000 each · 3 wanted · ¥9,000 in all" / 「1個3,000円・3個・合計9,000円」. When bought and no price: **Add Price** / 「価格を入力」 (alert with a ¥ number field; writes `pp.`).
-  2. **Who Wants It** / 「欲しい人」: one row per want, not a link: 32 pt face, name `.body`, ×N trailing `.body.monospacedDigit()` from 2; subtitle `.footnote` secondary with that want's buyer: "Ren is buying" / 「Renが買う予定」, "Bought by Ren" / 「Renが買えた」, "Needs a buyer" / 「買う人募集中」, "Ren, Hina — check with each other" / 「Ren、Hina — 確認してください」. **Your row** is a `Stepper` labelled "You · ×1" (minimum = bought for you, maximum 999), with **Remove My Want** / 「自分の分を削除」 under it (§3.4). When you are not a wanter, the last row is **I Want This Too** / 「自分も欲しい」 (`plus.circle`, accent text), unless the bottom capsule is already I Want This Too.
+  2. **Who Wants It** / 「欲しい人」: one row per want, not a link: 32 pt face, name `.body`, ×N trailing `.body.monospacedDigit()` from 2; subtitle `.footnote` secondary with that want's buyer: "Ren is buying" / 「Renが買う予定」, "Bought by Ren" / 「Renが買えた」, "Needs a buyer" / 「買う人募集中」, "Ren, Hina — check with each other" / 「Ren、Hina — 確認してください」. **Your row** is a `Stepper` labelled "You · ×1" (minimum = bought for you, maximum 999), with **Remove My Want** / 「自分の分を削除」 under it while nothing is bought for you (§3.4). When you are not a wanter, the last row is **I Want This Too** / 「自分も欲しい」 (`plus.circle`, accent text), unless the bottom capsule is already I Want This Too.
   3. **Buying** / 「買う人」, rows that apply:
      - **Put on Someone's List…** / 「誰かの買う物にする…」: a `Menu` of active members other than you ("Put on Aoi's List" / 「Aoiの買う物にする」), when a want needs a buyer.
      - **Buy It Instead…** / 「代わりに自分が買う…」, when someone else is buying.
      - **Stop Buying** / 「買うのをやめる」, when you are buying something unbought.
   4. **Sold Out** / 「完売」: "Mark as Sold Out" / 「完売にする」 (`xmark.circle`); when sold out: "Sold out · Ren, 11:02" with a trailing **Available Again**.
-- **Bottom** (`safeAreaBar` on iOS 26, `safeAreaInset` on iOS 18), always attached: one full-width capsule 50 pt with the item's next step: **Mark as Bought** (you are buying something unbought), **I'll Buy** (a want needs a buyer), **I Want This Too** (you are not a wanter); when none applies, the status line in the same height. "I'll Buy" appears only here in the sheet.
+- **Bottom** (`safeAreaBar` on iOS 26, `safeAreaInset` on iOS 18), always attached: one full-width capsule 50 pt with the item's next step: **Mark as Bought** (you are buying something unbought), **I'll Buy** (a want needs a buyer), **I Want This Too** (you are not a wanter); when none applies, the status line in the same height. "I'll Buy" appears only here in the sheet. When editing is off, the reason sits in `.footnote` secondary above the capsule, and every control is off. On iOS 26 the bottom scroll edge is `.hard`, so rows that pass under the capsule never read through its glass. The list starts 4 pt under the title, with compact section spacing.
 - **Removed while open**: the content is replaced in place by "Aoi removed this item" / 「Aoiがこのアイテムを削除しました」 with the close button; the sheet never dismisses by itself.
 
 ### 5.7 Decide sheet
@@ -533,7 +533,7 @@ Opened by selecting an item row. Everything about one item, with every action vi
 A disagreement is a question with names and values (§3.6).
 
 - Sheet, `.presentationDetents([.medium, .large])`. Nav title "Decide" / 「決める」.
-- Content (custom, left-aligned): context `.footnote` secondary "新作カードゲーム · 全部アイツのせい" with the cut thumbnail; the question `.title3.bold`; one sentence `.subheadline` secondary that says what happened ("Ren and Sora both said they'd buy it at 11:05. Aoi wants 1." / 「11:05にRenとSoraの両方が買うことにしました。Aoiは1個欲しい。」).
+- Content (custom, left-aligned): context `.footnote` secondary "新作カードゲーム · 全部アイツのせい" with the cut thumbnail; the question `.title3.bold`; one sentence `.subheadline` secondary that says what happened ("Ren and Sora each said they'd buy it at 11:05. Aoi wants 1." / 「11:05にRen、Soraがそれぞれ買うことにしました。Aoiは1個欲しい。」). When it happened reads "at 11:05" today and "on Aug 10 at 22:58" another day (「8月10日 22:58に」). Both person questions about copies end with how many the wanter wants, so Count Both can be read against it. Japanese sentences run together with no space after 「。」.
 - Choices: plain button rows (44 pt+) on card surfaces, no chevrons: the value or person in `.body.semibold`, who set it or what it does in `.footnote` secondary, the person's face leading. One tap decides.
 - **Decide Later** / 「あとで決める」: a text button under the choices; swiping down does the same.
 - Footer: "Everyone in the plan will see your choice." / 「選んだ内容はメンバー全員に通知されます。」 and, when more are open, "1 more to decide · Next" / 「あと1件・次へ」.
@@ -678,7 +678,7 @@ Sheet, `.large`. Title "New Plan" / 「新しいプラン」. Toolbar: close (×
 Push from the latest-activity row or People and Settings. It is the Profile inbox (`refreshNotifications`, `loadMoreNotifications`, store L1089-1134) filtered to this plan and **grouped**.
 
 - Sections by day: "Today" / 「今日」, "Yesterday" / 「昨日」, then dates.
-- Row (a `NavigationLink`, with chevron): actor's 28 pt face, text `.subheadline` with the actor's name in `.semibold`, a second line `.footnote` secondary with the circle and space, time trailing `.footnote` secondary. Unread: an 8 pt dot in the accent text colour (olive light, lime dark) leading the time, and VoiceOver "Unread". A "For you" / 「自分の分」 capsule (`.caption2.semibold`) when the event touched your wants or your errands.
+- Row (a `NavigationLink`, with chevron): actor's 28 pt face, text `.subheadline` with the actor's name in `.semibold`, a second line `.footnote` secondary with the circle and space, time trailing `.footnote` secondary. Unread: an 8 pt dot in the accent text colour (olive light, lime dark) leading the time, and VoiceOver "Unread". A "For you" / 「自分の分」 capsule (`.caption2.semibold`) under the time when the event touched your wants or your errands, so it never splits the sentence or the place line. The sentence is one text and wraps as one. At accessibility sizes the time and the capsule move under the text.
 - Tap → Circle screen; a single-item group opens its Item sheet too; a decision opens the Decide sheet. Rows are marked read when they have been on screen for a second, by the group's event-ID range (batched `markNotificationRead`).
 - Pull to refresh.
 - Your own changes are not listed: the server never sends an event to the person who made it, and Activity reads only the inbox.
@@ -775,7 +775,7 @@ The rule for this tab: **what you tap changes at once, what others do arrives wi
 ### 7.2 Changes from others
 
 - A changed row gets a neutral highlight (`Color.primary.opacity(0.06)`) that fades to 0 over 1.6 s ease-out. Nothing else about the row moves.
-- The status line appends " · just now" / 「・たった今」 for 10 s ("Ren is buying · just now").
+- VoiceOver's label for the row appends " · just now" / 「・たった今」 for 10 s ("Ren is buying · just now"). The visible status line does not, so its width and height never change when a friend acts.
 - Counts in the lens chips and day headers roll.
 
 ### 7.3 Rows that appear or disappear
@@ -797,7 +797,7 @@ The rule for this tab: **what you tap changes at once, what others do arrives wi
 
 A member can edit offline once this device holds the plan's offline edit permission, which it receives during a connected session (`offlineMutationAuthority`, store L1983-2008). Then every content action commits to the local document at once and sends later.
 
-When editing is not possible, verbs, ticks and Me Too are disabled, and the reason shows as a notice row (decided on appear) and in the subtitle:
+When editing is not possible, verbs, ticks and Me Too are off, and the reason shows as a notice row (decided on appear), in the subtitle, above the Item sheet's capsule, and as a toast when an off control is tapped (§5.3.1):
 
 | Cause | Text |
 |---|---|
@@ -805,7 +805,7 @@ When editing is not possible, verbs, ticks and Me Too are disabled, and the reas
 | Unsent changes in recovery | "Send or discard unsent changes first" / 「未送信の変更を送るか破棄してください」 |
 | 1,000 unsent changes | "Connect to send 1,000 waiting changes" / 「送信待ちの1,000件を送るには接続してください」 |
 | Archived plan | "Archived. Only Mika can reopen it." |
-| A circle being combined (§3.6) | "Combining…" on that circle's rows only |
+| A circle being combined (§3.6) | "Combining…" / 「まとめています…」 on that circle's rows only; a tap or the Item sheet says "This circle is being combined. Try again in a moment." / 「このサークルはまとめている途中です。少し待ってからもう一度お試しください。」 |
 
 Your own unsent claims and purchases carry the `clock` glyph (§5.3.3), and the item sheet says "Not sent yet — others can't see this until you're online." / 「未送信 — オンラインになるまで他の人には見えません。」
 
@@ -1004,6 +1004,24 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 130. **The Map's plan card puts Open in Plan under its text.** Beside the text, the button left 170 pt for "2 items wanted here · You're buying 1", which broke at the separator; when both circles of a space are in the plan, each card names its circle.
 131. **The readable width is 680 pt from the section insets, not the readable content guide.** The guide changes with Dynamic Type and is narrower than the cards drawn elsewhere at 680 pt; one number keeps the list and the Decide sheet aligned.
 132. **Sheets open at `.large` in iPhone landscape and as form sheets on iPad.** A medium detent in landscape leaves a strip too short for the content; on iPad, detents do not apply to form sheets.
+
+133. **The plan subtitle shows why editing is off before "Offline".** A device that never connected is refused, not out of signal, and "Offline" sent people looking for a network problem.
+134. **The lens chips grow with their text.** A fixed 34 pt capsule clipped the count at larger sizes; 7 pt vertical padding over a 34 pt minimum keeps the default look.
+135. **One capsule slides behind the chips instead of a `matchedGeometryEffect` per chip.** Each chip owning a copy of the highlight made two capsules cross-fade mid-switch; one capsule at the selected chip's anchor slides and nothing else moves.
+136. **A lens change swaps the list without animation.** The diffable update animated rows sliding between lenses, which read as the list scrolling; only the highlight moves.
+137. **The chips' glass turns to `.identity` when selected rather than being removed.** An `if` around the modifier changed the view's identity, and the label vanished for a frame on every switch.
+138. **At accessibility sizes the circle row stacks the name over the pill and count.** Beside a wrapped name the count and pill had about 60 pt and broke one character per line.
+139. **An off control still takes its tap and says why.** A disabled button let the tap fall through to the cell, which opened the Item sheet; the reason as a toast answers the question the tap asks.
+140. **"just now" is spoken, not shown.** Appending it to the status line changed the line's width for ten seconds after every friend's change and could push it to a second line.
+141. **The Item sheet's short detent is 0.64 of the screen.** At `.medium` the bottom capsule covered the last want; 0.64 shows the summary and three wants above it on a 402 pt phone.
+142. **The Item sheet does not repeat "already bought" under your stepper.** The want's own subtitle says "Bought by Aoi", and Remove My Want is simply absent while something is bought for you.
+143. **The Circle screen footer is worded from your side.** Its sum counts only your purchases, so "Nothing bought here yet" was false when a friend had bought here.
+144. **Combining has a sentence of its own.** "Combining…" alone did not say that the wait is short or that trying again works.
+145. **Japanese dates put the weekday in full-width brackets after the date.** 「8月11日（日）」 is how event pages and catalogs write it; 「日, 8月11日」 copied the English order.
+146. **Hall headers keep the app's hall names.** "West Halls" and "East 1–3" follow the catalog's map grouping, the same names the Map tab uses, so a person never sees two names for one hall.
+147. **The selected lens is stored under a key namespaced by the server environment, and a scenario launch clears it.** Plan IDs repeat across Debug scenarios and environments, so a lens chosen in one leaked into another.
+148. **The Decide sentence says when as one phrase.** Today it is "at 11:05"; another day it is "on Aug 10 at 22:58", where a date and time in one slot read "at Aug 10 at 22:58".
+149. **"For you" sits under the time in Activity.** Inline after the sentence it split the sentence and left "×2" on a line of its own.
 
 ## 13. Open questions
 
