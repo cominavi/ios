@@ -10,6 +10,7 @@
 |---|---|---|
 | Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`); the East halls from the campus plan (`PLAN_BUILDINGS`), because their OpenStreetMap footprint leaves out the annexes | As mapped, or by the building transform; checked against the GSI aerial photo with `measure_outlines.py` |
 | Hall inner walls, galleria, atrium (1F, 4F), Rooftop Exhibition Area and the corridor to S3/S4 (4F), Entrance Hall, Entrance Plaza, Event Plaza, South Concourse, South Halls 2F passage, U11 deck | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one affine transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`); the 2F decks around the Conference Tower use `conference-2f`, fitted to the deck itself, because the tower's roof (the `conference` fit) leans about 20 m in the photo |
+| Stairs, escalators, elevators (`PLAN_VERTICALS`) | The campus plan, page 1 and page 2 | The plan's own labels: "UP" (page 1) at the foot of a flight, "DWON" (page 2) at its head, "EV" at an elevator; a Galleria point is the midpoint of the two labels. Placed by the building transforms |
 | Connecting Bridge and the covered walkway to the Entrance Hall | GSI aerial photo (`seamlessphoto`, zoom 18); both appear on the campus plan, 2F | Traced on the photo, because the plan draws them several metres off |
 | Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight |
 | Site boundary | Union of the buildings, halls and walkways, closed over gaps under 50 m | Computed |
@@ -66,12 +67,15 @@ Connecting Bridge and its walkway to the Entrance Hall, the Entrance Hall and
 Entrance Plaza, the Event Plaza, the South Concourse, the South Halls 2F
 passage and the deck to U11 (2F), the Yagura Bridge (2F) and its north
 stairs, the West Atrium (1F), on 4F the Atrium gallery, the Rooftop
-Exhibition Area and the corridor to S3/S4, and a label for each hall. On 2F
-every walkway joins the others: the Galleria, the Connecting Bridge, the
-Entrance Hall, the Entrance Plaza and everything around it. On 4F the Atrium
+Exhibition Area and the corridor to S3/S4, 22 more stairs, escalators and
+elevators from the plan, and a label for each hall. On 2F every walkway joins
+the others: the Galleria, the Connecting Bridge, the Entrance Hall, the
+Entrance Plaza and everything around it. On 4F the Atrium
 gallery, the Rooftop and the corridor join W3 and W4.
 
-Not yet: doorways, the other stairs, escalators and elevators, facilities, the
+Not yet: doorways; the stairs and escalators of the South Halls, of the
+Conference Tower above 2F, inside E7/E8, north of the Atrium and along the
+walkway from the Connecting Bridge; facilities; the
 link through the South building's rooms from the 4F corridor into S3/S4, the
 station walkways, and edge corrections where an OpenStreetMap footprint is more
 than 2 m off the photo.

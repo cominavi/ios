@@ -2735,6 +2735,666 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7988522,
+     35.632248
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-01",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7986129,
+     35.63213
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-02",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.79841,
+     35.6321661
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-03",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.798152,
+     35.6320388
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-04",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7980319,
+     35.6318435
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-05",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7978042,
+     35.6317312
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-06",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7975321,
+     35.6317331
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-07",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7973014,
+     35.6316194
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-08",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7971829,
+     35.6314248
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-09",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7969536,
+     35.6313118
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-10",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.796608,
+     35.6312775
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-11",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7965255,
+     35.6311006
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-stairs-12",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stairs between the Galleria 1F and 2F at the end of a void"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.794508,
+     35.6289638
+    ]
+   },
+   "properties": {
+    "id": "vertical.atrium-escalator",
+    "class": "vertical",
+    "kind": "escalator",
+    "levels": [
+     1,
+     4
+    ],
+    "name": {
+     "ja": "アトリウムエスカレーター",
+     "en": "Atrium escalator"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "In the Atrium void, 1F to 4F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7947447,
+     35.62934
+    ]
+   },
+   "properties": {
+    "id": "vertical.atrium-south-stairs",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "アトリウム南階段",
+     "en": "Atrium south stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Southwest corner of the Atrium, up to the South Concourse"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.794685,
+     35.6292983
+    ]
+   },
+   "properties": {
+    "id": "vertical.atrium-south-escalator",
+    "class": "vertical",
+    "kind": "escalator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "アトリウム南エスカレーター",
+     "en": "Atrium south escalator"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Beside the Atrium south stairs, up to the South Concourse"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7942918,
+     35.6278925
+    ]
+   },
+   "properties": {
+    "id": "vertical.passage-stairs-west-halls",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "2階通路階段（西展示棟）",
+     "en": "2F passage stairs by the West Halls"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "From the South Halls 2F passage, along W2, down to the waterside road (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7933749,
+     35.6291003
+    ]
+   },
+   "properties": {
+    "id": "vertical.passage-stairs-event-plaza",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "2階通路階段（イベントプラザ側）",
+     "en": "2F passage stairs by the Event Plaza"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "From the South Halls 2F passage, near the Event Plaza, down to the waterside road (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7933221,
+     35.6290776
+    ]
+   },
+   "properties": {
+    "id": "vertical.passage-elevator-event-plaza",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "2階通路エレベーター（イベントプラザ側）",
+     "en": "2F passage elevator by the Event Plaza"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Beside the 2F passage stairs by the Event Plaza"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7941756,
+     35.6301979
+    ]
+   },
+   "properties": {
+    "id": "vertical.entrance-plaza-escalator",
+    "class": "vertical",
+    "kind": "escalator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "エントランスプラザエスカレーター",
+     "en": "Entrance Plaza escalator"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "From the Entrance Plaza down to 1F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7942052,
+     35.6300527
+    ]
+   },
+   "properties": {
+    "id": "vertical.entrance-hall-elevators",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "会議棟エレベーター",
+     "en": "Conference Tower elevators"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "East end of the Entrance Hall; they go on up the tower"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952845,
+     35.630515
+    ]
+   },
+   "properties": {
+    "id": "vertical.entrance-hall-bridge-stairs",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "エントランスホール階段",
+     "en": "Entrance Hall stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "End of the Entrance Hall where the walkway from the Connecting Bridge arrives"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952176,
+     35.6305738
+    ]
+   },
+   "properties": {
+    "id": "vertical.entrance-hall-bridge-elevator",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "エントランスホールエレベーター",
+     "en": "Entrance Hall elevator"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Beside the Entrance Hall stairs"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7927482,
      35.6314287
     ]
