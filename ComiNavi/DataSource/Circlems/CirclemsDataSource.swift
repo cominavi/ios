@@ -1134,6 +1134,31 @@ final class CirclemsDataSource {
         return circles
     }
 
+    /// The catalog area name of every block, keyed by block ID, such as
+    /// the wall area of a wall block (`BigSightVenue.isWallArea`).
+    func blockAreaNames() async -> [Int: String] {
+        let comiketNumber = Int(comiketId) ?? 0
+        return (try? await sqliteMain.read { database in
+            try Row.fetchAll(
+                database,
+                sql: """
+                    SELECT block.id AS blockId, area.name AS areaName
+                    FROM ComiketBlockWC AS block
+                    JOIN ComiketAreaWC AS area
+                      ON area.comiketNo = block.comiketNo
+                     AND area.id = block.areaId
+                    WHERE block.comiketNo = ?
+                    """,
+                arguments: [comiketNumber]
+            ).reduce(into: [Int: String]()) { result, row in
+                guard let blockID: Int = row["blockId"],
+                      let areaName: String = row["areaName"]
+                else { return }
+                result[blockID] = areaName
+            }
+        }) ?? [:]
+    }
+
     func notificationCircle(publicCircleID: Int) async -> CatalogNotificationCircle? {
         let circle = await getCircle(publicCircleID: publicCircleID)
         guard let circle else { return nil }
