@@ -585,11 +585,14 @@ final class UnifiedMapHostView: UIView {
         usesVectorBaseMap: Bool = VectorBaseMapSwitch.isEnabled
     ) {
         self.appearance = appearance
-        self.usesVectorBaseMap = usesVectorBaseMap
         _ = Self.ambientCacheConfiguration
+        // A style that cannot be composed falls back to the current map as a
+        // whole, so the scene keeps drawing the raster venue.
         if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: VenueStyleFilter.defaultLevel) {
+            self.usesVectorBaseMap = true
             basemapView = MLNMapView(frame: .zero, styleJSON: json)
         } else {
+            self.usesVectorBaseMap = false
             basemapView = MLNMapView(frame: .zero, styleURL: Self.styleURL(for: appearance))
         }
         super.init(frame: frame)
@@ -2948,8 +2951,10 @@ final class UnifiedBigSightScene: SKScene {
                 : 0
             marker.node.isHidden = marker.node.alpha <= 0
             if let venueID = marker.venueID {
+                // Any part of the vector fade counts, also mid-way while
+                // search dims an unmatched badge below the target cutoff.
                 let fadedByVectorNames =
-                    vectorBadgeOpacity <= 0.05
+                    vectorBadgeOpacity < 1
                     && UnifiedMapLevelOfDetail.opacity(
                         at: zoom,
                         minimumZoom: marker.minimumZoom,
