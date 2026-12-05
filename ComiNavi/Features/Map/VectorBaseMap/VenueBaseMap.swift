@@ -82,6 +82,16 @@ enum VenueBaseMap {
         return result
     }
 
+    /// Whether the bundled base map has `facility` features. Until it does,
+    /// the scene keeps its curated facility icons with the vector map.
+    static let bundledHasFacilities: Bool = (try? load()).map(hasFacilities) ?? false
+
+    static func hasFacilities(_ collection: [String: Any]) -> Bool {
+        ((collection["features"] as? [Any]) ?? []).contains {
+            (($0 as? [String: Any])?["properties"] as? [String: Any])?["class"] as? String == "facility"
+        }
+    }
+
     /// The geometry of the venue boundary (`class: site`), which covers
     /// OpenStreetMap.
     static func siteGeometry(in collection: [String: Any]) -> [String: Any]? {
