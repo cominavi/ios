@@ -281,6 +281,15 @@ final class AgentDriverTests: XCTestCase {
             }
             element.pinch(withScale: CGFloat(scale), velocity: CGFloat(velocity))
             return "pinched id \(words[0]) by \(scale) at \(velocity)/s"
+        case "touches":
+            // touches <host path to a JSON file>: several fingers, each with
+            // its own down, moves and lift, such as one finger lifted early.
+            let path = tail(after: 1)
+            guard !path.isEmpty else { throw DriverError("usage: touches <host path to JSON>") }
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let script = try JSONDecoder().decode(TouchScript.self, from: data)
+            try TouchSynthesizer.perform(script)
+            return "performed \(script.fingers.count) fingers"
         case "wait":
             let (selector, timeout) = try Self.splitTimeout(rest, default: 10)
             let (_, description) = try resolve(selector, timeout: timeout)
@@ -402,6 +411,76 @@ final class AgentDriverTests: XCTestCase {
     @MainActor
     private func tap(at point: CGPoint) {
         coordinate(point).tap()
+    }
+
+    // MARK: - Multi-touch
+
+    /// Fingers for `touches`. Each finger is a list of `[seconds, x, y]`
+    /// samples in screen points: down at the first, moves through the
+    /// middle ones, lifted at the last.
+    struct TouchScript: Decodable {
+        let fingers: [[[Double]]]
+    }
+
+    /// Multi-touch input that XCUITest's public API cannot express (one
+    /// finger lifted while the other moves on), through the event records
+    /// XCUITest itself uses for `pinch`. These are private XCTest classes,
+    /// looked up at run time; the driver reports an error if they are gone.
+    enum TouchSynthesizer {
+        private typealias InitPath = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Unmanaged<AnyObject>
+        private typealias Move = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
+        private typealias Lift = @convention(c) (AnyObject, Selector, Double) -> Void
+        private typealias InitRecord = @convention(c) (AnyObject, Selector, NSString, Int) -> Unmanaged<AnyObject>
+        private typealias Add = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+        private typealias Synthesize = @convention(c) (
+            AnyObject, Selector, AutoreleasingUnsafeMutablePointer<NSError?>?
+        ) -> Bool
+
+        private static func function<T>(_ object: AnyObject, _ name: String, as type: T.Type) throws -> (Selector, T) {
+            let selector = NSSelectorFromString(name)
+            guard let object = object as? NSObject, object.responds(to: selector) else {
+                throw DriverError("XCTest no longer has \(name)")
+            }
+            return (selector, unsafeBitCast(object.method(for: selector), to: type))
+        }
+
+        private static func allocate(_ className: String) throws -> AnyObject {
+            guard let type = NSClassFromString(className) as? NSObject.Type else {
+                throw DriverError("XCTest no longer has \(className)")
+            }
+            // Leaked on purpose: a few objects per command in a test runner.
+            return type.perform(NSSelectorFromString("alloc")).takeUnretainedValue()
+        }
+
+        static func perform(_ script: TouchScript) throws {
+            let record = try allocate("XCSynthesizedEventRecord")
+            let (initRecord, makeRecord) = try function(record, "initWithName:interfaceOrientation:", as: InitRecord.self)
+            let event = makeRecord(record, initRecord, "cominavi touches" as NSString, 1).takeUnretainedValue()
+            let (add, addPath) = try function(event, "addPointerEventPath:", as: Add.self)
+            for finger in script.fingers {
+                guard let first = finger.first, first.count == 3, finger.count >= 2 else {
+                    throw DriverError("each finger needs at least two [seconds, x, y] samples")
+                }
+                let allocated = try allocate("XCPointerEventPath")
+                let (initPath, makePath) = try function(allocated, "initForTouchAtPoint:offset:", as: InitPath.self)
+                let path = makePath(
+                    allocated, initPath, CGPoint(x: first[1], y: first[2]), first[0]
+                ).takeUnretainedValue()
+                let (moveSelector, move) = try function(path, "moveToPoint:atOffset:", as: Move.self)
+                for sample in finger.dropFirst() {
+                    guard sample.count == 3 else { throw DriverError("a sample is [seconds, x, y]") }
+                    move(path, moveSelector, CGPoint(x: sample[1], y: sample[2]), sample[0])
+                }
+                let (liftSelector, lift) = try function(path, "liftUpAtOffset:", as: Lift.self)
+                lift(path, liftSelector, finger[finger.count - 1][0])
+                addPath(event, add, path)
+            }
+            let (synthesizeSelector, synthesize) = try function(event, "synthesizeWithError:", as: Synthesize.self)
+            var error: NSError?
+            guard synthesize(event, synthesizeSelector, &error) else {
+                throw DriverError("the touches were not delivered: \(error?.localizedDescription ?? "no error")")
+            }
+        }
     }
 
     // MARK: - Alerts

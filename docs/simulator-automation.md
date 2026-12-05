@@ -236,6 +236,7 @@ Commands:
 | `tap-point <x> <y>`, `long-press <selector>` | Point tap; one-second press |
 | `type <text>`, `key return\|delete\|escape\|tab` | Keyboard input; fails unless a field has keyboard focus |
 | `swipe up\|down\|left\|right` | Drag across the middle of the app |
+| `touches <host path>` | Several fingers from a JSON file, `{"fingers": [[[seconds, x, y], ...], ...]}`: each finger goes down at its first sample, moves through the others and lifts at its last, so one finger can lift while another moves on |
 | `wait [--timeout s] <selector>`, `gone [--timeout s] <selector>` | Poll until an element appears or disappears (default 10 s) |
 | `tree [--all]` | Flattened accessibility tree |
 | `shot <host path>` | PNG screenshot of the app |

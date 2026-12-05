@@ -262,7 +262,7 @@ url <url> | tap id|label|text <value> | tap-point <x> <y> | long-press <selector
 type <text> | key return|delete|escape|tab | swipe up|down|left|right |
 wait [--timeout s] <selector> | gone [--timeout s] <selector> | tree [--all] |
 shot <host path> | alert | alert-tap <button label> | orientation portrait|left|right |
-pinch <id> <scale> <velocity> | home | stop
+pinch <id> <scale> <velocity> | touches <host path to JSON> | home | stop
 
 Input goes through idb on an iPhone Duo and through AXe elsewhere. The
 accessibility tree (`ui`, `wait`) always comes from AXe. The driver is a
