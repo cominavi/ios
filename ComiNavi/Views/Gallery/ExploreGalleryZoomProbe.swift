@@ -363,6 +363,15 @@ final class ExploreGalleryZoomProbe {
         if let clipTop = snapshot.clipTop {
             record.number("clipTop", Double(clipTop))
         }
+        if let mask = collectionView.layer.mask {
+            // The mask's frame as it reaches the screen, in viewport points:
+            // only what it covers is drawn.
+            let frame = (mask.presentation() ?? mask).frame
+            record.numbers("mask", [
+                Double(frame.minX - origin.x), Double(frame.minY - origin.y),
+                Double(frame.width), Double(frame.height),
+            ])
+        }
         recordBars(&record, collectionView: collectionView, origin: origin)
         record.number("contentHeight", collectionView.contentSize.height)
         record.number("viewY", collectionView.convert(CGPoint.zero, to: nil).y)

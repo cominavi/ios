@@ -8,7 +8,7 @@ the output folder and checks it with zoom-probe-analyze.py:
     export COMINAVI_SIM_UDID=<udid>
     python3 -I Scripts/sim/zoom-probe-run.py --out build/zoom-probe            # every scenario
     python3 -I Scripts/sim/zoom-probe-run.py --out build/zoom-probe top bottom # some
-    python3 -I Scripts/sim/zoom-probe-run.py --record ...                      # + MP4 per scenario
+    python3 -I Scripts/sim/zoom-probe-run.py --record ...                      # + MP4, scanned for blank frames
     python3 -I Scripts/sim/zoom-probe-run.py --reduce-motion --tag rm ...      # no overshoot allowed
     python3 -I Scripts/sim/zoom-probe-run.py --text-size accessibility-large --tag ax ...
 
@@ -567,20 +567,39 @@ def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, ud
         capture_output=True, text=True,
     )
     # Frame times depend on what else the Mac runs: other builds slow the
-    # Simulator down.
+    # Simulator down, and so does a Mac that pages.
     load_end = os.getloadavg()
     output = (
         f"load average {load_start[0]:.2f} {load_start[1]:.2f} {load_start[2]:.2f} at the start, "
-        f"{load_end[0]:.2f} {load_end[1]:.2f} {load_end[2]:.2f} at the end\n"
+        f"{load_end[0]:.2f} {load_end[1]:.2f} {load_end[2]:.2f} at the end; {swap_usage()}\n"
     ) + report.stdout
+    failed = report.returncode != 0
     logged = sum(
         len(results) for results in json.loads((arguments.out / f"{name}.json").read_text()).values()
     )
     if logged != EXPECTED_GESTURES[scenario]:
         output += f"FAIL: {logged} pinches logged, {EXPECTED_GESTURES[scenario]} performed\n"
+        failed = True
+    if recorder:
+        # The pixels, independently of the probe: no recorded frame shows
+        # the content area empty.
+        scan = subprocess.run(
+            [sys.executable, "-I", str(SCRIPT_DIR / "blank-frame-scan.py"), str(arguments.out / f"{name}.mp4")],
+            capture_output=True, text=True,
+        )
+        output += scan.stdout
+        if scan.returncode != 0:
+            output += "FAIL: the recording has blank frames\n"
+            failed = True
     (arguments.out / f"{name}.txt").write_text(output)
     print(output.strip())
-    return report.returncode != 0 or logged != EXPECTED_GESTURES[scenario]
+    return failed
+
+
+def swap_usage() -> str:
+    """The Mac's swap in use, as `sysctl vm.swapusage` reports it."""
+    result = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True)
+    return "swap " + " ".join(result.stdout.split()) if result.returncode == 0 else "swap unknown"
 
 
 if __name__ == "__main__":

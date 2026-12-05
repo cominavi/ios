@@ -139,6 +139,14 @@ prints:
   such as the navigation bar), with the cells built, added and removed.
   Over RELEASE_CPU_LIMIT_MS fails: the release must cost no more than an
   ordinary frame at 120 Hz.
+- mask: the zoom cuts its picture off above the content a scroll shows
+  with a mask layer (read from the layer itself). In every frame that has
+  one, its top must be on screen (a line above the screen cuts nothing
+  visible, and a mask there would hide the whole grid) and it must cover
+  the viewport from that line to the bottom edge, side to side. `blank`:
+  pinch and settle frames in which no drawn cell (opacity over 0.01) has
+  its center in the part of the viewport the mask leaves drawn. Any frame
+  that fails either fails the gesture.
 - opened: a card's detail page opened during the gesture. Fails: no
   scenario taps a card, and a touch that lands during a zoom never opens
   one.
@@ -575,6 +583,42 @@ def release_components(gesture: list[dict], release_index: int, frame: float) ->
     return [[steps[0][i], steps[1][i], steps[2][i]] for i in range(3)]
 
 
+def mask_coverage(result: dict, gesture: list[dict]) -> None:
+    """The mask covers the viewport below its line, and every pinch and
+    settle frame draws a cell there."""
+    fail = result["failures"]
+    masked = []
+    uncovered = []
+    blank = []
+    for row in gesture:
+        width, height = row["viewport"]
+        top = 0.0
+        mask = row.get("mask")
+        if mask is None and row.get("clipTop") is not None:
+            # A log from before the probe read the mask layer: the mask was
+            # three viewports wide and tall from the line down.
+            mask = [-width, row["clipTop"], 3 * width, 3 * height]
+        if mask is not None:
+            x, y, w, h = mask
+            masked.append(row["frame"])
+            top = max(y, 0.0)
+            if y < -0.5 or y >= height or x > 0.5 or x + w < width - 0.5 or y + h < height - 0.5:
+                uncovered.append((row["frame"], [round(v, 1) for v in mask]))
+        if row["phase"] not in ("pinch", "settle"):
+            continue
+        drawn = any(
+            c[9] >= VISIBLE_ALPHA and 0 <= c[2] <= width and top <= c[3] <= height
+            for c in row.get("cells", [])
+        )
+        if not drawn:
+            blank.append(row["frame"])
+    result["mask"] = {"frames": len(masked), "uncovered": len(uncovered), "blank": len(blank)}
+    if uncovered:
+        fail.append(f"{len(uncovered)} frames with a mask that leaves the viewport undrawn: {uncovered[:5]}")
+    if blank:
+        fail.append(f"{len(blank)} pinch or settle frames draw no cell on screen: frames {blank[:10]}")
+
+
 def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool = True) -> dict:
     result: dict = {
         "frames": len(gesture),
@@ -582,6 +626,7 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         "failures": [],
     }
     fail = result["failures"]
+    mask_coverage(result, gesture)
     # This gesture's rows and the previous one's: the bars' open inset.
     context = (previous or []) + gesture
 
@@ -1342,7 +1387,8 @@ def describe(index: int, result: dict) -> str:
         f"  anchor {result['anchor']} pt, fingers {result['fingers']} pt "
         f"(twist {result['fingerTwist']} pt), lock {result.get('lock')} pt, scale {result['scale'] * 100:.3f} %, "
         f"rubber band {result['rubberBand']['frames']} frames {result['rubberBand']['error'] * 100:.3f} %, "
-        f"crossfade {result.get('crossfade')}, shared card {result.get('shared')}, bars {result.get('bars')}",
+        f"crossfade {result.get('crossfade')}, shared card {result.get('shared')}, bars {result.get('bars')}, "
+        f"mask {result.get('mask')}",
         f"  rebase {result['rebase']}, release {result.get('release')}, clock {result.get('clock')} ms, "
         f"settle {result.get('settle')} pt, settle anchor {result.get('settleAnchor')} pt, "
         f"hand-off {result.get('handoff')}",
