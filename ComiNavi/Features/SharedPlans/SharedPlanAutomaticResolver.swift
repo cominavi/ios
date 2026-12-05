@@ -7,9 +7,11 @@ import Foundation
 /// Exactly one device acts on each: the one that authored the candidate
 /// with the greatest change hash (`isDesignatedHere`). It sends the same
 /// explicit operation a person would, once, and only while the plan is in
-/// sync. A conflict that stays open for ten minutes while this device is in
-/// sync, because the designated device is away, becomes a one-tap decision
-/// for anyone ("Combine Lists").
+/// sync. A conflict that stays open for ten minutes after this device first
+/// saw it in sync, because the designated device is away, becomes a one-tap
+/// decision for anyone ("Combine Lists"). The first-seen times outlive a
+/// relaunch, so reopening the app does not restart the ten minutes; a new
+/// decision appears only while the plan is in sync.
 @MainActor
 @Observable
 final class SharedPlanAutomaticResolver {
@@ -40,13 +42,41 @@ final class SharedPlanAutomaticResolver {
     /// plan shows them as one-tap decisions.
     private(set) var unsettledConflictIDs: [String: Set<String>] = [:]
 
+    /// Where the first-seen times are kept between launches.
+    struct Storage {
+        let defaults: UserDefaults
+        let key: String
+    }
+
     @ObservationIgnored private let clock: @MainActor () -> Date
-    @ObservationIgnored private var firstSeenInSync: [String: [String: Date]] = [:]
+    @ObservationIgnored private let storage: Storage?
+    @ObservationIgnored private var firstSeenInSync: [String: [String: Date]] = [:] {
+        didSet { if firstSeenInSync != oldValue { save() } }
+    }
+    @ObservationIgnored private var isInSync: [String: Bool] = [:]
     @ObservationIgnored private var sent: [String: Set<String>] = [:]
     @ObservationIgnored private var wakeUps: [String: Task<Void, Never>] = [:]
 
-    init(clock: @escaping @MainActor () -> Date = { Date() }) {
+    /// With no `storage`, the first-seen times last as long as the resolver,
+    /// as in tests and scenarios.
+    init(clock: @escaping @MainActor () -> Date = { Date() }, storage: Storage? = nil) {
         self.clock = clock
+        self.storage = storage
+        if let storage,
+           let stored = storage.defaults.dictionary(forKey: storage.key) as? [String: [String: Double]]
+        {
+            firstSeenInSync = stored.mapValues { $0.mapValues(Date.init(timeIntervalSince1970:)) }
+        }
+    }
+
+    private func save() {
+        guard let storage else { return }
+        let plans = firstSeenInSync.filter { !$0.value.isEmpty }
+        if plans.isEmpty {
+            storage.defaults.removeObject(forKey: storage.key)
+        } else {
+            storage.defaults.set(plans.mapValues { $0.mapValues(\.timeIntervalSince1970) }, forKey: storage.key)
+        }
     }
 
     /// Records what is open and returns the settlements this device should
@@ -56,6 +86,7 @@ final class SharedPlanAutomaticResolver {
         let open = Set(input.resolutions.map(\.id))
         firstSeenInSync[planID] = firstSeenInSync[planID]?.filter { open.contains($0.key) }
         sent[planID] = sent[planID]?.intersection(open)
+        isInSync[planID] = input.isInSync
 
         var settlements: [Settlement] = []
         if input.isInSync, input.canWrite {
@@ -82,8 +113,11 @@ final class SharedPlanAutomaticResolver {
     func reevaluate(planID: String) {
         let now = clock()
         let seen = firstSeenInSync[planID] ?? [:]
-        let due = Set(seen.filter { now.timeIntervalSince($0.value) >= Self.fallbackDelay }.keys)
+        var due = Set(seen.filter { now.timeIntervalSince($0.value) >= Self.fallbackDelay }.keys)
         let current = unsettledConflictIDs[planID] ?? []
+        // A stale copy, such as the one read at launch before the plan
+        // syncs, may hold conflicts that were settled elsewhere.
+        if isInSync[planID] != true { due.formIntersection(current) }
         if current != due { unsettledConflictIDs[planID] = due.isEmpty ? nil : due }
 
         wakeUps[planID]?.cancel()
@@ -107,8 +141,19 @@ final class SharedPlanAutomaticResolver {
         wakeUps[planID]?.cancel()
         wakeUps[planID] = nil
         firstSeenInSync[planID] = nil
+        isInSync[planID] = nil
         sent[planID] = nil
         unsettledConflictIDs[planID] = nil
+    }
+
+    /// Forgets every plan and what is stored, when the account's data is
+    /// cleared.
+    func forgetAll() {
+        for planID in Set(firstSeenInSync.keys).union(unsettledConflictIDs.keys).union(wakeUps.keys) {
+            forget(planID: planID)
+        }
+        firstSeenInSync = [:]
+        if let storage { storage.defaults.removeObject(forKey: storage.key) }
     }
 
     /// The write that settles a case of §3.6, whoever sends it.

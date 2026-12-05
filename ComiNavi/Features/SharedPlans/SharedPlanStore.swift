@@ -62,7 +62,7 @@ final class SharedPlanStore {
     }
     /// Settles the conflicts that need no person and tracks the ones that
     /// stayed open too long (design §3.6, §9.4).
-    let automaticResolver = SharedPlanAutomaticResolver()
+    let automaticResolver: SharedPlanAutomaticResolver
     /// When each plan stopped being up to date with the server in this
     /// launch, for People and Settings' "Last synced" (design §5.12).
     private(set) var lastSynchronizedAt: [String: Date] = [:]
@@ -160,8 +160,10 @@ final class SharedPlanStore {
         syncConnector: any SharedPlanSyncConnecting = NetworkFrameworkSharedPlanSyncConnector(),
         allowsUnconnectedContentMutations: Bool = false,
         automaticallySchedulesOutboxDrain: Bool = true,
+        automaticResolverStorage: SharedPlanAutomaticResolver.Storage? = nil,
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) {
+        self.automaticResolver = SharedPlanAutomaticResolver(storage: automaticResolverStorage)
         self.persistence = persistence
         self.remote = remote
         self.inviteCapabilityVault = inviteCapabilityVault
@@ -197,6 +199,12 @@ final class SharedPlanStore {
                 account: "\(AppEnvironment.current.storageNamespace).\(url.lastPathComponent)"
             ),
             syncRequestAuthorizer: syncRequestAuthorizer,
+            // The ten minutes before an unsettled conflict becomes a
+            // decision outlive a relaunch (§9.4).
+            automaticResolverStorage: .init(
+                defaults: .standard,
+                key: "SharedPlanAutomaticResolver.firstSeen.\(AppEnvironment.current.storageNamespace).\(url.lastPathComponent)"
+            ),
             actorUserID: actorUserID
         )
     }
@@ -972,6 +980,7 @@ final class SharedPlanStore {
         let coordinators = Array(syncCoordinators.values)
         syncCoordinators.removeAll()
         syncCoordinatorBindings.removeAll()
+        automaticResolver.forgetAll()
         unconfirmedRotatedReplicaIDs.removeAll()
         rejectedReplicaIDs.removeAll()
         for coordinator in coordinators { await coordinator.stop() }

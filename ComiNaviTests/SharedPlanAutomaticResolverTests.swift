@@ -122,6 +122,42 @@ final class SharedPlanAutomaticResolverTests: XCTestCase {
         XCTAssertNil(resolver.unsettledConflictIDs["p"], "settled elsewhere, the question goes away")
     }
 
+    func testTheTenMinutesOutliveARelaunch() throws {
+        let suite = "SharedPlanAutomaticResolverTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let storage = SharedPlanAutomaticResolver.Storage(defaults: defaults, key: "firstSeen")
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        let resolution = SharedPlanBoard.AutomaticResolution(
+            kind: .combine,
+            conflict: SharedPlanDocumentConflict(conflictID: "c1", kind: .parent, path: ["circles", "1"], candidates: []),
+            wcID: 1,
+            needID: nil,
+            isDesignatedHere: false,
+            oldestRootOperationID: UUID(),
+            happenedAt: nil
+        )
+        func examine(_ resolver: SharedPlanAutomaticResolver, inSync: Bool) {
+            _ = resolver.examine(planID: "p", .init(comiketNo: 104, resolutions: [resolution], isInSync: inSync, canWrite: true))
+        }
+
+        examine(SharedPlanAutomaticResolver(clock: { now }, storage: storage), inSync: true)
+        now += 6 * 60
+        let relaunched = SharedPlanAutomaticResolver(clock: { now }, storage: storage)
+        examine(relaunched, inSync: false)
+        now += 5 * 60
+        relaunched.reevaluate(planID: "p")
+        XCTAssertNil(relaunched.unsettledConflictIDs["p"], "never on a copy that is not in sync")
+        examine(relaunched, inSync: true)
+        XCTAssertEqual(relaunched.unsettledConflictIDs["p"], ["c1"], "the ten minutes did not start again")
+
+        relaunched.forgetAll()
+        XCTAssertNil(defaults.object(forKey: "firstSeen"))
+        let afterSignOut = SharedPlanAutomaticResolver(clock: { now }, storage: storage)
+        examine(afterSignOut, inSync: true)
+        XCTAssertNil(afterSignOut.unsettledConflictIDs["p"])
+    }
+
     func testSomeoneElseKeepsARemovedWantWithoutNamingTheItem() async throws {
         let plan = try await BoardPlan()
         let need = try await plan.want("新刊", price: 500, by: "aoi")
