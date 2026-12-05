@@ -854,6 +854,49 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(slow.restOffset.y, 3_000)
     }
 
+    func testAGlideStopsWhereItIsOnceItSlowsToACrawl() {
+        let reference = CGPoint(x: 200, y: 500)
+        let settle = ExploreGallerySettle(
+            releasing: restState(columns: 3, offsetY: 3_000, under: reference),
+            referencePoint: reference,
+            velocity: ExploreGalleryVelocity(logWidth: 0, point: CGVector(dx: 0, dy: -1_200)),
+            arrangements: arrangements,
+            viewport: viewport,
+            spring: .standard,
+            glides: true
+        )
+        guard let stop = (1...720).map({ Double($0) / 120 }).first(where: { settle.glideHasStopped(at: $0) }) else {
+            return XCTFail("the glide never stopped")
+        }
+        // As a scroll view: once it is slower than the stop speed, which
+        // for 1,200 pt/s comes about two seconds before the exponential
+        // tail would reach a quarter pixel.
+        XCTAssertLessThan(abs(settle.components(at: stop).velocity.z), ExploreGallerySettle.glideStopSpeed)
+        XCTAssertGreaterThanOrEqual(
+            abs(settle.components(at: stop - 1.0 / 120).velocity.z), ExploreGallerySettle.glideStopSpeed
+        )
+        XCTAssertFalse(settle.isSettled(at: stop))
+        XCTAssertLessThan(stop, 2.5)
+        // It rests where it is, on the pixel grid: half a pixel from the
+        // frame drawn at that time.
+        let stopped = settle.stopped(at: stop, viewport: viewport)
+        XCTAssertEqual((stopped.restOffset.y * 3).rounded(), stopped.restOffset.y * 3, accuracy: 1e-9)
+        let drawn = settle.anchorPoint(at: stop)
+        let rest = stopped.restState.pose.viewportPoint(stopped.anchor)
+        XCTAssertEqual(rest.y, drawn.y, accuracy: 1.0 / 6 + 1e-9)
+        XCTAssertEqual(rest.x, drawn.x, accuracy: 1.0 / 12 + 1e-9)
+        // A pinch's own spring never stops early.
+        let pinch = ExploreGallerySettle(
+            releasing: restState(columns: 3, offsetY: 3_000, under: reference),
+            referencePoint: reference,
+            velocity: ExploreGalleryVelocity(logWidth: 0, point: CGVector(dx: 0, dy: -1_200)),
+            arrangements: arrangements,
+            viewport: viewport,
+            spring: .standard
+        )
+        XCTAssertFalse((0...720).contains { pinch.glideHasStopped(at: Double($0) / 120) })
+    }
+
     func testASettleProgressesFromItsStartToItsRest() {
         let run = pinch(from: 2, offsetY: 2_400, center: CGPoint(x: 230, y: 520), spread: 0.62)
         let settle = ExploreGallerySettle(

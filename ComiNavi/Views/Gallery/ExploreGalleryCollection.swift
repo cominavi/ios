@@ -964,6 +964,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             #endif
             if settle.isSettled(at: time) {
                 finishSettle(settle)
+            } else if settle.glideHasStopped(at: time), let collectionView {
+                // A glide that has slowed to a crawl stops where it is.
+                finishSettle(settle.stopped(at: time, viewport: viewport(of: collectionView)))
             } else {
                 // The arrangement it settles in stays built ahead (its cells
                 // from the pinch kept) until it fades in.

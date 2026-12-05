@@ -780,6 +780,10 @@ struct ExploreGallerySettle: Equatable, Sendable {
     static let glideTimeConstant: Double = 1 / (1_000 * log(1 / 0.998))
     /// Slower than this, a one-finger release does not glide.
     static let minimumGlideSpeed: CGFloat = 60
+    /// A glide slower than this, in points per second, stops where it is,
+    /// as a scroll view's deceleration does, instead of creeping on toward
+    /// its projected end for seconds.
+    static let glideStopSpeed: Double = 10
 
     init(
         releasing state: ExploreGalleryZoomState,
@@ -965,6 +969,41 @@ struct ExploreGallerySettle: Equatable, Sendable {
             placements: placements,
             links: links
         )
+    }
+
+    /// True for a glide that has slowed below `glideStopSpeed` once the
+    /// scale and the sideways motion have settled: it then ends where it is
+    /// (`stopped(at:)`).
+    func glideHasStopped(at time: Double) -> Bool {
+        guard glides else { return false }
+        let (value, rate) = components(at: time)
+        let pixel = 1 / Double(max(displayScale, 1))
+        let pointTolerance = pixel / 4
+        let scaleTolerance = pointTolerance / 1_000
+        let error = value - target
+        return abs(rate.z) < Self.glideStopSpeed
+            && abs(error.x) < scaleTolerance
+            && abs(error.y) < pointTolerance
+            && abs(rate.x) < scaleTolerance * spring.angularFrequency
+            && abs(rate.y) < pointTolerance * spring.angularFrequency
+    }
+
+    /// This settle ending at `time` where it is: its rest offset is the
+    /// whole pixel nearest the offset drawn at `time`, inside the
+    /// scrollable range of `viewport`. The rest pose is then within half a
+    /// pixel of the frame drawn at `time`.
+    func stopped(at time: Double, viewport: ExploreGalleryViewport) -> ExploreGallerySettle {
+        let value = components(at: time).value
+        var settle = self
+        settle.restOffset = viewport.restOffset(
+            y: anchor.y - CGFloat(value.z),
+            contentHeight: contentHeight,
+            displayScale: displayScale
+        )
+        settle.start = value
+        settle.velocity = .zero
+        settle.target = SIMD3(0, Double(anchor.x - settle.restOffset.x), Double(anchor.y - settle.restOffset.y))
+        return settle
     }
 
     /// True once every component is within a quarter pixel of its target
