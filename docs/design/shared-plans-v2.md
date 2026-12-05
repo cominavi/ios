@@ -59,7 +59,7 @@ Every verb is a labelled control where the information is. Faces in rows never d
 
 Secondary actions, all in the item sheet or the circle menu: Put on Aoi's List / 「Aoiの買う物にする」, Buy It Instead / 「代わりに自分が買う」, Stop Buying / 「買うのをやめる」, Correct Bought Count / 「買えた数を直す」, Add Price / 「価格を入力」, Available Again / 「完売を取り消す」, I Can't Get My Items Here / 「ここでは買えない」.
 
-Every verb shows an Undo toast ("Marked 新刊セット as bought · Undo" / 「新刊セットを買えたにしました・取り消す」) and registers the same undo with the window's `UndoManager`, so shake-to-undo and the three-finger gesture work. The toast stays 5 seconds, and until dismissed while VoiceOver or Switch Control is running. Undo rules are in §3.4.
+Every verb shows an Undo toast ("Marked 新刊セット bought · Undo" / 「新刊セットを買えたにしました・取り消す」) and registers the same undo with the window's `UndoManager`, so shake-to-undo and the three-finger gesture work. The toast stays 5 seconds, and until dismissed while VoiceOver or Switch Control is running. Undo rules are in §3.4.
 
 ---
 
@@ -214,7 +214,7 @@ While a circle is being combined, the board shows the union of both copies' want
 | Case | Question | Choices |
 |---|---|---|
 | Over-claimed want (§3.2) | "Who's buying Aoi's 新作カードゲーム?" / 「Aoiの新作カードゲームは誰が買う？」 | One per buyer: "Ren" (subtitle "Sora's claim is removed"), "Sora"; for Aoi only, also "Both — I want 2" (writes her quantity). Choosing lowers the other buyers' allocations as an explicit act. |
-| `fulfilledQuantity` written twice at once | "How many of Aoi's 新刊セット were bought?" / 「Aoiの新刊セットは何個買えた？」 | "Count Both: 2 — Ren +1, Sora +1" = base + Σ(candidate − base), where base is the value of the last assignment every candidate descends from (ledger); then each distinct candidate ("1 — only one was bought"). Equal candidates from different people are not collapsed into one silent answer. A write that depends on both candidates closes the conflict (`registerCandidates` uses the causal frontier, `document` L2286-2304). |
+| `fulfilledQuantity` written twice at once | "How many of Aoi's 新刊セット were bought?" / 「Aoiの新刊セットは何個買えた？」 | "Count Both: 2 — Ren +1, Sora +1" = base + Σ(candidate − base), where base is the value of the last assignment every candidate descends from (ledger); then each distinct candidate ("1 — only one was bought"). Equal candidates from different people are not collapsed into one silent answer. A write that depends on both candidates closes the conflict (`registerCandidates` uses the causal frontier, `document` L2286-2304), including a write of the value both recorded: Automerge's `getAll` returns a set, so the setter asks the ledger's conflict inventory before treating an equal value as a no-op, as the server's `hasRegisterConflict` does. |
 | `wantedQuantity` written twice at once | "How many does Aoi want?" / 「Aoiはいくつ欲しい？」 | "2 — set by Aoi", "3 — set on Aoi's iPad"… |
 | An allocation written twice at once with different values | "Is Ren buying Aoi's 新刊?" / 「RenはAoiの新刊を買う？」 | "Yes, 1 — set by Ren", "No — set by Mika" |
 | A sold-out key or `memberOutcome` set and cleared at once | "Is 新刊セット sold out?" / 「新刊セットは完売？」 | "Sold out — Hina", "Still available — Sora" |
@@ -356,7 +356,7 @@ There is no bell and no info glyph. Notifications live in Profile; plan activity
 
 Attached for the life of the screen under the navigation bar: `safeAreaBar(edge: .top)` on iOS 26, so the bar's scroll-edge effect covers it; on iOS 18 a `safeAreaInset(edge: .top)` on `.bar` material, with `.toolbarBackground(.visible, for: .navigationBar)` in the same material and one hairline under the inset, so there is no seam. Its contents change; the bar itself is never attached conditionally (dx §12.2 #15). At compact height (iPhone landscape) and at accessibility text sizes, the chips are the first row of the list instead and scroll away; the bar is still attached, empty, and the list's top inset drops to 0.
 
-Three **lens chips**, single selection, 16 pt leading inset under the bar (none in the list row, which already has the cell's inset), 8 pt apart. They fit without scrolling at 375 pt in English and Japanese at the default size (checked in the screenshot matrix); at larger sizes the row scrolls with a trailing edge fade.
+Three **lens chips**, single selection, 16 pt leading inset under the bar (none in the list row, which already has the cell's inset), 8 pt apart. They fit without scrolling at 375 pt in English and Japanese at the default size (checked in the screenshot matrix); at larger sizes the row scrolls with a 48 pt trailing edge fade, wide enough to fade a cut chip's text and not only its capsule edge.
 
 | Lens | English | Japanese | Count | Shows |
 |---|---|---|---|---|
@@ -372,7 +372,7 @@ The selected lens persists per plan, in this device's defaults under a key names
 
 Top to bottom:
 
-1. **Notice section** (no header). Which rows it holds is decided when the screen appears and when you return to it, never while you look at it; a row's text updates in place. Invite is the exception: it follows the member list as it is, because a new plan's member list arrives after the plan opens, and the row goes once someone joins.
+1. **Notice section** (no header). Which rows it holds is decided when the screen appears and when you return to it, never while you look at it; the catalog's days, which say whether the event is over, arrive just after the screen appears and are part of that first decision; a row's text updates in place. Invite is the exception: it follows the member list as it is, because a new plan's member list arrives after the plan opens, and the row goes once someone joins.
    - Unsent changes: `exclamationmark.icloud` + "Some changes weren't sent" / 「未送信の変更があります」 → Unsent changes (§5.19).
    - Decide: `exclamationmark.triangle.fill` (orange) + "1 thing to decide" / 「決めることが1件」 → the Decide sheet for the oldest open decision (§5.7).
    - Can't edit yet: §8.1's reason, when edits are disabled.
@@ -382,7 +382,7 @@ Top to bottom:
    A decision that arrives while you are looking shows on its item's status line and is announced; the notice row appears the next time the screen appears.
 2. **You section** (no header), decided on appear like the notices:
    - **Your wants**: `heart` + "Your wants · 3 · 1 bought" / 「自分の欲しい物・3点・1点買えた」, chevron → Your wants (§5.13). Shown when you want anything in this plan.
-   - **Latest activity**: the actor's 28 pt face; the sentence `.subheadline`, up to two lines, "Ren bought 新刊セット ×3" / 「Renが新刊セット×3を買えた」; under it the circle `.footnote` secondary, one line, "QP:flapper"; time `.footnote` secondary trailing ("10:42"), chevron → Activity (§5.17). The circle has a line of its own so a long circle name never breaks into the sentence. At accessibility sizes the sentence wraps without a limit and the time moves under it. Shown when there is activity in the last 24 hours.
+   - **Latest activity**: the actor's 28 pt face; the sentence `.subheadline`, up to two lines, "Ren bought 新刊セット ×3" / 「Renが新刊セット×3を買えた」, the item and its count joined by a no-break space in English and Korean and by nothing in Japanese and Chinese, so "×3" never starts a line, and an item name of up to 12 characters kept whole with word joiners, so 「新刊」 never breaks between 新 and 刊; under it the circle `.footnote` secondary, one line, "QP:flapper"; time `.footnote` secondary trailing ("10:42"), chevron → Activity (§5.17). The circle has a line of its own so a long circle name never breaks into the sentence. At accessibility sizes the sentence wraps without a limit and the time moves under it. Shown when there is activity in the last 24 hours.
 3. **Day header section** per day (§5.2.5), then **hall header sections** and **circle sections**: each circle is one section whose first row is the circle row (§5.2.6) and whose next rows are item rows (§5.3). A circle with no items has one row "Nothing wanted yet · Add an Item" / 「まだ欲しい物がありません・アイテムを追加」 → Add an Item (§5.9).
 4. **Earlier** / 「過去の日」 (event days only): one section with an outline row per earlier day, "Day 1 · Sun, Aug 11 — 7 of 9 bought, 1 sold out" / 「1日目（日）8/11 — 9点中7点買えた・1点完売」, collapsed; expanding shows that day's circles inline (`UICellAccessory.outlineDisclosure`).
 
@@ -404,7 +404,7 @@ The first row of each circle section: a real cell with highlight and the system 
              East A04a · Wall
 ```
 
-- Circle cut thumbnail 30 × 42 pt, radius 6, hairline. Hidden at accessibility text sizes, where the row stacks: the name and space, then the pill and "3 items" on a line of their own under them.
+- Circle cut thumbnail 30 × 42 pt, radius 6, hairline. Hidden at accessibility text sizes, where the row stacks: the name and space, then the pill and "3 items" on a line of their own under them. At other sizes the same stack (with the cut) is used whenever the space line would not fit beside the pill and the count; the space line is never truncated.
 - Name `.headline`, one line, tail truncation at default sizes, wraps at accessibility sizes. Full-width ASCII is folded to half-width for display ("ＱＰ：ｆｌａｐｐｅｒ" reads "QP:flapper"); kana and kanji are untouched.
 - Second line `.footnote` secondary: the space as one token ("East A04a" / 「東A04a」, `SpaceToken`), then " · Wall" / 「・壁」 for wall circles.
 - Trailing: "Sold out" / 「完売」 pill (`.caption.semibold`, capsule, `Color.primary.opacity(0.08)` fill) when the whole circle is sold out; the item count `.subheadline` secondary `.monospacedDigit()`, counting the item rows the lens shows under it, as the day header does; the disclosure chevron.
@@ -437,7 +437,7 @@ One component for every list of items (Plan screen, Circle screen, circle detail
 |---|---|---|---|
 | Tick | Leading, 44 × 44 pt hit area, 24 pt `circle` / `checkmark.circle.fill` (accent) aligned with line 1 | — | §5.3.3. |
 | Line 1 | Item name; price trailing | name `.body.semibold`; price `.subheadline` secondary `.monospacedDigit()` | Name wraps to 2 lines at most at default sizes. Price "¥3,000" / 「3,000円」. With no price, the price slot shows nothing, or **Add Price** (`.footnote`, borderless) once the item has anything bought. |
-| Line 2 | "Wanted by" / 「欲しい人」 in `.footnote` secondary, then one display-only chip per wanter in the order they asked; **Me Too** trailing when you are not a wanter | 44 pt band | Chips use a custom `Layout` that fits what it can, then a fixed-width "+2" slot; your chip is never the one hidden. All chips wrap at accessibility sizes. |
+| Line 2 | "Wanted by" / 「欲しい人」 in `.footnote` secondary, then one display-only chip per wanter in the order they asked; **Me Too** trailing when you are not a wanter | 44 pt band | Chips use a custom `Layout` that fits what it can, then a fixed-width "+2" slot; your chip is never the one hidden. At accessibility sizes "Wanted by" takes a line of its own and every chip wraps under it across the card; a chip wider than the card shortens the name and keeps "×2" and the tick. |
 | Line 3 | Status (§3.3): glyph then words; one verb trailing | `.subheadline`, 44 pt band | Up to two lines at default sizes, then tail truncation; unlimited at accessibility sizes. The full text is in the VoiceOver label and the item sheet. |
 
 **Bands** (lines 2 and 3): a row button never wraps inside its capsule. At the default size and smaller, the text wraps to two lines beside it. Above the default size, the button moves under the text, leading-aligned, when the text would not fit on one line beside it or the button would take more than 45% of the band; at accessibility sizes it always does.
@@ -540,6 +540,7 @@ A disagreement is a question with names and values (§3.6).
 - Content (custom, left-aligned): context `.footnote` secondary "新作カードゲーム · 全部アイツのせい" with the cut thumbnail; the question `.title3.bold`; one sentence `.subheadline` secondary that says what happened ("Ren and Sora each said they'd buy it at 11:05. Aoi wants 1." / 「11:05にRen、Soraがそれぞれ買うことにしました。Aoiは1個欲しい。」). When it happened reads "at 11:05" today and "on Aug 10 at 22:58" another day (「8月10日 22:58に」). Both person questions about copies end with how many the wanter wants, so Count Both can be read against it. Japanese sentences run together with no space after 「。」.
 - Choices: plain button rows (44 pt+) on card surfaces, no chevrons: the value or person in `.body.semibold`, who set it or what it does in `.footnote` secondary, the person's face leading. One tap decides.
 - **Decide Later** / 「あとで決める」: a text button under the choices; swiping down does the same.
+- An answer that records nothing keeps its question on screen with the toast "Couldn't change the plan" / 「プランを変更できませんでした」; the sheet moves on only once the answer is written.
 - Footer: "Everyone in the plan will see your choice." / 「選んだ内容はメンバー全員に通知されます。」 and, when more are open, "1 more to decide · Next" / 「あと1件・次へ」.
 - Someone else decides while the sheet is open: the content becomes "Sora decided: Ren buys it" / 「Soraが決めました：Renが買う」 with Done.
 
@@ -551,7 +552,7 @@ From the Plan screen's `plus` and the empty state.
 - One `List(selection:)` in active edit mode, so favorites and search results share the system selection circles. A selection survives a change of search text.
 - `.searchable(placement: .navigationBarDrawer(displayMode: .always))`, prompt "Circle, pen name, or space" / 「サークル名・ペンネーム・スペース」. Focus on open depends on where the sheet came from: "Search Circles" focuses it; `plus` focuses it only when you have no favorites to add, because the keyboard would cover them; "Add from Favorites" does not.
 - Search covers every day of the Comiket and matches the name, kana and pen name, in any kana and width, by every word typed. A space-like query ("a04", "東A04", "A04a") puts the circles at that space first; a block letter matches its case first and any case when nothing does. Then names that start with the query, then the rest, in catalog order; at most 50 results. A circle on both sides of a table ("A05a+b") is one result, found by either side. The search index is built once per catalog, in memory, the first time you type.
-- **Before typing**: section "Your Favorites · 7" / 「お気に入り・7」: your map favorites for this Comiket that are not in the plan, in walking order. Row: cut 30 × 42, name `.headline`, `.footnote` "Day 1 · East C54b" / 「1日目・東C54b」. With none left to add there is no header, and the footer reads "Search for circles by name, pen name or space." / 「サークル名・ペンネーム・スペースで検索できます。」. When Circle.ms is linked, a last row "Import Circle.ms Favorites…" / 「Circle.msのお気に入りを読み込む…」 replaces this sheet with the existing import screen, which adds what it finds to the plan.
+- **Before typing**: section "Your Favorites · 7" / 「お気に入り・7」: your map favorites for this Comiket that are not in the plan, in walking order. Row: cut 30 × 42, name `.headline`, `.footnote` "Day 1 · East C54b" / 「1日目・東C54b」. With none left to add there is no header; when nothing else is in the list the sheet shows a `ContentUnavailableView` with the search glyph, "Search Circles" / 「サークルを検索」 and "Search for circles by name, pen name or space." / 「サークル名・ペンネーム・スペースで検索できます。」, and with the Circle.ms import row under the empty favorites that sentence is the section footer. When Circle.ms is linked, a last row "Import Circle.ms Favorites…" / 「Circle.msのお気に入りを読み込む…」 replaces this sheet with the existing import screen, which adds what it finds to the plan.
 - **Results** section: the same rows; circles already in the plan show "In Plan" / 「追加済み」, a grey filled checkmark where the selection circle would be, and are not selectable. No match: footer "No circles match “kinoko”." / 「「kinoko」に一致するサークルはありません。」
 - **Bottom** (always attached): **Add 2 Circles** / 「2サークルを追加」, **Add 1 Circle** / 「1サークルを追加」; at 0 it reads "Add Circles" / 「サークルを追加」, disabled. It adds them in one batch (one `circle.presence` operation each, one flush).
 - After adding exactly one circle, the sheet pushes Add an Item for it (§5.9, "What do you want at QP:flapper?" / 「QP:flapperで欲しい物は？」) with **Not Now** / 「今はしない」 to finish. After adding several, the sheet dismisses with the toast "Added 3 circles" / 「3サークルを追加しました」; each shows its "Nothing wanted yet · Add an Item" row.
@@ -600,7 +601,7 @@ Plans                                         (inline Picker)
 ```
 
 - The plans are an inline `Picker`, so the checkmark and the VoiceOver selection come from the system. A plan with unread events shows a dot in its subtitle row.
-- **Rename** is a `RenameButton` with `.navigationTitle($name)`, editing the title in place (`renamePlan`, store L953). Editors do not see it.
+- **Rename** is a `RenameButton` with `.navigationTitle($name)`, editing the title in place (`renamePlan`, store L953). Editors do not see it. It is the one item without an icon: the system draws its label that way in a title menu.
 - **Invite People…** pushes People and Settings with the Share Invite Link row (§5.14).
 - Who Owes Whom and the unread dot arrive with Who Owes Whom (§5.18) and Activity (§5.17).
 - A plan's subtitle shows "6 people" once its member list has loaded; the tab loads the member lists of your active plans when it appears, so the menu rarely shows the Comiket alone.
@@ -758,8 +759,8 @@ Out of this document's scope except for the hooks the plan needs. The Map shows 
 - **Colour**: no state is colour-only. States have a glyph and words; people have faces and names. Status glyph colours: bought = accent text colour (olive `#4F6B00` light 6.1:1, lime dark); decision = orange `#B45309` (5.0:1); others primary or secondary.
 - **VoiceOver**: item rows as in §5.3.5. A notice or line row (§5.2.4) is one button whose label is its sentence; its glyph is hidden. Day and hall headers have `.isHeader`. Lens chips report `.isSelected` and their counts. The people button is one element. Toasts are announced (`AccessibilityNotification.Announcement`) and stay until dismissed while VoiceOver or Switch Control runs. Remote changes are announced politely only for events that touch your wants or your errands ("Ren bought your 新刊セット").
 - **Dynamic Type**: checked from xSmall to accessibility5.
-  - Item row: chips wrap (the custom `Layout`); the verb moves under the status line (above the default size, whenever the two would crowd, §5.3.1); the price moves under the name.
-  - Circle row: the cut thumbnail hides; the name wraps.
+  - Item row: "Wanted by" goes on its own line and the chips wrap under it (the custom `Layout`), a chip never wider than the card; the verb moves under the status line (above the default size, whenever the two would crowd, §5.3.1); the price moves under the name.
+  - Circle row: the cut thumbnail hides; the name wraps. Above the default size the pill and count move under the space line when it would not fit beside them.
   - Lens chips: capped at `.accessibility1` with the large content viewer; at accessibility sizes the chip row scrolls away with the list.
 - **Screenshot matrix**: 375 and 402 pt, English and Japanese, default size and accessibility3, light and dark, for every screen in §5.
 - **Reduce Motion**: the remote-change highlight becomes a 0.2 s opacity fade; number rolls become crossfades; symbol bounces are off.
@@ -1037,11 +1038,11 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 158. **English totals of Who Owes Whom drop "in all".** "You're owed ¥500 in all" wrapped in the notice row. The catalog keys keep "in all" only to stay apart from "You owe Ren", whose Japanese differs.
 159. **A combining row shows a merge glyph.** The underlying status glyph (`circle.dashed`) said "needs a buyer" next to "Combining…".
 160. **Chips keep the member colour while a picture is shown.** A photo has no single colour to match, so the chip tint is the plan's member colour (§3.8) whether the face is a picture or a monogram.
-
-## 13. Open questions
-
-- Whether `UICollectionView` batch updates follow an enclosing spring animation (`UIView.animate` around `apply`) is unconfirmed; if not, insertions use the system timing.
-- Whether `.glassProminent` honours a forced near-black label on a lime tint on iOS 26 is unconfirmed; if not, the capsule is `.glassEffect(.regular.tint(lime).interactive())` with its own label.
-- Whether attaching `.tabViewBottomAccessory` at scene activation causes any visible layout change on the first frame is unconfirmed; a UI test records the first second after launch on an event day.
-- Whether two `resolve_parent` operations for the same key, sent concurrently by the designated device and a late manual "Combine Lists", converge on the server needs a server test.
-- How often ledger attribution is unclear in real use (§3.2) decides whether `need.buyer_fulfilled` moves up.
+161. **Keeping a value two people both recorded writes it again.** Ticking the same copy on two phones is the commonest disagreement on the day. Automerge's `getAll` returns a set, so the two equal writes looked like one and the answer "1 bought" was dropped as a no-op while the question stayed open; the ledger, which the Decide sheet reads, still had both. The server already treats an equal write over a register conflict as a real write.
+162. **A Decide answer that writes nothing is a failure, not an answer.** Moving on after a no-op told the person the question was settled when it was not.
+163. **The after-event notice joins the first notice decision when the catalog's days arrive.** The days load just after the Plan screen appears; deciding without them left Who Owes Whom out until the next visit, and adding it later inserted a row above what you read.
+164. **At accessibility sizes "Wanted by" takes its own line.** Beside the label, the chips had the narrow column that was left and ran past the card.
+165. **A circle row stacks when its space line would not fit, at any size.** At xxxLarge the Sold out pill and the count cut "West あ02a · Wall" to "West あ02a ·…"; the space is what people walk to.
+166. **A bought count and an item's copies stay on one line.** "2 of" / "4 bought" and "新刊" / "×2" split across lines; no-break spaces keep each a unit while the sentence still wraps after its separator. A Japanese name may break between any two characters, so a short item name also carries word joiners; at xxxLarge "Hina will buy 新" / "刊 ×2" became "Hina will buy" / "新刊 ×2". Names over 12 characters wrap as usual so they never overflow.
+167. **The Undo toast reads "Marked 新刊セット bought".** It matches "Marked 新刊セット sold out" and "Marked 新刊セット available" beside it.
+168. **Rename stays the system `RenameButton`, without an icon.** In a title menu the system draws it with no icon, so its label sits apart from Invite People and the rest, but it is the only control that starts editing the title in place. A plain button with a pencil reading the environment's rename action did nothing there, and `.labelStyle(.titleAndIcon)` does not add the icon.
