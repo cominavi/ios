@@ -18,6 +18,10 @@ struct SharedPlanAddItemSheet: View {
     var isPushed = false
     /// Ends the whole flow; the sheet dismisses itself when this is nil.
     var onFinish: (() -> Void)?
+    /// Opened from circle detail, where the circle is known: the subtitle
+    /// names the plan instead, and with several plans the title is a menu
+    /// that picks another (§5.10).
+    var planChoice: SharedPlanAddItemPlanChoice?
     @State private var actions: SharedPlanActionCenter
     @State private var name = ""
     @State private var quantity = 1
@@ -31,13 +35,15 @@ struct SharedPlanAddItemSheet: View {
         wcID: Int,
         prompt: Prompt = .addItem,
         isPushed: Bool = false,
-        onFinish: (() -> Void)? = nil
+        onFinish: (() -> Void)? = nil,
+        planChoice: SharedPlanAddItemPlanChoice? = nil
     ) {
         self.model = model
         self.wcID = wcID
         self.prompt = prompt
         self.isPushed = isPushed
         self.onFinish = onFinish
+        self.planChoice = planChoice
         _actions = State(initialValue: SharedPlanActionCenter(
             store: model.store,
             planID: model.planID,
@@ -86,6 +92,12 @@ struct SharedPlanAddItemSheet: View {
         case .firstWant:
             String(localized: "What do you want at \(model.circleName(wcID))?", table: "SharedPlans", comment: "Add an Item title right after adding a circle; the argument is the circle's name")
         }
+    }
+
+    private var subtitle: String {
+        guard prompt == .addItem else { return "" }
+        if planChoice != nil { return model.plan?.name ?? "" }
+        return model.circleName(wcID)
     }
 
     private func finish() {
@@ -200,7 +212,8 @@ struct SharedPlanAddItemSheet: View {
             .navigationTitle(prompt == .addItem ? title : "")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isPushed)
-            .modifier(SharedPlanAddItemSubtitle(text: prompt == .addItem ? model.circleName(wcID) : ""))
+            .modifier(SharedPlanAddItemSubtitle(text: subtitle))
+            .modifier(SharedPlanAddItemPlanMenu(choice: planChoice, planID: model.planID))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(action: finish) {
@@ -283,6 +296,34 @@ extension SharedPlanAddItemSheet {
                     subtitle: error.localizedDescription
                 )
             }
+        }
+    }
+}
+
+/// The plans Add an Item can add to when it is opened outside a plan.
+struct SharedPlanAddItemPlanChoice {
+    let plans: [SharedPlan]
+    let select: (String) -> Void
+}
+
+private struct SharedPlanAddItemPlanMenu: ViewModifier {
+    let choice: SharedPlanAddItemPlanChoice?
+    let planID: String
+
+    func body(content: Content) -> some View {
+        if let choice, choice.plans.count > 1 {
+            content.toolbarTitleMenu {
+                Picker(selection: Binding(get: { planID }, set: choice.select)) {
+                    ForEach(choice.plans) { plan in
+                        Text(verbatim: plan.name).tag(plan.id)
+                    }
+                } label: {
+                    Text("Plan", tableName: "SharedPlans", comment: "Add an Item: the picker of the plan to add to")
+                }
+                .pickerStyle(.inline)
+            }
+        } else {
+            content
         }
     }
 }
