@@ -577,14 +577,14 @@ struct SharedPlanItemSheet: View {
         Button(role: .destructive) {
             actions.removeForEveryone(item, in: circle)
         } label: {
-            Label {
-                Text("Remove for Everyone…", tableName: "SharedPlans", comment: "Item sheet menu")
-                if anyBought {
-                    Text("Already bought, so it stays.", tableName: "SharedPlans", comment: "Error: a bought item cannot be removed")
-                }
-            } icon: {
-                Image(systemName: "trash")
+            // A menu row shows a second Text as its subtitle only when the
+            // Texts are the label's direct children; inside a Label's title
+            // the reason is dropped and the row is greyed out with no why.
+            Text("Remove for Everyone…", tableName: "SharedPlans", comment: "Item sheet menu")
+            if anyBought {
+                Text("Already bought, so it stays.", tableName: "SharedPlans", comment: "Error: a bought item cannot be removed")
             }
+            Image(systemName: "trash")
         }
         .disabled(!canEdit || anyBought)
     }
