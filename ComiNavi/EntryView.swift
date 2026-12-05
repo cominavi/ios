@@ -36,6 +36,8 @@ struct EntryView: View {
     @State private var profileStore = AppData.profileStore
     @State private var userState = AppData.userState
     @State private var showsInvitationConfirmation = false
+    @State private var invitationPresentation: Task<Void, Never>?
+    @State private var sharedPlanRouter = AppData.sharedPlanRouter
     /// The app's tab. It lives here, not in ContentView, so the invitation
     /// sheet can open Profile for sign-in.
     @SceneStorage("ContentView.selectedTab") private var selectedTab: AppTab = .map
@@ -88,7 +90,7 @@ struct EntryView: View {
                 } else if AppData.receiveCirclemsAuthorizationCallback(url) {
                     return
                 } else if invitationInbox.receive(url: url) {
-                    showsInvitationConfirmation = true
+                    presentInvitationWhenClear()
                 } else {
                     sharedLocationInbox.receive(url: url)
                 }
@@ -114,7 +116,7 @@ struct EntryView: View {
                 {
                     await AppData.sharedPlanStore(for: userID).load()
                 }
-                showsInvitationConfirmation = invitationInbox.pending != nil
+                presentInvitationWhenClear()
                 if SpecialEntryAuthenticationState.shouldRestore(
                     hasVerifiedProfile: verifiedProfileID != nil,
                     googleFlow: try? AppData.pendingGoogleAuthenticationFlow(),
@@ -171,9 +173,7 @@ struct EntryView: View {
                 if catalogLibrary.phase == .idle {
                     catalogLibrary.start()
                 }
-                if invitationInbox.pending != nil {
-                    showsInvitationConfirmation = true
-                }
+                presentInvitationWhenClear()
                 Task {
                     await AppData.sharedPlanStore(for: userID).refresh()
                     let settings = await UNUserNotificationCenter.current()
@@ -185,10 +185,10 @@ struct EntryView: View {
                     }
                 }
             }
-            // The Shared Plans join sheet stores a pasted link in the inbox and
-            // asks the root to show the same confirmation as an opened link.
-            .onChange(of: invitationInbox.presentationRequestCount) {
-                showsInvitationConfirmation = invitationInbox.pending != nil
+            // Joining a plan, or Open in Plan on a circle, lands in the
+            // Shared Plans tab (design §4.2).
+            .onChange(of: sharedPlanRouter.generation) {
+                selectedTab = .plans
             }
             .onChange(of: profileStore.requiresReauthentication) { _, required in
                 guard required, AppData.isAccountDeletionPending else { return }
@@ -208,19 +208,10 @@ struct EntryView: View {
                 Text(sharedLocationIssueMessage)
             }
             .sheet(isPresented: $showsInvitationConfirmation) {
-                if let pending = invitationInbox.pending {
-                    SharedPlanInvitationSheet(
-                        pending: pending,
-                        profileStore: profileStore,
-                        invitationInbox: invitationInbox,
-                        onDismiss: { showsInvitationConfirmation = false },
-                        // The invitation stays pending, so the sheet opens
-                        // again after sign-in completes.
-                        onSignIn: {
-                            showsInvitationConfirmation = false
-                            selectedTab = .profile
-                        }
-                    )
+                // The invitation stays in the inbox while you sign in, so
+                // the sheet opens again once you have.
+                SharedPlanJoinSheet(source: .link) {
+                    selectedTab = .profile
                 }
             }
             .confirmationDialog(
@@ -235,6 +226,19 @@ struct EntryView: View {
             } message: {
                 Text("This removes this account's Shared Plans, unsent changes, and downloaded catalog data.")
             }
+    }
+
+    /// Shows the Join Plan sheet for the link in the inbox once nothing
+    /// else is presented (design §5.15): a sheet cannot open over another
+    /// that is still on screen or dismissing.
+    private func presentInvitationWhenClear() {
+        guard invitationInbox.pending != nil, !showsInvitationConfirmation else { return }
+        invitationPresentation?.cancel()
+        invitationPresentation = Task {
+            await SharedPlanPresentationGate.waitUntilClear()
+            guard !Task.isCancelled, invitationInbox.pending != nil else { return }
+            showsInvitationConfirmation = true
+        }
     }
 
     @MainActor

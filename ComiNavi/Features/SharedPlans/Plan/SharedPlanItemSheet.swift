@@ -674,16 +674,22 @@ struct SharedPlanBottomBar<Bar: View>: ViewModifier {
 
 struct SharedPlanPrimaryButton: View {
     let title: String
-    let systemImage: String
+    var systemImage: String?
     var isEnabled = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label {
-                Text(verbatim: title)
-            } icon: {
-                Image(systemName: systemImage)
+            Group {
+                if let systemImage {
+                    Label {
+                        Text(verbatim: title)
+                    } icon: {
+                        Image(systemName: systemImage)
+                    }
+                } else {
+                    Text(verbatim: title)
+                }
             }
             .font(.body.weight(.semibold))
             .foregroundStyle(isEnabled ? Color.onAccentFill : Self.disabledLabel)

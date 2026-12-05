@@ -55,16 +55,15 @@ private final class SharedPlanModelCache {
 }
 
 struct SharedPlansScreen: View {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let store: SharedPlanStore
     @State private var navigationPath: [SharedPlansRoute] = []
     @State private var presentedSheet: SharedPlansSheet?
-    @State private var queuedSheet: SharedPlansSheet?
-    @State private var queuedRoute: SharedPlansRoute?
     @State private var primaryPlanID: String?
     @State private var hasLoadedPrimaryPreference = false
-    @State private var presentsInvitationAfterDismissal = false
     @State private var requestsSignInAfterDismissal = false
+    /// A plan to open from outside the tab, kept until the plan is in the
+    /// list: a plan you just joined arrives a moment after Join.
+    @State private var pendingRequest: SharedPlanRouter.Request?
     @State private var models = SharedPlanModelCache()
     /// The plan list has been fetched once since the tab appeared, so an
     /// empty list means there are no plans rather than not yet (§5.1).
@@ -74,7 +73,7 @@ struct SharedPlansScreen: View {
     let features: SharedPlanPresentationFeatures
     let favoriteImportService: any CirclemsFavoriteImportServicing
     let catalogDataSource: CirclemsDataSource?
-    let invitationInbox: SharedPlanInvitationInbox
+    let router: SharedPlanRouter
     /// Opens ComiNavi sign-in. The shell supplies it. Without it, signed-out
     /// surfaces tell the person to sign in from the Profile tab.
     let onRequestSignIn: (() -> Void)?
@@ -87,7 +86,7 @@ struct SharedPlansScreen: View {
         features: SharedPlanPresentationFeatures = .production,
         favoriteImportService: any CirclemsFavoriteImportServicing = CominaviServiceClient.shared,
         catalogDataSource: CirclemsDataSource? = AppData.catalogLibrary.dataSource,
-        invitationInbox: SharedPlanInvitationInbox = AppData.sharedPlanInvitationInbox,
+        router: SharedPlanRouter = AppData.sharedPlanRouter,
         primaryPlanDefaults: UserDefaults = .standard,
         onRequestSignIn: (() -> Void)? = nil
     ) {
@@ -97,7 +96,7 @@ struct SharedPlansScreen: View {
         self.features = features
         self.favoriteImportService = favoriteImportService
         self.catalogDataSource = catalogDataSource
-        self.invitationInbox = invitationInbox
+        self.router = router
         self.onRequestSignIn = onRequestSignIn
         primaryPlanPreference = SharedPlanPrimaryPlanPreference(defaults: primaryPlanDefaults)
     }
@@ -143,10 +142,10 @@ struct SharedPlansScreen: View {
                     onCreated: selectPrimaryPlan
                 )
             case .join:
-                SharedPlanJoinSheet(
-                    onSubmitLink: receiveInvitationLink,
-                    isRegularWidth: horizontalSizeClass == .regular
-                )
+                // Signing in waits until this sheet has gone.
+                SharedPlanJoinSheet(source: .paste) {
+                    requestsSignInAfterDismissal = true
+                }
             case let .addItem(planID, wcID):
                 SharedPlanAddItemSheet(model: model(planID), wcID: wcID)
             case .favorites(let planID):
@@ -189,9 +188,19 @@ struct SharedPlansScreen: View {
         }
         .onChange(of: activePlanSignature) {
             reconcilePrimaryPlan()
+            openPendingRequest()
         }
         .onChange(of: store.isLoaded) {
             reconcilePrimaryPlan()
+            openPendingRequest()
+        }
+        .onChange(of: hasLoadedPrimaryPreference) {
+            openPendingRequest()
+        }
+        .onChange(of: router.generation, initial: true) {
+            guard let request = router.take() else { return }
+            pendingRequest = request
+            openPendingRequest()
         }
         .task(id: activePlanSignature) {
             // The title menu says how many people each plan has.
@@ -501,49 +510,38 @@ struct SharedPlansScreen: View {
         presentedSheet = nil
     }
 
-    private func queueSheet(_ sheet: SharedPlansSheet) {
-        queuedSheet = sheet
+    /// Opens a plan asked for from outside the tab (design §4.2): a plan
+    /// you joined, even one for another Comiket, or a circle in a plan.
+    private func openPendingRequest() {
+        guard let request = pendingRequest,
+              store.isLoaded,
+              hasLoadedPrimaryPreference,
+              let plan = store.plans.first(where: { $0.id == request.planID })
+        else { return }
+        pendingRequest = nil
         presentedSheet = nil
-    }
-
-    /// Stores a pasted invitation in the shared inbox. The root view presents
-    /// the confirmation sheet only after the join sheet has fully dismissed,
-    /// because two sheets cannot animate at the same time.
-    private func receiveInvitationLink(_ url: URL) -> Bool {
-        guard invitationInbox.receive(url: url) else { return false }
-        presentsInvitationAfterDismissal = true
-        return true
-    }
-
-    private func requestSignInAfterDismissal() {
-        requestsSignInAfterDismissal = true
-        presentedSheet = nil
+        if plan.lifecycle == .active {
+            selectPrimaryPlan(plan.id)
+        } else {
+            navigationPath = [.plan(plan.id)]
+        }
+        switch request {
+        case let .plan(_, joinedName?):
+            AppToast.showSuccess(
+                String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
+                subtitle: nil
+            )
+        case let .circle(planID, wcID):
+            navigationPath.append(.circle(planID: planID, wcID: wcID))
+        case .plan:
+            break
+        }
     }
 
     private func completeQueuedSheetTransition() {
         if requestsSignInAfterDismissal {
             requestsSignInAfterDismissal = false
             onRequestSignIn?()
-            return
-        }
-        if presentsInvitationAfterDismissal {
-            presentsInvitationAfterDismissal = false
-            invitationInbox.requestPresentation()
-            return
-        }
-        if let queuedSheet {
-            self.queuedSheet = nil
-            presentedSheet = queuedSheet
-            return
-        }
-        if let queuedRoute {
-            self.queuedRoute = nil
-            switch queuedRoute {
-            case .plan(let planID):
-                navigationPath = planID == primaryPlanID ? [] : [queuedRoute]
-            default:
-                navigationPath = [queuedRoute]
-            }
             return
         }
         reconcilePrimaryPlan()
@@ -564,183 +562,4 @@ struct SharedPlansScreen: View {
         store.plans.filter { $0.lifecycle == .active }
     }
 
-}
-
-/// On iPad, a form sheet as tall as the join form, so a short form does not
-/// leave an empty lower half. A `Form` is a scroll view and has no fitted
-/// height, so the sheet uses the measured height as its only detent. On
-/// iPhone the sheet keeps the medium and large detents.
-private struct SharedPlanJoinSheetSizing: ViewModifier {
-    let isRegularWidth: Bool
-    let measuredHeight: CGFloat
-
-    func body(content: Content) -> some View {
-        if isRegularWidth {
-            content
-                .presentationSizing(.form)
-                .presentationDetents(regularDetents)
-        } else {
-            content.presentationDetents([.medium, .large])
-        }
-    }
-
-    /// Large until the first measurement arrives.
-    private var regularDetents: Set<PresentationDetent> {
-        measuredHeight > 0 ? [.height(measuredHeight)] : [.large]
-    }
-}
-
-private struct SharedPlanJoinSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.appHapticFeedback) private var hapticFeedback
-    /// Returns false when the link cannot be stored for confirmation.
-    let onSubmitLink: (URL) -> Bool
-    /// The size class of the presenting screen. Inside an iPad sheet the
-    /// environment reports a compact width, so the presenter passes it.
-    var isRegularWidth = false
-    @State private var linkText = ""
-    @State private var issue: LocalizedStringResource?
-    @State private var showsSteps = false
-    /// The height of the form rows plus the navigation bar, measured from
-    /// the scroll geometry. The iPad form sheet uses it as its detent.
-    @State private var measuredHeight: CGFloat = 0
-    @ScaledMetric(relativeTo: .headline) private var stepNumberSize = 28.0
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField(
-                        "Invitation link",
-                        text: Binding(
-                            get: { linkText },
-                            set: {
-                                linkText = $0
-                                issue = nil
-                            }
-                        ),
-                        prompt: Text(verbatim: "https://cominavi.net/join/…")
-                    )
-                    .keyboardType(.URL)
-                    .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.join)
-                    .onSubmit(submit)
-                    .accessibilityIdentifier("shared-plan-join-link-field")
-
-                    ClipboardPasteButton(accessibilityIdentifier: "shared-plan-join-paste") { strings in
-                        guard let text = strings.first else { return }
-                        Task { @MainActor in
-                            linkText = text
-                            submit()
-                        }
-                    }
-                } header: {
-                    Text("Invitation link")
-                } footer: {
-                    if let issue {
-                        Text(issue)
-                            .foregroundStyle(.red)
-                            .accessibilityIdentifier("shared-plan-join-issue")
-                    } else {
-                        Text("Paste the link that a plan member sent you. ComiNavi shows the plan before you join.")
-                    }
-                }
-
-                Section {
-                    DisclosureGroup("How invitations work", isExpanded: $showsSteps) {
-                        guideStep(
-                            number: 1,
-                            title: "Get an invitation link",
-                            detail: "Ask the plan owner to create and share an invitation from Plan information, then Add member."
-                        )
-                        guideStep(
-                            number: 2,
-                            title: "Open the link on this device",
-                            detail: "Tap the link, or paste it on this screen. The invitation opens in ComiNavi so you can confirm the plan before joining."
-                        )
-                        guideStep(
-                            number: 3,
-                            title: "Confirm your account",
-                            detail: "Sign in as the person who should join, then accept the invitation."
-                        )
-                    }
-                }
-            }
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                // Content plus the top inset for the navigation bar: the
-                // height that shows every row. The bottom inset is left out,
-                // because it grows with the keyboard.
-                geometry.contentSize.height + geometry.contentInsets.top
-            } action: { _, height in
-                measuredHeight = height.rounded(.up)
-            }
-            .navigationTitle("Join a plan")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Join", action: submit)
-                        .disabled(linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("shared-plan-join-submit")
-                }
-            }
-        }
-        .modifier(
-            SharedPlanJoinSheetSizing(
-                isRegularWidth: isRegularWidth,
-                measuredHeight: measuredHeight
-            )
-        )
-        .onAppear {
-            // A regular-width sheet has room for the steps; open them.
-            if isRegularWidth {
-                showsSteps = true
-            }
-        }
-        .accessibilityIdentifier("shared-plan-join-guide")
-    }
-
-    private func submit() {
-        guard let url = SharedPlanInvitationLink.url(fromPastedText: linkText) else {
-            issue = "This is not a ComiNavi invitation link. Check the link and try again."
-            hapticFeedback?.play(.error)
-            return
-        }
-        guard onSubmitLink(url) else {
-            issue = "ComiNavi could not open this invitation. Try again."
-            hapticFeedback?.play(.error)
-            return
-        }
-        dismiss()
-    }
-
-    private func guideStep(
-        number: Int,
-        title: LocalizedStringKey,
-        detail: LocalizedStringKey
-    ) -> some View {
-        HStack(alignment: .top, spacing: Spacing.medium) {
-            Text(number, format: .number)
-                .font(.rowTitle)
-                .monospacedDigit()
-                .foregroundStyle(Color.accentColor)
-                .frame(width: stepNumberSize, height: stepNumberSize)
-                .background(Color.accentColor.opacity(0.12), in: .circle)
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                Text(title)
-                    .font(.rowTitle)
-                Text(detail)
-                    .font(.rowSubtitle)
-                    .foregroundStyle(.secondary)
-            }
-            .wrapsFully()
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, Spacing.xSmall)
-        .accessibilityElement(children: .combine)
-    }
 }

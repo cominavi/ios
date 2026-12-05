@@ -31,6 +31,8 @@ enum AppData {
             account: "route.\(AppEnvironment.current.storageNamespace)"
         )
     )
+    /// Opens a plan or a circle in the Shared Plans tab from elsewhere.
+    static let sharedPlanRouter = SharedPlanRouter()
     static let profileStore: CominaviProfileStore = {
         let store = CominaviProfileStore(
             service: profileService,

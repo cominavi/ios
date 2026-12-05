@@ -100,9 +100,6 @@ final class SharedPlanInvitationInbox {
 
     private(set) var pending: Pending?
     var issue: SharedPlanError?
-    /// Changes each time an in-app surface, rather than `onOpenURL`, asks the
-    /// root view to show the confirmation sheet for `pending`.
-    private(set) var presentationRequestCount = 0
 
     @ObservationIgnored private let storage: any SharedPlanInvitationSecretStoring
 
@@ -140,14 +137,6 @@ final class SharedPlanInvitationInbox {
         pending = request
         issue = nil
         return true
-    }
-
-    /// Asks the root view to present the pending invitation. A pasted link
-    /// that matches the current pending token must still open the sheet, so
-    /// this does not depend on `pending` changing.
-    func requestPresentation() {
-        guard pending != nil else { return }
-        presentationRequestCount += 1
     }
 
     func consume(token: String) {

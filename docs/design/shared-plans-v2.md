@@ -644,15 +644,18 @@ One link per member per plan, shared from a row you tap.
 
 ### 5.15 Joining
 
-- **From a link**: the Join Plan sheet (`SharedPlanInvitationInbox.receive`), `.medium` detent, presented only after any sheet or cover on screen has finished dismissing.
-  - Loading: the real layout with placeholder text, redacted.
-  - Content (custom, left-aligned): `.footnote` secondary "Mika's plan · 6 people · C104" / 「Mikaのプラン・6人・C104」 with the inviter's face and up to three member faces (§10, invitation preview); plan name `.title2.bold`; a row "You'll join as" / 「参加する名前」 with your 32 pt face and display name (AGENTS requires the joiner's name and avatar); footer "Everyone in the plan can see what you want and edit the list." / 「メンバー全員が、あなたの欲しい物を見たりリストを編集したりできます。」
-  - **Join** / 「参加する」 (lime capsule) → `acceptInvitation(token:)` (store L1048). Success: dismiss, switch to Shared Plans, select the plan (even if it is for another Comiket; §5.2.4), toast. **Not Now** / 「今はしない」 → `cancelInvitationAcceptance`.
-  - Signed out: the sheet shows the plan and **Sign In to Join** / 「ログインして参加」, which presents sign-in and returns to this sheet.
-  - Unavailable link (expired, revoked, unknown look the same): "This link doesn't work anymore" / 「このリンクは使えません」 — "Ask someone in the plan for a new link." / 「プランのメンバーに新しいリンクをもらってください。」 — **OK**.
-  - Offline or the check failed: "Couldn't check the link" / 「リンクを確認できませんでした」 with **Try Again**.
-  - Already a member: the sheet does not appear; the plan opens.
-- **Paste** (Join with a Link): sheet with one `TextField` "Paste an invite link" / 「招待リンクを貼り付け」 and a system paste button; a valid link moves to the Join Plan content in the same sheet.
+One sheet, `SharedPlanJoinSheet`, in two uses. It is as tall as what it shows (a fitted detent); at large type sizes the content scrolls and the buttons stay at the bottom.
+
+- **From a link**: the link goes to `SharedPlanInvitationInbox.receive` and the sheet opens from the app's root only once nothing else is presented (`SharedPlanPresentationGate`), because a sheet cannot open over one that is still on screen or dismissing (dx §12.2 #12). A link that arrives while the sheet is open replaces the one it shows. A link kept from an earlier launch opens the sheet at launch and after sign-in.
+  - Checking: the plan layout with placeholder text, redacted.
+  - Content (left-aligned): `.footnote` secondary "A plan for C104" / 「C104のプラン」; the plan name `.title2.bold`; a row with your 32 pt face, your display name and "You'll join as" / 「参加する名前」 (AGENTS requires the joiner's name and avatar); footer "Everyone in the plan can see what you want and edit the list." / 「メンバー全員が、あなたの欲しい物を見たりリストを編集したりできます。」 The sheet names no inviter and no member count, because the invitation preview carries only the plan's name, Comiket and expiry (§10).
+  - **Join** / 「参加する」 (lime capsule) → `acceptInvitation(token:)`, which saves the request in the outbox with its own protected copy of the token. The sheet dismisses at once; `SharedPlanRouter` switches to the Shared Plans tab, and the tab selects the plan (even one for another Comiket; §4.3) as soon as it is in the plan list, with the toast "You joined Day 2 Kabe" / 「Day 2 Kabeに参加しました」. A failure to save shows under the footer in red.
+  - **Not Now** / 「今はしない」, a swipe down, and **OK** drop the link.
+  - Signed out (demo data): the sheet shows the plan, "Sign in to join. The plan shows your name and picture to the people in it." and **Sign In to Join** / 「ログインして参加」, which opens Profile. The link stays in the inbox, so the sheet opens again once you are signed in.
+  - Unavailable link (expired, stopped and unknown look the same; a server refusal also removes the stored copy): "This link doesn't work anymore" / 「このリンクは使えません」 — "Ask someone in the plan for a new link." / 「プランのメンバーに新しいリンクをもらってください。」 — **OK**.
+  - Offline or the check failed: "Couldn't check the link" / 「リンクを確認できませんでした」 — "Check your connection and try again." — **Try Again** and **Not Now**.
+  - Already a member: the sheet closes and the plan opens.
+- **Join with a Link** (title menu, empty tab): the same sheet starting with "Join with a Link", "Paste the link a friend shared with you.", a field "Paste an invite link" / 「招待リンクを貼り付け」 and the system **Paste** button. Paste checks the link at once; typed text is checked with **Continue** or Return. A whole chat message works, and so does a bare token. Text without a link shows "This isn't a ComiNavi invite link." under the field. A valid link moves to the plan content in the same sheet. **Cancel** leaves.
 
 ### 5.16 New Plan
 
@@ -949,6 +952,12 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 93. **Plan changes the server refused are listed in People and Settings.** They are the plan's own data (a rename, an archive, a membership change); a list there is where the owner looks for them, and Discard and Try Again need a place.
 94. **The footer says "Up to date" while the plan is in sync and "Last synced" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches.
 95. **The Invite notice follows the member list as it is.** A new plan's member list arrives after the plan opens, so a row decided on appear would never show on the plan that needs it most; the row only ever goes away while you look, when someone joins.
+96. **The Join sheet names no inviter and no member count.** The invitation preview returns only the plan's name, Comiket and expiry; faces and a count would need the server change in §10, and an invented line would be wrong.
+97. **Join dismisses as soon as the request is saved, and the tab opens the plan when it arrives.** Acceptance goes through the outbox, so it survives a lost connection; waiting in the sheet for the server would keep a spinner up for something that is already certain to happen.
+98. **An already-joined plan is detected from the preview, not before it.** Only the preview says which plan a token belongs to; the sheet closes and opens that plan instead of offering Join again.
+99. **Join with a Link and the link sheet are one view.** Pasting moves straight to the plan in the same sheet; a second sheet for the plan would first have to wait for the paste sheet to finish dismissing.
+100. **The root waits for other presentations by checking the key window every 250 ms.** SwiftUI has no signal for "nothing is presented anywhere", and a sheet requested while another is on screen or dismissing is dropped without an error.
+101. **Requests from outside the tab go through `SharedPlanRouter`.** Joining and Open in Plan come from the root and from circle detail, which do not own the tab's navigation; the router switches tabs, and the tab carries out the request once the plan is in its list.
 
 ## 13. Open questions
 
