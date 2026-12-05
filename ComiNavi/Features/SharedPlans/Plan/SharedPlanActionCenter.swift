@@ -486,8 +486,12 @@ final class SharedPlanActionCenter {
             self?.undoOffer = nil
         }
         if let undoManager {
-            undoManager.registerUndo(withTarget: self) { center in
-                MainActor.assumeIsolated { center.undo(record) }
+            // The undo manager does not keep its target alive, and undoing
+            // into one that is gone crashes. A sheet's center goes with the
+            // sheet, so the handler holds it: shake-to-undo still works
+            // after the sheet closes.
+            undoManager.registerUndo(withTarget: self) { [self] _ in
+                MainActor.assumeIsolated { undo(record) }
             }
             undoManager.setActionName(message)
         }
