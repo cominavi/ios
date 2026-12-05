@@ -582,6 +582,8 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         "failures": [],
     }
     fail = result["failures"]
+    # This gesture's rows and the previous one's: the bars' open inset.
+    context = (previous or []) + gesture
 
     # Where in the content the gesture starts: 0 at the top, 1 at the end.
     first = gesture[0]
@@ -741,7 +743,7 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         fail.append(f"two grids drawn without a shared card in frames {unshared[:5]}")
 
     # The bars follow a pinch as they follow a scroll.
-    result["bars"] = bars(pinch, (previous or []) + gesture, fail, "pinch")
+    result["bars"] = bars(pinch, context, fail, "pinch")
 
     result["anchor"] = round(anchor_error, 4)
     result["fingers"] = round(max(finger_error, 0.0), 4)
@@ -1049,7 +1051,7 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         return result
 
     # And a settle.
-    result["bars"]["settle"] = bars(settle_rows, (previous or []) + gesture, fail, "settle")
+    result["bars"]["settle"] = bars(settle_rows, context, fail, "settle")
 
     # Hand-off: the last spring frame against the rest layout.
     settled = gesture[settled_index]
