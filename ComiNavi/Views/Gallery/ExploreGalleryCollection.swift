@@ -1369,18 +1369,23 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     }
                 }
                 // Its cells too, with the cards just past the screen's edges:
-                // where it joins a pinch about the middle first, then about
-                // points nearer the corners, which place it up to a card off
-                // (the card under the fingers lines up). A pinch's first
-                // frame then finds the cells it draws built.
+                // where it joins a pinch about the middle first, then where
+                // it joins a pinch about any card on screen. Each card places
+                // it differently (the card under the fingers lines up), and
+                // a pinch's first frame can be anywhere in the crossfade, so
+                // each placement counts the cards it shows at the crossfade's
+                // edge where it is drawn smallest and shows the most. A
+                // pinch's first frame then finds the cells it draws built.
                 var cells = coverItems(of: columns, pose: pose, in: reach, arrangements: arrangements).map(\.item)
                 var built = Set(cells)
-                for reference in [
-                    CGPoint(x: viewport.width * 0.25, y: viewport.height * 0.3),
-                    CGPoint(x: viewport.width * 0.75, y: viewport.height * 0.3),
-                    CGPoint(x: viewport.width * 0.25, y: viewport.height * 0.7),
-                    CGPoint(x: viewport.width * 0.75, y: viewport.height * 0.7),
-                ] {
+                let smallest = Self.smallestCrossfadeScale(of: columns, from: rest.columns, arrangements: arrangements)
+                let restArrangement = arrangements[rest.columns]
+                let onScreen = restArrangement.items(in: rest.pose.restRect(viewport))
+                for item in onScreen {
+                    let card = rest.pose.viewportPoint(restArrangement.artworkCenter(ofItem: item))
+                    let reference = CGPoint(
+                        x: min(max(card.x, 0), viewport.width), y: min(max(card.y, 0), viewport.height)
+                    )
                     guard let other = arrangements.placement(
                         of: columns, in: rest, from: rest.columns, reference: reference
                     ) else { continue }
@@ -1388,11 +1393,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     state.placements[columns] = other.placement
                     state.links[columns] = other.link
                     let joins = arrangements.pose(of: columns, in: state)
-                    let card = arrangements[columns].artworkCenter(ofItem: other.link.item)
                     let otherPose = ExploreGalleryPose.anchoring(
-                        card,
-                        at: joins.viewportPoint(card),
-                        scale: sqrt(joins.scale)
+                        joins.restPoint(reference),
+                        at: reference,
+                        scale: smallest
                     )
                     for entry in coverItems(of: columns, pose: otherPose, in: viewport, arrangements: arrangements)
                         where built.insert(entry.item).inserted
@@ -1403,6 +1407,20 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 warmTarget[columns] = cells
             }
             return (items.sorted { $0.distance < $1.distance }.map(\.entry), warmTarget)
+        }
+
+        /// The scale at which `columns` is drawn smallest while it has
+        /// weight in its crossfade with its neighbour `restColumns`: at the
+        /// edge of their band nearer more columns.
+        static func smallestCrossfadeScale(
+            of columns: Int,
+            from restColumns: Int,
+            arrangements: ExploreGalleryArrangements
+        ) -> CGFloat {
+            let wide = arrangements.logWidth(columns: min(columns, restColumns))
+            let narrow = arrangements.logWidth(columns: max(columns, restColumns))
+            let halfWidth = min(ExploreGalleryArrangements.crossfadeHalfWidth, max(wide - narrow, 0) / 4)
+            return exp((wide + narrow) / 2 - halfWidth - arrangements.logWidth(columns: columns))
         }
 
         /// Builds the cells the layout keeps built ahead at rest, a few per
