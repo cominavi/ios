@@ -142,6 +142,17 @@ struct SharedPlanAddItemSheet: View {
                             .padding(.bottom, 8)
                             .accessibilityAddTraits(.isHeader)
                     }
+                } footer: {
+                    // Editing can stop while the sheet is open; Add is off
+                    // then, and this says why (§8.1).
+                    if let reason = model.disabledReason {
+                        Label {
+                            Text(verbatim: reason)
+                        } icon: {
+                            Image(systemName: "pencil.slash")
+                        }
+                        .accessibilityIdentifier("shared-plan-add-item-disabled-reason")
+                    }
                 }
                 Section {
                     Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
