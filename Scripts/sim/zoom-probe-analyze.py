@@ -1531,9 +1531,13 @@ def main() -> int:
     everything = {}
     failed = False
     for path in arguments.logs:
-        gestures = split_gestures(load(path))
+        rows = load(path)
+        gestures = split_gestures(rows)
+        # The rows logged before the first pinch stand in for the gesture
+        # before it, so its first frame is measured from the last of them.
+        prelude = rows[:rows.index(gestures[0][0])] if gestures else []
         results = [
-            analyze(g, gestures[i - 1] if i else None, i == len(gestures) - 1)
+            analyze(g, gestures[i - 1] if i else (prelude or None), i == len(gestures) - 1)
             for i, g in enumerate(gestures)
         ]
         everything[str(path)] = results
