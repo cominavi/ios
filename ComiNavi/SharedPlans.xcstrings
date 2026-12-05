@@ -1086,25 +1086,25 @@
         }
       }
     },
-    "%@ changed it at the same time, at %@." : {
-      "comment" : "Decide: two people changed something at once; the second argument is a time",
+    "%@ changed it at the same time, %@." : {
+      "comment" : "Decide: two people changed something at once; the second argument is when, like \"at 11:05\"",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ changed it at the same time, at %@."
+            "value" : "%1$@ changed it at the same time, %2$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@に%1$@が同時に変更しました。"
+            "value" : "%2$@%1$@が同時に変更しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@에 %1$@ 님이 동시에 바꿨어요."
+            "value" : "%2$@ %1$@ 님이 동시에 바꿨어요."
           }
         },
         "zh-Hans" : {
@@ -1156,25 +1156,25 @@
         }
       }
     },
-    "%@ changed it on two devices at %@." : {
-      "comment" : "Decide: one person changed something on two devices at once; the second argument is a time",
+    "%@ changed it on two devices %@." : {
+      "comment" : "Decide: one person changed something on two devices at once; the second argument is when, like \"at 11:05\"",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ changed it on two devices at %@."
+            "value" : "%1$@ changed it on two devices %2$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@に%1$@が2台の端末で変更しました。"
+            "value" : "%2$@%1$@が2台の端末で変更しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@에 %1$@ 님이 두 기기에서 바꿨어요."
+            "value" : "%2$@ %1$@ 님이 두 기기에서 바꿨어요."
           }
         },
         "zh-Hans" : {
@@ -1471,25 +1471,25 @@
         }
       }
     },
-    "%@ each recorded buying it at %@." : {
-      "comment" : "Decide: two people recorded a purchase at once; the second argument is a time",
+    "%@ each recorded buying it %@." : {
+      "comment" : "Decide: two people recorded a purchase at once; the second argument is when, like \"at 11:05\"",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ each recorded buying it at %@."
+            "value" : "%1$@ each recorded buying it %2$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@に%1$@がそれぞれ買えたと記録しました。"
+            "value" : "%2$@%1$@がそれぞれ買えたと記録しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@에 %1$@ 님이 각각 샀다고 기록했어요."
+            "value" : "%2$@ %1$@ 님이 각각 샀다고 기록했어요."
           }
         },
         "zh-Hans" : {
@@ -1541,25 +1541,25 @@
         }
       }
     },
-    "%@ each said they'd buy it at %@." : {
-      "comment" : "Decide: what happened; the second argument is a time like 11:05",
+    "%@ each said they'd buy it %@." : {
+      "comment" : "Decide: what happened; the second argument is when, like \"at 11:05\"",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ each said they'd buy it at %@."
+            "value" : "%1$@ each said they'd buy it %2$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@に%1$@がそれぞれ買うことにしました。"
+            "value" : "%2$@%1$@がそれぞれ買うことにしました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@에 %1$@ 님이 각각 사겠다고 했어요."
+            "value" : "%2$@ %1$@ 님이 각각 사겠다고 했어요."
           }
         },
         "zh-Hans" : {
@@ -2451,25 +2451,25 @@
         }
       }
     },
-    "%@ recorded it on two devices at %@." : {
-      "comment" : "Decide: one person recorded a purchase on two devices at once; the second argument is a time",
+    "%@ recorded it on two devices %@." : {
+      "comment" : "Decide: one person recorded a purchase on two devices at once; the second argument is when, like \"at 11:05\"",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ recorded it on two devices at %@."
+            "value" : "%1$@ recorded it on two devices %2$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@に%1$@が2台の端末で記録しました。"
+            "value" : "%2$@%1$@が2台の端末で記録しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@에 %1$@ 님이 두 기기에서 기록했어요."
+            "value" : "%2$@ %1$@ 님이 두 기기에서 기록했어요."
           }
         },
         "zh-Hans" : {
@@ -18060,6 +18060,41 @@
         }
       }
     },
+    "at %@" : {
+      "comment" : "Decide: when something happened today; the argument is a time like 11:05",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "at %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "for" : {
       "localizations" : {
         "en" : {
@@ -18090,6 +18125,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "給誰"
+          }
+        }
+      }
+    },
+    "on %@ at %@" : {
+      "comment" : "Decide: when something happened on another day; the arguments are a date like Aug 10 and a time",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on %1$@ at %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@에"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
           }
         }
       }

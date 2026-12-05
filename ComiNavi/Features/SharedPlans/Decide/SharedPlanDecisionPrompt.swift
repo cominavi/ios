@@ -67,7 +67,7 @@ struct SharedPlanDecisionPrompt: Equatable {
             board.circle(decision.wcID)?.items.flatMap(\.wants).first { $0.needID == needID }
         }
         let candidates = decision.conflict?.candidates ?? []
-        let time = decision.happenedAt.map(timeText)
+        let time = decision.happenedAt.map(whenText)
         let me = board.me
         func name(_ userID: String) -> String { SharedPlanText.name(userID, in: board) }
         func ownerIsMe() -> Bool { want?.requesterUserID == me }
@@ -81,7 +81,7 @@ struct SharedPlanDecisionPrompt: Equatable {
                 : String(localized: "Who's buying \(owner)'s \(item)?", table: "SharedPlans", comment: "Decide: two people said they would buy someone's item; the first argument is the person who wants it")
             let names = list(buyerIDs.map(name))
             var sentences = [time.map {
-                String(localized: "\(names) each said they'd buy it at \($0).", table: "SharedPlans", comment: "Decide: what happened; the second argument is a time like 11:05")
+                String(localized: "\(names) each said they'd buy it \($0).", table: "SharedPlans", comment: "Decide: what happened; the second argument is when, like \"at 11:05\"")
             } ?? String(localized: "\(names) each said they'd buy it.", table: "SharedPlans", comment: "Decide: what happened")]
             if let want {
                 sentences.append(ownerIsMe()
@@ -133,13 +133,19 @@ struct SharedPlanDecisionPrompt: Equatable {
             let detail: String
             if actors.count == 1, let actor = actors.first {
                 detail = time.map {
-                    String(localized: "\(name(actor)) recorded it on two devices at \($0).", table: "SharedPlans", comment: "Decide: one person recorded a purchase on two devices at once; the second argument is a time")
+                    String(localized: "\(name(actor)) recorded it on two devices \($0).", table: "SharedPlans", comment: "Decide: one person recorded a purchase on two devices at once; the second argument is when, like \"at 11:05\"")
                 } ?? String(localized: "\(name(actor)) recorded it on two devices at once.", table: "SharedPlans", comment: "Decide: one person recorded a purchase on two devices at once")
             } else {
                 let names = list(actors.map(name))
                 detail = time.map {
-                    String(localized: "\(names) each recorded buying it at \($0).", table: "SharedPlans", comment: "Decide: two people recorded a purchase at once; the second argument is a time")
+                    String(localized: "\(names) each recorded buying it \($0).", table: "SharedPlans", comment: "Decide: two people recorded a purchase at once; the second argument is when, like \"at 11:05\"")
                 } ?? String(localized: "\(names) each recorded buying it.", table: "SharedPlans", comment: "Decide: two people recorded a purchase at once")
+            }
+            var sentences = [detail]
+            if let want {
+                sentences.append(ownerIsMe()
+                    ? String(localized: "You want \(want.wanted).", table: "SharedPlans", comment: "Decide: how many copies you want")
+                    : String(localized: "\(owner) wants \(want.wanted).", table: "SharedPlans", comment: "Decide: how many copies a person wants"))
             }
             let deltas = candidates.compactMap { candidate -> String? in
                 guard let value = intValue(candidate.value) else { return nil }
@@ -170,7 +176,7 @@ struct SharedPlanDecisionPrompt: Equatable {
             return SharedPlanDecisionPrompt(
                 id: decision.id,
                 question: question,
-                detail: detail,
+                detail: sentences.joined(separator: " "),
                 choices: choices,
                 valueQuestions: []
             )
@@ -402,12 +408,12 @@ struct SharedPlanDecisionPrompt: Equatable {
         let detail: String
         if actors.count == 1, let actor = actors.first {
             detail = time.map {
-                String(localized: "\(name(actor)) changed it on two devices at \($0).", table: "SharedPlans", comment: "Decide: one person changed something on two devices at once; the second argument is a time")
+                String(localized: "\(name(actor)) changed it on two devices \($0).", table: "SharedPlans", comment: "Decide: one person changed something on two devices at once; the second argument is when, like \"at 11:05\"")
             } ?? String(localized: "\(name(actor)) changed it on two devices at once.", table: "SharedPlans", comment: "Decide: one person changed something on two devices at once")
         } else {
             let names = list(actors.map(name))
             detail = time.map {
-                String(localized: "\(names) changed it at the same time, at \($0).", table: "SharedPlans", comment: "Decide: two people changed something at once; the second argument is a time")
+                String(localized: "\(names) changed it at the same time, \($0).", table: "SharedPlans", comment: "Decide: two people changed something at once; the second argument is when, like \"at 11:05\"")
             } ?? String(localized: "\(names) changed it at the same time.", table: "SharedPlans", comment: "Decide: two people changed something at once")
         }
         let choices = valueGroups(candidates).map { group in
@@ -518,11 +524,14 @@ struct SharedPlanDecisionPrompt: Equatable {
         return seen
     }
 
-    /// "11:05" today; "Aug 11, 11:05" on another day.
-    static func timeText(_ date: Date) -> String {
+    /// When it happened, as a phrase the sentence ends with: "at 11:05"
+    /// today, "on Aug 10 at 22:58" another day.
+    static func whenText(_ date: Date) -> String {
+        let clock = date.formatted(date: .omitted, time: .shortened)
         if Calendar.current.isDateInToday(date) {
-            return date.formatted(date: .omitted, time: .shortened)
+            return String(localized: "at \(clock)", table: "SharedPlans", comment: "Decide: when something happened today; the argument is a time like 11:05")
         }
-        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        let day = date.formatted(.dateTime.month(.abbreviated).day())
+        return String(localized: "on \(day) at \(clock)", table: "SharedPlans", comment: "Decide: when something happened on another day; the arguments are a date like Aug 10 and a time")
     }
 }

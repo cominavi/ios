@@ -61,6 +61,9 @@ final class SharedPlanDecisionPromptTests: XCTestCase {
         XCTAssertEqual(decision.kind, .boughtCount(base: 0, countBoth: 2))
         let prompt = Prompt.make(decision, board: board, subject: .init(itemName: "新刊", circleName: ""))
         XCTAssertEqual(prompt.choices.first?.action, .settleBoughtCount(2))
+        // Count Both reads against how many were wanted.
+        let detail = try XCTUnwrap(prompt.detail)
+        XCTAssertTrue(detail.hasSuffix("wants 2."), detail)
         // Both wrote 1: one answer "1", recorded by both, not two silent ones.
         XCTAssertEqual(prompt.choices.count, 2)
         guard case .selectCandidate = prompt.choices[1].action else {
@@ -78,6 +81,15 @@ final class SharedPlanDecisionPromptTests: XCTestCase {
         let after = try await plan.board(me: "mika")
         XCTAssertTrue(after.decisions.isEmpty)
         XCTAssertEqual(after.circles[0].items[0].bought, 2)
+    }
+
+    func testWhenNamesTheDayOnlyForAnotherDay() throws {
+        let now = Date()
+        let earlier = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -3, to: now))
+        let day = { (date: Date) in date.formatted(.dateTime.month(.abbreviated).day()) }
+        XCTAssertFalse(Prompt.whenText(now).contains(day(now)))
+        XCTAssertTrue(Prompt.whenText(earlier).contains(day(earlier)))
+        XCTAssertTrue(Prompt.whenText(earlier).contains(earlier.formatted(date: .omitted, time: .shortened)))
     }
 
     func testSoldOutAndPriceAnswersNameTheirValues() async throws {
