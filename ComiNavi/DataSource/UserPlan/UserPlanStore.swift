@@ -162,6 +162,9 @@ protocol UserPlanStoring: Sendable {
         state: FollowingImportState,
         sources: [ImportedCircleSource]
     ) async throws
+    /// Forgets the X search of `eventNumber`: its state and matched
+    /// accounts. Favorites are not touched.
+    func clearFollowingImport(eventNumber: Int) async throws
 }
 
 actor SQLiteUserPlanStore: UserPlanStoring {
@@ -616,6 +619,15 @@ actor SQLiteUserPlanStore: UserPlanStoring {
                     firstImportedAt: firstImportedAt
                 ).save(database)
             }
+        }
+    }
+
+    func clearFollowingImport(eventNumber: Int) async throws {
+        try await database.write { database in
+            _ = try FollowingImportStateRecord.deleteOne(database, key: eventNumber)
+            _ = try ImportedCircleSourceRecord
+                .filter(Column("eventNumber") == eventNumber)
+                .deleteAll(database)
         }
     }
 }
@@ -1093,6 +1105,11 @@ actor InMemoryUserPlanStore: UserPlanStoring {
                 lastSeenAt: source.lastSeenAt
             )
         }
+    }
+
+    func clearFollowingImport(eventNumber: Int) async throws {
+        followingStates[eventNumber] = nil
+        importedSources = importedSources.filter { $0.value.eventNumber != eventNumber }
     }
 }
 

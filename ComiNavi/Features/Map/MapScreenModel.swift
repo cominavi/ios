@@ -6,6 +6,12 @@ import Observation
 @MainActor
 protocol PrimarySharedPlanCircleProviding {
     func publicCircleIDs(eventNumber: Int) async -> Set<Int>
+    /// Each plan circle's state marker (design §5.20), by public circle ID.
+    func markers(eventNumber: Int) async -> [Int: SharedPlanMapMarker]
+}
+
+extension PrimarySharedPlanCircleProviding {
+    func markers(eventNumber: Int) async -> [Int: SharedPlanMapMarker] { [:] }
 }
 
 @MainActor
@@ -28,24 +34,55 @@ final class SharedPlanPrimaryMapCircleProvider: PrimarySharedPlanCircleProviding
         if !store.isLoaded {
             await store.load()
         }
-        let activePlans = store.plans.filter {
-            $0.comiketNo == eventNumber && $0.lifecycle == .active
-        }
-        let storedPlanID = preference.planID(
+        guard let primaryPlanID = Self.primaryPlanID(
+            store: store,
             userID: currentUserID,
-            comiketNo: eventNumber
-        )
-        guard let primaryPlanID = SharedPlanPrimaryPlanPreference.validPlanID(
-            storedPlanID,
-            among: activePlans
+            eventNumber: eventNumber,
+            preference: preference
         ),
-            let primaryPlan = activePlans.first(where: { $0.id == primaryPlanID })
+            let primaryPlan = store.plans.first(where: { $0.id == primaryPlanID })
         else {
             return []
         }
         return Set(primaryPlan.circleKeys.lazy.filter {
             $0.comiketNo == eventNumber
         }.map(\.wcID))
+    }
+
+    func markers(eventNumber: Int) async -> [Int: SharedPlanMapMarker] {
+        guard let planID = Self.primaryPlanID(
+            store: store,
+            userID: currentUserID,
+            eventNumber: eventNumber,
+            preference: preference
+        ) else { return [:] }
+        await store.loadBoard(planID: planID)
+        guard let board = store.board(planID: planID, me: currentUserID) else { return [:] }
+        var markers: [Int: SharedPlanMapMarker] = [:]
+        for circle in board.circles where circle.key.comiketNo == eventNumber {
+            markers[circle.key.wcID] = SharedPlanMapMarker.marker(for: circle)
+        }
+        return markers
+    }
+
+    /// The plan the Shared Plans tab shows (design §4.3), when it is an
+    /// active plan for this Comiket.
+    static func primaryPlanID(
+        store: SharedPlanStore,
+        userID: String?,
+        eventNumber: Int,
+        preference: SharedPlanPrimaryPlanPreference = SharedPlanPrimaryPlanPreference()
+    ) -> String? {
+        let planID = SharedPlanPrimaryPlanPreference.resolvedPlanID(
+            preference.planID(userID: userID, comiketNo: eventNumber),
+            among: store.plans,
+            openComiket: eventNumber
+        )
+        guard let plan = store.plans.first(where: { $0.id == planID }),
+              plan.comiketNo == eventNumber,
+              plan.lifecycle == .active
+        else { return nil }
+        return plan.id
     }
 }
 
@@ -1033,51 +1070,6 @@ final class MapScreenModel {
         persist(bookmark, restoring: previousBookmarks)
     }
 
-    func setBookmarkColor(_ color: BookmarkColor) {
-        guard color.isFavorite else { return }
-        guard let selection,
-            let circle = selection.selectedCircle,
-            let publicCircleID = circle.publicCircleID,
-            let scene
-        else {
-            return
-        }
-
-        AppTrack.userIntent(
-            bookmarks[publicCircleID]?.isFavorite == true
-                ? .favoriteColorChanged
-                : .favoriteAdded,
-            data: [
-                "event_number": eventNumber,
-                "public_circle_id": publicCircleID,
-                "color": color.rawValue,
-                "source": "map",
-            ]
-        )
-        var bookmark =
-            bookmarks[publicCircleID]
-            ?? MapBookmark(
-                eventNumber: eventNumber,
-                publicCircleID: publicCircleID,
-                catalogCircleID: circle.id,
-                updateID: circle.updateID,
-                day: selectedDay,
-                mapID: scene.id.mapID,
-                tableID: selection.table.id,
-                subspace: circle.subspace,
-                color: color,
-                memo: "",
-                modifiedAt: Date(),
-                syncState: .pendingUpsert
-            )
-        bookmark.color = color
-        bookmark.modifiedAt = Date()
-        bookmark.syncState = .pendingUpsert
-        let previousBookmarks = bookmarks
-        bookmarks[publicCircleID] = bookmark
-        persist(bookmark, restoring: previousBookmarks)
-    }
-
     private func persist(
         _ bookmark: MapBookmark,
         restoring previousBookmarks: [Int: MapBookmark]? = nil
@@ -1178,10 +1170,15 @@ final class MapScreenModel {
                 let locations = try await catalog.bookmarkLocations(
                     publicCircleIDs: Array(publicCircleIDs)
                 )
+                let markers = await primarySharedPlanProvider.markers(eventNumber: eventNumber)
                 try Task.checkCancellation()
                 guard let self, self.selectedDay == day else { return }
                 self.primarySharedPlanCircles = locations.filter {
                     $0.day == day
+                }.map { location in
+                    var location = location
+                    location.planMarker = markers[location.publicCircleID]
+                    return location
                 }.sorted { $0.publicCircleID < $1.publicCircleID }
             } catch is CancellationError {
                 return

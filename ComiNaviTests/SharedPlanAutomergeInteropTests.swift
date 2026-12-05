@@ -1178,3 +1178,12 @@ private extension Collection {
         count == 1 ? first : nil
     }
 }
+
+/// A conflict as the TypeScript fixtures record it.
+struct SharedPlanConflict: Codable, Equatable, Identifiable, Sendable {
+    let conflictID: String
+    let path: [String]
+    let changeHashes: [String]
+
+    var id: String { conflictID }
+}

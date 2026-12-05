@@ -96,8 +96,6 @@ struct MapView: View {
     @State private var gpsSession: GPSLocationSession?
     @State private var locationBeforeManualPicker: LocatedMapUser?
     @State private var isMapLegendExpanded = true
-    /// Set once the UI-testing launch route (DEBUG only) has run.
-    @State private var didApplyLaunchRoute = false
     @State private var chromeFrames = MapChromeFrames()
     /// Layer choices persist across launches; an empty value means every
     /// layer is hidden, so the default applies only before the first choice.
@@ -273,9 +271,6 @@ struct MapView: View {
             if model.scene == nil, model.campusScene == nil {
                 model.load()
             }
-        }
-        .task(id: model.phase == .ready) {
-            applyLaunchRouteIfNeeded()
         }
         .onAppear {
             configureLocationService()
@@ -605,34 +600,6 @@ struct MapView: View {
         locationMode = .manual
     }
 
-    /// Screenshot and UI-test routes. Each argument sets the same state as
-    /// the tap that it replaces, once the map is ready:
-    ///
-    /// - `-cominavi-ui-testing-open-hall-west`: the West Halls item of the
-    ///   venue menu.
-    /// - `-cominavi-ui-testing-open-map-search`: the search button.
-    ///
-    /// `-cominavi-ui-testing-open-map-layers` has no state to set: the layers
-    /// control is a SwiftUI `Menu`, which has no API to open it. A driver
-    /// taps `map-layer-button` after launch instead.
-    private func applyLaunchRouteIfNeeded() {
-        #if DEBUG
-            guard !didApplyLaunchRoute, model.phase == .ready else { return }
-            didApplyLaunchRoute = true
-            let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-cominavi-ui-testing-open-hall-west"),
-                let west = model.halls.first(where: { hall in
-                    BigSightVenue.kind(matching: "\(hall.name) \(hall.mapName)") == .west
-                })
-            {
-                model.select(mapID: west.externalMapId)
-            }
-            if arguments.contains("-cominavi-ui-testing-open-map-search") {
-                model.setSearchPresented(true)
-            }
-        #endif
-    }
-
     /// The location button's tap: show the user's position when there is
     /// one, otherwise start the way the current mode finds it.
     private func locateOrRecenter() {
@@ -710,16 +677,7 @@ struct MapView: View {
             else { return }
             gpsSession?.venues = venues
             gpsSession?.venueDay = day
-            #if DEBUG
-                refreshSimulatedGPSFixIfNeeded()
-            #endif
             updateGPSLocation()
-            #if DEBUG
-                scheduleSimulatedGPSUpdateIfNeeded(
-                    sessionID: sessionID,
-                    venues: venues
-                )
-            #endif
         } catch is CancellationError {
             return
         } catch {
@@ -761,80 +719,8 @@ struct MapView: View {
 
     @MainActor
     private static func makeLocationService() -> WhereAmILocationService {
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-location-denied"
-            ) {
-                return WhereAmILocationService(
-                    simulatedHeading: 72,
-                    simulatedAuthorizationStatus: .denied
-                )
-            }
-            if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-where-am-i") {
-                return WhereAmILocationService(
-                    simulatedReading: WhereAmILocationReading(
-                        coordinate: BigSightCampusLayout.eastBuilding,
-                        horizontalAccuracy: 12,
-                        timestamp: .now
-                    ),
-                    simulatedHeading: 72
-                )
-            }
-        #endif
         return WhereAmILocationService()
     }
-
-    #if DEBUG
-        /// The simulated fix is stamped at launch, and GPS mode ignores a
-        /// fix older than 15 s. A real device delivers a fresh fix when GPS
-        /// mode starts, so the simulation does too.
-        private func refreshSimulatedGPSFixIfNeeded() {
-            guard ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-where-am-i"),
-                let reading = locationService.latestReading,
-                !reading.isLive()
-            else { return }
-            locationService.updateSimulation(
-                reading: WhereAmILocationReading(
-                    coordinate: reading.coordinate,
-                    horizontalAccuracy: reading.horizontalAccuracy,
-                    timestamp: .now
-                )
-            )
-        }
-
-        private func scheduleSimulatedGPSUpdateIfNeeded(
-            sessionID: UUID,
-            venues: [WhereAmIVenueOption]
-        ) {
-            guard ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-live-gps-update"
-            ),
-                let placement = venues.first?.placement,
-                let table = placement.scene.tables.last
-            else { return }
-
-            let point = CGPoint(
-                x: table.origin.x + placement.scene.tableSize.width / 2,
-                y: table.origin.y + placement.scene.tableSize.height / 2
-            )
-            let coordinate = BigSightCampusLayout.coordinate(
-                from: point.applying(placement.transform)
-            )
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(4))
-                guard locationMode == .gps, gpsSession?.id == sessionID else { return }
-                locationService.updateSimulation(
-                    reading: WhereAmILocationReading(
-                        coordinate: coordinate,
-                        horizontalAccuracy: 8,
-                        timestamp: .now
-                    ),
-                    headingDegrees: 144
-                )
-            }
-        }
-    #endif
-
 }
 
 private struct MapControlPanel: View {
@@ -1990,13 +1876,6 @@ private struct InteractiveMapCanvas: View {
                 } else {
                     camera.zoom = initialZoom
                 }
-                #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains(
-                        "-cominavi-ui-testing-rotated-camera")
-                    {
-                        camera.rotation = .pi / 4
-                    }
-                #endif
             }
             .onChange(of: locatedUser?.placedAt) {
                 guard let locatedUser, locatedUser.sceneID == scene.id else { return }
@@ -2284,6 +2163,19 @@ private struct InteractiveMapCanvas: View {
                 with: .color(Color.accentColor),
                 lineWidth: max(1.2 / renderedScale, 2)
             )
+            if let marker = circle.planMarker {
+                // The state as a glyph, never colour alone (§5.20).
+                let side = min(planRect.width, planRect.height) * 0.7
+                context.draw(
+                    Image(systemName: marker.symbolName),
+                    in: CGRect(
+                        x: planRect.midX - side / 2,
+                        y: planRect.midY - side / 2,
+                        width: side,
+                        height: side
+                    )
+                )
+            }
         }
 
         for bookmark in bookmarks {
@@ -2662,6 +2554,14 @@ private struct CircleMapDetailSheet: View {
                         )
                     } else {
                         circleSummaries
+                        SharedPlanMapSelectionCard(
+                            eventNumber: eventNumber,
+                            circles: selection.circles.compactMap { circle in
+                                circle.publicCircleID.map { ($0, circle.circleName) }
+                            }
+                        ) {
+                            dismiss()
+                        }
                         locationCard
                         pinDestinationButton
                     }

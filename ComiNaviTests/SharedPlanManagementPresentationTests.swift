@@ -30,6 +30,41 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertNil(preference.planID(userID: userA, comiketNo: 108))
     }
 
+    func testWithoutAChoiceTheTabOpensTheMostRecentlyChangedPlan() {
+        func plan(
+            _ id: String,
+            updated: TimeInterval,
+            comiket: Int = 108,
+            lifecycle: SharedPlanLifecycle = .active
+        ) -> SharedPlan {
+            SharedPlan(
+                id: id, name: id, comiketNo: comiket, ownership: .owned, role: .owner,
+                lifecycle: lifecycle, revision: 1, circleKeys: [],
+                createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: updated)
+            )
+        }
+        let plans = [
+            plan("west", updated: 100),
+            plan("sweets", updated: 300),
+            plan("old", updated: 900, lifecycle: .archived),
+            plan("winter", updated: 600, comiket: 109),
+        ]
+        typealias Preference = SharedPlanPrimaryPlanPreference
+
+        XCTAssertEqual(Preference.resolvedPlanID(nil, among: plans, openComiket: 108), "sweets")
+        XCTAssertEqual(Preference.resolvedPlanID("west", among: plans, openComiket: 108), "west")
+        XCTAssertEqual(Preference.resolvedPlanID("old", among: plans, openComiket: 108), "sweets")
+        XCTAssertEqual(
+            Preference.resolvedPlanID("winter", among: plans, openComiket: 108), "winter",
+            "a plan for another Comiket stays open once chosen, as after joining it"
+        )
+        XCTAssertEqual(
+            Preference.resolvedPlanID(nil, among: plans, openComiket: 110), "winter",
+            "with no plan for the open catalog, the most recent plan of any Comiket opens"
+        )
+        XCTAssertNil(Preference.resolvedPlanID(nil, among: [], openComiket: 108))
+    }
+
     func testProductionSharedPlanWritesAreEnabled() {
         XCTAssertTrue(SharedPlanPresentationFeatures.production.writesEnabled)
 

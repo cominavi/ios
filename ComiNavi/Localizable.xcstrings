@@ -1286,40 +1286,6 @@
         }
       }
     },
-    "%lld item changes and %lld plan updates are available in this recovery copy." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld item changes and %2$lld plan updates are available in this recovery copy."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この復旧用コピーには項目の変更%1$lld件とプランの更新%2$lld件があります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 복구 사본에는 항목 변경 %1$lld건과 플랜 업데이트 %2$lld건이 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此恢复副本中有%1$lld项项目更改和%2$lld项计划更新"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此復原副本中有%1$lld項項目更改和%2$lld項計畫更新"
-          }
-        }
-      }
-    },
     "%lld matching circles" : {
       "localizations" : {
         "en" : {
@@ -2001,34 +1967,6 @@
         }
       }
     },
-    "Join a plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランに参加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 참여"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入計畫"
-          }
-        }
-      }
-    },
     "Latest item lists" : {
       "localizations" : {
         "ja" : {
@@ -2137,34 +2075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購物清單"
-          }
-        }
-      }
-    },
-    "Sign in to add to plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ログインしてプランに追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인하고 플랜에 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后添加到计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後加入計畫"
           }
         }
       }
@@ -2959,62 +2869,6 @@
         }
       }
     },
-    "Acrylic keychain" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクキー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아크릴 키링"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "亚克力钥匙扣"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壓克力鑰匙圈"
-          }
-        }
-      }
-    },
-    "Acrylic stand" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクスタ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아크릴 스탠드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "亚克力立牌"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壓克力立牌"
-          }
-        }
-      }
-    },
     "Actions" : {
       "comment" : "Gallery Preview Action Title",
       "localizations" : {
@@ -3050,34 +2904,6 @@
         }
       }
     },
-    "Actions for %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@さんの操作"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@님의 조작"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@的操作"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@的操作"
-          }
-        }
-      }
-    },
     "Active" : {
       "localizations" : {
         "ja" : {
@@ -3102,34 +2928,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有效"
-          }
-        }
-      }
-    },
-    "Active invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有効な招待"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "유효한 초대"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有效的邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有效的邀請"
           }
         }
       }
@@ -3186,34 +2984,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增（%lld 件）"
-          }
-        }
-      }
-    },
-    "Add a purchase request" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購入リクエストを追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 요청 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加购买请求"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增購買請求"
           }
         }
       }
@@ -3302,90 +3072,6 @@
         }
       }
     },
-    "Add member" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增成員"
-          }
-        }
-      }
-    },
-    "Add purchase request" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購入リクエストを追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 요청 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加购买请求"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增購買請求"
-          }
-        }
-      }
-    },
-    "Add to" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "追加先"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "추가 대상"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加到"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入"
-          }
-        }
-      }
-    },
     "Add to favorites" : {
       "localizations" : {
         "ja" : {
@@ -3449,58 +3135,30 @@
         }
       }
     },
-    "Add to shared plan" : {
+    "Add to Plan" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共有プランに追加"
+            "value" : "プランに追加"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "공유 플랜에 추가"
+            "value" : "플랜에 추가"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加到共享计划"
+            "value" : "添加到计划"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入共享計畫"
-          }
-        }
-      }
-    },
-    "Added to %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@に追加しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 추가했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加了%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增了%@"
+            "value" : "加入計畫"
           }
         }
       }
@@ -3585,34 +3243,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他細節"
-          }
-        }
-      }
-    },
-    "Adds a purchase request for this circle to a shared plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このサークルの購入リクエストを共有プランに追加します"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 서클의 구매 요청을 공유 플랜에 추가합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将此社团的购买请求添加到共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將此社團的購買請求加入共享計畫"
           }
         }
       }
@@ -4023,34 +3653,6 @@
         }
       }
     },
-    "All members can edit the plan after they join. Share invitation links only with people you trust." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "参加後はメンバー全員がプランを編集できます。招待リンクは信頼できる相手だけに共有してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "참가 후에는 모든 구성원이 계획을 편집할 수 있습니다. 초대 링크는 신뢰할 수 있는 상대에게만 공유해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入后，所有成员均可编辑计划，请仅与可信对象分享邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入後，所有成員都可編輯計畫，請僅將邀請連結分享給信任的對象"
-          }
-        }
-      }
-    },
     "All of your Circle.ms favorites are already in this plan." : {
       "localizations" : {
         "ja" : {
@@ -4075,34 +3677,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Circle.ms 的收藏已全部加入此計畫"
-          }
-        }
-      }
-    },
-    "All plans" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのプラン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 플랜"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有計畫"
           }
         }
       }
@@ -4387,34 +3961,6 @@
         }
       }
     },
-    "Anyone using this invitation link will no longer be able to join." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この招待リンクからは参加できなくなります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 초대 링크에서는 참여하실 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "任何人都将无法再通过此邀请链接加入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用此邀請連結的人將無法再加入"
-          }
-        }
-      }
-    },
     "App installation ID" : {
       "localizations" : {
         "ja" : {
@@ -4471,34 +4017,6 @@
         }
       }
     },
-    "Archive" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アーカイブ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보관"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存档"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "封存"
-          }
-        }
-      }
-    },
     "Archive plan" : {
       "localizations" : {
         "ja" : {
@@ -4523,90 +4041,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "封存計畫"
-          }
-        }
-      }
-    },
-    "Archive..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アーカイブ…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보관…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存档…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "封存…"
-          }
-        }
-      }
-    },
-    "Archived" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アーカイブ済み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보관됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已归档"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已封存"
-          }
-        }
-      }
-    },
-    "Archived plans remain available but cannot be edited." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アーカイブしたプランは引き続き表示できますが、編集はできません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보관한 플랜은 계속 볼 수 있지만 편집할 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已存档的计划仍可查看，但无法编辑"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已封存的計畫仍可查看，但無法編輯"
           }
         }
       }
@@ -4719,34 +4153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如需救護車，請洽詢工作人員"
-          }
-        }
-      }
-    },
-    "Ask the plan owner to create and share an invitation from Plan information, then Add member." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プラン情報からオーナーに招待を作成・共有してもらい、「メンバーを追加」します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 정보에서 소유자에게 초대를 만들어 공유해 달라고 한 다음, ‘멤버 추가’를 누르세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请让计划所有者在“计划信息”中创建并分享邀请，然后点击“添加成员”"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請讓計畫所有者在「計畫資訊」中建立並分享邀請，然後點選「新增成員」"
           }
         }
       }
@@ -5367,68 +4773,6 @@
         }
       }
     },
-    "C%lld · %lld circles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "C%1$lld · %2$lld circles"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%1$lld・サークル%2$lld件"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%1$lld · 서클 %2$lld개"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%1$lld · %2$lld 个社团"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%1$lld · %2$lld 個社團"
-          }
-        }
-      }
-    },
-    "C%lld · Shared Plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%lld · 共有プラン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%lld · 공유 플랜"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%lld·共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%lld · 共享計畫"
-          }
-        }
-      }
-    },
     "C108 Day %lld" : {
       "localizations" : {
         "ja" : {
@@ -5740,34 +5084,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入共享計畫資料"
-          }
-        }
-      }
-    },
-    "Cannot open invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待を確認できません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대를 확인할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法确认邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法確認邀請"
           }
         }
       }
@@ -6136,34 +5452,6 @@
         }
       }
     },
-    "Changes to review" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認が必要な変更"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "확인이 필요한 변경"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要确认的变更"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要確認的變更"
-          }
-        }
-      }
-    },
     "Changing rooms, registration, areas, props, costumes, and consent rules." : {
       "localizations" : {
         "ja" : {
@@ -6300,34 +5588,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加值的交通 IC 卡"
-          }
-        }
-      }
-    },
-    "Check again" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "もう一度確認"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 한 번 확인해 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再次确认"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再次確認"
           }
         }
       }
@@ -6472,34 +5732,6 @@
         }
       }
     },
-    "Checking invitation…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待を確認しています…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대를 확인하고 있습니다..."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在确认邀请…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在確認邀請…"
-          }
-        }
-      }
-    },
     "Choices that need your attention" : {
       "localizations" : {
         "ja" : {
@@ -6608,34 +5840,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇要開啟的計畫。之後可以在「所有計畫」中切換"
-          }
-        }
-      }
-    },
-    "Choose a plan, name the item, and set how many you need." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを選び、買うものと必要な数を入力します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 선택하고, 구매할 물품과 필요한 수량을 입력합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择计划，输入物品名称和所需数量"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇計畫、輸入品項名稱並設定所需數量"
           }
         }
       }
@@ -7424,34 +6628,6 @@
         }
       }
     },
-    "Circle import" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サークルの読み込み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서클 가져오기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入社团"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入社團"
-          }
-        }
-      }
-    },
     "Circle list" : {
       "localizations" : {
         "ja" : {
@@ -7700,34 +6876,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "社團狀態已更新"
-          }
-        }
-      }
-    },
-    "Circle, purchase, and conflict updates will appear here." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サークル、買い物、競合の更新がここに表示されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서클, 구매 및 충돌 업데이트가 여기에 표시됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社团、购物和冲突动态会显示在这里"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社團、購買與衝突動態會顯示在這裡"
           }
         }
       }
@@ -8724,34 +7872,6 @@
         }
       }
     },
-    "ComiNavi could not open this invitation. Try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この招待を開けませんでした。もう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi에서 이 초대를 열 수 없습니다. 다시 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 无法打开此邀请，请重试"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 無法開啟此邀請，請再試一次"
-          }
-        }
-      }
-    },
     "ComiNavi couldn't save your sign-in securely. Please sign in again." : {
       "localizations" : {
         "ja" : {
@@ -8892,34 +8012,6 @@
         }
       }
     },
-    "ComiNavi is securely checking the plan name and the account that will join." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランの名前と参加先アカウントを安全に確認しています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜의 이름과 참가 계정을 안전하게 확인하고 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在安全确认共享计划名称和加入所用的账号"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在安全地確認共享計畫名稱與加入的帳號"
-          }
-        }
-      }
-    },
     "ComiNavi returned invalid catalog information." : {
       "localizations" : {
         "ja" : {
@@ -8944,34 +8036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ComiNavi 傳回的目錄資訊無效"
-          }
-        }
-      }
-    },
-    "Common purchase items" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "よく買うもの"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자주 사는 물건"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "常买的物品"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "常買的物品"
           }
         }
       }
@@ -9228,62 +8292,6 @@
         }
       }
     },
-    "Confirm Shared Plan change" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランの変更を確認"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜의 변경을 확인하십시오"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "确认共享计划的变更"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認共享計畫的變更"
-          }
-        }
-      }
-    },
-    "Confirm your account" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アカウントを確認"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계정 확인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "确认账号"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認帳號"
-          }
-        }
-      }
-    },
     "Connecting Bridge" : {
       "localizations" : {
         "ja" : {
@@ -9532,34 +8540,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製社團配置"
-          }
-        }
-      }
-    },
-    "Copy invitation link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクをコピー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크를 복사"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複製邀請連結"
           }
         }
       }
@@ -10040,34 +9020,6 @@
         }
       }
     },
-    "Couldn’t create the plan export" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランの書き出しを作成できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 내보내기를 만들 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法创建计划导出"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法建立計畫匯出"
-          }
-        }
-      }
-    },
     "Couldn't find this circle on the map, so it can't be saved." : {
       "localizations" : {
         "ja" : {
@@ -10209,146 +9161,6 @@
         }
       }
     },
-    "Create a plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 만들기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立計畫"
-          }
-        }
-      }
-    },
-    "Create invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待を作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대를 생성합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立邀請"
-          }
-        }
-      }
-    },
-    "Create or join an active plan first, then return to this circle." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先に有効な共有プランを作成するか、共有プランに参加してから、このサークルに戻ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "먼저 유효한 공유 플랜을 생성하거나 공유 플랜에 참여한 후에 이 서클로 돌아와 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先创建有效的共享计划，或者参加共享计划，然后回到这个社团"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先建立或加入有效的共享計畫，再返回此社團"
-          }
-        }
-      }
-    },
-    "Create plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 생성합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立計畫"
-          }
-        }
-      }
-    },
-    "Create Shared Plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランを作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜을 생성합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立共享計畫"
-          }
-        }
-      }
-    },
     "Creation choice" : {
       "localizations" : {
         "ja" : {
@@ -10485,34 +9297,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenRoaming的註冊方法和可以使用的區域"
-          }
-        }
-      }
-    },
-    "Current plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表示中のプラン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 플랜"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前計畫"
           }
         }
       }
@@ -11321,34 +10105,6 @@
         }
       }
     },
-    "Discard all remaining changes" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "残っている変更をすべて破棄"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "남은 변경 사항 모두 삭제"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "丢弃所有剩余更改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "捨棄所有剩餘變更"
-          }
-        }
-      }
-    },
     "Discard Change" : {
       "localizations" : {
         "ja" : {
@@ -11429,34 +10185,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要取消等待傳送的個人資料變更嗎？"
-          }
-        }
-      }
-    },
-    "Discard this change" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この変更を破棄"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 변경을 폐기합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "丢弃此更改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "捨棄此變更"
           }
         }
       }
@@ -11849,34 +10577,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下載備忘錄"
-          }
-        }
-      }
-    },
-    "Download recovery copy" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復旧用コピーを書き出す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복구용 복사본을 내보내기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下载恢复副本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下載復原副本"
           }
         }
       }
@@ -12945,34 +11645,6 @@
         }
       }
     },
-    "Editor" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編集者"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "편집자"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編輯"
-          }
-        }
-      }
-    },
     "Elevator · Staff-directed" : {
       "localizations" : {
         "ja" : {
@@ -13813,90 +12485,6 @@
         }
       }
     },
-    "Expiration" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有効期限"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "유효기간"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有效期"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有效期"
-          }
-        }
-      }
-    },
-    "Expired invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "期限切れの招待"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "만료된 초대"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "过期的邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "過期的邀請"
-          }
-        }
-      }
-    },
-    "Expires" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有効期限"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "유효기간"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有效期"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有效期"
-          }
-        }
-      }
-    },
     "Explore" : {
       "localizations" : {
         "ja" : {
@@ -13949,34 +12537,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯出"
-          }
-        }
-      }
-    },
-    "Export sharing plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランを書き出す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜 내보내기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出共享計畫"
           }
         }
       }
@@ -14555,34 +13115,6 @@
         }
       }
     },
-    "Fills the item name field." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "品名欄に入力します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "품목명 입력란에 입력합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "填入物品名称"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "填入物品名稱"
-          }
-        }
-      }
-    },
     "Filter" : {
       "localizations" : {
         "ja" : {
@@ -15149,34 +13681,6 @@
         }
       }
     },
-    "For example: new-release set, new release only, or acrylic keychain" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例：新刊セット、新刊のみ、アクキーなど"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예: 신간 세트, 신간 단품, 아크릴 키링 등"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例：新刊套装、仅新刊、亚克力钥匙扣等"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例：新刊套組、僅新刊、壓克力鑰匙圈等"
-          }
-        }
-      }
-    },
     "Formal announcements, revisions, and links for the current event." : {
       "localizations" : {
         "ja" : {
@@ -15572,34 +14076,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活動兩天中，每個選取時間前 15 分鐘都會收到「時效性通知」"
-          }
-        }
-      }
-    },
-    "Get an invitation link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクを受け取る"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크 받기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "获取邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取得邀請連結"
           }
         }
       }
@@ -16114,34 +14590,6 @@
         }
       }
     },
-    "How invitations work" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待のしくみ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 방식"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请的运作方式"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請的運作方式"
-          }
-        }
-      }
-    },
     "How many items are needed in total." : {
       "localizations" : {
         "ja" : {
@@ -16476,34 +14924,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入上限使用率"
-          }
-        }
-      }
-    },
-    "Import Circle.ms favorites" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msのお気に入りを読み込む"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms의 즐겨찾기를 불러옵니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载Circle.ms收藏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "讀取Circle.ms的收藏夾"
           }
         }
       }
@@ -17055,174 +15475,6 @@
         }
       }
     },
-    "Invitation expires" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待の有効期限"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대의 유효 기간"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请的有效期"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請的有效期"
-          }
-        }
-      }
-    },
-    "Invitation link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンク"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請連結"
-          }
-        }
-      }
-    },
-    "Invitation link copied" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクをコピーしました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크를 복사했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制了邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複製了邀請連結"
-          }
-        }
-      }
-    },
-    "Invitation links" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンク"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請連結"
-          }
-        }
-      }
-    },
-    "Invitation status" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待の状態"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 상태"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请的状态"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請的狀態"
-          }
-        }
-      }
-    },
-    "Invitation status unavailable" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待の状態を確認できません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대의 상태를 확인할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法获取邀请状态"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法確認邀請的狀態"
-          }
-        }
-      }
-    },
     "Invitations" : {
       "localizations" : {
         "ja" : {
@@ -17503,34 +15755,6 @@
         }
       }
     },
-    "Join from invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待への参加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대로 참여"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通过邀请加入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "透過邀請加入"
-          }
-        }
-      }
-    },
     "Join invitation" : {
       "localizations" : {
         "ja" : {
@@ -17555,62 +15779,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接受邀請"
-          }
-        }
-      }
-    },
-    "Join this plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプランに参加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 플랜에 참여하십시오"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "参加这个计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "參加這個計畫"
-          }
-        }
-      }
-    },
-    "Join with an invite link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクで参加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크로 참여"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通过邀请链接加入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "透過邀請連結加入"
           }
         }
       }
@@ -18372,34 +16540,6 @@
         }
       }
     },
-    "Load more invitation links" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクをさらに読み込む"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크 더 불러오기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载更多邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "載入更多邀請連結"
-          }
-        }
-      }
-    },
     "Load more invitations" : {
       "localizations" : {
         "ja" : {
@@ -18424,62 +16564,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "載入更多邀請"
-          }
-        }
-      }
-    },
-    "Load more members" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーをさらに読み込む"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버를 더 불러오다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载更多成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "載入更多成員"
-          }
-        }
-      }
-    },
-    "Load more notifications" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知をさらに読み込む"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알림을 추가로 불러오기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载更多通知"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "載入更多通知"
           }
         }
       }
@@ -18624,34 +16708,6 @@
         }
       }
     },
-    "Loading invitation links" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクを読み込み中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크 불러오는 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在加载邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在載入邀請連結"
-          }
-        }
-      }
-    },
     "Loading invitations" : {
       "localizations" : {
         "ja" : {
@@ -18676,34 +16732,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在載入邀請"
-          }
-        }
-      }
-    },
-    "Loading members" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを読み込み中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버를 로드 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在加载成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在載入成員"
           }
         }
       }
@@ -18760,34 +16788,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在載入會場地圖…"
-          }
-        }
-      }
-    },
-    "Loading your plans…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを読み込み中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 로드 중..."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在加载你的计划…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在載入計畫…"
           }
         }
       }
@@ -19442,34 +17442,6 @@
         }
       }
     },
-    "Marking as read" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "既読にしています"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "읽음으로 표시하는 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在标为已读"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在標為已讀"
-          }
-        }
-      }
-    },
     "Match all" : {
       "localizations" : {
         "ja" : {
@@ -19606,62 +17578,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會議廣場 洗手間"
-          }
-        }
-      }
-    },
-    "Member actions" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーの操作"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버의 조작"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成员的操作"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成員的操作"
-          }
-        }
-      }
-    },
-    "Members" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成員"
           }
         }
       }
@@ -19970,62 +17886,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認上一項個人資料變更前，無法儲存新的變更，請重試相同操作"
-          }
-        }
-      }
-    },
-    "New release only" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新刊のみ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "신간 단품"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅新刊"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅新刊"
-          }
-        }
-      }
-    },
-    "New-release set" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新刊セット"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "신간 세트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新刊套装"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新刊套組"
           }
         }
       }
@@ -20582,62 +18442,6 @@
         }
       }
     },
-    "No members available" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表示できるメンバーはいません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "표시할 수 있는 멤버가 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有可用成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有可以顯示的成員"
-          }
-        }
-      }
-    },
-    "No notifications" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知はありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알림이 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有通知"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有通知"
-          }
-        }
-      }
-    },
     "No number entered" : {
       "localizations" : {
         "ja" : {
@@ -20746,34 +18550,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到共享位置"
-          }
-        }
-      }
-    },
-    "No writable plan for this Comiket" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコミケで編集できるプランがありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 코미케로 편집할 수 있는 플랜이 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Comiket 没有可编辑的计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Comiket 沒有可編輯的計畫"
           }
         }
       }
@@ -21030,34 +18806,6 @@
         }
       }
     },
-    "Notifications" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알림"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知"
-          }
-        }
-      }
-    },
     "Notifications are off for ComiNavi." : {
       "localizations" : {
         "ja" : {
@@ -21082,34 +18830,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ComiNavi 通知已關閉"
-          }
-        }
-      }
-    },
-    "Notifications unavailable" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知を利用できません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알림을 이용할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法使用通知"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法使用通知"
           }
         }
       }
@@ -21674,34 +19394,6 @@
         }
       }
     },
-    "Open" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "열기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟"
-          }
-        }
-      }
-    },
     "Open %@ details" : {
       "localizations" : {
         "ja" : {
@@ -21950,62 +19642,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請重新開啟邀請連結"
-          }
-        }
-      }
-    },
-    "Open the link on this device" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスでリンクを開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기에서 링크 열기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在此设备上打开链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在此裝置上開啟連結"
-          }
-        }
-      }
-    },
-    "Open the plan to see what changed." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを開いて変更内容を確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 열어 변경 내용을 확인하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开计划以查看更改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟計畫以查看變更"
           }
         }
       }
@@ -22710,34 +20346,6 @@
         }
       }
     },
-    "Paste the link that a plan member sent you. ComiNavi shows the plan before you join." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランのメンバーから届いたリンクを貼⁠り⁠付⁠けてください。参加する前にプランを確認できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 멤버가 보낸 링크를 붙여넣으세요. 참여하기 전에 ComiNavi가 플랜을 보여 줍니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请粘贴计划成员发给你的链接。加入前，ComiNavi 会先显示该计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請貼上計畫成員傳給你的連結。加入前，ComiNavi 會先顯示該計畫"
-          }
-        }
-      }
-    },
     "Pedestrian walkway" : {
       "localizations" : {
         "ja" : {
@@ -22762,34 +20370,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "行人通道"
-          }
-        }
-      }
-    },
-    "Pending changes" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信待ちの変更"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "전송 대기 변경"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待发送的变更"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "待傳送的變更"
           }
         }
       }
@@ -23103,62 +20683,6 @@
         }
       }
     },
-    "Plan activity" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランの更新"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 업데이트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "计划动态"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "計畫動態"
-          }
-        }
-      }
-    },
-    "Plan circles" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランのサークル"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 서클"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "计划中的社团"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "計畫中的社團"
-          }
-        }
-      }
-    },
     "Plan conflict needs review" : {
       "localizations" : {
         "ja" : {
@@ -23243,34 +20767,6 @@
         }
       }
     },
-    "Plan information" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プラン情報"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 정보"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "计划信息"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "計畫資訊"
-          }
-        }
-      }
-    },
     "Plan name" : {
       "localizations" : {
         "ja" : {
@@ -23295,34 +20791,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "計畫名稱"
-          }
-        }
-      }
-    },
-    "Plan not found" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランが見つかりません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 찾을 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到計畫"
           }
         }
       }
@@ -23747,34 +21215,6 @@
         }
       }
     },
-    "Preparing export…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書き出しを準備中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내보내기 준비 중…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在准备导出…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在準備匯出…"
-          }
-        }
-      }
-    },
     "Preparing map…" : {
       "localizations" : {
         "ja" : {
@@ -23967,34 +21407,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "價格"
-          }
-        }
-      }
-    },
-    "Price per item (optional)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1点あたりの価格（任意）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1점당 가격(선택)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "单价（可选）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每件價格（選填）"
           }
         }
       }
@@ -24257,34 +21669,6 @@
         }
       }
     },
-    "Pull to refresh and try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画面を引き下げて更新し、もう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "화면을 아래로 내려서 업데이트하시고, 다시 한 번 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请拉下画面进行更新，再试一次"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下拉更新後再試一次"
-          }
-        }
-      }
-    },
     "Purchase added" : {
       "localizations" : {
         "ja" : {
@@ -24365,34 +21749,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購買品項"
-          }
-        }
-      }
-    },
-    "Purchase items" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購入品"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 항목"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "购买项目"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購買項目"
           }
         }
       }
@@ -24505,62 +21861,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已移除購買項目"
-          }
-        }
-      }
-    },
-    "Purchase request added" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購入リクエストを追加しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 요청을 추가했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加了购买请求"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增了購買請求"
-          }
-        }
-      }
-    },
-    "Purchase request could not be added" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購入リクエストを追加できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 요청을 추가할 수 없었습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法添加购买请求"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法新增購買請求"
           }
         }
       }
@@ -24757,34 +22057,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "數量 %lld"
-          }
-        }
-      }
-    },
-    "Quantity: %lld" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数量：%lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수량: %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数量：%lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "數量：%lld"
           }
         }
       }
@@ -25013,62 +22285,6 @@
         }
       }
     },
-    "Recovery" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復旧"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복구"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復原"
-          }
-        }
-      }
-    },
-    "Recovery copy" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復旧用コピー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복구 사본"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢复副本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復原副本"
-          }
-        }
-      }
-    },
     "Red" : {
       "localizations" : {
         "ja" : {
@@ -25177,62 +22393,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "常用藥"
-          }
-        }
-      }
-    },
-    "Reinstate member" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを再参加させる"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버를 재참여시키다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "让成员重新加入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢復成員資格"
-          }
-        }
-      }
-    },
-    "Reinstate member..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを再参加させる…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버 재참여…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "让成员重新加入…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢復成員資格…"
           }
         }
       }
@@ -25490,62 +22650,6 @@
         }
       }
     },
-    "Remove member" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを削除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버 삭제"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除成員"
-          }
-        }
-      }
-    },
-    "Remove member..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メンバーを削除…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "멤버 삭제…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除成员…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除成員…"
-          }
-        }
-      }
-    },
     "Remove Picture" : {
       "localizations" : {
         "ja" : {
@@ -25742,34 +22846,6 @@
         }
       }
     },
-    "Removed members remain listed so the owner can explicitly reinstate them." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除したメンバーも一覧に残り、オーナーが明示的に再参加させられます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제된 멤버도 목록에 남아 있으며, 소유자는 명시적으로 재참여하게 됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除的成员仍会保留在列表中，所有者可以明确恢复其成员资格"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除的成員仍會保留在清單中，所有者可以明確恢復其成員資格"
-          }
-        }
-      }
-    },
     "Rename plan" : {
       "localizations" : {
         "ja" : {
@@ -25906,34 +22982,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "變更社團或購買項目前，請重新開啟計畫"
-          }
-        }
-      }
-    },
-    "Reopen this plan to make it editable again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再開すると、このプランを再び編集できるようになります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 플랜을 다시 편집하려면 재개하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新开启此计划后即可再次编辑"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新開啟此計畫後即可再次編輯"
           }
         }
       }
@@ -26426,34 +23474,6 @@
         }
       }
     },
-    "Retry" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再試行"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 시도"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重试"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重試"
-          }
-        }
-      }
-    },
     "Retry against the latest plan" : {
       "localizations" : {
         "ja" : {
@@ -26506,34 +23526,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新嘗試選擇的社團"
-          }
-        }
-      }
-    },
-    "Review and add only the circles that are not in this plan yet." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランにまだないサークルだけを確認して追加します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜에 아직 없는 서클만 확인하고 추가하겠습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅检查并添加尚未加入计划的社团"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只會確認並新增尚未在計畫中的社團"
           }
         }
       }
@@ -26618,90 +23610,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請確認刪除後的影響"
-          }
-        }
-      }
-    },
-    "Revoke invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待を取り消す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대를 취소합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消邀請"
-          }
-        }
-      }
-    },
-    "Revoke invitation..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待を取り消す…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대를 취소합니다…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消邀请…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消邀請…"
-          }
-        }
-      }
-    },
-    "Revoked invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取り消された招待"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "취소된 초대"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "被取消的邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "被取消的邀請"
           }
         }
       }
@@ -26815,34 +23723,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存圖片"
-          }
-        }
-      }
-    },
-    "Save name" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名前を保存"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이름을 저장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存名称"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "儲存名稱"
           }
         }
       }
@@ -27897,34 +24777,6 @@
         }
       }
     },
-    "Share invitation link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "招待リンクを共有"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초대 링크를 공유합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享邀请链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享邀請連結"
-          }
-        }
-      }
-    },
     "Share PDF" : {
       "localizations" : {
         "ja" : {
@@ -27977,90 +24829,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "與朋友共享購買計畫"
-          }
-        }
-      }
-    },
-    "Share this link" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このリンクを共有"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 링크 공유"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享此链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享此連結"
-          }
-        }
-      }
-    },
-    "Share this link with the person you want to add." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "追加する相手にこのリンクを共有してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "추가하려는 사람에게 이 링크를 공유하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请将此链接分享给要添加的人"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請將此連結分享給要新增的人"
-          }
-        }
-      }
-    },
-    "Share ZIP" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIPを共有"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP 공유"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享 ZIP"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分享 ZIP"
           }
         }
       }
@@ -28121,34 +24889,6 @@
         }
       }
     },
-    "Shared Plan could not be updated" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランを更新できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜을 업데이트하지 못했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法更新共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法更新共享計畫"
-          }
-        }
-      }
-    },
     "Shared Plan editing is not available yet" : {
       "localizations" : {
         "ja" : {
@@ -28173,34 +24913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無法編輯共享計畫"
-          }
-        }
-      }
-    },
-    "Shared Plan Invitation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランへの招待"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜에 대한 초대"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请共享计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請共享計畫"
           }
         }
       }
@@ -28257,34 +24969,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享計畫"
-          }
-        }
-      }
-    },
-    "Shared Plans are read-only" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有プランは現在読み取り専用です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유 플랜은 현재 읽기 전용입니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享计划当前为只读"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共享計畫目前為唯讀"
           }
         }
       }
@@ -28828,34 +25512,6 @@
         }
       }
     },
-    "Sign in as the person who should join, then accept the invitation." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "参加する本人のアカウントでログインして、招待を承認します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "참여할 사람의 계정으로 로그인한 다음 초대를 수락하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用要加入的用户账号登录，然后接受邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用要加入的使用者帳號登入，然後接受邀請"
-          }
-        }
-      }
-    },
     "Sign in from the Profile tab to create or join a plan." : {
       "localizations" : {
         "ja" : {
@@ -28940,34 +25596,6 @@
         }
       }
     },
-    "Sign in to ComiNavi to create a plan." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランを作成するにはComiNaviにログインしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜을 만들려면 ComiNavi에 로그인하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请登录 ComiNavi 以创建计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請登入 ComiNavi 以建立計畫"
-          }
-        }
-      }
-    },
     "Sign in to ComiNavi to find the circles that an X account follows in this catalog." : {
       "localizations" : {
         "ja" : {
@@ -29020,34 +25648,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請登入 ComiNavi 後再試一次"
-          }
-        }
-      }
-    },
-    "Sign in to continue" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ログインして続ける"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인하고 계속하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后继续"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後繼續"
           }
         }
       }
@@ -29772,34 +26372,6 @@
         }
       }
     },
-    "Some official circle images were unavailable." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "公式カタログの一部のサークル画像を取得できませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공식 카탈로그의 일부 서클 이미지를 가져오지 못했습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分官方社团图片不可用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分官方社團圖片無法取得"
-          }
-        }
-      }
-    },
     "Some passages on levels 1 and 2 of the East Exhibition Hall Galleria are narrowed. Watch your footing." : {
       "localizations" : {
         "ja" : {
@@ -30479,34 +27051,6 @@
         }
       }
     },
-    "Sticker set" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ステッカーセット"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "스티커 세트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "贴纸套装"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼紙套組"
-          }
-        }
-      }
-    },
     "Stops the switch and keeps %@ open." : {
       "localizations" : {
         "ja" : {
@@ -30839,34 +27383,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點一下展館以開啟樓層地圖"
-          }
-        }
-      }
-    },
-    "Tap the link, or paste it on this screen. The invitation opens in ComiNavi so you can confirm the plan before joining." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リンクをタップするか、この画面に貼り付けます。招待がComiNaviで開き、参加する前にプランを確認できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "링크를 탭하거나 이 화면에 붙여넣으세요. 초대가 ComiNavi에서 열리며 참여하기 전에 플랜을 확인할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点击链接或将其粘贴到此页面。邀请会在 ComiNavi 中打开，加入前可以先确认计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點一下連結或將其貼到此畫面。邀請會在 ComiNavi 中開啟，加入前可以先確認計畫"
           }
         }
       }
@@ -31711,34 +28227,6 @@
         }
       }
     },
-    "The invite link is reusable until it expires, is revoked, or the plan is archived." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この招待リンクは、期限切れ、取り消し、またはプランのアーカイブまで繰り返し利用できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 초대 링크는 만료, 취소 또는 플랜 아카이브까지 반복해서 사용할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个邀请链接可以重复使用，直到过期、取消或计划存档为止"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此邀請連結可以反覆使用，直到過期、取消或計畫存檔為止"
-          }
-        }
-      }
-    },
     "The Japan Meteorological Agency's current forecast for the Tokyo area." : {
       "localizations" : {
         "ja" : {
@@ -31879,62 +28367,6 @@
         }
       }
     },
-    "The official catalog is not ready." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "公式カタログの準備ができていません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공식 카탈로그가 아직 준비되지 않았습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "官方目录尚未准备好"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "官方目錄尚未準備好"
-          }
-        }
-      }
-    },
-    "The person creating this request can add an estimated whole-yen price." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "依頼を作成する人は、1点あたりのおおよその価格を1円単位で入力できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "의뢰를 작성하는 사람은 1점당 대략적인 가격을 1엔 단위로 입력할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建此请求的人可以填写精确到日元的预估单价"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立此請求的人可以整數日圓輸入預估價格"
-          }
-        }
-      }
-    },
     "The plan could not be updated. ComiNavi is reconnecting." : {
       "localizations" : {
         "ja" : {
@@ -31987,34 +28419,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "計畫資料過大"
-          }
-        }
-      }
-    },
-    "The plan shows your name and profile picture to its members. Sign in to continue." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "参加する本人の名前とプロフィール画像がメンバーに表示されます。ログインして続けてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 멤버에게 내 이름과 프로필 사진이 표시됩니다. 계속하려면 로그인하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "计划会向成员显示你的姓名和头像，请登录以继续"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "計畫會向成員顯示你的名稱和個人資料圖片，請登入以繼續"
           }
         }
       }
@@ -32155,62 +28559,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會場的救護室不提供藥品"
-          }
-        }
-      }
-    },
-    "The ZIP contains sharing-plan.csv and the available official circle images." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIPにはsharing-plan.csvと取得できた公式サークル画像が含まれます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP에는 sharing-plan.csv와 사용 가능한 공식 서클 이미지가 포함됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP 包含 sharing-plan.csv 和可用的官方社团图片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP 包含 sharing-plan.csv 和可用的官方社團圖片"
-          }
-        }
-      }
-    },
-    "The ZIP export is too large." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIPの書き出しサイズが大きすぎます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP 내보내기 크기가 너무 큽니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP 导出文件过大"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIP 匯出檔案過大"
           }
         }
       }
@@ -32383,34 +28731,6 @@
         }
       }
     },
-    "This catalog belongs to a different event." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このカタログは別のイベントのものです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 카탈로그는 다른 이벤트의 것입니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此目录属于其他活动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此目錄屬於其他活動"
-          }
-        }
-      }
-    },
     "This catalog does not contain a recognized Tokyo Big Sight venue map." : {
       "localizations" : {
         "ja" : {
@@ -32579,62 +28899,6 @@
         }
       }
     },
-    "This invitation link cannot be used." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この招待リンクは利用できません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 초대 링크는 사용할 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此邀请链接无法使用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此邀請連結無法使用"
-          }
-        }
-      }
-    },
-    "This invitation link is no longer available." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この招待リンクは利用できなくなりました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 초대 링크는 더 이상 사용할 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此邀请链接已无法使用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此邀請連結已無法使用"
-          }
-        }
-      }
-    },
     "This invitation link is not valid." : {
       "localizations" : {
         "ja" : {
@@ -32659,62 +28923,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邀請連結不正確"
-          }
-        }
-      }
-    },
-    "This is not a ComiNavi invitation link. Check the link and try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNaviの招待リンクではありません。リンクを確認して、もう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 초대 링크가 아닙니다. 링크를 확인하고 다시 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这不是 ComiNavi 邀请链接，请检查链接后重试"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這不是 ComiNavi 邀請連結，請檢查連結後再試一次"
-          }
-        }
-      }
-    },
-    "This is the latest version of the plan. Review your remaining changes." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のプランを表示しています。残っている変更を確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최신 플랜을 표시하고 있습니다. 남아 있는 변경 사항을 확인하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前显示的是最新计划。请检查剩余的更改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前顯示的是最新計畫。請檢查剩餘的更改"
           }
         }
       }
@@ -33141,62 +29349,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此計畫需要重設。請在重設前下載副本"
-          }
-        }
-      }
-    },
-    "This plan was deleted, or you no longer have access to it." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプランは削除されたか、アクセスできなくなった可能性があります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 플랜은 삭제되었거나 접근할 수 없게 되었을 가능성이 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个计划有可能被删除或者无法访问"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此計畫可能已被刪除或無法存取"
-          }
-        }
-      }
-    },
-    "This plan will become read-only. You can reopen it later." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプランは読み取り専用になります。後で再開できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 플랜은 읽기 전용이 됩니다. 나중에 다시 열 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此计划将变为只读。之后可以重新开启"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此計畫將變為唯讀。之後可以重新開啟"
           }
         }
       }
@@ -33986,62 +30138,6 @@
         }
       }
     },
-    "Transfer ownership" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オーナー権限を移譲"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "소유자 권한을 이전합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转让所有权"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移交所有權"
-          }
-        }
-      }
-    },
-    "Transfer ownership..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オーナー権限を移譲…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "소유자 권한 이전…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转让所有权…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移交所有權…"
-          }
-        }
-      }
-    },
     "Transit operator" : {
       "localizations" : {
         "ja" : {
@@ -34122,34 +30218,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再試一次"
-          }
-        }
-      }
-    },
-    "Try again with the latest plan" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新状態でもう一度試す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최신 상태에서 다시 시도합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在最新状态下再尝试一次"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在最新狀態下再試一次"
           }
         }
       }
@@ -34352,34 +30420,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未設定名稱的社團"
-          }
-        }
-      }
-    },
-    "Unread" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未読"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "읽지 않은"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未读"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未讀"
           }
         }
       }
@@ -35028,34 +31068,6 @@
         }
       }
     },
-    "Viewer" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閲覧者"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "열람자"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "浏览者"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "瀏覽者"
-          }
-        }
-      }
-    },
     "W" : {
       "localizations" : {
         "ja" : {
@@ -35164,34 +31176,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待編輯權限"
-          }
-        }
-      }
-    },
-    "Waiting for the plan to finish connecting" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランへの接続を待っています"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜에 연결되기를 기다리고 있습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待与计划的连接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待與計畫的連線"
           }
         }
       }
@@ -36036,34 +32020,6 @@
         }
       }
     },
-    "What to buy" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "買うもの"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구입할 물건"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要买的东西"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購買品項"
-          }
-        }
-      }
-    },
     "Wheelchair loans, accessible toilets, elevators, and facility information." : {
       "localizations" : {
         "ja" : {
@@ -36484,34 +32440,6 @@
         }
       }
     },
-    "Yen" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "円"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엔"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日元"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日圓"
-          }
-        }
-      }
-    },
     "Yes" : {
       "localizations" : {
         "ja" : {
@@ -36732,34 +32660,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每六小時只能匯入一次"
-          }
-        }
-      }
-    },
-    "You can view plans, members, invitations, notifications, and saved recovery copies. Editing will be available in a later update." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プラン、メンバー、招待、通知、保存済みの復旧データを確認できます。編集は今後のアップデートで利用できるようになります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜, 멤버, 초대, 알림, 저장된 복구 데이터를 확인할 수 있습니다. 편집은 향후 업데이트에서 이용할 수 있게 됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你可以查看计划、成员、邀请、通知及已保存的恢复副本，编辑功能将在后续更新中提供"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你現在可查看計畫、成員、邀請、通知與已儲存的復原副本，編輯功能將於後續更新提供"
           }
         }
       }
@@ -37044,34 +32944,6 @@
         }
       }
     },
-    "You will join with this account" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアカウントで参加します"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 계정으로 참여합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用这个账号参加"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用此帳號加入"
-          }
-        }
-      }
-    },
     "Your access to this plan was removed. Your unsent changes are still on this device." : {
       "localizations" : {
         "ja" : {
@@ -37324,34 +33196,6 @@
         }
       }
     },
-    "Your invitation opens again after you sign in." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ログイン後に招待がもう一度開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인하면 초대가 다시 열립니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后会再次打开你的邀请"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後會再次開啟你的邀請"
-          }
-        }
-      }
-    },
     "Your location" : {
       "localizations" : {
         "ja" : {
@@ -37432,34 +33276,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在計畫中的角色已變更"
-          }
-        }
-      }
-    },
-    "Your plans" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あなたのプラン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내 플랜"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的計畫"
           }
         }
       }

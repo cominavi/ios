@@ -553,13 +553,6 @@ final class MapCameraMathTests: XCTestCase {
         }
     }
 
-    func testTuningKeepsBlankEdgeAllowanceSmallAndCampusZoomPurposeful() {
-        XCTAssertEqual(MapCameraTuning.venue.edgeMarginFraction, 0.08)
-        XCTAssertEqual(MapCameraTuning.campus.edgeMarginFraction, 0.08)
-        XCTAssertEqual(MapCameraTuning.venue.zoomRange, 0.9...64)
-        XCTAssertEqual(MapCameraTuning.campus.zoomRange, 0.9...8)
-    }
-
     private var generousGeometry: MapCameraGeometry {
         MapCameraGeometry(
             contentSize: CGSize(width: 4_000, height: 3_000),

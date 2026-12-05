@@ -302,24 +302,30 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
     typealias AuthenticationFlowCanceller = @Sendable () async throws -> Void
     typealias LogoutRequestIDProvider = @Sendable () -> UUID
 
-    static let shared = CominaviServiceClient(
-        baseURL: AppEnvironment.current.serviceOrigin,
-        sessionStore: KeychainCominaviAuthenticationSessionStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        circlemsAuthorizationFlowStorage: KeychainCirclemsAuthorizationFlowStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        googleAuthenticationFlowStorage: KeychainGoogleAuthenticationFlowStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        appleAuthenticationFlowStorage: KeychainAppleAuthenticationFlowStore(
-            account: AppEnvironment.current.storageNamespace
-        ),
-        authenticationInvalidationHandler: { error in
-            await CominaviAuthenticationInvalidationCenter.invalidate(error)
-        }
-    )
+    static let shared: CominaviServiceClient = {
+        #if DEBUG
+        // A Debug scenario refuses every request instead of sending it.
+        if let client = AppScenario.failClosedServiceClient() { return client }
+        #endif
+        return CominaviServiceClient(
+            baseURL: AppEnvironment.current.serviceOrigin,
+            sessionStore: KeychainCominaviAuthenticationSessionStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            circlemsAuthorizationFlowStorage: KeychainCirclemsAuthorizationFlowStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            googleAuthenticationFlowStorage: KeychainGoogleAuthenticationFlowStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            appleAuthenticationFlowStorage: KeychainAppleAuthenticationFlowStore(
+                account: AppEnvironment.current.storageNamespace
+            ),
+            authenticationInvalidationHandler: { error in
+                await CominaviAuthenticationInvalidationCenter.invalidate(error)
+            }
+        )
+    }()
 
     private struct APIErrorResponse: Decodable {
         struct Details: Decodable {
@@ -1870,10 +1876,6 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         case .absent, .invalidated, .unavailable:
             guard overlay == nil else { throw CominaviServiceError.invalidResponse }
         }
-    }
-
-    func invalidateSession() async throws {
-        try await clearAuthenticationState()
     }
 
     func storedUserProfile() -> CominaviUserProfile? { session?.user }
@@ -3919,33 +3921,6 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
               plan.revision >= receipt.resultRevision
         else { throw CominaviServiceError.invalidResponse }
         return SharedPlanMutationResult(plan: plan, receipt: receipt)
-    }
-
-    private static func paginatedPath(
-        base: String,
-        limit: Int,
-        cursor: String?
-    ) throws -> String {
-        guard (1...100).contains(limit), cursor?.isEmpty != true else {
-            throw CominaviServiceError.invalidResponse
-        }
-        var components = URLComponents()
-        components.path = base
-        components.queryItems = [URLQueryItem(name: "limit", value: String(limit))]
-        if let cursor {
-            components.queryItems?.append(URLQueryItem(name: "cursor", value: cursor))
-        }
-        guard let path = components.string else {
-            throw CominaviServiceError.invalidResponse
-        }
-        return path
-    }
-
-    private static func canonicalRFC3339(_ value: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        return formatter.string(from: value)
     }
 
     private static func isCanonicalUUIDString(_ value: String) -> Bool {

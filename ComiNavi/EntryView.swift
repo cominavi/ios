@@ -36,6 +36,8 @@ struct EntryView: View {
     @State private var profileStore = AppData.profileStore
     @State private var userState = AppData.userState
     @State private var showsInvitationConfirmation = false
+    @State private var invitationPresentation: Task<Void, Never>?
+    @State private var sharedPlanRouter = AppData.sharedPlanRouter
     /// The app's tab. It lives here, not in ContentView, so the invitation
     /// sheet can open Profile for sign-in.
     @SceneStorage("ContentView.selectedTab") private var selectedTab: AppTab = .map
@@ -88,7 +90,7 @@ struct EntryView: View {
                 } else if AppData.receiveCirclemsAuthorizationCallback(url) {
                     return
                 } else if invitationInbox.receive(url: url) {
-                    showsInvitationConfirmation = true
+                    presentInvitationWhenClear()
                 } else {
                     sharedLocationInbox.receive(url: url)
                 }
@@ -114,7 +116,7 @@ struct EntryView: View {
                 {
                     await AppData.sharedPlanStore(for: userID).load()
                 }
-                showsInvitationConfirmation = invitationInbox.pending != nil
+                presentInvitationWhenClear()
                 if SpecialEntryAuthenticationState.shouldRestore(
                     hasVerifiedProfile: verifiedProfileID != nil,
                     googleFlow: try? AppData.pendingGoogleAuthenticationFlow(),
@@ -135,7 +137,7 @@ struct EntryView: View {
                     await recoverCompletedCirclemsFlowIfPossible()
                     await recoverCompletedGoogleFlowIfPossible()
                     await recoverCompletedAppleFlowIfPossible()
-                    try? await profileStore.drainPendingMutation()
+                    await profileStore.drainPendingChanges()
                     guard profileStore.isIdentityVerified,
                           let userID = profileStore.profile?.id else { continue }
                     await AppData.sharedPlanStore(for: userID).networkBecameReachable()
@@ -152,7 +154,7 @@ struct EntryView: View {
                     await recoverCompletedCirclemsFlowIfPossible()
                     await recoverCompletedGoogleFlowIfPossible()
                     await recoverCompletedAppleFlowIfPossible()
-                    try? await profileStore.drainPendingMutation()
+                    await profileStore.drainPendingChanges()
                     guard profileStore.isIdentityVerified,
                           let userID = profileStore.profile?.id else { return }
                     await AppData.sharedPlanStore(for: userID).drainRESTOutbox()
@@ -171,24 +173,22 @@ struct EntryView: View {
                 if catalogLibrary.phase == .idle {
                     catalogLibrary.start()
                 }
-                if invitationInbox.pending != nil {
-                    showsInvitationConfirmation = true
-                }
+                presentInvitationWhenClear()
                 Task {
                     await AppData.sharedPlanStore(for: userID).refresh()
                     let settings = await UNUserNotificationCenter.current()
                         .notificationSettings()
                     if [.authorized, .provisional, .ephemeral].contains(
                         settings.authorizationStatus
-                    ) {
+                    ), PushDevicePreference.isEnabled {
                         UIApplication.shared.registerForRemoteNotifications()
                     }
                 }
             }
-            // The Shared Plans join sheet stores a pasted link in the inbox and
-            // asks the root to show the same confirmation as an opened link.
-            .onChange(of: invitationInbox.presentationRequestCount) {
-                showsInvitationConfirmation = invitationInbox.pending != nil
+            // Joining a plan, or Open in Plan on a circle, lands in the
+            // Shared Plans tab (design §4.2).
+            .onChange(of: sharedPlanRouter.generation) {
+                selectedTab = .plans
             }
             .onChange(of: profileStore.requiresReauthentication) { _, required in
                 guard required, AppData.isAccountDeletionPending else { return }
@@ -208,19 +208,10 @@ struct EntryView: View {
                 Text(sharedLocationIssueMessage)
             }
             .sheet(isPresented: $showsInvitationConfirmation) {
-                if let pending = invitationInbox.pending {
-                    SharedPlanInvitationSheet(
-                        pending: pending,
-                        profileStore: profileStore,
-                        invitationInbox: invitationInbox,
-                        onDismiss: { showsInvitationConfirmation = false },
-                        // The invitation stays pending, so the sheet opens
-                        // again after sign-in completes.
-                        onSignIn: {
-                            showsInvitationConfirmation = false
-                            selectedTab = .profile
-                        }
-                    )
+                // The invitation stays in the inbox while you sign in, so
+                // the sheet opens again once you have.
+                SharedPlanJoinSheet(source: .link) {
+                    selectedTab = .profile
                 }
             }
             .confirmationDialog(
@@ -235,6 +226,19 @@ struct EntryView: View {
             } message: {
                 Text("This removes this account's Shared Plans, unsent changes, and downloaded catalog data.")
             }
+    }
+
+    /// Shows the Join Plan sheet for the link in the inbox once nothing
+    /// else is presented (design §5.15): a sheet cannot open over another
+    /// that is still on screen or dismissing.
+    private func presentInvitationWhenClear() {
+        guard invitationInbox.pending != nil, !showsInvitationConfirmation else { return }
+        invitationPresentation?.cancel()
+        invitationPresentation = Task {
+            await SharedPlanPresentationGate.waitUntilClear()
+            guard !Task.isCancelled, invitationInbox.pending != nil else { return }
+            showsInvitationConfirmation = true
+        }
     }
 
     @MainActor
@@ -332,142 +336,6 @@ struct EntryView: View {
 
     @ViewBuilder
     private var appContent: some View {
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-show-explore-onboarding"
-            ) {
-                ExploreOnboardingUITestSurface()
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-catalog-loading"
-            ) {
-                CatalogStatusSurface(
-                    symbolName: "map",
-                    eyebrow: "C108",
-                    title: String(localized: "Opening catalog…"),
-                    subtitle: String(localized: "The map and the circle list open when the catalog is ready.")
-                ) {
-                    CatalogActivityIndicator(
-                        accessibilityLabel: String(localized: "Opening catalog…")
-                    )
-                }
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-catalog-download"
-            ) {
-                CatalogStatusSurface(
-                    symbolName: "map",
-                    eyebrow: "C108",
-                    title: String(localized: "Downloading catalog…"),
-                    subtitle: String(localized: "This can take a few minutes. You can use Shared Plans and Profile in the meantime.")
-                ) {
-                    DownloadProgressView(progresses: [
-                        .init(
-                            type: .main,
-                            totalBytes: 4_880_130,
-                            completedBytes: 2_600_000,
-                            bytesPerSecond: 840_000
-                        ),
-                        .init(
-                            type: .image,
-                            totalBytes: 341_840_565,
-                            completedBytes: 94_000_000,
-                            bytesPerSecond: 7_650_000
-                        ),
-                    ])
-                }
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-catalog-error"
-            ) {
-                CatalogErrorSurface(
-                    symbolName: "exclamationmark.triangle.fill",
-                    title: String(localized: "Catalog unavailable"),
-                    message: String(
-                        localized: "Failed to load the Comiket catalog information."
-                    ),
-                    advice: String(localized: "Please try again.")
-                ) {
-                    FocusedActionButton {
-                        // This debug action is intentionally inert; it exists only
-                        // for screenshot and accessibility review.
-                    } label: {
-                        LucideLabel("Try Again", icon: "arrow.clockwise")
-                    }
-
-                    FocusedActionButton(
-                        role: .destructive,
-                        emphasis: .secondary,
-                        tint: .red,
-                        action: {}
-                    ) {
-                        LucideLabel(
-                            "Log Out & Reset",
-                            icon: "person.crop.circle.badge.minus"
-                        )
-                    }
-                }
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-explore-multi-post-longpress"
-            ) {
-                ExploreLongPressUITestHost()
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-shinagaki-lightbox-cancel-save"
-            ) {
-                ShinagakiCancellationTestHost(
-                    pages: Self.shinagakiTestPages,
-                    photoSaver: Self.shinagakiDelayedTestPhotoSaver
-                )
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-shinagaki-media-gallery"
-            ) {
-                ShinagakiMediaGalleryTestHost(
-                    postID: "ui-test-post",
-                    media: Self.shinagakiGalleryTestMedia,
-                    accessibilityLabel: "UI test Shinagaki",
-                    imageLoader: { url in
-                        switch url.lastPathComponent {
-                        case "first.jpg": Self.shinagakiTestImage
-                        case "second.jpg": Self.shinagakiWideTestImage
-                        default: nil
-                        }
-                    }
-                )
-                .padding()
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-shinagaki-lightbox"
-            ) {
-                ShinagakiLightbox(
-                    pages: Self.shinagakiTestPages,
-                    selectedPageID: "test-page-1",
-                    photoSaver: Self.shinagakiTestPhotoSaver
-                )
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-no-catalog-shell"
-            ) {
-                ContentView(
-                    catalogLibrary: Self.noCatalogTestLibrary,
-                    sharedLocationInbox: sharedLocationInbox
-                )
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-shared-plan-purchases"
-            ) {
-                SharedPlanPurchaseUITestSurface()
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-shared-plan-list"
-            ) {
-                SharedPlanListUITestSurface()
-            } else if ProcessInfo.processInfo.arguments.contains(
-                "-cominavi-ui-testing-shared-plan-empty"
-            ) {
-                SharedPlanEmptyUITestSurface()
-            } else {
-                regularAppContent
-            }
-        #else
-            regularAppContent
-        #endif
-    }
-
-    @ViewBuilder
-    private var regularAppContent: some View {
         switch EntryContentRoute.resolve(
             accountDeletionPending: accountDeletionPending,
             shouldShowSignIn: shouldShowSignIn
@@ -511,192 +379,12 @@ struct EntryView: View {
         )
     }
 
-    #if DEBUG
-        /// The no-catalog shell must not depend on what an earlier launch
-        /// saved: the shared library restores the last catalog mode, and the
-        /// demo catalog always loads.
-        private static let noCatalogTestLibrary = CatalogLibrary(
-            sources: [.cominavi: UnavailableCatalogTestSource()],
-            defaults: UserDefaults(suiteName: "ComiNavi.UITests.NoCatalogShell") ?? .standard,
-            initialMode: .cominavi
-        )
-
-        private static let shinagakiTestImage = UIGraphicsImageRenderer(
-            size: CGSize(width: 840, height: 1_188)
-        ).image { context in
-            UIColor.systemBackground.setFill()
-            context.cgContext.fill(CGRect(x: 0, y: 0, width: 840, height: 1_188))
-
-            UIColor.systemGreen.setStroke()
-            context.cgContext.setLineWidth(12)
-            context.cgContext.stroke(
-                CGRect(x: 80, y: 80, width: 680, height: 1_028)
-            )
-
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 72, weight: .bold),
-                .foregroundColor: UIColor.label,
-            ]
-            NSString(string: "SHINAGAKI")
-                .draw(at: CGPoint(x: 150, y: 500), withAttributes: attributes)
-        }
-
-        private static let shinagakiWideTestImage = UIGraphicsImageRenderer(
-            size: CGSize(width: 1_188, height: 600)
-        ).image { context in
-            UIColor.systemBackground.setFill()
-            context.cgContext.fill(CGRect(x: 0, y: 0, width: 1_188, height: 600))
-
-            UIColor.systemRed.setStroke()
-            context.cgContext.setLineWidth(12)
-            context.cgContext.stroke(
-                CGRect(x: 80, y: 80, width: 1_028, height: 440)
-            )
-
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 72, weight: .bold),
-                .foregroundColor: UIColor.label,
-            ]
-            NSString(string: "PAGE 2")
-                .draw(at: CGPoint(x: 450, y: 250), withAttributes: attributes)
-        }
-
-        private static var shinagakiTestPages: [ShinagakiLightboxPage] {
-            [
-                ShinagakiLightboxPage(
-                    id: "test-page-1",
-                    image: shinagakiTestImage,
-                    accessibilityLabel: "Test Shinagaki page 1"
-                ),
-                ShinagakiLightboxPage(
-                    id: "test-page-2",
-                    image: shinagakiWideTestImage,
-                    accessibilityLabel: "Test Shinagaki page 2"
-                ),
-            ]
-        }
-
-        private static let shinagakiGalleryTestMedia = [
-            CatalogShinagakiMedia(
-                kind: .photo,
-                url: URL(string: "https://ui-test.invalid/first.jpg")!,
-                previewURL: nil
-            ),
-            CatalogShinagakiMedia(
-                kind: .photo,
-                url: URL(string: "https://ui-test.invalid/second.jpg")!,
-                previewURL: nil
-            ),
-        ]
-
-        private static var shinagakiTestPhotoSaver: ShinagakiPhotoSaver {
-            let expectedImageData = shinagakiWideTestImage.pngData()
-            return ShinagakiPhotoSaver(
-                requestAuthorization: { .authorized },
-                performChanges: { imageData in
-                    guard imageData == expectedImageData else {
-                        throw ShinagakiUITestSaveError.unexpectedImage
-                    }
-                }
-            )
-        }
-
-        private static var shinagakiDelayedTestPhotoSaver: ShinagakiPhotoSaver {
-            ShinagakiPhotoSaver(
-                requestAuthorization: {
-                    UserDefaults.standard.set(
-                        true,
-                        forKey: ShinagakiCancellationTestHost.authorizationStartedKey
-                    )
-                    try? await Task.sleep(for: .seconds(1))
-                    UserDefaults.standard.set(
-                        true,
-                        forKey: ShinagakiCancellationTestHost.authorizationResumedKey
-                    )
-                    return .authorized
-                },
-                performChanges: { _ in
-                    UserDefaults.standard.set(
-                        true,
-                        forKey: ShinagakiCancellationTestHost.photoSavePerformedKey
-                    )
-                }
-            )
-        }
-
-        private struct ShinagakiCancellationTestHost: View {
-            nonisolated static let authorizationStartedKey =
-                "cominavi-ui-testing-shinagaki-authorization-started"
-            nonisolated static let authorizationResumedKey =
-                "cominavi-ui-testing-shinagaki-authorization-resumed"
-            nonisolated static let photoSavePerformedKey =
-                "cominavi-ui-testing-shinagaki-photo-save-performed"
-
-            let pages: [ShinagakiLightboxPage]
-            let photoSaver: ShinagakiPhotoSaver
-
-            @State private var isPresented = true
-            @State private var didResetTestState = false
-            @AppStorage(Self.authorizationStartedKey)
-            private var authorizationStarted = false
-            @AppStorage(Self.authorizationResumedKey)
-            private var authorizationResumed = false
-            @AppStorage(Self.photoSavePerformedKey)
-            private var photoSavePerformed = false
-
-            var body: some View {
-                VStack {
-                    Text("Lightbox dismissed")
-                        .accessibilityIdentifier(
-                            "shinagaki-test-lightbox-dismissed"
-                        )
-                    if authorizationStarted {
-                        Text("Authorization started")
-                            .accessibilityIdentifier(
-                                "shinagaki-test-authorization-started"
-                            )
-                    }
-                    if authorizationResumed {
-                        Text("Authorization resumed")
-                            .accessibilityIdentifier(
-                                "shinagaki-test-authorization-resumed"
-                            )
-                    }
-                    if photoSavePerformed {
-                        Text("Photo save performed")
-                            .accessibilityIdentifier(
-                                "shinagaki-test-photo-save-performed"
-                            )
-                    }
-                }
-                .onAppear {
-                    guard !didResetTestState else { return }
-                    didResetTestState = true
-                    authorizationStarted = false
-                    authorizationResumed = false
-                    photoSavePerformed = false
-                }
-                .sheet(isPresented: $isPresented) {
-                    ShinagakiLightbox(
-                        pages: pages,
-                        selectedPageID: pages[0].id,
-                        photoSaver: photoSaver
-                    )
-                }
-            }
-        }
-
-        private enum ShinagakiUITestSaveError: Error {
-            case unexpectedImage
-        }
-    #endif
-
     /// `-cominavi-ui-testing-initial-tab map|explore|plans|profile` opens
     /// the app on that tab, so screenshot scripts reach a tab without a
     /// tap. Taps from simulator tools do not reach the app on every device.
     ///
-    /// Any other test launch (demo data or a `-cominavi-ui-testing-…`
-    /// fixture) opens on Map. The tab is scene storage, so without this a
+    /// Any other test launch (demo data or another `-cominavi-ui-testing-…`
+    /// argument) opens on Map. The tab is scene storage, so without this a
     /// test starts on the tab where an earlier test left the simulator.
     private func applyUITestingInitialTab() {
         #if DEBUG
@@ -706,9 +394,9 @@ struct EntryView: View {
                let tab = AppTab(rawValue: arguments[index + 1])
             {
                 selectedTab = tab
-            } else if arguments.contains(where: {
-                $0 == "-cominavi-demo-data" || $0.hasPrefix("-cominavi-ui-testing")
-            }) {
+            } else if ScenarioLaunch.usesDemoData
+                || arguments.contains(where: { $0.hasPrefix("-cominavi-ui-testing") })
+            {
                 selectedTab = .map
             }
         #endif
@@ -841,33 +529,6 @@ struct EntryView: View {
     }
 }
 
-#if DEBUG
-private struct ExploreOnboardingUITestSurface: View {
-    @State private var catalogLibrary = CatalogLibrary(initialMode: .demo)
-    @State private var selectedDay = 1
-
-    var body: some View {
-        Group {
-            if let dataSource = catalogLibrary.dataSource,
-               dataSource.readiness == .ready
-            {
-                ExploreView(dataSource: dataSource, selectedDay: $selectedDay) {
-                    EmptyView()
-                }
-            } else {
-                ProgressView("Preparing Explore…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .task {
-            if catalogLibrary.phase == .idle {
-                catalogLibrary.start()
-            }
-        }
-    }
-}
-#endif
-
 private struct AccountDeletionPendingView: View {
     let issue: String?
     let retry: () -> Void
@@ -902,26 +563,3 @@ private struct AccountDeletionPendingView: View {
     EntryView()
         .environment(AppPowerPolicy())
 }
-
-#if DEBUG
-    /// A catalog source with no events, for the no-catalog UI-test shell.
-    private struct UnavailableCatalogTestSource: CatalogSource {
-        let mode = CatalogDataMode.cominavi
-
-        func availableEvents() async throws -> [CatalogEvent] { [] }
-
-        func configuration(
-            for event: CatalogEvent,
-            progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
-        ) async throws -> CatalogDataSourceConfiguration {
-            throw CatalogLibraryError.noAvailableCatalogs
-        }
-
-        func recoveryConfiguration(
-            for event: CatalogEvent,
-            progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
-        ) async throws -> CatalogDataSourceConfiguration {
-            throw CatalogLibraryError.noAvailableCatalogs
-        }
-    }
-#endif

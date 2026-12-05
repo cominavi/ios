@@ -126,8 +126,8 @@ def check_ui_test_launch():
 
 # --- test-plans --------------------------------------------------------------
 #
-# Test plans name tests by string. A renamed test silently leaves its plan,
-# and the Unit and Perf plans must split the unit tests between them.
+# Test plans name tests by string, so a renamed test silently leaves its plan.
+# No test asserts elapsed time: a wall-clock budget fails on a busy Mac.
 
 CLASS_DECL = re.compile(r"^(?:@\w+\s+)*(?:final\s+)?(?:class|extension)\s+(\w+)")
 TEST_FUNC = re.compile(r"^    (?:@\w+\s+)*(?:override\s+)?func\s+(test\w*)\s*\(")
@@ -172,11 +172,6 @@ def plan_entries(name):
     return path, entries
 
 
-def covers(entries, test):
-    owner = test.split("/", 1)[0]
-    return test in entries or owner in entries
-
-
 def check_test_plans():
     rule = "test-plans"
     targets = {name: read_tests(name) for name in ("ComiNaviTests", "ComiNaviUITests")}
@@ -196,37 +191,26 @@ def check_test_plans():
                             "Rename the entry with the test, or remove it",
                         )
 
-    unit = plans.get("Unit", {}).get("ComiNaviTests", {})
-    perf = plans.get("Perf", {}).get("ComiNaviTests", {})
-    unit_skipped = set(unit.get("skippedTests", []))
-    perf_selected = set(perf.get("selectedTests", []))
-    for name in sorted(perf_selected - unit_skipped):
-        report(ROOT / "TestPlans/Unit.xctestplan", 1, rule,
-               f"Perf runs {name}, so Unit must skip it: add it to skippedTests")
-    for name in sorted(unit_skipped - perf_selected):
-        report(ROOT / "TestPlans/Perf.xctestplan", 1, rule,
-               f"Unit skips {name}, so Perf must run it: add it to selectedTests")
-
-    # A wall-clock budget fails on a busy Mac, so it runs only in Perf.
-    tests, _ = targets["ComiNaviTests"]
-    for test, (path, line, body) in sorted(tests.items()):
-        if covers(perf_selected, test):
-            continue
-        text = "\n".join(code_part(source) for _, source in body)
-        if XCTEST_METRICS.search(text) or (UPPER_BOUND.search(text) and ELAPSED.search(text)):
-            flagged = next(
-                (number for number, source in body
-                 if UPPER_BOUND.search(code_part(source)) or XCTEST_METRICS.search(code_part(source))),
-                line,
-            )
-            source = dict(body).get(flagged, "")
-            if allowed(path, flagged, source, rule):
-                continue
-            report(
-                path, flagged, rule,
-                f"{test} asserts elapsed time. Add it to selectedTests in TestPlans/Perf.xctestplan "
-                "and to skippedTests in TestPlans/Unit.xctestplan, and keep a correctness test in Unit",
-            )
+    # A wall-clock budget fails on a busy Mac or a loaded CI runner, so no
+    # test asserts elapsed time. Measure performance with Instruments.
+    for target_name in ("ComiNaviTests", "ComiNaviUITests"):
+        tests, _ = targets[target_name]
+        for test, (path, line, body) in sorted(tests.items()):
+            text = "\n".join(code_part(source) for _, source in body)
+            if XCTEST_METRICS.search(text) or (UPPER_BOUND.search(text) and ELAPSED.search(text)):
+                flagged = next(
+                    (number for number, source in body
+                     if UPPER_BOUND.search(code_part(source)) or XCTEST_METRICS.search(code_part(source))),
+                    line,
+                )
+                source = dict(body).get(flagged, "")
+                if allowed(path, flagged, source, rule):
+                    continue
+                report(
+                    path, flagged, rule,
+                    f"{test} asserts elapsed time, which fails on a busy Mac. Assert the result "
+                    "instead, and measure performance with Instruments",
+                )
 
     # UISmoke runs every UI test except the ones it skips, so a new UI test
     # runs there by default. A list of selected tests leaves new tests out.

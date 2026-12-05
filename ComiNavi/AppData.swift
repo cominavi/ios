@@ -31,9 +31,12 @@ enum AppData {
             account: "route.\(AppEnvironment.current.storageNamespace)"
         )
     )
+    /// Opens a plan or a circle in the Shared Plans tab from elsewhere.
+    static let sharedPlanRouter = SharedPlanRouter()
+    static let sharedPlanNextCircle = SharedPlanNextCircleState()
     static let profileStore: CominaviProfileStore = {
         let store = CominaviProfileStore(
-            service: CominaviServiceClient.shared,
+            service: profileService,
             storageKey: "cominavi.profile.v1.\(AppEnvironment.current.storageNamespace)",
             expectedUserID: serviceAuthenticationState.isAvailable
                 && !serviceAuthenticationState.isLoggedOut
@@ -52,6 +55,40 @@ enum AppData {
         }
         return store
     }()
+    private static var profileService: any CominaviProfileServicing {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.profileService }
+        #endif
+        return CominaviServiceClient.shared
+    }
+
+    /// Sign out, account deletion, Circle.ms copying and the push device.
+    static var profileAccountService: any ProfileAccountServicing {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.accountService }
+        #endif
+        return LiveProfileAccountService()
+    }
+
+    static let notificationAuthorization: any ProfileNotificationAuthorizing =
+        SystemNotificationAuthorization()
+
+    /// Loads avatar pictures for `AuthenticatedProfileAvatar`.
+    static var avatarLoader: any CominaviAvatarLoading {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.avatars }
+        #endif
+        return CominaviServiceClient.shared
+    }
+
+    /// The Shared Plan service, for calls made outside a store.
+    static var sharedPlanRemote: any SharedPlanRemoteServicing {
+        #if DEBUG
+        if let scenario = AppScenario.current { return scenario.sharedPlanServer }
+        #endif
+        return CominaviServiceClient.shared
+    }
+
     private static let unauthenticatedSharedPlanStore = SharedPlanStore(
         persistence: InMemorySharedPlanPersistence(),
         actorUserID: { nil }
@@ -76,15 +113,22 @@ enum AppData {
         if scopedSharedPlanUserID == userID, let scopedSharedPlanStore {
             return scopedSharedPlanStore
         }
-        let store = SharedPlanStore.live(
-            userID: userID,
-            remote: CominaviServiceClient.shared,
-            syncRequestAuthorizer: CominaviServiceClient.shared
-        ) {
+        let actorUserID: @MainActor @Sendable () -> String? = {
             profileStore.isIdentityVerified && profileStore.profile?.id == userID
                 ? userID
                 : nil
         }
+        #if DEBUG
+        let scenarioStore = AppScenario.current?.makeSharedPlanStore(actorUserID: actorUserID)
+        #else
+        let scenarioStore: SharedPlanStore? = nil
+        #endif
+        let store = scenarioStore ?? .live(
+            userID: userID,
+            remote: CominaviServiceClient.shared,
+            syncRequestAuthorizer: CominaviServiceClient.shared,
+            actorUserID: actorUserID
+        )
         scopedSharedPlanUserID = userID
         scopedSharedPlanStore = store
         return store
@@ -131,6 +175,13 @@ enum AppData {
         userState.installPersistedUser(nil)
         await clearSharedPlanUserData()
         profileStore.clear()
+        // As on sign-out: stop a running search and forget the deleted
+        // account's results, which the Profile root would still show.
+        XCircleSearch.resetAll()
+        // The account's choices kept in UserDefaults: Not a Match, the
+        // notification reminder, Circle.ms copying.
+        AccountDefaults.removeAll(publicUserID: publicUserID)
+        CirclemsCopyStore.forget(userID: publicUserID)
         catalogLibrary.reset()
         sharedPlanInvitationInbox.clear()
 
@@ -547,23 +598,6 @@ final class CirclemsCredentialTransferCoordinator {
         self.storage = storage
     }
 
-    func pendingTransfer() throws -> CirclemsCredentialTransfer? {
-        try reload()
-        guard let transfer = user?.circlemsCredentialTransfer else { return nil }
-        if transfer.state == .acknowledged {
-            var cleaned = user
-            cleaned?.circlemsCredentialTransfer = nil
-            try persist(cleaned)
-            return nil
-        }
-        return transfer
-    }
-
-    func hasIncompleteTransfer() throws -> Bool {
-        try reload()
-        return user?.circlemsCredentialTransfer != nil
-    }
-
     func prepare(
         purpose: CirclemsCredentialTransfer.Purpose,
         environment: CirclemsServiceEnvironment
@@ -882,10 +916,6 @@ final class UserState {
 
     var isLoggedIn: Bool {
         return user?.accessToken != nil
-    }
-
-    func reloadFromSelectedEnvironment() {
-        user = AppData.user
     }
 
     func installPersistedUser(_ user: User?) {

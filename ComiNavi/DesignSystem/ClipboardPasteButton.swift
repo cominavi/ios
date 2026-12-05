@@ -12,12 +12,32 @@ import UniformTypeIdentifiers
 /// `PasteButton`.
 ///
 /// `ClipboardPasteButton(accessibilityIdentifier: "…") { strings in … }`
+///
+/// In a settings row whose title says what pasting does, pass
+/// `style: .rowAccessory`: a grey capsule reading "Paste" in the accent
+/// colour at its own height, centred in a 44 pt hit area.
+///
+/// The system dims the control while the clipboard holds no text, so a
+/// dim "Paste" means there is nothing to paste.
 struct ClipboardPasteButton: UIViewRepresentable {
+    enum Style {
+        /// The paste glyph and "Paste" in white on the accent colour.
+        case prominent
+        /// "Paste" in the accent colour on a grey capsule.
+        case rowAccessory
+    }
+
     var accessibilityIdentifier: String?
+    var style: Style
     let onPaste: ([String]) -> Void
 
-    init(accessibilityIdentifier: String? = nil, onPaste: @escaping ([String]) -> Void) {
+    init(
+        accessibilityIdentifier: String? = nil,
+        style: Style = .prominent,
+        onPaste: @escaping ([String]) -> Void
+    ) {
         self.accessibilityIdentifier = accessibilityIdentifier
+        self.style = style
         self.onPaste = onPaste
     }
 
@@ -25,36 +45,136 @@ struct ClipboardPasteButton: UIViewRepresentable {
         PasteTarget()
     }
 
-    func makeUIView(context: Context) -> UIPasteControl {
-        var configuration = UIPasteControl.Configuration()
-        configuration.displayMode = .iconAndLabel
-        configuration.cornerStyle = .fixed
-        configuration.cornerRadius = Radius.control
-        // The control draws a white title on its tint. See
-        // `Color.whiteTitleTint`.
-        configuration.baseBackgroundColor = UIColor(Color.whiteTitleTint)
-        configuration.baseForegroundColor = .white
-        let control = UIPasteControl(configuration: configuration)
+    func makeUIView(context: Context) -> PasteControlHost {
+        let configuration = UIPasteControl.Configuration()
+        switch style {
+        case .prominent:
+            configuration.displayMode = .iconAndLabel
+            configuration.cornerStyle = .fixed
+            configuration.cornerRadius = Radius.control
+            // The control draws a white title on its tint. See
+            // `Color.whiteTitleTint`.
+            configuration.baseBackgroundColor = UIColor(Color.whiteTitleTint)
+            configuration.baseForegroundColor = .white
+        case .rowAccessory:
+            configuration.displayMode = .labelOnly
+            configuration.cornerStyle = .capsule
+            configuration.baseBackgroundColor = Self.rowAccessoryBackground
+            configuration.baseForegroundColor = Self.rowAccessoryForeground
+        }
+        let control = HitAreaPasteControl(configuration: configuration)
         control.target = context.coordinator
-        control.setContentHuggingPriority(.required, for: .horizontal)
-        return control
+        return PasteControlHost(
+            control: control,
+            fillsHeight: style == .prominent,
+            backing: style == .rowAccessory ? Self.rowAccessoryBackground : nil
+        )
     }
 
-    func updateUIView(_ control: UIPasteControl, context: Context) {
+    func updateUIView(_ host: PasteControlHost, context: Context) {
         context.coordinator.onPaste = onPaste
-        control.accessibilityIdentifier = accessibilityIdentifier
+        host.control.accessibilityIdentifier = accessibilityIdentifier
     }
 
     func sizeThatFits(
         _ proposal: ProposedViewSize,
-        uiView control: UIPasteControl,
+        uiView host: PasteControlHost,
         context: Context
     ) -> CGSize? {
-        let natural = control.intrinsicContentSize
-        return CGSize(
-            width: natural.width,
-            height: max(natural.height, HitArea.minimum)
-        )
+        let natural = host.naturalSize
+        return CGSize(width: natural.width, height: max(natural.height, HitArea.minimum))
+    }
+
+    /// The row accessory's capsule: opaque system grey, so the system can
+    /// check the control's contrast against a solid fill.
+    static let rowAccessoryBackground = UIColor.systemGray5
+
+    /// The accent: dark olive in light mode, lime in dark mode. Both read at
+    /// 4.5:1 or more on `rowAccessoryBackground` (`ClipboardPasteButtonTests`).
+    static let rowAccessoryForeground = UIColor(named: "AccentColor") ?? .tintColor
+
+    /// Holds the paste control, centred at its own height when it does not
+    /// fill the host, so the host's 44 pt is the hit area around it.
+    final class PasteControlHost: UIView {
+        let control: HitAreaPasteControl
+        private let fillsHeight: Bool
+        /// A capsule of the control's own fill behind it. The system fades
+        /// the whole control while the clipboard holds no text, which left
+        /// only a ghost of the capsule; with this behind it, the capsule
+        /// stays and only "Paste" dims, as a disabled button does. It sits
+        /// behind the control, so it never covers the secure control.
+        private let backing: UIView?
+
+        init(control: HitAreaPasteControl, fillsHeight: Bool, backing: UIColor? = nil) {
+            self.control = control
+            self.fillsHeight = fillsHeight
+            self.backing = backing.map { color in
+                let view = UIView()
+                view.backgroundColor = color
+                view.isUserInteractionEnabled = false
+                return view
+            }
+            super.init(frame: .zero)
+            if let backingView = self.backing { addSubview(backingView) }
+            addSubview(control)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        /// The control's own size. A label-only control reports no size
+        /// of its own (zero by both `intrinsicContentSize` and
+        /// `sizeThatFits`), so its capsule is measured from the system's
+        /// "Paste" title instead.
+        var naturalSize: CGSize {
+            let intrinsic = control.intrinsicContentSize
+            if intrinsic.width > 0, intrinsic.height > 0 { return intrinsic }
+            let fitted = control.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: HitArea.minimum))
+            if fitted.width > 0, fitted.height > 0 { return fitted }
+            return Self.labelCapsuleSize(traits: traitCollection)
+        }
+
+        /// A capsule around the system's "Paste" title in the body font,
+        /// the height of a system capsule button, scaled with Dynamic Type.
+        static func labelCapsuleSize(traits: UITraitCollection) -> CGSize {
+            let title = Bundle(for: UIApplication.self).localizedString(forKey: "Paste", value: "Paste", table: nil)
+            let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+            let metrics = UIFontMetrics(forTextStyle: .body)
+            let width = (title as NSString).size(withAttributes: [.font: font]).width
+            return CGSize(
+                width: ceil(width + metrics.scaledValue(for: 28, compatibleWith: traits)),
+                height: ceil(metrics.scaledValue(for: 34, compatibleWith: traits))
+            )
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let height = fillsHeight
+                ? bounds.height
+                : min(naturalSize.height, bounds.height)
+            control.frame = CGRect(
+                x: 0,
+                y: (bounds.height - height) / 2,
+                width: bounds.width,
+                height: height
+            )
+            backing?.frame = control.frame
+            backing?.layer.cornerRadius = height / 2
+            // The capsule takes touches across the host's full height.
+            control.verticalHitOutset = (bounds.height - height) / 2
+        }
+    }
+
+    /// A paste control whose touches reach past its drawn shape, up to the
+    /// 44 pt of its host.
+    final class HitAreaPasteControl: UIPasteControl {
+        var verticalHitOutset: CGFloat = 0
+
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            bounds.insetBy(dx: 0, dy: -verticalHitOutset).contains(point)
+        }
     }
 
     /// Receives the paste from the control and hands the strings to SwiftUI.

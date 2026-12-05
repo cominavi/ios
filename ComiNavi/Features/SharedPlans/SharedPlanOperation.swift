@@ -116,14 +116,6 @@ struct SharedPlanNestedConflictResolution: Codable, Equatable, Identifiable, Sen
     var id: String { conflictID }
 }
 
-struct SharedPlanConflict: Codable, Equatable, Identifiable, Sendable {
-    let conflictID: String
-    let path: [String]
-    let changeHashes: [String]
-
-    var id: String { conflictID }
-}
-
 enum SharedPlanDocumentConflictKind: String, Codable, Equatable, Sendable {
     case parent
     case scalar

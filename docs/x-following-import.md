@@ -1,6 +1,12 @@
-# X following import
+# Find Circles from X
 
-The profile screen can import the basic public metadata for accounts followed by an X username and match those accounts to the currently installed Circle.ms catalog.
+Profile > Find Circles from X reads the basic public metadata of the accounts
+an X username follows and matches those accounts to the installed Circle.ms
+catalog. The person never signs in to X. The page and its four states (start,
+searching, review, results) are described in `docs/design/profile-v2.md`
+§4.9; the code is `ComiNavi/Features/FollowingImport/XCircleSearch.swift`
+(the search, one per Comiket, kept while the app runs) and
+`ComiNavi/Features/Profile/FindCirclesFromXScreen.swift`.
 
 ## Privacy and authentication boundary
 
@@ -19,13 +25,28 @@ The TwitterAPI.io key and the ComiNavi JWT signing secret must never be compiled
 
 ## Cache behavior
 
-- Imports start only when the user opens the X-following import screen and taps the import button. The app does not schedule the next import or retry one automatically.
+- A search starts only when the person taps Find Circles or Search Again. The app does not schedule the next search or retry one automatically. Leaving the page does not stop a running search; Stop does.
 - Both the server and app enforce a six-hour interval between successful user-requested imports. The server remains authoritative after reinstall or local data loss; a failed attempt does not advance the cooldown.
 - A failed request does not alter the last successful local import.
-- Each successful import is merged into the local list by stable Circle.ms public circle ID. Circles missing from a later snapshot are retained.
+- Each successful search of the same account is merged into the local list by stable Circle.ms public circle ID. Circles missing from a later snapshot are retained. A search of another account (Change Account…) replaces the list, because the results describe one account.
+- Clear Results… deletes the stored search and matches for the Comiket. Favorites stay.
+- "Not a Match" hides a match on this iPhone (UserDefaults, per account and Comiket, `XCircleSearchMemory`) until the results are cleared or the account is deleted.
 - The X account that produced each match is retained as provenance.
 - Stored public IDs are resolved against the currently installed catalog on every load; catalog-local row IDs are not persisted as identity.
 
 ## Favorites
 
-The import page has one horizontal favorite-color row. A user can favorite a single imported circle group or all imported circles with one tap. An A+B group writes both Circle.ms favorites while remaining one visual circle.
+After a search, every match that is not a favorite yet starts selected, and
+"Add N to Favorites" writes the selected ones in the colour of the Favorite
+color menu. A circle that is already a favorite is never recoloured. Undo
+lasts until the page closes. After that, each row has a star that adds the
+circle in the chosen colour or removes the favorite. An A+B group writes both
+Circle.ms favorites while remaining one visual circle.
+
+## Errors
+
+Service error codes map to localized text: `rate_limited` says when the next
+search is allowed, `twitter_following_limit_exceeded` says the account follows
+more than 5,000 accounts, and every other code says the search did not finish.
+The service has no distinct code for an account that does not exist or is
+private, so that case reads as "did not finish".

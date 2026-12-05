@@ -75,9 +75,6 @@ struct ExploreView<EventDayHeader: View>: View {
     @State private var showsFilters = false
     @State private var showsGalleryZoomOnboarding = false
     @State private var didApplyAccessibilityLayout = false
-    #if DEBUG
-    @State private var didOpenFirstCircleForUITesting = false
-    #endif
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let eventDayHeader: EventDayHeader
@@ -197,9 +194,6 @@ struct ExploreView<EventDayHeader: View>: View {
             applyAccessibilityLayoutIfNeeded()
             model.select(day: selectedDay)
             await model.load()
-            #if DEBUG
-            openFirstCircleForUITestingIfNeeded()
-            #endif
             presentGalleryZoomOnboardingIfNeeded()
         }
         .onAppear {
@@ -239,7 +233,11 @@ struct ExploreView<EventDayHeader: View>: View {
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
             }
-            .ignoresSafeArea(.container, edges: .bottom)
+            // The gallery runs under the bars and keeps clear of them with
+            // its content insets, so its frame never moves on screen. The
+            // search field collapsing as the grid scrolls (or zooms) then
+            // changes an inset, not where the fingers' content is drawn.
+            .ignoresSafeArea(.container, edges: .vertical)
         case .list:
             ExploreList(
                 circles: model.visibleCircles,
@@ -336,7 +334,7 @@ struct ExploreView<EventDayHeader: View>: View {
         let isForcedForUITesting = arguments.contains(
             "-cominavi-ui-testing-show-explore-onboarding"
         )
-        let isSuppressedFixture = arguments.contains("-cominavi-demo-data")
+        let isSuppressedFixture = ScenarioLaunch.usesDemoData
             && !isForcedForUITesting
         guard !isSuppressedFixture,
               isForcedForUITesting
@@ -349,22 +347,6 @@ struct ExploreView<EventDayHeader: View>: View {
     private func completeGalleryZoomOnboarding() {
         onboardingStore.markCompleted(.exploreGalleryZoom)
     }
-
-    #if DEBUG
-    /// Launch route for screenshot and UI-test runs: opens the first visible
-    /// circle's detail through the normal navigation destination, once per
-    /// launch, so a capture script does not have to tap a card.
-    private func openFirstCircleForUITestingIfNeeded() {
-        guard !didOpenFirstCircleForUITesting,
-              ProcessInfo.processInfo.arguments.contains(
-                  "-cominavi-ui-testing-open-circle-first"
-              ),
-              let firstCircle = model.visibleCircles.first
-        else { return }
-        didOpenFirstCircleForUITesting = true
-        selectedCircle = firstCircle
-    }
-    #endif
 }
 
 /// Static placeholder cards in the same grid shape as the gallery, so the
@@ -797,191 +779,6 @@ struct ExploreFilterButtonLabel: View {
     }
 }
 
-#if DEBUG
-    struct ExploreLongPressUITestHost: View {
-        private enum Surface: String, CaseIterable, Identifiable {
-            case gallery
-            case list
-            case tag
-
-            var id: Self { self }
-
-            var title: String {
-                rawValue.capitalized
-            }
-        }
-
-        @State private var selectedSurface = Surface.gallery
-        @State private var model: ExploreModel
-        @State private var visibleCircles: [ExploreCircle]
-        @State private var selectedCircle: ExploreCircle?
-
-        init() {
-            let circle = Self.makeCircle()
-            _model = State(initialValue: ExploreModel(
-                circles: [circle],
-                selectedDay: 2
-            ))
-            _visibleCircles = State(initialValue: [circle])
-        }
-
-        var body: some View {
-            NavigationStack {
-                VStack(spacing: 0) {
-                    Text("Explore multi-post fixture")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("explore-longpress-fixture-title")
-                        .padding(.top, 8)
-
-                    HStack(spacing: 8) {
-                        ForEach(Surface.allCases) { surface in
-                            Button(surface.title) {
-                                selectedSurface = surface
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(selectedSurface == surface ? .accentColor : .secondary)
-                            .accessibilityAddTraits(
-                                selectedSurface == surface ? .isSelected : []
-                            )
-                            .accessibilityIdentifier(
-                                "explore-longpress-surface-\(surface.rawValue)"
-                            )
-                        }
-                    }
-                    .padding(8)
-
-                    Divider()
-
-                    switch selectedSurface {
-                    case .gallery:
-                        ExploreGallery(
-                            circles: visibleCircles,
-                            model: model,
-                            favoriteColorLabels: [:],
-                            headerLayoutVersion: 0,
-                            onSelect: { selectedCircle = $0 }
-                        ) {
-                            EmptyView()
-                        }
-                    case .list:
-                        ExploreList(
-                            circles: visibleCircles,
-                            model: model,
-                            favoriteColorLabels: [:],
-                            onSelect: { selectedCircle = $0 }
-                        ) {
-                            EmptyView()
-                        }
-                    case .tag:
-                        if let visibleCircle = visibleCircles.first {
-                            ExploreTagLongPressUITestSurface(
-                                circle: visibleCircle,
-                                model: model,
-                                onSelect: { selectedCircle = $0 }
-                            )
-                        }
-                    }
-                }
-                .navigationTitle("Long-press fixture")
-                .navigationBarTitleDisplayMode(.inline)
-                .exploreCircleDestination(selection: $selectedCircle) { circle in
-                    VStack(spacing: 20) {
-                        Text(circle.displayName)
-                            .font(.title2.weight(.semibold))
-                            .accessibilityIdentifier("explore-filtered-detail")
-
-                        Button("Remove from Saved Only results") {
-                            visibleCircles.removeAll()
-                        }
-                        .accessibilityIdentifier("explore-filtered-detail-remove-result")
-                    }
-                    .navigationTitle(circle.displayName)
-                    .navigationBarTitleDisplayMode(.inline)
-                }
-            }
-        }
-
-        private static func makeCircle() -> ExploreCircle {
-            let posts = [
-                makePost(
-                    id: "ui-test-post-one",
-                    mediaPath: "post-one.jpg",
-                    createdAt: Date(timeIntervalSince1970: 100)
-                ),
-                makePost(
-                    id: "ui-test-post-two",
-                    mediaPath: "post-two.jpg",
-                    createdAt: Date(timeIntervalSince1970: 200)
-                ),
-            ]
-            return ExploreCircle(
-                circle: CirclemsDataSchema.ComiketCircleWC(
-                    comiketNo: 108,
-                    id: 10_802_055,
-                    pageNo: 1,
-                    cutIndex: 1,
-                    day: 2,
-                    blockId: 1,
-                    spaceNo: 55,
-                    spaceNoSub: 0,
-                    genreId: 1,
-                    circleName: "Two Post Circle",
-                    circleKana: "TWO POST CIRCLE",
-                    penName: "UI Test Artist",
-                    bookName: nil,
-                    url: nil,
-                    mailAddr: nil,
-                    description: "Deterministic Explore long-press fixture",
-                    memo: nil,
-                    updateId: 10_802_055,
-                    updateData: nil,
-                    circlems: nil,
-                    rss: nil,
-                    updateFlag: nil
-                ),
-                genreName: "UI Test",
-                blockName: "A",
-                tags: ["UI Test"],
-                enrichment: CatalogCircleEnrichment(posts: posts)
-            )
-        }
-
-        private static func makePost(
-            id: String,
-            mediaPath: String,
-            createdAt: Date
-        ) -> CatalogShinagakiPost {
-            CatalogShinagakiPost(
-                id: id,
-                postURL: testURL("\(id).html"),
-                text: "Two-post Explore fixture",
-                createdAt: createdAt,
-                authorHandle: "cominavi_ui_test",
-                authorName: "ComiNavi UI Test",
-                authorBio: nil,
-                authorProfileImageURL: nil,
-                media: [
-                    CatalogShinagakiMedia(
-                        kind: .photo,
-                        url: testURL(mediaPath),
-                        previewURL: nil
-                    ),
-                ],
-                tags: [],
-                postConfidence: .high,
-                placementConfidence: .high,
-                matchScore: 1_000,
-                matchReasons: ["ui-test"]
-            )
-        }
-
-        private static func testURL(_ path: String) -> URL {
-            URL(string: "https://ui-test.invalid/\(path)")!
-        }
-    }
-#endif
-
 private struct ExploreGallery<Header: View>: View {
     let circles: [ExploreCircle]
     let model: ExploreModel
@@ -1123,106 +920,6 @@ extension ExploreCircle {
             pages: pages,
             selectedPageID: selectedPageID
         )
-    }
-}
-
-enum ExploreGalleryCardDetail: Equatable {
-    case full
-    case title
-    case artworkOnly
-}
-
-struct ExploreGalleryCard: View {
-    let circle: ExploreCircle
-    let model: ExploreModel
-    let favoriteColorLabels: [BookmarkColor: String]
-    let artworkPixelSize: ExploreArtworkPixelSize
-    var artworkAspectRatio: CGFloat = ExploreLayoutMetrics.circleArtworkAspectRatio
-    var detail: ExploreGalleryCardDetail = .full
-    /// VoiceOver paths for the cell's tap and long-press gestures, which live
-    /// on the hosting collection view and are invisible to assistive tech.
-    var onOpen: (() -> Void)?
-    var onViewArtwork: (() -> Void)?
-
-    var body: some View {
-        // The text styles and gaps here set the cell height in
-        // ExploreGalleryCollection; change both together.
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            ExploreCircleArtwork(
-                circle: circle,
-                model: model,
-                targetPixelSize: artworkPixelSize,
-                aspectRatio: artworkAspectRatio
-            )
-
-            if detail != .artworkOnly {
-                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                    // Narrow cards drop the pen name first; the space code is
-                    // what an attendee needs to walk to the circle.
-                    if detail == .full {
-                        Text(circle.penName ?? " ")
-                            .font(.meta)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1, reservesSpace: true)
-                            .opacity(circle.penName == nil ? 0 : 1)
-                    }
-
-                    // One line by design: the grid cell has a fixed height.
-                    Text(circle.displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-
-                    HStack(spacing: Spacing.xSmall) {
-                        ExploreSpaceLabel(circle: circle)
-                            .layoutPriority(1)
-
-                        Spacer(minLength: 0)
-
-                        favoriteLabel
-                    }
-                    .frame(minHeight: FavoriteColorLabelMetrics.baseHeight)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Opens circle details")
-        .accessibilityAction {
-            onOpen?()
-        }
-        .accessibilityActions {
-            if let onViewArtwork {
-                Button("View artwork", action: onViewArtwork)
-            }
-        }
-    }
-
-    private var accessibilityLabel: String {
-        [circle.penName, circle.displayName, circle.spaceLabel, favoriteAccessibilityLabel]
-            .compactMap { $0 }
-            .joined(separator: ", ")
-    }
-
-    @ViewBuilder
-    private var favoriteLabel: some View {
-        if let bookmark = model.bookmark(for: circle), bookmark.isFavorite {
-            FavoriteColorLabelBadge(
-                color: bookmark.color,
-                label: favoriteColorLabels[bookmark.color]
-            )
-        }
-    }
-
-    private var favoriteAccessibilityLabel: String? {
-        guard let bookmark = model.bookmark(for: circle), bookmark.isFavorite else {
-            return nil
-        }
-        return favoriteColorLabels[bookmark.color]
-            ?? String(localized: bookmark.color.displayName)
     }
 }
 
@@ -1463,7 +1160,9 @@ struct ExploreCircleArtwork: View {
         let cached = model.decodedCover(
             forKey: Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize)
         )
-        _loadedArtwork = State(initialValue: cached.map(LoadedExploreArtwork.init))
+        _loadedArtwork = State(initialValue: cached.map {
+            LoadedExploreArtwork($0, circleID: circle.id)
+        })
         _didFinishLoading = State(initialValue: cached != nil)
     }
 
@@ -1535,12 +1234,16 @@ struct ExploreCircleArtwork: View {
         .task(id: artworkTaskID) {
             let key = artworkTaskID
             if let cached = model.decodedCover(forKey: key) {
-                loadedArtwork = LoadedExploreArtwork(cached)
+                loadedArtwork = LoadedExploreArtwork(cached, circleID: circle.id)
                 didFinishLoading = true
                 return
             }
-            loadedArtwork = nil
-            didFinishLoading = false
+            // Keep this circle's cover on screen while a new size loads; only
+            // a card that has not drawn it yet shows the loading fill.
+            if loadedArtwork?.circleID != circle.id {
+                loadedArtwork = nil
+                didFinishLoading = false
+            }
             let cover = await model.coverImage(
                 for: circle,
                 targetPixelSize: targetPixelSize
@@ -1551,9 +1254,7 @@ struct ExploreCircleArtwork: View {
             if let cover, let decodedImage {
                 let decoded = ExploreDecodedCover(image: decodedImage, source: cover.source)
                 model.storeDecodedCover(decoded, forKey: key)
-                loadedArtwork = LoadedExploreArtwork(decoded)
-            } else {
-                loadedArtwork = nil
+                loadedArtwork = LoadedExploreArtwork(decoded, circleID: circle.id)
             }
             didFinishLoading = true
         }
@@ -1600,9 +1301,11 @@ enum ExploreArtworkBorderStyle: Equatable {
 private struct LoadedExploreArtwork {
     let image: Image
     let source: ExploreCoverSource
+    let circleID: Int
 
-    init(_ cover: ExploreDecodedCover) {
+    init(_ cover: ExploreDecodedCover, circleID: Int) {
         image = Image(uiImage: cover.image)
         source = cover.source
+        self.circleID = circleID
     }
 }

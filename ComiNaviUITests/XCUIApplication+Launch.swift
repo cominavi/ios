@@ -37,9 +37,7 @@ extension XCUIApplication {
     /// else in ComiNaviUITests.
     ///
     /// - Parameter initialTab: `nil` leaves the tab to `arguments`, for the
-    ///   agent driver, whose caller chooses the launch arguments, and for the
-    ///   launch benchmark: any `-cominavi-ui-testing` argument makes the app
-    ///   behave as under test, such as drawing a static sign-in backdrop.
+    ///   agent driver, whose caller chooses the launch arguments.
     static func cominavi(
         _ arguments: [String] = [],
         language: UITestLanguage = .english,

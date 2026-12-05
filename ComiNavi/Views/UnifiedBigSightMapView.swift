@@ -522,10 +522,6 @@ final class UnifiedMapHostView: UIView {
     /// Number of SwiftUI location buttons trailing the compass.
     private(set) var locationControlCount = 1
     private var compassTrailingConstraint: NSLayoutConstraint!
-    #if DEBUG
-        private(set) var debugBasemapUpdateCount = 0
-        private(set) var debugCompassUpdateCount = 0
-    #endif
 
     private enum CompassState: Equatable {
         case north
@@ -839,9 +835,6 @@ final class UnifiedMapHostView: UIView {
     }
 
     func updateCompass(rotation: CGFloat, gridAlignedRotation: CGFloat) {
-        #if DEBUG
-            debugCompassUpdateCount += 1
-        #endif
         let state: CompassState
         if MapCameraMath.isRotation(rotation, alignedWith: gridAlignedRotation) {
             state = .gridAligned
@@ -871,19 +864,9 @@ final class UnifiedMapHostView: UIView {
     }
 
     func updateBasemap(camera: UnifiedBasemapCamera) {
-        #if DEBUG
-            debugBasemapUpdateCount += 1
-        #endif
         requestedBasemapCamera = camera
         applyRequestedBasemapCamera()
     }
-
-    #if DEBUG
-        func resetDebugCameraUpdateCounts() {
-            debugBasemapUpdateCount = 0
-            debugCompassUpdateCount = 0
-        }
-    #endif
 
     private func synchronizeBasemapFromScene() {
         if let renderer = mapView.scene as? UnifiedBigSightScene {
@@ -1608,7 +1591,6 @@ final class UnifiedBigSightScene: SKScene {
     private var favoriteCount = 0
     private var primarySharedPlanCircleCount = 0
     private var locatedUserSummary: String?
-    private var locatedUserHeading: Double?
     private var destinationSummary: String?
     private var lastLocatedUserPlacedAt: Date?
     private var lastDestinationSelectedAt: Date?
@@ -1637,10 +1619,6 @@ final class UnifiedBigSightScene: SKScene {
     private static let searchBaseMapAlpha: CGFloat = 0.5
     /// Opacity of a hall badge with no search match.
     private static let searchUnmatchedVenueAlpha: CGFloat = 0.35
-    #if DEBUG
-        private(set) var debugCameraPublicationCount = 0
-        private(set) var debugLevelOfDetailApplicationCount = 0
-    #endif
 
     var cameraRotation: CGFloat { mapCamera.zRotation }
     var hasActiveCameraAnimation: Bool { mapCamera.hasActions() }
@@ -1764,20 +1742,6 @@ final class UnifiedBigSightScene: SKScene {
         if let destinationSummary {
             summary = String(localized: "\(summary), destination \(destinationSummary)")
         }
-        #if DEBUG
-            // Raw camera numbers mean nothing to a VoiceOver user. UI tests
-            // opt in to them explicitly to observe camera changes.
-            if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-map-diagnostics") {
-                let bearing = Double(normalizedRotation(mapCamera.zRotation) * 180 / .pi)
-                    .formatted(.number.precision(.fractionLength(1)))
-                var debugSummary =
-                    "\(summary), camera offset \(mapCamera.position.x) \(mapCamera.position.y), bearing \(bearing) degrees"
-                if let locatedUserHeading {
-                    debugSummary += ", user heading \(Int(locatedUserHeading.rounded())) degrees"
-                }
-                return debugSummary
-            }
-        #endif
         return summary
     }
 
@@ -1839,18 +1803,8 @@ final class UnifiedBigSightScene: SKScene {
         lastCameraPosition = mapCamera.position
         lastCameraScale = mapCamera.xScale
         lastCameraRotation = mapCamera.zRotation
-        #if DEBUG
-            debugCameraPublicationCount += 1
-        #endif
         onCameraChange?()
     }
-
-    #if DEBUG
-        func resetDebugCameraWorkCounts() {
-            debugCameraPublicationCount = 0
-            debugLevelOfDetailApplicationCount = 0
-        }
-    #endif
 
     func update(
         campus: BigSightCampusScene,
@@ -1917,7 +1871,6 @@ final class UnifiedBigSightScene: SKScene {
         favoriteCount = bookmarks.count
         primarySharedPlanCircleCount = primarySharedPlanCircles.count
         locatedUserSummary = locatedUser?.spaceCode
-        locatedUserHeading = locatedUser?.headingDegrees
         destinationSummary = destination?.spaceCode
 
         if requestedScopeInternally {
@@ -2520,11 +2473,6 @@ final class UnifiedBigSightScene: SKScene {
         mapCamera.zRotation = 0
         isShowingOverviewFit = true
         venueFitMapID = nil
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-rotated-camera") {
-                mapCamera.zRotation = .pi / 4
-            }
-        #endif
         hasFittedInitialCamera = true
         applyLevelOfDetail()
     }
@@ -2782,9 +2730,6 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func applyLevelOfDetail() {
-        #if DEBUG
-            debugLevelOfDetailApplicationCount += 1
-        #endif
         let zoom = zoomFactor
         // SpriteKit's positive node rotation is visually opposite the camera
         // rotation after the scene-to-UIKit coordinate flip. Matching the
@@ -3137,6 +3082,13 @@ final class UnifiedBigSightScene: SKScene {
                 stroke: .systemGreen,
                 zPosition: 42
             )
+            if let marker = circle.planMarker {
+                addPlanMarker(
+                    marker,
+                    in: subspaceRect(table: table, subspace: circle.subspace, scene: venue.scene),
+                    venue: venue
+                )
+            }
         }
 
         for bookmark in bookmarks {
@@ -3219,6 +3171,29 @@ final class UnifiedBigSightScene: SKScene {
             }
         }
 
+    }
+
+    /// A plan circle's state glyph centred in its space (§5.20), so the
+    /// state is never told by the green fill alone.
+    private func addPlanMarker(_ marker: SharedPlanMapMarker, in rect: CGRect, venue: BigSightVenuePlacement) {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .bold)
+        guard let image = UIImage(systemName: marker.symbolName, withConfiguration: configuration)?
+            .withTintColor(.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), renderingMode: .alwaysOriginal)
+        else { return }
+        let texture = SKTexture(image: image)
+        let sprite = SKSpriteNode(texture: texture)
+        sprite.name = "plan-marker-\(marker.rawValue)"
+        let center = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+        sprite.position = UnifiedMapProjection.scenePoint(fromCampus: center)
+        let side = min(rect.width, rect.height) * 0.7
+        let aspect = image.size.width / max(image.size.height, 1)
+        sprite.size = CGSize(
+            width: side * min(aspect, 1) * venue.metersPerMapPoint,
+            height: side / max(aspect, 1) * venue.verticalMetersPerMapPoint
+        )
+        sprite.zRotation = -venue.rotation
+        sprite.zPosition = 43.5
+        dynamicRoot.addChild(sprite)
     }
 
     private func addDestinationMarker(_ destination: MapDestination) {

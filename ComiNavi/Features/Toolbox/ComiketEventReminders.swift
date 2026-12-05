@@ -177,7 +177,7 @@ struct SystemComiketNotificationScheduler: ComiketNotificationScheduling {
         let granted = try await UNUserNotificationCenter.current().requestAuthorization(
             options: [.alert, .sound]
         )
-        if granted {
+        if granted, PushDevicePreference.isEnabled {
             await MainActor.run {
                 UIApplication.shared.registerForRemoteNotifications()
             }

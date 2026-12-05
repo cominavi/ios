@@ -15,16 +15,19 @@ Scripts/test --repeat 5 unit SomeTests               # check a test for flakines
 - The test plans live in `TestPlans/`. `Unit` holds `ComiNaviTests`.
   `UISmoke` runs every UI test except its `skippedTests`: the ones that need
   an account, a network, or more than 60 s. A new UI test runs there by
-  default. `UIFull` holds every UI test, including opt-in real-environment
-  flows. `Perf` holds the wall-clock budgets (`Scripts/test perf`). Run it on
-  an idle Mac. `All` is the scheme default and keeps
-  `xcodebuild test -only-testing:…` scripts working.
+  default. `UIFull` holds every UI test, including the opt-in ones. `All` is
+  the scheme default and keeps `xcodebuild test -only-testing:…` scripts
+  working.
 - `Scripts/check` runs the repository checks that need no Xcode. CI runs the
   same command on every pull request. Run it before you push.
 - The full log and the `.xcresult` bundle of each run are in
   `build/test-runs/<time>-<plan>/`.
 - Do not use fixed sleeps to wait for asynchronous work in a test. Wait for the
   condition itself, or inject a clock.
+- To see a screen with data, offline and signed in, start the Debug app in a
+  scenario (`Scripts/sim/cominavi-sim scenario team`). See
+  `docs/agent-debugging.md`: scenarios, friends' edits, logs, pinch, and the
+  traps of driving the simulator.
 - For visual changes, see `docs/simulator-automation.md`. Use
   `Scripts/sim/flicker-scan.py <recording.mp4>` to check a screen recording for
   flicker.
@@ -56,12 +59,12 @@ be made.
 | Rule | Enforced by |
 | --- | --- |
 | A UI test builds its app with `XCUIApplication.cominavi(_:language:initialTab:)`. It never calls `XCUIApplication()`, assigns `launchArguments`, or writes `-AppleLanguages`, `-AppleLocale`, or `-cominavi-ui-testing-initial-tab` itself. | `Scripts/check` (`ui-test-launch`), CI |
-| A test that asserts elapsed time runs only in `Perf`: list it in `Perf.selectedTests` and in `Unit.skippedTests`, and keep a correctness test in `Unit`. | `Scripts/check` (`test-plans`), CI |
+| A test never asserts elapsed time: a wall-clock budget fails on a busy Mac. Assert the result, and measure performance with Instruments. | `Scripts/check` (`test-plans`), CI |
 | A test plan names only tests that exist. Rename the plan entry with the test. | `Scripts/check` (`test-plans`), CI |
 | `UISmoke` lists the UI tests it skips, never the ones it runs. | `Scripts/check` (`test-plans`), CI |
 | Every catalog string has reviewed `ja`, `ko`, `zh-Hans`, and `zh-Hant` values with the source's placeholders. App code has no CJK string literals. | `Scripts/check-xcstrings.sh` in `Scripts/check`, CI |
 | Japanese hall names and space codes are parsed only in their owners: `BigSightVenue` for hall directions and venues, `WhereAmI.swift` for typed space codes. A view does not match `東`, `西`, or `南` itself. | The CJK allowlist in `Scripts/xcstrings-allowlist.txt`, which `Scripts/check` applies |
-| Chinese copy follows the style rules (no trailing full stop, fixed terms). | `LocalizationTests` in the `Unit` plan. Not in CI: run `Scripts/test unit` |
+| Chinese copy follows the style rules: no trailing full stop, no banned terms, protected names kept as written, fixed terms. Every language has an `InfoPlist.strings` with every key of the English one. | `Scripts/check-xcstrings.sh` in `Scripts/check`, CI |
 | A test run in which no test ran fails. | `Scripts/test` |
 | A test waits for a condition or an injected clock, not a fixed sleep. | Nothing yet: review |
 

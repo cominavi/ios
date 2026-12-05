@@ -29,12 +29,14 @@ final class SharedPlanStore {
     }
     private(set) var documentSnapshots: [String: SharedPlanDocumentSnapshot] = [:] {
         didSet {
-            publishEditorProjectionChanges(for: Self.changedPlanIDs(
-                from: oldValue,
-                to: documentSnapshots
-            ))
+            let changed = Self.changedPlanIDs(from: oldValue, to: documentSnapshots)
+            publishEditorProjectionChanges(for: changed)
+            refreshLoadedBoardSources(for: changed)
         }
     }
+    /// What each loaded plan's board is derived from (design §9.1). Set
+    /// after every local or remote change to a plan whose document is open.
+    private(set) var boardSources: [String: SharedPlanBoardSource] = [:]
     private(set) var archivedRecoveries: [UUID: ArchivedSharedPlanRecovery] = [:] {
         didSet {
             publishEditorProjectionChanges(for: Set(
@@ -44,8 +46,26 @@ final class SharedPlanStore {
         }
     }
     private(set) var syncStatuses: [String: SharedPlanSyncConnectionStatus] = [:] {
-        didSet { publishEditorProjectionChanges(for: Set(oldValue.keys).union(syncStatuses.keys)) }
+        didSet {
+            publishEditorProjectionChanges(for: Set(oldValue.keys).union(syncStatuses.keys))
+            // A plan was up to date until the moment it stops being in sync.
+            for (planID, old) in oldValue {
+                guard case .synchronized = old else { continue }
+                if case .synchronized = syncStatuses[planID] { continue }
+                lastSynchronizedAt[planID] = Date()
+            }
+            for planID in Set(oldValue.keys).union(syncStatuses.keys)
+            where oldValue[planID] != syncStatuses[planID] {
+                examineConflicts(planID: planID)
+            }
+        }
     }
+    /// Settles the conflicts that need no person and tracks the ones that
+    /// stayed open too long (design §3.6, §9.4).
+    let automaticResolver: SharedPlanAutomaticResolver
+    /// When each plan stopped being up to date with the server in this
+    /// launch, for People and Settings' "Last synced" (design §5.12).
+    private(set) var lastSynchronizedAt: [String: Date] = [:]
     private(set) var localEditLimits: [String: SharedPlanLocalEditLimit] = [:] {
         didSet {
             publishEditorProjectionChanges(for: Self.changedPlanIDs(
@@ -112,6 +132,12 @@ final class SharedPlanStore {
     @ObservationIgnored private var allocationMemberAuthorityPlanIDs: Set<String> = []
     @ObservationIgnored private var invitationCollectionGenerations: [String: UInt64] = [:]
     @ObservationIgnored private var memoDraftsLoadedPlanIDs: Set<String> = []
+    /// Plans a screen asked to sync with `startSync`.
+    @ObservationIgnored private var explicitSyncPlanIDs: Set<String> = []
+    /// Active `holdSync` calls per plan.
+    @ObservationIgnored private var syncHoldCounts: [String: Int] = [:]
+    @ObservationIgnored private var boardBuilders: [String: SharedPlanBoardBuilder] = [:]
+    @ObservationIgnored private var boardSourceRequests: [String: UInt64] = [:]
     @ObservationIgnored private var editorProjectionContinuations:
         [String: [UUID: AsyncStream<UInt64>.Continuation]] = [:]
     // Local revisioned-write publication, membership refresh, and REST
@@ -134,8 +160,10 @@ final class SharedPlanStore {
         syncConnector: any SharedPlanSyncConnecting = NetworkFrameworkSharedPlanSyncConnector(),
         allowsUnconnectedContentMutations: Bool = false,
         automaticallySchedulesOutboxDrain: Bool = true,
+        automaticResolverStorage: SharedPlanAutomaticResolver.Storage? = nil,
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) {
+        self.automaticResolver = SharedPlanAutomaticResolver(storage: automaticResolverStorage)
         self.persistence = persistence
         self.remote = remote
         self.inviteCapabilityVault = inviteCapabilityVault
@@ -171,6 +199,12 @@ final class SharedPlanStore {
                 account: "\(AppEnvironment.current.storageNamespace).\(url.lastPathComponent)"
             ),
             syncRequestAuthorizer: syncRequestAuthorizer,
+            // The ten minutes before an unsettled conflict becomes a
+            // decision outlive a relaunch (§9.4).
+            automaticResolverStorage: .init(
+                defaults: .standard,
+                key: "SharedPlanAutomaticResolver.firstSeen.\(AppEnvironment.current.storageNamespace).\(url.lastPathComponent)"
+            ),
             actorUserID: actorUserID
         )
     }
@@ -289,6 +323,15 @@ final class SharedPlanStore {
             else { throw SharedPlanError.persistenceFailed }
             notifications = loadedNotifications
             notificationReadQueue = loadedNotificationReadIntents
+            // The last complete member list of each plan stands until this
+            // session fetches a fresh one. The server checks membership of
+            // every buyer again when the edits arrive.
+            let memberLists = (try? await persistence.loadMemberLists()) ?? [:]
+            for plan in plans where membersByPlanID[plan.id] == nil {
+                guard let members = memberLists[plan.id] else { continue }
+                membersByPlanID[plan.id] = members
+                allocationMemberAuthorityPlanIDs.insert(plan.id)
+            }
             pendingNotificationReadIDs = Set(notificationReadQueue)
             isLoaded = true
             await drainRESTOutbox()
@@ -451,8 +494,12 @@ final class SharedPlanStore {
             }
         } catch {
             // The durable cache remains fully usable offline. Avoid replacing a
-            // useful screen with a transient network error.
-            if plans.isEmpty { issueMessage = error.localizedDescription }
+            // useful screen with a transient network error. A cancelled refresh
+            // is no error: the Shared Plans screen restarts its refresh task
+            // when the catalog opens during the first fetch.
+            if plans.isEmpty, !SharedPlanErrorHandling.isCancellation(error) {
+                issueMessage = error.localizedDescription
+            }
         }
         releaseAuthorityOperation()
         isRefreshing = false
@@ -509,10 +556,6 @@ final class SharedPlanStore {
             scheduleOutboxDrain()
             throw error
         }
-    }
-
-    func retryPendingPlanCreations() async {
-        await drainRESTOutbox()
     }
 
     /// Drains in creation order and stops at the first failure so later writes
@@ -763,7 +806,34 @@ final class SharedPlanStore {
         }
     }
 
+    /// Starts the plan's sync session for a screen that shows it. The
+    /// session runs while any screen asked for it here or a `holdSync` is
+    /// active (design §9.5).
     func startSync(planID: String) async {
+        explicitSyncPlanIDs.insert(planID)
+        await startSyncSession(planID: planID)
+    }
+
+    /// Keeps the plan's sync session running until the calling task is
+    /// cancelled: the Shared Plans tab holds its selected plan while it is
+    /// visible, and the app holds it in the foreground on event days, so
+    /// friends' changes arrive before a screen opens and a screen that
+    /// closes does not end the session under another (design §9.5).
+    func holdSync(planID: String) async {
+        syncHoldCounts[planID, default: 0] += 1
+        await startSyncSession(planID: planID)
+        let (cancellation, continuation) = AsyncStream<Never>.makeStream()
+        // Ends when this task is cancelled.
+        for await _ in cancellation {}
+        continuation.finish()
+        let remaining = (syncHoldCounts[planID] ?? 1) - 1
+        syncHoldCounts[planID] = remaining > 0 ? remaining : nil
+        if remaining <= 0, !explicitSyncPlanIDs.contains(planID) {
+            await stopSyncSession(planID: planID)
+        }
+    }
+
+    private func startSyncSession(planID: String) async {
         guard !isClearingUserData, actorUserID() != nil else { return }
         if let issue = documentSnapshots[planID]?.syncIssue,
            !Self.permitsSync(issue)
@@ -784,6 +854,14 @@ final class SharedPlanStore {
 
         await acquireAuthorityOperation()
         await acquireContentOperation()
+        // A hold and a screen can ask at the same moment; the first one in
+        // creates the session.
+        if let existing = syncCoordinators[planID] {
+            releaseContentOperation()
+            releaseAuthorityOperation()
+            await existing.start()
+            return
+        }
         let document: SharedPlanAutomergeDocument
         do {
             let currentPlan = try plan(id: planID)
@@ -867,7 +945,15 @@ final class SharedPlanStore {
         await coordinator.start()
     }
 
+    /// The screen that called `startSync` closed. The session keeps running
+    /// while a `holdSync` is active.
     func stopSync(planID: String) async {
+        explicitSyncPlanIDs.remove(planID)
+        guard (syncHoldCounts[planID] ?? 0) == 0 else { return }
+        await stopSyncSession(planID: planID)
+    }
+
+    private func stopSyncSession(planID: String) async {
         syncCoordinatorBindings[planID] = nil
         guard let coordinator = syncCoordinators.removeValue(forKey: planID) else {
             syncStatuses[planID] = .idle
@@ -894,6 +980,7 @@ final class SharedPlanStore {
         let coordinators = Array(syncCoordinators.values)
         syncCoordinators.removeAll()
         syncCoordinatorBindings.removeAll()
+        automaticResolver.forgetAll()
         unconfirmedRotatedReplicaIDs.removeAll()
         rejectedReplicaIDs.removeAll()
         for coordinator in coordinators { await coordinator.stop() }
@@ -1257,6 +1344,9 @@ final class SharedPlanStore {
         membersByPlanID[planID] = members
         memberNextCursorByPlanID[planID] = nil
         allocationMemberAuthorityPlanIDs.insert(planID)
+        // Kept for the next launch, which may have no network: claims for
+        // other people and the board's names read this list (§8.1).
+        try? await persistence.saveMemberList(members, planID: planID)
     }
 
     @discardableResult
@@ -1473,6 +1563,35 @@ final class SharedPlanStore {
         )
     }
 
+    /// Adds circles in one batch, one `circle.presence` operation each and
+    /// one flush (design §5.8). With `need`, its circle and the want go in
+    /// the same batch (§5.9). Circles already in the plan are skipped.
+    /// Returns how many operations committed.
+    @discardableResult
+    func addCircles(
+        _ keys: [SharedPlanCircleKey],
+        wanting need: SharedPlanPurchaseNeed? = nil,
+        at needCircle: SharedPlanCircleKey? = nil,
+        to planID: String,
+        now: Date = Date()
+    ) async throws -> Int {
+        await loadBoard(planID: planID)
+        let inPlan = Set(
+            boardSources[planID]?.circles
+                .filter { $0.presence == .present }
+                .map(\.key) ?? []
+        )
+        let mutations = SharedPlanWritePlanner.addCircles(
+            keys,
+            inPlan: inPlan,
+            wanting: need,
+            at: needCircle
+        )
+        let (completed, failure) = try await performBatch(mutations, planID: planID, now: now)
+        if let failure, completed == 0 { throw failure }
+        return completed
+    }
+
     @discardableResult
     func removeCircle(
         _ key: SharedPlanCircleKey,
@@ -1563,12 +1682,35 @@ final class SharedPlanStore {
             return false
         }
 
-        let result = try await mutateDocumentWhileHoldingContentAuthority(
-            planID: draft.planID,
-            now: now,
-            acknowledgingMemoDraft: draft,
-            mutation: .replaceMemo(draft.text, circle: draft.circle)
-        )
+        // A draft that knows its base moves its change through what friends
+        // wrote since (design §9.8); an older draft replaces the text.
+        let mutation: SharedPlanDurableMutation?
+        if let baseText = draft.baseText {
+            let current = try await document(for: draft.planID).memo(for: draft.circle) ?? ""
+            mutation = SharedPlanMemoMerge.rebase(
+                base: baseText,
+                draft: draft.text,
+                current: current
+            ).map {
+                .spliceMemo(
+                    circle: draft.circle,
+                    index: $0.index,
+                    deleteCount: $0.deleteCount,
+                    text: $0.text
+                )
+            }
+        } else {
+            mutation = .replaceMemo(draft.text, circle: draft.circle)
+        }
+        var result = false
+        if let mutation {
+            result = try await mutateDocumentWhileHoldingContentAuthority(
+                planID: draft.planID,
+                now: now,
+                acknowledgingMemoDraft: draft,
+                mutation: mutation
+            )
+        }
         if !result {
             guard let snapshot = documentSnapshots[draft.planID] else {
                 throw SharedPlanError.persistenceFailed
@@ -2019,10 +2161,6 @@ final class SharedPlanStore {
         plans.filter { $0.comiketNo == comiketNo && $0.lifecycle == .active }
     }
 
-    func plansContaining(_ key: SharedPlanCircleKey) -> [SharedPlan] {
-        plans.filter { $0.lifecycle == .active && $0.circleKeys.contains(key) }
-    }
-
     func hasPendingChanges(planID: String) -> Bool {
         pendingRESTWrites.contains { $0.planID == planID }
             || quarantinedRESTWrites.contains { $0.planID == planID }
@@ -2105,7 +2243,7 @@ final class SharedPlanStore {
             releaseAuthorityOperation()
             if shouldStartFreshCoordinator {
                 Task { @MainActor [weak self] in
-                    await self?.startSync(planID: planID)
+                    await self?.startSyncSession(planID: planID)
                 }
             }
         }
@@ -2152,7 +2290,7 @@ final class SharedPlanStore {
             releaseAuthorityOperation()
             if shouldStartFreshCoordinator {
                 Task { @MainActor [weak self] in
-                    await self?.startSync(planID: planID)
+                    await self?.startSyncSession(planID: planID)
                 }
             }
         }
@@ -2354,12 +2492,6 @@ final class SharedPlanStore {
         pendingRESTWrites.sort(by: Self.writeOrder)
         upsert(optimistic)
         scheduleOutboxDrain()
-    }
-
-    func quarantinedMetadataChanges(planID: String) -> [SharedPlanRESTWrite] {
-        quarantinedRESTWrites.filter {
-            $0.planID == planID && $0.quarantineReason == .revisionConflict
-        }.sorted(by: Self.writeOrder)
     }
 
     func quarantinedChanges(planID: String) -> [SharedPlanRESTWrite] {
@@ -2720,7 +2852,7 @@ final class SharedPlanStore {
             releaseAuthorityOperation()
             if startsFreshSync {
                 Task { @MainActor [weak self] in
-                    await self?.startSync(planID: planID)
+                    await self?.startSyncSession(planID: planID)
                 }
             }
         }
@@ -2891,10 +3023,16 @@ final class SharedPlanStore {
         {
             switch try Self.selectedPresenceState(candidate.value) {
             case .active:
-                guard let need = try await document.purchaseNeed(
+                guard var need = try await document.purchaseNeed(
                     id: needID,
                     circleKey: circle
                 ) else { throw SharedPlanError.syncProtocolViolation }
+                if need.requesterUserID != actorUserID() {
+                    // Only the wanter names an item; anyone else keeping it
+                    // reactivates the want as it stands.
+                    need.itemName = ""
+                    need.unitPrice = nil
+                }
                 return .createNeed(need, circle: circle)
             case .removed:
                 return .deleteNeed(needID, circle: circle)
@@ -2994,7 +3132,10 @@ final class SharedPlanStore {
         mutation: SharedPlanDurableMutation
     ) async throws -> Bool {
         var plan = try editablePlan(id: planID, ownerOnly: false)
-        if let requiredActiveBuyerUserID {
+        // You are a member of a plan you hold content authority for, so a
+        // claim naming you needs no member list (§8.1: offline after a cold
+        // launch). The content check below still applies.
+        if let requiredActiveBuyerUserID, requiredActiveBuyerUserID != actorUserID() {
             guard allocationMemberAuthorityPlanIDs.contains(planID),
                   membersByPlanID[planID]?.contains(where: {
                       $0.userID == requiredActiveBuyerUserID
@@ -3106,9 +3247,340 @@ final class SharedPlanStore {
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
         if let coordinator = syncCoordinators[planID] {
-            Task { await coordinator.restartAfterDurableMutation() }
+            Task { await coordinator.localChangesAvailable() }
         }
         return true
+    }
+
+    // MARK: Board and batches
+
+    /// The outcome of a batch (design §3.4).
+    struct BatchOutcome: Equatable, Sendable {
+        /// How many of the batch's operations ran before it stopped.
+        let completedCount: Int
+        /// What Undo takes back: exactly the operations that ran. Nil when
+        /// none of them can be taken back.
+        let undo: SharedPlanUndoRecord?
+        /// What stopped the batch part way; nil when every operation ran.
+        let failure: SharedPlanError?
+    }
+
+    /// Loads the plan's document if it is not open yet and publishes its
+    /// board source.
+    func loadBoard(planID: String) async {
+        guard (try? await document(for: planID)) != nil else { return }
+        await refreshBoardSource(planID: planID)
+    }
+
+    /// The plan's board as `me` sees it, derived synchronously from the
+    /// published source and member list. Nil until `loadBoard` ran.
+    func board(
+        planID: String,
+        me: String?,
+        places: [Int: SharedPlanBoardPlace] = [:]
+    ) -> SharedPlanBoard? {
+        guard let source = boardSources[planID] else { return nil }
+        let builder = boardBuilders[planID] ?? SharedPlanBoardBuilder()
+        boardBuilders[planID] = builder
+        return builder.build(
+            source: source,
+            members: membersByPlanID[planID] ?? [],
+            me: me,
+            places: places
+        )
+    }
+
+    /// Runs one verb's writes (design §3.4, §9.3). Every operation is
+    /// validated before the first commit: the plan is editable, every named
+    /// buyer is an active member, every circle is active and not being
+    /// combined, the circle's communication fields fit, and the batch fits
+    /// the local edit budget. Each operation is then its own Automerge
+    /// change, the document is persisted once, and the open socket sends
+    /// them in one sync round.
+    @discardableResult
+    func perform(
+        _ writes: SharedPlanWritePlan,
+        planID: String,
+        now: Date = Date()
+    ) async throws -> BatchOutcome {
+        let (completed, failure) = try await performBatch(
+            writes.mutations,
+            planID: planID,
+            now: now
+        )
+        // An action with nothing to take back, such as an answer to a
+        // disagreement, offers no Undo.
+        let undo = writes.undoRecord(committed: completed)
+        return BatchOutcome(
+            completedCount: completed,
+            undo: undo.entries.isEmpty ? nil : undo,
+            failure: failure
+        )
+    }
+
+    /// Plans and runs the Undo of `record` against the current board.
+    /// Returns whether a later change by someone else was left alone.
+    @discardableResult
+    func undo(
+        _ record: SharedPlanUndoRecord,
+        planID: String,
+        me: String?,
+        now: Date = Date()
+    ) async throws -> Bool {
+        await loadBoard(planID: planID)
+        guard let board = board(planID: planID, me: me) else {
+            throw SharedPlanError.planNotFound
+        }
+        let undo = SharedPlanWritePlanner.undo(record, board: board)
+        let (_, failure) = try await performBatch(undo.mutations, planID: planID, now: now)
+        if let failure { throw failure }
+        return undo.keptLaterChanges
+    }
+
+    private func performBatch(
+        _ mutations: [SharedPlanDurableMutation],
+        planID: String,
+        now: Date
+    ) async throws -> (completed: Int, failure: SharedPlanError?) {
+        guard !mutations.isEmpty else { return (0, nil) }
+        await acquireAuthorityOperation()
+        await acquireContentOperation()
+        defer {
+            releaseContentOperation()
+            releaseAuthorityOperation()
+        }
+
+        var plan = try editablePlan(id: planID, ownerOnly: false)
+        let legalPlanBeforeBatch = plan
+        if let limit = localEditLimits[planID] { throw Self.error(for: limit) }
+        if let issue = documentSnapshots[planID]?.syncIssue { throw Self.error(for: issue) }
+        let document = try await document(for: planID)
+        guard hasContentMutationAuthority(
+            planID: planID,
+            durableSnapshot: documentSnapshots[planID]
+        ) else {
+            throw SharedPlanError.documentLimit(
+                String(localized: "You can edit this plan after collaborative editing turns on.")
+            )
+        }
+        guard let userID = actorUserID() else { throw SharedPlanError.profileRequired }
+
+        // Claims naming you need no member list: holding content authority
+        // already makes you a member (§8.1).
+        let buyers = Set(mutations.compactMap(\.namedBuyerUserID)).subtracting([userID])
+        if !buyers.isEmpty {
+            let members = membersByPlanID[planID] ?? []
+            guard allocationMemberAuthorityPlanIDs.contains(planID),
+                  buyers.allSatisfy({ buyer in
+                      members.contains { $0.userID == buyer && $0.membershipStatus == .active }
+                  })
+            else { throw SharedPlanError.insufficientRole }
+        }
+        let source = try await document.boardSource()
+        var newFields: [Int: Set<String>] = [:]
+        // A circle an earlier operation of this batch adds (§5.9: the circle
+        // and its first want in one batch).
+        var addedInBatch: Set<SharedPlanCircleKey> = []
+        for mutation in mutations {
+            let key = mutation.circleKey
+            switch mutation {
+            case .setCirclePresence(_, .active):
+                addedInBatch.insert(key)
+                continue
+            case .setCirclePresence(_, .removed):
+                addedInBatch.remove(key)
+                continue
+            case .resolveCircleParent, .resolveNeedParent:
+                // Adding, removing and combining circles have their own checks.
+                continue
+            default:
+                break
+            }
+            let circle = source.circles.first { $0.key == key }
+            if addedInBatch.contains(key) {
+                guard (circle?.rootOperationIDs.count ?? 0) <= 1 else {
+                    throw SharedPlanError.planNotFound
+                }
+            } else {
+                guard let circle,
+                      circle.presence == .present,
+                      circle.rootOperationIDs.count <= 1
+                else { throw SharedPlanError.planNotFound }
+            }
+            if case let .setCommunication(_, field, _) = mutation,
+               circle?.communication[field] == nil
+            {
+                newFields[key.wcID, default: []].insert(field)
+            }
+        }
+        for (wcID, fields) in newFields {
+            let existing = source.circles.first { $0.key.wcID == wcID }?.communication.count ?? 0
+            guard existing + fields.count <= Self.maximumCommunicationFields else {
+                throw SharedPlanError.documentLimit(String(localized: "The plan data is too large."))
+            }
+        }
+        let pending = documentSnapshots[planID]?.pendingOperationIDs ?? []
+        let maximum = SharedPlanAutomergeDocument.maximumUnacknowledgedOperations
+        guard pending.count + mutations.count <= maximum else {
+            throw SharedPlanError.planSyncBacklogLimit(
+                maximum: maximum,
+                received: pending.count + mutations.count
+            )
+        }
+
+        plan.updatedAt = now
+        let basePlan = plan
+        let result: SharedPlanDurableBatchResult?
+        do {
+            result = try await document.performDurableBatch(
+                mutations.map { ($0, UUID()) },
+                actorUserID: userID,
+                authoredAt: now,
+                pendingOperationIDs: pending,
+                persist: { [persistence] snapshot, circleKeys in
+                    var persistedPlan = basePlan
+                    persistedPlan.circleKeys = circleKeys
+                    try await persistence.saveMutation(plan: persistedPlan, document: snapshot)
+                }
+            )
+        } catch let error as SharedPlanError {
+            try await recordLocalEditLimit(
+                for: error,
+                planID: planID,
+                plan: legalPlanBeforeBatch,
+                document: document,
+                pendingOperationIDs: pending
+            )
+            throw error
+        }
+        guard let result else { return (mutations.count, nil) }
+
+        plan.circleKeys = result.circleKeys
+        documentSnapshots[planID] = result.snapshot
+        updateLocalEditLimit(planID: planID, snapshot: result.snapshot)
+        upsert(plan)
+        if let coordinator = syncCoordinators[planID] {
+            Task { await coordinator.localChangesAvailable() }
+        }
+        if let failure = result.failure {
+            try await recordLocalEditLimit(
+                for: failure,
+                planID: planID,
+                plan: plan,
+                document: document,
+                pendingOperationIDs: result.snapshot.pendingOperationIDs
+            )
+        }
+        return (result.completedCount, result.failure)
+    }
+
+    /// The server's hard limit on fields in one circle's communication state.
+    static let maximumCommunicationFields = 64
+
+    /// A batch that ran into the compaction or backlog limit records it on
+    /// the plan, as a single edit does.
+    private func recordLocalEditLimit(
+        for error: SharedPlanError,
+        planID: String,
+        plan: SharedPlan,
+        document: SharedPlanAutomergeDocument,
+        pendingOperationIDs: [UUID]
+    ) async throws {
+        let limit: SharedPlanLocalEditLimit
+        switch error {
+        case .planCompactionRequired:
+            limit = .compactionRequired
+        case .planSyncBacklogLimit(let maximum, _):
+            limit = .syncBacklog(maximum: maximum, pending: pendingOperationIDs.count)
+        default:
+            return
+        }
+        let snapshot = await document.snapshot(
+            pendingOperationIDs: pendingOperationIDs,
+            syncIssue: documentSnapshots[planID]?.syncIssue,
+            localEditLimit: limit
+        )
+        try await persistence.saveMutation(plan: plan, document: snapshot)
+        documentSnapshots[planID] = snapshot
+        updateLocalEditLimit(planID: planID, snapshot: snapshot)
+    }
+
+    private func refreshLoadedBoardSources(for planIDs: Set<String>) {
+        for planID in planIDs {
+            guard documents[planID] != nil || boardSources[planID] != nil else { continue }
+            Task { await self.refreshBoardSource(planID: planID) }
+        }
+    }
+
+    private func refreshBoardSource(planID: String) async {
+        let request = (boardSourceRequests[planID] ?? 0) &+ 1
+        boardSourceRequests[planID] = request
+        guard let document = documents[planID], documentSnapshots[planID] != nil else {
+            boardSources[planID] = nil
+            boardBuilders[planID] = nil
+            return
+        }
+        guard let source = try? await document.boardSource(),
+              boardSourceRequests[planID] == request,
+              documents[planID] === document
+        else { return }
+        if boardSources[planID] != source {
+            boardSources[planID] = source
+            examineConflicts(planID: planID)
+        }
+    }
+
+    /// Hands the plan's open automatic cases to the resolver and sends the
+    /// settlements it asks for (§9.4).
+    private func examineConflicts(planID: String) {
+        guard let source = boardSources[planID],
+              let plan = plans.first(where: { $0.id == planID })
+        else { return }
+        let isInSync: Bool = if case .synchronized = syncStatuses[planID] { true } else { false }
+        let settlements = automaticResolver.examine(planID: planID, .init(
+            comiketNo: plan.comiketNo,
+            resolutions: SharedPlanBoard.automaticResolutions(in: source),
+            isInSync: isInSync,
+            canWrite: plan.lifecycle == .active
+                && plan.role != .viewer
+                && permitsContentMutations(planID: planID)
+        ))
+        for settlement in settlements {
+            Task { try? await self.settle(settlement, planID: planID) }
+        }
+    }
+
+    /// Sends one settlement, the same explicit operation a person's answer
+    /// would send.
+    func settle(
+        _ settlement: SharedPlanAutomaticResolver.Settlement,
+        planID: String
+    ) async throws {
+        switch settlement {
+        case let .selectCandidate(conflictID, changeHash):
+            try await resolveDocumentConflict(
+                planID: planID,
+                conflictID: conflictID,
+                selectedChangeHash: changeHash
+            )
+        case let .combineCircle(circle, keeping):
+            try await resolveCircleParent(
+                planID: planID,
+                circle: circle,
+                selectedParentOperationID: keeping,
+                state: .active,
+                nestedResolutions: []
+            )
+        case let .combineNeed(circle, needID, keeping):
+            try await resolveNeedParent(
+                planID: planID,
+                circle: circle,
+                needID: needID,
+                selectedParentOperationID: keeping,
+                state: .active,
+                nestedResolutions: []
+            )
+        }
     }
 
     private func document(for planID: String) async throws -> SharedPlanAutomergeDocument {
@@ -3299,7 +3771,7 @@ final class SharedPlanStore {
 
     /// A coordinator owns a session that is permanently bound to one document
     /// actor. Replacing the document must first fence and stop that session;
-    /// ordinary mutations of the same actor use restartAfterDurableMutation.
+    /// ordinary mutations of the same actor wake it with localChangesAvailable.
     @discardableResult
     private func detachSyncCoordinator(planID: String) async -> Bool {
         syncCoordinatorBindings[planID] = nil

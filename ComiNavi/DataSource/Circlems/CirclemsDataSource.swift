@@ -79,22 +79,6 @@ extension Readiness.Progresses {
     }
 }
 
-enum FloorMapLayer {
-    case base
-    case overlayGenre
-}
-
-extension FloorMapLayer {
-    var fileNameFragment: String {
-        switch self {
-        case .base:
-            return "WMP"
-        case .overlayGenre:
-            return "WGR"
-        }
-    }
-}
-
 enum CatalogDatabaseOrigin: Equatable, Sendable {
     case remote(URL)
     case local(URL)
@@ -225,6 +209,9 @@ final class CirclemsDataSource {
 
     private(set) var mapCatalog: (any MapCatalog)!
     private(set) var userPlanStore: any UserPlanStoring
+    /// The ComiNavi account whose favorites and X results `userPlanStore`
+    /// keeps on this iPhone, or nil while they are kept in memory only.
+    private(set) var userDataAccountID: String?
     private(set) var bookmarkSyncCoordinator: BookmarkSyncCoordinator!
     
     public var comiket: Comiket!
@@ -298,6 +285,7 @@ final class CirclemsDataSource {
            let userPlanStore = try? SQLiteUserPlanStore(path: userPlanURL.path)
         {
             self.userPlanStore = userPlanStore
+            userDataAccountID = verifiedPublicUserID
         } else {
             // Never substitute a Circle.ms numeric ID (or zero) before the
             // provider-neutral ComiNavi identity has been verified.
@@ -385,55 +373,9 @@ final class CirclemsDataSource {
             }
         }
         try Task.checkCancellation()
-        #if DEBUG
-        await runMapIndexProbeIfRequested()
-        #endif
         self.readiness = .initializing(state: String(localized: "Almost ready…"))
     }
 
-    #if DEBUG
-    private func runMapIndexProbeIfRequested() async {
-        guard ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-map-index-probe") else {
-            return
-        }
-
-        do {
-            let sceneID = CatalogMapScene.ID(day: 1, mapID: 1)
-            let placements = try await mapCatalog.circlePlacements(
-                in: CatalogMapViewport(
-                    sceneID: sceneID,
-                    mapRect: CGRect(x: 0, y: 0, width: 1_000, height: 1_000),
-                    renderedScale: CatalogMapViewport.circleArtworkThreshold
-                )
-            )
-            guard let placement = placements.first,
-                  let circle = try await mapCatalog.circles(
-                    day: 1,
-                    tableID: placement.tableID
-                  ).first,
-                  circle.circleName.count >= 3
-            else {
-                throw NSError(
-                    domain: "CirclemsDataSource.MapIndexProbe",
-                    code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "No searchable circle was found in the probe viewport."]
-                )
-            }
-            let query = String(circle.circleName.prefix(3))
-            let matches = try await mapCatalog.search(day: 1, query: query)
-            guard matches.contains(where: { $0.id == circle.id }) else {
-                throw NSError(
-                    domain: "CirclemsDataSource.MapIndexProbe",
-                    code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "The derived index did not return its source circle."]
-                )
-            }
-            NSLog("Map index probe succeeded: \(placements.count) placements, query matched \(matches.count) circles")
-        } catch {
-            NSLog("Map index probe failed: \(error)")
-        }
-    }
-    #endif
     
     private func prepareDatabases() async throws {
         let allDatabases = [self.databases.main, self.databases.image]
@@ -1025,7 +967,7 @@ final class CirclemsDataSource {
             // Save the cover image under the event's circlems/images directory, if it does not exist
             var coverImageURL: URL? = nil
             if let coverImageData = coverImageData {
-                coverImageURL = DirectoryManager.shared.catalogDataFor(eventID: eventID, comiketId: infoFirst.comiketNo.string, .circlems, .images, createIfNeeded: true)
+                coverImageURL = DirectoryManager.shared.catalogDataFor(eventID: eventID, comiketId: String(infoFirst.comiketNo), .circlems, .images, createIfNeeded: true)
                     .appendingPathComponent("cover.png")
                 try coverImageURL?.writeIfNotExists(coverImageData)
             }
@@ -1196,6 +1138,31 @@ final class CirclemsDataSource {
         return circles
     }
 
+    /// The catalog area name of every block, keyed by block ID, such as
+    /// the wall area of a wall block (`BigSightVenue.isWallArea`).
+    func blockAreaNames() async -> [Int: String] {
+        let comiketNumber = Int(comiketId) ?? 0
+        return (try? await sqliteMain.read { database in
+            try Row.fetchAll(
+                database,
+                sql: """
+                    SELECT block.id AS blockId, area.name AS areaName
+                    FROM ComiketBlockWC AS block
+                    JOIN ComiketAreaWC AS area
+                      ON area.comiketNo = block.comiketNo
+                     AND area.id = block.areaId
+                    WHERE block.comiketNo = ?
+                    """,
+                arguments: [comiketNumber]
+            ).reduce(into: [Int: String]()) { result, row in
+                guard let blockID: Int = row["blockId"],
+                      let areaName: String = row["areaName"]
+                else { return }
+                result[blockID] = areaName
+            }
+        }) ?? [:]
+    }
+
     func notificationCircle(publicCircleID: Int) async -> CatalogNotificationCircle? {
         let circle = await getCircle(publicCircleID: publicCircleID)
         guard let circle else { return nil }
@@ -1221,6 +1188,30 @@ final class CirclemsDataSource {
         } catch {
             return []
         }
+    }
+
+    /// The extension records of the circles with these public IDs.
+    func getCircleExtensions(
+        publicCircleIDs: [Int]
+    ) async throws -> [CirclemsDataSchema.ComiketCircleExtend] {
+        let uniqueIDs = Array(Set(publicCircleIDs.filter { $0 > 0 })).sorted()
+        var records: [CirclemsDataSchema.ComiketCircleExtend] = []
+        for start in stride(from: 0, to: uniqueIDs.count, by: 400) {
+            let batch = Array(uniqueIDs[start ..< min(start + 400, uniqueIDs.count)])
+            let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
+            let arguments = StatementArguments([Int(comiketId) ?? 0] + batch)
+            records += try await sqliteMain.read { database in
+                try CirclemsDataSchema.ComiketCircleExtend.fetchAll(
+                    database,
+                    sql: """
+                        SELECT * FROM ComiketCircleExtend
+                        WHERE comiketNo = ? AND WCId IN (\(placeholders))
+                        """,
+                    arguments: arguments
+                )
+            }
+        }
+        return records
     }
 
     func getCircleDetails(circleID: Int) async -> CatalogCircleDetails {
@@ -1299,15 +1290,6 @@ final class CirclemsDataSource {
         return result
     }
 
-    func enrichmentStatistics() async -> (
-        selectedPosts: Int,
-        mappedPosts: Int,
-        mappedCircles: Int
-    )? {
-        guard let enrichmentStore else { return nil }
-        return try? await enrichmentStore.statistics()
-    }
-    
     func getDemoCircle() -> CirclemsDataSchema.ComiketCircleWC! {
         do {
             let circle = try self.sqliteMain.read { db in
@@ -1335,16 +1317,6 @@ final class CirclemsDataSource {
         }
     }
     
-    func getBlocks() -> [CirclemsDataSchema.ComiketBlockWC] {
-        do {
-            return try self.sqliteMain.read { db in
-                try CirclemsDataSchema.ComiketBlockWC.fetchAll(db)
-            }
-        } catch {
-            return []
-        }
-    }
-    
     func getCircleImage(circleId: Int) async -> Data? {
         let comiketId = comiketId
         do {
@@ -1353,34 +1325,6 @@ final class CirclemsDataSource {
             }
             
             return image?.cutImage
-        } catch {
-            return nil
-        }
-    }
-    
-    func getCommonImage(name: String) async -> CirclemsImageSchema.ComiketCommonImage? {
-        let comiketId = comiketId
-        do {
-            let image = try await self.sqliteImage.read { db in
-                try CirclemsImageSchema.ComiketCommonImage.fetchOne(db, sql: "SELECT * FROM ComiketCommonImage WHERE comiketNo = ? AND name = ?", arguments: [comiketId, name])
-            }
-            
-            return image
-        } catch {
-            return nil
-        }
-    }
-    
-    func getFloorMap(layer: FloorMapLayer, day: Int, areaFileNameFragment: String) async -> CirclemsImageSchema.ComiketCommonImage? {
-        let name = ["L", layer.fileNameFragment, "\(day)", areaFileNameFragment].joined()
-        let comiketId = comiketId
-        
-        do {
-            let image = try await self.sqliteImage.read { db in
-                try CirclemsImageSchema.ComiketCommonImage.fetchOne(db, sql: "SELECT * FROM ComiketCommonImage WHERE comiketNo = ? AND name = ?", arguments: [comiketId, name])
-            }
-            
-            return image
         } catch {
             return nil
         }

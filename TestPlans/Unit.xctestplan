@@ -14,12 +14,6 @@
   "testTargets" : [
     {
       "parallelizable" : true,
-      "skippedTests" : [
-        "SharedPlanConflictPerformanceTests",
-        "ExploreModelTests/testDaySelectionAtC108ScaleStaysWithinInteractiveBudget()",
-        "MapCatalogTableCirclesTests/testBatchedLookupOfManyDemoCatalogTablesIsOneFastRead()",
-        "UnifiedBigSightMapTests/testGlobalSearchRespondsWithinInteractiveBudget()"
-      ],
       "target" : {
         "containerPath" : "container:ComiNavi.xcodeproj",
         "identifier" : "C0D100000000000000000006",

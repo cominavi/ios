@@ -34,10 +34,6 @@ struct FeatureOnboardingStore {
         defaults.set(true, forKey: storageKey(for: onboarding))
     }
 
-    func reset(_ onboarding: FeatureOnboardingID) {
-        defaults.removeObject(forKey: storageKey(for: onboarding))
-    }
-
     private func storageKey(for onboarding: FeatureOnboardingID) -> String {
         "\(Self.keyPrefix).\(onboarding.rawValue)"
     }

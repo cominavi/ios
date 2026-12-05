@@ -74,12 +74,24 @@ struct AppEnvironment: Sendable {
     let serviceOrigin: URL
 
     var storageNamespace: String {
-        Self.storageNamespace(build: build, circlems: circlems, serviceOrigin: serviceOrigin)
+        ([Self.storageEpoch] + storageDirectoryComponents).joined(separator: "/")
     }
 
     /// Path components under `environments/` for environment-scoped files.
+    /// A Debug scenario adds its own component, so each scenario starts from
+    /// storage that no real session and no other scenario has touched.
     var storageDirectoryComponents: [String] {
-        Self.storageDirectoryComponents(build: build, circlems: circlems, serviceOrigin: serviceOrigin)
+        var components = Self.storageDirectoryComponents(
+            build: build,
+            circlems: circlems,
+            serviceOrigin: serviceOrigin
+        )
+        #if DEBUG
+        if let scenario = AppScenario.current {
+            components.append(scenario.storageComponent)
+        }
+        #endif
+        return components
     }
 
     /// Keychain accounts and defaults keys are bound to the build, the
@@ -167,6 +179,13 @@ struct AppEnvironment: Sendable {
         )
         return CominaviServiceOrigin.production
         #else
+        #if DEBUG
+        // A scenario never talks to a real service: its fakes run in
+        // process, and the reserved `.test` origin cannot resolve.
+        if AppScenario.current != nil {
+            return AppScenario.serviceOrigin
+        }
+        #endif
         let processInfo = ProcessInfo.processInfo
         do {
             return try CominaviServiceOriginSwitch.resolve(

@@ -253,6 +253,8 @@ struct CatalogBookmarkLocation: Equatable, Sendable {
     let tableID: CatalogMapTable.ID
     let subspace: Int
     let hallName: String?
+    /// A plan circle's state on the Map (design §5.20); nil for favorites.
+    var planMarker: SharedPlanMapMarker?
 
     func resolvedHallName(in catalog: Comiket) -> String? {
         if let exactHallName = Self.nonBlank(hallName) {

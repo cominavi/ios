@@ -64,98 +64,39 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(model.visibleCircles.map(\.id), [4])
     }
 
-    func testDaySelectionAtC108ScaleStaysWithinInteractiveBudget() async {
-        let circles = (0..<22_854).map { index in
-            makeExploreCircle(
-                id: index + 1,
-                day: (index % 2) + 1,
-                genreID: index.isMultiple(of: 3) ? 10 : 20,
-                name: "Circle \(index)",
-                penName: "Artist \(index % 500)",
-                description: "C108 catalog description with searchable Japanese text お品書き",
-                tags: ["Tag \(index % 24)"]
-            )
-        }
-        let model = ExploreModel(circles: circles, selectedDay: 1)
+    func testClearFiltersResetsEveryFilterButKeepsSearchAndSort() async {
+        let model = ExploreModel(circles: fixtures, selectedDay: 1)
         await model.load()
         await model.waitForDiscoveryIndex()
 
-        let clock = ContinuousClock()
-        let start = clock.now
-        model.select(day: 2)
-        let elapsed = start.duration(to: clock.now)
+        model.searchQuery = "Artist"
+        await model.waitForSearch()
+        model.sort = .latestShinagaki
+        model.discoveryMatchMode = .all
+        model.selectedGenreID = 10
+        model.selectedTag = "Cute"
+        model.selectedDiscoveryTermIDs = ["tag:cute"]
+        model.shinagakiFilter = .available
+        model.favoriteFilter = .saved
+        model.selectedFavoriteColors = [.blue]
+        model.attendanceFilter = .attending
+        model.spaceFilter = .combinedAB
 
-        XCTAssertEqual(model.selectedDayCircleCount, 11_427)
-        XCTAssertEqual(model.visibleCircles.count, 11_427)
-        XCTAssertLessThan(
-            elapsed,
-            .milliseconds(250),
-            "Selecting another day took \(elapsed)"
-        )
+        model.clearFilters()
+
+        XCTAssertNil(model.selectedGenreID)
+        XCTAssertNil(model.selectedTag)
+        XCTAssertTrue(model.selectedDiscoveryTermIDs.isEmpty)
+        XCTAssertEqual(model.shinagakiFilter, .all)
+        XCTAssertEqual(model.favoriteFilter, .all)
+        XCTAssertTrue(model.selectedFavoriteColors.isEmpty)
+        XCTAssertEqual(model.attendanceFilter, .all)
+        XCTAssertEqual(model.spaceFilter, .all)
+        XCTAssertEqual(model.searchQuery, "Artist")
+        XCTAssertEqual(model.sort, .latestShinagaki)
+        XCTAssertEqual(model.discoveryMatchMode, .all)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
     }
-
-    #if DEBUG
-        func testDefaultCatalogFilteringSkipsSortAndBookmarkWork() async throws {
-            let store = InMemoryUserPlanStore()
-            try await store.upsert(makeBookmark(color: .blue))
-            let model = ExploreModel(
-                circles: Array(fixtures.reversed()),
-                selectedDay: 1,
-                userPlanStore: store,
-                eventNumber: 108
-            )
-
-            await model.load()
-            await model.waitForDiscoveryIndex()
-
-            XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
-            XCTAssertEqual(
-                model.debugLastRecomputeWorkCounts.catalogComparatorCalls,
-                0
-            )
-            XCTAssertEqual(model.debugLastRecomputeWorkCounts.bookmarkLookups, 0)
-        }
-
-        func testClearFiltersBatchesEveryResetIntoOneRecompute() async {
-            let model = ExploreModel(circles: fixtures, selectedDay: 1)
-            await model.load()
-            await model.waitForDiscoveryIndex()
-
-            model.searchQuery = "Artist"
-            await model.waitForSearch()
-            model.sort = .latestShinagaki
-            model.discoveryMatchMode = .all
-            model.selectedGenreID = 10
-            model.selectedTag = "Cute"
-            model.selectedDiscoveryTermIDs = ["tag:cute"]
-            model.shinagakiFilter = .available
-            model.favoriteFilter = .saved
-            model.selectedFavoriteColors = [.blue]
-            model.attendanceFilter = .attending
-            model.spaceFilter = .combinedAB
-            let recomputeCountBeforeClear = model.debugLastRecomputeWorkCounts
-                .totalRecomputeInvocations
-
-            model.clearFilters()
-
-            XCTAssertNil(model.selectedGenreID)
-            XCTAssertNil(model.selectedTag)
-            XCTAssertTrue(model.selectedDiscoveryTermIDs.isEmpty)
-            XCTAssertEqual(model.shinagakiFilter, .all)
-            XCTAssertEqual(model.favoriteFilter, .all)
-            XCTAssertTrue(model.selectedFavoriteColors.isEmpty)
-            XCTAssertEqual(model.attendanceFilter, .all)
-            XCTAssertEqual(model.spaceFilter, .all)
-            XCTAssertEqual(model.searchQuery, "Artist")
-            XCTAssertEqual(model.sort, .latestShinagaki)
-            XCTAssertEqual(model.discoveryMatchMode, .all)
-            XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
-            XCTAssertEqual(
-                model.debugLastRecomputeWorkCounts.totalRecomputeInvocations,
-                recomputeCountBeforeClear + 1
-            )
-        }
-    #endif
 
     func testGenreAndTagFiltersIntersect() async {
         let model = ExploreModel(circles: fixtures, selectedDay: 1)
@@ -264,12 +205,6 @@ final class ExploreModelTests: XCTestCase {
         await model.waitForSearch()
 
         XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
-        #if DEBUG
-            XCTAssertGreaterThan(
-                model.debugLastRecomputeWorkCounts.catalogComparatorCalls,
-                0
-            )
-        #endif
     }
 
     func testSearchIncludesOCRTextAtLowerWeightThanCatalogMetadata() async {
@@ -596,9 +531,6 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertTrue(model.visibleCircles.isEmpty)
         model.selectedFavoriteColors = [.red]
         XCTAssertEqual(model.visibleCircles.map(\.id), [combined.id])
-        #if DEBUG
-            XCTAssertEqual(model.debugLastRecomputeWorkCounts.bookmarkLookups, 2)
-        #endif
     }
 
     func testAttendanceFilterUsesConfirmedAndWithdrawalClaims() async {

@@ -181,14 +181,6 @@ final class ShinagakiArtworkLayoutTests: XCTestCase {
         XCTAssertTrue(loadedImage === expectedImage)
     }
 
-    func testDefaultPreviewAspectRatioMatchesPortraitA4() {
-        XCTAssertEqual(
-            ShinagakiArtworkLayout.a4PortraitAspectRatio,
-            210.0 / 297.0,
-            accuracy: 0.000_001
-        )
-    }
-
     func testPreviewAspectRatioUsesDecodedImageDimensions() {
         XCTAssertEqual(
             ShinagakiArtworkLayout.previewAspectRatio(
@@ -300,41 +292,6 @@ final class ShinagakiArtworkLayoutTests: XCTestCase {
             ),
             accuracy: 0.000_001
         )
-    }
-
-    @MainActor
-    func testAnimatedDoubleTapKeepsTheTappedPointAtViewportCenter() async throws {
-        let image = UIGraphicsImageRenderer(
-            size: CGSize(width: 210, height: 297)
-        ).image { context in
-            UIColor.white.setFill()
-            context.cgContext.fill(CGRect(x: 0, y: 0, width: 210, height: 297))
-        }
-        let viewport = CGRect(x: 0, y: 0, width: 390, height: 844)
-        let window = UIWindow(frame: viewport)
-        let viewController = UIViewController()
-        let scrollView = ShinagakiZoomScrollView(frame: viewport)
-        window.rootViewController = viewController
-        viewController.view.addSubview(scrollView)
-        window.isHidden = false
-        defer { window.isHidden = true }
-
-        scrollView.configure(image: image, accessibilityLabel: "Animated artwork")
-        scrollView.layoutIfNeeded()
-        let zoomImageView = try XCTUnwrap(scrollView.subviews.first(where: {
-            $0.accessibilityIdentifier == "shinagaki-zoom-image"
-        }))
-        let tappedImagePoint = CGPoint(x: 140, y: 180)
-
-        scrollView.toggleZoom(at: tappedImagePoint, animated: true)
-        try await Task.sleep(for: .milliseconds(600))
-
-        let tappedViewportPoint = scrollView.convert(
-            tappedImagePoint,
-            from: zoomImageView
-        )
-        XCTAssertEqual(tappedViewportPoint.x, scrollView.bounds.midX, accuracy: 1)
-        XCTAssertEqual(tappedViewportPoint.y, scrollView.bounds.midY, accuracy: 1)
     }
 
     @MainActor

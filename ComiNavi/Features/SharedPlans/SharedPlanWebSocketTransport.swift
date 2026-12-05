@@ -414,6 +414,14 @@ private actor SharedPlanReceiveRaceGate {
     }
 }
 
+/// What ended an idle wait on a quiet socket.
+private enum SharedPlanIdleEvent: @unchecked Sendable {
+    case data(Data)
+    case failure(any Error)
+    /// Local changes were committed and should be sent.
+    case localChanges
+}
+
 private enum SharedPlanReceiveRaceOutcome: @unchecked Sendable {
     case data(Data)
     case failure(any Error)
@@ -438,6 +446,13 @@ actor SharedPlanSyncCoordinator {
     private var runTask: Task<Void, Never>?
     private var socket: (any SharedPlanSyncSocket)?
     private var generation: UInt64 = 0
+    /// The one receive in flight on the live socket. A wake for local
+    /// changes ends an idle wait without abandoning it, so no frame is lost
+    /// and no second receive is started.
+    private var inFlightReceive: Task<Data, any Error>?
+    private var idleWaiter: CheckedContinuation<SharedPlanIdleEvent, Never>?
+    private var idleWaitToken: UInt64 = 0
+    private var hasLocalChanges = false
 
     init(
         planID: String,
@@ -485,16 +500,17 @@ actor SharedPlanSyncCoordinator {
         launchRunTask()
     }
 
-    /// Local changes are already durable when this is called. Reconnecting
-    /// intentionally discards live-only SyncState/raw frames and regenerates
-    /// a fresh payload from the persisted document and semantic-operation
-    /// ledger, which also wakes a coordinator blocked on an idle socket.
-    func restartAfterDurableMutation() async {
-        generation &+= 1
-        runTask?.cancel()
-        runTask = nil
-        await stopSocketOnly()
-        launchRunTask()
+    /// Local changes are durable when this is called. The live session
+    /// sends them as its next incremental frame: a quiet socket's idle wait
+    /// ends at once, and a session waiting for a response sends them after
+    /// it (design §9.2). Without a live session they go out on connect.
+    func localChangesAvailable() {
+        if let idleWaiter {
+            self.idleWaiter = nil
+            idleWaiter.resume(returning: .localChanges)
+        } else {
+            hasLocalChanges = true
+        }
     }
 
     func stop() async {
@@ -603,7 +619,18 @@ actor SharedPlanSyncCoordinator {
                     // deadlines only apply while an immutable outbound frame
                     // is awaiting a server response; otherwise reconnecting
                     // on a timer would create an endless idle loop.
-                    data = try await socket.receive()
+                    switch await waitWhileIdle(on: socket) {
+                    case .data(let received):
+                        data = received
+                    case .failure(let error):
+                        throw error
+                    case .localChanges:
+                        hasSentNegotiation = try await sendNextFrameIfAvailable(
+                            to: socket,
+                            hasSentNegotiation: hasSentNegotiation
+                        ) || hasSentNegotiation
+                        continue
+                    }
                 }
                 exactRetryCount = 0
             } catch SharedPlanSyncLoopError.timeout {
@@ -686,17 +713,64 @@ actor SharedPlanSyncCoordinator {
         await callbacks.updateStatus(status)
     }
 
+    /// The receive in flight on `socket`, started if none is.
+    private func pendingReceive(
+        on socket: any SharedPlanSyncSocket
+    ) -> Task<Data, any Error> {
+        if let inFlightReceive { return inFlightReceive }
+        let receive = Task { try await socket.receive() }
+        inFlightReceive = receive
+        return receive
+    }
+
+    /// Waits for the next frame or for local changes, whichever comes
+    /// first. A frame that arrives after a wake stays in the in-flight
+    /// receive for the next wait.
+    private func waitWhileIdle(
+        on socket: any SharedPlanSyncSocket
+    ) async -> SharedPlanIdleEvent {
+        if hasLocalChanges {
+            hasLocalChanges = false
+            return .localChanges
+        }
+        let receive = pendingReceive(on: socket)
+        idleWaitToken &+= 1
+        let token = idleWaitToken
+        let event = await withCheckedContinuation { continuation in
+            idleWaiter = continuation
+            Task { [weak self] in
+                let event: SharedPlanIdleEvent
+                switch await receive.result {
+                case .success(let data): event = .data(data)
+                case .failure(let error): event = .failure(error)
+                }
+                await self?.finishIdleWait(token: token, with: event)
+            }
+        }
+        if case .localChanges = event { return event }
+        inFlightReceive = nil
+        return event
+    }
+
+    private func finishIdleWait(token: UInt64, with event: SharedPlanIdleEvent) {
+        guard token == idleWaitToken, let idleWaiter else { return }
+        self.idleWaiter = nil
+        idleWaiter.resume(returning: event)
+    }
+
     private func receiveWithTimeout(
         from socket: any SharedPlanSyncSocket
     ) async throws -> Data {
         let timeout = receiveTimeoutNanoseconds
         let gate = SharedPlanReceiveRaceGate()
+        let receive = pendingReceive(on: socket)
+        defer { inFlightReceive = nil }
         return try await withThrowingTaskGroup(
             of: SharedPlanReceiveRaceOutcome.self
         ) { group in
             group.addTask {
                 do {
-                    let data = try await socket.receive()
+                    let data = try await receive.value
                     return await gate.claim() ? .data(data) : .ignored
                 } catch {
                     return await gate.claim() ? .failure(error) : .ignored
@@ -747,6 +821,11 @@ actor SharedPlanSyncCoordinator {
     private func stopSocketOnly() async {
         if let socket { await socket.close() }
         socket = nil
+        inFlightReceive = nil
+        if let idleWaiter {
+            self.idleWaiter = nil
+            idleWaiter.resume(returning: .failure(CancellationError()))
+        }
         await session.disconnect()
     }
 }

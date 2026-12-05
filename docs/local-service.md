@@ -52,7 +52,9 @@ covered by `ComiNaviTests/CominaviServiceOriginTests.swift`.
 - Every `CominaviServiceClient` request, including Shared Plan sync, which is
   built from the same base URL.
 - The App Review demo catalog download
-  (`/api/v2/review-demo/catalogs/c104/v2/*.sqlite.gz`).
+  (`/api/v2/review-demo/catalogs/c104/v2/*.sqlite.gz`), in Staging builds.
+  Debug reads the demo catalog from the app bundle and downloads nothing; see
+  [demo-catalog.md](demo-catalog.md).
 - The Google and Apple special-entry web pages (`/auth/google`, `/auth/apple`).
 
 Catalog artifacts must otherwise be downloaded over `https`. A plain-`http`
@@ -92,9 +94,12 @@ A local server cannot complete a Circle.ms sign-in: it needs the real Circle.ms
 client ID and secret in `.dev.vars`, and the provider redirect is registered at
 `https://cominavi.net/oauth/circlems/landing`, so the browser leg would land on
 production, which does not know the local OAuth state and rejects it. Google
-and Apple likewise need real provider registrations. Signed-in flows against a
-local server wait for the planned test identity provider; until then, use the
-signed-out and demo flows below.
+and Apple likewise need real provider registrations. For signed-in flows
+against a local server, use the test identity provider
+(`-cominavi-test-session`, see
+[simulator-automation.md](simulator-automation.md#signed-in-runs-without-oauth--cominavi-test-session)).
+For a signed-in app with plans and friends and no server at all, use a Debug
+scenario ([agent-debugging.md](agent-debugging.md)).
 
 ## Run the server locally (verified on mbp-m5, 2026-11-09)
 
@@ -141,8 +146,9 @@ Then launch the app against it:
 Scripts/sim/cominavi-sim launch -cominavi-service-origin http://127.0.0.1:4380 -cominavi-demo-data
 ```
 
-The demo catalog downloads from the local server, and the C108 realtime feed
-comes from the seed. With the server's dev-only request logger
+The C108 realtime feed comes from the seed. A Debug build reads the demo
+catalog from its bundle; build the Staging configuration to exercise the demo
+catalog download from the local server. With the server's dev-only request logger
 (cominavi/server, "Log requests in local dev"), each request shows in the
 `pnpm dev` output:
 

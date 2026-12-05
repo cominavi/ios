@@ -85,8 +85,16 @@ extension CominaviServiceClient: FollowingImportServicing {}
 struct FollowingImportAPIClient: Sendable {
   private let service: any FollowingImportServicing
 
-  init(service: any FollowingImportServicing = CominaviServiceClient.shared) {
+  init(service: any FollowingImportServicing = FollowingImportAPIClient.defaultService) {
     self.service = service
+  }
+
+  /// The ComiNavi service, or the in-process fake of a Debug scenario.
+  static var defaultService: any FollowingImportServicing {
+    #if DEBUG
+    if let scenario = AppScenario.current { return scenario.followingImport }
+    #endif
+    return CominaviServiceClient.shared
   }
 
   func importFollowings(twitterUserName: String) async throws -> FollowingImportPayload {

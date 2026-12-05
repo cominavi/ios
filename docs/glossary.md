@@ -1,7 +1,7 @@
 # Glossary
 
 English is the source language of the app. Every user-visible string is an
-English key in `ComiNavi/Localizable.xcstrings` (or `ImageCache.xcstrings`), and
+English key in `ComiNavi/Localizable.xcstrings` (or `Profile.xcstrings` for Profile), and
 Japanese, Korean, and Chinese are translations. `scripts/check-xcstrings.sh`
 rejects Japanese keys and Japanese Swift literals, so new copy starts in English.
 

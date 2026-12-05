@@ -2,7 +2,7 @@ import Automerge
 import CryptoKit
 import Foundation
 
-enum SharedPlanDurableMutation: Sendable {
+enum SharedPlanDurableMutation: Equatable, Sendable {
     case setCirclePresence(SharedPlanCircleKey, SharedPlanPresenceState)
     /// Compatibility wrapper for the memo editor. It is persisted as one
     /// scalar-indexed `shared_plan.circle.memo.splice.v1` operation.
@@ -88,6 +88,19 @@ struct SharedPlanDocumentSnapshot: Equatable, Sendable {
 struct SharedPlanDurableMutationResult: Sendable {
     let snapshot: SharedPlanDocumentSnapshot
     let circleKeys: [SharedPlanCircleKey]
+}
+
+/// The outcome of a durable batch (design §3.4, §9.3).
+struct SharedPlanDurableBatchResult: Sendable {
+    let snapshot: SharedPlanDocumentSnapshot
+    let circleKeys: [SharedPlanCircleKey]
+    /// The operations that changed the document, in batch order.
+    let committedOperationIDs: [UUID]
+    /// How many leading mutations ran, including ones that changed nothing.
+    let completedCount: Int
+    /// What stopped the batch part way, if anything. The completed
+    /// operations stay recorded and persisted.
+    let failure: SharedPlanError?
 }
 
 struct SharedPlanEncodedChange: Equatable, Sendable {
@@ -193,6 +206,7 @@ actor SharedPlanAutomergeDocument {
     private var operationsMapCreation: SharedPlanChangeChunk.OperationID?
     private var conflictInventoryHeads: [String]?
     private var cachedConflictInventory: [SharedPlanDocumentConflict] = []
+    private var cachedBoardSource: SharedPlanBoardSource?
     /// Canonical retained payload bytes keyed by immutable document heads.
     /// Local edits seed the next-head entry incrementally; remote/load paths
     /// validate and seed it with one fail-closed ledger scan.
@@ -318,9 +332,8 @@ actor SharedPlanAutomergeDocument {
         )
     }
 
-    /// Applies a domain mutation to an isolated clone, persists the clone and
-    /// its semantic operation, and only then swaps it into the live actor.
-    /// Reads continue to see the prior document while persistence is pending.
+    /// Applies one domain mutation and persists the result before returning.
+    /// Returns nil when the mutation changes nothing.
     func performDurableMutation(
         _ mutation: SharedPlanDurableMutation,
         operationID: UUID,
@@ -338,75 +351,108 @@ actor SharedPlanAutomergeDocument {
                 received: pendingOperationIDs.count
             )
         }
+        let earlierPending = pendingOperationIDs.filter { $0 != operationID }
+        guard let result = try await performDurableBatch(
+            [(mutation, operationID)],
+            actorUserID: actorUserID,
+            authoredAt: authoredAt,
+            pendingOperationIDs: earlierPending,
+            persist: persist
+        ) else { return nil }
+        if let failure = result.failure { throw failure }
+        return SharedPlanDurableMutationResult(
+            snapshot: result.snapshot,
+            circleKeys: result.circleKeys
+        )
+    }
+
+    /// Applies an ordered batch on the live document, one Automerge change
+    /// and semantic operation per mutation as the server requires, and
+    /// persists once (design §9.2, §9.3). It neither clones the document
+    /// nor drops the live sync state, so the open socket sends the new
+    /// changes incrementally.
+    ///
+    /// A mutation that fails stops the batch; the operations before it stay
+    /// and are reported with the failure. If nothing changed, the failure is
+    /// thrown. If persistence fails, the document rolls back to the heads it
+    /// had before the batch. Sync frames cannot be generated or received
+    /// while the batch persists (`isPersistingDurableMutation`), so no
+    /// unpersisted change leaves the device.
+    func performDurableBatch(
+        _ mutations: [(SharedPlanDurableMutation, UUID)],
+        actorUserID: String,
+        authoredAt: Date,
+        pendingOperationIDs: [UUID],
+        persist: @Sendable (
+            SharedPlanDocumentSnapshot,
+            [SharedPlanCircleKey]
+        ) async throws -> Void
+    ) async throws -> SharedPlanDurableBatchResult? {
         guard !isPersistingDurableMutation else {
             throw SharedPlanError.persistenceFailed
         }
         isPersistingDurableMutation = true
         defer { isPersistingDurableMutation = false }
 
-        let liveDocument = document
-        let liveCirclesObject = circlesObject
-        let liveOperationsObject = operationsObject
-        let liveRetainedPayloadBytes = try retainedOperationPayloadBytes()
-        let stagedDocument = try Document(liveDocument.save())
-        stagedDocument.actor = ActorId(uuid: replicaID)
-        let stagedMetadata = try Self.metadata(in: stagedDocument)
-        document = stagedDocument
-        circlesObject = stagedMetadata.circles
-        operationsObject = stagedMetadata.operations
-        // Do not query the staged clone's heads before its first write:
-        // Automerge Swift can otherwise materialize an empty actor change.
-        pendingRetainedPayloadBytes = liveRetainedPayloadBytes
-
-        do {
-            let changed = try apply(
-                mutation,
-                operationID: operationID,
-                actorUserID: actorUserID,
-                authoredAt: authoredAt,
-                allowingDurableMutation: true
-            )
-            guard changed else {
-                pendingRetainedPayloadBytes = nil
-                document = liveDocument
-                circlesObject = liveCirclesObject
-                operationsObject = liveOperationsObject
-                return nil
+        let previousHeads = document.heads()
+        var committed: [UUID] = []
+        var completed = 0
+        var failure: SharedPlanError?
+        for (mutation, operationID) in mutations {
+            let pendingAfter = pendingOperationIDs.count + committed.count + 1
+            guard pendingAfter <= Self.maximumUnacknowledgedOperations else {
+                failure = .planSyncBacklogLimit(
+                    maximum: Self.maximumUnacknowledgedOperations,
+                    received: pendingAfter
+                )
+                break
             }
+            do {
+                if try apply(
+                    mutation,
+                    operationID: operationID,
+                    actorUserID: actorUserID,
+                    authoredAt: authoredAt,
+                    allowingDurableMutation: true
+                ) {
+                    committed.append(operationID)
+                }
+                completed += 1
+            } catch {
+                failure = (error as? SharedPlanError) ?? .persistenceFailed
+                break
+            }
+        }
+        guard !committed.isEmpty else {
+            if let failure { throw failure }
+            return nil
+        }
 
-            let result = SharedPlanDurableMutationResult(
-                snapshot: snapshot(
-                    pendingOperationIDs: pendingOperationIDs,
-                    localEditLimit: pendingOperationIDs.count
-                        == Self.maximumUnacknowledgedOperations
-                        ? .syncBacklog(
-                            maximum: Self.maximumUnacknowledgedOperations,
-                            pending: pendingOperationIDs.count
-                        )
-                        : nil
-                ),
-                circleKeys: try circleKeys()
-            )
-            // The unpersisted clone must not be observable during this await.
-            document = liveDocument
-            circlesObject = liveCirclesObject
-            operationsObject = liveOperationsObject
-            try await persist(result.snapshot, result.circleKeys)
-
-            document = stagedDocument
-            circlesObject = stagedMetadata.circles
-            operationsObject = stagedMetadata.operations
-            // SyncState belongs to the previous in-memory document. A caller
-            // reconnects with fresh state and new raw frame IDs.
-            syncStates.removeAll()
-            return result
+        let pending = pendingOperationIDs + committed
+        let snapshot = snapshot(
+            pendingOperationIDs: pending,
+            localEditLimit: pending.count == Self.maximumUnacknowledgedOperations
+                ? .syncBacklog(
+                    maximum: Self.maximumUnacknowledgedOperations,
+                    pending: pending.count
+                )
+                : nil
+        )
+        let circleKeys: [SharedPlanCircleKey]
+        do {
+            circleKeys = try self.circleKeys()
+            try await persist(snapshot, circleKeys)
         } catch {
-            pendingRetainedPayloadBytes = nil
-            document = liveDocument
-            circlesObject = liveCirclesObject
-            operationsObject = liveOperationsObject
+            try rollBack(toHeads: previousHeads)
             throw error
         }
+        return SharedPlanDurableBatchResult(
+            snapshot: snapshot,
+            circleKeys: circleKeys,
+            committedOperationIDs: committed,
+            completedCount: completed,
+            failure: failure
+        )
     }
 
     /// Replays one already-durable semantic operation into a fresh
@@ -621,8 +667,16 @@ actor SharedPlanAutomergeDocument {
               let needObject = try mapObject(
                   in: needsObject,
                   key: id.uuidString.lowercased()
-              ),
-              let requester = try Self.string(
+              )
+        else { return nil }
+        return try purchaseNeed(in: needObject, id: id)
+    }
+
+    private func purchaseNeed(
+        in needObject: ObjId,
+        id: UUID
+    ) throws -> SharedPlanPurchaseNeed? {
+        guard let requester = try Self.string(
                   in: document,
                   object: needObject,
                   key: Key.requesterUserID
@@ -1141,8 +1195,12 @@ actor SharedPlanAutomergeDocument {
         guard let need = try activeNeedObject(id: needID, circle: key) else {
             throw SharedPlanError.planNotFound
         }
-        let conflict = try document.getAll(obj: need, key: Key.wantedQuantity).count > 1
         let current = Self.int(in: document, object: need, key: Key.wantedQuantity)
+        let conflict = try current == quantity && hasRegisterConflict(
+            object: need,
+            key: Key.wantedQuantity,
+            path: Self.needPath(needID, circle: key) + [Key.wantedQuantity]
+        )
         guard current != quantity || conflict
         else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
@@ -1180,7 +1238,11 @@ actor SharedPlanAutomergeDocument {
               let allocations = try mapObject(in: need, key: Key.buyerAllocations)
         else { throw SharedPlanError.planNotFound }
         let existing = Self.int(in: document, object: allocations, key: buyerUserID) ?? 0
-        let conflict = try document.getAll(obj: allocations, key: buyerUserID).count > 1
+        let conflict = try existing == quantity && hasRegisterConflict(
+            object: allocations,
+            key: buyerUserID,
+            path: Self.needPath(needID, circle: key) + [Key.buyerAllocations, buyerUserID]
+        )
         guard existing != quantity || conflict else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
             if conflict, existing == quantity {
@@ -1217,8 +1279,12 @@ actor SharedPlanAutomergeDocument {
         guard let need = try activeNeedObject(id: needID, circle: key) else {
             throw SharedPlanError.planNotFound
         }
-        let conflict = try document.getAll(obj: need, key: Key.fulfilledQuantity).count > 1
         let current = Self.int(in: document, object: need, key: Key.fulfilledQuantity)
+        let conflict = try current == quantity && hasRegisterConflict(
+            object: need,
+            key: Key.fulfilledQuantity,
+            path: Self.needPath(needID, circle: key) + [Key.fulfilledQuantity]
+        )
         guard current != quantity || conflict
         else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
@@ -1255,7 +1321,11 @@ actor SharedPlanAutomergeDocument {
               let communication = try mapObject(in: circle, key: Key.communicationState)
         else { throw SharedPlanError.syncProtocolViolation }
         let current = try jsonValue(in: communication, key: communicationKey)
-        let conflict = try document.getAll(obj: communication, key: communicationKey).count > 1
+        let conflict = try current == value && hasRegisterConflict(
+            object: communication,
+            key: communicationKey,
+            path: [Key.circles, String(key.wcID), Key.communicationState, communicationKey]
+        )
         guard current != value || conflict else { return false }
         try performDomainChange(operationID: operationID, timestamp: authoredAt) {
             if conflict, current == value {
@@ -1380,6 +1450,295 @@ actor SharedPlanAutomergeDocument {
         conflictInventoryHeads = currentHeads
         cachedConflictInventory = inventory
         return inventory
+    }
+
+    // MARK: Board source
+
+    /// Everything `SharedPlanBoard` reads, at the current heads (design
+    /// §9.1). Cached by heads, so asking again after an unrelated read costs
+    /// nothing.
+    func boardSource() throws -> SharedPlanBoardSource {
+        let currentHeads = heads()
+        if let cachedBoardSource, cachedBoardSource.heads == currentHeads {
+            return cachedBoardSource
+        }
+        let records = try operationRecords()
+        let graph = try currentChangeGraph()
+        let inventory = try conflictInventory()
+
+        let ordered = try records.map { record -> (Int, SharedPlanOperationRecord) in
+            guard let hash = record.changeHash,
+                  let index = graph.topologicalIndex(of: hash)
+            else { throw SharedPlanError.syncProtocolViolation }
+            return (index, record)
+        }
+        .sorted { $0.0 < $1.0 }
+        .map(\.1)
+
+        var fulfilledByNeed: [String: [BoardAssignment]] = [:]
+        for record in ordered where record.type == .needFulfilledQuantity {
+            guard let hash = record.changeHash,
+                  let needID = record.payload[Key.needID]?.stringValue,
+                  let value = record.payload[Key.fulfilledQuantity]?.integerValue
+                      .flatMap({ Int(exactly: $0) })
+            else { continue }
+            fulfilledByNeed[needID, default: []].append(BoardAssignment(hash: hash, value: value))
+        }
+
+        let ledger = ordered.map { record -> SharedPlanBoardSource.LedgerEntry in
+            var previousValue: Int?
+            if record.type == .needFulfilledQuantity,
+               let hash = record.changeHash,
+               let needID = record.payload[Key.needID]?.stringValue
+            {
+                let assignments = fulfilledByNeed[needID] ?? []
+                let ancestors = assignments.filter {
+                    $0.hash != hash && graph.descends(hash, from: $0.hash)
+                }
+                previousValue = Self.mergedValue(
+                    of: Self.maximalAssignments(ancestors, graph: graph),
+                    among: assignments,
+                    graph: graph
+                )
+            }
+            var timestamp: Date?
+            if record.type == .circleCommunicationSet || record.type == .needBuyerAllocation,
+               let hash = record.changeHash,
+               let changeHash = Self.changeHashes([hash])?.first
+            {
+                timestamp = document.change(hash: changeHash)?.timestamp
+            }
+            return SharedPlanBoardSource.LedgerEntry(
+                operationID: record.id,
+                type: record.type,
+                actorUserID: record.actorUserID,
+                payload: record.payload,
+                timestamp: timestamp,
+                previousValue: previousValue
+            )
+        }
+
+        let recordsByID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
+        let conflicts = inventory.map { conflict -> SharedPlanBoardSource.Conflict in
+            var isDesignatedHere = false
+            if let greatest = conflict.candidates.map(\.changeHash).max(),
+               let changeHash = Self.changeHashes([greatest])?.first,
+               let change = document.change(hash: changeHash)
+            {
+                isDesignatedHere = change.actorId == document.actor
+            }
+            var baseValue: Int?
+            if conflict.kind == .scalar,
+               conflict.path.count == 5,
+               conflict.path.last == Key.fulfilledQuantity
+            {
+                let assignments = fulfilledByNeed[conflict.path[3]] ?? []
+                let candidates = conflict.candidates.map(\.changeHash)
+                let common = assignments.filter { assignment in
+                    candidates.allSatisfy {
+                        $0 != assignment.hash && graph.descends($0, from: assignment.hash)
+                    }
+                }
+                baseValue = Self.mergedValue(
+                    of: Self.maximalAssignments(common, graph: graph),
+                    among: assignments,
+                    graph: graph
+                )
+            }
+            var overlapping: Int?
+            if conflict.kind == .parent {
+                overlapping = overlappingValueCount(
+                    of: conflict,
+                    records: recordsByID,
+                    graph: graph
+                )
+            }
+            var editType: SharedPlanOperationType?
+            if conflict.kind == .removalVersusEdit {
+                editType = conflict.candidates
+                    .first { $0.value.objectValue?[Key.state] == .string("active") }
+                    .flatMap { recordsByID[$0.operationID]?.type }
+            }
+            var oldestRoot: UUID?
+            if conflict.kind == .parent {
+                oldestRoot = conflict.parentRootOperationIDs.min { left, right in
+                    let l = recordsByID[left]?.changeHash.flatMap { graph.topologicalIndex(of: $0) } ?? .max
+                    let r = recordsByID[right]?.changeHash.flatMap { graph.topologicalIndex(of: $0) } ?? .max
+                    return l == r ? left.uuidString < right.uuidString : l < r
+                }
+            }
+            var candidateTimestamps: [String: Date] = [:]
+            for candidate in conflict.candidates {
+                if let changeHash = Self.changeHashes([candidate.changeHash])?.first,
+                   let change = document.change(hash: changeHash)
+                {
+                    candidateTimestamps[candidate.changeHash] = change.timestamp
+                }
+            }
+            return SharedPlanBoardSource.Conflict(
+                conflict: conflict,
+                isDesignatedHere: isDesignatedHere,
+                baseValue: baseValue,
+                overlappingValueCount: overlapping,
+                editOperationType: editType,
+                oldestRootOperationID: oldestRoot,
+                candidateTimestamps: candidateTimestamps
+            )
+        }
+
+        let pendingRemovalPaths = Set(
+            inventory.filter { $0.kind == .removalVersusEdit }.map(\.path)
+        )
+        let source = SharedPlanBoardSource(
+            planID: planID,
+            comiketNo: comiketNo,
+            heads: currentHeads,
+            circles: try boardCircles(pendingRemovalPaths: pendingRemovalPaths),
+            ledger: ledger,
+            conflicts: conflicts
+        )
+        cachedBoardSource = source
+        return source
+    }
+
+    private struct BoardAssignment {
+        let hash: String
+        let value: Int
+    }
+
+    private static func maximalAssignments(
+        _ assignments: [BoardAssignment],
+        graph: ChangeGraph
+    ) -> [BoardAssignment] {
+        assignments.filter { candidate in
+            !assignments.contains {
+                $0.hash != candidate.hash && graph.descends($0.hash, from: candidate.hash)
+            }
+        }
+    }
+
+    /// One value for a set of concurrent assignments: the common base plus
+    /// each assignment's change from it, as "Count Both" counts (§3.6).
+    private static func mergedValue(
+        of maximal: [BoardAssignment],
+        among assignments: [BoardAssignment],
+        graph: ChangeGraph,
+        depth: Int = 0
+    ) -> Int {
+        guard maximal.count > 1 else { return maximal.first?.value ?? 0 }
+        guard depth < 8 else { return maximal.map(\.value).max() ?? 0 }
+        let common = assignments.filter { assignment in
+            maximal.allSatisfy {
+                $0.hash != assignment.hash && graph.descends($0.hash, from: assignment.hash)
+            }
+        }
+        let base = mergedValue(
+            of: maximalAssignments(common, graph: graph),
+            among: assignments,
+            graph: graph,
+            depth: depth + 1
+        )
+        return base + maximal.reduce(0) { $0 + $1.value - base }
+    }
+
+    /// How many nested values need a choice when the oldest copy is kept,
+    /// or nil when the inventory cannot be built.
+    private func overlappingValueCount(
+        of conflict: SharedPlanDocumentConflict,
+        records: [UUID: SharedPlanOperationRecord],
+        graph: ChangeGraph
+    ) -> Int? {
+        func order(_ root: UUID) -> Int {
+            records[root]?.changeHash.flatMap { graph.topologicalIndex(of: $0) } ?? .max
+        }
+        guard let oldest = conflict.parentRootOperationIDs.min(by: { order($0) < order($1) }),
+              conflict.path.count >= 2,
+              let wcID = Int(conflict.path[1]),
+              let circle = SharedPlanCircleKey(comiketNo: comiketNo, wcID: wcID)
+        else { return nil }
+        if conflict.path.count == 2 {
+            return try? circleParentResolutionInventory(
+                circle,
+                selectedParentOperationID: oldest
+            ).requiredNestedConflicts.count
+        }
+        guard conflict.path.count == 4, let needID = UUID(uuidString: conflict.path[3]) else {
+            return nil
+        }
+        return try? needParentResolutionInventory(
+            needID,
+            circle: circle,
+            selectedParentOperationID: oldest
+        ).requiredNestedConflicts.count
+    }
+
+    private func boardCircles(
+        pendingRemovalPaths: Set<[String]>
+    ) throws -> [SharedPlanBoardSource.Circle] {
+        var circles: [SharedPlanBoardSource.Circle] = []
+        for wcKey in document.keys(obj: circlesObject).sorted() {
+            let copies = try document.getAll(obj: circlesObject, key: wcKey).compactMap {
+                value -> ObjId? in
+                guard case let .Object(object, .Map) = value else { return nil }
+                return object
+            }
+            guard let visible = try mapObject(in: circlesObject, key: wcKey),
+                  let key = try circleKey(for: visible, fallbackWCID: wcKey)
+            else { continue }
+            let presence = try presence(for: visible)
+            let isAddedTwice = copies.count > 1
+            let keptByDecision = pendingRemovalPaths.contains([Key.circles, wcKey, Key.presence])
+            if presence == .removed, !isAddedTwice, !keptByDecision { continue }
+
+            var rootOperationIDs: [UUID] = []
+            var wants: [SharedPlanBoardSource.Want] = []
+            var seenNeeds: Set<UUID> = []
+            var communication: [String: SharedPlanJSONValue] = [:]
+            for copy in [visible] + copies.filter({ $0 != visible }) {
+                if let root = try jsonValue(in: copy, key: Key.rootOperationID)?.stringValue
+                    .flatMap(UUID.init(uuidString:))
+                {
+                    rootOperationIDs.append(root)
+                }
+                if let needs = try mapObject(in: copy, key: Key.needs) {
+                    for rawID in document.keys(obj: needs).sorted() {
+                        guard let id = UUID(uuidString: rawID),
+                              !seenNeeds.contains(id),
+                              let needObject = try mapObject(in: needs, key: rawID)
+                        else { continue }
+                        let state = try needPresence(in: needObject)
+                        let kept = state == .removed && pendingRemovalPaths.contains([
+                            Key.circles, wcKey, Key.needs, rawID, Key.presence,
+                        ])
+                        guard state == .active || kept,
+                              let need = try purchaseNeed(in: needObject, id: id)
+                        else { continue }
+                        seenNeeds.insert(id)
+                        wants.append(SharedPlanBoardSource.Want(
+                            need: need,
+                            rootOperationID: try jsonValue(in: needObject, key: Key.rootOperationID)?
+                                .stringValue.flatMap(UUID.init(uuidString:)),
+                            isRemovedPendingDecision: kept
+                        ))
+                    }
+                }
+                if let state = try mapObject(in: copy, key: Key.communicationState) {
+                    for (field, value) in try document.mapEntries(obj: state)
+                    where communication[field] == nil {
+                        communication[field] = try jsonValue(for: value)
+                    }
+                }
+            }
+            circles.append(SharedPlanBoardSource.Circle(
+                key: key,
+                presence: presence,
+                rootOperationIDs: rootOperationIDs,
+                memo: try memo(for: key) ?? "",
+                wants: wants,
+                communication: communication
+            ))
+        }
+        return circles
     }
 
     private func hasUnresolvedRemovalVersusEditConflict(
@@ -1690,10 +2049,6 @@ actor SharedPlanAutomergeDocument {
 
     func endSyncSession(id: UUID) {
         syncStates[id] = nil
-    }
-
-    func endAllSyncSessions() {
-        syncStates.removeAll()
     }
 
     func generateSyncMessage(sessionID: UUID) throws -> Data? {
@@ -3089,6 +3444,20 @@ actor SharedPlanAutomergeDocument {
         return circle
     }
 
+    /// Whether a register holds writes made at once. Automerge's `getAll`
+    /// returns a set, so two people writing the same value read as one
+    /// value there; the operation ledger keeps both, and the conflict
+    /// inventory the Decide sheet answers is built from the ledger. A write
+    /// of the value already shown still closes such a conflict.
+    private func hasRegisterConflict(object: ObjId, key: String, path: [String]) throws -> Bool {
+        if try document.getAll(obj: object, key: key).count > 1 { return true }
+        return try conflictInventory().contains { $0.kind == .scalar && $0.path == path }
+    }
+
+    private static func needPath(_ needID: UUID, circle key: SharedPlanCircleKey) -> [String] {
+        [Key.circles, String(key.wcID), Key.needs, needID.uuidString.lowercased()]
+    }
+
     private func activeNeedObject(id: UUID, circle key: SharedPlanCircleKey) throws -> ObjId? {
         guard let circle = try activeCircleObject(for: key),
               let needs = try mapObject(in: circle, key: Key.needs),
@@ -3237,7 +3606,9 @@ actor SharedPlanAutomergeDocument {
         timestamp: Date,
         _ body: () throws -> Void
     ) throws {
-        let backup = document.save()
+        // Heads before any write; a failure rolls back to them instead of
+        // saving the whole document before every change.
+        let backupHeads = document.heads()
         let initialOperationCount = document.keys(obj: operationsObject).count
         if pendingRetainedPayloadBytes == nil {
             // Seed the transaction before any Automerge write. Calling heads
@@ -3268,9 +3639,15 @@ actor SharedPlanAutomergeDocument {
             pendingRetainedPayloadBytes = nil
         } catch {
             pendingRetainedPayloadBytes = nil
-            try restore(from: backup)
+            try rollBack(toHeads: backupHeads)
             throw error
         }
+    }
+
+    /// Restores the document as it was at `heads`, dropping later local
+    /// changes. Used only when a write or its persistence fails.
+    private func rollBack(toHeads heads: Set<ChangeHash>) throws {
+        try restore(from: document.forkAt(heads: heads).save())
     }
 
     private func appendNeedOperation(

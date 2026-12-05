@@ -29,6 +29,10 @@ protocol SharedPlanPersisting: Sendable {
     func loadNotifications() async throws -> [SharedPlanNotificationItem]
     func loadNotificationReadIntents() async throws -> [String]
     func loadMemoDrafts(planID: String) async throws -> [SharedPlanMemoDraft]
+    /// The last complete member list of each plan, so buyer checks and
+    /// names work after a launch with no network.
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]]
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws
     func saveRESTWrite(_ write: SharedPlanRESTWrite) async throws
     func saveNotifications(_ notifications: [SharedPlanNotificationItem]) async throws
     func saveNotificationReadIntent(eventID: String, createdAt: Date) async throws
@@ -215,6 +219,13 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                 $0.add(column: "membershipGeneration", .integer)
             }
         }
+        migrator.registerMigration("persist-shared-plan-member-lists-v9") { database in
+            try database.create(table: SharedPlanMemberListRecord.databaseTableName) { table in
+                table.column("planID", .text).primaryKey()
+                table.column("payload", .blob).notNull()
+                table.column("updatedAt", .datetime).notNull()
+            }
+        }
         try migrator.migrate(database)
     }
 
@@ -399,6 +410,30 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
                     else { throw SharedPlanError.persistenceFailed }
                     return draft
                 }
+        }
+    }
+
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]] {
+        try await database.read { database in
+            var result: [String: [SharedPlanMember]] = [:]
+            for record in try SharedPlanMemberListRecord.fetchAll(database) {
+                result[record.planID] = try self.decoder.decode(
+                    [SharedPlanMember].self,
+                    from: record.payload
+                )
+            }
+            return result
+        }
+    }
+
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws {
+        let record = SharedPlanMemberListRecord(
+            planID: planID,
+            payload: try encoder.encode(members),
+            updatedAt: Date()
+        )
+        try await database.write { database in
+            try record.save(database)
         }
     }
 
@@ -641,9 +676,13 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
         try await database.write { database in
             if retainedIDs.isEmpty {
                 try SharedPlanCacheRecord.deleteAll(database)
+                try SharedPlanMemberListRecord.deleteAll(database)
             } else {
                 try SharedPlanCacheRecord
                     .filter(!retainedIDs.contains(Column("id")))
+                    .deleteAll(database)
+                try SharedPlanMemberListRecord
+                    .filter(!retainedIDs.contains(Column("planID")))
                     .deleteAll(database)
             }
             for record in records {
@@ -735,6 +774,7 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
             _ = try SharedPlanMemoDraftRecord
                 .filter(Column("planID") == id)
                 .deleteAll(database)
+            _ = try SharedPlanMemberListRecord.deleteOne(database, key: id)
         }
     }
 
@@ -757,6 +797,7 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
             try SharedPlanNotificationReadIntentRecord.deleteAll(database)
             try SharedPlanNotificationRecord.deleteAll(database)
             try SharedPlanMemoDraftRecord.deleteAll(database)
+            try SharedPlanMemberListRecord.deleteAll(database)
         }
     }
 
@@ -845,6 +886,7 @@ actor InMemorySharedPlanPersistence: SharedPlanPersisting {
     private var notifications: [String: SharedPlanNotificationItem] = [:]
     private var notificationReadIntents: [String: Date] = [:]
     private var memoDrafts: [String: SharedPlanMemoDraft] = [:]
+    private var memberLists: [String: [SharedPlanMember]] = [:]
 
     init(replicaID: UUID = UUID()) {
         storedReplicaID = replicaID
@@ -892,6 +934,12 @@ actor InMemorySharedPlanPersistence: SharedPlanPersisting {
         memoDrafts.values
             .filter { $0.planID == planID }
             .sorted { $0.updatedAt < $1.updatedAt }
+    }
+
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]] { memberLists }
+
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws {
+        memberLists[planID] = members
     }
 
     func savePlan(_ plan: SharedPlan, write: SharedPlanRESTWrite?) async throws {
@@ -1065,6 +1113,7 @@ actor InMemorySharedPlanPersistence: SharedPlanPersisting {
         documents[id] = nil
         writes = writes.filter { $0.value.planID != id }
         memoDrafts = memoDrafts.filter { $0.value.planID != id }
+        memberLists[id] = nil
     }
 
     func removeArchivedRecoveryDocument(id: UUID) async throws {
@@ -1079,6 +1128,7 @@ actor InMemorySharedPlanPersistence: SharedPlanPersisting {
         notifications.removeAll()
         notificationReadIntents.removeAll()
         memoDrafts.removeAll()
+        memberLists.removeAll()
     }
 
     private static func memoDraftKey(_ draft: SharedPlanMemoDraft) -> String {
@@ -1113,6 +1163,12 @@ struct UnavailableSharedPlanPersistence: SharedPlanPersisting {
         throw SharedPlanError.persistenceFailed
     }
     func loadMemoDrafts(planID: String) async throws -> [SharedPlanMemoDraft] {
+        throw SharedPlanError.persistenceFailed
+    }
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]] {
+        throw SharedPlanError.persistenceFailed
+    }
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws {
         throw SharedPlanError.persistenceFailed
     }
     func saveRESTWrite(_ write: SharedPlanRESTWrite) async throws {
@@ -1302,6 +1358,14 @@ private struct SharedPlanMemoDraftRecord: Codable, FetchableRecord, PersistableR
     let comiketNo: Int
     let wcID: Int
     let generation: Int64
+    let payload: Data
+    let updatedAt: Date
+}
+
+private struct SharedPlanMemberListRecord: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "sharedPlanMemberList"
+
+    let planID: String
     let payload: Data
     let updatedAt: Date
 }

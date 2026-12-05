@@ -134,18 +134,6 @@ struct CirclemsCatalogSource: CatalogSource {
         let response = try await service.eventList()
         let events = CatalogEvent.available(from: response.response)
 
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-cominavi-ui-testing-event-probe") {
-            let supported = events.map(\.shortName).joined(separator: ", ")
-            NSLog(
-                "Circle.ms event probe: LatestEventId=%d LatestEventNo=C%d supported=[%@]",
-                response.response.latestEventID,
-                response.response.latestEventNumber,
-                supported
-            )
-        }
-        #endif
-
         return events
     }
 
@@ -209,6 +197,25 @@ struct DemoCatalogSource: CatalogSource {
     ) {
         self.resourceDirectory = resourceDirectory
         self.remoteBaseURL = remoteBaseURL
+    }
+
+    /// The app bundle, when it carries both demo databases. Debug builds
+    /// bundle them (Git LFS), so demo data opens offline from the bundle
+    /// instead of downloading the same files from the service. TestFlight
+    /// excludes the files and keeps the download.
+    static var bundledResourceDirectory: URL? {
+        #if DEBUG
+        guard let directory = Bundle.main.resourceURL,
+              ["demo-c104-main.sqlite", "demo-c104-images.sqlite"].allSatisfy({
+                  FileManager.default.fileExists(
+                      atPath: directory.appendingPathComponent($0).path
+                  )
+              })
+        else { return nil }
+        return directory
+        #else
+        return nil
+        #endif
     }
 
     func availableEvents() async throws -> [CatalogEvent] {
@@ -338,7 +345,7 @@ final class CatalogLibrary {
     ) {
         var sources: [CatalogDataMode: any CatalogSource] = [
             .cominavi: CominaviCatalogSource(),
-            .demo: DemoCatalogSource(),
+            .demo: DemoCatalogSource(resourceDirectory: DemoCatalogSource.bundledResourceDirectory),
         ]
         #if DEBUG || COMINAVI_STAGING
         sources[.circlems] = CirclemsCatalogSource(service: service)
@@ -674,7 +681,7 @@ final class CatalogLibrary {
         #endif
 
         #if DEBUG || COMINAVI_STAGING
-        if ProcessInfo.processInfo.arguments.contains("-cominavi-demo-data"),
+        if ScenarioLaunch.usesDemoData,
            availableModes.contains(.demo)
         {
             return .demo

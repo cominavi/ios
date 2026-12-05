@@ -58,19 +58,23 @@ struct SharedPlanPrimaryPlanPreference {
         return storedPlanID
     }
 
-    /// The plan that the Shared Plans tab opens. A stored choice wins. With no
-    /// stored choice, a single active plan opens directly, so that a person
-    /// who joined one plan on a new device never has to pick from a list of
-    /// one. With several plans and no choice, the tab shows its plan list.
+    /// The plan that the Shared Plans tab opens (design §4.3). A stored
+    /// choice wins, even a plan for another Comiket; otherwise the active
+    /// plan for the open catalog's Comiket changed most recently, then the
+    /// most recent of any Comiket. The tab never asks which plan to open.
     static func resolvedPlanID(
         _ storedPlanID: String?,
-        among plans: [SharedPlan]
+        among plans: [SharedPlan],
+        openComiket: Int?
     ) -> String? {
         if let validPlanID = validPlanID(storedPlanID, among: plans) {
             return validPlanID
         }
-        let activePlans = plans.filter { $0.lifecycle == .active }
-        return activePlans.count == 1 ? activePlans[0].id : nil
+        let active = plans.filter { $0.lifecycle == .active }
+        let forOpenComiket = active.filter { $0.comiketNo == openComiket }
+        return (forOpenComiket.isEmpty ? active : forOpenComiket)
+            .max { $0.updatedAt < $1.updatedAt }?
+            .id
     }
 }
 
@@ -171,10 +175,6 @@ final class SharedPlanManagementModel {
     ) {
         self.planID = planID
         self.features = features
-    }
-
-    var isOwner: Bool {
-        plan?.role == .owner
     }
 
     var permitsMembershipAdministration: Bool {

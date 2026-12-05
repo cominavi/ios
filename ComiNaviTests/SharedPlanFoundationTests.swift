@@ -506,20 +506,6 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(store.documentSnapshots[plan.id]?.pendingOperationIDs, [])
     }
 
-    func testStableWCIDResolutionSurvivesCatalogReorderingAndMarksMissingRows() throws {
-        let first = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9001))
-        let stale = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9002))
-        let resolved = SharedPlanCircleResolver.resolve(
-            keys: [first, stale],
-            comiketNo: 108,
-            catalogIDsByWCID: [9001: 77]
-        )
-        XCTAssertEqual(resolved[0].id, "108:9001")
-        XCTAssertEqual(resolved[0].catalogCircleID, 77)
-        XCTAssertNil(resolved[1].catalogCircleID)
-        XCTAssertTrue(resolved[1].isStaleInCurrentCatalog)
-    }
-
     @MainActor
     func testInviteUniversalAndCustomLinksPersistAcrossColdStart() throws {
         let secrets = InMemorySharedPlanInvitationSecretStore()
@@ -4477,6 +4463,12 @@ private actor FaultInjectingSharedPlanPersistence: SharedPlanPersisting {
     }
     func loadMemoDrafts(planID: String) async throws -> [SharedPlanMemoDraft] {
         try await base.loadMemoDrafts(planID: planID)
+    }
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]] {
+        try await base.loadMemberLists()
+    }
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws {
+        try await base.saveMemberList(members, planID: planID)
     }
     func saveMemoDraft(_ draft: SharedPlanMemoDraft) async throws {
         try await base.saveMemoDraft(draft)

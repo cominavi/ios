@@ -16,20 +16,7 @@
       "parallelizable" : false,
       "skippedTests" : [
         "AgentDriverTests/testServe()",
-        "ComiNaviAppStoreScreenshotTests/test01MapCampus()",
-        "ComiNaviAppStoreScreenshotTests/test02ExploreGallery()",
-        "ComiNaviAppStoreScreenshotTests/test03WhereAmI()",
-        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()",
-        "ComiNaviUITests/testAuthenticatedCatalogPickerDiscoversAndSwitchesEvents()",
-        "ComiNaviUITests/testAuthenticatedCatalogSearchBuildsDerivedIndex()",
-        "ComiNaviUITests/testCatalogExplorePopularTagsSupportMultipleSelection()",
-        "ComiNaviUITests/testCatalogTabsExploreLayoutsAndGlobalDay()",
-        "ComiNaviUITests/testDemoIPadMapSelectorsLeadAndLocationActionsTrail()",
-        "ComiNaviUITests/testLaunchPerformance()",
-        "ComiNaviUITests/testLiveProductionC108CatalogDownloadsAndOpens()",
-        "ComiNaviUITests/testLiveSharedPlanRebootstrapStaysQuietAfterSuccess()",
-        "ComiNaviUITests/testLocationModeMenuOffersManualCompassAndWarnsBeforeGPS()",
-        "ComiNaviUITests/testProductionInvitationSurfaceWhenExplicitlyRequired()"
+        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()"
       ],
       "target" : {
         "containerPath" : "container:ComiNavi.xcodeproj",

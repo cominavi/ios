@@ -46,17 +46,6 @@ struct SharedPlan: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-enum SharedPlanSemanticOperationKind: String, Codable, Equatable, Sendable {
-    case createPlan
-    case renamePlan
-    case archivePlan
-    case reopenPlan
-    case addCircle
-    case removeCircle
-    case updateMemo
-    case updatePurchaseNeed
-}
-
 struct SharedPlanPurchaseNeed: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     var requesterUserID: String
@@ -92,15 +81,6 @@ struct SharedPlanCircleContent: Equatable, Identifiable, Sendable {
     let memo: String
     let needs: [SharedPlanPurchaseNeed]
     let communicationState: [String: SharedPlanJSONValue]
-}
-
-struct SharedPlanSemanticOperation: Codable, Equatable, Identifiable, Sendable {
-    let id: UUID
-    let planID: String
-    let replicaID: UUID
-    let kind: SharedPlanSemanticOperationKind
-    let circleKey: SharedPlanCircleKey?
-    let authoredAt: Date
 }
 
 enum SharedPlanRESTWriteKind: String, Codable, Equatable, Sendable {

@@ -44,7 +44,7 @@ final class MapCatalogTableCirclesTests: XCTestCase {
         XCTAssertTrue(none.isEmpty)
     }
 
-    func testBatchedLookupOfManyDemoCatalogTablesIsOneFastRead() async throws {
+    func testBatchedLookupOfManyDemoCatalogTablesMatchesSingleLookups() async throws {
         let mainURL = try XCTUnwrap(
             CatalogResourceLocator.url(named: "demo-c104-main.sqlite")
         )
@@ -72,15 +72,9 @@ final class MapCatalogTableCirclesTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(tables.count, 500)
 
-        let start = ContinuousClock.now
         let batched = try await catalog.circles(forTables: Set(tables))
-        let elapsed = ContinuousClock.now - start
 
         XCTAssertEqual(Set(batched.keys), Set(tables))
-        // Per-table lookups scan the catalog once per table (about 11 s for
-        // 1,000 tables). One read stays far below this generous budget even
-        // on a loaded build machine.
-        XCTAssertLessThan(elapsed, .seconds(5))
 
         for key in tables.prefix(25) {
             let single = try await catalog.circles(day: key.day, tableID: key.tableID)

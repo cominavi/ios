@@ -438,6 +438,12 @@ enum BigSightVenue {
         return nil
     }
 
+    /// Whether a catalog area name is a wall area, such as 東１２３壁. Wall
+    /// circles line the hall's outer walls and often have long lines.
+    static func isWallArea(_ value: String) -> Bool {
+        normalized(value).contains("壁")
+    }
+
     static func direction(matching value: String) -> Direction? {
         let name = normalized(value)
         if name.contains("東") || name.hasPrefix("EAST") { return .east }

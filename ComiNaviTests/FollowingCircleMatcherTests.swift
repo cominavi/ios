@@ -97,6 +97,45 @@ final class FollowingCircleMatcherTests: XCTestCase {
     XCTAssertEqual(Set(matches.map(\.account.id)), ["x-1", "x-2"])
   }
 
+  func testOneIndexMatchesEachGrowingPageOfFollowsOnItsOwn() {
+    let first = FollowingAccount(
+      id: "x-1",
+      userName: "One_Year_War",
+      name: "一年戦争",
+      url: URL(string: "https://x.com/One_Year_War")!,
+      profilePicture: nil
+    )
+    let second = FollowingAccount(
+      id: "x-2",
+      userName: "takeda_staff",
+      name: "武田スタッフ",
+      url: URL(string: "https://x.com/takeda_staff")!,
+      profilePicture: nil
+    )
+    var other = circle(id: 3, side: 0)
+    other.url = "https://x.com/takeda_staff"
+    let index = FollowingCircleHandleIndex(
+      circles: [circle(id: 1, side: 0), circle(id: 2, side: 1), other],
+      extensions: [
+        extensionRecord(id: 1, publicID: 101),
+        extensionRecord(id: 2, publicID: 102),
+        extensionRecord(id: 3, publicID: 103),
+      ]
+    )
+
+    // Pages of follows arrive cumulatively; each match starts afresh, in
+    // catalog order, and handles match regardless of case. Every fixture
+    // circle links @one_year_war; the third also links @takeda_staff.
+    XCTAssertEqual(index.match(accounts: [second]).map(\.publicCircleID), [103])
+    let both = index.match(accounts: [first, second])
+    XCTAssertEqual(both.map(\.publicCircleID), [101, 102, 103, 103])
+    XCTAssertEqual(
+      Set(both.map { "\($0.publicCircleID):\($0.account.id)" }),
+      ["101:x-1", "102:x-1", "103:x-1", "103:x-2"]
+    )
+    XCTAssertEqual(index.match(accounts: [first]).map(\.publicCircleID), [101, 102, 103])
+  }
+
   private func circle(id: Int, side: Int) -> CirclemsDataSchema.ComiketCircleWC {
     CirclemsDataSchema.ComiketCircleWC(
       comiketNo: 108,

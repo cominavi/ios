@@ -8,7 +8,14 @@
 #   - a catalog key contains CJK text (keys must be English source strings);
 #   - a translatable entry lacks a translated ja, ko, zh-Hans, or zh-Hant value;
 #   - a translation uses different format placeholders than its key;
-#   - a Swift string literal in the app target (not tests or fixtures) contains CJK text.
+#   - a Swift string literal in the app target (not tests or fixtures) contains CJK text;
+#   - a Chinese (zh-Hans or zh-Hant) value breaks the Chinese style rules: it
+#     ends with a full stop (。), uses a banned term, drops or translates a
+#     protected name that its English source contains, or gives a fixed term
+#     another translation;
+#   - a localized InfoPlist.strings is missing, lacks a key that the English
+#     one has, or has an empty value, or the English permission copy differs
+#     from Info.plist.
 #
 # Legitimate exceptions (Japanese data that the app parses or matches, such as
 # hall names and space codes) go in scripts/xcstrings-allowlist.txt, or on a
@@ -105,6 +112,103 @@ for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.swift"), re
         for match in literal.finditer(line):
             if cjk.search(match.group()) and match.group()[1:-1] not in allowed_keys:
                 errors.append(f"{name}:{number}: Swift literal contains CJK text: {match.group()}")
+
+# Chinese style rules. A value never ends with a full stop, never uses a
+# banned term, keeps every protected name that its English source contains,
+# and uses the fixed translation of a fixed term.
+chinese = ["zh-Hans", "zh-Hant"]
+banned_terms = ["先生", "老板", "老闆", "业主", "業主", "擁有者", "课文", "課文"]
+protected_names = [
+    "Tokyo Big Sight", "Comic Market", "Comiket", "Comike Web Catalog", "Cosplay",
+    "FamilyMart", "Lawson", "7-Eleven", "Daily Yamazaki", "Ministop", "Seven Bank",
+    "pixiv", "Google",
+]
+fixed_terms = {
+    "ATM available": ("有ATM", "有ATM"),
+    "AM Entry": ("上午入场", "上午入場"),
+    "Beginner guide in Simplified Chinese": ("简体中文新手指南", "簡體中文初學者指南"),
+    "PM Entry": ("下午入场", "下午入場"),
+    "Empty text": ("空文本", "空文本"),
+    "Event day": ("举办日", "舉辦日期"),
+    "Galleria": ("连廊", "連廊"),
+    "Import": ("导入", "匯入"),
+    "Official beginner guide": ("官方新手指南", "官方初學者指南"),
+    "Owner": ("所有者", "所有者"),
+    "Profile": ("我", "我"),
+    "Match all": ("匹配全部", "匹配全部"),
+    "Match any": ("匹配任一项", "匹配任一項"),
+    "Match tags": ("匹配标签", "匹配標籤"),
+    "Possible match": ("可能匹配", "可能匹配"),
+    "Tag matching": ("标签匹配", "標籤匹配"),
+    "Unmatched": ("未匹配", "未匹配"),
+}
+
+def chinese_style(where, source, language, value):
+    if value.endswith("。"):
+        errors.append(f"{where}: {language} value ends with a full stop (。): {source!r}")
+    for term in banned_terms:
+        if term in value:
+            errors.append(f"{where}: {language} value uses the banned term {term}: {source!r}")
+    for name in protected_names:
+        if name.lower() in source.lower() and name not in value:
+            errors.append(f"{where}: {language} value must keep the name {name!r} as written: {source!r}")
+
+for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings"), recursive=True)):
+    name = os.path.relpath(path, root)
+    strings = json.load(open(path, encoding="utf-8")).get("strings", {})
+    for key, entry in strings.items():
+        localizations = entry.get("localizations", {})
+        for language in chinese:
+            for _, value in values(localizations.get(language, {})):
+                chinese_style(name, key, language, value)
+            expected = fixed_terms.get(key)
+            if expected is None or not localizations.get(language):
+                continue
+            want = expected[chinese.index(language)]
+            for _, value in values(localizations[language]):
+                if value != want:
+                    errors.append(f"{name}: {language} value of the fixed term {key!r} must be {want!r}, not {value!r}")
+
+# InfoPlist.strings. Every language has one with every key of the English
+# file, and the English permission copy matches Info.plist.
+import plistlib
+
+strings_line = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*$')
+
+def read_strings(path):
+    entries = {}
+    for line in open(path, encoding="utf-8"):
+        match = strings_line.match(line)
+        if match:
+            entries[match.group(1)] = match.group(2)
+    return entries
+
+info_plist = plistlib.load(open(os.path.join(root, "ComiNavi", "Info.plist"), "rb"))
+english_path = os.path.join(root, "ComiNavi", "en.lproj", "InfoPlist.strings")
+if not os.path.exists(english_path):
+    errors.append("ComiNavi/en.lproj/InfoPlist.strings: missing")
+    english = {}
+else:
+    english = read_strings(english_path)
+for key, value in info_plist.items():
+    if key.endswith("UsageDescription"):
+        if key not in english:
+            errors.append(f"ComiNavi/en.lproj/InfoPlist.strings: missing {key}, which Info.plist has")
+        elif english[key] != value:
+            errors.append(f"ComiNavi/en.lproj/InfoPlist.strings: {key} differs from Info.plist")
+for language in languages:
+    name = f"ComiNavi/{language}.lproj/InfoPlist.strings"
+    path = os.path.join(root, name)
+    if not os.path.exists(path):
+        errors.append(f"{name}: missing")
+        continue
+    localized = read_strings(path)
+    for key, source in english.items():
+        value = localized.get(key, "")
+        if not value:
+            errors.append(f"{name}: {key} is missing or empty")
+        elif language in chinese:
+            chinese_style(name, source, language, value)
 
 if errors:
     print("\n".join(errors))

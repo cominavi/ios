@@ -451,6 +451,11 @@ actor BookmarkSyncCoordinator {
               result.revision > mutation.baseRevision
         else { throw CominaviServiceError.invalidResponse }
         try await localStore.acknowledgeCanonicalFavoriteMutation(mutation)
+        NotificationCenter.default.post(
+            name: .cominaviFavoritesSent,
+            object: nil,
+            userInfo: ["eventNumber": mutation.eventNumber]
+        )
     }
 
     private func mirrorToCirclems(
@@ -503,3 +508,9 @@ actor BookmarkSyncCoordinator {
         }
     }
 #endif
+
+extension Notification.Name {
+    /// This device's favorite changes reached the ComiNavi service. Posted
+    /// once per acknowledged change, from the sync coordinator's actor.
+    static let cominaviFavoritesSent = Notification.Name("cominavi.favorites-sent")
+}
