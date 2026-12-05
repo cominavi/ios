@@ -79,6 +79,14 @@ class Simulator:
         run("xcrun", "simctl", "launch", self.udid, BUNDLE, *self.arguments)
         if wait:
             self.wait_for_probe(self.launched)
+            # The first touch after launch costs the main thread about 6 ms
+            # outside the gallery (the first event through UIKit's touch
+            # delivery, the accessibility client AXe connects and the debug
+            # tools' event hook), and it would land in the first pinch
+            # frame. A tap in the gap between the two columns the gallery
+            # opens with, which touches no card, takes it first.
+            self.axe("tap", "-x", "201", "-y", "600")
+            time.sleep(1.5)
 
     def latest(self) -> Path:
         container = Path(run("xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "data").strip())
@@ -95,17 +103,6 @@ class Simulator:
             raise SystemExit("the app did not start the zoom probe; is this a DEBUG build?")
         # Let the first covers load before touching.
         time.sleep(4)
-        # The first touch after launch costs the main thread about 6 ms
-        # outside the gallery (the first event through UIKit's touch
-        # delivery, the accessibility client AXe connects and the debug
-        # tools' event hook), and it would land in the first pinch frame. A
-        # short sideways drag in the middle of the grid, which scrolls
-        # nothing, takes it first.
-        self.axe(
-            "swipe", "--start-x", "180", "--start-y", "520", "--end-x", "220", "--end-y", "520",
-            "--duration", "0.15", "--delta", "10",
-        )
-        time.sleep(1.5)
 
     def log(self) -> Path:
         """The probe log of the running app (a relaunch starts a new one)."""

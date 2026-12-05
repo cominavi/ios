@@ -641,11 +641,17 @@ def mask_coverage(result: dict, gesture: list[dict]) -> None:
         fail.append(f"{len(blank)} pinch or settle frames draw no cell on screen: frames {blank[:10]}")
 
 
-def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool = True) -> dict:
+def analyze(
+    gesture: list[dict],
+    previous: list[dict] | None = None,
+    last: bool = True,
+    lead_in: list[dict] | None = None,
+) -> dict:
+    """`lead_in`: for the first gesture, the rows logged before it."""
     result = analyze_gesture(gesture, previous, last)
     # The first frame of a pinch counts too: its cell changes are measured
     # from the last frame logged before it.
-    frame_budget(result, (previous or [])[-1:] + gesture, result.get("longFrames", []))
+    frame_budget(result, (previous or lead_in or [])[-1:] + gesture, result.get("longFrames", []))
     return result
 
 
@@ -1533,11 +1539,11 @@ def main() -> int:
     for path in arguments.logs:
         rows = load(path)
         gestures = split_gestures(rows)
-        # The rows logged before the first pinch stand in for the gesture
-        # before it, so its first frame is measured from the last of them.
-        prelude = rows[:rows.index(gestures[0][0])] if gestures else []
+        # The first pinch's first frame is measured from the last row
+        # logged before it.
+        lead_in = rows[:rows.index(gestures[0][0])] if gestures else []
         results = [
-            analyze(g, gestures[i - 1] if i else (prelude or None), i == len(gestures) - 1)
+            analyze(g, gestures[i - 1] if i else None, i == len(gestures) - 1, lead_in if not i else None)
             for i, g in enumerate(gestures)
         ]
         everything[str(path)] = results
