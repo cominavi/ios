@@ -21,6 +21,7 @@ import check  # noqa: E402
 import checks  # noqa: E402
 import make_styles  # noqa: E402
 import mapdata  # noqa: E402
+import serve  # noqa: E402
 
 
 def load(path: Path) -> dict:
@@ -82,6 +83,16 @@ class BaseMapTests(unittest.TestCase):
     def test_eight_decimals_fails(self) -> None:
         feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"] = [139.79510001, 35.6288]
         self.assertTrue(any("more than 7 decimals" in m for m in messages(checks.check_basemap(self.base))))
+
+    def test_array_id_reports_the_schema_error(self) -> None:
+        feature(self.base, "hall.w1")["properties"]["id"] = ["hall", "w1"]
+        self.assertTrue(any("must be of type string" in m for m in messages(checks.check_basemap(self.base))))
+        layer = load(mapdata.FIXTURE_EVENT_LAYER)
+        # The event layer check reads the broken base map without crashing.
+        self.assertIn(
+            "hall-use.w1-day1: hall 'hall.w1' is not a hall in the base map",
+            messages(checks.check_event_layer(layer, "event layer", self.base)),
+        )
 
     def test_source_without_url_or_page_fails(self) -> None:
         feature(self.base, "hall.w1")["properties"]["source"] = {"kind": "official", "document": "Floor map"}
@@ -297,7 +308,7 @@ class TableTests(unittest.TestCase):
 
     def test_hall_without_registration_warns(self) -> None:
         make_catalog(self.path, [(100, 100)])
-        self.registration["halls"] = []
+        self.registration["halls"][0]["areaId"] = 99  # registers some other hall, not 西１
         problems = checks.check_tables(self.registration, self.base, mapdata.open_catalog(self.path))
         self.assertTrue(any("no registration" in m for m in messages(problems, "warning")))
 
@@ -378,6 +389,21 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(minzoom["venue-doorway"], 16.5)
         self.assertEqual(minzoom["venue-table-fill"], 17)
         self.assertEqual(minzoom["venue-block-label"], 17)
+
+
+class ServerTests(unittest.TestCase):
+    def test_a_save_keeps_the_catalog_the_points_came_from(self) -> None:
+        old, new = "a" * 64, "b" * 64
+        self.assertEqual(serve.catalog_sha_for_save({"catalogSha256": old}, new, confirmed=False), old)
+        self.assertEqual(serve.catalog_sha_for_save({"catalogSha256": old}, new, confirmed=True), new)
+        self.assertEqual(serve.catalog_sha_for_save(None, new, confirmed=False), new)
+
+    def test_only_this_page_may_write(self) -> None:
+        page = {"Host": "127.0.0.1:8766", "Origin": "http://127.0.0.1:8766", "Content-Type": "application/json"}
+        self.assertTrue(serve.same_origin(page, 8766))
+        self.assertFalse(serve.same_origin(page | {"Origin": "https://example.com"}, 8766))
+        self.assertFalse(serve.same_origin(page | {"Host": "evil.test:8766"}, 8766))
+        self.assertFalse(serve.same_origin(page | {"Content-Type": "text/plain"}, 8766))
 
 
 class RepositoryTests(unittest.TestCase):

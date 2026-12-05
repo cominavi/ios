@@ -193,6 +193,7 @@ function hallUseFeatures() {
     const p = use.properties;
     if (p.class !== "hallUse") continue;
     if (state.day != null && !(p.days || []).includes(state.day)) continue;
+    if (state.time && ((p.from && p.from > state.time) || (p.until && p.until <= state.time))) continue;
     if (seen.has(p.hall) || !halls.has(p.hall)) continue;
     seen.add(p.hall);
     out.push(flatten(halls.get(p.hall), { purpose: p.purpose }));
@@ -322,6 +323,7 @@ function composeStyle() {
   });
   for (const raster of rasterSources()) {
     style.sources[raster.id] = { type: "image", url: raster.url, coordinates: raster.coordinates };
+    rasterUrls.set(raster.id, raster.url);
     style.layers.push({
       id: raster.id,
       type: "raster",
@@ -454,17 +456,34 @@ async function prepareRasters() {
   await Promise.all(jobs);
 }
 
+// The image URL each official-map source shows, to tell a new day from a refit.
+const rasterUrls = new Map();
+
 async function refreshRasters() {
   await prepareRasters();
   if (!map.isStyleLoaded()) {
     map.once("idle", refreshRasters);
     return;
   }
-  for (const raster of rasterSources()) {
+  const wanted = rasterSources();
+  const wantedIds = new Set(wanted.map((r) => r.id));
+  // Drop the overlay of a hall whose image or registration is gone for this day.
+  for (const layer of map.getStyle().layers) {
+    if (layer.id.startsWith("underlay-official-") && !wantedIds.has(layer.id)) {
+      map.removeLayer(layer.id);
+      map.removeSource(layer.id);
+      rasterUrls.delete(layer.id);
+    }
+  }
+  for (const raster of wanted) {
     const source = map.getSource(raster.id);
-    if (source) {
+    if (source && rasterUrls.get(raster.id) !== raster.url) {
+      source.updateImage({ url: raster.url, coordinates: raster.coordinates });
+      rasterUrls.set(raster.id, raster.url);
+    } else if (source) {
       source.setCoordinates(raster.coordinates);
     } else {
+      rasterUrls.set(raster.id, raster.url);
       map.addSource(raster.id, { type: "image", url: raster.url, coordinates: raster.coordinates });
       map.addLayer(
         { id: raster.id, type: "raster", source: raster.id, paint: { "raster-opacity": state.opacity.raster, "raster-fade-duration": 0 } },
@@ -594,6 +613,7 @@ function setupPane() {
     const point = currentHall().controlPoints[state.activePoint];
     const [mx, my] = paneToMap(event);
     point.map = [Math.round(mx * 10) / 10, Math.round(my * 10) / 10];
+    delete point.draft;
     startPick(state.activePoint, point.lngLat ? null : "photo");
     pointsChanged();
   });
@@ -724,8 +744,8 @@ function renderPoints() {
       <td>${i + 1}</td>
       <td><input type="text" class="label-input" value="${escapeHTML(p.label)}" aria-label="Point ${i + 1} label"></td>
       <td>
-        <input type="number" class="map-x" step="1" value="${p.map ? p.map[0] : ""}" aria-label="Point ${i + 1} map x">
-        <input type="number" class="map-y" step="1" value="${p.map ? p.map[1] : ""}" aria-label="Point ${i + 1} map y">
+        <input type="number" class="map-x" step="1" value="${(p.map || p.draft || [])[0] ?? ""}" aria-label="Point ${i + 1} map x">
+        <input type="number" class="map-y" step="1" value="${(p.map || p.draft || [])[1] ?? ""}" aria-label="Point ${i + 1} map y">
         <button type="button" class="pick pick-map" aria-pressed="${state.activePoint === i && state.pickTarget === "map"}" title="Pick on the official map">Pick</button>
       </td>
       <td>
@@ -739,8 +759,18 @@ function renderPoints() {
     const setMap = () => {
       const x = parseFloat(row.querySelector(".map-x").value);
       const y = parseFloat(row.querySelector(".map-y").value);
-      p.map = Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
-      pointsChanged();
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        p.map = [x, y];
+        delete p.draft;
+        pointsChanged();
+      } else {
+        // Keep a half-typed pair without redrawing the row, which would clear it.
+        p.draft = [Number.isFinite(x) ? x : null, Number.isFinite(y) ? y : null];
+        if (p.map) {
+          p.map = null;
+          pointsChanged();
+        }
+      }
     };
     row.querySelector(".map-x").addEventListener("change", setMap);
     row.querySelector(".map-y").addEventListener("change", setMap);
@@ -793,6 +823,7 @@ async function saveRegistration() {
   }
   const payload = {
     ...state.registration,
+    catalogConfirmed: document.getElementById("catalog-confirm").checked,
     halls: halls.map((h) => ({ ...h, controlPoints: h.controlPoints.filter((p) => p.map && p.lngLat) })),
   };
   status.textContent = "Saving…";
@@ -827,6 +858,11 @@ function renderRegistration() {
     hallSelect.append(new Option(`${f.properties.id} (${displayName(f.properties.name) || f.properties.hall})`, f.properties.id));
   }
   hallSelect.value = currentHall()?.hall || "";
+  const loaded = state.config.catalog?.sha256;
+  const stored = state.registration.catalogSha256;
+  const mismatch = Boolean(loaded && state.config.files.registration.exists && stored !== loaded);
+  document.getElementById("catalog-confirm-row").hidden = !mismatch;
+  document.getElementById("catalog-confirm").checked = false;
   hallSelect.disabled = state.areaId == null;
   document.getElementById("add-point").disabled = state.areaId == null;
   document.getElementById("add-corners").disabled = state.areaId == null;

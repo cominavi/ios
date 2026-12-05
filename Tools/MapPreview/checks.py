@@ -136,24 +136,32 @@ def geometry_problems(document: Any, file: str) -> list[Problem]:
     return problems
 
 
+def _ids(document: Any, cls: str | None = None) -> dict[str, dict[str, Any]]:
+    """Features by string id; anything else is the schema's problem to report."""
+    result: dict[str, dict[str, Any]] = {}
+    for feature in _features(document):
+        feature_id = _props(feature).get("id")
+        if isinstance(feature_id, str) and (cls is None or _props(feature).get("class") == cls):
+            result.setdefault(feature_id, feature)
+    return result
+
+
 def _unique_ids(document: Any, file: str) -> tuple[dict[str, dict[str, Any]], list[Problem]]:
-    ids = Counter(_props(f).get("id") for f in _features(document))
+    ids = Counter(i for i in (_props(f).get("id") for f in _features(document)) if isinstance(i, str))
     problems = [
         Problem(file, str(feature_id), f"id is used {count} times")
         for feature_id, count in ids.items()
         if feature_id is not None and count > 1
     ]
-    by_id = {}
-    for feature in _features(document):
-        feature_id = _props(feature).get("id")
-        if isinstance(feature_id, str):
-            by_id.setdefault(feature_id, feature)
-    return by_id, problems
+    return _ids(document), problems
 
 
 def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     """Schema, unique ids, closed rings, and references that resolve."""
     problems = schema_problems("basemap", document, file)
+    if problems:
+        # The checks below read the fields the schema guards; report those first.
+        return problems
     by_id, id_problems = _unique_ids(document, file)
     problems += id_problems
     problems += geometry_problems(document, file)
@@ -195,22 +203,29 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
 def check_event_layer(document: Any, file: str = "event layer", basemap: Any = None) -> list[Problem]:
     """Schema, a source with url or document+page and a checkedOn on every
     feature and ticket, and references to the base map and other routes."""
-    problems = schema_problems("event-layer", document, file)
+    schema = schema_problems("event-layer", document, file)
+    problems = list(schema)
+    # Every feature and ticket needs a source and a date: say so plainly, even
+    # when the schema has other complaints.
+    tickets_list = document.get("tickets") if isinstance(document, dict) else None
+    for index, ticket in enumerate(tickets_list if isinstance(tickets_list, list) else []):
+        if isinstance(ticket, dict):
+            problems += _source_problems(ticket, file, f"tickets[{index}] ({ticket.get('id', '?')})")
+    for feature in _features(document):
+        problems += _source_problems(_props(feature), file, str(_props(feature).get("id", "?")))
+    if schema:
+        return _dedupe(problems)
+
     by_id, id_problems = _unique_ids(document, file)
     problems += id_problems
     problems += geometry_problems(document, file)
-    base_ids = {}
-    if basemap is not None:
-        base_ids = {_props(f).get("id"): f for f in _features(basemap)}
-    tickets = {t.get("id") for t in document.get("tickets", []) if isinstance(t, dict)} if isinstance(document, dict) else set()
-    days = {d.get("day") for d in document.get("days", []) if isinstance(d, dict)} if isinstance(document, dict) else set()
+    base_ids = _ids(basemap) if basemap is not None else {}
+    tickets = {t["id"] for t in document["tickets"]}
+    days = {d["day"] for d in document["days"]}
 
-    for index, ticket in enumerate(document.get("tickets", []) if isinstance(document, dict) else []):
-        problems += _source_problems(ticket, file, f"tickets[{index}] ({ticket.get('id', '?')})")
     for feature in _features(document):
         props = _props(feature)
         where = str(props.get("id", "?"))
-        problems += _source_problems(props, file, where)
         for ticket in props.get("tickets") or []:
             if ticket not in tickets:
                 problems.append(Problem(file, where, f"ticket {ticket!r} is not in tickets"))
@@ -265,9 +280,9 @@ def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Proble
 def check_registration(document: Any, file: str = "registration", basemap: Any = None) -> list[Problem]:
     """Schema, halls that exist in the base map, and residuals that agree with a refit."""
     problems = schema_problems("registration", document, file)
-    if not isinstance(document, dict):
+    if problems:
         return problems
-    base_ids = {_props(f).get("id"): f for f in _features(basemap)} if basemap is not None else {}
+    base_ids = _ids(basemap) if basemap is not None else {}
     for hall in document.get("halls", []):
         if not isinstance(hall, dict):
             continue
@@ -307,9 +322,9 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
 
 def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:
     """Every table of a registered hall lies inside that hall's polygon."""
-    problems = []
-    if not isinstance(registration, dict):
-        return problems
+    problems: list[Problem] = []
+    if schema_problems("registration", registration, file) or schema_problems("basemap", basemap, file):
+        return [Problem(file, "tables", "skipped: fix the registration and base map first")]
     if registration.get("comiketNo") != catalog.comiket_no:
         problems.append(
             Problem(file, display(catalog.path), f"the catalog is C{catalog.comiket_no}; the registration is C{registration.get('comiketNo')}")
@@ -326,7 +341,7 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
                 "warning",
             )
         )
-    base_halls = {_props(f).get("id"): f for f in _features(basemap) if _props(f).get("class") == "hall"}
+    base_halls = _ids(basemap, "hall")
     registered = set()
     for hall in registration.get("halls", []):
         area_id = hall.get("areaId")
