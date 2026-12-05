@@ -101,6 +101,9 @@ struct SharedPlanAddCirclesSheet: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: Text("Circle, pen name, or space", tableName: "SharedPlans", comment: "Add to Plan search prompt")
             )
+            // Searching keeps the bar, so the title still says which plan
+            // the circles go to when the sheet opens with search focused.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
             .navigationTitle(Text("Add to \(model.plan?.name ?? "")", tableName: "SharedPlans", comment: "Add to Plan sheet title; the argument is the plan's name"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
