@@ -8,7 +8,7 @@
 
 | What | Source | How it is placed |
 |---|---|---|
-| Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`) | As mapped; checked against the GSI aerial photo with `measure_outlines.py` |
+| Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`); the East halls from the campus plan (`PLAN_BUILDINGS`), because their OpenStreetMap footprint leaves out the annexes | As mapped, or by the building transform; checked against the GSI aerial photo with `measure_outlines.py` |
 | Hall inner walls, galleria, atrium, Entrance Hall, Entrance Plaza | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one affine transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`) |
 | Connecting Bridge and the covered walkway to the Entrance Hall | GSI aerial photo (`seamlessphoto`, zoom 18); both appear on the campus plan, 2F | Traced on the photo, because the plan draws them several metres off |
 | Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight |
@@ -39,14 +39,14 @@ python3 Tools/MapData/basemap/measure_outlines.py ComiNavi/Resources/MapData/Big
 ```
 
 `osm-ways.json` is the input for the OpenStreetMap ways and their nodes: the
-five buildings (543048841, 577366022, 154080995, 740163677, 154080988), the
+four buildings (577366022, 154080995, 740163677, 154080988), the
 Yagura Bridge (541645572), its north stairs (438228292) and the escalator
 beside them (181086815). © OpenStreetMap contributors, ODbL 1.0. To take later
 edits, fetch each way from the OpenStreetMap API, one request each, and pass the
 merged answer with `--osm`:
 
 ```sh
-for w in 543048841 577366022 154080995 740163677 154080988 541645572 438228292 181086815; do
+for w in 577366022 154080995 740163677 154080988 541645572 438228292 181086815; do
   curl -s "https://api.openstreetmap.org/api/0.6/way/$w/full.json" -o "way-$w.json"; sleep 1
 done
 jq -s '{elements: (map(.elements) | add)}' way-*.json > osm.json
@@ -70,10 +70,12 @@ Not yet: doorways, the other stairs, escalators and elevators, facilities, the 4
 walkways between the West and South halls, the station walkways, and edge
 corrections where an OpenStreetMap footprint is more than 2 m off the photo.
 
-Measured on 2026-12-06 with `measure_outlines.py` (±6 m window): 36 of 60
-building edges lie within 2 m of the photo's edge; median 1.64 m, max 5.64 m.
-The East footprint follows the roof of the halls and leaves out the service
-strips, so the site boundary also takes in the halls.
+Measured on 2026-12-06 with `measure_outlines.py` (±6 m window): 33 of 54
+building edges lie within 2 m of the strongest edge in the photo; median
+1.34 m, max 5.64 m. The East building follows the plan's outer annex walls
+(median 1.27 m). On its long sides the strongest edge is often the hall roof
+behind the annex, so a large offset there needs a look at the photo before a
+correction.
 
 ## Table registration
 
