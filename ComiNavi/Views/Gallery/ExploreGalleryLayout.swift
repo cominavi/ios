@@ -35,7 +35,8 @@ final class ExploreGalleryLayoutInvalidationContext: UICollectionViewLayoutInval
 /// that it no longer needs, which stay transparent until then. Adding or
 /// removing a cell costs a frame far more than moving one, so no frame (the
 /// first rest frame, a scroll's first frame) adds or drops a screenful at
-/// once, and the release frame changes none.
+/// once. The release frame's own draw builds only the cells of cards it
+/// shows that have none (normally none), and retires none.
 @MainActor
 final class ExploreGalleryLayout: UICollectionViewLayout {
     static let headerKind = UICollectionView.elementKindSectionHeader
@@ -105,7 +106,13 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             self.restColumns = restColumns
         }
         if zoomFrame == nil, frame != nil {
+            // Every cell the rest layout has carries into the zoom, the ones
+            // UIKit keeps past the screen's edges too: the first zoom frame
+            // retires those it no longer wants a few at a time, as any other.
             shownItems = [:]
+            for indexPath in collectionView?.indexPathsForVisibleItems ?? [] {
+                shownItems[Self.columns(forSection: indexPath.section), default: []].insert(indexPath.item)
+            }
             restWarmTarget = [:]
         } else if zoomFrame != nil, frame == nil {
             keepZoomCellsAtRest()
@@ -161,6 +168,11 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             let candidates = arrangement.items(in: layer.pose.restRect(reach))
                 .filter { !onScreen.contains($0) }
             let built = (aheadItems[layer.columns] ?? []).union(shownItems[layer.columns] ?? [])
+            #if DEBUG
+                if holds {
+                    ExploreGalleryZoomProbe.shared?.count(.holdBuild, by: onScreen.subtracting(built).count)
+                }
+            #endif
             var items = built.intersection(candidates)
             // The cards it shows when it fades in first, then those past the
             // edges; nearest the middle first.

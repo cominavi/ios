@@ -97,6 +97,9 @@ final class ExploreGalleryZoomProbe {
         /// A move of the content offset that the collection view kept out
         /// during a zoom (UIKit's, after the bars changed the top inset).
         case offsetHeld
+        /// A cell a hold frame (the release frame's own draw) had to build
+        /// because the frame shows its card and it had none.
+        case holdBuild
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
@@ -135,8 +138,8 @@ final class ExploreGalleryZoomProbe {
     private var overlay: ExploreGalleryZoomProbeOverlay?
     private(set) var fileURL: URL?
 
-    func count(_ counter: Counter) {
-        counters[counter, default: 0] += 1
+    func count(_ counter: Counter, by amount: Int = 1) {
+        counters[counter, default: 0] += amount
     }
 
     /// Main-thread milliseconds spent in `body`, summed per frame under `name`.
