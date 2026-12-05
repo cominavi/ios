@@ -1152,6 +1152,78 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
     }
 
+    func testASettleAtTheTopNeverCarriesTheBarsPastTheirRest() {
+        // The bars follow the offset at which a scroll draws the header
+        // where the frame does. Near the top of the list a scroll springs
+        // back to its top without passing it, so once the crossfade is over
+        // and the offset has reached its rest, the search field never moves
+        // away from its rest height again while the scale spring overshoots.
+        let bars = ExploreGalleryViewport(
+            size: viewport.size, topInset: 170, leftInset: 0, bottomInset: 83, collapsedTopInset: 116
+        )
+        func fieldHeight(_ offsetY: CGFloat) -> CGFloat {
+            min(max(-offsetY - 116, 0), 54)
+        }
+        var settles = 0
+        var turns = 0
+        for columns in [2, 3, 4] {
+            for scale: CGFloat in [0.82, 0.95, 1.06, 1.25] {
+                for y: CGFloat in [260, 480, 700] {
+                    for rate: CGFloat in [-4, -1, 0, 1, 4] {
+                        for speed: CGFloat in [-900, 0, 900] {
+                            let reference = CGPoint(x: 180, y: y)
+                            let rest = ExploreGalleryPose.rest(boundsOrigin: CGPoint(x: 0, y: -170))
+                            let state = ExploreGalleryZoomState(
+                                columns: columns,
+                                pose: .anchoring(rest.restPoint(reference), at: reference, scale: scale)
+                            )
+                            let settle = ExploreGallerySettle(
+                                releasing: state,
+                                referencePoint: reference,
+                                velocity: ExploreGalleryVelocity(logWidth: rate, point: CGVector(dx: 0, dy: speed)),
+                                arrangements: arrangements,
+                                viewport: bars,
+                                spring: .standard
+                            )
+                            guard settle.restOffset.y == -170 else { continue }
+                            settles += 1
+                            let label = "columns \(columns), scale \(scale), y \(y), rate \(rate), speed \(speed)"
+                            // The field's height in each frame from the one
+                            // whose offset first reaches the rest offset
+                            // once the crossfade is over. (In a crossfade
+                            // the header lies between two grids' tops.)
+                            var offsets: [CGFloat] = []
+                            var time = 0.0
+                            while time < 3 {
+                                let frame = arrangements.frame(for: settle.state(at: time))
+                                if frame.layers.filter({ $0.weight > 0 }).count == 1 {
+                                    offsets.append(frame.scrollOffsetY)
+                                } else {
+                                    offsets = []
+                                }
+                                if settle.isSettled(at: time) { break }
+                                time += 1.0 / 120
+                            }
+                            guard !offsets.isEmpty else { continue }
+                            let side = offsets[0] - settle.restOffset.y
+                            guard let reached = offsets.firstIndex(where: {
+                                abs($0 - settle.restOffset.y) <= 1.0 / 6 || ($0 - settle.restOffset.y) * side < 0
+                            }) else { continue }
+                            // From there it only comes the rest of the way.
+                            let restHeight = fieldHeight(settle.restOffset.y)
+                            let gaps = offsets[reached...].map { abs(fieldHeight($0) - restHeight) }
+                            let turned = zip(gaps, gaps.dropFirst()).contains { $1 > $0 + 1e-9 }
+                            if turned { turns += 1 }
+                            XCTAssertFalse(turned, "the search field turned back after reaching rest: \(label)")
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(settles, 100)
+        XCTAssertEqual(turns, 0)
+    }
+
     func testARetargetedSettleContinuesWithoutAJump() {
         let tracker = releasedTracker()
         let settle = ExploreGallerySettle(

@@ -876,6 +876,11 @@ struct ExploreGallerySpring: Equatable, Sendable {
 /// A released zoom springing to the rest pose of `columns`: the log scale
 /// goes to 0 and the anchor's viewport point to its rest position, both from
 /// the release state with the release velocity.
+///
+/// Near the top of the scroll range the height follows the grid's top edge
+/// instead of the anchor (see `holdsTop`): the top edge drives the
+/// search field and the bars, which a scroll that springs back to its top
+/// never carries past it and back.
 struct ExploreGallerySettle: Equatable, Sendable {
     let columns: Int
     /// A rest point of `columns`; the spring moves its viewport position.
@@ -902,6 +907,18 @@ struct ExploreGallerySettle: Equatable, Sendable {
     /// the grid on as a scroll view's deceleration would.
     private(set) var glides: Bool
     let displayScale: CGFloat
+    /// True when the settle rests near the top of the scroll range (see
+    /// `holdsTop(restOffset:viewport:spring:)`). The vertical spring then
+    /// moves the top edge of the arrangement it rests in (`topReach`),
+    /// where a frame draws the header once the crossfade is over, which
+    /// sets the offset the bars follow; the anchor's height follows from it
+    /// and the scale. That spring is critically damped: the top edge comes
+    /// to rest without passing it, as a scroll view springing back to its
+    /// top does, so the bars never move away from their rest once the grid
+    /// has reached its rest offset. The scale keeps its own spring.
+    private(set) var holdsTop: Bool
+    /// The rest height of the top edge of the arrangement it rests in.
+    let gridTop: CGFloat
 
     /// `UIScrollView.DecelerationRate.normal` (0.998 per millisecond) as a
     /// time constant: a fling travels its speed times this far.
@@ -951,20 +968,24 @@ struct ExploreGallerySettle: Equatable, Sendable {
             Double(velocity.logWidth), Double(velocity.point.dx), Double(velocity.point.dy)
         )
         self.glides = glides
-        verticalSpring = Self.verticalSpring(
-            glides: glides,
-            displacement: start.z - target.z,
-            velocity: releaseVelocity.z,
-            spring: spring
-        )
+        gridTop = arrangements[columns].gridOrigin.y
+        holdsTop = Self.holdsTop(restOffset: restOffset, viewport: viewport, spring: spring)
         self.start = start
         self.target = target
         self.restOffset = restOffset
         self.spring = spring
+        self.velocity = releaseVelocity
+        verticalSpring = spring
         displayScale = arrangements.metrics.displayScale
-        self.velocity = Self.initialVelocity(
-            releaseVelocity, from: start, to: target, springs: [spring, spring, verticalSpring]
+        let vertical = verticalMotion(start: start, velocity: releaseVelocity)
+        verticalSpring = Self.verticalSpring(
+            glides: glides,
+            displacement: vertical.displacement,
+            velocity: vertical.velocity,
+            spring: spring,
+            holdsTop: holdsTop
         )
+        self.velocity = startVelocity(releaseVelocity, from: start)
     }
 
     /// The spring of each component.
@@ -973,15 +994,68 @@ struct ExploreGallerySettle: Equatable, Sendable {
     /// A glide toward the target that starts at the release speed and slows
     /// down exponentially, like a scroll view, reaching the target without
     /// passing it. When the scrollable range ends before the glide would,
-    /// it slows down faster. Without a glide, the settle's own spring.
+    /// it slows down faster. Without a glide, the settle's own spring, or
+    /// near the top of the scroll range (`holdsTop`) one as fast that does
+    /// not overshoot.
     static func verticalSpring(
         glides: Bool,
         displacement x0: Double,
         velocity v0: Double,
-        spring: ExploreGallerySpring
+        spring: ExploreGallerySpring,
+        holdsTop: Bool = false
     ) -> ExploreGallerySpring {
-        guard glides, x0 * v0 < 0 else { return spring }
+        guard glides, x0 * v0 < 0 else {
+            return holdsTop && spring.dampingRatio < 1 ? .critical(omega: spring.angularFrequency) : spring
+        }
         return .critical(omega: max(1 / glideTimeConstant, abs(v0 / x0)))
+    }
+
+    /// How far below the bars' collapsed rest offset a settle may rest and
+    /// still move the grid's top edge rather than the anchor, as a share of
+    /// the viewport's height: the top edge is then at most this far above
+    /// the screen, and the anchor's overshoot could still reach the bars.
+    static let topReach: CGFloat = 0.25
+
+    /// True when a settle that rests at `restOffset` moves the grid's top
+    /// edge (see `holdsTop`): at the top of the scroll range, with the
+    /// search field collapsed, or a little further down. A spring that does
+    /// not overshoot (Reduce Motion) keeps the anchor: it carries nothing
+    /// far past its rest.
+    static func holdsTop(
+        restOffset: CGPoint,
+        viewport: ExploreGalleryViewport,
+        spring: ExploreGallerySpring
+    ) -> Bool {
+        guard spring.dampingRatio < 1 else { return false }
+        let collapsed = -(viewport.collapsedTopInset ?? viewport.topInset)
+        return restOffset.y <= collapsed + viewport.size.height * topReach
+    }
+
+    /// How far below the anchor a frame at log scale `logScale` draws the
+    /// top edge of the arrangement the settle rests in. Once the crossfade
+    /// is over that is where the frame draws the header. (During it the
+    /// header lies between the arrangements' top edges, weighted; moving
+    /// that line instead would jerk the content as the weights change.)
+    func topReach(_ logScale: Double) -> Double {
+        exp(logScale) * Double(gridTop - anchor.y)
+    }
+
+    /// The derivative of `topReach` by the log scale.
+    func topReachSlope(_ logScale: Double) -> Double {
+        topReach(logScale)
+    }
+
+    /// The vertical spring's displacement from its target and its velocity:
+    /// the anchor's, or with `holdsTop` the grid's top edge's.
+    func verticalMotion(
+        start: SIMD3<Double>,
+        velocity: SIMD3<Double>
+    ) -> (displacement: Double, velocity: Double) {
+        guard holdsTop else { return (start.z - target.z, velocity.z) }
+        return (
+            start.z + topReach(start.x) - (target.z + topReach(0)),
+            velocity.z + velocity.x * topReachSlope(start.x)
+        )
     }
 
     /// This settle continued from `time` toward the rest offset `viewport`
@@ -1001,34 +1075,41 @@ struct ExploreGallerySettle: Equatable, Sendable {
         settle.start = value
         settle.restOffset = restOffset
         settle.target = SIMD3(0, Double(anchor.x - restOffset.x), Double(anchor.y - restOffset.y))
+        settle.holdsTop = Self.holdsTop(restOffset: restOffset, viewport: viewport, spring: spring)
+        let vertical = settle.verticalMotion(start: value, velocity: rate)
         settle.verticalSpring = Self.verticalSpring(
             glides: glides,
-            displacement: value.z - settle.target.z,
-            velocity: rate.z,
-            spring: spring
+            displacement: vertical.displacement,
+            velocity: vertical.velocity,
+            spring: spring,
+            holdsTop: settle.holdsTop
         )
-        settle.velocity = Self.initialVelocity(rate, from: value, to: settle.target, springs: settle.springs)
+        settle.velocity = settle.startVelocity(rate, from: value)
         return settle
     }
 
-    /// The velocity a settle starts with. A critically damped spring (Reduce
-    /// Motion) still passes its target once when it starts toward it faster
-    /// than omega times the distance; Reduce Motion promises no overshoot, so
-    /// such a start is slowed to that speed. Other springs keep the velocity.
-    static func initialVelocity(
-        _ velocity: SIMD3<Double>,
-        from start: SIMD3<Double>,
-        to target: SIMD3<Double>,
-        springs: [ExploreGallerySpring]
-    ) -> SIMD3<Double> {
-        var result = velocity
-        for index in 0..<3 where springs[index].dampingRatio >= 1 {
-            let omega = springs[index].angularFrequency
-            let distance = start[index] - target[index]
-            if distance * result[index] < 0, abs(result[index]) > omega * abs(distance) {
-                result[index] = -omega * distance
+    /// The velocity a settle starts with from `start`. A critically damped
+    /// spring (Reduce Motion, and the top edge's near the top) still passes
+    /// its target once when it starts toward it faster than omega times the
+    /// distance; those promise no overshoot, so such a start is slowed to
+    /// that speed. Other springs keep the velocity. With `holdsTop` the
+    /// vertical spring moves the grid's top edge, so the speed it limits is
+    /// the top edge's.
+    func startVelocity(_ velocity: SIMD3<Double>, from start: SIMD3<Double>) -> SIMD3<Double> {
+        func slowed(_ speed: Double, distance: Double, spring: ExploreGallerySpring) -> Double {
+            let omega = spring.angularFrequency
+            guard spring.dampingRatio >= 1, distance * speed < 0, abs(speed) > omega * abs(distance) else {
+                return speed
             }
+            return -omega * distance
         }
+        let springs = springs
+        var result = velocity
+        for index in 0..<2 {
+            result[index] = slowed(result[index], distance: start[index] - target[index], spring: springs[index])
+        }
+        let vertical = verticalMotion(start: start, velocity: result)
+        result.z += slowed(vertical.velocity, distance: vertical.displacement, spring: springs[2]) - vertical.velocity
         return result
     }
 
@@ -1037,7 +1118,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         var value = SIMD3<Double>()
         var rate = SIMD3<Double>()
         let springs = springs
-        for index in 0..<3 {
+        for index in 0..<2 {
             let result = springs[index].evaluate(
                 x0: start[index] - target[index],
                 v0: velocity[index],
@@ -1045,6 +1126,17 @@ struct ExploreGallerySettle: Equatable, Sendable {
             )
             value[index] = target[index] + result.value
             rate[index] = result.velocity
+        }
+        let vertical = verticalMotion(start: start, velocity: velocity)
+        let result = springs[2].evaluate(x0: vertical.displacement, v0: vertical.velocity, time: max(time, 0))
+        if holdsTop {
+            // The top edge rests `topReach(0)` below the anchor's target;
+            // the anchor is drawn `topReach(log scale)` above the edge.
+            value.z = target.z + topReach(0) + result.value - topReach(value.x)
+            rate.z = result.velocity - rate.x * topReachSlope(value.x)
+        } else {
+            value.z = target.z + result.value
+            rate.z = result.velocity
         }
         return (value, rate)
     }
@@ -1135,7 +1227,10 @@ struct ExploreGallerySettle: Equatable, Sendable {
         settle.velocity = .zero
         settle.target = SIMD3(0, Double(anchor.x - settle.restOffset.x), Double(anchor.y - settle.restOffset.y))
         settle.glides = false
-        settle.verticalSpring = spring
+        settle.holdsTop = Self.holdsTop(restOffset: settle.restOffset, viewport: viewport, spring: spring)
+        settle.verticalSpring = Self.verticalSpring(
+            glides: false, displacement: 0, velocity: 0, spring: spring, holdsTop: settle.holdsTop
+        )
         return settle
     }
 
