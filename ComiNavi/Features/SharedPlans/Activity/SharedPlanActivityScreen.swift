@@ -152,20 +152,24 @@ struct SharedPlanActivityRow: View {
     /// One line, for the Plan screen's latest-activity row.
     var isCompact = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         let sentence = SharedPlanActivityText.sentence(group, board: board, circleName: model.circleName)
+        // At accessibility sizes the time moves under the text, so the
+        // sentence keeps the width and wraps instead of truncating.
+        let isStacked = dynamicTypeSize.isAccessibilitySize
         // Compact, the face centres on the glyph column of the rows around
         // it and the text starts where theirs does.
-        HStack(alignment: isCompact ? .center : .top, spacing: isCompact ? 10 : 12) {
+        HStack(alignment: isCompact && !isStacked ? .center : .top, spacing: isCompact ? 10 : 12) {
             leading
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(SharedPlanActivityText.styled(sentence))
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(isCompact ? 1 : nil)
-                    if group.isForYou, !isCompact { forYou }
-                }
+                // The sentence is one Text, so it wraps as one.
+                Text(SharedPlanActivityText.styled(sentence))
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(isCompact && !isStacked ? 1 : nil)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !isCompact {
                     Text(verbatim: SharedPlanActivityText.place(
                         group,
@@ -176,21 +180,23 @@ struct SharedPlanActivityRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                 }
+                if isStacked {
+                    HStack(spacing: 8) {
+                        time
+                        if showsForYou { forYou }
+                    }
+                }
             }
             // Separators start under the text, past the face or glyph.
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
-                if group.isUnread {
-                    Circle()
-                        .fill(Color.sharedPlanAccentText)
-                        .frame(width: 8, height: 8)
-                        .accessibilityLabel(Text("Unread", tableName: "SharedPlans", comment: "VoiceOver: an Activity line not seen yet"))
+            if !isStacked {
+                Spacer(minLength: 8)
+                // "For you" sits under the time, off the sentence and the
+                // place, so neither line is split by it.
+                VStack(alignment: .trailing, spacing: 6) {
+                    time
+                    if showsForYou { forYou }
                 }
-                Text(group.date, format: .dateTime.hour().minute())
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
             }
         }
         .padding(.vertical, isCompact ? 8 : 2)
@@ -199,6 +205,24 @@ struct SharedPlanActivityRow: View {
         .frame(minHeight: isCompact ? 44 : nil)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCompact ? .isButton : [])
+    }
+
+    private var showsForYou: Bool { group.isForYou && !isCompact }
+
+    /// The unread dot and the time.
+    private var time: some View {
+        HStack(spacing: 6) {
+            if group.isUnread {
+                Circle()
+                    .fill(Color.sharedPlanAccentText)
+                    .frame(width: 8, height: 8)
+                    .accessibilityLabel(Text("Unread", tableName: "SharedPlans", comment: "VoiceOver: an Activity line not seen yet"))
+            }
+            Text(group.date, format: .dateTime.hour().minute())
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
     }
 
     @ViewBuilder
