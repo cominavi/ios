@@ -580,7 +580,7 @@ struct SharedPlanItemSheet: View {
         switch SharedPlanText.glyph(for: status) {
         case .decision: .sharedPlanDecision
         case .bought: .sharedPlanAccentText
-        case .soldOut, .needsBuyer: .secondary
+        case .soldOut, .needsBuyer, .combining: .secondary
         case .buying: .primary
         }
     }

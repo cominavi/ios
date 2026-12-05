@@ -262,7 +262,7 @@ struct SharedPlanItemRow: View {
         switch data.glyph {
         case .decision: .sharedPlanDecision
         case .bought: .sharedPlanAccentText
-        case .soldOut, .needsBuyer: .secondary
+        case .soldOut, .needsBuyer, .combining: .secondary
         case .buying: .primary
         }
     }

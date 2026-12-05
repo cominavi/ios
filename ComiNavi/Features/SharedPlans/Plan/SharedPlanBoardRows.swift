@@ -99,7 +99,7 @@ enum SharedPlanBoardRows {
             showsAddPrice: item.price == nil && item.bought > 0,
             chips: chips(for: item, in: board),
             showsMeToo: showsMeToo(item, in: circle, me: board.me),
-            glyph: SharedPlanText.glyph(for: item.status),
+            glyph: circle.isCombining ? .combining : SharedPlanText.glyph(for: item.status),
             statusText: statusText,
             isUnsent: context.unsentItemIDs.contains(id),
             isJustChanged: context.justChangedItemIDs.contains(id),

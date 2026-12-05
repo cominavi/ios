@@ -66,6 +66,8 @@ enum SharedPlanText {
         case bought
         case buying
         case needsBuyer
+        /// The circle is being combined (§3.6); nothing on it changes yet.
+        case combining
 
         var systemName: String {
             switch self {
@@ -74,6 +76,7 @@ enum SharedPlanText {
             case .bought: "checkmark.circle.fill"
             case .buying: "bag"
             case .needsBuyer: "circle.dashed"
+            case .combining: "arrow.triangle.merge"
             }
         }
     }
