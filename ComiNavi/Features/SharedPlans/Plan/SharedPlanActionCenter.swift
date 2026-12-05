@@ -61,6 +61,9 @@ final class SharedPlanActionCenter {
     private(set) var selectionFeedback = 0
     @ObservationIgnored weak var undoManager: UndoManager?
     @ObservationIgnored private var undoDismissal: Task<Void, Never>?
+    /// The presenting screen's center, once this sheet's center has handed
+    /// its toast over: the sheet is gone, so later toasts show there.
+    @ObservationIgnored private weak var toastTarget: SharedPlanActionCenter?
     @ObservationIgnored private let board: () -> SharedPlanBoard?
 
     init(store: SharedPlanStore, planID: String, board: @escaping () -> SharedPlanBoard?) {
@@ -515,16 +518,23 @@ final class SharedPlanActionCenter {
 
     /// Moves the toast on screen to `center`, for a sheet that is closing:
     /// the toast goes on over the screen underneath for the rest of its
-    /// time instead of leaving with the sheet. Its undo stays registered
-    /// once, here.
+    /// time instead of leaving with the sheet. A toast offered later, for a
+    /// write that finishes after the sheet closed, goes there too. Its undo
+    /// stays registered once, here.
     func handOffToast(to center: SharedPlanActionCenter) {
-        guard let offer = undoOffer, center !== self else { return }
+        guard center !== self else { return }
+        toastTarget = center
+        guard let offer = undoOffer else { return }
         undoDismissal?.cancel()
         undoOffer = nil
         center.show(offer)
     }
 
     private func show(_ offer: UndoOffer) {
+        if let toastTarget {
+            toastTarget.show(offer)
+            return
+        }
         undoOffer = offer
         undoDismissal?.cancel()
         undoDismissal = Task { [weak self] in
