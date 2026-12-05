@@ -45,7 +45,9 @@ struct SharedPlanLensBar: View {
                     startPoint: .leading,
                     endPoint: .trailing
                 )
-                .frame(width: 28)
+                // Wide enough to read as "more this way" over a chip's
+                // text, not only its capsule edge.
+                .frame(width: 48)
             }
         }
         .sensoryFeedback(.selection, trigger: lens)
