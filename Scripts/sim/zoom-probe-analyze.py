@@ -468,7 +468,14 @@ def release_components(gesture: list[dict], release_index: int, frame: float) ->
         layers = [[l[0], *l[3:6]] for l in gesture[release_index - 1].get("layers") or [] if l[1] > 0]
     if not start or not layers:
         return None
-    window = gesture[release_index - 2:release_index + 2]
+    # The step into the frame before the release starts at the last frame
+    # whose touches moved: a frame that got no new touches (the input
+    # skipped it) leaves the next one two frames of the fingers' motion.
+    begin = release_index - 2
+    while begin > 0 and gesture[begin].get("touches") \
+            and gesture[begin]["touches"] == gesture[begin - 1].get("touches"):
+        begin -= 1
+    window = [gesture[begin], *gesture[release_index - 1:release_index + 2]]
     drawn = [{l[0]: l for l in row.get("layers") or []} for row in window]
     shared = [l for l in layers if all(l[0] in d for d in drawn)]
     if not shared or any(row.get("logWidth") is None for row in window):
@@ -690,8 +697,11 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         rebases += 1
         move = finger_motion(previous["touches"], row["rebases"], row["touches"])
         before_cells = cells_by_path(previous)
-        before_scales = {l[0]: l[3] for l in previous.get("layers") or []}
-        after_scales = {l[0]: l[3] for l in row.get("layers") or []}
+        # Only arrangements on screen in both frames: one drawn at zero
+        # opacity (built ahead) is placed again under the new fingers, so
+        # that it shares the card under them when it fades in.
+        before_scales = {l[0]: l[3] for l in previous.get("layers") or [] if l[2] > 0}
+        after_scales = {l[0]: l[3] for l in row.get("layers") or [] if l[2] > 0}
         for path, cell in cells_by_path(row).items():
             old = before_cells.get(path)
             columns = path[0] + 1
