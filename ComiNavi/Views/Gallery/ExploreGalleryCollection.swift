@@ -169,6 +169,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// search field never collapses or opens under the fingers; a settle
         /// moves it from there to its rest offset as the spring progresses.
         private var zoomOffsetY: CGFloat?
+        /// The top inset when the last zoom frame was drawn.
+        private var drawnInsetTop: CGFloat?
         /// The settle's offset at its start and how far its spring has come.
         private var settleOffset: (start: CGFloat, progress: Double)?
         /// The state drawn by the last zoom frame.
@@ -801,6 +803,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             var frame = arrangements.frame(for: state, warming: warming)
             let insets = collectionView.adjustedContentInset
             let currentY = collectionView.contentOffset.y
+            if offsetY == nil, let drawnInsetTop, abs(insets.top - drawnInsetTop) > 0.25 {
+                // UIKit changed the insets under the pinch and moved the
+                // offset with them (the search field finishing its collapse
+                // when a settle that had started it is grabbed). The bars
+                // stay where UIKit put them.
+                zoomOffsetY = currentY
+            }
+            drawnInsetTop = insets.top
             let targetY = max(offsetY ?? zoomOffsetY ?? currentY, -insets.top)
             // The content stays tall enough for the offset, or UIKit would
             // pull the offset back (and the bars with it) in its own layout
@@ -990,6 +1000,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             drawnState = nil
             drawnWarming = []
             zoomOffsetY = nil
+            drawnInsetTop = nil
             settleOffset = nil
             phase = .rest
             collectionView.panGestureRecognizer.isEnabled = true
