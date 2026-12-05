@@ -1,0 +1,392 @@
+"""Tests for the map data checks. Standard library only; `Scripts/check` runs
+
+    python3 -m unittest discover -s Tools/MapPreview/tests
+"""
+
+from __future__ import annotations
+
+import copy
+import io
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import check  # noqa: E402
+import checks  # noqa: E402
+import make_styles  # noqa: E402
+import mapdata  # noqa: E402
+
+
+def load(path: Path) -> dict:
+    return mapdata.load_json(path)
+
+
+def feature(document: dict, feature_id: str) -> dict:
+    return next(f for f in document["features"] if f["properties"]["id"] == feature_id)
+
+
+def messages(problems: list[checks.Problem], severity: str = "error") -> list[str]:
+    return [f"{p.where}: {p.message}" for p in problems if p.severity == severity]
+
+
+class BaseMapTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+
+    def test_fixture_is_valid(self) -> None:
+        self.assertEqual(messages(checks.check_basemap(self.base)), [])
+
+    def test_unknown_class_fails(self) -> None:
+        feature(self.base, "facility.west-2f-toilet-1")["properties"]["class"] = "pharmacy"
+        self.assertTrue(any("pharmacy" in m for m in messages(checks.check_basemap(self.base))))
+
+    def test_unknown_facility_kind_fails(self) -> None:
+        feature(self.base, "facility.west-2f-toilet-1")["properties"]["kind"] = "pharmacy"
+        self.assertTrue(any("pharmacy" in m for m in messages(checks.check_basemap(self.base))))
+
+    def test_level_three_fails(self) -> None:
+        feature(self.base, "hall.w1")["properties"]["levels"] = [3]
+        self.assertTrue(any(m.startswith("hall.w1 (properties.levels[0])") for m in messages(checks.check_basemap(self.base))))
+
+    def test_duplicate_id_fails(self) -> None:
+        copy_of_hall = copy.deepcopy(feature(self.base, "hall.w1"))
+        self.base["features"].append(copy_of_hall)
+        self.assertIn("hall.w1: id is used 2 times", messages(checks.check_basemap(self.base)))
+
+    def test_doorway_to_missing_feature_fails(self) -> None:
+        feature(self.base, "doorway.w1-atrium-1")["properties"]["connects"] = ["hall.w1", "walkway.nowhere"]
+        self.assertIn(
+            "doorway.w1-atrium-1: connects 'walkway.nowhere', which is not in the base map",
+            messages(checks.check_basemap(self.base)),
+        )
+
+    def test_label_for_missing_feature_fails(self) -> None:
+        feature(self.base, "label.hall-w1")["properties"]["labelFor"] = "hall.w9"
+        self.assertIn("label.hall-w1: labelFor 'hall.w9' is not in the base map", messages(checks.check_basemap(self.base)))
+
+    def test_clockwise_ring_fails(self) -> None:
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        ring.reverse()
+        self.assertTrue(any("clockwise" in m for m in messages(checks.check_basemap(self.base))))
+
+    def test_open_ring_fails(self) -> None:
+        feature(self.base, "hall.w1")["geometry"]["coordinates"][0].pop()
+        self.assertIn("hall.w1: ring 0 is not closed", messages(checks.check_basemap(self.base)))
+
+    def test_eight_decimals_fails(self) -> None:
+        feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"] = [139.79510001, 35.6288]
+        self.assertTrue(any("more than 7 decimals" in m for m in messages(checks.check_basemap(self.base))))
+
+    def test_source_without_url_or_page_fails(self) -> None:
+        feature(self.base, "hall.w1")["properties"]["source"] = {"kind": "official", "document": "Floor map"}
+        self.assertTrue(any(m.startswith("hall.w1 (properties.source)") for m in messages(checks.check_basemap(self.base))))
+
+
+class EventLayerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+        self.layer = load(mapdata.FIXTURE_EVENT_LAYER)
+
+    def check(self) -> list[str]:
+        return messages(checks.check_event_layer(self.layer, "event layer", self.base))
+
+    def test_fixture_is_valid(self) -> None:
+        self.assertEqual(self.check(), [])
+
+    def test_feature_without_source_fails(self) -> None:
+        del feature(self.layer, "entrance.west-main")["properties"]["source"]
+        self.assertIn("entrance.west-main: has no source", self.check())
+
+    def test_source_without_url_or_document_page_fails(self) -> None:
+        feature(self.layer, "entrance.west-main")["properties"]["source"] = {"kind": "official", "note": "a poster"}
+        self.assertIn("entrance.west-main: source needs a url, or a document and a page", self.check())
+
+    def test_source_with_document_and_page_passes(self) -> None:
+        feature(self.layer, "entrance.west-main")["properties"]["source"] = {
+            "kind": "official",
+            "document": "C109 Catalog",
+            "page": 12,
+        }
+        self.assertEqual(self.check(), [])
+
+    def test_unofficial_source_fails(self) -> None:
+        feature(self.layer, "entrance.west-main")["properties"]["source"] = {
+            "kind": "osm",
+            "osm": "way/1",
+            "url": "https://www.openstreetmap.org/way/1",
+        }
+        self.assertTrue(any(m.startswith("entrance.west-main (properties.source.kind)") for m in self.check()))
+
+    def test_missing_checked_on_fails(self) -> None:
+        del feature(self.layer, "queue.am-day1")["properties"]["checkedOn"]
+        self.assertIn("queue.am-day1: has no checkedOn date", self.check())
+
+    def test_ticket_without_source_fails(self) -> None:
+        del self.layer["tickets"][0]["source"]
+        self.assertIn("tickets[0] (am): has no source", self.check())
+
+    def test_via_that_is_not_a_vertical_fails(self) -> None:
+        feature(self.layer, "route.am-queue-to-west.1f")["properties"]["via"] = "doorway.w1-atrium-1"
+        self.assertIn(
+            "route.am-queue-to-west.1f: via 'doorway.w1-atrium-1' is not a vertical in the base map",
+            self.check(),
+        )
+
+    def test_via_that_does_not_join_the_levels_fails(self) -> None:
+        feature(self.layer, "route.am-queue-to-west.1f")["properties"]["via"] = "vertical.west-atrium-escalator-1"
+        self.assertTrue(any("does not join levels [1, 2]" in m for m in self.check()))
+
+    def test_continues_to_missing_route_fails(self) -> None:
+        feature(self.layer, "route.am-queue-to-west.1f")["properties"]["continuesTo"] = "route.nowhere"
+        self.assertIn("route.am-queue-to-west.1f: continuesTo 'route.nowhere' is not a route in this file", self.check())
+
+    def test_hall_use_of_missing_hall_fails(self) -> None:
+        feature(self.layer, "hall-use.w1-day1")["properties"]["hall"] = "hall.e9"
+        self.assertIn("hall-use.w1-day1: hall 'hall.e9' is not a hall in the base map", self.check())
+
+    def test_unknown_ticket_fails(self) -> None:
+        feature(self.layer, "queue.am-day1")["properties"]["tickets"] = ["pm"]
+        self.assertIn("queue.am-day1: ticket 'pm' is not in tickets", self.check())
+
+    def test_window_that_ends_before_it_starts_fails(self) -> None:
+        props = feature(self.layer, "area.ticket-exchange-rinkai")["properties"]
+        props["from"] = "13:00"
+        self.assertIn("area.ticket-exchange-rinkai: from 13:00 is not before until 12:30", self.check())
+
+
+class FitTests(unittest.TestCase):
+    def test_fit_reproduces_the_fixture(self) -> None:
+        hall = load(mapdata.FIXTURE_REGISTRATION)["halls"][0]
+        points = hall["controlPoints"]
+        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        for point in points:
+            stored = mapdata.apply_transform(hall["transform"], *point["map"])
+            fitted = mapdata.apply_transform(fit["transform"], *point["map"])
+            self.assertLess(mapdata.distance_meters(stored, fitted), 0.001)
+        self.assertAlmostEqual(fit["rmsMeters"], hall["rmsMeters"], places=2)
+
+    def test_exact_points_have_zero_residuals(self) -> None:
+        transform = [4e-7, 1e-8, 139.794, -1e-8, -4e-7, 35.629]
+        corners = [(0, 0), (1800, 0), (1800, 2680), (0, 2680), (900, 1340)]
+        fit = mapdata.fit_affine(corners, [mapdata.apply_transform(transform, *c) for c in corners])
+        self.assertLess(max(fit["residualsMeters"]), 1e-6)
+        for got, want in zip(fit["transform"], transform):
+            self.assertAlmostEqual(got, want, places=12)
+
+    def test_moved_point_reports_its_residual_in_meters(self) -> None:
+        transform = [4e-7, 0, 139.794, 0, -4e-7, 35.629]
+        corners = [(0, 0), (1800, 0), (1800, 2680), (0, 2680)]
+        lng_lats = [list(mapdata.apply_transform(transform, *c)) for c in corners]
+        # Move one corner of a rectangle 2 m east. An affine fit of four
+        # corners spreads the error evenly: each point is off by 2/4 m.
+        frame = mapdata.LocalFrame(*lng_lats[0])
+        lng_lats[0] = list(frame.to_degrees(2.0, 0.0))
+        fit = mapdata.fit_affine(corners, lng_lats)
+        for residual in fit["residualsMeters"]:
+            self.assertAlmostEqual(residual, 0.5, places=3)
+        self.assertAlmostEqual(fit["rmsMeters"], 0.5, places=3)
+
+    def test_collinear_points_are_refused(self) -> None:
+        with self.assertRaises(ValueError):
+            mapdata.fit_affine([(0, 0), (1, 1), (2, 2)], [(139.79, 35.63), (139.791, 35.631), (139.792, 35.632)])
+
+
+class RegistrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+        self.registration = load(mapdata.FIXTURE_REGISTRATION)
+
+    def check(self) -> list[str]:
+        return messages(checks.check_registration(self.registration, "registration", self.base))
+
+    def test_fixture_is_valid(self) -> None:
+        self.assertEqual(self.check(), [])
+
+    def test_stale_residual_fails(self) -> None:
+        self.registration["halls"][0]["controlPoints"][0]["residualMeters"] = 0.0
+        self.assertTrue(any("stores residual 0.0 m" in m for m in self.check()))
+
+    def test_transform_that_is_not_the_fit_fails(self) -> None:
+        self.registration["halls"][0]["transform"][2] += 0.00001
+        self.assertTrue(any("not the least-squares fit" in m for m in self.check()))
+
+    def test_unknown_hall_fails(self) -> None:
+        self.registration["halls"][0]["hall"] = "hall.w2"
+        self.assertTrue(any("'hall.w2' is not a hall in the base map" in m for m in self.check()))
+
+    def test_three_points_fail(self) -> None:
+        self.registration["halls"][0]["controlPoints"].pop()
+        self.assertTrue(any("at least 4 items" in m for m in self.check()))
+
+
+def make_catalog(path: Path, tables: list[tuple[int, int]], comiket_no: int = 108) -> None:
+    """A tiny Circle.ms main database: one map, the hall 西１ (areaId 9), block ア."""
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        """
+        CREATE TABLE ComiketInfoWC (comiketNo INTEGER, mapSizeW INTEGER, mapSizeH INTEGER,
+                                    map2SizeW INTEGER, map2SizeH INTEGER);
+        CREATE TABLE ComiketMapWC (id INTEGER, name TEXT, filename TEXT, w INTEGER, h INTEGER,
+                                   w2 INTEGER, h2 INTEGER, rotate INTEGER);
+        CREATE TABLE ComiketAreaWC (id INTEGER, name TEXT, mapId INTEGER, x INTEGER, y INTEGER,
+                                    w INTEGER, h INTEGER, x2 INTEGER, y2 INTEGER, w2 INTEGER,
+                                    h2 INTEGER, allFilename TEXT);
+        CREATE TABLE ComiketBlockWC (id INTEGER, name TEXT, areaId INTEGER);
+        CREATE TABLE ComiketLayoutWC (blockId INTEGER, spaceNo INTEGER, xpos2 INTEGER, ypos2 INTEGER,
+                                      layout INTEGER, mapId INTEGER, hallId INTEGER);
+        """
+    )
+    connection.execute("INSERT INTO ComiketInfoWC VALUES (?, 20, 20, 40, 40)", (comiket_no,))
+    connection.execute("INSERT INTO ComiketMapWC VALUES (3, '西12', 'W12', 1800, 1340, 3600, 2680, 0)")
+    connection.execute("INSERT INTO ComiketAreaWC VALUES (9, '西１', 3, 0, 0, 900, 1340, 0, 0, 1800, 2680, 'W1')")
+    connection.execute("INSERT INTO ComiketAreaWC VALUES (10, '西１壁', 3, 0, 0, 0, 0, 0, 0, 0, 0, '')")
+    connection.execute("INSERT INTO ComiketBlockWC VALUES (1, 'ア', 9)")
+    connection.executemany(
+        "INSERT INTO ComiketLayoutWC VALUES (1, ?, ?, ?, 1, 3, 9)",
+        [(index + 1, x, y) for index, (x, y) in enumerate(tables)],
+    )
+    connection.commit()
+    connection.close()
+
+
+class TableTests(unittest.TestCase):
+    """The acceptance criterion: the check fails when a table lies outside its hall."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+        self.registration = load(mapdata.FIXTURE_REGISTRATION)
+        self.path = Path(self.directory.name) / "main.sqlite"
+
+    def run_check(self, tables: list[tuple[int, int]]) -> list[checks.Problem]:
+        make_catalog(self.path, tables)
+        self.registration["catalogSha256"] = mapdata.sha256_file(self.path)
+        return checks.check_tables(self.registration, self.base, mapdata.open_catalog(self.path))
+
+    def test_tables_inside_the_hall_pass(self) -> None:
+        self.assertEqual(self.run_check([(100, 100), (1600, 2400), (800, 1300)]), [])
+
+    def test_table_outside_the_hall_fails(self) -> None:
+        # x = 2000 is past the hall's east wall (1800 units, about 63 m wide).
+        problems = self.run_check([(100, 100), (2000, 100)])
+        errors = messages(problems)
+        self.assertEqual(len(errors), 1)
+        self.assertRegex(errors[0], r"^西１ \(hall\.w1\): table ア02 lies \d+\.\d\d m outside the hall$")
+
+    def test_table_past_the_wall_by_a_few_units_fails(self) -> None:
+        # The table's east edge at 1810 is 10 units (about 35 cm) past the wall.
+        self.assertEqual(len(messages(self.run_check([(1770, 100)]))), 1)
+
+    def test_other_catalog_warns(self) -> None:
+        make_catalog(self.path, [(100, 100)])
+        problems = checks.check_tables(self.registration | {"catalogSha256": "0" * 64}, self.base, mapdata.open_catalog(self.path))
+        self.assertEqual(messages(problems), [])
+        self.assertTrue(any("differs" in m for m in messages(problems, "warning")))
+
+    def test_other_comiket_fails(self) -> None:
+        make_catalog(self.path, [(100, 100)], comiket_no=109)
+        problems = checks.check_tables(self.registration, self.base, mapdata.open_catalog(self.path))
+        self.assertTrue(any("the catalog is C109" in m for m in messages(problems)))
+
+    def test_hall_without_registration_warns(self) -> None:
+        make_catalog(self.path, [(100, 100)])
+        self.registration["halls"] = []
+        problems = checks.check_tables(self.registration, self.base, mapdata.open_catalog(self.path))
+        self.assertTrue(any("no registration" in m for m in messages(problems, "warning")))
+
+    def test_command_line_exits_one_when_a_table_is_outside(self) -> None:
+        make_catalog(self.path, [(2000, 100)])
+        registration = self.registration | {"catalogSha256": mapdata.sha256_file(self.path)}
+        registration_path = Path(self.directory.name) / "registration-c108.json"
+        registration_path.write_text(json.dumps(registration), encoding="utf-8")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = check.main(
+                [
+                    "--no-fixtures",
+                    "--base-map",
+                    str(mapdata.FIXTURE_BASE_MAP),
+                    "--registration",
+                    str(registration_path),
+                    "--catalog",
+                    str(self.path),
+                ]
+            )
+        self.assertEqual(status, 1, output.getvalue())
+        self.assertIn("table ア01 lies", output.getvalue())
+
+
+class HallBoxTests(unittest.TestCase):
+    def test_wrong_high_resolution_box_falls_back_to_the_scaled_box(self) -> None:
+        # C108 西２: x2 = 900 is the low-resolution value; its tables start at 1980.
+        hall = {"x": 900, "y": 0, "w": 900, "h": 1340, "x2": 900, "y2": 0, "w2": 1800, "h2": 2680}
+        tables = [mapdata.CatalogTable(1, "あ", 1, 1980, 0, 1, 3, 8), mapdata.CatalogTable(1, "あ", 2, 3560, 2600, 1, 3, 8)]
+        self.assertEqual(mapdata.hall_box(hall, tables, 40, 40, 2, 2), [1800, 0, 1800, 2680])
+
+
+class StyleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.light = load(mapdata.STYLE_FILES["light"])
+        self.dark = load(mapdata.STYLE_FILES["dark"])
+
+    def test_committed_files_match_the_generator(self) -> None:
+        self.assertEqual(make_styles.check_committed(), [])
+
+    def test_light_and_dark_have_the_same_layers_and_sources(self) -> None:
+        self.assertEqual([l["id"] for l in self.light["layers"]], [l["id"] for l in self.dark["layers"]])
+        self.assertEqual(set(self.light["sources"]), set(make_styles.SOURCES))
+        self.assertEqual(set(self.dark["sources"]), set(make_styles.SOURCES))
+
+    def test_every_layer_filters_by_level(self) -> None:
+        for layer in self.light["layers"]:
+            with self.subTest(layer=layer["id"]):
+                self.assertTrue(layer["id"].startswith("venue-"))
+                self.assertIn(layer["source"], make_styles.SOURCES)
+                on_level = ["in", 1, ["get", "levels"]]
+                self.assertIn(layer["filter"][2], (on_level, ["!", on_level]))
+
+    def test_filter_for_a_day_and_time(self) -> None:
+        metadata = {"cominavi:filter": ["==", ["get", "class"], "area"], "cominavi:level": "on", "cominavi:day": True}
+        self.assertEqual(
+            make_styles.venue_filter(metadata, 2, 1, "12:30"),
+            [
+                "all",
+                ["==", ["get", "class"], "area"],
+                ["in", 2, ["get", "levels"]],
+                ["in", 1, ["get", "days"]],
+                ["any", ["!", ["has", "from"]], ["<=", ["get", "from"], "12:30"]],
+                ["any", ["!", ["has", "until"]], [">", ["get", "until"], "12:30"]],
+            ],
+        )
+
+    def test_other_level_layers_negate_the_level(self) -> None:
+        layer = next(l for l in self.light["layers"] if l["id"] == "venue-hall-other-level-outline")
+        self.assertEqual(layer["filter"][2], ["!", ["in", 1, ["get", "levels"]]])
+
+    def test_zoom_rules(self) -> None:
+        minzoom = {l["id"]: l["minzoom"] for l in self.light["layers"]}
+        self.assertEqual(minzoom["venue-site-fill"], 14)
+        self.assertEqual(minzoom["venue-hall-label"], 15)
+        self.assertEqual(minzoom["venue-event-route-line"], 15.5)
+        self.assertEqual(minzoom["venue-doorway"], 16.5)
+        self.assertEqual(minzoom["venue-table-fill"], 17)
+        self.assertEqual(minzoom["venue-block-label"], 17)
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_repository_data_passes(self) -> None:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = check.main([])
+        self.assertEqual(status, 0, output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

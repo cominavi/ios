@@ -1,0 +1,1783 @@
+{
+  "version": 8,
+  "name": "ComiNavi Venue Light",
+  "metadata": {
+    "cominavi:generatedBy": "Tools/MapPreview/make_styles.py",
+    "cominavi:design": "docs/design/map-vector.md",
+    "cominavi:levels": [
+      1,
+      2,
+      4
+    ],
+    "cominavi:defaultLevel": 1
+  },
+  "glyphs": "https://font.americanamap.org/{fontstack}/{range}.pbf",
+  "sources": {
+    "venue-base": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "venue-event": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "venue-tables": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "venue-block-labels": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    },
+    "venue-hall-use": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "venue-site-fill",
+      "type": "fill",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "site"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "site"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(32, 24%, 91%)"
+      }
+    },
+    {
+      "id": "venue-site-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "site"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "site"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(30, 12%, 70%)",
+        "line-width": 1
+      }
+    },
+    {
+      "id": "venue-walkway-fill",
+      "type": "fill",
+      "source": "venue-base",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "walkway"
+          ],
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Polygon"
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "walkway"
+          ],
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Polygon"
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(36, 30%, 96%)"
+      }
+    },
+    {
+      "id": "venue-walkway-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "walkway"
+          ],
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Polygon"
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "walkway"
+          ],
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Polygon"
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(30, 12%, 76%)",
+        "line-width": 0.8
+      }
+    },
+    {
+      "id": "venue-walkway-path",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "walkway"
+          ],
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "LineString"
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "walkway"
+          ],
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "LineString"
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "hsl(30, 10%, 58%)",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          1.2,
+          19,
+          3
+        ],
+        "line-dasharray": [
+          2,
+          1.5
+        ]
+      }
+    },
+    {
+      "id": "venue-building-fill",
+      "type": "fill",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(30, 10%, 84%)"
+      }
+    },
+    {
+      "id": "venue-building-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "building"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(30, 8%, 60%)",
+        "line-width": 1
+      }
+    },
+    {
+      "id": "venue-hall-fill",
+      "type": "fill",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(0, 0%, 100%)"
+      }
+    },
+    {
+      "id": "venue-hall-use-fill",
+      "type": "fill",
+      "source": "venue-hall-use",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "purpose"
+          ],
+          "circles",
+          "hsl(212, 75%, 55%)",
+          "corporate",
+          "hsl(28, 90%, 52%)",
+          "cosplay",
+          "hsl(300, 50%, 55%)",
+          "changingRoom",
+          "hsl(178, 55%, 38%)",
+          "closed",
+          "hsl(0, 0%, 45%)",
+          "other",
+          "hsl(250, 20%, 55%)",
+          "hsl(250, 20%, 55%)"
+        ],
+        "fill-opacity": 0.16
+      }
+    },
+    {
+      "id": "venue-hall-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "hsl(220, 12%, 34%)",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.8,
+          18,
+          2
+        ]
+      }
+    },
+    {
+      "id": "venue-hall-other-level-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        "cominavi:level": "off"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "hall"
+        ],
+        [
+          "!",
+          [
+            "in",
+            1,
+            [
+              "get",
+              "levels"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(220, 8%, 55%)",
+        "line-width": 1,
+        "line-dasharray": [
+          3,
+          2
+        ],
+        "line-opacity": 0.7
+      }
+    },
+    {
+      "id": "venue-event-area-fill",
+      "type": "fill",
+      "source": "venue-event",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "area"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "area"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "cosplay",
+          "hsl(300, 50%, 55%)",
+          "changingRoom",
+          "hsl(178, 55%, 38%)",
+          "ticketExchange",
+          "hsl(48, 90%, 45%)",
+          "corporate",
+          "hsl(28, 90%, 52%)",
+          "other",
+          "hsl(250, 20%, 55%)",
+          "hsl(250, 20%, 55%)"
+        ],
+        "fill-opacity": 0.22
+      }
+    },
+    {
+      "id": "venue-event-area-outline",
+      "type": "line",
+      "source": "venue-event",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "area"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "area"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "cosplay",
+          "hsl(300, 50%, 55%)",
+          "changingRoom",
+          "hsl(178, 55%, 38%)",
+          "ticketExchange",
+          "hsl(48, 90%, 45%)",
+          "corporate",
+          "hsl(28, 90%, 52%)",
+          "other",
+          "hsl(250, 20%, 55%)",
+          "hsl(250, 20%, 55%)"
+        ],
+        "line-width": 1.2
+      }
+    },
+    {
+      "id": "venue-event-queue-fill",
+      "type": "fill",
+      "source": "venue-event",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "queueArea"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "queueArea"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(42, 95%, 50%)",
+        "fill-opacity": 0.22
+      }
+    },
+    {
+      "id": "venue-event-queue-outline",
+      "type": "line",
+      "source": "venue-event",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "queueArea"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "queueArea"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(42, 95%, 50%)",
+        "line-width": 1.2,
+        "line-dasharray": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "venue-table-fill",
+      "type": "fill",
+      "source": "venue-tables",
+      "minzoom": 17,
+      "metadata": {
+        "cominavi:filter": true,
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        true,
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": [
+          "coalesce",
+          [
+            "get",
+            "color"
+          ],
+          "hsl(220, 14%, 95%)"
+        ]
+      }
+    },
+    {
+      "id": "venue-table-outline",
+      "type": "line",
+      "source": "venue-tables",
+      "minzoom": 17,
+      "metadata": {
+        "cominavi:filter": true,
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        true,
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(220, 8%, 52%)",
+        "line-width": 0.5
+      }
+    },
+    {
+      "id": "venue-event-route-line",
+      "type": "line",
+      "source": "venue-event",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "route"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "route"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "arrival",
+          "hsl(145, 63%, 32%)",
+          "exit",
+          "hsl(0, 72%, 48%)",
+          "transfer",
+          "hsl(265, 50%, 50%)",
+          "hsl(145, 63%, 32%)"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          2.5,
+          19,
+          6
+        ]
+      }
+    },
+    {
+      "id": "venue-event-route-arrow",
+      "type": "symbol",
+      "source": "venue-event",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "route"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "route"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 60,
+        "text-field": ">",
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          11,
+          19,
+          18
+        ],
+        "text-keep-upright": false,
+        "text-rotation-alignment": "map",
+        "text-allow-overlap": true,
+        "text-ignore-placement": true
+      },
+      "paint": {
+        "text-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "arrival",
+          "hsl(145, 63%, 32%)",
+          "exit",
+          "hsl(0, 72%, 48%)",
+          "transfer",
+          "hsl(265, 50%, 50%)",
+          "hsl(145, 63%, 32%)"
+        ],
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-doorway",
+      "type": "circle",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "doorway"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "doorway"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-color": "hsl(28, 80%, 42%)",
+        "circle-radius": 3,
+        "circle-stroke-color": "hsl(0, 0%, 100%)",
+        "circle-stroke-width": 1
+      }
+    },
+    {
+      "id": "venue-vertical",
+      "type": "circle",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "vertical"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "vertical"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-color": "hsl(220, 62%, 42%)",
+        "circle-radius": 8,
+        "circle-stroke-color": "hsl(0, 0%, 100%)",
+        "circle-stroke-width": 1
+      }
+    },
+    {
+      "id": "venue-vertical-letter",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "vertical"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "vertical"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "stairs",
+          "S",
+          "escalator",
+          "ES",
+          "elevator",
+          "EV",
+          "?"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": 9,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": true,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(0, 0%, 100%)"
+      }
+    },
+    {
+      "id": "venue-facility",
+      "type": "circle",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            false,
+            true
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            false,
+            true
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-color": "hsl(200, 72%, 36%)",
+        "circle-radius": 5,
+        "circle-stroke-color": "hsl(0, 0%, 100%)",
+        "circle-stroke-width": 1
+      }
+    },
+    {
+      "id": "venue-station",
+      "type": "circle",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            true,
+            false
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            true,
+            false
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-color": "hsl(214, 80%, 32%)",
+        "circle-radius": 6,
+        "circle-stroke-color": "hsl(0, 0%, 100%)",
+        "circle-stroke-width": 1.5
+      }
+    },
+    {
+      "id": "venue-event-entrance",
+      "type": "circle",
+      "source": "venue-event",
+      "minzoom": 15,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "entrance"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "entrance"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-color": "hsl(145, 63%, 32%)",
+        "circle-radius": 6,
+        "circle-stroke-color": "hsl(0, 0%, 100%)",
+        "circle-stroke-width": 1.5
+      }
+    },
+    {
+      "id": "venue-facility-label",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 18,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            false,
+            true
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            false,
+            true
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Regular"
+        ],
+        "text-size": 11,
+        "text-offset": [
+          0,
+          1.1
+        ],
+        "text-anchor": "top",
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(200, 72%, 36%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-station-label",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            true,
+            false
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            true,
+            false
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": 12,
+        "text-offset": [
+          0,
+          1.2
+        ],
+        "text-anchor": "top",
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(214, 80%, 32%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-event-entrance-label",
+      "type": "symbol",
+      "source": "venue-event",
+      "minzoom": 15,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "entrance"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "entrance"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": 12,
+        "text-offset": [
+          0,
+          1.2
+        ],
+        "text-anchor": "top",
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(145, 63%, 32%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-hall-other-level-label",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 15,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "label"
+        ],
+        "cominavi:level": "off"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "label"
+        ],
+        [
+          "!",
+          [
+            "in",
+            1,
+            [
+              "get",
+              "levels"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Regular"
+        ],
+        "text-size": 12,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(220, 8%, 50%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-hall-label",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 15,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "label"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "label"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15,
+          12,
+          18,
+          16
+        ],
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(220, 18%, 18%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-block-label",
+      "type": "symbol",
+      "source": "venue-block-labels",
+      "minzoom": 17,
+      "metadata": {
+        "cominavi:filter": true,
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        true,
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          17,
+          13,
+          20,
+          22
+        ],
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(220, 18%, 18%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    }
+  ]
+}

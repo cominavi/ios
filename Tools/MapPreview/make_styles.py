@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Write the venue overlay styles, `VenueLight.json` and `VenueDark.json`.
+
+    python3 Tools/MapPreview/make_styles.py          # write both files
+    python3 Tools/MapPreview/make_styles.py --check  # fail if they differ
+
+Both files come from the one layer list below with two palettes, so they have
+the same sources and layer ids (docs/design/map-vector.md, "Style"). The iOS
+app bundles them from `ComiNavi/Resources/MapStyles/`; the preview tool loads
+the same files. Edit this script, not the JSON.
+
+Filters. Each venue layer's `metadata` holds what the runtime needs to set the
+level, the day and the time:
+
+- `cominavi:filter`: the layer's own filter (class, geometry type).
+- `cominavi:level`: `"on"` draws features whose `levels` has the current level;
+  `"off"` draws the others (the faint outline of a hall on another floor).
+- `cominavi:day`: `true` on event layers: they also take the selected day and
+  time.
+
+The runtime sets each layer's filter to `venue_filter(...)` below (the same
+function is in `web/app.js`, and #79 ports it to Swift). The files hold the
+filter for level 1 with no day: 1F is the default level.
+
+Text. Symbol layers draw `["get", "label"]`: the runtime copies the display
+language's `name` (falling back to `en`, then `ja`) into a flat `label`
+property, because nested GeoJSON objects do not reach style expressions.
+Tables take an optional `color` property, the genre colour.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import mapdata  # noqa: E402
+
+GLYPHS = "https://font.americanamap.org/{fontstack}/{range}.pbf"
+REGULAR = ["Americana-Regular"]
+BOLD = ["Americana-Bold"]
+SOURCES = ("venue-base", "venue-event", "venue-tables", "venue-block-labels", "venue-hall-use")
+
+PALETTES: dict[str, dict[str, str]] = {
+    "light": {
+        "site": "hsl(32, 24%, 91%)",
+        "siteLine": "hsl(30, 12%, 70%)",
+        "walkway": "hsl(36, 30%, 96%)",
+        "walkwayLine": "hsl(30, 12%, 76%)",
+        "path": "hsl(30, 10%, 58%)",
+        "building": "hsl(30, 10%, 84%)",
+        "buildingLine": "hsl(30, 8%, 60%)",
+        "hall": "hsl(0, 0%, 100%)",
+        "hallLine": "hsl(220, 12%, 34%)",
+        "otherLevel": "hsl(220, 8%, 55%)",
+        "table": "hsl(220, 14%, 95%)",
+        "tableLine": "hsl(220, 8%, 52%)",
+        "circles": "hsl(212, 75%, 55%)",
+        "corporate": "hsl(28, 90%, 52%)",
+        "cosplay": "hsl(300, 50%, 55%)",
+        "changingRoom": "hsl(178, 55%, 38%)",
+        "ticketExchange": "hsl(48, 90%, 45%)",
+        "closed": "hsl(0, 0%, 45%)",
+        "other": "hsl(250, 20%, 55%)",
+        "queue": "hsl(42, 95%, 50%)",
+        "arrival": "hsl(145, 63%, 32%)",
+        "exit": "hsl(0, 72%, 48%)",
+        "transfer": "hsl(265, 50%, 50%)",
+        "doorway": "hsl(28, 80%, 42%)",
+        "vertical": "hsl(220, 62%, 42%)",
+        "facility": "hsl(200, 72%, 36%)",
+        "station": "hsl(214, 80%, 32%)",
+        "entrance": "hsl(145, 63%, 32%)",
+        "symbolText": "hsl(0, 0%, 100%)",
+        "text": "hsl(220, 18%, 18%)",
+        "textFaint": "hsl(220, 8%, 50%)",
+        "halo": "hsl(0, 0%, 100%)",
+    },
+    "dark": {
+        "site": "hsl(30, 14%, 14%)",
+        "siteLine": "hsl(30, 8%, 34%)",
+        "walkway": "hsl(30, 10%, 18%)",
+        "walkwayLine": "hsl(30, 8%, 30%)",
+        "path": "hsl(30, 8%, 48%)",
+        "building": "hsl(30, 6%, 21%)",
+        "buildingLine": "hsl(30, 6%, 40%)",
+        "hall": "hsl(220, 10%, 25%)",
+        "hallLine": "hsl(220, 14%, 72%)",
+        "otherLevel": "hsl(220, 8%, 52%)",
+        "table": "hsl(220, 10%, 33%)",
+        "tableLine": "hsl(220, 8%, 58%)",
+        "circles": "hsl(212, 75%, 62%)",
+        "corporate": "hsl(28, 90%, 58%)",
+        "cosplay": "hsl(300, 50%, 66%)",
+        "changingRoom": "hsl(178, 50%, 50%)",
+        "ticketExchange": "hsl(48, 90%, 55%)",
+        "closed": "hsl(0, 0%, 60%)",
+        "other": "hsl(250, 25%, 68%)",
+        "queue": "hsl(42, 95%, 55%)",
+        "arrival": "hsl(145, 55%, 52%)",
+        "exit": "hsl(0, 75%, 62%)",
+        "transfer": "hsl(265, 55%, 70%)",
+        "doorway": "hsl(28, 80%, 58%)",
+        "vertical": "hsl(220, 62%, 62%)",
+        "facility": "hsl(200, 65%, 55%)",
+        "station": "hsl(214, 70%, 60%)",
+        "entrance": "hsl(145, 55%, 52%)",
+        "symbolText": "hsl(220, 20%, 10%)",
+        "text": "hsl(30, 12%, 90%)",
+        "textFaint": "hsl(30, 6%, 62%)",
+        "halo": "hsl(30, 20%, 10%)",
+    },
+}
+
+
+def is_class(*classes: str) -> list[Any]:
+    if len(classes) == 1:
+        return ["==", ["get", "class"], classes[0]]
+    return ["match", ["get", "class"], list(classes), True, False]
+
+
+def is_geometry(kind: str) -> list[Any]:
+    return ["==", ["geometry-type"], kind]
+
+
+def venue_filter(metadata: dict[str, Any], level: int, day: int | None = None, time: str | None = None) -> list[Any]:
+    """The filter a venue layer takes for a level, a day and a local time.
+
+    `day` None draws every day (outside the event); `time` `"HH:MM"` draws only
+    features whose `from`/`until` window holds it.
+    """
+    on_level: list[Any] = ["in", level, ["get", "levels"]]
+    parts: list[Any] = ["all", metadata["cominavi:filter"]]
+    parts.append(on_level if metadata.get("cominavi:level", "on") == "on" else ["!", on_level])
+    if metadata.get("cominavi:day"):
+        if day is not None:
+            parts.append(["in", day, ["get", "days"]])
+        if time is not None:
+            parts.append(["any", ["!", ["has", "from"]], ["<=", ["get", "from"], time]])
+            parts.append(["any", ["!", ["has", "until"]], [">", ["get", "until"], time]])
+    return parts
+
+
+def by_kind(colors: dict[str, str], key: str, kinds: list[str], fallback: str) -> list[Any]:
+    expression: list[Any] = ["match", ["get", key]]
+    for kind in kinds:
+        expression += [kind, colors[kind]]
+    return expression + [colors[fallback]]
+
+
+def layers(c: dict[str, str]) -> list[dict[str, Any]]:
+    halo = {"text-halo-color": c["halo"], "text-halo-width": 1.4}
+    upright = {
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": False,
+        "text-ignore-placement": False,
+    }
+    purposes = ["circles", "corporate", "cosplay", "changingRoom", "closed", "other"]
+    area_kinds = ["cosplay", "changingRoom", "ticketExchange", "corporate", "other"]
+    kind_letter = ["match", ["get", "kind"], "stairs", "S", "escalator", "ES", "elevator", "EV", "?"]
+
+    def layer(layer_id: str, kind: str, source: str, minzoom: float, cls_filter: Any, *, level: str = "on", **rest: Any) -> dict[str, Any]:
+        metadata = {"cominavi:filter": cls_filter, "cominavi:level": level}
+        if source == "venue-event":
+            metadata["cominavi:day"] = True
+        result = {
+            "id": layer_id,
+            "type": kind,
+            "source": source,
+            "minzoom": minzoom,
+            "metadata": metadata,
+            "filter": venue_filter(metadata, 1),
+        }
+        result.update(rest)
+        return result
+
+    walkway_polygon = ["all", is_class("walkway"), is_geometry("Polygon")]
+    facility_station = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], True, False]]
+    facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
+    return [
+        # 14: the venue boundary covers OpenStreetMap; buildings and halls.
+        layer("venue-site-fill", "fill", "venue-base", 14, is_class("site"), paint={"fill-color": c["site"]}),
+        layer("venue-site-outline", "line", "venue-base", 14, is_class("site"), paint={"line-color": c["siteLine"], "line-width": 1}),
+        # 15.5: walkways.
+        layer("venue-walkway-fill", "fill", "venue-base", 15.5, walkway_polygon, paint={"fill-color": c["walkway"]}),
+        layer("venue-walkway-outline", "line", "venue-base", 15.5, walkway_polygon, paint={"line-color": c["walkwayLine"], "line-width": 0.8}),
+        layer(
+            "venue-walkway-path",
+            "line",
+            "venue-base",
+            15.5,
+            ["all", is_class("walkway"), is_geometry("LineString")],
+            layout={"line-cap": "round", "line-join": "round"},
+            paint={"line-color": c["path"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1.2, 19, 3], "line-dasharray": [2, 1.5]},
+        ),
+        layer("venue-building-fill", "fill", "venue-base", 14, is_class("building"), paint={"fill-color": c["building"]}),
+        layer("venue-building-outline", "line", "venue-base", 14, is_class("building"), paint={"line-color": c["buildingLine"], "line-width": 1}),
+        layer("venue-hall-fill", "fill", "venue-base", 14, is_class("hall"), paint={"fill-color": c["hall"]}),
+        # 15.5: the purpose of each hall on the selected day.
+        layer(
+            "venue-hall-use-fill",
+            "fill",
+            "venue-hall-use",
+            15.5,
+            is_class("hall"),
+            paint={"fill-color": by_kind(c, "purpose", purposes, "other"), "fill-opacity": 0.16},
+        ),
+        layer(
+            "venue-hall-outline",
+            "line",
+            "venue-base",
+            14,
+            is_class("hall"),
+            layout={"line-join": "round"},
+            paint={"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.8, 18, 2]},
+        ),
+        layer(
+            "venue-hall-other-level-outline",
+            "line",
+            "venue-base",
+            14,
+            is_class("hall"),
+            level="off",
+            paint={"line-color": c["otherLevel"], "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.7},
+        ),
+        # 16.5: event areas; 15.5: queue areas.
+        layer(
+            "venue-event-area-fill",
+            "fill",
+            "venue-event",
+            16.5,
+            is_class("area"),
+            paint={"fill-color": by_kind(c, "kind", area_kinds, "other"), "fill-opacity": 0.22},
+        ),
+        layer(
+            "venue-event-area-outline",
+            "line",
+            "venue-event",
+            16.5,
+            is_class("area"),
+            paint={"line-color": by_kind(c, "kind", area_kinds, "other"), "line-width": 1.2},
+        ),
+        layer("venue-event-queue-fill", "fill", "venue-event", 15.5, is_class("queueArea"), paint={"fill-color": c["queue"], "fill-opacity": 0.22}),
+        layer(
+            "venue-event-queue-outline",
+            "line",
+            "venue-event",
+            15.5,
+            is_class("queueArea"),
+            paint={"line-color": c["queue"], "line-width": 1.2, "line-dasharray": [2, 1]},
+        ),
+        # 17: tables.
+        layer("venue-table-fill", "fill", "venue-tables", 17, True, paint={"fill-color": ["coalesce", ["get", "color"], c["table"]]}),
+        layer("venue-table-outline", "line", "venue-tables", 17, True, paint={"line-color": c["tableLine"], "line-width": 0.5}),
+        # 15.5: routes; the coordinate order is the direction of travel.
+        layer(
+            "venue-event-route-line",
+            "line",
+            "venue-event",
+            15.5,
+            is_class("route"),
+            layout={"line-cap": "round", "line-join": "round"},
+            paint={
+                "line-color": by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival"),
+                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 2.5, 19, 6],
+            },
+        ),
+        layer(
+            "venue-event-route-arrow",
+            "symbol",
+            "venue-event",
+            15.5,
+            is_class("route"),
+            layout={
+                "symbol-placement": "line",
+                "symbol-spacing": 60,
+                "text-field": ">",  # ASCII: the Americana glyph server has no arrow glyphs
+                "text-font": BOLD,
+                "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 11, 19, 18],
+                "text-keep-upright": False,
+                "text-rotation-alignment": "map",
+                "text-allow-overlap": True,
+                "text-ignore-placement": True,
+            },
+            paint={"text-color": by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival"), **halo},
+        ),
+        # 16.5: doorways, stairs, escalators, elevators and facilities; 14: stations.
+        layer(
+            "venue-doorway",
+            "circle",
+            "venue-base",
+            16.5,
+            is_class("doorway"),
+            paint={"circle-color": c["doorway"], "circle-radius": 3, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
+        ),
+        layer(
+            "venue-vertical",
+            "circle",
+            "venue-base",
+            16.5,
+            is_class("vertical"),
+            paint={"circle-color": c["vertical"], "circle-radius": 8, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
+        ),
+        layer(
+            "venue-vertical-letter",
+            "symbol",
+            "venue-base",
+            16.5,
+            is_class("vertical"),
+            layout={"text-field": kind_letter, "text-font": BOLD, "text-size": 9, **upright, "text-allow-overlap": True},
+            paint={"text-color": c["symbolText"]},
+        ),
+        layer(
+            "venue-facility",
+            "circle",
+            "venue-base",
+            16.5,
+            facility_other,
+            paint={"circle-color": c["facility"], "circle-radius": 5, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
+        ),
+        layer(
+            "venue-station",
+            "circle",
+            "venue-base",
+            14,
+            facility_station,
+            paint={"circle-color": c["station"], "circle-radius": 6, "circle-stroke-color": c["halo"], "circle-stroke-width": 1.5},
+        ),
+        # 15: entrances.
+        layer(
+            "venue-event-entrance",
+            "circle",
+            "venue-event",
+            15,
+            is_class("entrance"),
+            paint={"circle-color": c["entrance"], "circle-radius": 6, "circle-stroke-color": c["halo"], "circle-stroke-width": 1.5},
+        ),
+        # Labels, lowest priority first: a symbol layer higher up is placed first.
+        layer(
+            "venue-facility-label",
+            "symbol",
+            "venue-base",
+            18,
+            facility_other,
+            layout={"text-field": ["get", "label"], "text-font": REGULAR, "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", **upright},
+            paint={"text-color": c["facility"], **halo},
+        ),
+        layer(
+            "venue-station-label",
+            "symbol",
+            "venue-base",
+            14,
+            facility_station,
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
+            paint={"text-color": c["station"], **halo},
+        ),
+        layer(
+            "venue-event-entrance-label",
+            "symbol",
+            "venue-event",
+            15,
+            is_class("entrance"),
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
+            paint={"text-color": c["entrance"], **halo},
+        ),
+        layer(
+            "venue-hall-other-level-label",
+            "symbol",
+            "venue-base",
+            15,
+            is_class("label"),
+            level="off",
+            layout={"text-field": ["get", "label"], "text-font": REGULAR, "text-size": 12, **upright},
+            paint={"text-color": c["textFaint"], **halo},
+        ),
+        layer(
+            "venue-hall-label",
+            "symbol",
+            "venue-base",
+            15,
+            is_class("label"),
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 15, 12, 18, 16], **upright},
+            paint={"text-color": c["text"], **halo},
+        ),
+        # 17: block letters, placed before every other label.
+        layer(
+            "venue-block-label",
+            "symbol",
+            "venue-block-labels",
+            17,
+            True,
+            layout={
+                "text-field": ["get", "label"],
+                "text-font": BOLD,
+                "text-size": ["interpolate", ["linear"], ["zoom"], 17, 13, 20, 22],
+                **upright,
+            },
+            paint={"text-color": c["text"], **halo},
+        ),
+    ]
+
+
+def style(theme: str) -> dict[str, Any]:
+    return {
+        "version": 8,
+        "name": f"ComiNavi Venue {theme.capitalize()}",
+        "metadata": {
+            "cominavi:generatedBy": "Tools/MapPreview/make_styles.py",
+            "cominavi:design": "docs/design/map-vector.md",
+            "cominavi:levels": list(mapdata.LEVELS),
+            "cominavi:defaultLevel": 1,
+        },
+        "glyphs": GLYPHS,
+        "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}} for name in SOURCES},
+        "layers": layers(PALETTES[theme]),
+    }
+
+
+def render(theme: str) -> str:
+    return json.dumps(style(theme), ensure_ascii=False, indent=2) + "\n"
+
+
+def check_committed() -> list[Any]:
+    """Problems when the committed style files are not what this script writes."""
+    from checks import Problem, display
+
+    problems = []
+    for theme, path in mapdata.STYLE_FILES.items():
+        if not path.exists():
+            problems.append(Problem(display(path), "file", "is missing; run python3 Tools/MapPreview/make_styles.py"))
+        elif path.read_text(encoding="utf-8") != render(theme):
+            problems.append(Problem(display(path), "file", "differs from make_styles.py; edit the script and run it"))
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    if args.check:
+        problems = check_committed()
+        for problem in problems:
+            print(problem)
+        return 1 if problems else 0
+    for theme, path in mapdata.STYLE_FILES.items():
+        path.write_text(render(theme), encoding="utf-8")
+        print(f"wrote {path.relative_to(mapdata.PROJECT_ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
