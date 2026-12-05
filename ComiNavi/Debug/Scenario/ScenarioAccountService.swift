@@ -6,9 +6,8 @@ import Foundation
 /// then answers the way the service does.
 struct ScenarioAccountService: ProfileAccountServicing {
     let profileService: ScenarioProfileService
-    /// Copies fail as the service answers when Circle.ms refuses to renew
-    /// the connection it keeps.
-    var circlemsRefused = false
+    /// How copies to Circle.ms answer (`-cominavi-scenario-circlems`).
+    var circlemsMode = AppScenario.CirclemsMode.copies
 
     func revokeSession() async throws {
         try await Task.sleep(for: .milliseconds(600))
@@ -28,14 +27,28 @@ struct ScenarioAccountService: ProfileAccountServicing {
     }
 
     func syncCirclemsFavorites(eventNumber: Int) async throws -> CirclemsFavoriteSyncResult {
-        try await Task.sleep(for: .milliseconds(800))
-        if circlemsRefused {
+        // Long enough to see the page's copying state.
+        try await Task.sleep(for: .seconds(2))
+        switch circlemsMode {
+        case .copies:
+            break
+        case .refused:
             AppScenario.log.notice("Refused the Circle.ms copy of C\(eventNumber, privacy: .public)")
             throw CominaviServiceError.server(
                 code: "provider_credential_unavailable",
                 message: "Provider credential is unavailable.",
                 status: 404
             )
+        case .signIn:
+            AppScenario.log.notice("Circle.ms asked to sign in again for C\(eventNumber, privacy: .public)")
+            throw CominaviServiceError.server(
+                code: "circlems_reauthorization_required",
+                message: "Circle.ms requires authorization again.",
+                status: 401
+            )
+        case .offline:
+            AppScenario.log.notice("Copy of C\(eventNumber, privacy: .public) failed offline")
+            throw URLError(.notConnectedToInternet)
         }
         AppScenario.log.notice("Copied favorites of C\(eventNumber, privacy: .public) to Circle.ms")
         return CirclemsFavoriteSyncResult(
