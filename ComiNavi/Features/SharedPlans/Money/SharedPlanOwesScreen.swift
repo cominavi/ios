@@ -167,15 +167,16 @@ struct SharedPlanOwesScreen: View {
         return ([header] + lines).joined(separator: "\n")
     }
 
-    /// "You owe ¥4,700 in all" or "You're owed ¥2,000 in all"; nil at zero.
+    /// "You owe ¥4,700" or "You're owed ¥2,000"; nil at zero. The keys say
+    /// "in all" to stay apart from "You owe Ren"; English shows them without.
     static func total(for userID: String?, in settlement: SharedPlanSettlement) -> String? {
         guard let userID else { return nil }
         let net = settlement.net(for: userID)
         if net > 0 {
-            return String(localized: "You owe \(SharedPlanText.yen(net)) in all", table: "SharedPlans", comment: "Who Owes Whom total; the argument is an amount in yen")
+            return String(localized: "You owe \(SharedPlanText.yen(net)) in all", table: "SharedPlans", comment: "Who Owes Whom total; the argument is an amount in yen. English drops \"in all\": the key only keeps it apart from \"You owe %@\" with a person")
         }
         if net < 0 {
-            return String(localized: "You're owed \(SharedPlanText.yen(-net)) in all", table: "SharedPlans", comment: "Who Owes Whom total; the argument is an amount in yen")
+            return String(localized: "You're owed \(SharedPlanText.yen(-net)) in all", table: "SharedPlans", comment: "Who Owes Whom total; the argument is an amount in yen. English drops \"in all\"")
         }
         return nil
     }

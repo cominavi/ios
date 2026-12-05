@@ -17419,12 +17419,12 @@
       }
     },
     "You owe %@ in all" : {
-      "comment" : "Who Owes Whom total; the argument is an amount in yen",
+      "comment" : "Who Owes Whom total; the argument is an amount in yen. English drops \"in all\": the key only keeps it apart from \"You owe %@\" with a person",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You owe %@ in all"
+            "value" : "You owe %@"
           }
         },
         "ja" : {
@@ -17734,12 +17734,12 @@
       }
     },
     "You're owed %@ in all" : {
-      "comment" : "Who Owes Whom total; the argument is an amount in yen",
+      "comment" : "Who Owes Whom total; the argument is an amount in yen. English drops \"in all\"",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You're owed %@ in all"
+            "value" : "You're owed %@"
           }
         },
         "ja" : {
