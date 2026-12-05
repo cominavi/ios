@@ -446,8 +446,14 @@ struct SharedPlanDecideSheet: View {
             }
         case .settleBoughtCount(let quantity):
             guard let want else { return false }
-            return await actions.perform(undo: String(localized: "Corrected how many \(itemName) were bought", table: "SharedPlans", comment: "Undo toast after Decide settles a bought count; the argument is the item")) {
-                try SharedPlanWritePlanner.settleBoughtCount(of: want, to: quantity, in: circle)
+            // Like picking one of the counts, Count Both records the
+            // choice for everyone and has no Undo: Undo could write back
+            // only one of the counts and drop the other purchase.
+            return await write {
+                let writes = try SharedPlanWritePlanner.settleBoughtCount(of: want, to: quantity, in: circle)
+                let outcome = try await model.store.perform(writes, planID: model.planID)
+                if let failure = outcome.failure { throw failure }
+                return outcome.completedCount > 0
             }
         case .selectCandidate(let changeHash):
             let conflictID: String? = switch decision {

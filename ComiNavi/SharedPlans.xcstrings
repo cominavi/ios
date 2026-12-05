@@ -7026,41 +7026,6 @@
         }
       }
     },
-    "Corrected how many %@ were bought" : {
-      "comment" : "Undo toast after Decide settles a bought count; the argument is the item",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrected how many %@ were bought"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の買えた数を直しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 구매 개수를 수정했어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已修改 %@ 的已买数量"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已修改 %@ 的已買數量"
-          }
-        }
-      }
-    },
     "Corrected the bought count" : {
       "comment" : "Undo toast after Correct Bought Count",
       "localizations" : {
