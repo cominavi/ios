@@ -2740,22 +2740,22 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-01",
+    "id": "vertical.east-galleria-stairs-01",
     "class": "vertical",
-    "kind": "escalator",
+    "kind": "stairs",
     "levels": [
      1,
      2
     ],
     "name": {
-     "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Broad stairs between the Galleria 1F and 2F at one end of a void"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2770,7 +2770,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-02",
+    "id": "vertical.east-galleria-escalator-01",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -2779,13 +2779,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Escalators between the Galleria 1F and 2F at one end of a void, opposite the stairs"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2800,22 +2800,22 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-03",
+    "id": "vertical.east-galleria-stairs-02",
     "class": "vertical",
-    "kind": "escalator",
+    "kind": "stairs",
     "levels": [
      1,
      2
     ],
     "name": {
-     "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Broad stairs between the Galleria 1F and 2F at one end of a void"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2830,7 +2830,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-04",
+    "id": "vertical.east-galleria-escalator-02",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -2839,13 +2839,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Escalators between the Galleria 1F and 2F at one end of a void, opposite the stairs"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2860,22 +2860,22 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-05",
+    "id": "vertical.east-galleria-stairs-03",
     "class": "vertical",
-    "kind": "escalator",
+    "kind": "stairs",
     "levels": [
      1,
      2
     ],
     "name": {
-     "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Broad stairs between the Galleria 1F and 2F at one end of a void"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2890,7 +2890,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-06",
+    "id": "vertical.east-galleria-escalator-03",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -2899,13 +2899,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Escalators between the Galleria 1F and 2F at one end of a void, opposite the stairs"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2920,22 +2920,22 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-07",
+    "id": "vertical.east-galleria-stairs-04",
     "class": "vertical",
-    "kind": "escalator",
+    "kind": "stairs",
     "levels": [
      1,
      2
     ],
     "name": {
-     "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Broad stairs between the Galleria 1F and 2F at one end of a void"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2950,7 +2950,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-08",
+    "id": "vertical.east-galleria-escalator-04",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -2959,13 +2959,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Escalators between the Galleria 1F and 2F at one end of a void, opposite the stairs"
     },
     "checkedOn": "2026-12-06"
    }
@@ -2980,22 +2980,22 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-09",
+    "id": "vertical.east-galleria-stairs-05",
     "class": "vertical",
-    "kind": "escalator",
+    "kind": "stairs",
     "levels": [
      1,
      2
     ],
     "name": {
-     "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "ja": "ガレリア階段",
+     "en": "Galleria stairs"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Broad stairs between the Galleria 1F and 2F at one end of a void"
     },
     "checkedOn": "2026-12-06"
    }
@@ -3010,7 +3010,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-10",
+    "id": "vertical.east-galleria-escalator-05",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -3019,13 +3019,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "Escalators between the Galleria 1F and 2F at one end of a void, opposite the stairs"
     },
     "checkedOn": "2026-12-06"
    }
@@ -3040,7 +3040,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-11",
+    "id": "vertical.east-galleria-escalator-06",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -3049,13 +3049,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "A bank of escalators between the Galleria 1F and 2F at its east end"
     },
     "checkedOn": "2026-12-06"
    }
@@ -3070,7 +3070,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-escalator-12",
+    "id": "vertical.east-galleria-escalator-07",
     "class": "vertical",
     "kind": "escalator",
     "levels": [
@@ -3079,13 +3079,13 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalator"
+     "en": "Galleria escalators"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "Escalator between the Galleria 1F and 2F at the end of a void; the venue's escalator map shows escalators along the Galleria"
+     "note": "A bank of escalators between the Galleria 1F and 2F at its east end"
     },
     "checkedOn": "2026-12-06"
    }
