@@ -277,6 +277,38 @@ def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Proble
     return problems
 
 
+def _check_fit(part: dict[str, Any], file: str, where: str) -> list[Problem]:
+    """Stored residuals, RMS and matrix agree with a refit of the control points."""
+    problems: list[Problem] = []
+    points = part.get("controlPoints") or []
+    try:
+        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+    except (KeyError, TypeError, ValueError) as error:
+        problems.append(Problem(file, where, f"cannot refit the control points: {error}"))
+        return problems
+    for point, residual in zip(points, fit["residualsMeters"]):
+        stored = point.get("residualMeters")
+        if isinstance(stored, (int, float)) and abs(stored - residual) > RESIDUAL_TOLERANCE_METERS:
+            problems.append(
+                Problem(file, where, f"point {point.get('label')!r} stores residual {stored} m; the refit gives {residual:.2f} m")
+            )
+    stored_rms = part.get("rmsMeters")
+    if isinstance(stored_rms, (int, float)) and abs(stored_rms - fit["rmsMeters"]) > RESIDUAL_TOLERANCE_METERS:
+        problems.append(Problem(file, where, f"rmsMeters is {stored_rms}; the refit gives {fit['rmsMeters']:.2f}"))
+    transform = part.get("transform")
+    if isinstance(transform, list) and len(transform) == 6:
+        # The stored matrix must place every point where the refit does.
+        for point in points:
+            stored_at = mapdata.apply_transform(transform, *point["map"])
+            refit_at = mapdata.apply_transform(fit["transform"], *point["map"])
+            if mapdata.distance_meters(stored_at, refit_at) > RESIDUAL_TOLERANCE_METERS:
+                problems.append(
+                    Problem(file, where, "transform is not the least-squares fit of its control points; refit in the tool")
+                )
+                break
+    return problems
+
+
 def check_registration(document: Any, file: str = "registration", basemap: Any = None) -> list[Problem]:
     """Schema, halls that exist in the base map, and residuals that agree with a refit."""
     problems = schema_problems("registration", document, file)
@@ -291,32 +323,11 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
             feature = base_ids.get(hall.get("hall"))
             if feature is None or _props(feature).get("class") != "hall":
                 problems.append(Problem(file, where, f"hall {hall.get('hall')!r} is not a hall in the base map"))
-        points = hall.get("controlPoints") or []
-        try:
-            fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
-        except (KeyError, TypeError, ValueError) as error:
-            problems.append(Problem(file, where, f"cannot refit the control points: {error}"))
-            continue
-        for point, residual in zip(points, fit["residualsMeters"]):
-            stored = point.get("residualMeters")
-            if isinstance(stored, (int, float)) and abs(stored - residual) > RESIDUAL_TOLERANCE_METERS:
-                problems.append(
-                    Problem(file, where, f"point {point.get('label')!r} stores residual {stored} m; the refit gives {residual:.2f} m")
-                )
-        stored_rms = hall.get("rmsMeters")
-        if isinstance(stored_rms, (int, float)) and abs(stored_rms - fit["rmsMeters"]) > RESIDUAL_TOLERANCE_METERS:
-            problems.append(Problem(file, where, f"rmsMeters is {stored_rms}; the refit gives {fit['rmsMeters']:.2f}"))
-        transform = hall.get("transform")
-        if isinstance(transform, list) and len(transform) == 6:
-            # The stored matrix must place every point where the refit does.
-            for point in points:
-                stored_at = mapdata.apply_transform(transform, *point["map"])
-                refit_at = mapdata.apply_transform(fit["transform"], *point["map"])
-                if mapdata.distance_meters(stored_at, refit_at) > RESIDUAL_TOLERANCE_METERS:
-                    problems.append(
-                        Problem(file, where, "transform is not the least-squares fit of its control points; refit in the tool")
-                    )
-                    break
+        problems.extend(_check_fit(hall, file, where))
+        for index, region in enumerate(hall.get("regions") or []):
+            if isinstance(region, dict):
+                label = region.get("note") or "/".join(region.get("blocks") or [])
+                problems.extend(_check_fit(region, file, f"{where} region {index + 1} ({label})"))
     return _dedupe(problems)
 
 
@@ -358,12 +369,16 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
         outside = []
         for table in tables:
             worst = 0.0
+            transform = mapdata.table_transform(hall, table.block_name, table.space_no)
             for corner in mapdata.table_corners(table, catalog.table_width, catalog.table_height):
-                lng_lat = mapdata.apply_transform(hall["transform"], *corner)
+                lng_lat = mapdata.apply_transform(transform, *corner)
                 if not mapdata.point_in_polygon(lng_lat, rings):
                     worst = max(worst, mapdata.distance_to_rings_meters(lng_lat, rings))
             if worst > INSIDE_TOLERANCE_METERS:
                 outside.append((worst, table))
+        for index, region in enumerate(hall.get("regions") or []):
+            if not any(mapdata.region_for(hall, t.block_name, t.space_no) is region for t in tables):
+                problems.append(Problem(file, where, f"region {index + 1} holds none of the hall's tables", "warning"))
         for worst, table in sorted(outside, key=lambda item: -item[0])[:10]:
             problems.append(Problem(file, where, f"table {table.label} lies {worst:.2f} m outside the hall"))
         if len(outside) > 10:

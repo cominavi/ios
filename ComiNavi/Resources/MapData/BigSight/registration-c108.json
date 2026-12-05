@@ -203,6 +203,381 @@
    "checkedOn": "2026-12-06"
   },
   {
+   "area": "東７",
+   "areaId": 6,
+   "mapId": 2,
+   "hall": "hall.e7",
+   "controlPoints": [
+    {
+     "label": "square corner by the Link Space",
+     "map": [
+      80,
+      39
+     ],
+     "lngLat": [
+      139.7985526,
+      35.6337349
+     ],
+     "residualMeters": 0.0
+    },
+    {
+     "label": "corner by the cut",
+     "map": [
+      2415.5,
+      39
+     ],
+     "lngLat": [
+      139.7997114,
+      35.6342825
+     ],
+     "residualMeters": 0.0
+    },
+    {
+     "label": "corner at the Link Space",
+     "map": [
+      80,
+      2595.5
+     ],
+     "lngLat": [
+      139.7993192,
+      35.632751
+     ],
+     "residualMeters": 0.0
+    },
+    {
+     "label": "where the outer walls would meet beyond the cut",
+     "map": [
+      2415.5,
+      2595.5
+     ],
+     "lngLat": [
+      139.800478,
+      35.6332986
+     ],
+     "residualMeters": 0.0
+    }
+   ],
+   "transform": [
+    4.961678441442539e-07,
+    2.998630940761681e-07,
+    139.7985012119118,
+    2.3446799400593866e-07,
+    -3.848621161736034e-07,
+    35.63373115218301
+   ],
+   "rmsMeters": 0.0,
+   "checkedOn": "2026-12-06",
+   "regions": [
+    {
+     "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+     "blocks": [
+      "Ａ"
+     ],
+     "spaces": [
+      1,
+      18
+     ],
+     "controlPoints": [
+      {
+       "label": "cut end of the diagonal wall",
+       "map": [
+        2415.5,
+        672
+       ],
+       "lngLat": [
+        139.7998172,
+        35.6341468
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "diagonal wall at the Link Space",
+       "map": [
+        1399,
+        2595.5
+       ],
+       "lngLat": [
+        139.7998576,
+        35.6330054
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "corner at the Link Space",
+       "map": [
+        80,
+        2595.5
+       ],
+       "lngLat": [
+        139.7993192,
+        35.632751
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      4.0818802121468963e-07,
+      2.3671594673963155e-07,
+      139.79867214871857,
+      1.9287338893318783e-07,
+      -4.914708604892326e-07,
+      35.63401118274729
+     ],
+     "rmsMeters": 0.0
+    }
+   ]
+  },
+  {
+   "area": "西２",
+   "areaId": 8,
+   "mapId": 3,
+   "hall": "hall.w2",
+   "controlPoints": [
+    {
+     "label": "W1 outer corner",
+     "map": [
+      0,
+      0
+     ],
+     "lngLat": [
+      139.7961135,
+      35.6287081
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "W2 outer corner",
+     "map": [
+      3600,
+      0
+     ],
+     "lngLat": [
+      139.7944656,
+      35.6278909
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "W2 outer end",
+     "map": [
+      3600,
+      2680
+     ],
+     "lngLat": [
+      139.7936124,
+      35.6289314
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "W1 outer end",
+     "map": [
+      0,
+      2680
+     ],
+     "lngLat": [
+      139.7952604,
+      35.6297486
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    -4.577638888865939e-07,
+    -3.1833955223788306e-07,
+    139.79611352499998,
+    -2.2700000000005123e-07,
+    3.8824626865746196e-07,
+    35.6287081
+   ],
+   "rmsMeters": 0.002,
+   "checkedOn": "2026-12-06",
+   "regions": [
+    {
+     "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      58,
+      73
+     ],
+     "controlPoints": [
+      {
+       "label": "atrium corner",
+       "map": [
+        2625,
+        945
+       ],
+       "lngLat": [
+        139.7945729,
+        35.6283828
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium-side end",
+       "map": [
+        2625,
+        2680
+       ],
+       "lngLat": [
+        139.7939754,
+        35.6291114
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W1 partition at the atrium",
+       "map": [
+        1818,
+        983
+       ],
+       "lngLat": [
+        139.7950048,
+        35.6285969
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -5.514082469970644e-07,
+      -3.443804034569499e-07,
+      139.79634578612962,
+      -2.455293558891746e-07,
+      4.199423631136533e-07,
+      35.628630469026064
+     ],
+     "rmsMeters": 0.0
+    }
+   ]
+  },
+  {
+   "area": "西１",
+   "areaId": 9,
+   "mapId": 3,
+   "hall": "hall.w1",
+   "controlPoints": [
+    {
+     "label": "W1 outer corner",
+     "map": [
+      0,
+      0
+     ],
+     "lngLat": [
+      139.7961135,
+      35.6287081
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "W2 outer corner",
+     "map": [
+      3600,
+      0
+     ],
+     "lngLat": [
+      139.7944656,
+      35.6278909
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "W2 outer end",
+     "map": [
+      3600,
+      2680
+     ],
+     "lngLat": [
+      139.7936124,
+      35.6289314
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "W1 outer end",
+     "map": [
+      0,
+      2680
+     ],
+     "lngLat": [
+      139.7952604,
+      35.6297486
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    -4.577638888865939e-07,
+    -3.1833955223788306e-07,
+    139.79611352499998,
+    -2.2700000000005123e-07,
+    3.8824626865746196e-07,
+    35.6287081
+   ],
+   "rmsMeters": 0.002,
+   "checkedOn": "2026-12-06",
+   "regions": [
+    {
+     "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      58,
+      73
+     ],
+     "controlPoints": [
+      {
+       "label": "atrium corner",
+       "map": [
+        975,
+        945
+       ],
+       "lngLat": [
+        139.7954948,
+        35.6288399
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium-side end",
+       "map": [
+        975,
+        2680
+       ],
+       "lngLat": [
+        139.7948974,
+        35.6295686
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 partition at the atrium",
+       "map": [
+        1782,
+        983
+       ],
+       "lngLat": [
+        139.7950629,
+        35.6286257
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -5.189786057812903e-07,
+      -3.4432276657276355e-07,
+      139.79632618915505,
+      -2.8520446096898353e-07,
+      4.199999999978396e-07,
+      35.62872107434945
+     ],
+     "rmsMeters": 0.0
+    }
+   ]
+  },
+  {
    "area": "南２",
    "areaId": 12,
    "mapId": 4,

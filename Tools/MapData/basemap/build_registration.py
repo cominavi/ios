@@ -78,19 +78,46 @@ OFFICIAL_CORNERS = {108: {
         ("partition, east wall", (1258, 1342), (677.5, 258.5)),
     ],
     "E7": [
-        ("square corner by the Link Space", (83.5, 39), (240.0, 563.5)),
+        ("square corner by the Link Space", (80, 39), (240.0, 563.5)),
         ("corner by the cut", (2415.5, 39), (160.5, 563.5)),
-        ("corner at the Link Space", (83.5, 2595.5), (240.0, 484.5)),
+        ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
         ("where the outer walls would meet beyond the cut", (2415.5, 2595.5), (160.5, 484.5)),
     ],
 }}
 
 
-# Halls whose official map is not to scale where tables meet a wall: no single
-# affine puts every table inside the plan's walls (see the README). They stay
-# out of the file until the owner decides how to register them;
-# `--include-pending` writes them anyway, for a look in the map tool.
-PENDING = {"E7", "W1", "W2"}
+# Where the official map is not to scale along a wall, the tables against that
+# wall get their own transform (`regions`), fitted to the corners of that wall
+# alone. Three points fix it exactly. Event -> hall code -> regions.
+REGIONS = {108: {
+    "E7": [{
+        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+        "blocks": ["Ａ"], "spaces": [1, 18],
+        "points": [
+            ("cut end of the diagonal wall", (2415.5, 672), (160.5, 552.6)),
+            ("diagonal wall at the Link Space", (1399, 2595.5), (203.06, 484.5)),
+            ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
+        ],
+    }],
+    "W1": [{
+        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+        "blocks": ["め"], "spaces": [58, 73],
+        "points": [
+            ("atrium corner", (975, 945), (587.25, 371.5)),
+            ("atrium-side end", (975, 2680), (587.25, 430.5)),
+            ("W2 partition at the atrium", (1782, 983), (617.0, 371.5)),
+        ],
+    }],
+    "W2": [{
+        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+        "blocks": ["あ"], "spaces": [58, 73],
+        "points": [
+            ("atrium corner", (2625, 945), (650.75, 371.5)),
+            ("atrium-side end", (2625, 2680), (650.75, 430.5)),
+            ("W1 partition at the atrium", (1818, 983), (621.0, 371.5)),
+        ],
+    }],
+}}
 
 HALL_BUILDING = {code: (building, inset4f) for code, _, building, inset4f, _ in build_basemap.HALLS}
 
@@ -104,7 +131,23 @@ def hall_code(area_name):
     return DIRECTION.get(name[0], "?") + name[1:]
 
 
-def build(event, catalog_path, include_pending=False):
+def fitted(points, building, inset4f):
+    """Control points (label, map point, plan point) -> the registration fields."""
+    map_points = [p[1] for p in points]
+    lng_lats = [build_basemap.plan_to_lnglat(x, y, building, inset4f=inset4f) for _, _, (x, y) in points]
+    lng_lats = [(round(lng, 7), round(lat, 7)) for lng, lat in lng_lats]
+    fit = mapdata.fit_affine(map_points, lng_lats)
+    return {
+        "controlPoints": [
+            {"label": label, "map": list(mp), "lngLat": list(ll), "residualMeters": round(r, 3)}
+            for (label, mp, _), ll, r in zip(points, lng_lats, fit["residualsMeters"])
+        ],
+        "transform": fit["transform"],
+        "rmsMeters": round(fit["rmsMeters"], 3),
+    }
+
+
+def build(event, catalog_path):
     corners = OFFICIAL_CORNERS.get(event)
     if corners is None:
         raise SystemExit(f"no control points for C{event}: read them from its maps first ({sorted(OFFICIAL_CORNERS)})")
@@ -119,27 +162,19 @@ def build(event, catalog_path, include_pending=False):
     for area_id, name, map_id in areas:
         code = hall_code(name)
         points = corners.get(code)
-        if not points or (code in PENDING and not include_pending):
+        if not points:
             missing.append(name)
             continue
         building, inset4f = HALL_BUILDING[code]
-        map_points = [p[1] for p in points]
-        lng_lats = [build_basemap.plan_to_lnglat(x, y, building, inset4f=inset4f) for _, _, (x, y) in points]
-        lng_lats = [(round(lng, 7), round(lat, 7)) for lng, lat in lng_lats]
-        fit = mapdata.fit_affine(map_points, lng_lats)
-        halls.append({
-            "area": name,
-            "areaId": area_id,
-            "mapId": map_id,
-            "hall": f"hall.{code.lower()}",
-            "controlPoints": [
-                {"label": label, "map": list(mp), "lngLat": list(ll), "residualMeters": round(r, 3)}
-                for (label, mp, _), ll, r in zip(points, lng_lats, fit["residualsMeters"])
-            ],
-            "transform": fit["transform"],
-            "rmsMeters": round(fit["rmsMeters"], 3),
-            "checkedOn": CHECKED_ON,
-        })
+        entry = {"area": name, "areaId": area_id, "mapId": map_id, "hall": f"hall.{code.lower()}",
+                 **fitted(points, building, inset4f), "checkedOn": CHECKED_ON}
+        regions = [
+            {"note": r["note"], "blocks": r["blocks"], "spaces": r["spaces"], **fitted(r["points"], building, inset4f)}
+            for r in REGIONS.get(event, {}).get(code, [])
+        ]
+        if regions:
+            entry["regions"] = regions
+        halls.append(entry)
     if not halls:
         raise SystemExit(f"no hall of {catalog_path} has control points")
     return {
@@ -156,14 +191,14 @@ def main():
     ap.add_argument("--event", type=int, required=True)
     ap.add_argument("--catalog", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--include-pending", action="store_true", help="also write the halls in PENDING")
     args = ap.parse_args()
-    data, missing = build(args.event, args.catalog, args.include_pending)
+    data, missing = build(args.event, args.catalog)
     with open(args.out, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")
     for hall in data["halls"]:
-        print(f"{hall['area']} -> {hall['hall']}: {len(hall['controlPoints'])} points, RMS {hall['rmsMeters']:.2f} m")
+        regions = f", {len(hall['regions'])} region(s)" if hall.get("regions") else ""
+        print(f"{hall['area']} -> {hall['hall']}: {len(hall['controlPoints'])} points, RMS {hall['rmsMeters']:.2f} m{regions}")
     if missing:
         print("not registered:", ", ".join(missing))
 

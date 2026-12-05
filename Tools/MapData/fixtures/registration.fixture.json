@@ -68,7 +68,66 @@
         35.62939949999999
       ],
       "rmsMeters": 0.18,
-      "checkedOn": "2026-12-06"
+      "checkedOn": "2026-12-06",
+      "regions": [
+        {
+          "note": "Example: the first table of block ア uses its own transform",
+          "blocks": [
+            "ア"
+          ],
+          "spaces": [
+            1,
+            1
+          ],
+          "controlPoints": [
+            {
+              "label": "NW inner corner",
+              "map": [
+                0,
+                0
+              ],
+              "lngLat": [
+                139.794302,
+                35.629401
+              ],
+              "residualMeters": 0.0
+            },
+            {
+              "label": "NE inner corner",
+              "map": [
+                1800,
+                0
+              ],
+              "lngLat": [
+                139.795001,
+                35.629398
+              ],
+              "residualMeters": 0.0
+            },
+            {
+              "label": "SE inner corner",
+              "map": [
+                1800,
+                2680
+              ],
+              "lngLat": [
+                139.794997,
+                35.628302
+              ],
+              "residualMeters": 0.0
+            }
+          ],
+          "transform": [
+            3.883333333476457e-07,
+            -1.4925373202696941e-09,
+            139.794302,
+            -1.6666666664061166e-09,
+            -4.089552238820832e-07,
+            35.629401
+          ],
+          "rmsMeters": 0.0
+        }
+      ]
     }
   ]
 }
