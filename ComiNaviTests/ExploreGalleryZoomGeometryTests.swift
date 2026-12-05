@@ -984,6 +984,78 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(viewport.restOffset(y: 300, contentHeight: 200, displayScale: 3).y, -170)
     }
 
+    /// The navigation bar's search field collapses as the grid scrolls, so
+    /// the top inset is 170 with it open and 116 with it collapsed. Between
+    /// the two a scroll never rests: it goes to the nearer end.
+    private let searchViewport = ExploreGalleryViewport(
+        size: CGSize(width: 402, height: 874),
+        topInset: 170,
+        leftInset: 0,
+        bottomInset: 83,
+        collapsedTopInset: 116
+    )
+
+    func testARestOffsetWithTheSearchFieldPartOpenGoesToTheNearerEnd() {
+        let height = arrangements[2].contentHeight
+        XCTAssertEqual(searchViewport.restOffset(y: -169, contentHeight: height, displayScale: 3).y, -170)
+        XCTAssertEqual(searchViewport.restOffset(y: -144, contentHeight: height, displayScale: 3).y, -170)
+        XCTAssertEqual(searchViewport.restOffset(y: -140, contentHeight: height, displayScale: 3).y, -116)
+        XCTAssertEqual(searchViewport.restOffset(y: -117, contentHeight: height, displayScale: 3).y, -116)
+        // Outside the field's range nothing changes.
+        XCTAssertEqual(searchViewport.restOffset(y: -116, contentHeight: height, displayScale: 3).y, -116)
+        XCTAssertEqual(searchViewport.restOffset(y: -900, contentHeight: height, displayScale: 3).y, -170)
+        XCTAssertEqual(searchViewport.restOffset(y: 40.1, contentHeight: height, displayScale: 3).y, 40)
+        XCTAssertEqual(viewport.restOffset(y: -140, contentHeight: height, displayScale: 3).y, -140)
+        // Content too short to collapse the field rests with it open.
+        XCTAssertEqual(searchViewport.restOffset(y: -120, contentHeight: 200, displayScale: 3).y, -170)
+    }
+
+    func testAGlideThatStopsWithTheSearchFieldPartOpenSpringsToTheNearerEnd() {
+        let reference = CGPoint(x: 200, y: 500)
+        let settle = ExploreGallerySettle(
+            releasing: restState(columns: 3, offsetY: 200, under: reference),
+            referencePoint: reference,
+            velocity: ExploreGalleryVelocity(logWidth: 0, point: CGVector(dx: 0, dy: 1_100)),
+            arrangements: arrangements,
+            viewport: searchViewport,
+            spring: .standard,
+            glides: true
+        )
+        guard let stop = (1...720).map({ Double($0) / 120 }).first(where: { settle.glideHasStopped(at: $0) }) else {
+            return XCTFail("the glide never stopped")
+        }
+        let stoppedAt = arrangements.frame(for: settle.state(at: stop)).scrollOffsetY
+        XCTAssertGreaterThan(stoppedAt, -170, "the glide stops with the field part open")
+        XCTAssertLessThan(stoppedAt, -116, "the glide stops with the field part open")
+        let stopped = settle.stopped(at: stop, viewport: searchViewport)
+        XCTAssertEqual(stopped.restOffset.y, stoppedAt - -170 < -116 - stoppedAt ? -170 : -116)
+        // It starts where the glide is, without a jump, and the same
+        // viewport never moves its target again.
+        assertSamePicture(stopped.state(at: 0), settle.state(at: stop), accuracy: 1e-7)
+        XCTAssertNil(stopped.retargeted(to: searchViewport, at: 0.05))
+        guard let end = (1...600).map({ Double($0) / 120 }).first(where: { stopped.isSettled(at: $0) }) else {
+            return XCTFail("the spring to the nearer end never settled")
+        }
+        XCTAssertEqual(arrangements.frame(for: stopped.state(at: end)).scrollOffsetY, stopped.restOffset.y, accuracy: 1.0 / 6)
+    }
+
+    func testAZoomFrameScrollsToWhereItDrawsTheHeader() {
+        // At rest, the offset of the rest layout itself.
+        for offset in [CGFloat(-170), -116, 0, 1_234.333_333_333_333_3] {
+            let frame = arrangements.frame(for: restState(columns: 3, offsetY: offset, under: .zero))
+            XCTAssertEqual(frame.scrollOffsetY, offset, accuracy: 1e-9)
+        }
+        // A pinch moves it with the header: continuous from the rest
+        // offset, frame to frame.
+        let states = pinch(from: 2, offsetY: -170, center: CGPoint(x: 201, y: 480), spread: 1.6, steps: 30).states
+        var previous: CGFloat = -170
+        for state in states {
+            let offset = arrangements.frame(for: state).scrollOffsetY
+            XCTAssertLessThan(abs(offset - previous), 40)
+            previous = offset
+        }
+    }
+
     func testTheSettleArrangementFollowsTheFlingByOneStepAtMost() {
         let two = arrangements.logWidth(columns: 2)
         XCTAssertEqual(arrangements.settleColumns(logWidth: two, velocity: 0), 2)

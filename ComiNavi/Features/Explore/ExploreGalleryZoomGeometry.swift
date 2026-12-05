@@ -322,8 +322,15 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
     /// top edge and keeps its rest size.
     let headerViewportY: CGFloat
     /// The content height of the arrangement with the most weight; the
-    /// gallery raises it to keep the content offset it holds valid.
+    /// gallery raises it to keep the content offset it sets valid.
     var contentHeight: CGFloat
+
+    /// The content offset at which the rest layout draws the header where
+    /// this frame draws it: the scroll that shows this picture's top. The
+    /// gallery sets it in every zoom frame, so the bars, their scroll edge
+    /// effects and the scroll indicator follow a zoom as they follow a
+    /// scroll. At a rest pose it is that pose's offset.
+    var scrollOffsetY: CGFloat { -headerViewportY }
 }
 
 /// The five arrangements for one set of metrics, and the zoom math between them.
@@ -739,10 +746,29 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
 /// The scroll view geometry a settle needs to find its rest offset.
 struct ExploreGalleryViewport: Equatable, Sendable {
     var size: CGSize
-    /// The top, left and bottom of the collection view's `adjustedContentInset`.
+    /// The top, left and bottom of the collection view's `adjustedContentInset`,
+    /// the top with the search field open: the top of the scroll range.
     var topInset: CGFloat
     var leftInset: CGFloat
     var bottomInset: CGFloat
+    /// The top inset with the search field collapsed into the navigation
+    /// bar; nil without a search field that collapses. Between the two the
+    /// field's height follows the offset, and a scroll never rests there.
+    var collapsedTopInset: CGFloat?
+
+    init(
+        size: CGSize,
+        topInset: CGFloat,
+        leftInset: CGFloat,
+        bottomInset: CGFloat,
+        collapsedTopInset: CGFloat? = nil
+    ) {
+        self.size = size
+        self.topInset = topInset
+        self.leftInset = leftInset
+        self.bottomInset = bottomInset
+        self.collapsedTopInset = collapsedTopInset
+    }
 
     /// The content offsets at which content `contentHeight` tall rests.
     func offsetRange(contentHeight: CGFloat) -> ClosedRange<CGFloat> {
@@ -751,11 +777,18 @@ struct ExploreGalleryViewport: Equatable, Sendable {
     }
 
     /// The valid content offset closest to `offsetY` for `contentHeight`,
-    /// on the pixel grid.
+    /// on the pixel grid. An offset at which the search field would be part
+    /// open goes to the nearer of open and collapsed, as a scroll that ends
+    /// there does.
     func restOffset(y offsetY: CGFloat, contentHeight: CGFloat, displayScale: CGFloat) -> CGPoint {
         let range = offsetRange(contentHeight: contentHeight)
         let scale = max(displayScale, 1)
-        let clamped = min(max(offsetY, range.lowerBound), range.upperBound)
+        var clamped = min(max(offsetY, range.lowerBound), range.upperBound)
+        let open = -topInset
+        let collapsed = -(collapsedTopInset ?? topInset)
+        if clamped > open, clamped < collapsed {
+            clamped = min(clamped - open < collapsed - clamped ? open : collapsed, range.upperBound)
+        }
         var rounded = (clamped * scale).rounded() / scale
         if rounded > range.upperBound {
             rounded = floor(clamped * scale) / scale
@@ -838,7 +871,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
     private(set) var verticalSpring: ExploreGallerySpring
     /// True for the release of a one-finger drag: its vertical speed carries
     /// the grid on as a scroll view's deceleration would.
-    let glides: Bool
+    private(set) var glides: Bool
     let displayScale: CGFloat
 
     /// `UIScrollView.DecelerationRate.normal` (0.998 per millisecond) as a
@@ -1057,7 +1090,10 @@ struct ExploreGallerySettle: Equatable, Sendable {
     /// This settle ending at `time` where it is: its rest offset is the
     /// whole pixel nearest the offset drawn at `time`, inside the
     /// scrollable range of `viewport`. The rest pose is then within half a
-    /// pixel of the frame drawn at `time`.
+    /// pixel of the frame drawn at `time`, unless the search field would be
+    /// part open there: the returned settle then starts at rest from
+    /// `time`'s position and springs to the nearer of open and collapsed,
+    /// as a scroll that stops there does.
     func stopped(at time: Double, viewport: ExploreGalleryViewport) -> ExploreGallerySettle {
         let value = components(at: time).value
         var settle = self
@@ -1069,6 +1105,8 @@ struct ExploreGallerySettle: Equatable, Sendable {
         settle.start = value
         settle.velocity = .zero
         settle.target = SIMD3(0, Double(anchor.x - settle.restOffset.x), Double(anchor.y - settle.restOffset.y))
+        settle.glides = false
+        settle.verticalSpring = spring
         return settle
     }
 
