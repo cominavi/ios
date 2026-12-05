@@ -55,7 +55,7 @@ These launch arguments change a scenario for Profile work:
 - `-cominavi-scenario-circlems refused` makes every copy to Circle.ms fail
   with `provider_credential_unavailable`, as the service answers when
   Circle.ms refuses the connection it keeps. The Circle.ms page then says
-  "Couldn't connect to Circle.ms" and offers Sign In Again beside Copy Now.
+  "Couldn't connect to Circle.ms" and offers Sign In Again under Copy Now.
   `sign-in` makes every copy fail as when Circle.ms asks to sign in again
   (`circlems_reauthorization_required`, 401, a code the service does not
   send yet; profile-v2 §7): the page says "Sign in to
