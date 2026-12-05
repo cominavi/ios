@@ -120,7 +120,7 @@ struct SharedPlanDecisionPrompt: Equatable {
             return SharedPlanDecisionPrompt(
                 id: decision.id,
                 question: question,
-                detail: sentences.joined(separator: " "),
+                detail: paragraph(sentences),
                 choices: choices,
                 valueQuestions: []
             )
@@ -176,7 +176,7 @@ struct SharedPlanDecisionPrompt: Equatable {
             return SharedPlanDecisionPrompt(
                 id: decision.id,
                 question: question,
-                detail: sentences.joined(separator: " "),
+                detail: paragraph(sentences),
                 choices: choices,
                 valueQuestions: []
             )
@@ -512,6 +512,15 @@ struct SharedPlanDecisionPrompt: Equatable {
 
     static func intValue(_ value: SharedPlanJSONValue) -> Int? {
         value.integerValue.flatMap { Int(exactly: $0) }
+    }
+
+    /// Sentences run together as a paragraph: a space after a Latin full
+    /// stop, none after "。", which carries its own space.
+    static func paragraph(_ sentences: [String]) -> String {
+        sentences.reduce("") { text, sentence in
+            guard let last = text.last else { return sentence }
+            return text + ("\u{3002}\u{FF01}\u{FF1F}".contains(last) ? "" : " ") + sentence
+        }
     }
 
     static func list(_ names: [String]) -> String {

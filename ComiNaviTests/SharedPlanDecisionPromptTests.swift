@@ -92,6 +92,11 @@ final class SharedPlanDecisionPromptTests: XCTestCase {
         XCTAssertTrue(Prompt.whenText(earlier).contains(earlier.formatted(date: .omitted, time: .shortened)))
     }
 
+    func testSentencesJoinWithASpaceOnlyAfterALatinFullStop() {
+        XCTAssertEqual(Prompt.paragraph(["Aoi bought it.", "Yuki wants 1."]), "Aoi bought it. Yuki wants 1.")
+        XCTAssertEqual(Prompt.paragraph(["記録しました。", "Yukiは1個欲しい。"]), "記録しました。Yukiは1個欲しい。")
+    }
+
     func testSoldOutAndPriceAnswersNameTheirValues() async throws {
         let plan = try await BoardPlan()
         _ = try await plan.want("新刊", by: "aoi")
