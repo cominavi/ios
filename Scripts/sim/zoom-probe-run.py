@@ -237,21 +237,26 @@ def regrab(sim, driver, out):
 
 
 def stagger(sim, driver, out):
-    # One finger lifts while the other keeps panning.
+    # One finger lifts while the other keeps panning. The finger that stays
+    # is listed first: listed after the one that lifts, the Simulator
+    # reports it at the lifting finger's place and moves it along that
+    # finger's path (the analyzer fails such input as a touch jump).
     driver.touches([
-        finger([(0, 150, 450), (0.5, 110, 400)]),
         finger([(0, 250, 550), (0.5, 290, 600), (1.1, 230, 700)]),
+        finger([(0, 150, 450), (0.5, 110, 400)]),
     ], out, "stagger-lift-first")
     time.sleep(SETTLE)
     # The other finger lifts first, then the remaining one pans and a new
-    # finger lands and pinches with it.
-    # The landing finger is listed before the one that lifted: the other way
-    # round the Simulator moves each of the two remaining touches along the
-    # other's path.
+    # finger lands and pinches with it. The fingers are listed in the order
+    # they land: the one that stays, the one that lifts, the one that lands
+    # later. Listed before the one that lifts, the landing finger took its
+    # place and the staying finger jumped 40 pt. In this order the
+    # Simulator only adds the landing finger at its first point for an
+    # instant when the other lifts, and no finger jumps.
     driver.touches([
         finger([(0, 160, 420), (0.4, 200, 470), (0.8, 260, 520), (1.4, 300, 560)]),
-        finger([(0.8, 160, 380), (1.4, 120, 330)]),
         finger([(0, 260, 560), (0.4, 220, 510), (0.45, 221, 511)]),
+        finger([(0.8, 160, 380), (1.4, 120, 330)]),
     ], out, "stagger-lift-and-land")
     time.sleep(SETTLE)
     # Fingers lift 80 ms apart at the end of a fast pinch.

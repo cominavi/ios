@@ -35,19 +35,46 @@ prints:
   distance between where a cell is drawn and where the fingers' own motion
   in that frame puts it (each step with the same fingers down moves the
   grid with their centroid and, with two or more, scales it about it; the
-  change itself moves nothing). Limit 0.5 pt.
+  change itself moves nothing). Limit 0.5 pt. `remaining`: the content
+  that was under each finger still down (the previous frame's touch
+  it, followed through the frame's changes, so a finger that landed is
+  not taken for one that stayed) is under that finger now, less what the
+  pair's turn in the frame moves a finger (the zoom does not rotate).
+  Limit 0.5 pt. `inputJump`: how
+  far a touch moves through the finger change, each touch matched to the
+  one before it; more than 15 pt (or three of the gesture's usual finger
+  steps) in one frame is no finger but an input artifact, such as the
+  Simulator reporting a lifting touch at another finger's place, and fails:
+  the scenario then checks garbage.
 - release: the largest distance between where a cell is drawn in the first
   settle frame and where the spring's own step from the release frame puts
   it. Limit 0.5 pt. `step` is that first step of the anchor, for scale.
   When the release itself draws the spring's first frame, the last pinch
   frame counts as the spring's start.
-- clock: the spring's time in each settle frame against the display time
-  since its start was on screen. The release frame either shows the last
-  pinch update (drawn in that frame, spring time 0) or the spring one
-  display frame on from the picture before it; later frames advance by the
-  display time between them. Limit a quarter of a frame: a release frame
-  that repeats the last pinch picture, or a frame that skips a step,
-  fails. The display time is the one the app drew the frame for; a frame
+- release step: the release frame's step against the frames on either
+  side of it, per display frame (per frame of the motion it shows when the
+  fingers' last touches came with a gap: their time since the picture
+  before plus the spring's), in each of the zoom's own components:
+  the log item width, and the x and y on screen of the content point the
+  spring anchors (under the fingers' centroid at the release). When the
+  fingers moved in the frame before the release, a component that moves
+  the same way in the frames before and after the release, by more than
+  noise (0.002 in log width, 0.5 pt), moves that way in the release frame
+  too, by at least half the smaller and at most 1.5 times the larger of
+  those steps: the release frame neither holds still nor jumps. A
+  component at rest before the release (the spring starts it) or that the
+  spring turns around (it passes through rest) has no such bracket. Per
+  component, because the fastest cell's motion adds a scale step and a
+  translation step that a settle can turn against each other; that motion
+  is reported as `steps`, with each component's release step over the
+  mean of its neighbours (`ratios`).
+- clock: the spring's time in the release frame against the touch time
+  that frame shows (that of the last pinch picture drawn in an earlier
+  frame, plus the frames since) less the touch time of the newest pinch
+  picture, where the spring starts; at most one frame. Later frames
+  advance by the display time between them. Limit a quarter of a frame:
+  a release frame that repeats the last pinch picture, or a frame that
+  skips a step, fails. The display time is the one the app drew the frame for; a frame
   that reached the screen later than that (the main thread overran) is
   counted as late, with the missed frames. `steps` is the fastest cell's
   motion per frame around the release, for the report.
@@ -57,9 +84,18 @@ prints:
   glide's projection. Off by more than 0.5 pt fails: the grid would slide
   after the fingers lift. `heaviestY` is what settling in the arrangement
   most on screen would need, for the report.
+- shared: in every frame that draws two arrangements, both draw the card
+  that was under the fingers when the incoming one joined (the card they
+  share) with the same artwork rectangle, read from the cells' layers.
+  Limit 0.5 pt on every edge. Two arrangements drawn without a shared card,
+  or with the card's cell missing in one, fail.
 - crossfade: during a crossfade, how far the other arrangement draws the
-  circle under the fingers from where the main one draws it, in points and
-  in that arrangement's column pitch (reported).
+  center of the card under the fingers from where the main one draws it,
+  in points and in that arrangement's column pitch (reported; the cards'
+  text blocks differ, so the centers do).
+- bars: the content offset, which drives the navigation bar, the search
+  field and the scroll indicator, holds still through the pinch, and the
+  top inset (the search field) never changes during it.
 - settle: the same for every later pair of settle frames; settle anchor:
   where the anchor is drawn against where the spring puts it. Limit 0.5 pt.
 - hand-off: how far any cell moves between the last spring frame and the
@@ -89,12 +125,15 @@ Exit status: 0 when every gesture passes, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import sys
 from pathlib import Path
 
 ANCHOR_LIMIT = 0.5
+SHARED_LIMIT = 0.5
+RELEASE_STEP_RANGE = (0.5, 1.5)
 LOCK_LIMIT = 0.5
 TRAVEL_LIMIT = 0.5
 FINGER_LIMIT = 1.0
@@ -159,6 +198,31 @@ def percentile(values: list[float], q: float) -> float:
     ordered = sorted(values)
     index = min(len(ordered) - 1, max(0, math.ceil(q * len(ordered)) - 1))
     return ordered[index]
+
+
+def moved_to(row: dict, layers: list | None) -> dict:
+    """`row` with its cells moved from its own layers' poses to `layers`
+    ([columns, scale, x, y] each); cells of a layer missing in either are
+    dropped. Without `layers`, the row as it is."""
+    if not layers:
+        return dict(row)
+    own = {l[0]: l for l in row.get("layers") or []}
+    target = {l[0]: l for l in layers}
+    cells = []
+    for cell in row.get("cells", []):
+        columns = cell[0] + 1
+        a, b = own.get(columns), target.get(columns)
+        if a is None or b is None:
+            continue
+        ratio = b[1] / a[3]
+
+        def move(x, y):
+            return b[2] + ratio * (x - a[4]), b[3] + ratio * (y - a[5])
+
+        center = move(cell[2], cell[3])
+        presented = move(cell[6], cell[7])
+        cells.append([cell[0], cell[1], *center, cell[4], cell[5], *presented, *cell[8:]])
+    return dict(row, cells=cells)
 
 
 def similarity_error(a: dict, b: dict) -> tuple[float, int]:
@@ -242,6 +306,74 @@ def finger_motion(previous: list, changes: list, touches: list):
     return move
 
 
+def touch_points(flat) -> list:
+    """Touches logged flat ([x0, y0, x1, y1]) or as pairs."""
+    if flat and not isinstance(flat[0], list):
+        return [(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)]
+    return [tuple(t) for t in flat]
+
+
+def matched_jump(a: list, b: list) -> float:
+    """The largest move of a touch from `a` to `b`, with the touches of the
+    smaller list matched one to one to those of the larger list so that the
+    largest move is as small as it can be."""
+    small, large = (a, b) if len(a) <= len(b) else (b, a)
+    best = math.inf
+    for chosen in itertools.permutations(range(len(large)), len(small)):
+        best = min(best, max((dist(small[i], large[j]) for i, j in enumerate(chosen)), default=0.0))
+    return 0.0 if best == math.inf else best
+
+
+def matched_pairs(a: list, b: list) -> list:
+    """The touches of `b` matched one to one to those of `a`: for each
+    touch of `b`, the index of its touch in `a`, or None for a touch that
+    has none (a finger that landed). Matched so that the largest move is as
+    small as it can be."""
+    if len(a) <= len(b):
+        best, choice = math.inf, ()
+        for chosen in itertools.permutations(range(len(b)), len(a)):
+            worst = max((dist(a[i], b[j]) for i, j in enumerate(chosen)), default=0.0)
+            if worst < best:
+                best, choice = worst, chosen
+        pairs = [None] * len(b)
+        for i, j in enumerate(choice):
+            pairs[j] = i
+        return pairs
+    best, choice = math.inf, ()
+    for chosen in itertools.permutations(range(len(a)), len(b)):
+        worst = max((dist(a[i], b[j]) for j, i in enumerate(chosen)), default=0.0)
+        if worst < best:
+            best, choice = worst, chosen
+    return list(choice)
+
+
+def staying_touches(previous: list, changes: list, touches: list) -> tuple[list, float]:
+    """The touches of a frame with changes of fingers that were down in the
+    frame before it, each with where it was then: followed from the
+    previous frame's touches through each change (touches before and after
+    it, flattened) to this frame's, so a finger that landed in the frame is
+    never taken for one that stayed. Also how far the pair's turn in the
+    frame moves a finger off the content (the zoom does not rotate): each
+    step with the same two fingers down turns them about their centroid,
+    by 2 r sin(angle / 2) at the distance r from it."""
+    chain = [touch_points(previous)]
+    for before, after in changes:
+        chain += [touch_points(before), touch_points(after)]
+    chain.append(touch_points(touches))
+    chain = [c for c in chain if c]
+    origins = list(chain[0])
+    twist = 0.0
+    for a, b in zip(chain, chain[1:]):
+        pairs = matched_pairs(a, b)
+        if len(a) == len(b) >= 2 and None not in pairs:
+            a0, a1 = a[pairs[0]], a[pairs[1]]
+            turn = math.atan2(b[1][1] - b[0][1], b[1][0] - b[0][0]) - math.atan2(a1[1] - a0[1], a1[0] - a0[0])
+            turn = (turn + math.pi) % (2 * math.pi) - math.pi
+            twist += dist(b[0], b[1]) / 2 * 2 * abs(math.sin(turn / 2))
+        origins = [None if i is None else origins[i] for i in pairs]
+    return [(touch, origin) for touch, origin in zip(chain[-1], origins) if origin is not None], twist
+
+
 def counter_delta(first: dict, last: dict, name: str) -> int:
     return int(last["counters"].get(name, 0) - first["counters"].get(name, 0))
 
@@ -300,6 +432,49 @@ def release_stall(gesture: list[dict], release_index: int) -> dict:
         for i in range(1, len(steps) - 1)
     )
     return {"steps": steps, "stall": stall}
+
+
+def release_components(gesture: list[dict], release_index: int, frame: float) -> list | None:
+    """Per component (log width, anchor x, anchor y): the signed steps per
+    display frame into the frame before the release, into the release
+    frame and into the frame after it."""
+    release = gesture[release_index]
+    if release_index < 2 or release_index + 1 >= len(gesture):
+        return None
+    start, layers = release.get("settleStart"), release.get("settleStartLayers")
+    if layers is None:
+        # Logs from before the start's layers were written: the frame
+        # before the release, which is the start unless the fingers' last
+        # move came in the release frame.
+        layers = [[l[0], *l[3:6]] for l in gesture[release_index - 1].get("layers") or [] if l[1] > 0]
+    if not start or not layers:
+        return None
+    window = gesture[release_index - 2:release_index + 2]
+    drawn = [{l[0]: l for l in row.get("layers") or []} for row in window]
+    shared = [l for l in layers if all(l[0] in d for d in drawn)]
+    if not shared or any(row.get("logWidth") is None for row in window):
+        return None
+    columns, scale, x, y = shared[0][:4]
+    anchor = ((start[1] - x) / scale, (start[2] - y) / scale)
+    values = []
+    for row, layer in zip(window, drawn):
+        s, tx, ty = layer[columns][3:6]
+        values.append((row["logWidth"], s * anchor[0] + tx, s * anchor[1] + ty, row.get("presented", row["target"])))
+    steps = []
+    for a, b in zip(values, values[1:]):
+        frames = max(round((b[3] - a[3]) / frame), 1)
+        steps.append([(b[i] - a[i]) / frames for i in range(3)])
+    # The release frame shows the fingers' motion from the picture before
+    # it to their newest touches, and then the spring's time: one frame,
+    # unless the touches came with a gap (the release frame then shows the
+    # fingers where they lifted, as a pinch frame after a gap does).
+    clock, spring_time = release.get("releaseClock"), release.get("settleTime")
+    if clock and len(clock) >= 3 and clock[2] >= 0 and spring_time is not None:
+        covered = max((clock[0] - clock[2] + spring_time) / frame, 1.0)
+        span = (values[2][3] - values[1][3]) / frame
+        if covered > max(round(span), 1) + 0.25:
+            steps[1] = [(values[2][i] - values[1][i]) / covered for i in range(3)]
+    return [[steps[0][i], steps[1][i], steps[2][i]] for i in range(3)]
 
 
 def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool = True) -> dict:
@@ -436,6 +611,40 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         "dxPitches": round(crossfade[2], 3), "dyPitches": round(crossfade[3], 3),
     }
 
+    # The two arrangements of a crossfade draw the card they share in the
+    # same place, at the same size.
+    shared_error = 0.0
+    shared_frames = 0
+    unshared = []
+    for row in gesture:
+        if "sharedCards" not in row:
+            continue
+        entries = [e for e in row["sharedCards"] if len(e) >= 11]
+        if not entries:
+            unshared.append(row["frame"])
+            continue
+        shared_frames += 1
+        for entry in entries:
+            own, partner = entry[3:7], entry[7:11]
+            edges = lambda r: (r[0], r[1], r[0] + r[2], r[1] + r[3])
+            shared_error = max(
+                shared_error, max(abs(a - b) for a, b in zip(edges(own), edges(partner)))
+            )
+    result["shared"] = {"frames": shared_frames, "error": round(shared_error, 4)}
+    if shared_error > SHARED_LIMIT:
+        fail.append(f"the card under the fingers differs between the crossfading grids by {shared_error:.3f} pt")
+    if unshared:
+        fail.append(f"two grids drawn without a shared card in frames {unshared[:5]}")
+
+    # The bars hold still under a pinch.
+    pinch_offsets = {round(r["offsetY"], 3) for r in pinch if "offsetY" in r}
+    pinch_insets = {round(r["insetTop"], 3) for r in pinch if "insetTop" in r}
+    result["bars"] = {"offsets": len(pinch_offsets), "insets": sorted(pinch_insets)}
+    if len(pinch_offsets) > 1:
+        fail.append(f"the content offset moved during the pinch: {sorted(pinch_offsets)[:4]}")
+    if len(pinch_insets) > 1:
+        fail.append(f"the top inset changed during the pinch: {sorted(pinch_insets)}")
+
     result["anchor"] = round(anchor_error, 4)
     result["fingers"] = round(max(finger_error, 0.0), 4)
     result["fingerTwist"] = round(finger_twist, 4)
@@ -471,9 +680,66 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
                 continue
             predicted = move((old[2], old[3]), after_scales[columns] / before_scales[columns])
             rebase_error = max(rebase_error, dist(predicted, (cell[2], cell[3])))
-    result["rebase"] = {"count": rebases, "error": round(rebase_error, 4)}
+    # Through a finger change every touch moves by at most a finger's step.
+    finger_steps = sorted(
+        max(dist(a, b) for a, b in zip(r0["touches"], r1["touches"]))
+        for r0, r1 in zip(pinch, pinch[1:])
+        if r0.get("touches") and r1.get("touches") and len(r0["touches"]) == len(r1["touches"])
+        and "rebase" not in (r1.get("events") or [])
+    )
+    usual_step = finger_steps[len(finger_steps) // 2] if finger_steps else 0.0
+    jump_limit = max(15.0, 3 * usual_step)
+    input_jump = 0.0
+    for index, row in enumerate(gesture):
+        if "rebase" not in (row.get("events") or []) or index == 0:
+            continue
+        chain = [gesture[index - 1].get("touches") or []]
+        for before, after in row.get("rebases") or []:
+            chain += [touch_points(before), touch_points(after)]
+        chain.append(row.get("touches") or [])
+        chain = [c for c in chain if c]
+        for a, b in zip(chain, chain[1:]):
+            input_jump = max(input_jump, matched_jump(a, b))
+    if input_jump > jump_limit:
+        fail.append(
+            f"a touch jumped {input_jump:.1f} pt through a finger change (input artifact; limit {jump_limit:.1f})"
+        )
+
+    # The content under each finger that stays down stays under it.
+    remaining_error = 0.0
+    for index, row in enumerate(gesture):
+        if "rebase" not in (row.get("events") or []) or index == 0:
+            continue
+        previous = gesture[index - 1]
+        before, after = previous.get("touches") or [], row.get("touches") or []
+        if not before or not after:
+            continue
+        banded = any(
+            r.get("rawLogWidth") is not None and r.get("logWidth") is not None
+            and abs(r["rawLogWidth"] - r["logWidth"]) > 1e-6
+            for r in (previous, row)
+        )
+        layers_before = {l[0]: l for l in previous.get("layers") or []}
+        layers_after = {l[0]: l for l in row.get("layers") or []}
+        common = [c for c in layers_before if c in layers_after]
+        if banded or not common:
+            continue
+        columns = max(common, key=lambda c: layers_before[c][1])
+        _, _, _, s0, x0, y0 = layers_before[columns][:6]
+        _, _, _, s1, x1, y1 = layers_after[columns][:6]
+        staying, twist = staying_touches(before, row.get("rebases") or [], after)
+        for touch, start in staying:
+            content = ((start[0] - x0) / s0, (start[1] - y0) / s0)
+            drawn = (s1 * content[0] + x1, s1 * content[1] + y1)
+            remaining_error = max(remaining_error, dist(drawn, touch) - twist)
+    result["rebase"] = {
+        "count": rebases, "error": round(rebase_error, 4), "remaining": round(remaining_error, 4),
+        "inputJump": round(input_jump, 2),
+    }
     if rebase_error > REBASE_LIMIT:
         fail.append(f"rebase {rebase_error:.3f} pt")
+    if remaining_error > REBASE_LIMIT:
+        fail.append(f"the content under a finger that stayed down jumped {remaining_error:.3f} pt at a rebase")
 
     release_index = next(
         (i for i, r in enumerate(gesture) if "release" in (r.get("events") or [])), None
@@ -509,11 +775,13 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
     if settle_anchor > ANCHOR_LIMIT:
         fail.append(f"settle anchor {settle_anchor:.3f} pt")
 
-    # The release frame shows the state the spring starts from (the last
-    # pinch update can land in the same run loop pass as the lift, so the
-    # frame before it may be one finger step older). Each later frame is the
-    # previous one moved by the spring's own step; the first such step is
-    # the release.
+    # The spring starts from the last pinch picture (`settleStartLayers`).
+    # When the release frame draws the spring past its start, it is the
+    # spring's step from that picture: from the frame before it, moved to
+    # the start first when the fingers' last move came in the release frame
+    # itself (it then shows that part step and the spring's rest of the
+    # frame). Each later frame is the previous one moved by the spring's
+    # own step.
     release_error = 0.0
     settle_error = 0.0
     step = 0.0
@@ -521,9 +789,8 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
     start = release.get("settleStart")
     release_time = release.get("settleTime") or 0
     if start is not None and release_index > 0 and "settleValue" in release and release_time > 0:
-        # The frame before the release shows the spring's start; the
-        # release frame is the spring's first step from it.
-        before = dict(gesture[release_index - 1], settleValue=start)
+        before = moved_to(gesture[release_index - 1], release.get("settleStartLayers"))
+        before["settleValue"] = start
         release_error, _ = similarity_error(before, release)
         released = True
         va, vb = start, release["settleValue"]
@@ -535,7 +802,19 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         def when(row):
             return row.get("presented", row["target"])
 
-        if release_time > 0:
+        clock = release.get("releaseClock")
+        if clock and len(clock) >= 3 and "presented" in release:
+            # The release frame shows the touch time of the last picture
+            # drawn in an earlier frame plus the frames since; the spring
+            # starts at the newest picture's touch time; at most one frame.
+            newest, earlier_presented, earlier_touch = clock[:3]
+            expected = 0.0
+            if earlier_presented > 0:
+                shown = release["presented"] - earlier_presented + earlier_touch
+                expected = min(max(shown - newest, 0.0), frame)
+            clock_error = abs(release_time - expected)
+            result["releaseTime"] = round(release_time * 1_000, 2)
+        elif release_time > 0:
             # One display frame on from the picture before it.
             clock_error = abs(release_time - frame)
         elif "presented" not in release:
@@ -567,6 +846,26 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
             settle_error = max(settle_error, error)
     result["release"] = {"error": round(release_error, 4), "step": round(step, 3)}
     result["releaseSteps"] = release_stall(gesture, release_index)["steps"]
+    components = release_components(gesture, release_index, frame)
+    if components and "presented" in gesture[release_index - 1]:
+        ratios = {}
+        low, high = RELEASE_STEP_RANGE
+        for name, (before_step, release_step, after_step), floor in zip(
+            ("logWidth", "x", "y"), components, (0.002, 0.5, 0.5)
+        ):
+            mean = (abs(before_step) + abs(after_step)) / 2
+            if mean > floor:
+                ratios[name] = round(release_step * math.copysign(1, before_step) / mean, 3)
+            if abs(before_step) <= floor or abs(after_step) <= floor or before_step * after_step < 0:
+                continue
+            way = math.copysign(1, before_step)
+            smaller, larger = sorted((abs(before_step), abs(after_step)))
+            if not low * smaller <= way * release_step <= high * larger:
+                fail.append(
+                    f"release frame steps {release_step:.4g} in {name} between {before_step:.4g} and "
+                    f"{after_step:.4g}"
+                )
+        result["releaseStepRatio"] = ratios
     travel = release.get("releaseTravel")
     if travel and len(travel) >= 6:
         settle_x, settle_y, needed_x, needed_y, glide, heaviest_y = travel[:6]
@@ -792,12 +1091,12 @@ def describe(index: int, result: dict) -> str:
         f"  anchor {result['anchor']} pt, fingers {result['fingers']} pt "
         f"(twist {result['fingerTwist']} pt), lock {result.get('lock')} pt, scale {result['scale'] * 100:.3f} %, "
         f"rubber band {result['rubberBand']['frames']} frames {result['rubberBand']['error'] * 100:.3f} %, "
-        f"crossfade {result.get('crossfade')}",
+        f"crossfade {result.get('crossfade')}, shared card {result.get('shared')}, bars {result.get('bars')}",
         f"  rebase {result['rebase']}, release {result.get('release')}, clock {result.get('clock')} ms, "
         f"settle {result.get('settle')} pt, settle anchor {result.get('settleAnchor')} pt, "
         f"hand-off {result.get('handoff')}",
         f"  release velocity {result.get('releaseVelocity')}, fingers {result.get('fingerVelocity')}, "
-        f"steps {result.get('releaseSteps')}, travel {result.get('travel')}, "
+        f"steps {result.get('releaseSteps')} (ratios {result.get('releaseStepRatio')}), travel {result.get('travel')}, "
         f"overshoot {result.get('overshoot')}" + (f", resized {result['resized']}" if "resized" in result else ""),
         f"  after {result.get('after')}" + (" (interrupted by the next pinch)" if result.get("interrupted") else "")
         + (f", grab {result['grab']}" if "grab" in result else "")
