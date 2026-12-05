@@ -47,7 +47,9 @@ struct SharedPlanBoardSource: Equatable, Sendable {
         let actorUserID: String
         let payload: [String: SharedPlanJSONValue]
         /// When the change was authored; set for `circle.communication.set`,
-        /// whose marks show who reported them and when.
+        /// whose marks show who reported them and when, and for
+        /// `need.buyer_allocation`, so a decision can say when two people
+        /// said they would buy.
         let timestamp: Date?
         /// For `need.fulfilled_quantity`: the bought count this write
         /// replaced, merged from its causal ancestors as Count Both does.
@@ -87,6 +89,29 @@ struct SharedPlanBoardSource: Equatable, Sendable {
         let overlappingValueCount: Int?
         /// For a removal-versus-edit conflict: what the edit was.
         let editOperationType: SharedPlanOperationType?
+        /// For a parent conflict: the copy added first, which a combine
+        /// keeps (§3.6).
+        let oldestRootOperationID: UUID?
+        /// When each candidate was written, by change hash.
+        let candidateTimestamps: [String: Date]
+
+        init(
+            conflict: SharedPlanDocumentConflict,
+            isDesignatedHere: Bool,
+            baseValue: Int? = nil,
+            overlappingValueCount: Int? = nil,
+            editOperationType: SharedPlanOperationType? = nil,
+            oldestRootOperationID: UUID? = nil,
+            candidateTimestamps: [String: Date] = [:]
+        ) {
+            self.conflict = conflict
+            self.isDesignatedHere = isDesignatedHere
+            self.baseValue = baseValue
+            self.overlappingValueCount = overlappingValueCount
+            self.editOperationType = editOperationType
+            self.oldestRootOperationID = oldestRootOperationID
+            self.candidateTimestamps = candidateTimestamps
+        }
 
         var wcID: Int? {
             conflict.path.count >= 2 ? Int(conflict.path[1]) : nil

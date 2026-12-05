@@ -236,6 +236,12 @@ struct SharedPlanBoard: Equatable, Sendable {
         /// Ledger order of the newest candidate, so the oldest question
         /// comes first.
         let order: Int
+        /// When the disagreement happened: the newest candidate, or the
+        /// newest claim of an over-claimed want.
+        let happenedAt: Date?
+        /// For a circle or want added twice: the copy added first, which
+        /// the answer keeps.
+        let oldestRootOperationID: UUID?
 
         enum Kind: Equatable, Sendable {
             case overClaimed(buyerUserIDs: [String])
@@ -260,6 +266,9 @@ struct SharedPlanBoard: Equatable, Sendable {
         let needID: UUID?
         /// This device settles it (§3.6).
         let isDesignatedHere: Bool
+        /// For a combine: the copy added first, which the combine keeps.
+        let oldestRootOperationID: UUID?
+        let happenedAt: Date?
 
         enum Kind: Equatable, Sendable {
             /// The same value written twice; an equal write closes it.
@@ -385,6 +394,7 @@ final class SharedPlanBoardBuilder {
             let derived = DecisionDerivation(
                 circle: output,
                 conflicts: conflictsByCircle[wcID] ?? [],
+                ledger: ledgerByCircle[wcID] ?? [],
                 order: order
             )
             decisions += derived.decisions
@@ -854,6 +864,30 @@ private struct CircleDerivation {
 
 // MARK: - Decisions
 
+extension SharedPlanBoard {
+    /// The conflicts that settle with no question (§3.6), read straight
+    /// from the source for the automatic resolver, which runs without
+    /// members or catalog places.
+    static func automaticResolutions(in source: SharedPlanBoardSource) -> [AutomaticResolution] {
+        source.conflicts.compactMap { conflict in
+            switch DecisionDerivation.classify(conflict) {
+            case .person:
+                return nil
+            case .automatic(let kind), .pendingRemoval(let kind):
+                return AutomaticResolution(
+                    kind: kind,
+                    conflict: conflict.conflict,
+                    wcID: conflict.wcID,
+                    needID: conflict.needID,
+                    isDesignatedHere: conflict.isDesignatedHere,
+                    oldestRootOperationID: conflict.oldestRootOperationID,
+                    happenedAt: conflict.candidateTimestamps.values.max()
+                )
+            }
+        }
+    }
+}
+
 private struct DecisionDerivation {
     var decisions: [SharedPlanBoard.Decision] = []
     var automatic: [SharedPlanBoard.AutomaticResolution] = []
@@ -869,11 +903,23 @@ private struct DecisionDerivation {
     init(
         circle: SharedPlanBoard.Circle,
         conflicts: [SharedPlanBoardSource.Conflict],
+        ledger: [SharedPlanBoardBuilder.IndexedEntry],
         order: [UUID: Int]
     ) {
         let wcID = circle.key.wcID
         for want in circle.items.flatMap(\.wants) where want.isOverClaimed {
             let item = circle.items.first { $0.wants.contains { $0.needID == want.needID } }
+            let buyerIDs = Set(want.buyers.map(\.userID))
+            let claimedAt = ledger.compactMap { indexed -> Date? in
+                let entry = indexed.entry
+                guard entry.type == .needBuyerAllocation,
+                      entry.needID == want.needID,
+                      let buyer = entry.payload["buyerUserID"]?.stringValue,
+                      buyerIDs.contains(buyer),
+                      (entry.integerValue ?? 0) > 0
+                else { return nil }
+                return entry.timestamp
+            }.max()
             decisions.append(SharedPlanBoard.Decision(
                 id: "over.\(want.needID.uuidString.lowercased())",
                 kind: .overClaimed(buyerUserIDs: want.buyers.map(\.userID)),
@@ -881,7 +927,9 @@ private struct DecisionDerivation {
                 needID: want.needID,
                 itemHash: item?.hash,
                 conflict: nil,
-                order: want.order
+                order: want.order,
+                happenedAt: claimedAt,
+                oldestRootOperationID: nil
             ))
         }
         for source in conflicts {
@@ -903,7 +951,9 @@ private struct DecisionDerivation {
                     needID: source.needID,
                     itemHash: itemHash,
                     conflict: conflict,
-                    order: conflict.candidates.compactMap { order[$0.operationID] }.max() ?? .max
+                    order: conflict.candidates.compactMap { order[$0.operationID] }.max() ?? .max,
+                    happenedAt: source.candidateTimestamps.values.max(),
+                    oldestRootOperationID: source.oldestRootOperationID
                 ))
             case .automatic(let kind), .pendingRemoval(let kind):
                 automatic.append(SharedPlanBoard.AutomaticResolution(
@@ -911,7 +961,9 @@ private struct DecisionDerivation {
                     conflict: conflict,
                     wcID: wcID,
                     needID: source.needID,
-                    isDesignatedHere: source.isDesignatedHere
+                    isDesignatedHere: source.isDesignatedHere,
+                    oldestRootOperationID: source.oldestRootOperationID,
+                    happenedAt: source.candidateTimestamps.values.max()
                 ))
             }
         }

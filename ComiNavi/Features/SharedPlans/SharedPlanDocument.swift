@@ -1502,7 +1502,7 @@ actor SharedPlanAutomergeDocument {
                 )
             }
             var timestamp: Date?
-            if record.type == .circleCommunicationSet,
+            if record.type == .circleCommunicationSet || record.type == .needBuyerAllocation,
                let hash = record.changeHash,
                let changeHash = Self.changeHashes([hash])?.first
             {
@@ -1559,12 +1559,30 @@ actor SharedPlanAutomergeDocument {
                     .first { $0.value.objectValue?[Key.state] == .string("active") }
                     .flatMap { recordsByID[$0.operationID]?.type }
             }
+            var oldestRoot: UUID?
+            if conflict.kind == .parent {
+                oldestRoot = conflict.parentRootOperationIDs.min { left, right in
+                    let l = recordsByID[left]?.changeHash.flatMap { graph.topologicalIndex(of: $0) } ?? .max
+                    let r = recordsByID[right]?.changeHash.flatMap { graph.topologicalIndex(of: $0) } ?? .max
+                    return l == r ? left.uuidString < right.uuidString : l < r
+                }
+            }
+            var candidateTimestamps: [String: Date] = [:]
+            for candidate in conflict.candidates {
+                if let changeHash = Self.changeHashes([candidate.changeHash])?.first,
+                   let change = document.change(hash: changeHash)
+                {
+                    candidateTimestamps[candidate.changeHash] = change.timestamp
+                }
+            }
             return SharedPlanBoardSource.Conflict(
                 conflict: conflict,
                 isDesignatedHere: isDesignatedHere,
                 baseValue: baseValue,
                 overlappingValueCount: overlapping,
-                editOperationType: editType
+                editOperationType: editType,
+                oldestRootOperationID: oldestRoot,
+                candidateTimestamps: candidateTimestamps
             )
         }
 
