@@ -1,8 +1,9 @@
 import XCTest
 
 /// The Plan screen in the summer-run scenario: each control in an item row
-/// does only its own thing (design §5.3.1), and a friend's new row above
-/// does not move what you are reading (§7.3).
+/// does only its own thing (design §5.3.1), a friend's new row above
+/// does not move what you are reading (§7.3), and each Decide answer
+/// shows its toast (§5.7).
 final class SharedPlanBoardUITests: XCTestCase {
     /// smycke アクスタ: Yuki wants it and you are buying it.
     private let standRow = "item:19016572:edc9fec86a9b"
@@ -78,6 +79,30 @@ final class SharedPlanBoardUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["shared-plan-toast"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["shared-plan-item-more"].exists)
         XCTAssertEqual(tick.label, "Mark as Bought")
+    }
+
+    @MainActor
+    func testEachDecideAnswerShowsItsToast() throws {
+        let app = launchSummerRun()
+        XCTAssertTrue(app.buttons[standRow].waitForExistence(timeout: 60))
+        let notice = app.cells.matching(NSPredicate(format: "label == %@", "2 things to decide")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 15))
+        notice.tap()
+
+        // The first answer's toast shows over the sheet, which has moved
+        // on to the second question.
+        let countBoth = app.buttons["decide-choice-count-both"]
+        XCTAssertTrue(countBoth.waitForExistence(timeout: 5))
+        countBoth.tap()
+        let toast = app.descendants(matching: .any)["shared-plan-toast"]
+        XCTAssertTrue(toast.staticTexts["Corrected how many 新刊 were bought"].waitForExistence(timeout: 5))
+        let ren = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ren,")).firstMatch
+        XCTAssertTrue(ren.waitForExistence(timeout: 5))
+
+        // The last answer closes the sheet; its toast shows on the Plan.
+        ren.tap()
+        XCTAssertTrue(wait(for: app.buttons["decide-later"], toExist: false))
+        XCTAssertTrue(toast.staticTexts["Ren buys 色紙"].waitForExistence(timeout: 5))
     }
 
     @MainActor

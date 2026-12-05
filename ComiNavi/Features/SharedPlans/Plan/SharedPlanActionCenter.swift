@@ -44,6 +44,9 @@ final class SharedPlanActionCenter {
         /// Nil for a toast that only explains, such as why a control is
         /// off; it has no Undo button.
         let record: SharedPlanUndoRecord?
+        /// When the toast goes: 5 s after it first shows, on whichever
+        /// screen shows it.
+        let ends: ContinuousClock.Instant = .now + .seconds(5)
 
         static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     }
@@ -490,14 +493,7 @@ final class SharedPlanActionCenter {
     }
 
     private func offerUndo(_ message: String, _ record: SharedPlanUndoRecord) {
-        let offer = UndoOffer(message: message, record: record)
-        undoOffer = offer
-        undoDismissal?.cancel()
-        undoDismissal = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled, self?.undoOffer?.id == offer.id else { return }
-            self?.undoOffer = nil
-        }
+        show(UndoOffer(message: message, record: record))
         if let undoManager {
             // The undo manager does not keep its target alive, and undoing
             // into one that is gone crashes. A sheet's center goes with the
@@ -513,15 +509,29 @@ final class SharedPlanActionCenter {
     /// Says why a row control is off, in the same place as the Undo
     /// toast, instead of letting the tap fall through to the row (§8.1).
     func explain(_ reason: String) {
-        let offer = UndoOffer(message: reason, record: nil)
+        show(UndoOffer(message: reason, record: nil))
+        AccessibilityNotification.Announcement(reason).post()
+    }
+
+    /// Moves the toast on screen to `center`, for a sheet that is closing:
+    /// the toast goes on over the screen underneath for the rest of its
+    /// time instead of leaving with the sheet. Its undo stays registered
+    /// once, here.
+    func handOffToast(to center: SharedPlanActionCenter) {
+        guard let offer = undoOffer, center !== self else { return }
+        undoDismissal?.cancel()
+        undoOffer = nil
+        center.show(offer)
+    }
+
+    private func show(_ offer: UndoOffer) {
         undoOffer = offer
         undoDismissal?.cancel()
         undoDismissal = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(until: offer.ends, clock: .continuous)
             guard !Task.isCancelled, self?.undoOffer?.id == offer.id else { return }
             self?.undoOffer = nil
         }
-        AccessibilityNotification.Announcement(reason).post()
     }
 
     func dismissUndo() {

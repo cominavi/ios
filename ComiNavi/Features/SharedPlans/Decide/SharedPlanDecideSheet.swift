@@ -11,10 +11,14 @@ struct SharedPlanDecideReference: Identifiable, Hashable {
 /// when someone else answers while the sheet is open it says so.
 struct SharedPlanDecideSheet: View {
     let model: SharedPlanPlanModel
-    /// The presenting screen's action center, so the Undo toast shows on
-    /// that screen after the sheet closes.
-    let actions: SharedPlanActionCenter
+    /// The presenting screen's action center. The toast on screen moves
+    /// there when the sheet closes, so the last answer's Undo shows on
+    /// that screen.
+    let presenterActions: SharedPlanActionCenter
 
+    /// The sheet's own center: each answer's toast shows over the sheet,
+    /// while the next question is on screen.
+    @State private var actions: SharedPlanActionCenter
     @State private var currentID: String
     @State private var answeredIDs: Set<String> = []
     @State private var sendingChoiceID: String?
@@ -40,7 +44,12 @@ struct SharedPlanDecideSheet: View {
 
     init(model: SharedPlanPlanModel, actions: SharedPlanActionCenter, decisionID: String) {
         self.model = model
-        self.actions = actions
+        presenterActions = actions
+        _actions = State(initialValue: SharedPlanActionCenter(
+            store: model.store,
+            planID: model.planID,
+            board: { [weak model] in model?.board }
+        ))
         _currentID = State(initialValue: decisionID)
     }
 
@@ -70,13 +79,16 @@ struct SharedPlanDecideSheet: View {
             .toolbar {
                 if settled != nil {
                     ToolbarItem(placement: .confirmationAction) {
-                        SharedPlanDoneButton { dismiss() }
+                        SharedPlanDoneButton { close() }
                     }
                 }
             }
         }
         .sharedPlanSheetDetents([.medium, .large])
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        .sharedPlanActions(actions)
+        // A swipe down closes the sheet without `close()`.
+        .onDisappear { actions.handOffToast(to: presenterActions) }
         .sensoryFeedback(.success, trigger: decidedCount)
         .onAppear {
             ledgerMark = model.store.boardSources[model.planID]?.ledger.count ?? 0
@@ -166,7 +178,7 @@ struct SharedPlanDecideSheet: View {
             .padding(.top, 16)
 
             Button {
-                dismiss()
+                close()
             } label: {
                 Text("Decide Later", tableName: "SharedPlans", comment: "Decide sheet: leave the question open")
                     .font(.body.weight(.semibold))
@@ -365,6 +377,13 @@ struct SharedPlanDecideSheet: View {
         prompt.valueQuestions.allSatisfy { nestedSelections[$0.id] != nil }
     }
 
+    /// Closes the sheet, moving its toast to the screen underneath first
+    /// so it does not leave with the sheet.
+    private func close() {
+        actions.handOffToast(to: presenterActions)
+        dismiss()
+    }
+
     private func show(_ id: String) {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
             settled = nil
@@ -391,7 +410,7 @@ struct SharedPlanDecideSheet: View {
             if let next = others.first {
                 show(next.id)
             } else {
-                dismiss()
+                close()
             }
         }
     }
