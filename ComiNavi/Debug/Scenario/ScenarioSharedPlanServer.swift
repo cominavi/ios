@@ -374,6 +374,10 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     func connect(request: URLRequest) async throws -> any SharedPlanSyncSocket {
         try await ensureSeeded()
+        if scenario.refusesSync {
+            AppScenario.log.notice("Sync refused: this scenario's device has never connected")
+            throw URLError(.notConnectedToInternet)
+        }
         let components = request.url?.pathComponents ?? []
         guard components.count == 6, components[3] == "plans", components[5] == "sync" else {
             throw URLError(.badURL)
@@ -551,8 +555,9 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     // MARK: - Friends
 
-    /// Applies one scripted friend edit to plan A, pushes it to open sync
-    /// sessions, and adds its inbox events.
+    /// Applies one scripted friend edit to the scenario's peer plan (plan A,
+    /// or Summer Run), pushes it to open sync sessions, and adds its inbox
+    /// events.
     func applyPeerStep(_ step: ScenarioStep, index: Int) async throws {
         try await ensureSeeded()
         try await serialized {
@@ -561,8 +566,9 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     }
 
     private func applyPeerStepNow(_ step: ScenarioStep, index: Int) async throws {
-        let planID = ScenarioSeed.planA.id
-        guard plans[planID] != nil else { throw SharedPlanError.planNotFound }
+        guard let planID = ScenarioSeed.peerPlan(for: scenario)?.plan.id,
+              plans[planID] != nil
+        else { throw SharedPlanError.planNotFound }
         let applied = try await apply(
             step,
             planID: planID,
@@ -652,12 +658,29 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
             }
             plans[seed.id]?.plan.updatedAt = ScenarioSeed.authoredBase
                 .addingTimeInterval(Double(seed.steps.count) * 420)
+            let departedAt = ScenarioSeed.authoredBase
+                .addingTimeInterval(Double(seed.steps.count) * 420)
+            let departedIDs = Set(seed.departed.map(\.userID))
+            let members = (plans[seed.id]?.members ?? []).map { member in
+                guard departedIDs.contains(member.userID) else { return member }
+                return SharedPlanMember(
+                    userID: member.userID,
+                    displayName: member.displayName,
+                    avatarURL: member.avatarURL,
+                    role: member.role,
+                    membershipStatus: .removed,
+                    joinedAt: member.joinedAt,
+                    removedAt: departedAt
+                )
+            }
+            plans[seed.id]?.members = members
             await refreshCircleKeys(planID: seed.id)
             let records = try await operationRecords(planID: seed.id)
             // The inbox has what friends did in active plans the user is in:
-            // the last seven edits of plan A and the last two of plan B.
+            // the last seven edits of plan A or Summer Run and the last two
+            // of plan B.
             if seed.members.contains(me), seed.lifecycle == .active {
-                let quota = seed.key == ScenarioSeed.planA.key ? 7 : 2
+                let quota = seed.key == ScenarioSeed.planB.key ? 2 : 7
                 inbox[seed.key] = applied.filter { $0.actor != me }
                     .suffix(quota)
                     .map { ($0, records) }
@@ -669,7 +692,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
         // Oldest first: plan A's edits with plan B's in between, then the
         // conflict, minutes before launch. The older half is already read.
-        var recent = inbox[ScenarioSeed.planA.key] ?? []
+        var recent = inbox[ScenarioSeed.planA.key] ?? inbox[ScenarioSeed.summerRun.key] ?? []
         for (offset, entry) in (inbox[ScenarioSeed.planB.key] ?? []).enumerated() {
             recent.insert(entry, at: min(2 + offset * 3, recent.count))
         }
@@ -853,6 +876,15 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
             _ = try await replica.setCommunication(
                 .string(outcome.rawValue),
                 key: SharedPlanMemberOutcome.communicationField,
+                circle: try circle(wcID),
+                operationID: operationID,
+                actorUserID: actorID,
+                authoredAt: authoredAt
+            )
+        case .mark(let wcID, let key, let value):
+            _ = try await replica.setCommunication(
+                value,
+                key: key,
                 circle: try circle(wcID),
                 operationID: operationID,
                 actorUserID: actorID,

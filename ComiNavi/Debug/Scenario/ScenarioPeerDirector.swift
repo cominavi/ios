@@ -1,7 +1,8 @@
 #if DEBUG
 import Foundation
 
-/// Plays `ScenarioSeed.peerScript`: friends editing plan A after launch.
+/// Plays a scenario's peer script (`ScenarioSeed.peerPlan(for:)`): friends
+/// editing plan A, or Summer Run, after launch.
 /// `live` plays a step every few seconds; `step` plays one step per Darwin
 /// notification, so an agent can screenshot before and after one remote edit:
 ///

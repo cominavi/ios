@@ -24,8 +24,17 @@ final class AppScenario: Sendable {
         case invite
         /// `signed-in` plus a working Import from X.
         case xImport = "x-import"
+        /// Mika's group for the summer event: six friends, Day 1 and Day 2,
+        /// every item status and decision (docs/design/shared-plans-v2.md §9.9).
+        case summerRun = "summer-run"
+        /// `summer-run` on a device that has never connected to the plan, so
+        /// it holds no offline edit permission and editing is disabled.
+        case summerRunNoLease = "summer-run-no-lease"
 
         var hasTeam: Bool { [.team, .teamLive, .invite].contains(self) }
+        var hasFriends: Bool { ScenarioSeed.peerPlan(for: self) != nil }
+        /// The sync socket never opens, as for a device offline since joining.
+        var refusesSync: Bool { self == .summerRunNoLease }
         var hasPendingInvitation: Bool { self == .invite }
         var seedsStoredXImport: Bool { hasTeam }
         var defaultPeerMode: PeerMode { self == .teamLive ? .live : .off }
@@ -65,11 +74,14 @@ final class AppScenario: Sendable {
     init(name: Name, peerMode: PeerMode? = nil, now: Date = Date()) {
         self.name = name
         self.peerMode = peerMode ?? name.defaultPeerMode
-        avatars = ScenarioAvatarStore(members: ScenarioCast.all)
+        avatars = ScenarioAvatarStore(members: ScenarioCast.all + ScenarioCast.former)
         profileService = ScenarioProfileService(avatars: avatars)
         sharedPlanServer = ScenarioSharedPlanServer(scenario: name, now: now)
         followingImport = ScenarioFollowingImportService()
-        peers = ScenarioPeerDirector(server: sharedPlanServer)
+        peers = ScenarioPeerDirector(
+            server: sharedPlanServer,
+            script: ScenarioSeed.peerPlan(for: name)?.script ?? []
+        )
     }
 
     /// The storage-namespace component that keeps each scenario's Keychain
@@ -131,7 +143,7 @@ final class AppScenario: Sendable {
         if name.seedsStoredXImport {
             Task { @MainActor in await Self.seedStoredXImport() }
         }
-        if name.hasTeam {
+        if name.hasFriends {
             Task { await peers.start(mode: peerMode) }
         }
     }

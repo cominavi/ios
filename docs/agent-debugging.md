@@ -38,6 +38,8 @@ bar is up, and for `map` and `explore` when the catalog has opened.
 | `team-live` | `team`, with one friend edit every 8 s. | Live sync, notification arrival, layout under changing data. |
 | `invite` | `team`, plus an invitation to a fourth plan that opens at launch. | The invitation sheet and joining. |
 | `x-import` | `signed-in`, with a working Import from X. | The import form, progress, and result. |
+| `summer-run` | Mika and five friends in one plan, Summer Run, with Day 1 and Day 2 circles, every item status and every kind of decision. Friends edit only when asked. | Shared Plans board, item statuses, decisions, notes, people. |
+| `summer-run-no-lease` | `summer-run` on a device that has never connected to the plan: the sync socket is refused and editing is disabled. | The disabled-editing state (design §8.1). |
 
 The data:
 
@@ -51,6 +53,15 @@ The data:
   invitation token `scnInvite01A`.
 - **Import from X.** 40 followed accounts, 12 of them C104 circles in the demo
   catalog. `x-import` streams three pages 900 ms apart.
+- **Summer Run** (`summer-run`; `ComiNavi/Debug/Scenario/ScenarioSummerRunSeed.swift`).
+  Eight Day 1 West circles and four Day 2 East circles. Each item shows one
+  status of design §3.3: Ren and Sora both took Aoi's 色紙 at sakuraDream
+  (over-claimed); Aoi and Sora both recorded Yuki's 新刊 at credensCredit
+  (double-bought); noukouchi is sold out as a whole; 既刊セット at purinNoFuta
+  sold out after 1 of 2; Mika bought both アクスタ at gloomySunday; smycke's
+  新刊セット needs a buyer for Ren; Kai took Sora's グッズセット at
+  gloomySunday and then left the plan; Hina and Yuki added yanadaCyberspace
+  at the same time, so it is a circle added twice. Kai is a former member.
 
 Each launch starts from the same state. Mika's stored data is wiped at
 launch, plan changes live in memory, and profile edits (name, picture) last
@@ -77,9 +88,11 @@ Release builds keep only `ScenarioLaunch`, whose flags are always false there.
 Friends follow a script of ten edits to Day 1 West: Yuki asks for a set at
 smycke, Aoi takes Ren's request and buys Mika's, Sora marks a circle sold out,
 Ren adds a circle, and so on. Edit 9 is two friends changing the same quantity
-at once, which makes a second conflict. Each friend edits through their own
-Automerge replica, so edits reach the app through the real sync session and
-the real notification feed.
+at once, which makes a second conflict. In `summer-run` the script has eight
+edits to Summer Run: Aoi takes and buys Ren's set, Sora buys Hina's, Hina
+says Me Too, Ren finishes Hina's goods, Yuki marks 既刊セット sold out, and a
+note. Each friend edits through their own Automerge replica, so edits reach
+the app through the real sync session and the real notification feed.
 
 ```sh
 $S scenario team plans -cominavi-scenario-peers step
@@ -91,9 +104,9 @@ $S shot after
 `team-live` plays the same script by itself, one edit every 8 s.
 
 An edit reaches the screen only while the plan's sync session is open. The
-plan editor opens it, and **Circle purchases closes it**: opening a circle
-from the editor ends the editor's task, which stops sync. Step while the plan
-editor is on screen, and check `logs` for `Sync session opened`.
+Shared Plans tab keeps its selected plan's session open while the tab is on
+screen, whichever plan screen is pushed, and on the event's days the app keeps
+it open on every tab. Check `logs` for `Sync session opened`.
 
 ## Logs
 
@@ -109,9 +122,10 @@ The scenario writes these lines (category `scenario`):
 | `Scenario team (peers step) at https://scenario.cominavi.test` | The scenario launched. |
 | `Sync session opened: plan <id>` / `Sync session closed by the app: plan <id>` | The app started or stopped live sync for a plan. |
 | `Pushing to <n> open sync session(s) of plan <id>` | A friend edit is going out. With 0, the screen will not change. |
-| `Peer step <i> of 10 applied` / `Peer script finished` | A scripted friend edit ran. |
+| `Peer step <i> of <n> applied` / `Peer script finished` | A scripted friend edit ran (10 in `team`, 8 in `summer-run`). |
 | `Cancelled by the caller: <request>` | The app cancelled a request, for example the first plan list fetch when the Shared Plans screen restarts its refresh. Normal. |
 | `Refused <method> <url>` | The app called a service API that the scenario does not fake. |
+| `Sync refused: this scenario's device has never connected` | `summer-run-no-lease` refused the sync socket, as intended. |
 | `Sync session refused with <code>: <reason>` | The app sent a sync frame that the real backend refuses. The fake answers as the backend does, with an error that is never retryable and a closed socket, so the app quarantines the plan instead of reconnecting. A bug. |
 
 ## Pinch
@@ -166,9 +180,11 @@ exposes its column count as the value of `explore-gallery` (`"2 columns"`).
 against the fake server: the seeded plans synchronize with no quarantine, a
 stepped friend edit arrives through the sync session, an accepted invitation
 opens and synchronizes, and a cancelled first refresh reports no error.
+`ScenarioSummerRunTests` checks that Summer Run's board has every item status
+and decision, and that `summer-run-no-lease` disables editing.
 
 ```sh
-Scripts/test unit ScenarioSharedPlanServerTests
+Scripts/test unit ScenarioSharedPlanServerTests ScenarioSummerRunTests
 ```
 
 ## Where things are

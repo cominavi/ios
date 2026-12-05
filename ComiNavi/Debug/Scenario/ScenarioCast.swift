@@ -41,6 +41,9 @@ enum ScenarioCast {
     static let yuki = ScenarioMember("yuki", "Yuki", hue: 0.14, hasAvatar: false)
 
     static let all = [mika, aoi, ren, hina, sora, yuki]
+    /// Kai was in Summer Run and left.
+    static let kai = ScenarioMember("kai", "Kai", hue: 0.48)
+    static let former = [kai]
 }
 
 /// Deterministic identifiers, so every launch builds the same world.

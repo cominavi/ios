@@ -18,6 +18,8 @@ enum ScenarioEdit: Sendable {
     case fulfil(need: String, wcID: Int, quantity: Int)
     case memo(wcID: Int, text: String)
     case outcome(wcID: Int, SharedPlanMemberOutcome)
+    /// Any other communication field, such as a sold-out or price mark.
+    case mark(wcID: Int, key: String, value: SharedPlanJSONValue)
 }
 
 struct ScenarioAuthoredEdit: Sendable {
@@ -51,6 +53,8 @@ struct ScenarioPlanSeed: Sendable {
     let members: [ScenarioMember]
     let lifecycle: SharedPlanLifecycle
     let steps: [ScenarioStep]
+    /// Members who left the plan after the steps.
+    var departed: [ScenarioMember] = []
 
     var owner: ScenarioMember { members[0] }
 }
@@ -229,6 +233,16 @@ enum ScenarioSeed {
         case .signedIn, .xImport: []
         case .team, .teamLive: [planA, planB, planC]
         case .invite: [planA, planB, planC, planD]
+        case .summerRun, .summerRunNoLease: [summerRun]
+        }
+    }
+
+    /// The plan friends edit after launch, and what they do to it.
+    static func peerPlan(for scenario: AppScenario.Name) -> (plan: ScenarioPlanSeed, script: [ScenarioStep])? {
+        switch scenario {
+        case .signedIn, .xImport: nil
+        case .team, .teamLive, .invite: (planA, peerScript)
+        case .summerRun, .summerRunNoLease: (summerRun, summerRunPeerScript)
         }
     }
 

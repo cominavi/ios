@@ -14,6 +14,7 @@ file:ComiNavi/Features/Toolbox/ComiketToolbox.swift  # Japanese search keywords 
 
 # Debug-only scenario data (not in Release builds).
 file:ComiNavi/Debug/Scenario/ScenarioSeed.swift  # Item names and X accounts as Japanese users write them
+file:ComiNavi/Debug/Scenario/ScenarioSummerRunSeed.swift  # Item names as Japanese users write them
 
 # English keys that quote Japanese characters on purpose.
 key:Circle, creator, or space (e.g. 東A01a)  # Space codes are printed in Japanese

@@ -225,8 +225,9 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
   launch [app args...]     Terminate and relaunch (e.g. launch -cominavi-demo-data)
   scenario <name> [tab] [app args...]
                            Relaunch in a Debug scenario (signed-in, team, team-live,
-                           invite, x-import) on a tab (map, explore, plans, profile;
-                           default plans) in English, and wait until the tab is up
+                           invite, x-import, summer-run, summer-run-no-lease) on a tab
+                           (map, explore, plans, profile; default plans) in English,
+                           and wait until the tab is up
   step                     Play the next scripted friend edit (-cominavi-scenario-peers step)
   logs [minutes]           The app's scenario and Shared Plan log lines (default 5)
   terminate                Terminate the app
@@ -388,7 +389,7 @@ case "${cmd}" in
     "${axe_bin}" "${pinch_args[@]}"
     ;;
   scenario)
-    name="${1:?scenario needs a name: signed-in, team, team-live, invite or x-import}"
+    name="${1:?scenario needs a name: signed-in, team, team-live, invite, x-import, summer-run or summer-run-no-lease}"
     tab="${2:-plans}"
     shift $(( $# >= 2 ? 2 : 1 ))
     case "${tab}" in
