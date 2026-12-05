@@ -336,6 +336,12 @@ def landscape(sim, driver, out):
     driver.command("orientation", "left")
     time.sleep(2.0)
     try:
+        # The first pinch in landscape, near the top edge just under the
+        # search field: it opens with the field collapsing.
+        sim.pinch(0.5, 437, 120, 90, 0.8)
+        time.sleep(SETTLE)
+        sim.pinch(2.2, 437, 240, 45, 0.8)
+        time.sleep(SETTLE)
         sim.pinch(0.5, 437, 240, 90, 0.8)
         time.sleep(SETTLE)
         sim.pinch(2.2, 437, 240, 45, 0.8)
