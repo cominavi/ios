@@ -16,7 +16,8 @@ final class AppScenario: Sendable {
     enum Name: String, CaseIterable, Sendable {
         /// Mika with an avatar and no plans.
         case signedIn = "signed-in"
-        /// Mika and five friends, three plans, notifications, a stored X import.
+        /// Mika and five friends, three plans, notifications, a stored X import
+        /// and eight favorites.
         case team
         /// `team` with friends editing every few seconds.
         case teamLive = "team-live"
@@ -142,7 +143,10 @@ final class AppScenario: Sendable {
         }
 
         if name.seedsStoredXImport {
-            Task { @MainActor in await Self.seedStoredXImport() }
+            Task { @MainActor in
+                await Self.seedStoredXImport()
+                await Self.seedFavorites()
+            }
         }
         if name.hasFriends {
             Task { await peers.start(mode: peerMode) }
@@ -171,6 +175,50 @@ final class AppScenario: Sendable {
             )
         } catch {
             log.error("Seeding the X import failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Mika's favorites on the map: one already in plan A and seven that are
+    /// not, across both days, so Add to Plan has favorites to offer.
+    @MainActor
+    private static func seedFavorites() async {
+        guard let dataSource = AppData.catalogLibrary.dataSource else { return }
+        let favorites: [(wcID: Int, color: BookmarkColor)] = [
+            (ScenarioSeed.gloomySunday, .orange),
+            (ScenarioSeed.irukaGoya, .orange),
+            (ScenarioSeed.kakiNoTane, .orange),
+            (ScenarioSeed.remnants, .blue),
+            (ScenarioSeed.ichigoUraraka, .orange),
+            (ScenarioSeed.yamadaIchizoku, .blue),
+            (ScenarioSeed.kinokoNomi, .orange),
+            (ScenarioSeed.essentia, .green),
+        ]
+        let colors = Dictionary(favorites.map { ($0.wcID, $0.color) }, uniquingKeysWith: { first, _ in first })
+        do {
+            try await dataSource.waitUntilReady()
+            let locations = try await dataSource.mapCatalog.bookmarkLocations(
+                publicCircleIDs: favorites.map(\.wcID)
+            )
+            let bookmarks = locations.compactMap { location -> MapBookmark? in
+                guard let color = colors[location.publicCircleID] else { return nil }
+                return MapBookmark(
+                    eventNumber: dataSource.comiket.number,
+                    publicCircleID: location.publicCircleID,
+                    catalogCircleID: location.catalogCircleID,
+                    updateID: location.updateID,
+                    day: location.day,
+                    mapID: location.mapID,
+                    tableID: location.tableID,
+                    subspace: location.subspace,
+                    color: color,
+                    memo: "",
+                    modifiedAt: ScenarioSeed.authoredBase,
+                    syncState: .synced
+                )
+            }
+            try await dataSource.userPlanStore.upsert(bookmarks)
+        } catch {
+            log.error("Seeding favorites failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 

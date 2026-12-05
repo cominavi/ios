@@ -16,6 +16,7 @@ private enum SharedPlansSheet: Identifiable {
     case create(comiketNo: Int)
     case join
     case addItem(planID: String, wcID: Int)
+    case addCircles(planID: String, start: SharedPlanAddCirclesSheet.Start)
     case favorites(planID: String)
 
     var id: String {
@@ -23,6 +24,7 @@ private enum SharedPlansSheet: Identifiable {
         case .create(let comiketNo): "create-\(comiketNo)"
         case .join: "join"
         case let .addItem(planID, wcID): "add-item-\(planID)-\(wcID)"
+        case let .addCircles(planID, _): "add-circles-\(planID)"
         case .favorites(let planID): "favorites-\(planID)"
         }
     }
@@ -148,6 +150,14 @@ struct SharedPlansScreen: View {
                 }
             case let .addItem(planID, wcID):
                 SharedPlanAddItemSheet(model: model(planID), wcID: wcID)
+            case let .addCircles(planID, start):
+                SharedPlanAddCirclesSheet(
+                    model: model(planID),
+                    start: start,
+                    importCirclemsFavorites: isCirclemsLinked
+                        ? { presentedSheet = .favorites(planID: planID) }
+                        : nil
+                )
             case .favorites(let planID):
                 if let plan = store.plans.first(where: { $0.id == planID }) {
                     SharedPlanFavoriteImportScreen(
@@ -233,7 +243,7 @@ struct SharedPlansScreen: View {
                     navigationPath.append(.person(planID: planID, userID: currentUserID))
                 },
                 addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
-                addFromFavorites: { presentedSheet = .favorites(planID: planID) },
+                addCircles: { presentedSheet = .addCircles(planID: planID, start: $0) },
                 rename: canRename(planID) ? { name in rename(planID, to: name) } : nil
             )
         ) {

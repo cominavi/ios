@@ -121,6 +121,13 @@ final class SharedPlanPlanModel {
         try? await store.refreshAllAllocationMembers(planID: planID)
     }
 
+    /// Your map favorites for this plan's Comiket, for Add to Plan (§5.8).
+    func favoriteWCIDs() async -> [Int] {
+        guard let plan, let dataSource = catalogDataSource, dataSource.readiness == .ready else { return [] }
+        let bookmarks = (try? await dataSource.userPlanStore.allBookmarks(eventNumber: plan.comiketNo)) ?? []
+        return Array(Set(bookmarks.filter(\.isFavorite).map(\.publicCircleID)))
+    }
+
     func loadCatalog() async {
         guard let plan, let source = store.boardSources[planID] else { return }
         await directory.load(

@@ -6,7 +6,8 @@ struct SharedPlanPlanNavigation {
     var openPeople: () -> Void = {}
     var openYourWants: () -> Void = {}
     var addItem: (Int) -> Void = { _ in }
-    var addFromFavorites: (() -> Void)?
+    /// Add to Plan (§5.8), opened from `plus` or the empty plan.
+    var addCircles: ((SharedPlanAddCirclesSheet.Start) -> Void)?
     /// Set when you can rename the plan; the title menu's Rename edits the
     /// title in place (design §5.11).
     var rename: ((String) -> Void)?
@@ -26,6 +27,8 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     @State private var openItem: SharedPlanItemReference?
     @State private var showsSyncText = false
     @State private var lensBarHeight: CGFloat = 0
+    /// Favorites for this Comiket, counted when the plan is empty.
+    @State private var favoriteCount = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -161,17 +164,33 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                     Image(systemName: "plus.circle")
                 }
             } description: {
-                Text("Open a circle in Explore or on the Map and choose Add to Plan, or pick from your favorites.", tableName: "SharedPlans", comment: "Empty plan description")
+                Text("Search the catalog, or pick from your favorites.", tableName: "SharedPlans", comment: "Empty plan description")
             } actions: {
-                if let addFromFavorites = navigation.addFromFavorites {
-                    Button(action: addFromFavorites) {
-                        Text("Add from Favorites", tableName: "SharedPlans", comment: "Button in the empty plan")
+                if let addCircles = navigation.addCircles, model.disabledReason == nil {
+                    Button {
+                        addCircles(.search)
+                    } label: {
+                        Text("Search Circles", tableName: "SharedPlans", comment: "Button in the empty plan")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(.primary)
+                    .tint(Color.accentFill)
+                    .foregroundStyle(Color.onAccentFill)
+                    .accessibilityIdentifier("shared-plan-empty-search")
+                    if favoriteCount > 0 {
+                        Button {
+                            addCircles(.favorites)
+                        } label: {
+                            Text("Add from Favorites (\(favoriteCount))", tableName: "SharedPlans", comment: "Button in the empty plan; the argument is how many favorites you have for this Comiket")
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(.primary)
+                        .accessibilityIdentifier("shared-plan-empty-favorites")
+                    }
                 }
             }
+            .task { favoriteCount = await model.favoriteWCIDs().count }
         } else if lens != .all, !content.sections.contains(where: { $0.id.hasPrefix("circle:") }) {
             switch lens {
             case .toBuy:
@@ -212,6 +231,20 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 .sharedBackgroundVisibility(.hidden)
         } else {
             ToolbarItem(placement: .topBarLeading) { peopleButton }
+        }
+        if let addCircles = navigation.addCircles, model.disabledReason == nil {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    addCircles(.plus)
+                } label: {
+                    Label {
+                        Text("Add Circles", tableName: "SharedPlans", comment: "Add to Plan button with nothing selected")
+                    } icon: {
+                        Image(systemName: "plus")
+                    }
+                }
+                .accessibilityIdentifier("shared-plan-add-circles-button")
+            }
         }
         if #unavailable(iOS 26) {
             ToolbarItem(placement: .topBarTrailing) {

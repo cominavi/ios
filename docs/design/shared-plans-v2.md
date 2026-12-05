@@ -346,7 +346,7 @@ The background is `systemGroupedBackground`.
 - **Subtitle** (iOS 26 `.navigationSubtitle`): "C104 · 6 people" / 「C104・6人」, replaced by the sync text when it is not up to date (§8.2). The subtitle is always present, so its line never appears or disappears.
 - **iOS 18 sync glyph**: a fixed 44 × 44 trailing toolbar item, before Add, that is empty when synced and shows `icloud.slash` (or `exclamationmark.icloud`) with opacity 0/1 otherwise; tapping it shows the sync text in a popover. The bar's height never changes.
 - **Leading item**: the **people button**, Apple's collaboration pattern (Notes, Freeform): up to three 28 pt faces overlapping by 8 pt, then "+3" in `.caption.semibold`. It opens People and Settings (§5.12); the title menu has the same destination as a labelled item. Until §5.12 is built, both open the existing plan information screen. On iOS 26 the item uses `.sharedBackgroundVisibility(.hidden)` so the faces are not wrapped in a glass halo; the faces carry no rings. `.accessibilityShowsLargeContentViewer()`, label "People: Mika, Aoi, Ren and 3 more" / 「メンバー：Mika、Aoi、Ren 他3人」, hint "Opens people and settings".
-- **Trailing item**: **Add** (`plus`): opens Add to Plan (§5.8). VoiceOver "Add Circles" / 「サークルを追加」. It arrives with Add to Plan; until then an empty plan offers Add from Favorites and points to Explore and the Map.
+- **Trailing item**: **Add** (`plus`): opens Add to Plan (§5.8). VoiceOver "Add Circles" / 「サークルを追加」. Hidden when editing is not possible (§8.1).
 
 There is no bell and no info glyph. Notifications live in Profile; plan activity is a row in the list (§5.2.4).
 
@@ -413,7 +413,8 @@ The first row of each circle section: a real cell with highlight and the system 
 #### 5.2.7 Loading and empty
 
 - **Plan not on this device yet** (first open after joining): three circle sections with two item rows each, in the real layout with placeholder data, `.redacted(reason: .placeholder)`, so nothing changes height when the plan arrives. The subtitle reads "Getting the plan…" / 「プランを取得中…」.
-- **Empty plan**: a `ContentUnavailableView` overlay: "Add the first circle" / 「最初のサークルを追加」, "Search the catalog, or pick from your favorites." / 「カタログを検索するか、お気に入りから選びます。」, actions **Search Circles** → Add to Plan with the search field focused, and **Add from Favorites (12)** (hidden with no favorites for this Comiket). The notice section stays above it.
+- **Empty plan**: a `ContentUnavailableView` overlay: "Add the first circle" / 「最初のサークルを追加」, "Search the catalog, or pick from your favorites." / 「カタログを検索するか、お気に入りから選びます。」, actions **Search Circles** / 「サークルを検索」 (prominent) → Add to Plan with the search field focused, and **Add from Favorites (12)** / 「お気に入りから追加（12）」 → Add to Plan showing your favorites (hidden with no favorites for this Comiket). The actions are hidden when editing is not possible (§8.1). The notice section stays above it.
+- A circle header shows its item count; a circle with nothing wanted shows none, because its "Nothing wanted yet · Add an Item" row says so.
 - **Empty lens**: a `ContentUnavailableView` in the list area:
   - To Buy: "Nothing for you to buy yet" / 「まだ自分が買う物はありません」 — "Tap I'll Buy on anything that needs a buyer." / 「募集中のアイテムで「自分が買う」をタップします。」 — **Show Needs a Buyer** / 「買う人募集を表示」.
   - Needs a Buyer: "Everything has a buyer" / 「すべてに買う人がいます」 with `checkmark.circle`.
@@ -540,19 +541,21 @@ A disagreement is a question with names and values (§3.6).
 
 From the Plan screen's `plus` and the empty state.
 
-- Sheet, `.large`, NavigationStack. Title "Add to Summer run" / 「夏コミ買い出しに追加」. Toolbar: **Cancel** (leading). `.interactiveDismissDisabled(!selection.isEmpty)`; Cancel or a swipe with circles selected asks "Discard 2 selected circles?" / 「選択した2サークルを破棄しますか？」.
-- One `List(selection:)` in active edit mode, so favorites and search results share the system selection circles.
-- `.searchable(placement: .navigationBarDrawer(displayMode: .always))`, focused on open from `plus` and "Search Circles"; prompt "Circle, pen name, or space" / 「サークル名・ペンネーム・スペース」. Search covers every day of the Comiket; a space-like query ("a04", "東A04", "A04a") puts the matching space first.
-- **Before typing**: section "Your Favorites · 12" / 「お気に入り・12」: favorites not yet in the plan, in walking order. Row: cut 30 × 42, name `.headline`, `.footnote` "Day 1 · East C54b". Then a row "Import Circle.ms Favorites…" / 「Circle.msのお気に入りを読み込む…」 when Circle.ms is linked → the existing import screen, restyled to this list.
-- **Results** section: the same rows; circles already in the plan show "In Plan" / 「追加済み」 and are not selectable.
-- **Bottom** (always attached): **Add 2 Circles** / 「2サークルを追加」; at 0 it reads "Add Circles" / 「サークルを追加」, disabled. It adds them in one batch (one `circle.presence` operation each, one flush).
-- After adding exactly one circle, the sheet pushes Add an Item for it ("What do you want at QP:flapper?" / 「QP:flapperで欲しい物は？」) with **Not Now** / 「今はしない」 to finish. After adding several, the sheet dismisses with the toast "Added 3 circles" / 「3サークルを追加しました」; each shows its "Nothing wanted yet · Add an Item" row.
+- Sheet, `.large`, NavigationStack. Title "Add to Summer run" / 「夏コミ買い出しに追加」. Toolbar: close (`Button(role: .close)`, leading) on iOS 26, **Cancel** before it. `.interactiveDismissDisabled(!selection.isEmpty)`; closing with circles selected asks "Discard 2 selected circles?" / 「選択した2サークルを破棄しますか？」 ("Discard the selected circle?" / 「選択したサークルを破棄しますか？」 for one) with **Discard** / 「破棄」 and **Keep Choosing** / 「選択を続ける」.
+- One `List(selection:)` in active edit mode, so favorites and search results share the system selection circles. A selection survives a change of search text.
+- `.searchable(placement: .navigationBarDrawer(displayMode: .always))`, prompt "Circle, pen name, or space" / 「サークル名・ペンネーム・スペース」. Focus on open depends on where the sheet came from: "Search Circles" focuses it; `plus` focuses it only when you have no favorites to add, because the keyboard would cover them; "Add from Favorites" does not.
+- Search covers every day of the Comiket and matches the name, kana and pen name, in any kana and width, by every word typed. A space-like query ("a04", "東A04", "A04a") puts the circles at that space first; a block letter matches its case first and any case when nothing does. Then names that start with the query, then the rest, in catalog order; at most 50 results. A circle on both sides of a table ("A05a+b") is one result, found by either side. The search index is built once per catalog, in memory, the first time you type.
+- **Before typing**: section "Your Favorites · 7" / 「お気に入り・7」: your map favorites for this Comiket that are not in the plan, in walking order. Row: cut 30 × 42, name `.headline`, `.footnote` "Day 1 · East C54b" / 「1日目・東C54b」. With none left to add there is no header, and the footer reads "Search for circles by name, pen name or space." / 「サークル名・ペンネーム・スペースで検索できます。」. When Circle.ms is linked, a last row "Import Circle.ms Favorites…" / 「Circle.msのお気に入りを読み込む…」 replaces this sheet with the existing import screen, which adds what it finds to the plan.
+- **Results** section: the same rows; circles already in the plan show "In Plan" / 「追加済み」, a grey filled checkmark where the selection circle would be, and are not selectable. No match: footer "No circles match “kinoko”." / 「「kinoko」に一致するサークルはありません。」
+- **Bottom** (always attached): **Add 2 Circles** / 「2サークルを追加」, **Add 1 Circle** / 「1サークルを追加」; at 0 it reads "Add Circles" / 「サークルを追加」, disabled. It adds them in one batch (one `circle.presence` operation each, one flush).
+- After adding exactly one circle, the sheet pushes Add an Item for it (§5.9, "What do you want at QP:flapper?" / 「QP:flapperで欲しい物は？」) with **Not Now** / 「今はしない」 to finish. After adding several, the sheet dismisses with the toast "Added 3 circles" / 「3サークルを追加しました」; each shows its "Nothing wanted yet · Add an Item" row.
 
 ### 5.9 Add an Item sheet
 
 From the Circle screen, a "Nothing wanted yet" row, circle detail, and after adding one circle.
 
-- Sheet, `.large`, NavigationStack. Title "Add an Item" / 「アイテムを追加」, subtitle the circle name. Toolbar: Cancel; **Add** / 「追加」 (`role: .confirm` on iOS 26; disabled until a name is entered). If the circle is not in the plan yet, a secondary footer button **Add the Circle Only** / 「サークルだけ追加」.
+- Sheet, `.large`, NavigationStack. Title "Add an Item" / 「アイテムを追加」, subtitle the circle name. Toolbar: Cancel; **Add** / 「追加」 (disabled until a name is entered). If the circle is not in the plan yet, a last section holds the secondary button **Add the Circle Only** / 「サークルだけ追加」, which adds the circle without an item.
+- After adding one circle in Add to Plan it is pushed in that sheet's stack instead: no back button, **Not Now** / 「今はしない」 in place of Cancel, and the question "What do you want at QP:flapper?" / 「QP:flapperで欲しい物は？」 as a `.title2.bold` heading above the name field, where a long circle name can wrap; the bar has no title. Not Now and Add close the whole sheet.
 - List:
   1. **Name**: `TextField` focused on open, placeholder "Item name" / 「アイテム名」, `.submitLabel(.done)`; Return adds the item. Under it, preset chips in a wrapping row: 新刊セット, 新刊, 既刊, アクスタ, アクキー, ステッカー, CD, グッズセット. A chip inserts the Japanese term followed by a space and keeps the field focused, so a title can follow. In a non-Japanese UI the chip shows the meaning with the term ("Acrylic stand · アクスタ", "New release · 新刊"); it always inserts the Japanese term, so items added by people in different languages group together.
   2. **How Many** / 「個数」: `Stepper` 1…999, default 1.
@@ -937,7 +940,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 78. **Japanese buying statuses end in 予定 (「Renが買う予定」, 「自分が買う予定」).** 「自分が買う」 is the button; a status with the same words read as a second button.
 79. **With no stored choice, the tab opens the active plan for the open catalog's Comiket changed most recently, then the most recent of any Comiket; a stored plan for another Comiket stays open.** A list asking which plan to open put a step before every plan on a new device; §5.1 has no such state. A plan you just joined for another Comiket must not disappear when the tab reconciles (Decision 54).
 80. **Until Add to Plan is built, circle detail pushes the plan's Circle screen.** The old editor it pushed is deleted, and the Circle screen is the one place that shows a circle's items with every action and its notes.
-81. **The Decide verb opens the Item sheet, and Add (+) and Who Owes Whom wait for their own screens (§5.7, §5.8, §5.18).** Each is a screen of its own; the Plan screen's rows and verbs do not depend on them.
+81. **The Decide verb opens the Item sheet, and Who Owes Whom waits for its own screen (§5.7, §5.18).** Each is a screen of its own; the Plan screen's rows and verbs do not depend on them.
 82. **The Plan screen has no inbox bell.** Notifications belong to Profile (§5.2.2, `profile-v2.md`), which carries the inbox entry. Until Profile shows the inbox, the inbox screen has no entry point; invitation links still open the invitation sheet.
 83. **summer-run's first friend step adds アクキー at smycke, the first circle of Day 1.** The scroll-anchoring UI test (§7.3) needs a new row above what you are reading.
 84. **Notes are saved through the store's memo drafts.** Each edit is kept on the device as a draft and committed with the §9.8 merge after 5 s idle, when the field loses focus, when you leave and when the app goes to the background. The drafts already survive a relaunch and carry the base text the merge needs.
@@ -958,6 +961,12 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 99. **Join with a Link and the link sheet are one view.** Pasting moves straight to the plan in the same sheet; a second sheet for the plan would first have to wait for the paste sheet to finish dismissing.
 100. **The root waits for other presentations by checking the key window every 250 ms.** SwiftUI has no signal for "nothing is presented anywhere", and a sheet requested while another is on screen or dismissing is dropped without an error.
 101. **Requests from outside the tab go through `SharedPlanRouter`.** Joining and Open in Plan come from the root and from circle detail, which do not own the tab's navigation; the router switches tabs, and the tab carries out the request once the plan is in its list.
+102. **Add to Plan searches an in-memory index of the open catalog.** The catalog is local and about 30,000 circles; one pass over normalized strings answers within a keystroke, needs no new database index, and reuses the map's space-code parser and the search normalizer, so "A04a" and kana-insensitive names behave as they do elsewhere.
+103. **`plus` focuses search only when there are no favorites to add.** Favorites are the quickest source of circles, and the keyboard would cover them; Search Circles always focuses search, because that is what it says.
+104. **Favorites in Add to Plan are your map favorites (bookmarks with a favorite colour) for the plan's Comiket.** They are on the device and include Circle.ms favorites once imported, so the list needs no network.
+105. **A circle on both sides of a table is one search result, under its a side.** The catalog stores one record per side; Explore already pairs them, and two identical rows would read as a duplicate.
+106. **Import Circle.ms Favorites replaces the Add to Plan sheet with the existing import screen.** That screen adds what it finds to the plan itself, so there is nothing to return to; one sheet at a time also avoids a sheet presented over a sheet.
+107. **After one circle, Add an Item asks its question in the content, not the bar.** "What do you want at …?" names the circle and would be cut off between Not Now and Add; as a heading it wraps.
 
 ## 13. Open questions
 

@@ -1834,6 +1834,76 @@
         }
       }
     },
+    "Add %lld Circles" : {
+      "comment" : "Add to Plan button; the argument is how many circles are selected",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %lld Circles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldサークルを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 %lld개 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 %lld 个社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 %lld 個社團"
+          }
+        }
+      }
+    },
+    "Add 1 Circle" : {
+      "comment" : "Add to Plan button with one circle selected",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add 1 Circle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1サークルを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 1개 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 1 个社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 1 個社團"
+          }
+        }
+      }
+    },
     "Add Back" : {
       "comment" : "Button: let a removed person into the plan again",
       "localizations" : {
@@ -1865,6 +1935,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加回來"
+          }
+        }
+      }
+    },
+    "Add Circles" : {
+      "comment" : "Add to Plan button with nothing selected",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Circles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークルを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入社團"
           }
         }
       }
@@ -1938,37 +2043,37 @@
         }
       }
     },
-    "Add from Favorites" : {
-      "comment" : "Button in the empty plan",
+    "Add from Favorites (%lld)" : {
+      "comment" : "Button in the empty plan; the argument is how many favorites you have for this Comiket",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add from Favorites"
+            "value" : "Add from Favorites (%lld)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "お気に入りから追加"
+            "value" : "お気に入りから追加（%lld）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "즐겨찾기에서 추가"
+            "value" : "즐겨찾기에서 추가 (%lld)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从收藏添加"
+            "value" : "从收藏添加（%lld）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從收藏加入"
+            "value" : "從收藏加入（%lld）"
           }
         }
       }
@@ -2043,6 +2148,41 @@
         }
       }
     },
+    "Add to %@" : {
+      "comment" : "Add to Plan sheet title; the argument is the plan's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加到 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入到 %@"
+          }
+        }
+      }
+    },
     "Added %@ for you" : {
       "comment" : "Undo toast after Me Too",
       "localizations" : {
@@ -2074,6 +2214,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已為你加入 %@"
+          }
+        }
+      }
+    },
+    "Added %lld circles" : {
+      "comment" : "Toast after adding circles to a plan; the argument is how many",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %lld circles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldサークルを追加しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 %lld개를 추가했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加 %lld 个社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已加入 %lld 個社團"
           }
         }
       }
@@ -3443,6 +3618,41 @@
         }
       }
     },
+    "Circle, pen name, or space" : {
+      "comment" : "Add to Plan search prompt",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle, pen name, or space"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル名・ペンネーム・スペース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클, 필명 또는 스페이스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社团、笔名或摊位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社團、筆名或攤位"
+          }
+        }
+      }
+    },
     "Combining…" : {
       "comment" : "Status of a circle's items while two copies of the circle are combined",
       "localizations" : {
@@ -4072,6 +4282,41 @@
         }
       }
     },
+    "Discard %lld selected circles?" : {
+      "comment" : "Add to Plan: leaving with circles selected; the argument is how many",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard %lld selected circles?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した%lldサークルを破棄しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 서클 %lld개를 버릴까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃已选的 %lld 个社团？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放棄已選的 %lld 個社團？"
+          }
+        }
+      }
+    },
     "Discard All" : {
       "comment" : "Button: drop every unsent change",
       "localizations" : {
@@ -4103,6 +4348,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部捨棄"
+          }
+        }
+      }
+    },
+    "Discard the selected circle?" : {
+      "comment" : "Add to Plan: leaving with one circle selected",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard the selected circle?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したサークルを破棄しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 서클을 버릴까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃已选的社团？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放棄已選的社團？"
           }
         }
       }
@@ -4912,6 +5192,76 @@
         }
       }
     },
+    "Import Circle.ms Favorites…" : {
+      "comment" : "Add to Plan row",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Circle.ms Favorites…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.msのお気に入りを読み込む…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 즐겨찾기 가져오기…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入 Circle.ms 收藏…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入 Circle.ms 收藏…"
+          }
+        }
+      }
+    },
+    "In Plan" : {
+      "comment" : "Add to Plan: this circle is already in the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在计划中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在計畫中"
+          }
+        }
+      }
+    },
     "Invite People…" : {
       "comment" : "Title menu item",
       "localizations" : {
@@ -5258,6 +5608,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在加入…"
+          }
+        }
+      }
+    },
+    "Keep Choosing" : {
+      "comment" : "Add to Plan: stay in the sheet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Choosing"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択を続ける"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 고르기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續選擇"
           }
         }
       }
@@ -6347,6 +6732,41 @@
         }
       }
     },
+    "No circles match “%@”." : {
+      "comment" : "Add to Plan: nothing matches the search; the argument is the search text",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No circles match “%@”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に一致するサークルはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”와 일치하는 서클이 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有与“%@”匹配的社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有與「%@」相符的社團"
+          }
+        }
+      }
+    },
     "Nobody can edit it, and invite links stop working. You can reopen it later." : {
       "comment" : "Confirmation message for Archive Plan",
       "localizations" : {
@@ -6950,41 +7370,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開物品"
-          }
-        }
-      }
-    },
-    "Open a circle in Explore or on the Map and choose Add to Plan, or pick from your favorites." : {
-      "comment" : "Empty plan description",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open a circle in Explore or on the Map and choose Add to Plan, or pick from your favorites."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "探索やマップでサークルを開いて「プランに追加」を選ぶか、お気に入りから選びます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "탐색이나 지도에서 서클을 열고 ‘플랜에 추가’를 선택하거나 즐겨찾기에서 고르세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在探索或地图中打开社团并选择“添加到计划”，或从收藏中挑选"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在探索或地圖中打開社團並選擇「加入計畫」，或從收藏中挑選"
           }
         }
       }
@@ -8383,6 +8768,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在儲存…"
+          }
+        }
+      }
+    },
+    "Search Circles" : {
+      "comment" : "Button in the empty plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Circles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークルを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 검색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋社團"
+          }
+        }
+      }
+    },
+    "Search for circles by name, pen name or space." : {
+      "comment" : "Add to Plan footer when no favorite is left to add",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for circles by name, pen name or space."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル名・ペンネーム・スペースで検索できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 이름, 필명 또는 스페이스로 검색하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可按社团名、笔名或摊位搜索"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可依社團名、筆名或攤位搜尋"
+          }
+        }
+      }
+    },
+    "Search the catalog, or pick from your favorites." : {
+      "comment" : "Empty plan description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the catalog, or pick from your favorites."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カタログを検索するか、お気に入りから選びます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "카탈로그를 검색하거나 즐겨찾기에서 고르세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索目录，或从收藏中挑选"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋目錄，或從收藏中挑選"
           }
         }
       }
@@ -11229,6 +11719,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在這裡要買的 %lld 件將重新待認領"
+          }
+        }
+      }
+    },
+    "Your Favorites · %lld" : {
+      "comment" : "Add to Plan section; the argument is how many favorites are not in the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Favorites · %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入り・%lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기 · %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏 · %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏 · %lld"
           }
         }
       }
