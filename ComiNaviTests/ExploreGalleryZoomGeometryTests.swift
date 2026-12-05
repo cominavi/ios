@@ -813,6 +813,112 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertGreaterThan(joinsAtTheTop, 50, "some pinches at the top share the first card")
     }
 
+    func testAPinchThatPansSharesTheCardUnderTheFingersInEveryCrossfade() {
+        // Two fingers hold the content under their centroid however far it
+        // moves, so a pinch that drags the grid while it goes out past
+        // several levels and back crossfades every pair of arrangements on
+        // the card under the fingers.
+        let start = CGPoint(x: 160, y: 420)
+        for offsetY in [CGFloat(2_400), 9_000] {
+            for (dx, dy) in [(CGFloat(120), CGFloat(200)), (-150, 90), (0, 400), (300, 0), (-200, -300)] {
+                for spreads: [CGFloat] in [[1, 0.25, 1], [1, 2.4, 1], [1, 0.3, 1.8, 0.5, 1]] {
+                    let label = "offset \(offsetY), drag (\(dx), \(dy)), spreads \(spreads)"
+                    var tracker = ExploreGalleryPinchTracker(
+                        state: restState(columns: 2, offsetY: offsetY, under: start),
+                        touches: [CGPoint(x: start.x - 70, y: start.y), CGPoint(x: start.x + 70, y: start.y)],
+                        time: 0,
+                        arrangements: arrangements,
+                        listTop: viewport.topInset + metrics().headerHeight
+                    )
+                    let total = (spreads.count - 1) * 160
+                    var step = 0
+                    var crossfades = 0
+                    for (from, to) in zip(spreads, spreads.dropFirst()) {
+                        for index in 1...160 {
+                            step += 1
+                            let factor = from * pow(to / from, CGFloat(index) / 160)
+                            let progress = CGFloat(step) / CGFloat(total)
+                            let center = CGPoint(
+                                x: start.x + dx * sin(progress * .pi), y: start.y + dy * sin(progress * .pi)
+                            )
+                            let state = tracker.update(
+                                touches: [
+                                    CGPoint(x: center.x - 70 * factor, y: center.y),
+                                    CGPoint(x: center.x + 70 * factor, y: center.y),
+                                ],
+                                time: Double(step) / 120,
+                                arrangements: arrangements
+                            )
+                            if assertSharesTheCardUnderTheFingers(state, reference: center, "\(label), step \(step)") {
+                                crossfades += 1
+                            }
+                        }
+                    }
+                    XCTAssertGreaterThan(crossfades, 20, label)
+                }
+            }
+        }
+    }
+
+    func testAPinchThatGrabsASettleSharesTheCardUnderTheNewFingers() {
+        // Released part way to the next arrangement; new fingers land
+        // elsewhere while the grid springs back and pinch out past several
+        // levels and back. Every crossfade that starts after they land
+        // shares the card under them.
+        for offsetY in [CGFloat(2_400), 9_000] {
+            for (spread, grabTime) in [(CGFloat(0.8), 0.05), (0.62, 0.1), (1.3, 0.05), (1.75, 0.15), (0.5, 0.02)] {
+                for grab in [CGPoint(x: 300, y: 650), CGPoint(x: 80, y: 300), CGPoint(x: 200, y: 500)] {
+                    let label = "offset \(offsetY), spread \(spread), grabbed at \(grabTime) s at \(grab)"
+                    let run = pinch(from: 2, offsetY: offsetY, center: CGPoint(x: 160, y: 420), spread: spread)
+                    let settle = ExploreGallerySettle(
+                        releasing: run.tracker.state,
+                        referencePoint: run.tracker.referencePoint,
+                        velocity: run.tracker.releaseVelocity(at: 41.0 / 120),
+                        arrangements: arrangements,
+                        viewport: viewport,
+                        spring: .standard
+                    )
+                    // What the gallery does when a touch grabs a settle.
+                    let grabbed = arrangements.keepingVisiblePlacements(settle.state(at: grabTime))
+                    let onScreen = Set(arrangements.frame(for: grabbed).layers.filter { $0.weight > 0 }.map(\.columns))
+                    var tracker = ExploreGalleryPinchTracker(
+                        state: grabbed,
+                        touches: [CGPoint(x: grab.x - 60, y: grab.y), CGPoint(x: grab.x + 60, y: grab.y)],
+                        time: 0,
+                        arrangements: arrangements
+                    )
+                    var continuing = onScreen.count == 2
+                    var crossfades = 0
+                    var step = 0
+                    let spreads: [CGFloat] = [1, 0.3, 1.9, 1]
+                    for (from, to) in zip(spreads, spreads.dropFirst()) {
+                        for index in 1...120 {
+                            step += 1
+                            let factor = from * pow(to / from, CGFloat(index) / 120)
+                            let state = tracker.update(
+                                touches: [
+                                    CGPoint(x: grab.x - 60 * factor, y: grab.y),
+                                    CGPoint(x: grab.x + 60 * factor, y: grab.y),
+                                ],
+                                time: Double(step) / 120,
+                                arrangements: arrangements
+                            )
+                            // A crossfade under way when the fingers landed
+                            // goes on with the card it shares until it ends.
+                            let shown = Set(arrangements.frame(for: state).layers.filter { $0.weight > 0 }.map(\.columns))
+                            if continuing, shown == onScreen { continue }
+                            continuing = false
+                            if assertSharesTheCardUnderTheFingers(state, reference: grab, "\(label), step \(step)") {
+                                crossfades += 1
+                            }
+                        }
+                    }
+                    XCTAssertGreaterThan(crossfades, 20, label)
+                }
+            }
+        }
+    }
+
     func testSettlingInTheMiddleOfTheCatalogDoesNotMoveTheRowUnderTheFingers() {
         let center = CGPoint(x: 230, y: 520)
         for (spread, columns) in [(CGFloat(0.62), 3), (1.75, 1)] {
