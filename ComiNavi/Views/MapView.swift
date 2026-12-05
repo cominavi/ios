@@ -498,6 +498,14 @@ struct MapView: View {
                     },
                     onSelectFacility: { facility in
                         selectedFacility = facility
+                        if facility != nil {
+                            // The callout sits where the keyboard would
+                            // cover it, so close the search keyboard.
+                            UIApplication.shared.sendAction(
+                                #selector(UIResponder.resignFirstResponder),
+                                to: nil, from: nil, for: nil
+                            )
+                        }
                     },
                     onLocate: { mapID, point, table, subspace in
                         activateManualLocationModeForMapPress()
