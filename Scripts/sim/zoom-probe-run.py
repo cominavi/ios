@@ -13,7 +13,7 @@ the output folder and checks it with zoom-probe-analyze.py:
     python3 -I Scripts/sim/zoom-probe-run.py --text-size accessibility-large --tag ax ...
 
 Touches come from AXe (`gesture pinch`, `gesture two-finger-swipe`). The
-`stagger`, `xcuitest` and `landscape` scenarios need the XCUITest driver
+`stagger`, `touch`, `xcuitest` and `landscape` scenarios need the XCUITest driver
 (`Scripts/sim/cominavi-sim driver start`): AXe holds one retained contact at
 a time, so lifting one finger of a pinch goes through the driver's `touches`
 command, and `xcuitest` uses XCUIElement.pinch.
@@ -63,16 +63,21 @@ class Simulator:
         self.overlay = overlay
         # Launch arguments of the current scenario.
         self.extra: list[str] = []
+        # When the app was last launched.
+        self.launched = 0.0
 
     @property
     def arguments(self) -> list[str]:
         return ARGUMENTS + (["-cominavi-debug-zoom-overlay"] if self.overlay else []) + self.extra
 
-    def launch(self) -> None:
+    def launch(self, wait: bool = True) -> None:
+        """Relaunches the app; waits for the probe, which starts with the
+        gallery, unless the scenario opens the gallery itself."""
         run("xcrun", "simctl", "terminate", self.udid, BUNDLE, check=False, quiet=True)
-        started = time.time()
+        self.launched = time.time()
         run("xcrun", "simctl", "launch", self.udid, BUNDLE, *self.arguments)
-        self.wait_for_probe(started)
+        if wait:
+            self.wait_for_probe(self.launched)
 
     def latest(self) -> Path:
         container = Path(run("xcrun", "simctl", "get_app_container", self.udid, BUNDLE, "data").strip())
@@ -257,6 +262,50 @@ def stagger(sim, driver, out):
     time.sleep(SETTLE)
 
 
+def touch(sim, driver, out):
+    # A finger lands while the settle still moves: it holds the grid and
+    # drags it, a quick tap only stops it, and neither opens a card.
+    pinch = [
+        finger([(0, 150, 450), (0.3, 110, 410)]),
+        finger([(0, 250, 550), (0.3, 290, 590)]),
+    ]
+    # The driver lands a finger of the same command as the others lift:
+    # the touch grabs the settle in its first frame. Drag up and flick: the
+    # grid glides on and slows down like a scroll.
+    driver.touches(pinch + [
+        finger([(0.45, 200, 700), (0.75, 200, 450), (0.9, 200, 350)]),
+    ], out, "touch-drag")
+    time.sleep(SETTLE + 2.5)
+    # A separate command lands later, while the settle runs. A tap on a
+    # card only stops the settle.
+    driver.touches(pinch, out, "touch-pinch")
+    driver.touches([finger([(0, 200, 500), (0.06, 200, 500)])], out, "touch-tap")
+    time.sleep(SETTLE)
+    # A drag that starts during the settle, holds still, then lifts: no
+    # fling from the earlier motion.
+    driver.touches([
+        finger([(0, 250, 550), (0.3, 300, 600)]),
+        finger([(0, 150, 450), (0.3, 100, 400)]),
+    ], out, "touch-pinch-out")
+    driver.touches([finger([(0, 200, 400), (0.2, 200, 560), (0.7, 200, 561)])], out, "touch-hold")
+    time.sleep(SETTLE)
+
+
+def accessibility(sim, driver, out):
+    # At an accessibility text size Explore opens as a list; the gallery is
+    # in the view options menu.
+    sim.axe("tap", "--id", "explore-view-options-button", "--wait-timeout", "10", "--tap-style", "physical")
+    time.sleep(1.0)
+    sim.axe("tap", "--label", "Gallery", "--wait-timeout", "10", "--tap-style", "physical")
+    sim.wait_for_probe(sim.launched)
+    sim.pinch(0.5, 201, 480, 130, 0.8)    # 1 -> 2
+    time.sleep(SETTLE)
+    sim.pinch(0.45, 201, 480, 130, 0.3)   # fast -> 3 and on
+    time.sleep(SETTLE)
+    sim.pinch(3.0, 201, 520, 40, 0.8)     # back in, past 1
+    time.sleep(SETTLE)
+
+
 def xcuitest(sim, driver, out):
     # XCUIElement.pinch spans the element, and the gallery runs under the
     # tab bar, so pinch a card in the middle of the screen instead (the
@@ -290,8 +339,16 @@ def landscape(sim, driver, out):
 # never starts the pinch.
 EXPECTED_GESTURES = {
     "top": 6, "middle": 4, "bottom": 4, "pan": 2, "regrab": 4,
-    "stagger": 3, "xcuitest": 2, "landscape": 3,
+    "stagger": 3, "touch": 6, "accessibility": 3, "xcuitest": 2, "landscape": 3,
 }
+
+# Simulator settings per scenario, set before its launch and reset after.
+SCENARIO_SETTINGS = {
+    "accessibility": (["--text-size", "accessibility-large"], ["--text-size", "large"]),
+}
+
+# Scenarios that open the gallery themselves: the probe starts with it.
+OPENS_GALLERY = {"accessibility"}
 
 # Extra launch arguments per scenario: where in the catalog it starts.
 LAUNCH_ARGUMENTS = {
@@ -306,6 +363,8 @@ SCENARIOS = {
     "pan": (False, pan),
     "regrab": (False, regrab),
     "stagger": (True, stagger),
+    "touch": (True, touch),
+    "accessibility": (False, accessibility),
     "xcuitest": (True, xcuitest),
     "landscape": (True, landscape),
 }
@@ -367,47 +426,62 @@ def run_scenarios(names, sim, driver, arguments, udid) -> bool:
             print(f"{name}: SKIPPED (start the driver: Scripts/sim/cominavi-sim driver start)")
             failed = True
             continue
-        started = time.time()
-        sim.extra = LAUNCH_ARGUMENTS.get(scenario, [])
-        sim.launch()
-        if needs_driver:
-            # XCUITest relaunches the app with these arguments when it cannot
-            # see the running one.
-            driver.command("attach", *sim.arguments)
-            sim.wait_for_probe(started)
-        recorder = None
-        if arguments.record:
-            recorder = subprocess.Popen(
-                ["xcrun", "simctl", "io", udid, "recordVideo", "--codec", "h264", "--force",
-                 str(arguments.out / f"{name}.mp4")],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            time.sleep(1.5)
+        settings = SCENARIO_SETTINGS.get(scenario)
+        if settings:
+            run("axe", "settings", "set", "--udid", udid, *settings[0])
         try:
-            steps(sim, driver, arguments.out)
+            failed = run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, udid) or failed
+        except SystemExit as error:
+            # One scenario that cannot run does not stop the others.
+            print(f"{name}: FAIL ({error})")
+            failed = True
         finally:
-            if recorder:
-                recorder.send_signal(signal.SIGINT)
-                recorder.wait(timeout=30)
-        time.sleep(0.6)
-        copy = arguments.out / f"{name}.jsonl"
-        copy.write_bytes(sim.log().read_bytes())
-        report = subprocess.run(
-            [sys.executable, "-I", str(SCRIPT_DIR / "zoom-probe-analyze.py"), str(copy),
-             "--json", str(arguments.out / f"{name}.json")]
-            + (["--reduce-motion"] if arguments.reduce_motion else []),
-            capture_output=True, text=True,
-        )
-        output = report.stdout
-        logged = sum(
-            len(results) for results in json.loads((arguments.out / f"{name}.json").read_text()).values()
-        )
-        if logged != EXPECTED_GESTURES[scenario]:
-            output += f"FAIL: {logged} pinches logged, {EXPECTED_GESTURES[scenario]} performed\n"
-        (arguments.out / f"{name}.txt").write_text(output)
-        print(output.strip())
-        failed = failed or report.returncode != 0 or logged != EXPECTED_GESTURES[scenario]
+            if settings:
+                run("axe", "settings", "set", "--udid", udid, *settings[1])
     return failed
+
+
+def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, udid) -> bool:
+    started = time.time()
+    sim.extra = LAUNCH_ARGUMENTS.get(scenario, [])
+    sim.launch(wait=scenario not in OPENS_GALLERY)
+    if needs_driver:
+        # XCUITest relaunches the app with these arguments when it cannot
+        # see the running one.
+        driver.command("attach", *sim.arguments)
+        sim.wait_for_probe(started)
+    recorder = None
+    if arguments.record:
+        recorder = subprocess.Popen(
+            ["xcrun", "simctl", "io", udid, "recordVideo", "--codec", "h264", "--force",
+             str(arguments.out / f"{name}.mp4")],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        time.sleep(1.5)
+    try:
+        steps(sim, driver, arguments.out)
+    finally:
+        if recorder:
+            recorder.send_signal(signal.SIGINT)
+            recorder.wait(timeout=30)
+    time.sleep(0.6)
+    copy = arguments.out / f"{name}.jsonl"
+    copy.write_bytes(sim.log().read_bytes())
+    report = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT_DIR / "zoom-probe-analyze.py"), str(copy),
+         "--json", str(arguments.out / f"{name}.json")]
+        + (["--reduce-motion"] if arguments.reduce_motion else []),
+        capture_output=True, text=True,
+    )
+    output = report.stdout
+    logged = sum(
+        len(results) for results in json.loads((arguments.out / f"{name}.json").read_text()).values()
+    )
+    if logged != EXPECTED_GESTURES[scenario]:
+        output += f"FAIL: {logged} pinches logged, {EXPECTED_GESTURES[scenario]} performed\n"
+    (arguments.out / f"{name}.txt").write_text(output)
+    print(output.strip())
+    return report.returncode != 0 or logged != EXPECTED_GESTURES[scenario]
 
 
 if __name__ == "__main__":
