@@ -471,6 +471,15 @@ final class ExploreGalleryZoomProbe {
                 record.array("layers", frame.layers.map {
                     "[\($0.columns),\(JSONLine.format(Double($0.weight))),\(JSONLine.format(Double($0.opacity))),\(Double($0.pose.scale)),\(JSONLine.format(Double($0.pose.translation.x))),\(JSONLine.format(Double($0.pose.translation.y)))]"
                 })
+                // Where each layer draws its grid: columns, left and right
+                // edges and top, in viewport points (the model's).
+                record.array("grids", frame.layers.map { layer in
+                    let arrangement = arrangements[layer.columns]
+                    let origin = layer.pose.viewportPoint(arrangement.gridOrigin)
+                    let right = origin.x + layer.pose.scale * arrangement.gridWidth
+                    return "[\(layer.columns),\(JSONLine.format(Double(origin.x))),"
+                        + "\(JSONLine.format(Double(right))),\(JSONLine.format(Double(origin.y)))]"
+                })
             }
             if !snapshot.warming.isEmpty {
                 record.numbers("warming", snapshot.warming.sorted().map(Double.init))
@@ -481,6 +490,16 @@ final class ExploreGalleryZoomProbe {
                     : touches.first
                 record.number("trackerTouches", Double(tracker.touches.count))
                 record.number("rawLogWidth", Double(tracker.rawLogWidth))
+                if tracker.scroll != nil {
+                    // One finger: how far the content it holds lags it (the
+                    // rubber band past an end of the scroll range), and the
+                    // scale and position across of the settle under it.
+                    record.number("scrollBand", Double(tracker.scrollBand))
+                    record.bool("scrollSettles", tracker.scrollSettles(at: tracker.clock))
+                    if let pull = tracker.scrollPull {
+                        record.numbers("scrollPull", [Double(pull.raw), Double(pull.banded), Double(pull.dimension)])
+                    }
+                }
                 if touches.count >= 2, tracker.touches.count == 2, tracker.startDistance > 0 {
                     let distance = ExploreGalleryPinchTracker.distance(of: touches)
                     let expectedRaw = tracker.startRawLogWidth + log(distance / tracker.startDistance)
@@ -626,19 +645,30 @@ final class ExploreGalleryZoomProbe {
                         record.array("crossfadeCard", copies)
                     }
                 }
-                // The card two drawn arrangements share, as each draws its
-                // artwork (from the cells' model layers): [columns, partner,
-                // item, x, y, width, height, partner x, y, width, height].
-                // Logged in every frame that draws two arrangements; an
-                // entry without rectangles has a card without a cell.
+                // The card whose row two drawn arrangements share, as each
+                // draws its artwork (from the cells' model layers): [columns,
+                // partner, item, x, y, width, height, partner x, y, width,
+                // height]. Logged in every frame that draws two
+                // arrangements; an entry without rectangles has a card
+                // without a cell, and one that ends in -1 a card above or
+                // below the screen in either arrangement (the first card,
+                // when the grids share their tops), which needs none.
                 let shown = Set(drawn.map(\.columns))
                 if shown.count > 1 {
                     var shared: [String] = []
+                    let screen = CGRect(origin: .zero, size: collectionView.bounds.size)
                     for (columns, link) in state.links.sorted(by: { $0.key < $1.key })
                         where shown.contains(columns) && shown.contains(link.partner)
                     {
                         var entry = "[\(columns),\(link.partner),\(link.item)"
-                        if let own = Self.artworkRect(
+                        let offScreen = [columns, link.partner].contains { columns in
+                            guard let layer = drawn.first(where: { $0.columns == columns }) else { return false }
+                            let rect = layer.pose.viewportRect(arrangements[columns].artworkFrame(ofItem: link.item))
+                            return !rect.intersects(screen)
+                        }
+                        if offScreen {
+                            entry += ",-1"
+                        } else if let own = Self.artworkRect(
                             item: link.item, arrangement: arrangements[columns], in: collectionView
                         ),
                             let partner = Self.artworkRect(
