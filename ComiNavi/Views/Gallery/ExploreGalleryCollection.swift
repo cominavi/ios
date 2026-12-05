@@ -515,13 +515,17 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             madeCells.insert(ObjectIdentifier(cell))
             guard let arrangements = layout?.arrangements, circles.indices.contains(indexPath.item)
             else { return cell }
+            let columns = ExploreGalleryLayout.columns(forSection: indexPath.section)
             let content = cardContent(
                 item: indexPath.item,
-                columns: ExploreGalleryLayout.columns(forSection: indexPath.section),
+                columns: columns,
                 arrangements: arrangements,
                 traits: collectionView.traitCollection
             )
-            cell.configure(with: content)
+            // A cell built ahead is not on screen yet: its text can come a
+            // frame or two later, drawn off the main thread.
+            let ahead = layout?.aheadItems[columns]?.contains(indexPath.item) == true
+            cell.configure(with: content, textLater: ahead)
             let circle = content.circle
             let onSelect = parent.onSelect
             let onLongPress = parent.onLongPress

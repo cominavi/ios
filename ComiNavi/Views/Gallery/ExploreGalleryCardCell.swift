@@ -124,8 +124,11 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(with content: ExploreGalleryCardContent) {
-        card.configure(with: content)
+    /// With `textLater`, a card whose text bitmap is not drawn yet has it
+    /// drawn off the main thread and shows it when it arrives: for a cell
+    /// built ahead, which is not on screen yet.
+    func configure(with content: ExploreGalleryCardContent, textLater: Bool = false) {
+        card.configure(with: content, textLater: textLater)
         accessibilityIdentifier = "explore-gallery-circle-\(content.circle.id)"
     }
 
@@ -215,18 +218,38 @@ final class ExploreGalleryCardView: UIView {
         .joined(separator: ", ")
     }
 
-    func configure(with content: ExploreGalleryCardContent) {
+    func configure(with content: ExploreGalleryCardContent, textLater: Bool = false) {
         self.content = content
         artwork.configure(with: content)
         let spec = ExploreGalleryCardTextImage.Spec(content: content)
         if spec?.key != textKey {
             textKey = spec?.key
-            text = spec.map(ExploreGalleryCardTextImage.image(for:))
-            textLayer.contents = text?.image
-            textLayer.contentsScale = spec?.scale ?? 1
-            textLayer.isHidden = text == nil
-            updateBadge(spec?.badge, traits: content.traits)
+            if let spec, textLater, ExploreGalleryCardTextImage.kept(spec) == nil,
+               ExploreGalleryCardTextImage.prefetch(spec, then: { [weak self] image in
+                   guard let self, self.textKey == spec.key else { return }
+                   self.show(image, spec: spec)
+               })
+            {
+                show(nil, spec: spec)
+            } else {
+                show(spec.map(ExploreGalleryCardTextImage.image(for:)), spec: spec)
+            }
         }
+        setNeedsLayout()
+    }
+
+    #if DEBUG
+        /// The card's text is being drawn off the main thread and not shown
+        /// yet (see the zoom probe).
+        var isWaitingForText: Bool { textKey != nil && text == nil }
+    #endif
+
+    private func show(_ text: ExploreGalleryCardTextImage?, spec: ExploreGalleryCardTextImage.Spec?) {
+        self.text = text
+        textLayer.contents = text?.image
+        textLayer.contentsScale = spec?.scale ?? 1
+        textLayer.isHidden = text == nil
+        updateBadge(text == nil ? nil : spec?.badge, traits: content?.traits ?? traitCollection)
         setNeedsLayout()
     }
 
@@ -365,8 +388,15 @@ final class ExploreGalleryCardTextImage: @unchecked Sendable {
         cache.setObject(image, forKey: key, cost: image.image.bytesPerRow * image.image.height)
     }
 
-    /// Bitmaps being drawn off the main thread, by key.
-    @MainActor private static var drawing: Set<String> = []
+    /// The bitmap for `spec` if it is kept.
+    @MainActor
+    static func kept(_ spec: Spec) -> ExploreGalleryCardTextImage? {
+        cache.object(forKey: spec.key as NSString)
+    }
+
+    /// Bitmaps being drawn off the main thread, by key, with what to call
+    /// when each is drawn.
+    @MainActor private static var drawing: [String: [@MainActor (ExploreGalleryCardTextImage) -> Void]] = [:]
     /// At most this many drawn off the main thread at once.
     static let maximumDrawing = 48
     private static let queue = DispatchQueue(
@@ -374,21 +404,31 @@ final class ExploreGalleryCardTextImage: @unchecked Sendable {
     )
 
     /// Starts drawing `spec`'s bitmap off the main thread, unless it is kept
-    /// or being drawn. Returns false when it is busy and started nothing.
+    /// or being drawn, and calls `then` on the main thread once it is drawn
+    /// (not when it was kept already). Returns false when it is busy and
+    /// started nothing.
     @MainActor
     @discardableResult
-    static func prefetch(_ spec: Spec) -> Bool {
+    static func prefetch(_ spec: Spec, then: (@MainActor (ExploreGalleryCardTextImage) -> Void)? = nil) -> Bool {
         let key = spec.key
-        guard cache.object(forKey: key as NSString) == nil, !drawing.contains(key) else { return true }
+        if cache.object(forKey: key as NSString) != nil { return true }
+        if drawing[key] != nil {
+            if let then { drawing[key]?.append(then) }
+            return true
+        }
         guard drawing.count < maximumDrawing else { return false }
-        drawing.insert(key)
+        drawing[key] = then.map { [$0] } ?? []
         queue.async {
             let image = render(spec)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    drawing.remove(key)
-                    if cache.object(forKey: key as NSString) == nil {
+                    let waiting = drawing.removeValue(forKey: key) ?? []
+                    let kept = cache.object(forKey: key as NSString) ?? image
+                    if kept === image {
                         keep(image, forKey: key as NSString)
+                    }
+                    for then in waiting {
+                        then(kept)
                     }
                 }
             }

@@ -81,10 +81,12 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     static let warmingBudget = 4
     /// Cells built ahead per frame at most, when the zoom moves so fast toward
     /// an arrangement that the budget would not finish it before it fades in.
-    /// A new cell costs a frame most of a millisecond of main-thread time
-    /// (configuring it, laying it out, drawing its text in the commit), so
+    /// A cell built ahead costs a frame about 0.15 ms of main-thread time
+    /// when the collection view reuses one (its card's layers configured and
+    /// laid out; its text is drawn off the main thread) and about 0.7 ms
+    /// when it makes a new one, as in the first pinches after launch, so
     /// this keeps a pinch frame that builds them inside a 120 Hz frame.
-    static let warmingLimit = 6
+    static let warmingLimit = 10
     /// Cells retired per frame during a pinch, at rest and in a scroll.
     static let retireBudget = 4
     /// Cells retired per frame during a settle.

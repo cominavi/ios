@@ -1248,6 +1248,16 @@ def finish(result: dict, gesture: list[dict], release_index: int, end: dict, pin
     )
     result["grayDuringPinch"] = gray_pinch
 
+    # A card built ahead may get its text a frame or two later, drawn off
+    # the main thread, but never while it is drawn.
+    textless = sorted({
+        row["frame"] for row in gesture for cell in row.get("cells", [])
+        if len(cell) > 11 and cell[11] and cell[9] >= VISIBLE_ALPHA
+    })
+    result["textlessFrames"] = len(textless)
+    if textless:
+        fail.append(f"{len(textless)} frames draw a card without its text: {textless[:5]}")
+
     work = [r["workMs"] for r in gesture if r["phase"] in ("pinch", "settle")]
     result["workMs"] = {"max": round(max(work or [0]), 3), "p95": round(percentile(work, 0.95), 3)}
     probe = [r.get("probeMs", 0) for r in gesture if r["phase"] in ("pinch", "settle")]

@@ -646,7 +646,8 @@ final class ExploreGalleryZoomProbe {
 
         // Every cell drawn (transparent ones are built ahead): section, item,
         // viewport center (model layer), the center the layout asked for,
-        // presentation center, scale, alpha.
+        // presentation center, scale, alpha, loading fill shown, text not
+        // drawn yet.
         var cells: [String] = []
         let presentedOrigin = collectionView.layer.presentation()?.bounds.origin ?? origin
         let arrangements = snapshot.arrangements
@@ -676,7 +677,8 @@ final class ExploreGalleryZoomProbe {
                     + "\(JSONLine.format(Double(presented.x))),\(JSONLine.format(Double(presented.y))),"
                     + "\(JSONLine.format(Double(layer.transform.m11))),"
                     + "\(JSONLine.format(Double(presentation.opacity))),"
-                    + "\((cell as? ExploreGalleryCardCell)?.card.artwork.isShowingPlaceholder == true ? 1 : 0)]"
+                    + "\((cell as? ExploreGalleryCardCell)?.card.artwork.isShowingPlaceholder == true ? 1 : 0),"
+                    + "\((cell as? ExploreGalleryCardCell)?.card.isWaitingForText == true ? 1 : 0)]"
             )
         }
         record.array("cells", cells)
