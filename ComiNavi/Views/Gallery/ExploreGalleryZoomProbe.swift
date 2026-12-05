@@ -76,6 +76,8 @@ final class ExploreGalleryZoomProbe {
         case placeholderFlash
         /// A card's detail page opened from a tap.
         case cardOpened
+        /// A cover a zoom loaded before its card asked for it.
+        case coverPrefetch
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?

@@ -173,6 +173,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var drawnInsetTop: CGFloat?
         /// The settle's offset at its start and how far its spring has come.
         private var settleOffset: (start: CGFloat, progress: Double)?
+        /// The cards whose covers this zoom has already loaded or asked for.
+        private var prefetchedItems: Set<ExploreGalleryLayoutItem> = []
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
         private var drawnWarming: Set<Int> = []
@@ -826,9 +828,51 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 }
                 collectionView.layoutIfNeeded()
             }
+            prefetchCovers(for: frame, arrangements: arrangements)
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
             #endif
+        }
+
+        /// Starts loading the covers each arrangement of `frame` will show
+        /// before its cards appear: what it covers at the size it shrinks to
+        /// next (a fifth smaller, and at least its rest size), around the
+        /// middle of the screen first. The cards then draw their covers in
+        /// their first frame instead of the loading fill.
+        private func prefetchCovers(for frame: ExploreGalleryZoomFrame, arrangements: ExploreGalleryArrangements) {
+            guard let collectionView, !circles.isEmpty else { return }
+            let prefetcher = ExploreGalleryCoverPrefetcher.shared
+            guard prefetcher.hasCapacity else { return }
+            let size = collectionView.bounds.size
+            let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+            let sizes = pixelSizes(for: arrangements)
+            let model = parent.model
+            for layer in frame.layers.sorted(by: { $0.weight > $1.weight }) {
+                let arrangement = arrangements[layer.columns]
+                let grow = 1 / min(0.8, 1 / layer.pose.scale)
+                let region = CGRect(
+                    x: middle.x - size.width * grow / 2,
+                    y: middle.y - size.height * grow / 2,
+                    width: size.width * grow,
+                    height: size.height * grow
+                )
+                let center = layer.pose.restPoint(middle)
+                let items = arrangement.items(in: layer.pose.restRect(region))
+                    .filter { !prefetchedItems.contains(ExploreGalleryLayoutItem(columns: layer.columns, item: $0)) }
+                    .sorted {
+                        hypot(arrangement.center(ofItem: $0).x - center.x, arrangement.center(ofItem: $0).y - center.y)
+                            < hypot(arrangement.center(ofItem: $1).x - center.x, arrangement.center(ofItem: $1).y - center.y)
+                    }
+                for item in items where circles.indices.contains(item) {
+                    guard prefetcher.prefetch(
+                        circles[item],
+                        pixelSize: sizes[layer.columns - arrangements.columnRange.lowerBound],
+                        aspectRatio: artworkAspectRatio,
+                        model: model
+                    ) else { return }
+                    prefetchedItems.insert(ExploreGalleryLayoutItem(columns: layer.columns, item: item))
+                }
+            }
         }
 
         /// The settle's offset `time` after its start: from where the bars
@@ -1005,6 +1049,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             zoomOffsetY = nil
             drawnInsetTop = nil
             settleOffset = nil
+            prefetchedItems = []
             phase = .rest
             collectionView.panGestureRecognizer.isEnabled = true
             longPress?.isEnabled = true
@@ -1155,6 +1200,12 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 private struct PinchPicture {
     let presentation: CFTimeInterval
     let touchTime: CFTimeInterval
+}
+
+/// One card of one arrangement.
+private struct ExploreGalleryLayoutItem: Hashable {
+    let columns: Int
+    let item: Int
 }
 
 /// Calls `onChange` after every change to the model's bookmarks.

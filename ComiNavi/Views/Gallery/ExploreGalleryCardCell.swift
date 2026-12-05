@@ -400,14 +400,18 @@ final class ExploreGalleryArtworkView: UIView {
         #endif
         let pixelSize = content.artworkPixelSize
         let aspectRatio = aspectRatio
+        let prefetch = ExploreGalleryCoverPrefetcher.shared.pending(forKey: key)
         loadTask = Task { [weak self] in
-            let cover = await model.coverImage(for: circle, targetPixelSize: pixelSize)
-            guard !Task.isCancelled else { return }
-            let decoded = await Self.decode(cover)
-            guard !Task.isCancelled else { return }
-            if let decoded {
-                // Draw the backdrop off the main thread, before the cover shows.
-                await ExploreGalleryBackdrop.prepare(for: decoded, circleKey: circleKey, aspectRatio: aspectRatio)
+            var decoded: ExploreDecodedCover?
+            if let prefetch {
+                // A zoom asked for this cover before the card showed it.
+                await prefetch.value
+                decoded = model.decodedCover(forKey: key)
+            }
+            if decoded == nil, !Task.isCancelled {
+                decoded = await Self.load(
+                    circle, model: model, pixelSize: pixelSize, aspectRatio: aspectRatio, circleKey: circleKey
+                )
             }
             guard !Task.isCancelled, let self, self.requestedKey == key else { return }
             self.loadTask = nil
@@ -501,8 +505,26 @@ final class ExploreGalleryArtworkView: UIView {
             .resolvedColor(with: traitCollection).cgColor
     }
 
-    private static func circleKey(_ circle: ExploreCircle) -> String {
+    static func circleKey(_ circle: ExploreCircle) -> String {
         "\(circle.id)-\(circle.preferredCoverURL?.absoluteString ?? "circle")"
+    }
+
+    /// A circle's cover at `pixelSize`, decoded and with its backdrop
+    /// drawn, ready to show; nil when it has none or the task is cancelled.
+    static func load(
+        _ circle: ExploreCircle,
+        model: ExploreModel,
+        pixelSize: ExploreArtworkPixelSize,
+        aspectRatio: CGFloat,
+        circleKey: String
+    ) async -> ExploreDecodedCover? {
+        let cover = await model.coverImage(for: circle, targetPixelSize: pixelSize)
+        guard !Task.isCancelled else { return nil }
+        let decoded = await decode(cover)
+        guard !Task.isCancelled, let decoded else { return nil }
+        // Draw the backdrop off the main thread, before the cover shows.
+        await ExploreGalleryBackdrop.prepare(for: decoded, circleKey: circleKey, aspectRatio: aspectRatio)
+        return decoded
     }
 
     private nonisolated static func decode(_ cover: ExploreResolvedCover?) async -> ExploreDecodedCover? {
@@ -514,6 +536,55 @@ final class ExploreGalleryArtworkView: UIView {
         }.value
         guard let image else { return nil }
         return ExploreDecodedCover(image: image, source: cover.source)
+    }
+}
+
+/// Loads covers a zoom is about to show before any card asks for them: the
+/// cards an arrangement will reveal as it fades in and shrinks to its rest
+/// size. A card that asks for a cover that is still loading here waits for
+/// that load instead of starting its own. A few loads run at a time; the
+/// zoom asks again every frame, nearest the middle of the screen first.
+@MainActor
+final class ExploreGalleryCoverPrefetcher {
+    static let shared = ExploreGalleryCoverPrefetcher()
+    static let maximumLoads = 12
+
+    private var loads: [String: Task<Void, Never>] = [:]
+
+    var hasCapacity: Bool { loads.count < Self.maximumLoads }
+
+    /// The load of `key` under way; when it ends, the cover is in the
+    /// model's decoded covers (unless the circle has none).
+    func pending(forKey key: String) -> Task<Void, Never>? {
+        loads[key]
+    }
+
+    /// Starts loading `circle`'s cover at `pixelSize` unless it is decoded
+    /// or loading. Returns false when it started nothing because it is busy.
+    @discardableResult
+    func prefetch(
+        _ circle: ExploreCircle,
+        pixelSize: ExploreArtworkPixelSize,
+        aspectRatio: CGFloat,
+        model: ExploreModel
+    ) -> Bool {
+        let key = ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: pixelSize)
+        guard loads[key] == nil, model.decodedCover(forKey: key) == nil else { return true }
+        guard hasCapacity else { return false }
+        #if DEBUG
+            ExploreGalleryZoomProbe.shared?.count(.coverPrefetch)
+        #endif
+        let circleKey = ExploreGalleryArtworkView.circleKey(circle)
+        loads[key] = Task { [weak self] in
+            let decoded = await ExploreGalleryArtworkView.load(
+                circle, model: model, pixelSize: pixelSize, aspectRatio: aspectRatio, circleKey: circleKey
+            )
+            if let decoded {
+                model.storeDecodedCover(decoded, forKey: key)
+            }
+            self?.loads[key] = nil
+        }
+        return true
     }
 }
 
