@@ -183,7 +183,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         #if DEBUG
             var probeWorkMilliseconds: Double = 0
             var probeEvents: [String] = []
-            var probeFingerContent: [CGPoint] = []
+            /// For each arrangement drawn: its rest points under each
+            /// finger when the current touches were first seen, or when it
+            /// joined the zoom after that.
+            var probeFingerContent: [Int: [CGPoint]] = [:]
             var probeReleaseVelocity: ExploreGalleryVelocity?
             var probeSettleTime: Double?
             /// The touch time of the pinch picture drawn in this frame.
@@ -595,7 +598,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 phase = .pinching(tracker)
                 #if DEBUG
                     probeEvents.append("began")
-                    probeFingerContent = touches.map { tracker.state.pose.restPoint($0) }
+                    probeFingerContent = [:]
+                    followProbeFingerContent(tracker.state, touches: touches, warming: [], arrangements: arrangements)
                 #endif
                 draw(tracker.state, arrangements: arrangements)
                 pinchPictures = []
@@ -657,9 +661,12 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             #if DEBUG
                 if touches.count != previousCount || replaced {
                     probeEvents.append("rebase")
-                    probeFingerContent = tracker.touches.map { state.pose.restPoint($0) }
+                    probeFingerContent = [:]
                     probeRebases.append((previousTouches, touches))
                 }
+                followProbeFingerContent(
+                    state, touches: tracker.touches, warming: tracker.warming, arrangements: arrangements
+                )
             #endif
             // A touch event that moves nothing draws nothing.
             guard touches != previousTouches || replaced || warmingChanged else { return }
@@ -675,6 +682,34 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 }
             #endif
         }
+
+        #if DEBUG
+            /// Keeps, for the probe, the content first under the fingers in
+            /// each arrangement `state` draws. An arrangement new to the zoom
+            /// takes the content the others follow, where they draw it now
+            /// (in the rubber band that is not under the fingers), or the
+            /// content under the fingers when none follows any yet. The base
+            /// arrangement can change during a zoom, so the content is held
+            /// per arrangement.
+            private func followProbeFingerContent(
+                _ state: ExploreGalleryZoomState,
+                touches: [CGPoint],
+                warming: Set<Int>,
+                arrangements: ExploreGalleryArrangements
+            ) {
+                guard ExploreGalleryZoomProbe.shared != nil else { return }
+                let layers = arrangements.frame(for: state, warming: warming).layers
+                let followed = layers.first { probeFingerContent[$0.columns] != nil }
+                let onScreen = followed.map { layer in
+                    (probeFingerContent[layer.columns] ?? []).map { layer.pose.viewportPoint($0) }
+                } ?? touches
+                let drawn = Set(layers.map(\.columns))
+                probeFingerContent = probeFingerContent.filter { drawn.contains($0.key) }
+                for layer in layers where probeFingerContent[layer.columns] == nil {
+                    probeFingerContent[layer.columns] = onScreen.map { layer.pose.restPoint($0) }
+                }
+            }
+        #endif
 
         private func notePinchPicture(touchTime: CFTimeInterval) {
             guard let presentation = presentationTime(ofDrawAt: CACurrentMediaTime()) else {

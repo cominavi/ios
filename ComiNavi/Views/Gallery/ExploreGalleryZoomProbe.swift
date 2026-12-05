@@ -10,9 +10,9 @@ struct ExploreGalleryZoomProbeSnapshot {
     /// The state the last zoom frame drew; nil at rest.
     var state: ExploreGalleryZoomState?
     var tracker: ExploreGalleryPinchTracker?
-    /// Rest points (in `state.columns`) under each finger when the current
-    /// touches were first seen.
-    var fingerContent: [CGPoint]
+    /// For each arrangement drawn: its rest points under each finger when
+    /// the current touches were first seen, or when it joined after that.
+    var fingerContent: [Int: [CGPoint]]
     var events: [String]
     var workMilliseconds: Double
     var releaseVelocity: ExploreGalleryVelocity?
@@ -408,20 +408,22 @@ final class ExploreGalleryZoomProbe {
             if snapshot.tracker != nil {
                 // The content first under each finger, through every drawn
                 // layer: [columns, x0, y0, x1, y1] per layer, as drawn by its
-                // cells' model layers. Each arrangement keeps its placement,
-                // so its content first under a finger is the base content's.
+                // cells' model layers. Each arrangement's content is the one
+                // under the fingers when they were first seen or when it
+                // joined the zoom, whichever came later.
                 var fingerModel: [CGPoint] = []
                 var fingerLayers: [String] = []
                 let drawnLayers = (snapshot.zoomFrame?.layers ?? []).filter { $0.opacity > 0 }
-                for content in snapshot.fingerContent {
-                    fingerModel.append(state.pose.viewportPoint(content))
-                }
                 let topOpacity = drawnLayers.map(\.opacity).max()
                 for layer in drawnLayers {
+                    guard let content = snapshot.fingerContent[layer.columns] else { continue }
                     let arrangement = arrangements[layer.columns]
+                    let model = content.map { layer.pose.viewportPoint($0) }
+                    if fingerModel.isEmpty || layer.columns == state.columns {
+                        fingerModel = model
+                    }
                     var points: [CGPoint] = []
-                    for viewport in fingerModel {
-                        let restPoint = layer.pose.restPoint(viewport)
+                    for restPoint in content {
                         if let item = arrangement.nearestItem(to: restPoint),
                            let measured = Self.measure(
                                restPoint: restPoint, item: item,
@@ -431,7 +433,7 @@ final class ExploreGalleryZoomProbe {
                             points.append(measured.model)
                         }
                     }
-                    guard points.count == fingerModel.count else { continue }
+                    guard points.count == content.count else { continue }
                     let coordinates = points.map {
                         "\(JSONLine.format(Double($0.x))),\(JSONLine.format(Double($0.y)))"
                     }
