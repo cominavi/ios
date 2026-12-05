@@ -827,6 +827,109 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
     }
 
+    func testABarsMotionSpringsOnlyOverThePartThatShows() throws {
+        // The search field spans -170 (open) to -116 (collapsed); past 0 the
+        // header (0 pt here) is off the screen and nothing shows the offset.
+        let viewport = ExploreGalleryViewport(
+            size: CGSize(width: 402, height: 874), topInset: 170, leftInset: 0, bottomInset: 115,
+            collapsedTopInset: 116
+        )
+        let hidden = ExploreGalleryBarsMotion.hiddenOffset(viewport: viewport, headerHeight: 0)
+        XCTAssertEqual(hidden, 0)
+        XCTAssertEqual(ExploreGalleryBarsMotion.hiddenOffset(viewport: viewport, headerHeight: 60), 60)
+
+        // A zoom in at the top of the list that rests 2,000 pt down.
+        let down = ExploreGalleryBarsMotion(from: -170, to: 2_000, hidden: hidden)
+        XCTAssertEqual(down.offset(at: 0), -170)
+        var previous: CGFloat = -170
+        var fieldFrames = 0
+        var settledAt: Double?
+        for frame in 1...240 {
+            let time = Double(frame) / 120
+            let offset = down.offset(at: time)
+            XCTAssertGreaterThanOrEqual(offset, previous - 1e-9, "never turns back")
+            XCTAssertLessThanOrEqual(offset, 2_000)
+            if offset < hidden {
+                // Over the part that shows, no faster than a quarter-second
+                // spring over that part alone: the search field closes over
+                // several frames, never at once.
+                XCTAssertLessThan(offset - previous, 54.0 / 3, "frame \(frame)")
+            } else {
+                XCTAssertEqual(offset, 2_000, "the rest of the way in one step")
+            }
+            if offset > -170, previous < -116 {
+                fieldFrames += 1
+            }
+            previous = offset
+            if settledAt == nil, down.isSettled(at: time, displayScale: 3) {
+                settledAt = time
+            }
+        }
+        XCTAssertGreaterThanOrEqual(fieldFrames, 4)
+        XCTAssertLessThan(try XCTUnwrap(settledAt), 0.5)
+
+        // Back up to the top from far down: the step comes first, then the
+        // spring over the part that shows.
+        let up = ExploreGalleryBarsMotion(from: 2_000, to: -170, hidden: hidden)
+        XCTAssertEqual(up.offset(at: 0), 2_000)
+        XCTAssertLessThanOrEqual(up.offset(at: 1.0 / 120), hidden)
+        previous = up.offset(at: 1.0 / 120)
+        for frame in 2...240 {
+            let offset = up.offset(at: Double(frame) / 120)
+            XCTAssertLessThanOrEqual(offset, previous + 1e-9)
+            XCTAssertGreaterThanOrEqual(offset, -170 - 1e-9)
+            previous = offset
+        }
+        XCTAssertTrue(up.isSettled(at: 0.5, displayScale: 3))
+
+        // Both ends past the part that shows: the plain spring.
+        let deep = ExploreGalleryBarsMotion(from: 1_000, to: 3_000, hidden: hidden)
+        let plain = ExploreGalleryBarsMotion(from: 1_000, to: 3_000)
+        for frame in 0...60 {
+            XCTAssertEqual(deep.offset(at: Double(frame) / 120), plain.offset(at: Double(frame) / 120))
+        }
+
+        // A retarget starts where the motion is and keeps what shows.
+        let retargeted = down.retargeted(to: 2_400, at: 0.05)
+        XCTAssertEqual(retargeted.offset(at: 0), down.offset(at: 0.05), accuracy: 1e-9)
+        XCTAssertEqual(retargeted.hidden, hidden)
+        XCTAssertEqual(retargeted.offset(at: 1), 2_400)
+    }
+
+    func testOneFingerMovesTheBarsNoFurtherThanTheGrid() {
+        let top: CGFloat = -170
+        // With the grid: up and down as far as it goes.
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: 300, scrollFrom: 300, scrollTo: 340, top: top), 340
+        )
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: 300, scrollFrom: 300, scrollTo: 260, top: top), 260
+        )
+        // Taken 1,000 pt from where the bars are: the gap stays.
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: -170, scrollFrom: 830, scrollTo: 900, top: top), -100
+        )
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: -120, scrollFrom: 880, scrollTo: 830, top: top), -170
+        )
+        // Pulled toward the top, the bars stop there while the grid still
+        // has content above.
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: -170, scrollFrom: 830, scrollTo: 600, top: top), -170
+        )
+        // In the grid's rubber band past its top they go as far as it does.
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: -170, scrollFrom: -170, scrollTo: -200, top: top), -200
+        )
+        // Already past the top (a bounce the finger took): never back down.
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: -220, scrollFrom: -200, scrollTo: -150, top: top), -170
+        )
+        XCTAssertEqual(
+            ExploreGalleryBarsMotion.followingScroll(bars: -220, scrollFrom: -150, scrollTo: -160, top: top), -220
+        )
+    }
+
     func testAZoomFrameDrawsTheHeaderWhereTheBarsHoldIt() {
         let topInset = viewport.topInset
         // A pinch in at the top of the list: the picture's header goes up

@@ -194,23 +194,21 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// and when its motion started on the screen's clock: nil while it
         /// holds, and for a settle until its first tick starts it.
         private var bars: (motion: ExploreGalleryBarsMotion, origin: CFTimeInterval?) = (.held(at: 0), nil)
-        /// While one finger scrolls the grid the bars follow it as they
-        /// follow a scroll: the offset is the scroll offset the finger sets
-        /// (`ExploreGalleryPinchTracker.scrollOffset`), plus a gap that
-        /// springs from where the bars were when the finger took over to 0,
-        /// critically damped (on the gallery's clock from `origin`). Nil
-        /// while the bars hold or spring to a rest offset (`bars`).
-        private var barsFollow: (gap: ExploreGalleryBarsMotion, origin: CFTimeInterval)?
+        /// While one finger scrolls the grid the bars move as a scroll moves
+        /// them: by as much as the scroll offset the finger sets
+        /// (`ExploreGalleryPinchTracker.scrollOffset`), from where they were
+        /// when the finger took over. `bars` is the offset the last frame
+        /// gave them, `scroll` the finger's offset then, and `finger` the
+        /// scroll it came from (`ExploreGalleryFingerScroll.origin`,
+        /// `fingerStart`): another finger that takes over starts again from
+        /// where the bars are. Nil while the bars hold or spring to a rest
+        /// offset (`bars`). See `pinchBarsOffset`.
+        private var barsFollow: (bars: CGFloat, scroll: CGFloat, finger: SIMD2<Double>)?
         /// The content offset the last zoom frame set, and its picture's.
         private var drawnBars: (offsetY: CGFloat, pictureOffsetY: CGFloat) = (0, 0)
         /// When the last pinch frame drawn reaches the screen: a display
         /// link tick under one finger draws only in a frame no touch drew.
         private var lastPinchDraw: CFTimeInterval?
-
-        /// The content offset a zoom frame sets.
-        private enum BarsOffset {
-            case at(CGFloat)
-        }
 
         /// The spring of a settle: Reduce Motion's does not overshoot.
         private var settleSpring: ExploreGallerySpring {
@@ -1039,15 +1037,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             arrangements: ExploreGalleryArrangements,
             warming: Set<Int> = [],
             restPoses: [Int: ExploreGalleryPose] = [:],
-            barsOffset: BarsOffset,
+            barsOffset barsY: CGFloat,
             changes: ExploreGalleryLayout.CellChanges = .pinch
         ) {
             guard let collectionView, let layout else { return }
             let start = CACurrentMediaTime()
-            let barsY: CGFloat
-            switch barsOffset {
-            case .at(let offsetY): barsY = offsetY
-            }
             // A frame that draws what is on screen already does nothing: a
             // finger that lands in the frame of a release takes the picture
             // the release drew, and the layout pass is not run twice.
@@ -1581,16 +1575,26 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // frame and the one after it are the settle's costliest (it
             // builds and retires cells ahead), and the first frame that
             // moves the bars can cost UIKit as much as a scroll leaving the
-            // top (5 to 16 ms). A one-finger flick glides the bars on with
-            // the grid at once, as a scroll's deceleration does: from where
-            // the finger left them, at its speed, slowing as fast as the
-            // glide, without passing the rest offset.
+            // top (5 to 16 ms). They spring over the part of the way that
+            // shows only (see `ExploreGalleryBarsMotion.hidden`), so the
+            // search field opens or closes over several frames, a few points
+            // at a time. A one-finger flick glides the bars on with the grid
+            // at once, as a scroll's deceleration does: from where the
+            // finger left them, at its speed, slowing as fast as the glide,
+            // without passing the rest offset. When the finger left a gap
+            // between the bars and the grid (see `pinchBarsOffset`), the
+            // bars are not with the grid, and they close it as after a pinch.
             let releasePresented = presentationTime(ofDrawAt: CACurrentMediaTime())
-            if barsFollow != nil, settle.glides {
+            let barsViewport = viewport(of: collectionView)
+            let hidden = ExploreGalleryBarsMotion.hiddenOffset(
+                viewport: barsViewport, headerHeight: arrangements.metrics.headerHeight
+            )
+            let followsGrid = barsFollow.map { abs(drawnBars.offsetY - $0.scroll) < 0.5 } ?? false
+            if followsGrid, settle.glides {
                 // Past an end of the scroll range the bars show the same
                 // whatever the offset: a flick outward there does not carry
                 // them further out only to bring them back.
-                let range = viewport(of: collectionView).offsetRange(contentHeight: settle.contentHeight)
+                let range = barsViewport.offsetRange(contentHeight: settle.contentHeight)
                 var speed = -velocity.point.dy
                 if (drawnBars.offsetY < range.lowerBound && speed < 0)
                     || (drawnBars.offsetY > range.upperBound && speed > 0)
@@ -1604,7 +1608,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             } else {
                 let from = barsFollow == nil ? bars.motion.from : drawnBars.offsetY
                 bars = (
-                    ExploreGalleryBarsMotion(from: from, to: settle.restOffset.y),
+                    ExploreGalleryBarsMotion(from: from, to: settle.restOffset.y, hidden: hidden),
                     releasePresented.map { $0 + (frameClock?.duration ?? 1.0 / 120) }
                 )
             }
@@ -1631,7 +1635,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     settle.state(at: time),
                     arrangements: arrangements,
                     warming: [settle.columns],
-                    barsOffset: .at(bars.motion.from),
+                    barsOffset: bars.motion.from,
                     changes: .hold
                 )
             }
@@ -1750,7 +1754,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     draw(
                         stopped.state(at: 0), arrangements: arrangements, warming: [stopped.columns],
                         restPoses: [stopped.columns: stopped.restState.pose],
-                        barsOffset: .at(bars.motion.offset(at: barsTime)), changes: .settle
+                        barsOffset: bars.motion.offset(at: barsTime), changes: .settle
                     )
                 }
             } else {
@@ -1763,7 +1767,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     arrangements: arrangements,
                     warming: [settle.columns],
                     restPoses: [settle.columns: settle.restState.pose],
-                    barsOffset: .at(bars.motion.offset(at: barsTime)),
+                    barsOffset: bars.motion.offset(at: barsTime),
                     changes: .settle
                 )
             }
@@ -1777,24 +1781,45 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         /// The content offset of a pinch frame. While two fingers pinch it
         /// holds, so the bars and the header stay still. While one finger
-        /// scrolls the grid it moves with the grid, as in a scroll, from
-        /// where it was when the finger took over (`barsFollow`).
-        private func pinchBarsOffset(_ tracker: ExploreGalleryPinchTracker) -> BarsOffset {
-            guard let offset = tracker.scrollOffset else {
+        /// scrolls the grid it moves as a scroll moves it: by as much as the
+        /// scroll offset the finger sets, never more than the finger's own
+        /// travel, from where it was when the finger took over
+        /// (`barsFollow`). A finger can take the grid far from where the
+        /// bars are (a settle after a zoom in at the top of the list rests
+        /// 1,000 pt or more below them); the gap stays as it was until the
+        /// finger lifts, and the settle after it closes it (`startSettle`).
+        /// Closing it under the finger moved the bars 70 to 140 pt per frame
+        /// while the finger moved 2 to 12, and closed the search field in
+        /// one frame. Pulled toward the top, the bars stop at the top of
+        /// their range (the search field open) until the grid's own offset
+        /// gets there: they pass it only by the grid's rubber band, as a
+        /// scroll does.
+        private func pinchBarsOffset(_ tracker: ExploreGalleryPinchTracker) -> CGFloat {
+            guard let offset = tracker.scrollOffset, let scroll = tracker.scroll else {
                 if barsFollow != nil {
                     // A second finger landed: the bars hold where they are.
                     barsFollow = nil
                     bars = (.held(at: drawnBars.offsetY), nil)
                 }
-                return .at(bars.motion.from)
+                return bars.motion.from
             }
-            let follow = barsFollow ?? (ExploreGalleryBarsMotion(from: drawnBars.offsetY - offset, to: 0), tracker.clock)
-            barsFollow = follow
-            return .at(offset + follow.gap.offset(at: tracker.clock - follow.origin))
+            let finger = SIMD2(scroll.origin, Double(scroll.fingerStart))
+            guard let follow = barsFollow, follow.finger == finger else {
+                // The finger took over (or another finger took over from
+                // it): the bars start from where they are.
+                barsFollow = (drawnBars.offsetY, offset, finger)
+                return drawnBars.offsetY
+            }
+            let top = collectionView.map { -viewport(of: $0).topInset } ?? follow.bars
+            let barsY = ExploreGalleryBarsMotion.followingScroll(
+                bars: follow.bars, scrollFrom: follow.scroll, scrollTo: offset, top: top
+            )
+            barsFollow = (barsY, offset, finger)
+            return barsY
         }
 
         /// A display frame under one finger that no touch drew: the settle
-        /// under the finger, and the bars' gap, move on without a touch.
+        /// under the finger moves on without a touch.
         private func scrollTick() {
             guard case .pinching(var tracker) = phase, tracker.scroll != nil,
                   let arrangements = layout?.arrangements,
@@ -1851,7 +1876,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             handingOff = settle
             draw(
                 settle.restState, arrangements: arrangements, warming: [settle.columns],
-                barsOffset: .at(settle.restOffset.y), changes: .settle
+                barsOffset: settle.restOffset.y, changes: .settle
             )
         }
 

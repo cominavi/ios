@@ -462,6 +462,13 @@ final class ExploreGalleryZoomProbe {
                 // The offset the frame sets: where a scroll would show the
                 // header it draws.
                 record.number("zoomOffsetY", Double(frame.scrollOffsetY))
+                if let viewport = snapshot.viewport {
+                    // The offset past which the bars and the header show
+                    // the same (see `ExploreGalleryBarsMotion.hidden`).
+                    record.number("barsHidden", Double(ExploreGalleryBarsMotion.hiddenOffset(
+                        viewport: viewport, headerHeight: arrangements.metrics.headerHeight
+                    )))
+                }
                 // The offset of the scroll that shows the picture's own
                 // top, where the bars come to rest with the zoom.
                 record.number("pictureOffsetY", Double(frame.pictureOffsetY))

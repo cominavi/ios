@@ -37,8 +37,9 @@ import Foundation
 // edge effects, the scroll indicator and the gallery's header stay where
 // they were, and the grid passes under the header; after the release they
 // spring to the rest offset (`ExploreGalleryBarsMotion`). One finger
-// scrolls, so while it moves the grid, and through its glide, they follow
-// the scroll offset it sets.
+// scrolls, so while it moves the grid they move as far as the scroll offset
+// it sets, never further (`ExploreGalleryBarsMotion.followingScroll`), and
+// through its glide they follow it.
 
 /// How much text a gallery card shows under its artwork.
 enum ExploreGalleryCardDetail: Equatable, Sendable {
@@ -414,35 +415,73 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
 /// release frame holds them too (the spring's first frame would move them
 /// a few hundredths of the way), so the zoom's heaviest settle frame does
 /// not also pay for the bars' first move.
+///
+/// Only part of the way shows. Past `hidden` (see `hiddenOffset`) the
+/// search field is collapsed and the header is off the screen, so the
+/// offset changes nothing there. A motion with `hidden` springs over the
+/// part that shows, as if it ended (or started) at `hidden`, and takes the
+/// rest of the way in one step where it leaves (or before it reaches) that
+/// part. A zoom at the top of the list can rest 2,000 pt down: one spring
+/// over the whole way closed the search field in a single frame (54 pt,
+/// 10 to 14 ms of UIKit's time, a dropped frame at 120 Hz) and threw the
+/// header off the screen in the next. Over the part that shows, the field
+/// closes a few points per frame over four or more frames, as in a scroll.
 struct ExploreGalleryBarsMotion: Equatable, Sendable {
     /// Seconds for one undamped oscillation of the follow spring: about a
     /// quarter of a second to reach the rest offset, as fast as UIKit
     /// snaps a search field open or closed after a scroll.
     static let response: Double = 0.25
 
+    /// How close the spring comes to `hidden` before the offset takes the
+    /// rest of the way in one step: a quarter pixel at 3x, where nothing
+    /// that shows moves any more.
+    static let hiddenStepTolerance: CGFloat = 1.0 / 12
+
     let from: CGFloat
     let velocity: CGFloat
     let to: CGFloat
     let spring: ExploreGallerySpring
+    /// The offset past which nothing on screen follows it; nil when every
+    /// offset shows.
+    let hidden: CGFloat?
+    /// Where the spring starts and ends: `from` and `to`, each brought back
+    /// to `hidden` when past it, unless both are.
+    private let start: CGFloat
+    private let stop: CGFloat
 
     /// `spring`: one whose pace to take instead of `response` (a glide's),
-    /// always critically damped.
-    init(from: CGFloat, velocity: CGFloat = 0, to: CGFloat, spring pace: ExploreGallerySpring? = nil) {
+    /// always critically damped. `hidden`: see `hiddenOffset`.
+    init(
+        from: CGFloat,
+        velocity: CGFloat = 0,
+        to: CGFloat,
+        spring pace: ExploreGallerySpring? = nil,
+        hidden: CGFloat? = nil
+    ) {
         let spring = ExploreGallerySpring.critical(
             omega: pace?.angularFrequency ?? 2 * Double.pi / Self.response
         )
+        var start = from
+        var stop = to
+        if let hidden, min(from, to) < hidden {
+            start = min(from, hidden)
+            stop = min(to, hidden)
+        }
         // A critically damped spring still passes its target once when it
         // starts toward it faster than omega times the distance (a motion
         // retargeted while it runs): such a start is slowed to that speed.
         let omega = CGFloat(spring.angularFrequency)
-        var speed = velocity
-        if (from - to) * speed < 0, abs(speed) > omega * abs(from - to) {
-            speed = -omega * (from - to)
+        var speed = start == stop ? 0 : velocity
+        if (start - stop) * speed < 0, abs(speed) > omega * abs(start - stop) {
+            speed = -omega * (start - stop)
         }
         self.from = from
         self.velocity = speed
         self.to = to
         self.spring = spring
+        self.hidden = hidden
+        self.start = start
+        self.stop = stop
     }
 
     /// Held where it is: the offset of a pinch.
@@ -450,12 +489,50 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
         ExploreGalleryBarsMotion(from: offset, to: offset)
     }
 
+    /// Where one finger's scroll takes the bars from `bars` when it moves
+    /// the grid's offset from `scrollFrom` to `scrollTo`: as far as the grid
+    /// moves, never further (a scroll's bars move with its offset). The
+    /// bars can be far from the grid (a finger that took a settle); pulled
+    /// toward the top they then stop at `top`, the top of the scroll range
+    /// (the search field open), and pass it only as far as the grid's own
+    /// offset does, in its rubber band.
+    static func followingScroll(
+        bars: CGFloat, scrollFrom: CGFloat, scrollTo: CGFloat, top: CGFloat
+    ) -> CGFloat {
+        let moved = bars + (scrollTo - scrollFrom)
+        guard scrollTo < scrollFrom else { return moved }
+        return max(moved, min(scrollTo, top, bars))
+    }
+
+    /// The offset past which the bars and the header show the same: the
+    /// search field collapsed (with one that collapses), and the gallery's
+    /// header, `headerHeight` tall at the top of the content, above the
+    /// screen (the bars are translucent: content under them shows).
+    static func hiddenOffset(viewport: ExploreGalleryViewport, headerHeight: CGFloat) -> CGFloat {
+        max(-(viewport.collapsedTopInset ?? viewport.topInset), headerHeight)
+    }
+
+    private func springState(at time: Double) -> (value: CGFloat, velocity: CGFloat) {
+        let result = spring.evaluate(x0: Double(start - stop), v0: Double(velocity), time: max(time, 0))
+        return (stop + CGFloat(result.value), CGFloat(result.velocity))
+    }
+
+    /// True when the spring is so close to `stop` that the offset is `to`:
+    /// it has taken the step over the part that does not show.
+    private func hasStepped(_ state: (value: CGFloat, velocity: CGFloat)) -> Bool {
+        stop != to && abs(state.value - stop) < Self.hiddenStepTolerance
+    }
+
     func offset(at time: Double) -> CGFloat {
-        to + CGFloat(spring.evaluate(x0: Double(from - to), v0: Double(velocity), time: max(time, 0)).value)
+        guard time > 0 else { return from }
+        let state = springState(at: time)
+        return hasStepped(state) ? to : state.value
     }
 
     func speed(at time: Double) -> CGFloat {
-        CGFloat(spring.evaluate(x0: Double(from - to), v0: Double(velocity), time: max(time, 0)).velocity)
+        guard time > 0 else { return velocity }
+        let state = springState(at: time)
+        return hasStepped(state) ? 0 : state.velocity
     }
 
     /// True once the offset is within a quarter pixel of the rest offset
@@ -469,7 +546,9 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     /// This motion from `time` on, toward `offset`: it starts where this
     /// one is then, as fast, so switching to it moves nothing.
     func retargeted(to offset: CGFloat, at time: Double) -> ExploreGalleryBarsMotion {
-        ExploreGalleryBarsMotion(from: self.offset(at: time), velocity: speed(at: time), to: offset, spring: spring)
+        ExploreGalleryBarsMotion(
+            from: self.offset(at: time), velocity: speed(at: time), to: offset, spring: spring, hidden: hidden
+        )
     }
 }
 

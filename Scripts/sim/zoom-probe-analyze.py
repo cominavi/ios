@@ -131,10 +131,16 @@ prints:
   is off and it would show unblurred. `held`: while two fingers pinch the
   offset and the search field's height stay where they were in the frame
   before the pinch (the grab, or the second finger); the largest move,
-  limit 1/3 pt. While one finger scrolls they follow the grid. `settle`:
+  limit 1/3 pt. While one finger scrolls they move as in a scroll
+  (`finger`): between two frames the offset moves no more than the finger
+  (FINGER_BARS_LIMIT), even when the finger took the grid far from where
+  the bars were. `settle`:
   the same through the settle, where the offset goes to its rest offset
   without turning back (`reversals`: steps against the motion so far,
-  more than 1/6 pt, fail).
+  more than 1/6 pt, where the bars show the offset (below `barsHidden`),
+  fail). `field`: after two fingers lift, the search field opens or
+  closes over several frames, by at most FIELD_STEP_LIMIT of its height
+  per 120 Hz display frame.
 - settle: the same for every later pair of settle frames; settle anchor:
   where the anchor is drawn against where the spring puts it. Limit 0.5 pt.
 - hand-off: how far any cell moves between the last spring frame and the
@@ -245,6 +251,14 @@ FRAME_120_MS = 1000 / 120
 # The most main-thread CPU time the release frame and the frame after it
 # may take: one 120 Hz display frame, less a little for the render server.
 RELEASE_CPU_LIMIT_MS = 1000 / 120
+# How much more the bars may move than the finger between two one-finger
+# frames, in points: the touches the probe logs can be a touch event ahead
+# of the ones the frame drew.
+FINGER_BARS_LIMIT = 1.0
+# The largest share of the search field's height a two-finger settle may
+# open or close it by in one 120 Hz display frame: it takes at least three.
+# (The Simulator draws at 60 Hz: a logged frame is two of them.)
+FIELD_STEP_LIMIT = 1 / 3
 
 
 def dist(a, b) -> float:
@@ -525,7 +539,12 @@ def bars(
         if before is None and "offsetY" in row:
             if previous_offset is not None:
                 step = row["offsetY"] - previous_offset
-                if direction and step * direction < 0 and abs(step) > 1 / 6:
+                # Past `barsHidden` the bars and the header show the same
+                # whatever the offset: a step there that turns back shows
+                # nothing turning back.
+                hidden = row.get("barsHidden")
+                shows = hidden is None or min(row["offsetY"], previous_offset) < hidden - 1e-6
+                if direction and step * direction < 0 and abs(step) > 1 / 6 and shows:
                     reversals.append((row["frame"], round(step, 3)))
                 if abs(step) > 0.01:
                     direction = step
@@ -575,6 +594,69 @@ def bars(
     else:
         result["reversals"] = len(reversals)
     return result
+
+
+def field_steps(gesture: list[dict], fail: list[str]) -> dict:
+    """After two fingers lift, the search field opens or closes over several
+    frames, as in a scroll, never at once (see "bars"): its height changes
+    by at most FIELD_STEP_LIMIT of its full height per 120 Hz display frame
+    (between two logged frames, divided by the 120 Hz frames between the
+    times they reached the screen). `frames`: the settle frames that moved
+    it; `largest`: the largest change per 120 Hz frame, as a share of the
+    full height."""
+    opened = max(((r.get("searchBar") or [0, 0])[1] for r in gesture), default=0.0)
+    frames = 0
+    largest = 0.0
+    worst = None
+    glides = False
+    for a, b in zip(gesture, gesture[1:]):
+        events = b.get("events") or []
+        if "release" in events:
+            glides = a.get("trackerTouches") == 1
+        if b.get("phase") != "settle" or glides or opened <= 0 or not moves_search_field(a, b):
+            continue
+        frames += 1
+        elapsed = max(round((b.get("target", 0) - a.get("target", 0)) * 120), 1)
+        share = abs(b["searchBar"][1] - a["searchBar"][1]) / opened / elapsed
+        if share > largest:
+            largest = share
+            worst = b["frame"]
+    if largest > FIELD_STEP_LIMIT:
+        fail.append(
+            f"after two fingers lifted the search field moved {largest * 100:.0f} % of its height "
+            f"per 120 Hz frame (frame {worst})"
+        )
+    return {"frames": frames, "largest": round(largest, 3)}
+
+
+def finger_bars(gesture: list[dict], fail: list[str]) -> dict:
+    """Under one finger the bars move as a scroll moves them (see "bars"):
+    between two frames of the same finger the offset moves no more than
+    the finger did, up or down. `frames`: the frame pairs compared;
+    `excess`: the most the offset moved beyond the finger's travel, limit
+    FINGER_BARS_LIMIT."""
+    frames = 0
+    excess = 0.0
+    worst = None
+    for a, b in zip(gesture, gesture[1:]):
+        events = b.get("events") or []
+        if a.get("phase") != "pinch" or b.get("phase") != "pinch" or "began" in events or "rebase" in events:
+            continue
+        if a.get("trackerTouches") != 1 or b.get("trackerTouches") != 1:
+            continue
+        ta, tb = a.get("touches") or [], b.get("touches") or []
+        if len(ta) != 1 or len(tb) != 1 or "zoomOffsetY" not in a or "zoomOffsetY" not in b:
+            continue
+        frames += 1
+        beyond = abs(b["zoomOffsetY"] - a["zoomOffsetY"]) - abs(tb[0][1] - ta[0][1])
+        if beyond > excess:
+            excess = beyond
+            worst = b["frame"]
+    if excess > FINGER_BARS_LIMIT:
+        fail.append(
+            f"under one finger the bars moved {excess:.2f} pt more than the finger in a frame (frame {worst})"
+        )
+    return {"frames": frames, "excess": round(excess, 3)}
 
 
 def sideways(gesture: list[dict], fail: list[str]) -> dict:
@@ -1056,6 +1138,8 @@ def analyze_gesture(
 
     # The bars and the header hold while the fingers are down.
     result["bars"] = bars(pinch, context, fail, "pinch", before)
+    result["bars"]["finger"] = finger_bars(gesture, fail)
+    result["bars"]["field"] = field_steps(gesture, fail)
     # Nothing scrolls sideways.
     result["sideways"] = sideways(gesture, fail)
 
@@ -1672,15 +1756,34 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
     one finger and in the settle: a frame that opens or closes the search
     field costs UIKit what that frame of a plain scroll costs (median 4.1,
     p90 6.9, max 16.3 ms over 74 frames at a load average of 10,
-    round-10/plain-scroll). Such a frame over the budget whose own zoom work
-    stays within WORK_BUDGET_MS is reported (`scrollBars`), not failed."""
+    round-10/plain-scroll). Such a frame under one finger (one that scrolls
+    the grid, or the glide after it lifts) over the budget whose own zoom
+    work stays within WORK_BUDGET_MS is reported (`scrollBars`), not
+    failed. After two fingers lift, the bars open or close the search field
+    over several frames (`field_steps`). Only the first of them, which
+    takes the field away from fully open or fully closed, is reported
+    instead of failed: UIKit spends 7 to 11 ms on it whatever the step, as
+    in the same frame of a plain scroll (build/followups/zoom/plain*.jsonl,
+    6.6 to 10.3 ms at a load average of 22 to 27, and 3.2 to 5.9 ms for
+    each later frame of the same scroll). Any other two-finger settle frame
+    over the budget fails."""
     fail = result["failures"]
     over = []
     scroll_bars = []
     shown_builds = 0
     settle_builds = []
     jumps = []
+    glides = False
+    opened = max(((r.get("searchBar") or [0, 0])[1] for r in gesture), default=0.0)
     for a, b in zip(gesture, gesture[1:]):
+        events = b.get("events") or []
+        if "release" in events:
+            # The settle after a release glides when one finger lifted.
+            glides = a.get("trackerTouches") == 1
+        if "began" in events:
+            glides = False
+        one_finger = (b["phase"] == "pinch" and b.get("trackerTouches") == 1) \
+            or (b["phase"] == "settle" and glides)
         if b["phase"] not in ("pinch", "settle") or "mainCpuMs" not in b:
             continue
         built_shown = counter_delta(a, b, "shownBuild")
@@ -1695,7 +1798,9 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
             continue
         timers = b.get("timersMs") or {}
         zoom = timers.get("pinch", 0) + timers.get("settle", 0)
-        if moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
+        before = (a.get("searchBar") or [0, 0])[1]
+        leaves_rest = before < 0.01 or before > opened - 0.01
+        if (one_finger or leaves_rest) and moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
             scroll_bars.append({"frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2)})
             continue
         over.append({

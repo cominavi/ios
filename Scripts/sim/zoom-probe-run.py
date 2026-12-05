@@ -171,6 +171,23 @@ class Driver:
         self.command("touches", str(path.resolve()))
 
 
+class StepFailed(Exception):
+    """A scenario's step did not reach the state its next steps need; the
+    scenario fails with the message, and its log is still checked."""
+
+
+def rest_columns(sim, expected: int, step: str) -> None:
+    """Fails the scenario unless the gallery rests at `expected` columns:
+    the last frame the probe logged is at rest with that many."""
+    last = None
+    for line in sim.log().read_text().splitlines():
+        if line.strip():
+            last = json.loads(line)
+    if not last or last.get("phase") != "rest" or last.get("restColumns") != expected:
+        found = (last or {}).get("phase"), (last or {}).get("restColumns")
+        raise StepFailed(f"{step}: expected the gallery at rest at {expected} columns, found {found}")
+
+
 def finger(points: list[tuple[float, float, float]]) -> list[list[float]]:
     """A finger through (seconds, x, y) waypoints. The Simulator moves the
     touch in a straight line between waypoints in real time; dense samples
@@ -338,11 +355,13 @@ def sideways(sim, driver, out):
     # (the analyzer counts cards opened over the whole log): a drag across
     # is no tap, though the scroll view, which scrolls up and down only,
     # does not take it.
-    driver.touches([
-        finger([(0, 170, 470), (0.5, 90, 390), (0.6, 90, 390)]),
-        finger([(0, 230, 530), (0.5, 310, 610), (0.6, 310, 610)]),
-    ], out, "sideways-one-column")
+    # The flick above leaves the grid at 5 columns. The driver's two
+    # fingers did not take it to 1 (the drags below then landed on a settle
+    # at 5): an AXe pinch from 5 to past 1, and the column count checked at
+    # rest before the drags.
+    sim.pinch(6.0, 201, 500, 25, 0.9)
     time.sleep(SETTLE + 1.0)
+    rest_columns(sim, 1, "sideways-one-column")
     driver.touches([finger([(0, 60, 500), (0.6, 340, 502), (0.8, 341, 502)])], out, "sideways-card-drag")
     time.sleep(0.8)
     driver.touches([finger([(0, 340, 520), (0.08, 60, 520)])], out, "sideways-card-flick")
@@ -660,8 +679,11 @@ def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, ud
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         time.sleep(1.5)
+    step_failure = None
     try:
         steps(sim, driver, arguments.out)
+    except StepFailed as failure:
+        step_failure = str(failure)
     finally:
         if recorder:
             recorder.send_signal(signal.SIGINT)
@@ -697,7 +719,10 @@ def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, ud
     output = output.replace(
         "\n", f"; bars frames over {1000 / 120:.2f} ms: {bars_count}, worst {bars_worst:.2f} ms\n", 1
     )
-    if logged != EXPECTED_GESTURES[scenario]:
+    if step_failure:
+        output += f"FAIL: {step_failure}\n"
+        failed = True
+    elif logged != EXPECTED_GESTURES[scenario]:
         output += f"FAIL: {logged} pinches logged, {EXPECTED_GESTURES[scenario]} performed\n"
         failed = True
     if recorder:
