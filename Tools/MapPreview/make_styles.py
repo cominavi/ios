@@ -77,7 +77,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "entrance": "hsl(145, 63%, 32%)",
         "symbolText": "hsl(0, 0%, 100%)",
         "text": "hsl(220, 18%, 18%)",
-        "textFaint": "hsl(220, 8%, 50%)",
+        "textFaint": "hsl(220, 8%, 44%)",
         "halo": "hsl(0, 0%, 100%)",
     },
     "dark": {
@@ -102,7 +102,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "other": "hsl(250, 25%, 68%)",
         "queue": "hsl(42, 95%, 55%)",
         "arrival": "hsl(145, 55%, 52%)",
-        "exit": "hsl(0, 75%, 62%)",
+        "exit": "hsl(0, 75%, 66%)",
         "transfer": "hsl(265, 55%, 70%)",
         "doorway": "hsl(28, 80%, 58%)",
         "vertical": "hsl(220, 62%, 62%)",
@@ -426,6 +426,73 @@ def render(theme: str) -> str:
     return json.dumps(style(theme), ensure_ascii=False, indent=2) + "\n"
 
 
+# Label contrast (WCAG 2.x relative luminance). Each text colour must reach
+# 4.5:1 against its halo, which is the colour right around every glyph, and
+# 3:1 against each fill the label can sit on, so a glyph whose halo thins out at
+# small sizes still reads. Graphical marks (route arrows, the stairs letters
+# on their badge) need 3:1 and 4.5:1 respectively against their backing.
+TEXT_ON_HALO = 4.5
+TEXT_ON_FILL = 3.0
+GRAPHIC = 3.0
+LABEL_FILLS = ("site", "building", "walkway", "hall")
+LABEL_COLORS = {
+    "venue-hall-label": "text",
+    "venue-block-label": "text",
+    "venue-hall-other-level-label": "textFaint",
+    "venue-facility-label": "facility",
+    "venue-station-label": "station",
+    "venue-event-entrance-label": "entrance",
+}
+ROUTE_COLORS = ("arrival", "exit", "transfer")
+
+
+def _hsl_to_rgb(value: str) -> tuple[float, float, float]:
+    import colorsys
+    import re
+
+    numbers = [float(n) for n in re.findall(r"[\d.]+", value)]
+    hue, saturation, lightness = numbers[0] / 360, numbers[1] / 100, numbers[2] / 100
+    return colorsys.hls_to_rgb(hue, lightness, saturation)
+
+
+def luminance(value: str) -> float:
+    def linear(channel: float) -> float:
+        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+    red, green, blue = (linear(c) for c in _hsl_to_rgb(value))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(first: str, second: str) -> float:
+    high, low = sorted((luminance(first), luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def contrast_report() -> list[tuple[str, str, str, float, float]]:
+    """(theme, what, against, ratio, minimum) for every label pair checked."""
+    rows = []
+    for theme, c in PALETTES.items():
+        for layer_id, key in LABEL_COLORS.items():
+            rows.append((theme, f"{layer_id} ({key})", "halo", contrast(c[key], c["halo"]), TEXT_ON_HALO))
+            for fill in LABEL_FILLS:
+                rows.append((theme, f"{layer_id} ({key})", fill, contrast(c[key], c[fill]), TEXT_ON_FILL))
+        rows.append((theme, "venue-vertical-letter (symbolText)", "vertical", contrast(c["symbolText"], c["vertical"]), TEXT_ON_HALO))
+        for key in ROUTE_COLORS:
+            for against in ("halo", *LABEL_FILLS):
+                rows.append((theme, f"venue-event-route-arrow ({key})", against, contrast(c[key], c[against]), GRAPHIC))
+    return rows
+
+
+def contrast_problems() -> list[Any]:
+    from checks import Problem
+
+    return [
+        Problem("make_styles.py", f"{theme} {what}", f"contrast {ratio:.2f}:1 against {against}; needs {minimum}:1")
+        for theme, what, against, ratio, minimum in contrast_report()
+        if ratio < minimum
+    ]
+
+
 def check_committed() -> list[Any]:
     """Problems when the committed style files are not what this script writes."""
     from checks import Problem, display
@@ -436,13 +503,18 @@ def check_committed() -> list[Any]:
             problems.append(Problem(display(path), "file", "is missing; run python3 Tools/MapPreview/make_styles.py"))
         elif path.read_text(encoding="utf-8") != render(theme):
             problems.append(Problem(display(path), "file", "differs from make_styles.py; edit the script and run it"))
-    return problems
+    return problems + contrast_problems()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--contrast", action="store_true", help="Print every label contrast ratio.")
     args = parser.parse_args()
+    if args.contrast:
+        for theme, what, against, ratio, minimum in contrast_report():
+            print(f"{theme:5} {what:52} on {against:8} {ratio:5.2f}:1 {'ok' if ratio >= minimum else f'FAIL (needs {minimum})'}")
+        return 0
     if args.check:
         problems = check_committed()
         for problem in problems:
