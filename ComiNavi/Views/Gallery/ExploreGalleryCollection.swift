@@ -1289,8 +1289,13 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             )
         }
 
+        /// How long after the first rest frame the gallery tells assistive
+        /// technologies about the new column count: a few display frames.
+        private static var accessibilityDelay: TimeInterval { 0.05 }
+
         /// Hands the final pose to the scroll view: the rest arrangement at the
         /// rest offset, which is the same picture as the last spring frame.
+        /// The bars take the rest offset here, after the grid has stopped.
         private func finishSettle(_ settle: ExploreGallerySettle) {
             guard let collectionView, let layout else { return }
             stopDisplayLink()
@@ -1318,12 +1323,19 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             if let arrangements = layout.arrangements {
                 parent.model.galleryColumnChoices[densityClass(for: arrangements)] = settle.columns
             }
-            updateAccessibility()
-            if settle.columns != previousColumns {
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: String(localized: "\(settle.columns) columns")
-                )
+            // Accessibility follows once the rest frame is on screen, so an
+            // assistive client that reads the tree on a change does it
+            // after the frame, not in it.
+            let columns = settle.columns
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.accessibilityDelay) { [weak self] in
+                guard let self, case .rest = self.phase else { return }
+                self.updateAccessibility()
+                if columns != previousColumns {
+                    UIAccessibility.post(
+                        notification: .announcement,
+                        argument: String(localized: "\(columns) columns")
+                    )
+                }
             }
             applyPendingUpdatesIfResting()
             scheduleNeighbourPrefetch()
