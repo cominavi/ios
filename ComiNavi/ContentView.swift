@@ -124,6 +124,12 @@ struct ContentView: View {
         // iPad shows a sidebar the user can collapse into the tab bar instead
         // of a text-only floating bar over the map; iPhone keeps the tab bar.
         .tabViewStyle(.sidebarAdaptable)
+        .modifier(SharedPlanNextCircleAccessory(
+            store: AppData.sharedPlanStore,
+            comiket: readyDataSource?.comiket,
+            userID: AppData.profileStore.profile?.id,
+            catalogDataSource: readyDataSource
+        ))
         .accessibilityIdentifier("app-shell")
         .modifier(SharedPlanEventDaySyncHold(
             store: AppData.sharedPlanStore,

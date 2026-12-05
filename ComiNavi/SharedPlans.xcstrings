@@ -4028,6 +4028,53 @@
         }
       }
     },
+    "%lld to buy" : {
+      "comment" : "Next-circle accessory: copies you buy at this circle",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld to buy"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld to buy"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld点買う"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 사기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要买 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要買 %lld 件"
+          }
+        }
+      }
+    },
     "%lld wanted" : {
       "comment" : "Item sheet: how many copies are wanted",
       "localizations" : {
@@ -4933,6 +4980,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加入 %lld 個社團"
+          }
+        }
+      }
+    },
+    "After this: %@" : {
+      "comment" : "Next-circle accessory on a Circle screen: the circle after this one",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After this: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その次：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그다음: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再下一个：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再下一個：%@"
           }
         }
       }
@@ -9521,6 +9603,41 @@
         }
       }
     },
+    "Last stop today: %@" : {
+      "comment" : "Next-circle accessory on the Circle screen of the only circle left to buy at today",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last stop today: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の最後：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 마지막: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天最后一个：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天最後一個：%@"
+          }
+        }
+      }
+    },
     "Last synced %@" : {
       "comment" : "Footer of People and Settings; the argument is a time",
       "localizations" : {
@@ -9552,6 +9669,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次同步 %@"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "comment" : "Next-circle accessory: move this circle to the end of today's order",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あとで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後"
           }
         }
       }
@@ -10723,6 +10875,41 @@
         }
       }
     },
+    "Next circle: %@" : {
+      "comment" : "VoiceOver: the next-circle accessory",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next circle: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のサークル：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 서클: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个社团：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個社團：%@"
+          }
+        }
+      }
+    },
     "Next, add what you want at this circle." : {
       "comment" : "New Plan footer when it was opened from a circle page",
       "localizations" : {
@@ -10754,6 +10941,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接下來加入你在這個社團想要的東西"
+          }
+        }
+      }
+    },
+    "Next: %@" : {
+      "comment" : "Next-circle accessory: the next circle to walk to",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個：%@"
           }
         }
       }
@@ -11353,6 +11575,53 @@
         }
       }
     },
+    "Nothing left to buy today · %lld bought" : {
+      "comment" : "Next-circle accessory when everything on your list today is bought or sold out",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nothing left to buy today · %lld bought"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nothing left to buy today · %lld bought"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日買う物はもうありません・%lld点買えた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 살 것이 더 없어요 · %lld개 샀어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天没有要买的了 · 已买到 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天沒有要買的了 · 已買到 %lld 件"
+          }
+        }
+      }
+    },
     "Nothing left to decide" : {
       "comment" : "Notice row once every open decision was answered while the screen is open",
       "localizations" : {
@@ -11419,6 +11688,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這裡已經沒有欠款了"
+          }
+        }
+      }
+    },
+    "Nothing to buy today" : {
+      "comment" : "Next-circle accessory when you are buying nothing today",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to buy today"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日買う物はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 살 것이 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天没有要买的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天沒有要買的"
           }
         }
       }

@@ -72,6 +72,12 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             .onChange(of: lens) { _, lens in
                 SharedPlanLensStorage.store(lens, planID: model.planID)
             }
+            .onChange(of: model.requestedLens, initial: true) {
+                guard let requested = model.requestedLens else { return }
+                lens = requested
+                model.requestedLens = nil
+            }
+            .modifier(SharedPlanNextCircleInset(model: model))
             .onChange(of: model.store.boardSources[model.planID]?.heads) {
                 model.observeLedger()
                 Task { await model.loadCatalog() }

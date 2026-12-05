@@ -17,12 +17,16 @@ final class SharedPlanRouter {
         /// Select the plan and open the event's circle, with its item or
         /// question on top (a tapped push notification).
         case event(planID: String, eventID: String)
+        /// Select the plan on its To Buy lens (the accessory with nothing
+        /// left, §5.5).
+        case toBuy(planID: String)
 
         var planID: String {
             switch self {
             case let .plan(id, _): id
             case let .circle(planID, _): planID
             case let .event(planID, _): planID
+            case let .toBuy(planID): planID
             }
         }
     }

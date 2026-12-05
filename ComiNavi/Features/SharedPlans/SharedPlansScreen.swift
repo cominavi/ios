@@ -41,10 +41,12 @@ private enum SharedPlansSheet: Identifiable {
     }
 }
 
-/// The open plans' live models, one per plan, kept while the tab exists so
-/// the Plan screen, its Circle screens and sheets share one board.
+/// The open plans' live models, one per plan, so the Plan screen, its
+/// Circle screens, sheets and the next-circle accessory share one board.
 @MainActor
-private final class SharedPlanModelCache {
+final class SharedPlanModelCache {
+    static let shared = SharedPlanModelCache()
+
     private var models: [String: SharedPlanPlanModel] = [:]
     let directory = SharedPlanCatalogDirectory()
 
@@ -54,7 +56,7 @@ private final class SharedPlanModelCache {
         me: String?,
         catalogDataSource: CirclemsDataSource?
     ) -> SharedPlanPlanModel {
-        if let model = models[planID], model.me == me { return model }
+        if let model = models[planID], model.me == me, model.store === store { return model }
         let model = SharedPlanPlanModel(
             store: store,
             planID: planID,
@@ -77,7 +79,7 @@ struct SharedPlansScreen: View {
     /// A plan to open from outside the tab, kept until the plan is in the
     /// list: a plan you just joined arrives a moment after Join.
     @State private var pendingRequest: SharedPlanRouter.Request?
-    @State private var models = SharedPlanModelCache()
+    @State private var models = SharedPlanModelCache.shared
     /// The plan list has been fetched once since the tab appeared, so an
     /// empty list means there are no plans rather than not yet (§5.1).
     @State private var hasRefreshed = false
@@ -589,6 +591,8 @@ struct SharedPlansScreen: View {
             navigationPath.append(.circle(planID: planID, wcID: wcID))
         case let .event(planID, eventID):
             Task { await openEvent(planID: planID, eventID: eventID) }
+        case let .toBuy(planID):
+            model(planID).requestedLens = .toBuy
         case .plan:
             break
         }

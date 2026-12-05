@@ -15,6 +15,9 @@ final class SharedPlanPlanModel {
     /// Item rows a friend changed, with a generation that plays the row's
     /// highlight once (§7.2).
     private(set) var highlightGenerations: [String: Int] = [:]
+    /// A lens asked for from outside the Plan screen (the accessory's
+    /// "Nothing left", §5.5); the screen takes it and clears it.
+    var requestedLens: SharedPlanBoard.Lens?
     /// Item rows a friend changed in the last 10 seconds.
     private(set) var justChangedItemIDs: Set<String> = []
 

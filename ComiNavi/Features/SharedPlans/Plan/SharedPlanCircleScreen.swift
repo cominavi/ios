@@ -58,6 +58,13 @@ struct SharedPlanCircleScreen: View {
             }
         }
         .background(Color(uiColor: .systemGroupedBackground))
+        .onAppear {
+            AppData.sharedPlanNextCircle.visibleCircle = .init(planID: model.planID, wcID: wcID)
+        }
+        .onDisappear {
+            let state = AppData.sharedPlanNextCircle
+            if state.visibleCircle == .init(planID: model.planID, wcID: wcID) { state.visibleCircle = nil }
+        }
         .navigationTitle(model.circleName(wcID))
         .navigationBarTitleDisplayMode(.inline)
         .modifier(SharedPlanCircleSubtitle(text: subtitle))

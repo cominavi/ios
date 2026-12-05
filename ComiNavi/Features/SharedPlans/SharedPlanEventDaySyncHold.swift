@@ -49,7 +49,12 @@ struct SharedPlanEventDaySyncHold: ViewModifier {
     /// Whether `date` falls on one of the event's days, in the venue's time
     /// zone (each day's own, Tokyo when the catalog gives none).
     static func isEventDay(_ days: [UFDSchema.Day], at date: Date) -> Bool {
-        days.contains { day in
+        eventDay(days, at: date) != nil
+    }
+
+    /// The catalog day index that `date` falls on, if any.
+    static func eventDay(_ days: [UFDSchema.Day], at date: Date) -> Int? {
+        days.first { day in
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = day.date.timeZone
                 ?? TimeZone(identifier: "Asia/Tokyo")
@@ -58,6 +63,6 @@ struct SharedPlanEventDaySyncHold: ViewModifier {
             return today.year == day.date.year
                 && today.month == day.date.month
                 && today.day == day.date.day
-        }
+        }?.dayIndex
     }
 }
