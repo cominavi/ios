@@ -182,9 +182,16 @@ final class SharedPlanPlanModel {
         if store.boardSources[planID] == nil {
             return String(localized: "Getting the plan…", table: "SharedPlans", comment: "Subtitle while the plan is first downloaded")
         }
-        switch store.syncStatuses[planID] ?? .idle {
-        case .quarantined:
+        let status = store.syncStatuses[planID] ?? .idle
+        if case .quarantined = status {
             return String(localized: "Some changes weren't sent", table: "SharedPlans", comment: "Sync text")
+        }
+        // Why editing is off says more than "Offline" (§8.1): a device that
+        // has never connected is refused, not out of signal.
+        if let disabledReason { return disabledReason }
+        switch status {
+        case .quarantined:
+            break
         case .connecting, .reconnecting:
             let pending = store.documentSnapshots[planID]?.pendingOperationIDs.count ?? 0
             if pending > 0 {
