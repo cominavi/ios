@@ -15,7 +15,8 @@ the output folder and checks it with zoom-probe-analyze.py:
 Touches come from AXe (`gesture pinch`, `gesture two-finger-swipe`). The
 `stagger`, `touch`, `xcuitest`, `landscape`, `outback`, `inout`, `asym` and
 `sideways` scenarios need the XCUITest driver
-(`Scripts/sim/cominavi-sim driver start`): AXe holds one retained contact at
+(`Scripts/sim/cominavi-sim driver start`), and so do `pull` and `pull-end`:
+AXe holds one retained contact at
 a time, so lifting one finger of a pinch goes through the driver's `touches`
 command, and `xcuitest` uses XCUIElement.pinch.
 
@@ -332,6 +333,58 @@ def sideways(sim, driver, out):
     time.sleep(0.6)
     driver.touches([finger([(0, 340, 520), (0.1, 60, 524)])], out, "sideways-rest-flick")
     time.sleep(SETTLE)
+    # Zoomed in to one column a card spans the grid. At rest a drag or a
+    # flick across it, or two fingers moving across together, open no card
+    # (the analyzer counts cards opened over the whole log): a drag across
+    # is no tap, though the scroll view, which scrolls up and down only,
+    # does not take it.
+    driver.touches([
+        finger([(0, 170, 470), (0.5, 90, 390), (0.6, 90, 390)]),
+        finger([(0, 230, 530), (0.5, 310, 610), (0.6, 310, 610)]),
+    ], out, "sideways-one-column")
+    time.sleep(SETTLE + 1.0)
+    driver.touches([finger([(0, 60, 500), (0.6, 340, 502), (0.8, 341, 502)])], out, "sideways-card-drag")
+    time.sleep(0.8)
+    driver.touches([finger([(0, 340, 520), (0.08, 60, 520)])], out, "sideways-card-flick")
+    time.sleep(1.0)
+    driver.touches([
+        finger([(0, 100, 450), (0.4, 300, 450), (0.45, 300, 450)]),
+        finger([(0, 100, 560), (0.4, 300, 560), (0.45, 300, 560)]),
+    ], out, "sideways-two-fingers")
+    time.sleep(SETTLE)
+
+
+def pull(sim, driver, out):
+    # At the top of the catalog a pinch out and back, and as its fingers
+    # lift a finger lands and pulls the grid down 350 pt past its top: it
+    # pulls against UIScrollView's rubber band, and the grid springs back
+    # when it lifts. The zoom settles to rest under it meanwhile.
+    pinch = [
+        finger([(0, 150, 450), (0.3, 110, 410), (0.6, 140, 440)]),
+        finger([(0, 250, 550), (0.3, 290, 590), (0.6, 260, 560)]),
+    ]
+    driver.touches(pinch + [
+        finger([(0.65, 200, 300), (1.45, 200, 650), (1.85, 200, 651)]),
+    ], out, "pull-top")
+    time.sleep(SETTLE + 1.0)
+
+
+def pull_end(sim, driver, out):
+    # The same at the end of the catalog, pulling up past its end; then a
+    # finger that takes a settle flicks toward the end: the glide slows
+    # down, runs past the end and bounces back, as a scroll does.
+    pinch = [
+        finger([(0, 150, 500), (0.3, 110, 460), (0.6, 140, 490)]),
+        finger([(0, 250, 600), (0.3, 290, 640), (0.6, 260, 610)]),
+    ]
+    driver.touches(pinch + [
+        finger([(0.65, 200, 700), (1.45, 200, 350), (1.85, 200, 349)]),
+    ], out, "pull-end")
+    time.sleep(SETTLE + 1.0)
+    driver.touches(pinch + [
+        finger([(0.65, 200, 650), (0.75, 200, 450)]),
+    ], out, "pull-end-flick")
+    time.sleep(SETTLE + 1.0)
 
 
 def accessibility(sim, driver, out):
@@ -469,7 +522,8 @@ def flick(sim, driver, out):
 EXPECTED_GESTURES = {
     "top": 6, "middle": 4, "bottom": 4, "pan": 2, "regrab": 4,
     "stagger": 3, "touch": 6, "accessibility": 3, "xcuitest": 2, "landscape": 5,
-    "outback": 2, "inout": 3, "asym": 4, "flick": 4, "sideways": 4,
+    "outback": 2, "inout": 3, "asym": 4, "flick": 4, "sideways": 5,
+    "pull": 2, "pull-end": 4,
 }
 
 # Simulator settings per scenario, set before its launch and reset after.
@@ -493,6 +547,7 @@ LAUNCH_ARGUMENTS = {
     "asym": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
     "flick": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
     "sideways": ["-cominavi-debug-zoom-probe-scroll-to", "0.3"],
+    "pull-end": ["-cominavi-debug-zoom-probe-scroll-to", "1"],
 }
 
 SCENARIOS = {
@@ -511,6 +566,8 @@ SCENARIOS = {
     "asym": (True, asym),
     "flick": (False, flick),
     "sideways": (True, sideways),
+    "pull": (True, pull),
+    "pull-end": (True, pull_end),
 }
 
 
@@ -627,8 +684,18 @@ def run_scenario(scenario, name, needs_driver, steps, sim, driver, arguments, ud
         f"{load_end[0]:.2f} {load_end[1]:.2f} {load_end[2]:.2f} at the end; {swap_usage()}\n"
     ) + report.stdout
     failed = report.returncode != 0
-    logged = sum(
-        len(results) for results in json.loads((arguments.out / f"{name}.json").read_text()).values()
+    results = json.loads((arguments.out / f"{name}.json").read_text())
+    logged = sum(len(entries) for entries in results.values())
+    # Frames over a 120 Hz frame's CPU that only open or close the search
+    # field (the zoom's own work within its budget): what UIKit spends on
+    # the bars, as in a scroll. Not failed, but counted here.
+    bars_frames = [
+        result.get("budget", {}) for entries in results.values() for result in entries
+    ]
+    bars_count = sum(budget.get("scrollBars", 0) for budget in bars_frames)
+    bars_worst = max((budget.get("scrollBarsWorst", 0.0) for budget in bars_frames), default=0.0)
+    output = output.replace(
+        "\n", f"; bars frames over {1000 / 120:.2f} ms: {bars_count}, worst {bars_worst:.2f} ms\n", 1
     )
     if logged != EXPECTED_GESTURES[scenario]:
         output += f"FAIL: {logged} pinches logged, {EXPECTED_GESTURES[scenario]} performed\n"

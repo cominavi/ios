@@ -16,7 +16,9 @@ prints:
   touch) and where the content first under it is drawn, through the model
   and the presentation layer of every visible arrangement. Limit 0.5 pt.
   With one finger only the height counts: one finger scrolls, up and down
-  only (see "sideways").
+  only (see "sideways"), and past an end of the scroll range the content
+  lags it by `UIScrollView`'s rubber band (`scrollBand`, checked against
+  the formula).
 - fingers: the largest distance between a touch and the content first under
   it, through the cells of every drawn arrangement (the height only, with
   one finger). A similarity transform
@@ -90,18 +92,29 @@ prints:
   after the fingers lift. `heaviestY` is what settling in the arrangement
   most on screen would need, for the report.
 - shared: in every frame that draws two arrangements, both draw the card
-  that was under the fingers when the incoming one joined (the card they
-  share) with the same artwork rectangle, read from the cells' layers.
-  Limit 0.5 pt on every edge. Two arrangements drawn without a shared card,
-  or with the card's cell missing in one, fail.
+  whose row they share (the one under the fingers when the incoming one
+  joined, or the first card when they share their tops near the top of
+  the list) at the same height: the top and bottom of its artwork, read
+  from the cells' layers. Limit 0.5 pt on each. Across they share no
+  card: each grid spans the screen as the other does, scaled about the
+  fingers (see `travel`). Two arrangements drawn without a shared card, or
+  with the card's cell missing in one while it is on screen, fail.
+- edges: a crossfade reflows the grid, as the Photos grid does: in every
+  frame that draws two arrangements, the wider grid reaches past the
+  narrower one on both sides (from the model's poses, `grids`), so neither
+  sticks out on one side and leaves the other side of the screen blank.
+  Limit 0.5 pt.
 - crossfade: during a crossfade, how far the other arrangement draws the
   center of the card under the fingers from where the main one draws it,
-  in points and in that arrangement's column pitch (reported; the cards'
-  text blocks differ, so the centers do).
+  in points and in that arrangement's column pitch (reported: across a
+  reflow it is another card's place).
 - sideways: Explore never scrolls sideways. Under one finger (one that
-  took a settle, or the one left of a pinch) the content first under it
-  stays where it was across, through every drawn arrangement; the largest
-  move across, limit 1/3 pt. At rest the content offset across is the
+  took a settle, or the one left of a pinch) the zoom goes on settling:
+  the scale and the position across spring to rest under it, whatever the
+  finger does across. Once they have (`scrollSettles` false), the content
+  first under the finger stays where it was across, through every drawn
+  arrangement; the largest move across, limit 1/3 pt. `settling`: the
+  one-finger frames in which the settle under the finger still moved. At rest the content offset across is the
   scroll view's own (-left inset), the content is no wider than the
   viewport between the side insets, and the scroll view does not bounce
   sideways: `rest` counts the rest frames, `offsetX` the largest offset
@@ -177,7 +190,9 @@ prints:
   cell for a card on screen.
 - opened: a card's detail page opened during the gesture. Fails: no
   scenario taps a card, and a touch that lands during a zoom never opens
-  one.
+  one. Over the whole log too (`cardOpened` from the first row to the
+  last), so a drag or flick across the grid at rest, after the last
+  pinch, which must not open the card under it, is checked as well.
 - A settle that a new pinch interrupts is checked up to that pinch; one
   that a rotation ends (the viewport changes size) up to the rotation.
 - overshoot: how far the spring carries the anchor (points) and the scale
@@ -333,6 +348,12 @@ def similarity_error(a: dict, b: dict) -> tuple[float, int]:
             worst = max(worst, dist(predicted, (cell[x], cell[y])))
         count += 1
     return worst, count
+
+
+def band_of(row: dict) -> float:
+    """How far the content under one finger lags it past an end of the
+    scroll range (`scrollBand`); 0 with two fingers."""
+    return row.get("scrollBand", 0.0) if len(row.get("touches") or []) == 1 else 0.0
 
 
 def finger_motion(previous: list, changes: list, touches: list):
@@ -566,13 +587,19 @@ def sideways(gesture: list[dict], fail: list[str]) -> dict:
     offset_x = 0.0
     wider = 0.0
     bounces = 0
+    settling = 0
     for row in gesture:
         events = row.get("events") or []
         touches = row.get("touches") or []
-        if "began" in events or "rebase" in events or len(touches) != 1 or row.get("phase") != "pinch":
+        if "began" in events or "rebase" in events or len(touches) != 1 or row.get("phase") != "pinch" \
+                or row.get("scrollSettles"):
             # The content first under the finger starts again (the probe
-            # starts it again at the same events).
+            # starts it again at the same events), and while the settle
+            # under the finger moves it across it is not held.
             held = {}
+        if row.get("phase") == "pinch" and len(touches) == 1 and row.get("scrollSettles"):
+            settling += 1
+            continue
         if row.get("phase") == "pinch" and len(touches) == 1 and row.get("trackerTouches", 1) == 1:
             one_finger_frames += 1
             for entry in row.get("fingerLayers") or []:
@@ -603,6 +630,7 @@ def sideways(gesture: list[dict], fail: list[str]) -> dict:
     if bounces:
         fail.append(f"the gallery bounces sideways in {bounces} rest frames")
     return {
+        "settling": settling,
         "oneFingerFrames": one_finger_frames,
         "oneFinger": round(one_finger, 4),
         "rest": rest,
@@ -849,9 +877,10 @@ def analyze_gesture(
             for layer in row.get("anchorLayers", []):
                 if len(touches) == 1:
                     # One finger scrolls: across, the content holds (see
-                    # `sideways`).
+                    # `sideways`); past an end it lags by the rubber band.
+                    held_y = centroid[1] - row.get("scrollBand", 0.0)
                     anchor_error = max(
-                        anchor_error, abs(centroid[1] - layer[2]), abs(centroid[1] - layer[4])
+                        anchor_error, abs(held_y - layer[2]), abs(held_y - layer[4])
                     )
                     continue
                 anchor_error = max(
@@ -895,7 +924,7 @@ def analyze_gesture(
                     reference[1] + (touch[1] - reference[1]) * ratio,
                 )
                 if len(touches) == 1:
-                    finger_error = max(finger_error, abs(expected[1] - drawn[1]))
+                    finger_error = max(finger_error, abs(expected[1] - row.get("scrollBand", 0.0) - drawn[1]))
                     continue
                 finger_error = max(finger_error, dist(expected, drawn) - twist * ratio)
         if "scaleModelError" in row:
@@ -922,16 +951,46 @@ def analyze_gesture(
         for columns, layer in layers.items():
             scale, tx, ty = layer[3], layer[4], layer[5]
             if columns not in joined:
-                joined[columns] = ((reference[0] - tx) / scale, (reference[1] - ty) / scale)
+                # Under one finger past an end the content it holds lags it
+                # by the rubber band.
+                band = row.get("scrollBand", 0.0) if len(row.get("touches") or []) == 1 else 0.0
+                joined[columns] = ((reference[0] - tx) / scale, (reference[1] - band - ty) / scale)
                 continue
             q = joined[columns]
             if len(row.get("touches") or []) == 1:
                 # One finger scrolls: it holds the content's height under
                 # it, and across the content does not move (`sideways`).
-                lock_error = max(lock_error, abs(scale * q[1] + ty - reference[1]))
+                lock_error = max(lock_error, abs(scale * q[1] + ty - reference[1] + row.get("scrollBand", 0.0)))
                 continue
             lock_error = max(lock_error, dist((scale * q[0] + tx, scale * q[1] + ty), reference))
     result["lock"] = round(lock_error, 6)
+
+    # Past an end of the scroll range one finger pulls against UIScrollView's
+    # rubber band: the offset moves (1 - 1 / (x * 0.55 / d + 1)) * d for the
+    # finger's pull x past the end (`scrollPull`: x, the offset's move, d),
+    # and the pull follows the finger one to one.
+    band_formula = 0.0
+    band_rows = 0
+    previous_pull = None
+    for row in pinch:
+        touches = row.get("touches") or []
+        pull = row.get("scrollPull")
+        events = row.get("events") or []
+        if pull is None or len(touches) != 1 or "began" in events or "rebase" in events:
+            previous_pull = None
+            continue
+        raw, banded, height = pull[:3]
+        if height > 0:
+            expected = math.copysign((1 - 1 / (abs(raw) * 0.55 / height + 1)) * height, raw)
+            band_formula = max(band_formula, abs(expected - banded))
+        if abs(raw) > 1e-6:
+            band_rows += 1
+            if previous_pull is not None and abs(previous_pull[0]) > 1e-6:
+                band_formula = max(band_formula, abs((raw - previous_pull[0]) + (touches[0][1] - previous_pull[1])))
+        previous_pull = (raw, touches[0][1])
+    result["scrollBand"] = {"frames": band_rows, "error": round(band_formula, 4)}
+    if band_formula > ANCHOR_LIMIT:
+        fail.append(f"the rubber band under one finger is {band_formula:.3f} pt off UIScrollView's")
     if lock_error > LOCK_LIMIT:
         fail.append(f"an arrangement slid under the fingers: {lock_error:.3f} pt")
 
@@ -950,28 +1009,48 @@ def analyze_gesture(
         "dxPitches": round(crossfade[2], 3), "dyPitches": round(crossfade[3], 3),
     }
 
-    # The two arrangements of a crossfade draw the card they share in the
-    # same place, at the same size.
+    # The two arrangements of a crossfade draw the card whose row they share
+    # at the same height.
     shared_error = 0.0
     shared_frames = 0
     unshared = []
     for row in gesture:
         if "sharedCards" not in row:
             continue
-        entries = [e for e in row["sharedCards"] if len(e) >= 11]
+        entries = [e for e in row["sharedCards"] if len(e) >= 11 or (len(e) == 4 and e[3] == -1)]
         if not entries:
             unshared.append(row["frame"])
             continue
         shared_frames += 1
         for entry in entries:
+            if len(entry) < 11:
+                continue  # off screen in one of them
             own, partner = entry[3:7], entry[7:11]
-            edges = lambda r: (r[0], r[1], r[0] + r[2], r[1] + r[3])
+            edges = lambda r: (r[1], r[1] + r[3])
             shared_error = max(
                 shared_error, max(abs(a - b) for a, b in zip(edges(own), edges(partner)))
             )
     result["shared"] = {"frames": shared_frames, "error": round(shared_error, 4)}
+
+    # A crossfade reflows the grid: the wider grid reaches past the narrower
+    # one on both sides.
+    edge_error = 0.0
+    edge_frames = []
+    for row in gesture:
+        drawn = {layer[0] for layer in row.get("layers") or [] if len(layer) >= 3 and layer[2] > 0}
+        grids = [grid for grid in row.get("grids") or [] if grid[0] in drawn]
+        worst = 0.0
+        for a, b in itertools.combinations(grids, 2):
+            wide, narrow = (a, b) if a[2] - a[1] >= b[2] - b[1] else (b, a)
+            worst = max(worst, wide[1] - narrow[1], narrow[2] - wide[2])
+        if worst > SHARED_LIMIT:
+            edge_frames.append((row["frame"], round(worst, 1)))
+        edge_error = max(edge_error, worst)
+    result["edges"] = round(edge_error, 3)
+    if edge_frames:
+        fail.append(f"a crossfading grid sticks out on one side by up to {edge_error:.1f} pt: frames {edge_frames[:4]}")
     if shared_error > SHARED_LIMIT:
-        fail.append(f"the card under the fingers differs between the crossfading grids by {shared_error:.3f} pt")
+        fail.append(f"the shared row differs between the crossfading grids by {shared_error:.3f} pt")
     if unshared:
         fail.append(f"two grids drawn without a shared card in frames {unshared[:5]}")
 
@@ -997,6 +1076,7 @@ def analyze_gesture(
     # motion in that frame, through each change of fingers.
     rebase_error = 0.0
     rebases = 0
+    banded_rebases = 0
     for index, row in enumerate(gesture):
         if "rebase" not in (row.get("events") or []) or index == 0 or "rebases" not in row:
             continue
@@ -1004,6 +1084,12 @@ def analyze_gesture(
         if not previous.get("touches") or not row.get("touches"):
             continue
         rebases += 1
+        if abs(band_of(previous)) > 1e-6 or abs(band_of(row)) > 1e-6:
+            # One finger past an end of the scroll range moved the content
+            # by the rubber band within the frame, which the touches at the
+            # changes do not show; `scrollBand` checks the band.
+            banded_rebases += 1
+            continue
         move = finger_motion(previous["touches"], row["rebases"], row["touches"])
         before_cells = cells_by_path(previous)
         # Only arrangements on screen in both frames: one drawn at zero
@@ -1060,7 +1146,7 @@ def analyze_gesture(
         layers_before = {l[0]: l for l in previous.get("layers") or []}
         layers_after = {l[0]: l for l in row.get("layers") or []}
         common = [c for c in layers_before if c in layers_after]
-        if banded or not common:
+        if banded or not common or abs(band_of(previous)) > 1e-6 or abs(band_of(row)) > 1e-6:
             continue
         columns = max(common, key=lambda c: layers_before[c][1])
         _, _, _, s0, x0, y0 = layers_before[columns][:6]
@@ -1075,7 +1161,8 @@ def analyze_gesture(
                 continue
             remaining_error = max(remaining_error, dist(drawn, touch) - twist)
     result["rebase"] = {
-        "count": rebases, "error": round(rebase_error, 4), "remaining": round(remaining_error, 4),
+        "count": rebases, "banded": banded_rebases,
+        "error": round(rebase_error, 4), "remaining": round(remaining_error, 4),
         "inputJump": round(input_jump, 2),
     }
     if rebase_error > REBASE_LIMIT:
@@ -1635,6 +1722,7 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
         "shownBuilds": shown_builds,
         "inputJumps": len(jumps),
         "scrollBars": len(scroll_bars),
+        "scrollBarsWorst": max((entry["cpu"] for entry in scroll_bars), default=0.0),
     }
     if scroll_bars:
         result["scrollBarsFrames"] = scroll_bars
@@ -1699,6 +1787,7 @@ def release_cpu(result: dict, gesture: list[dict]) -> None:
     if index is None or index == 0 or "mainCpuMs" not in gesture[index]:
         return
     frames = []
+    one_finger = gesture[index - 1].get("trackerTouches") == 1
     for i in (index, index + 1):
         if i >= len(gesture) or gesture[i]["phase"] != "settle":
             continue
@@ -1724,9 +1813,11 @@ def release_cpu(result: dict, gesture: list[dict]) -> None:
             "holdBuilds": counter_delta(before, row, "holdBuild"),
         }
         frames.append(entry)
-        if moves_search_field(before, row) and zoom <= WORK_BUDGET_MS:
-            # The bars' first move in the settle: what UIKit spends on it
-            # is what a scroll's frame spends (see `frame_budget`).
+        if one_finger and moves_search_field(before, row) and zoom <= WORK_BUDGET_MS:
+            # A one-finger flick's glide moves the bars from its first
+            # frame, as a scroll's deceleration does: what UIKit spends on
+            # them is what a scroll's frame spends (see `frame_budget`).
+            # After a pinch the bars start two frames after the release.
             entry["scrollBars"] = True
             continue
         if cpu > RELEASE_CPU_LIMIT_MS:
@@ -1746,7 +1837,8 @@ def describe(index: int, result: dict) -> str:
         f"  anchor {result['anchor']} pt, fingers {result['fingers']} pt "
         f"(twist {result['fingerTwist']} pt), lock {result.get('lock')} pt, scale {result['scale'] * 100:.3f} %, "
         f"rubber band {result['rubberBand']['frames']} frames {result['rubberBand']['error'] * 100:.3f} %, "
-        f"crossfade {result.get('crossfade')}, shared card {result.get('shared')}, bars {result.get('bars')}, "
+        f"crossfade {result.get('crossfade')}, shared card {result.get('shared')}, edges {result.get('edges')} pt, "
+        f"bars {result.get('bars')}, "
         f"mask {result.get('mask')}, sideways {result.get('sideways')}",
         f"  rebase {result['rebase']}, release {result.get('release')}, clock {result.get('clock')} ms, "
         f"settle {result.get('settle')} pt, settle anchor {result.get('settleAnchor')} pt, "
@@ -1811,6 +1903,13 @@ def main() -> int:
         for index, result in enumerate(results, 1):
             print(describe(index, result))
             failed = failed or bool(result["failures"])
+        counted = [r for r in rows if "counters" in r]
+        if counted:
+            opened = counter_delta(counted[0], counted[-1], "cardOpened")
+            print(f"  cards opened over the whole log: {opened}")
+            if opened:
+                print(f"  ! {opened} card detail pages opened (no scenario taps a card)")
+                failed = True
     if arguments.json:
         arguments.json.write_text(json.dumps(everything, indent=2) + "\n")
     print("FAIL" if failed else "PASS")
