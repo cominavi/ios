@@ -111,6 +111,10 @@ def plan_source(page, note):
     return {"kind": "official", "url": PLAN_URL, "page": page, "note": note}
 
 
+def osm_source(way_id, note):
+    return {"kind": "osm", "url": f"https://www.openstreetmap.org/way/{way_id}", "osm": f"way/{way_id}", "note": note}
+
+
 def feature(geometry, **props):
     return {"type": "Feature", "geometry": geometry, "properties": props}
 
@@ -173,6 +177,21 @@ HALL_NAMES = {"E": ("東", "East"), "W": ("西", "West"), "S": ("南", "South")}
 # the photo. Each is shown on the official plan (2F), which is named in the
 # note. Rings are Web Mercator pixels at zoom 18 relative to tile
 # (232865, 103267).
+# --- Walkways and ways up from OpenStreetMap ----------------------------------
+# Both appear on the campus plan (2F) and the visitor guide; OpenStreetMap
+# draws them where the photo shows them.
+OSM_WALKWAYS = [
+    ("walkway.yagura-bridge", "bridge", [2], 541645572, "やぐら橋", "Yagura Bridge",
+     "Pedestrian bridge (layer 2) from the station side to the Entrance Plaza"),
+]
+# A way up is a point at the middle of its flight; `levels` are the floors it joins.
+OSM_VERTICALS = [
+    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292,
+     "やぐら橋北側階段", "Yagura Bridge north stairs",
+     "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F); "
+     "the escalator beside them is way 181086815"),
+]
+
 AERIAL_WALKWAYS = [
     ("walkway.connecting-bridge", "bridge", [2],
      [(709.0, 1113.5), (913.0, 1112.5), (913.0, 1165.5), (709.0, 1166.5)],
@@ -221,8 +240,7 @@ def build(osm_path):
         building_rings.append(ring)
         features.append(feature(
             polygon(ring), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
-            source={"kind": "osm", "url": f"https://www.openstreetmap.org/way/{way_id}", "osm": f"way/{way_id}",
-                    "note": "Footprint checked against the GSI aerial photo"},
+            source=osm_source(way_id, "Footprint checked against the GSI aerial photo"),
             checkedOn=CHECKED_ON))
 
     labels = []
@@ -256,6 +274,20 @@ def build(osm_path):
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source={"kind": "aerial", "url": AERIAL_URL, "note": note},
             checkedOn=CHECKED_ON))
+
+    for fid, kind, levels, way_id, ja, en, note in OSM_WALKWAYS:
+        lnglat = [nodes[n] for n in ways[way_id]["nodes"]]
+        walkway_rings.append(lnglat)
+        features.append(feature(
+            polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
+            name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
+
+    for fid, kind, levels, way_id, ja, en, note in OSM_VERTICALS:
+        ends = [nodes[n] for n in ways[way_id]["nodes"]]
+        mid = (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
+        features.append(feature(
+            point(*mid), id=fid, **{"class": "vertical"}, kind=kind, levels=levels,
+            name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
 
     features.insert(0, feature(
         site_polygon(building_rings + hall_rings + walkway_rings), id="site.bigsight", **{"class": "site"}, levels=[1, 2, 4],

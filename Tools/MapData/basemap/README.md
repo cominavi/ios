@@ -11,7 +11,18 @@
 | Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`) | As mapped; checked against the GSI aerial photo with `measure_outlines.py` |
 | Hall inner walls, galleria, atrium, Entrance Hall, Entrance Plaza | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one affine transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`) |
 | Connecting Bridge and the covered walkway to the Entrance Hall | GSI aerial photo (`seamlessphoto`, zoom 18); both appear on the campus plan, 2F | Traced on the photo, because the plan draws them several metres off |
-| Site boundary | Union of the buildings and walkways, closed over gaps under 50 m | Computed |
+| Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight |
+| Site boundary | Union of the buildings, halls and walkways, closed over gaps under 50 m | Computed |
+
+## Attribution
+
+Where the app shows this map, credit both:
+
+- OpenStreetMap: 「© OpenStreetMap contributors」 (ODbL 1.0) for the building
+  footprints, the Yagura Bridge and its stairs.
+- GSI: 「国土地理院の地理院タイル（全国最新写真（シームレス））を加工して作成」
+  (Public Data License 1.0). The plan transforms, the Connecting Bridge and its
+  walkway come from the aerial photo, so the geometry is an edited work of it.
 
 The transforms were fitted by maximising the correlation between the plan's
 lines and the edges of the aerial photo (OpenCV ECC), building by building.
@@ -51,9 +62,10 @@ needs `numpy`,
 First draft, 2026-12-06. Contains the site, five buildings, the 16 halls on
 their levels (W3, W4, S3, S4 on 4F), the East Galleria (1F and 2F), the
 Connecting Bridge and its walkway to the Entrance Hall, the Entrance Hall and
-Entrance Plaza (2F), the West Atrium (1F), and a label for each hall.
+Entrance Plaza (2F), the Yagura Bridge (2F) and its north stairs, the West
+Atrium (1F), and a label for each hall.
 
-Not yet: doorways, stairs, escalators and elevators, facilities, the 4F
+Not yet: doorways, the other stairs, escalators and elevators, facilities, the 4F
 walkways between the West and South halls, the station walkways, and edge
 corrections where an OpenStreetMap footprint is more than 2 m off the photo.
 
