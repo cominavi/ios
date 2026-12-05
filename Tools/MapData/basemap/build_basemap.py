@@ -138,11 +138,24 @@ def centroid(ring):
 # --- Buildings: OpenStreetMap ways -----------------------------------------
 
 OSM_BUILDINGS = [
-    ("building.east", "east", 543048841, {"ja": "東展示棟", "en": "East Exhibition Halls"}),
     ("building.east-new", "east", 577366022, {"ja": "東展示棟（東7・8ホール）", "en": "East Exhibition Halls (7–8)"}),
     ("building.west", "west", 154080995, {"ja": "西展示棟", "en": "West Exhibition Halls"}),
     ("building.south", "south", 740163677, {"ja": "南展示棟", "en": "South Exhibition Halls"}),
     ("building.conference", "conference", 154080988, {"ja": "会議棟", "en": "Conference Tower"}),
+]
+
+# --- Buildings: outer walls on the official plan ------------------------------
+# The OpenStreetMap footprint of the East halls follows the hall roofs and
+# leaves out the annexes along both long sides and at the ends, so the East
+# building is traced on the plan (page 1, 1F): the outer walls of the annexes,
+# without the loading-bay canopies and gas-meter boxes outside them.
+PLAN_BUILDINGS = [
+    ("building.east", "east", {"ja": "東展示棟", "en": "East Exhibition Halls"},
+     [(291.2, 397.3), (463.3, 397.3), (463.3, 401.3), (467.6, 401.3), (467.6, 405.2), (468.5, 405.2),
+      (468.5, 458.5), (466.3, 458.5), (466.3, 480.3), (461.5, 480.3), (461.5, 489.0), (437.6, 489.0),
+      (437.6, 549.2), (432.2, 549.2), (432.2, 555.6), (261.0, 555.6), (261.0, 548.7), (258.3, 548.7),
+      (258.3, 465.3), (262.0, 465.3), (262.0, 459.7), (285.4, 459.7), (285.4, 406.0), (288.0, 406.0),
+      (288.0, 401.0), (291.2, 401.0)]),
 ]
 
 # --- Halls: inner walls on the official plan --------------------------------
@@ -241,6 +254,14 @@ def build(osm_path):
         features.append(feature(
             polygon(ring), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
             source=osm_source(way_id, "Footprint checked against the GSI aerial photo"),
+            checkedOn=CHECKED_ON))
+
+    for fid, kind, name, ring in PLAN_BUILDINGS:
+        lnglat = [plan_to_lnglat(x, y, kind) for x, y in ring]
+        building_rings.append(lnglat)
+        features.append(feature(
+            polygon(lnglat), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
+            source=plan_source(1, f"Outer walls of the halls and their annexes; placed on the aerial photo by the {kind} transform"),
             checkedOn=CHECKED_ON))
 
     labels = []
