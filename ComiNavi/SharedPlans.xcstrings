@@ -3829,6 +3829,53 @@
         }
       }
     },
+    "%lld items wanted here" : {
+      "comment" : "Map selection: how many items the plan wants at this circle",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item wanted here"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items wanted here"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここで%lld点"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기서 %lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里要 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡要 %lld 件"
+          }
+        }
+      }
+    },
     "%lld more to decide" : {
       "comment" : "Decide footer: how many other questions are open",
       "localizations" : {
@@ -12019,6 +12066,41 @@
         }
       }
     },
+    "Open in Plan" : {
+      "comment" : "Map selection: open this circle in the Shared Plans tab",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜에서 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在计划中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在計畫中打開"
+          }
+        }
+      }
+    },
     "Opens people and settings" : {
       "comment" : "VoiceOver hint of the people button",
       "localizations" : {
@@ -17542,6 +17624,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 由我來買"
+          }
+        }
+      }
+    },
+    "You're buying %lld" : {
+      "comment" : "Map selection: copies you buy at this circle",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're buying %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分が%lld点買う"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 %lld개 사요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我会买 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我會買 %lld 件"
           }
         }
       }

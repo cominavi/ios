@@ -65,6 +65,30 @@ final class SharedPlanNextCircleTests: XCTestCase {
         )
     }
 
+    func testMapMarkersTellEachCirclesState() async throws {
+        let plan = try await plan()
+        var board = try await plan.board(me: "mika", places: places)
+        func marker(_ key: SharedPlanCircleKey) -> SharedPlanMapMarker? {
+            board.circles.first { $0.key == key }.flatMap(SharedPlanMapMarker.marker(for:))
+        }
+        XCTAssertEqual(marker(east), .buying)
+        // Ren buys everything at south: nothing for Mika to tell.
+        XCTAssertNil(marker(south))
+
+        let southNeed = try XCTUnwrap(board.circles.first { $0.key == south }?.items.first?.wants.first?.needID)
+        try await plan.bought(southNeed, 1, by: "ren", at: south)
+        try await plan.mark("memberOutcome", .string("unavailable"), by: "ren", at: west)
+        board = try await plan.board(me: "mika", places: places)
+        XCTAssertEqual(marker(south), .allBought)
+        XCTAssertEqual(marker(west), .soldOut)
+
+        let other = try await BoardPlan(addCircle: false)
+        try await other.addCircle(east, by: "aoi")
+        try await other.want("新刊", by: "aoi", at: east)
+        board = try await other.board(me: "mika", places: places)
+        XCTAssertEqual(marker(east), .needsBuyer)
+    }
+
     func testBoughtAndSoldOutCirclesDropOutUntilNothingIsLeft() async throws {
         let plan = try await plan()
         let board = try await plan.board(me: "mika", places: places)

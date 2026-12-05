@@ -2163,6 +2163,19 @@ private struct InteractiveMapCanvas: View {
                 with: .color(Color.accentColor),
                 lineWidth: max(1.2 / renderedScale, 2)
             )
+            if let marker = circle.planMarker {
+                // The state as a glyph, never colour alone (§5.20).
+                let side = min(planRect.width, planRect.height) * 0.7
+                context.draw(
+                    Image(systemName: marker.symbolName),
+                    in: CGRect(
+                        x: planRect.midX - side / 2,
+                        y: planRect.midY - side / 2,
+                        width: side,
+                        height: side
+                    )
+                )
+            }
         }
 
         for bookmark in bookmarks {
@@ -2541,6 +2554,14 @@ private struct CircleMapDetailSheet: View {
                         )
                     } else {
                         circleSummaries
+                        SharedPlanMapSelectionCard(
+                            eventNumber: eventNumber,
+                            circles: selection.circles.compactMap { circle in
+                                circle.publicCircleID.map { ($0, circle.circleName) }
+                            }
+                        ) {
+                            dismiss()
+                        }
                         locationCard
                         pinDestinationButton
                     }

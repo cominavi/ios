@@ -27,13 +27,9 @@ enum SharedPlanNextCircle: Equatable, Sendable {
                 for want in item.wants {
                     bought += want.buyer(me)?.boughtPart ?? 0
                 }
-                guard item.lenses.contains(.toBuy) else { continue }
-                let copies = item.wants.reduce(0) { sum, want in
-                    guard want.remaining > 0, let buyer = want.buyer(me) else { return sum }
-                    return sum + min(buyer.unbought, want.remaining)
-                }
-                if copies > 0 { toBuy[circle.key.wcID, default: 0] += copies }
             }
+            let copies = circle.copiesToBuy(me: me)
+            if copies > 0 { toBuy[circle.key.wcID] = copies }
         }
 
         let walking = today.map(\.key.wcID).filter { toBuy[$0] != nil }

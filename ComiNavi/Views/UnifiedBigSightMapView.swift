@@ -3082,6 +3082,13 @@ final class UnifiedBigSightScene: SKScene {
                 stroke: .systemGreen,
                 zPosition: 42
             )
+            if let marker = circle.planMarker {
+                addPlanMarker(
+                    marker,
+                    in: subspaceRect(table: table, subspace: circle.subspace, scene: venue.scene),
+                    venue: venue
+                )
+            }
         }
 
         for bookmark in bookmarks {
@@ -3164,6 +3171,29 @@ final class UnifiedBigSightScene: SKScene {
             }
         }
 
+    }
+
+    /// A plan circle's state glyph centred in its space (§5.20), so the
+    /// state is never told by the green fill alone.
+    private func addPlanMarker(_ marker: SharedPlanMapMarker, in rect: CGRect, venue: BigSightVenuePlacement) {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .bold)
+        guard let image = UIImage(systemName: marker.symbolName, withConfiguration: configuration)?
+            .withTintColor(.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), renderingMode: .alwaysOriginal)
+        else { return }
+        let texture = SKTexture(image: image)
+        let sprite = SKSpriteNode(texture: texture)
+        sprite.name = "plan-marker-\(marker.rawValue)"
+        let center = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+        sprite.position = UnifiedMapProjection.scenePoint(fromCampus: center)
+        let side = min(rect.width, rect.height) * 0.7
+        let aspect = image.size.width / max(image.size.height, 1)
+        sprite.size = CGSize(
+            width: side * min(aspect, 1) * venue.metersPerMapPoint,
+            height: side / max(aspect, 1) * venue.verticalMetersPerMapPoint
+        )
+        sprite.zRotation = -venue.rotation
+        sprite.zPosition = 43.5
+        dynamicRoot.addChild(sprite)
     }
 
     private func addDestinationMarker(_ destination: MapDestination) {

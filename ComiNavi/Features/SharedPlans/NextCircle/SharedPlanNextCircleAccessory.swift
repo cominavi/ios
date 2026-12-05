@@ -18,9 +18,12 @@ struct SharedPlanNextCircleAttachment: Equatable {
         guard let comiket,
               let userID,
               let day = SharedPlanEventDaySyncHold.eventDay(comiket.days, at: now),
-              let planID = SharedPlanPrimaryPlanPreference().planID(userID: userID, comiketNo: comiket.number),
+              let planID = SharedPlanPrimaryMapCircleProvider.primaryPlanID(
+                  store: store,
+                  userID: userID,
+                  eventNumber: comiket.number
+              ),
               let plan = store.plans.first(where: { $0.id == planID }),
-              plan.lifecycle == .active,
               plan.role != .viewer
         else { return nil }
         return SharedPlanNextCircleAttachment(planID: planID, day: day)
@@ -75,7 +78,13 @@ struct SharedPlanNextCircleAccessory: ViewModifier {
         // Until the plans and the catalog arrive there is nothing to
         // decide; the first answer counts as the launch's.
         .onChange(of: store.isLoaded) { decide(onlyWhenUnset: true) }
+        .onChange(of: store.plans.map(\.id)) { decide(onlyWhenUnset: true) }
         .onChange(of: comiket?.number) { decide(onlyWhenUnset: true) }
+        .onChange(of: userID) { decide() }
+        .task(id: userID) {
+            // The Map may be the first tab; the plans are needed to decide.
+            if userID != nil, !store.isLoaded { await store.load() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .sharedPlanPrimaryPlanDidChange)) { _ in
             decide()
         }
