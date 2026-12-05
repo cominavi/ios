@@ -147,7 +147,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             // The board's first frame already has its notices: deciding
             // them in `onChange` would draw the rows one frame without
             // them, then push every row down.
-            let notices = notices == SharedPlanPlanNotices()
+            let notices = notices == SharedPlanPlanNotices() || noticesWaitForBoard
                 ? SharedPlanPlanContentBuilder.notices(model: model, board: board)
                 : notices
             let builder = SharedPlanPlanContentBuilder(
