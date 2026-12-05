@@ -295,6 +295,7 @@ struct SharedPlanDecideSheet: View {
                         .foregroundStyle(.secondary)
                     Text(verbatim: SharedPlanText.separator)
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     Text("Next", tableName: "SharedPlans", comment: "Decide footer: show the next open question")
                         .fontWeight(.semibold)
                         .foregroundStyle(Color.sharedPlanAccentText)
