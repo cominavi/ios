@@ -7628,6 +7628,41 @@
         }
       }
     },
+    "Your wants · %lld of %lld bought" : {
+      "comment" : "Plan screen row that opens your wants; the arguments are how many of the items you want are bought, then how many you want",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your wants · %lld of %lld bought"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の欲しい物・%2$lld点中%1$lld点買えた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 원하는 것 · %2$lld개 중 %1$lld개 구매함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我想要的 · 已买 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我想要的 · 已買 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "for" : {
       "localizations" : {
         "en" : {

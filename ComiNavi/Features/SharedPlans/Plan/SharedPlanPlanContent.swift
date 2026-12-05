@@ -288,10 +288,7 @@ struct SharedPlanPlanContentBuilder {
                 if mine.allSatisfy({ $0.remaining == 0 }) { bought += 1 }
             }
         }
-        let text = String(localized: "Your wants", table: "SharedPlans", comment: "Row and page title: the items you want")
-            + SharedPlanText.separator + wanted.formatted()
-            + SharedPlanText.separator
-            + String(localized: "\(bought) bought", table: "SharedPlans", comment: "How many of your wants are bought")
+        let text = String(localized: "Your wants · \(bought) of \(wanted) bought", table: "SharedPlans", comment: "Plan screen row that opens your wants; the arguments are how many of the items you want are bought, then how many you want")
         return .init(
             id: "you:wants",
             content: .line(SharedPlanLineRowData(symbol: "heart", text: text, isAccent: false, isSecondary: false)),
