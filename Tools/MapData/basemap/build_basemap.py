@@ -308,6 +308,7 @@ AERIAL_WALKWAYS = [
 # Galleria's edges. Each hall's outline is its exhibition floor; its anteroom
 # lies between the floor and the doors, about 9 m deep.
 _EAST_NORTH_DOORS, _EAST_SOUTH_DOORS = 465.3, 487.5
+_EAST_NORTH_FLOOR, _EAST_SOUTH_FLOOR = 460.0, 493.75
 
 
 # The middle of each East hall's wall on the Galleria. The plan puts a stair core
@@ -351,6 +352,15 @@ WALKWAYS = [
      [(210.0, 467.0), (244.0, 467.0), (244.0, 469.0), (260.0, 469.0), (260.0, 484.0), (244.0, 484.0),
       (244.0, 484.5), (210.0, 484.5)],
      "リンクスペース", "Link Space", "1F, between E7 and E8, with the passage east to the Galleria"),
+    # Each East hall's two anterooms: from a bank of doors on the Galleria to
+    # the exhibition floor, 5 to 16 points either side of the stair core.
+    *[(f"walkway.{hall}-anteroom-{n}", "corridor", [1], 1, "east",
+       rect(cx + min(a, b), min(doors, floor), cx + max(a, b), max(doors, floor)),
+       f"{HALL_NAMES['E'][0]}{hall[1]}ホール前室", f"E{hall[1]} anteroom",
+       f"1F, between E{hall[1]}'s doors on the Galleria and its floor, bank {n} of 2")
+      for centres, doors, floor in ((EAST_NORTH_CENTRES, _EAST_NORTH_DOORS, _EAST_NORTH_FLOOR),
+                                    (EAST_SOUTH_CENTRES, _EAST_SOUTH_DOORS, _EAST_SOUTH_FLOOR))
+      for hall, cx in centres.items() for n, (a, b) in enumerate(((-16, -5), (5, 16)), 1)],
 ]
 
 # --- Doorways: official plan ---------------------------------------------------
@@ -359,9 +369,13 @@ WALKWAYS = [
 # for the doors along it. Points are on the hall's
 # outline. (id, kind, connects, levels, building transform, inset4f, point, note)
 PLAN_DOORWAYS = [
-    *[(f"doorway.{hall}-galleria-{n}", "door", (f"hall.{hall}", "walkway.east-galleria-1f"), [1], "east", False,
-       (cx + dx, wall), f"{hall.upper()}'s doors on the Galleria, bank {n} of 2")
+    *[(f"doorway.{hall}-galleria-{n}", "door", (f"walkway.{hall}-anteroom-{n}", "walkway.east-galleria-1f"), [1],
+       "east", False, (cx + dx, wall), f"{hall.upper()}'s doors on the Galleria, bank {n} of 2")
       for centres, wall in ((EAST_NORTH_CENTRES, _EAST_NORTH_DOORS), (EAST_SOUTH_CENTRES, _EAST_SOUTH_DOORS))
+      for hall, cx in centres.items() for n, dx in enumerate(EAST_DOOR_OFFSETS, 1)],
+    *[(f"doorway.{hall}-anteroom-{n}", "opening", (f"hall.{hall}", f"walkway.{hall}-anteroom-{n}"), [1],
+       "east", False, (cx + dx, wall), f"From {hall.upper()}'s anteroom {n} onto its floor")
+      for centres, wall in ((EAST_NORTH_CENTRES, _EAST_NORTH_FLOOR), (EAST_SOUTH_CENTRES, _EAST_SOUTH_FLOOR))
       for hall, cx in centres.items() for n, dx in enumerate(EAST_DOOR_OFFSETS, 1)],
     ("doorway.e7-link-space", "opening", ("hall.e7", "walkway.link-space"), [1], "east-new", False,
      (225.0, 484.5), "E7's wall on the Link Space"),
