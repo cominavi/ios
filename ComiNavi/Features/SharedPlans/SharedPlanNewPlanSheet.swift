@@ -3,9 +3,17 @@ import SwiftUI
 /// New Plan (design §5.16): a name for a plan of the open catalog's
 /// Comiket. The plan opens once the server has made it.
 struct SharedPlanNewPlanSheet: View {
+    /// What follows creating the plan, which the footer names.
+    enum NextStep {
+        case invite
+        /// Add to Plan on a circle page with no plan for its Comiket (§5.10).
+        case addItem
+    }
+
     let store: SharedPlanStore
     let comiketNo: Int
     let catalogDataSource: CirclemsDataSource?
+    var nextStep: NextStep = .invite
     let onCreated: (String) -> Void
 
     @State private var name = ""
@@ -103,6 +111,8 @@ struct SharedPlanNewPlanSheet: View {
             Text("You have \(SharedPlanCreateAvailability.maximumOwnedActivePlans) active plans for C\(comiketNo). Archive one to make another.", tableName: "SharedPlans", comment: "New Plan footer at the plan limit; the arguments are the limit and the Comiket number")
         } else if !isOnline {
             Text("Creating a plan needs a connection.", tableName: "SharedPlans", comment: "New Plan footer when offline")
+        } else if nextStep == .addItem {
+            Text("Next, add what you want at this circle.", tableName: "SharedPlans", comment: "New Plan footer when it was opened from a circle page")
         } else {
             Text("You can invite friends next.", tableName: "SharedPlans", comment: "New Plan footer")
         }

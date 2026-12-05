@@ -6697,6 +6697,41 @@
         }
       }
     },
+    "Next, add what you want at this circle." : {
+      "comment" : "New Plan footer when it was opened from a circle page",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next, add what you want at this circle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次に、このサークルで欲しい物を追加します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음으로 이 서클에서 원하는 물건을 추가해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来添加你在这个社团想要的东西"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來加入你在這個社團想要的東西"
+          }
+        }
+      }
+    },
     "No archived plans" : {
       "comment" : "Archived Plans with nothing in it",
       "localizations" : {
