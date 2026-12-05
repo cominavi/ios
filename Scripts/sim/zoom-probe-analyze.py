@@ -22,10 +22,11 @@ prints:
   (`startTouches` at `began`); that part is printed apart. In the rubber band
   the content lags the fingers by design; there the content is checked
   against the model's scale about the centroid. Limit 1 pt.
-- lock: for every arrangement in the frame, from the frame it joins the
-  zoom, the content it first drew under the centroid stays under the
-  centroid (its pose against the centroid). Limit 0.5 pt. An arrangement
-  never slides under the fingers.
+- lock: for every arrangement drawn in the frame (opacity above 0), from
+  the frame it shows, the content it first drew under the centroid stays
+  under the centroid (its pose against the centroid). Limit 0.5 pt. An
+  arrangement never slides under the fingers while it shows; one that
+  goes back to zero opacity starts again when it next shows.
 - scale: the largest |m / (d / d0) - 1| outside the rubber band, and the
   largest distance from the rubber-banded scale inside it. Limit 0.5 %. A
   pair of touches that lands inside the band (a re-grab while the settle
@@ -757,7 +758,9 @@ def analyze_gesture(gesture: list[dict], previous: list[dict] | None, last: bool
         if "began" in events or "rebase" in events:
             joined = {}
         reference = row.get("centroid") or ((row.get("touches") or [None])[0])
-        layers = {layer[0]: layer for layer in row.get("layers") or [] if len(layer) >= 6}
+        # Only drawn layers: one at zero opacity shows nothing, and the
+        # gallery may place it again (it joins from the fingers anew).
+        layers = {layer[0]: layer for layer in row.get("layers") or [] if len(layer) >= 6 and layer[2] > 0}
         joined = {columns: point for columns, point in joined.items() if columns in layers}
         if reference is None:
             continue
