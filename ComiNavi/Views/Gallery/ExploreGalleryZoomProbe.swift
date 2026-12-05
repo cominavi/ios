@@ -666,6 +666,8 @@ final class ExploreGalleryZoomProbe {
             x: collectionView.contentOffset.x,
             y: (fraction == 1 ? y.rounded(.down) : y.rounded()) / scale
         )
+        // The jump stands for a scroll the user made, so it ends like one.
+        collectionView.delegate?.scrollViewDidEndDecelerating?(collectionView)
     }
 
     private func flush() {
