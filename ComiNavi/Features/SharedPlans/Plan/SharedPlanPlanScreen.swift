@@ -6,6 +6,7 @@ struct SharedPlanPlanNavigation {
     var openPeople: () -> Void = {}
     var openYourWants: () -> Void = {}
     var openOwes: () -> Void = {}
+    var openActivity: () -> Void = {}
     var addItem: (Int) -> Void = { _ in }
     /// Add to Plan (§5.8), opened from `plus` or the empty plan.
     var addCircles: ((SharedPlanAddCirclesSheet.Start) -> Void)?
@@ -85,6 +86,8 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             .task(id: model.isCatalogOpen) {
                 if model.isCatalogOpen { await model.loadCatalog() }
             }
+            // The latest-activity row reads the inbox.
+            .task(id: model.planID) { try? await model.store.refreshNotifications(limit: 50) }
             .task(id: model.store.syncStatuses[model.planID]) {
                 // Claims for other people name buyers, which the store
                 // checks against the latest complete member list.
@@ -340,13 +343,11 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 openFirstDecision()
             } else if id == "notice:owes" {
                 navigation.openOwes()
+            } else if id == "you:activity" {
+                navigation.openActivity()
             } else {
                 itemSelect(id)
             }
-        }
-        handlers.custom = { id in
-            guard id == "lens" else { return AnyView(EmptyView()) }
-            return AnyView(SharedPlanLensBar(lens: $lens, counts: board.counts, horizontalInset: 0))
         }
         handlers.noticeButton = { id in
             guard id == "notice:cantEdit" else { return }
@@ -360,6 +361,15 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                     )
                 }
             }
+        }
+        handlers.custom = { id in
+            if id == "lens" {
+                return AnyView(SharedPlanLensBar(lens: $lens, counts: board.counts, horizontalInset: 0))
+            }
+            guard id == "you:activity", let group = SharedPlanActivityFeed.latest(model: model) else {
+                return AnyView(EmptyView())
+            }
+            return AnyView(SharedPlanActivityRow(group: group, model: model, board: board, isCompact: true))
         }
         handlers.contextMenu = { id in
             if id.hasPrefix("circle:"), let wcID = Int(id.split(separator: ":").last ?? "") {

@@ -39,6 +39,8 @@ struct SharedPlanPlanNotices: Equatable {
 
     var notices: [Notice] = []
     var showsYourWants = false
+    /// Someone changed the plan in the last 24 hours (§5.2.4).
+    var showsLatestActivity = false
 }
 
 /// Builds the Plan screen's rows.
@@ -66,6 +68,7 @@ struct SharedPlanPlanContentBuilder {
         {
             result.notices.append(.owes)
         }
+        result.showsLatestActivity = SharedPlanActivityFeed.latest(model: model) != nil
         if let me = board.me {
             result.showsYourWants = board.circles.contains { circle in
                 circle.items.contains { $0.wants.contains { $0.requesterUserID == me } }
@@ -89,9 +92,21 @@ struct SharedPlanPlanContentBuilder {
         if !noticeRows.isEmpty {
             sections.append(.init(id: "notices", kind: .card, rows: noticeRows))
         }
-        // 2. You.
-        if notices.showsYourWants, let row = yourWantsRow() {
-            sections.append(.init(id: "you", kind: .card, rows: [row]))
+        // 2. You: your wants and the latest activity.
+        var youRows: [SharedPlanListContent.Row] = []
+        if notices.showsYourWants, let row = yourWantsRow() { youRows.append(row) }
+        if notices.showsLatestActivity, let latest = SharedPlanActivityFeed.latest(model: model) {
+            var hasher = Hasher()
+            hasher.combine(latest)
+            hasher.combine(model.directory.circles.count)
+            youRows.append(.init(
+                id: "you:activity",
+                content: .custom(id: "you:activity", version: hasher.finalize()),
+                isNavigable: true
+            ))
+        }
+        if !youRows.isEmpty {
+            sections.append(.init(id: "you", kind: .card, rows: youRows))
         }
 
         // 3. Days, halls and circles, in walking order.

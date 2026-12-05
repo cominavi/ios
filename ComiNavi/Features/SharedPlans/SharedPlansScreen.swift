@@ -14,6 +14,11 @@ enum SharedPlansRoute: Hashable {
     case owes(String)
     case owesBreakdown(planID: String, debtID: String)
     case unpriced(String)
+    /// The plan's activity (§5.17).
+    case activity(String)
+    /// A circle with its item sheet or Decide sheet open on top, from
+    /// Activity or a notification (§4.2).
+    case circleFocus(planID: String, wcID: Int, focus: SharedPlanCircleFocus)
 }
 
 private enum SharedPlansSheet: Identifiable {
@@ -118,6 +123,12 @@ struct SharedPlansScreen: View {
                         SharedPlanCircleScreen(model: model(planID), wcID: wcID) { wcID in
                             presentedSheet = .addItem(planID: planID, wcID: wcID)
                         }
+                    case let .circleFocus(planID, wcID, focus):
+                        SharedPlanCircleScreen(model: model(planID), wcID: wcID, focus: focus) { wcID in
+                            presentedSheet = .addItem(planID: planID, wcID: wcID)
+                        }
+                    case let .activity(planID):
+                        SharedPlanActivityScreen(model: model(planID))
                     case let .people(planID):
                         SharedPlanPeopleScreen(
                             model: model(planID),
@@ -260,6 +271,7 @@ struct SharedPlansScreen: View {
                     navigationPath.append(.person(planID: planID, userID: currentUserID))
                 },
                 openOwes: { navigationPath.append(.owes(planID)) },
+                openActivity: { navigationPath.append(.activity(planID)) },
                 addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
                 addCircles: { presentedSheet = .addCircles(planID: planID, start: $0) },
                 rename: canRename(planID) ? { name in rename(planID, to: name) } : nil

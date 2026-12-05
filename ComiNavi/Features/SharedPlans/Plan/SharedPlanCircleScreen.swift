@@ -6,6 +6,8 @@ import UIKit
 struct SharedPlanCircleScreen: View {
     let model: SharedPlanPlanModel
     let wcID: Int
+    /// A sheet to open on arrival, from Activity or a notification.
+    var focus: SharedPlanCircleFocus?
     var addItem: (Int) -> Void = { _ in }
 
     @State private var actions: SharedPlanActionCenter
@@ -16,12 +18,19 @@ struct SharedPlanCircleScreen: View {
     @State private var scrollRequest = 0
     @State private var circlePage: SharedPlanCirclePage?
     @State private var removal: SharedPlan?
+    @State private var hasOpenedFocus = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
-    init(model: SharedPlanPlanModel, wcID: Int, addItem: @escaping (Int) -> Void = { _ in }) {
+    init(
+        model: SharedPlanPlanModel,
+        wcID: Int,
+        focus: SharedPlanCircleFocus? = nil,
+        addItem: @escaping (Int) -> Void = { _ in }
+    ) {
         self.model = model
         self.wcID = wcID
+        self.focus = focus
         self.addItem = addItem
         _actions = State(initialValue: SharedPlanActionCenter(
             store: model.store,
@@ -77,6 +86,7 @@ struct SharedPlanCircleScreen: View {
             remove: removeCircle
         )
         .onAppear(perform: prepareNotes)
+        .task(id: model.board != nil) { openFocus() }
         .onDisappear {
             guard let notes else { return }
             Task { await notes.commit() }
@@ -87,6 +97,22 @@ struct SharedPlanCircleScreen: View {
         }
         .onChange(of: circle?.memo) { _, memo in
             notes?.planShows(memo ?? "")
+        }
+    }
+
+    /// Opens the item sheet or the Decide sheet asked for, once.
+    private func openFocus() {
+        guard !hasOpenedFocus, let focus, let board = model.board else { return }
+        hasOpenedFocus = true
+        switch focus {
+        case let .item(hash):
+            if board.item(wcID: wcID, hash: hash) != nil {
+                openItem = SharedPlanItemReference(wcID: wcID, hash: hash)
+            }
+        case let .decision(id):
+            if board.decisions.contains(where: { $0.id == id }) {
+                decide = SharedPlanDecideReference(id: id)
+            }
         }
     }
 
@@ -648,4 +674,10 @@ struct SharedPlanNotesFooter: View {
         .padding(.top, -6)
         .padding(.bottom, 24)
     }
+}
+
+/// What a pushed Circle screen opens on arrival.
+enum SharedPlanCircleFocus: Hashable {
+    case item(String)
+    case decision(String)
 }

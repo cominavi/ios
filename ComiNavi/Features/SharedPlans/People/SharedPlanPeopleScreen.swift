@@ -414,6 +414,13 @@ struct SharedPlanPeopleScreen: View {
 
     private var toolsSection: some View {
         Section {
+            NavigationLink(value: SharedPlansRoute.activity(planID)) {
+                Label {
+                    Text("Activity", tableName: "SharedPlans", comment: "Screen and row title: what people changed in the plan")
+                } icon: {
+                    Image(systemName: "clock")
+                }
+            }
             NavigationLink(value: SharedPlansRoute.owes(planID)) {
                 LabeledContent {
                     if let board = model.board,
