@@ -188,14 +188,7 @@ struct SharedPlanItemRow: View {
 
     private var wantedLine: some View {
         band {
-            HStack(spacing: 6) {
-                Text("Wanted by", tableName: "SharedPlans")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-                SharedPlanChipLine(chips: data.chips)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            labelledChips(Text("Wanted by", tableName: "SharedPlans")) {}
         } trailing: {
             if data.showsMeToo {
                 Button {
@@ -295,22 +288,44 @@ struct SharedPlanItemRow: View {
 
     private func errandLine(note: String?) -> some View {
         band {
-            HStack(spacing: 6) {
-                Text("for", tableName: "SharedPlans")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-                SharedPlanChipLine(chips: data.chips)
+            labelledChips(Text("for", tableName: "SharedPlans")) {
                 if let note {
                     Text(verbatim: note)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         } trailing: {
             verbButton
+        }
+    }
+
+    /// "Wanted by" or "for", then the chips. At accessibility sizes the
+    /// label takes its own line so the chips wrap across the full width
+    /// instead of running past the card (§5.3.1).
+    @ViewBuilder
+    private func labelledChips<Extra: View>(
+        _ label: Text,
+        @ViewBuilder extra: () -> Extra
+    ) -> some View {
+        let label = label
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                label
+                SharedPlanChipLine(chips: data.chips)
+                extra()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 6) {
+                label.fixedSize()
+                SharedPlanChipLine(chips: data.chips)
+                extra()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -486,17 +501,31 @@ struct SharedPlanCircleRow: View {
                 // The name and space get the full width; the pill and the
                 // count go under them instead of crushing the name.
                 VStack(alignment: .leading, spacing: 4) {
-                    names
+                    names(nameFitsAnyWidth: false)
                     HStack(spacing: 8) { trailing }
                 }
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                HStack(spacing: 12) {
-                    SharedPlanCircleCut(image: cut, width: 30, height: 42, radius: 6)
-                    names
+                // The space line is never cut. A long name may truncate,
+                // but when the space would not fit beside the pill and the
+                // count, they move under it instead.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        SharedPlanCircleCut(image: cut, width: 30, height: 42, radius: 6)
+                        names(nameFitsAnyWidth: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        trailing
+                    }
+                    HStack(spacing: 12) {
+                        SharedPlanCircleCut(image: cut, width: 30, height: 42, radius: 6)
+                        VStack(alignment: .leading, spacing: 4) {
+                            names(nameFitsAnyWidth: false)
+                            HStack(spacing: 8) { trailing }
+                        }
+                        .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    trailing
+                    }
                 }
             }
         }
@@ -509,15 +538,19 @@ struct SharedPlanCircleRow: View {
         .accessibilityIdentifier("circle:\(data.wcID)")
     }
 
-    private var names: some View {
+    /// The name and the space line. With `nameFitsAnyWidth` the name asks
+    /// for no width of its own, so whether the row fits on one line is
+    /// decided by the space line alone.
+    private func names(nameFitsAnyWidth: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: data.name)
                 .font(.headline)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .frame(idealWidth: nameFitsAnyWidth ? 0 : nil, alignment: .leading)
             Text(verbatim: data.detail)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .lineLimit(nameFitsAnyWidth ? 1 : nil)
         }
     }
 
