@@ -2,7 +2,7 @@ import Automerge
 import CryptoKit
 import Foundation
 
-enum SharedPlanDurableMutation: Sendable {
+enum SharedPlanDurableMutation: Equatable, Sendable {
     case setCirclePresence(SharedPlanCircleKey, SharedPlanPresenceState)
     /// Compatibility wrapper for the memo editor. It is persisted as one
     /// scalar-indexed `shared_plan.circle.memo.splice.v1` operation.
