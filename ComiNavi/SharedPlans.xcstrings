@@ -3653,6 +3653,41 @@
         }
       }
     },
+    "Circle Page" : {
+      "comment" : "Circle screen menu item: the circle's catalog page",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle Page"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークルページ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 페이지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社团页面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社團頁面"
+          }
+        }
+      }
+    },
     "Circle, pen name, or space" : {
       "comment" : "Add to Plan search prompt",
       "localizations" : {
@@ -9398,6 +9433,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示待認領"
+          }
+        }
+      }
+    },
+    "Show on Map" : {
+      "comment" : "Circle screen menu item: switch to the Map tab at this circle's space",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show on Map"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図に表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도에서 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在地图上显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在地圖上顯示"
           }
         }
       }

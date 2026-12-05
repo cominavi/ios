@@ -13,7 +13,10 @@ struct SharedPlanCircleScreen: View {
     @State private var openItem: SharedPlanItemReference?
     @State private var removedBy: String?
     @State private var scrollRequest = 0
+    @State private var circlePage: SharedPlanCirclePage?
+    @State private var removal: SharedPlan?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
 
     init(model: SharedPlanPlanModel, wcID: Int, addItem: @escaping (Int) -> Void = { _ in }) {
         self.model = model
@@ -53,6 +56,22 @@ struct SharedPlanCircleScreen: View {
         .sheet(item: $openItem) { reference in
             SharedPlanItemSheet(model: model, reference: reference)
         }
+        .sheet(item: $circlePage) { page in
+            NavigationStack {
+                CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            SharedPlanCirclePageCloseButton { circlePage = nil }
+                        }
+                    }
+            }
+        }
+        .sharedPlanRemoveCircleConfirmation(
+            plan: $removal,
+            circleName: model.circleName(wcID),
+            hasItems: { _ in !(circle?.items.isEmpty ?? true) },
+            remove: removeCircle
+        )
         .onAppear(perform: prepareNotes)
         .onDisappear {
             guard let notes else { return }
@@ -243,6 +262,23 @@ struct SharedPlanCircleScreen: View {
     private func moreMenu(circle: SharedPlanBoard.Circle, board: SharedPlanBoard) -> some View {
         let canEdit = model.disabledReason == nil && !circle.isCombining
         let name = model.circleName(wcID)
+        if model.catalogDataSource != nil {
+            Button(action: openCirclePage) {
+                Label {
+                    Text("Circle Page", tableName: "SharedPlans", comment: "Circle screen menu item: the circle's catalog page")
+                } icon: {
+                    Image(systemName: "doc.text")
+                }
+            }
+            Button(action: showOnMap) {
+                Label {
+                    Text("Show on Map", tableName: "SharedPlans", comment: "Circle screen menu item: switch to the Map tab at this circle's space")
+                } icon: {
+                    Image(systemName: "map")
+                }
+            }
+            Divider()
+        }
         Button {
             actions.setEverythingSoldOut(circle, circleName: name, circle.soldOut == nil)
         } label: {
@@ -275,6 +311,61 @@ struct SharedPlanCircleScreen: View {
             }
             .disabled(!canEdit)
         }
+        Divider()
+        Button(role: .destructive) {
+            removal = model.plan
+        } label: {
+            Label {
+                Text("Remove from Plan…", tableName: "SharedPlans", comment: "Action on a person or a circle")
+            } icon: {
+                Image(systemName: "minus.circle")
+            }
+        }
+        // Removing the circle would lose what was bought here.
+        .disabled(!canEdit || circle.items.contains { $0.bought > 0 })
+    }
+
+    private func openCirclePage() {
+        guard let dataSource = model.catalogDataSource else { return }
+        Task {
+            guard let record = await dataSource.getCircles(publicCircleIDs: [wcID])[wcID] else { return }
+            circlePage = SharedPlanCirclePage(circle: record, dataSource: dataSource)
+        }
+    }
+
+    /// The Map tab at this circle's space, the way a shared location link
+    /// opens it.
+    private func showOnMap() {
+        guard let dataSource = model.catalogDataSource else { return }
+        Task {
+            guard let location = try? await dataSource.mapCatalog.bookmarkLocations(publicCircleIDs: [wcID]).first,
+                  let shared = SharedComiketLocation(
+                      eventNumber: dataSource.comiket.number,
+                      sceneID: .init(day: location.day, mapID: location.mapID),
+                      tableID: location.tableID,
+                      subspace: location.subspace
+                  )
+            else {
+                AppToast.showError(String(localized: "Couldn't find this space on the map"), subtitle: nil)
+                return
+            }
+            AppData.sharedLocationInbox.receive(url: shared.url)
+        }
+    }
+
+    private func removeCircle(from plan: SharedPlan) {
+        guard let key = circle?.key else { return }
+        Task {
+            do {
+                try await model.store.removeCircle(key, from: plan.id)
+                dismiss()
+            } catch {
+                AppToast.showError(
+                    String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
+                    subtitle: error.localizedDescription
+                )
+            }
+        }
     }
 
     private var removed: some View {
@@ -283,6 +374,27 @@ struct SharedPlanCircleScreen: View {
                 Text("This circle was removed from the plan", tableName: "SharedPlans", comment: "Circle screen after someone removed the circle")
             } icon: {
                 Image(systemName: "minus.circle")
+            }
+        }
+    }
+}
+
+/// "Circle Page" from the Circle screen: the catalog record to show.
+private struct SharedPlanCirclePage: Identifiable {
+    let circle: CirclemsDataSchema.ComiketCircleWC
+    let dataSource: CirclemsDataSource
+    var id: Int { circle.id }
+}
+
+private struct SharedPlanCirclePageCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            Button(role: .close, action: action)
+        } else {
+            Button(action: action) {
+                Text("Done", tableName: "SharedPlans", comment: "Button")
             }
         }
     }
