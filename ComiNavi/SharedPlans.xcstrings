@@ -141,6 +141,41 @@
         }
       }
     },
+    "%@ added it at the same time. Both lists are kept; choose the details that differ." : {
+      "comment" : "Decide: what happened when a circle was added twice with different details",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ added it at the same time. Both lists are kept; choose the details that differ."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が同時に追加しました。両方のリストを残します。違う内容を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 동시에 추가했어요. 두 목록은 모두 남기고, 서로 다른 내용만 골라 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@同时添加了它。两份清单都会保留，请选择不同的地方"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@同時加入了它。兩份清單都會保留，請選擇不同的地方"
+          }
+        }
+      }
+    },
     "%@ and %@ are buying" : {
       "comment" : "Item status: two people are buying",
       "localizations" : {
@@ -526,6 +561,41 @@
         }
       }
     },
+    "%@ decided" : {
+      "comment" : "Decide sheet: this person answered the question while it was open",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ decided"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が決めました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 정했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@已决定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@已決定"
+          }
+        }
+      }
+    },
     "%@ each" : {
       "comment" : "Item sheet: the price of one copy",
       "localizations" : {
@@ -557,6 +627,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每個 %@"
+          }
+        }
+      }
+    },
+    "%@ each said they'd buy it at %@." : {
+      "comment" : "Decide: what happened; the second argument is a time like 11:05",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ each said they'd buy it at %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@に%1$@がそれぞれ買うことにしました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@에 %1$@ 님이 각각 사겠다고 했어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@都在 %2$@ 说要买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@都在 %2$@ 說要買"
+          }
+        }
+      }
+    },
+    "%@ each said they'd buy it." : {
+      "comment" : "Decide: what happened",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ each said they'd buy it."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がそれぞれ買うことにしました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 각각 사겠다고 했어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@都说要买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@都說要買"
           }
         }
       }
@@ -946,6 +1086,111 @@
         }
       }
     },
+    "%@ recorded the same purchase" : {
+      "comment" : "Decide: these people recorded the same copies",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ recorded the same purchase"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が同じ物を記録"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 같은 구매를 기록함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@记录的是同一件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@記錄的是同一件"
+          }
+        }
+      }
+    },
+    "%@ wants %lld." : {
+      "comment" : "Decide: how many copies a person wants",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wants %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%2$lld個欲しい。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님은 %2$lld개를 원해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@要 %2$lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@要 %2$lld 件"
+          }
+        }
+      }
+    },
+    "%@ was added twice" : {
+      "comment" : "Decide: two people added the same circle or item at once",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was added twice"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が2回追加されました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 두 번 추가됐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@被添加了两次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@被加入了兩次"
+          }
+        }
+      }
+    },
     "%@ was buying %lld items; they'll need a buyer." : {
       "comment" : "Removal confirmation; the arguments are a person and a number of items",
       "localizations" : {
@@ -1012,6 +1257,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · 已買 %2$lld/%3$lld"
+          }
+        }
+      }
+    },
+    "%@'s claim is removed" : {
+      "comment" : "Decide: choosing this person removes the other person's claim",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s claim is removed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の分は取り消し"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님 몫은 취소돼요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的认领会取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的認領會取消"
           }
         }
       }
@@ -1281,6 +1561,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 件"
+          }
+        }
+      }
+    },
+    "%lld more to decide" : {
+      "comment" : "Decide footer: how many other questions are open",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more to decide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと%lld件"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld건 더 남음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %lld 件"
           }
         }
       }
@@ -2393,6 +2708,41 @@
         }
       }
     },
+    "All of Them" : {
+      "comment" : "Decide: keep every buyer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All of Them"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全員"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部都买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部都買"
+          }
+        }
+      }
+    },
     "Already bought, so it stays." : {
       "comment" : "Error: a bought item cannot be removed",
       "localizations" : {
@@ -2778,6 +3128,76 @@
         }
       }
     },
+    "Are you buying %@'s %@?" : {
+      "comment" : "Decide: whether you are buying someone's item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you buying %@'s %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の%2$@を自分が買う？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님의 %2$@을(를) 내가 사나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的%2$@由我买吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的%2$@由我買嗎？"
+          }
+        }
+      }
+    },
+    "Are you buying your %@?" : {
+      "comment" : "Decide: whether you are buying your own item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you buying your %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の%@を自分で買う？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 %@을(를) 직접 사나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的%@由我自己买吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的%@由我自己買嗎？"
+          }
+        }
+      }
+    },
     "Ask someone in the plan for a new link." : {
       "comment" : "Join sheet text for an expired or stopped link",
       "localizations" : {
@@ -2879,6 +3299,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "舊刊"
+          }
+        }
+      }
+    },
+    "Both" : {
+      "comment" : "Decide: keep both buyers",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "両方"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "둘 다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两人都买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兩人都買"
           }
         }
       }
@@ -3688,6 +4143,41 @@
         }
       }
     },
+    "Combine Lists" : {
+      "comment" : "Decide: combine two copies of a circle into one",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine Lists"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストをまとめる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목록 합치기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合并清单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合併清單"
+          }
+        }
+      }
+    },
     "Combining…" : {
       "comment" : "Status of a circle's items while two copies of the circle are combined",
       "localizations" : {
@@ -4108,6 +4598,41 @@
         }
       }
     },
+    "Count Both: %lld" : {
+      "comment" : "Decide: count every recorded purchase",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count Both: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "両方数える：%lld個"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "둘 다 세기: %lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都算上：%lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都算上：%lld 件"
+          }
+        }
+      }
+    },
     "Create" : {
       "comment" : "New Plan: the button that makes the plan",
       "localizations" : {
@@ -4278,6 +4803,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "決定"
+          }
+        }
+      }
+    },
+    "Decide Later" : {
+      "comment" : "Decide sheet: leave the question open",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decide Later"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あとで決める"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에 정하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后决定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後決定"
           }
         }
       }
@@ -5052,6 +5612,146 @@
         }
       }
     },
+    "How many do you want?" : {
+      "comment" : "Decide: your quantity was changed twice at once",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many do you want?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分はいくつ欲しい？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "몇 개를 원하나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要几件？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要幾件？"
+          }
+        }
+      }
+    },
+    "How many does %@ want?" : {
+      "comment" : "Decide: a person's quantity was changed twice at once",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many does %@ want?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はいくつ欲しい？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님은 몇 개를 원하나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要几件？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要幾件？"
+          }
+        }
+      }
+    },
+    "How many of %@'s %@ were bought?" : {
+      "comment" : "Decide: two people recorded buying someone's item at once",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many of %@'s %@ were bought?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の%2$@は何個買えた？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님의 %2$@은(는) 몇 개 샀나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的%2$@买到了几件？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的%2$@買到了幾件？"
+          }
+        }
+      }
+    },
+    "How many of your %@ were bought?" : {
+      "comment" : "Decide: two people recorded buying your item at once",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many of your %@ were bought?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の%@は何個買えた？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 %@은(는) 몇 개 샀나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的%@买到了几件？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的%@買到了幾件？"
+          }
+        }
+      }
+    },
     "I Can't Get My Items Here" : {
       "comment" : "Circle menu item",
       "localizations" : {
@@ -5153,6 +5853,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我也想要"
+          }
+        }
+      }
+    },
+    "I want %lld" : {
+      "comment" : "Decide: keeping every buyer raises how many you want to this",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I want %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個欲しい"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개를 원해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要 %lld 件"
           }
         }
       }
@@ -5398,6 +6133,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邀請朋友加入這個計畫"
+          }
+        }
+      }
+    },
+    "Is %@ buying %@'s %@?" : {
+      "comment" : "Decide: whether a person is buying someone's item; the arguments are the buyer, the person who wants it, and the item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is %@ buying %@'s %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%2$@の%3$@を買う？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@ 님의 %3$@을(를) 사나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@会买%2$@的%3$@吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@會買%2$@的%3$@嗎？"
+          }
+        }
+      }
+    },
+    "Is %@ buying your %@?" : {
+      "comment" : "Decide: whether a person is buying your item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is %@ buying your %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は自分の%2$@を買う？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 내 %2$@을(를) 사나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@会买我的%2$@吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@會買我的%2$@嗎？"
+          }
+        }
+      }
+    },
+    "Is %@ sold out?" : {
+      "comment" : "Decide: two people disagree whether an item or circle is sold out",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is %@ sold out?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は完売？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 품절인가요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@卖完了吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@賣完了嗎？"
           }
         }
       }
@@ -6798,6 +7638,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新刊套組"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "comment" : "Decide footer: show the next open question",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個"
           }
         }
       }
@@ -8278,6 +9153,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "交給某人買…"
+          }
+        }
+      }
+    },
+    "Recorded by %@" : {
+      "comment" : "Decide: who recorded this count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded by %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が記録"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 기록함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由%@记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由%@記錄"
           }
         }
       }
@@ -10382,6 +11292,41 @@
         }
       }
     },
+    "The others' claims are removed" : {
+      "comment" : "Decide: choosing this person removes everyone else's claim",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The others' claims are removed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの人の分は取り消し"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 사람 몫은 취소돼요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他人的认领会取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他人的認領會取消"
+          }
+        }
+      }
+    },
     "The plan is made when you're back online" : {
       "comment" : "Toast after New Plan when the request waits for the network",
       "localizations" : {
@@ -10837,6 +11782,41 @@
         }
       }
     },
+    "This was decided" : {
+      "comment" : "Decide sheet: the question was answered somewhere else",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This was decided"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "決定済みです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 정해졌어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经决定了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經決定了"
+          }
+        }
+      }
+    },
     "To Buy" : {
       "comment" : "Lens: items you are buying",
       "localizations" : {
@@ -11256,6 +12236,41 @@
         }
       }
     },
+    "What did %@ cost?" : {
+      "comment" : "Decide: two people recorded different prices",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What did %@ cost?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はいくらだった？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@은(는) 얼마였나요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@花了多少钱？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@花了多少錢？"
+          }
+        }
+      }
+    },
     "What do you want at %@?" : {
       "comment" : "Add an Item title right after adding a circle; the argument is the circle's name",
       "localizations" : {
@@ -11326,6 +12341,41 @@
         }
       }
     },
+    "Which should stay?" : {
+      "comment" : "Decide: two people changed the same detail at once",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which should stay?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どちらを残す？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어느 쪽을 남길까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留哪一个？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留哪一個？"
+          }
+        }
+      }
+    },
     "Who Buys It?" : {
       "comment" : "Item sheet section: choose one buyer when two said they would buy",
       "localizations" : {
@@ -11392,6 +12442,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想要的人"
+          }
+        }
+      }
+    },
+    "Who's buying %@'s %@?" : {
+      "comment" : "Decide: two people said they would buy someone's item; the first argument is the person who wants it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who's buying %@'s %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の%2$@は誰が買う？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님의 %2$@은(는) 누가 살까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的%2$@由谁买？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@的%2$@由誰買？"
+          }
+        }
+      }
+    },
+    "Who's buying your %@?" : {
+      "comment" : "Decide: two people said they would buy your item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who's buying your %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の%@は誰が買う？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 %@은(는) 누가 살까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的%@由谁买？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的%@由誰買？"
           }
         }
       }
@@ -11746,6 +12866,41 @@
         }
       }
     },
+    "You want %lld." : {
+      "comment" : "Decide: how many copies you want",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You want %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分は%lld個欲しい。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나는 %lld개를 원해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要 %lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要 %lld 件"
+          }
+        }
+      }
+    },
     "You · ×%lld" : {
       "comment" : "Item sheet: your quantity",
       "localizations" : {
@@ -12034,6 +13189,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收藏 · %lld"
+          }
+        }
+      }
+    },
+    "Your claim is removed" : {
+      "comment" : "Decide: choosing this person removes your claim",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your claim is removed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の分は取り消し"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 몫은 취소돼요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的认领会取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的認領會取消"
           }
         }
       }
