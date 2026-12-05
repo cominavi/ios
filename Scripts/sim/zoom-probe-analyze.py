@@ -616,8 +616,15 @@ def mask_coverage(result: dict, gesture: list[dict]) -> None:
                 uncovered.append((row["frame"], [round(v, 1) for v in mask]))
         if row["phase"] not in ("pinch", "settle"):
             continue
+        # A cell shows on screen when part of it does: its center may be
+        # off screen (a 1-column card zoomed and dragged sideways). Its
+        # half-width is a little under half a column's at its scale.
+        def reach(c: list) -> float:
+            return 0.4 * width / (c[0] + 1) * c[8]
         drawn = any(
-            c[9] >= VISIBLE_ALPHA and 0 <= c[2] <= width and top <= c[3] <= height
+            c[9] >= VISIBLE_ALPHA
+            and -reach(c) <= c[2] <= width + reach(c)
+            and top - reach(c) <= c[3] <= height + reach(c)
             for c in row.get("cells", [])
         )
         if not drawn:
