@@ -49,7 +49,8 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         /// retire fewer.
         case settle
         /// Only the cells the frame shows that have none (normally none):
-        /// the release frame.
+        /// the release frame, a pinch's first frame, and a pinch frame that
+        /// opens or closes the search field.
         case hold
     }
 
@@ -81,11 +82,14 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     static let warmingBudget = 4
     /// Cells built ahead per frame at most, when the zoom moves so fast toward
     /// an arrangement that the budget would not finish it before it fades in.
-    /// A cell built ahead costs a frame about 0.15 ms of main-thread time
-    /// when the collection view reuses one (its card's layers configured and
-    /// laid out; its text is drawn off the main thread) and about 0.7 ms
+    /// A cell built ahead in a pinch or settle frame costs about 0.11 ms of
+    /// main-thread time when the collection view reuses one (median of 790
+    /// frames, 0.2 ms at the 90th percentile; its card's layers configured
+    /// and laid out, its text drawn off the main thread) and about 0.7 ms
     /// when it makes a new one, as in the first pinches after launch, so
-    /// this keeps a pinch frame that builds them inside a 120 Hz frame.
+    /// this keeps a pinch frame that builds them inside a 120 Hz frame. A
+    /// pinch's first frame, where a cell costs about twice as much, builds
+    /// none ahead.
     static let warmingLimit = 10
     /// Cells retired per frame during a pinch, at rest and in a scroll.
     static let retireBudget = 4
