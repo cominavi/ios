@@ -94,18 +94,37 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             let builder = SharedPlanPlanContentBuilder(
                 model: model, board: board, lens: lens, notices: notices, memory: memory
             )
-            let content = builder.content()
+            let content = listContent(builder.content(), board: board)
             SharedPlanList(
                 content: content,
                 handlers: handlers(board: board),
                 accessibilityIdentifier: "shared-plan-board",
-                topInset: lensBarHeight
+                topInset: lensBarIsInList ? 0 : lensBarHeight
             )
                 .ignoresSafeArea(.container, edges: .vertical)
                 .overlay { emptyState(board: board, content: content) }
         } else {
             SharedPlanSkeleton()
         }
+    }
+
+    /// The builder's rows, tagged with the lens so a lens change swaps
+    /// the list at once, and led by the lens chips when they are in the
+    /// list (§5.2.3).
+    private func listContent(_ built: SharedPlanListContent, board: SharedPlanBoard) -> SharedPlanListContent {
+        var content = built
+        content.layoutKey = lens.rawValue
+        if lensBarIsInList {
+            var version = Hasher()
+            version.combine(lens)
+            for item in SharedPlanBoard.Lens.allCases { version.combine(board.counts.count(for: item)) }
+            content.sections.insert(.init(id: "lens", kind: .header, rows: [.init(
+                id: "lens",
+                content: .custom(id: "lens", version: version.finalize()),
+                isNavigable: false
+            )]), at: 0)
+        }
+        return content
     }
 
     @ViewBuilder
@@ -251,6 +270,10 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 itemSelect(id)
             }
         }
+        handlers.custom = { id in
+            guard id == "lens" else { return AnyView(EmptyView()) }
+            return AnyView(SharedPlanLensBar(lens: $lens, counts: board.counts, horizontalInset: 0))
+        }
         handlers.contextMenu = { id in
             if id.hasPrefix("circle:"), let wcID = Int(id.split(separator: ":").last ?? "") {
                 return SharedPlanItemHandlers.circleMenu(wcID: wcID, model: model, actions: actions)
@@ -292,20 +315,31 @@ private struct SharedPlanSubtitle: ViewModifier {
 
 /// The lens bar is attached for the life of the screen (§5.2.3): a
 /// `safeAreaBar` on iOS 26, an inset on `.bar` material on iOS 18. At
-/// accessibility sizes and compact height it is the list's first row.
+/// accessibility sizes and compact height the chips are the list's first
+/// row instead, and the attached bar holds nothing.
 private struct SharedPlanLensBarPlacement<Bar: View>: ViewModifier {
     let isInList: Bool
     @ViewBuilder let bar: () -> Bar
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
-            content.safeAreaBar(edge: .top) { bar() }
+            content.safeAreaBar(edge: .top) {
+                if isInList {
+                    Color.clear.frame(height: 0)
+                } else {
+                    bar()
+                }
+            }
         } else {
             content
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    bar()
-                        .background(.bar)
-                        .overlay(alignment: .bottom) { Divider() }
+                    if isInList {
+                        Color.clear.frame(height: 0)
+                    } else {
+                        bar()
+                            .background(.bar)
+                            .overlay(alignment: .bottom) { Divider() }
+                    }
                 }
                 .toolbarBackground(.visible, for: .navigationBar)
         }

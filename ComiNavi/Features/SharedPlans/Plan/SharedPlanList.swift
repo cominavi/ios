@@ -27,6 +27,9 @@ struct SharedPlanListContent: Equatable {
     var sections: [Section] = []
     /// Rows to scroll to the top once, by ID.
     var scrollTarget: String?
+    /// What the rows show, such as the lens. When it changes, the list is
+    /// rebuilt at once, without animation (§7.4).
+    var layoutKey = ""
 
     var isEmpty: Bool { sections.allSatisfy(\.rows.isEmpty) }
 }
@@ -131,6 +134,7 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
     private var sectionKinds: [String: SharedPlanListContent.Section.Kind] = [:]
     private var rowKinds: [String: SharedPlanListContent.Section.Kind] = [:]
     private var appliedScrollTarget: String?
+    private var appliedLayoutKey: String?
     var handlers = SharedPlanListHandlers()
 
     /// Keeps the list's top below a bar drawn over it; a list resting at
@@ -277,8 +281,10 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
         }
         let old = dataSource.snapshot()
         let isFirstApply = old.numberOfItems == 0
+        let layoutChanged = appliedLayoutKey != nil && appliedLayoutKey != content.layoutKey
+        appliedLayoutKey = content.layoutKey
         let anchor = firstVisibleAnchor()
-        let insertsAbove = anchor.map { anchor in
+        let insertsAbove = !layoutChanged && anchor.map { anchor in
             Self.position(of: anchor.id, in: old) != Self.position(of: anchor.id, in: snapshot)
         } ?? false
 
@@ -305,7 +311,7 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
                 }
             }
         } else {
-            let animate = animated && !isFirstApply && !UIAccessibility.isReduceMotionEnabled
+            let animate = animated && !isFirstApply && !layoutChanged && !UIAccessibility.isReduceMotionEnabled
             if animate {
                 UIView.animate(springDuration: 0.5, bounce: 0) {
                     self.dataSource.apply(snapshot, animatingDifferences: true)
