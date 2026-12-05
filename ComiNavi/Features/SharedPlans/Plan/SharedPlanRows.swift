@@ -376,31 +376,24 @@ struct SharedPlanCircleRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                SharedPlanCircleCut(image: cut, width: 30, height: 42, radius: 6)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // The name and space get the full width; the pill and the
+                // count go under them instead of crushing the name.
+                VStack(alignment: .leading, spacing: 4) {
+                    names
+                    HStack(spacing: 8) { trailing }
+                }
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    SharedPlanCircleCut(image: cut, width: 30, height: 42, radius: 6)
+                    names
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    trailing
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: data.name)
-                    .font(.headline)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                Text(verbatim: data.detail)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if data.isSoldOut {
-                Text("Sold out", tableName: "SharedPlans", comment: "Item status")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.primary.opacity(0.08), in: .capsule)
-                    .fixedSize()
-            }
-            Text(verbatim: "\(data.itemCount)")
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
         }
         .frame(minHeight: 56)
         .padding(.leading, 16)
@@ -409,6 +402,40 @@ struct SharedPlanCircleRow: View {
         .accessibilityHint(Text("Opens the circle", tableName: "SharedPlans"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("circle:\(data.wcID)")
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: data.name)
+                .font(.headline)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            Text(verbatim: data.detail)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if data.isSoldOut {
+            Text("Sold out", tableName: "SharedPlans", comment: "Item status")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.primary.opacity(0.08), in: .capsule)
+                .fixedSize()
+        }
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // Under the name a bare number would say nothing.
+                Text("\(data.itemCount) items", tableName: "SharedPlans", comment: "VoiceOver: a number of items")
+            } else {
+                Text(verbatim: "\(data.itemCount)")
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+        .foregroundStyle(.secondary)
     }
 }
 
