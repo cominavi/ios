@@ -164,6 +164,11 @@ prints:
   that a rotation ends (the viewport changes size) up to the rotation.
 - overshoot: how far the spring carries the anchor (points) and the scale
   (percent) past the rest pose. With --reduce-motion any overshoot fails.
+- bars after rest: once the settle's crossfade is over and its offset has
+  reached its rest offset (within 1/6 pt, or past it), the search field's
+  height may only come the
+  rest of the way to its rest height, never move away from it: a scroll
+  springing back to its top never passes it.
 
 Exit status: 0 when every gesture passes, 1 otherwise.
 """
@@ -1119,6 +1124,43 @@ def analyze_gesture(gesture: list[dict], previous: list[dict] | None, last: bool
     }
     if REQUIRE_NO_OVERSHOOT and max(overshoot) > 1e-6:
         fail.append(f"overshoot {result['overshoot']} with Reduce Motion")
+
+    # Once the settle has brought the offset to its rest offset, the bars
+    # stay as they are: a scroll that springs back to its top never passes
+    # it, so the search field does not shrink and grow back.
+    if not interrupted:
+        rest_offset = gesture[settled_index].get("offsetY")
+        tail = []
+        for row in gesture[release_index:settled_index + 1]:
+            if "offsetY" not in row or not row.get("searchBar"):
+                continue
+            # In a crossfade the header lies between two grids' tops; the
+            # check starts once one arrangement is left.
+            weighted = [layer for layer in row.get("layers") or [] if layer[1] > 0]
+            if len(weighted) > 1:
+                tail = []
+                continue
+            tail.append(row)
+        if rest_offset is not None and tail:
+            side = tail[0]["offsetY"] - rest_offset
+            reached = next((
+                i for i, r in enumerate(tail)
+                if abs(r["offsetY"] - rest_offset) <= 1 / 6 or (r["offsetY"] - rest_offset) * side < 0
+            ), None)
+            # From there the field may only come the rest of the way to
+            # its rest height, never move away from it.
+            changes = []
+            if reached is not None:
+                rest_height = gesture[settled_index].get("searchBar", tail[-1]["searchBar"])[1]
+                for a, b in zip(tail[reached:], tail[reached + 1:]):
+                    if abs(b["searchBar"][1] - rest_height) > abs(a["searchBar"][1] - rest_height) + 0.01:
+                        changes.append((b["frame"], round(a["searchBar"][1], 2), round(b["searchBar"][1], 2)))
+            result["barsAfterRest"] = len(changes)
+            if changes:
+                fail.append(
+                    f"the search field moved away from its rest height {len(changes)} times after the settle "
+                    f"reached its rest offset: {changes[:4]}"
+                )
 
     # A rotation or a window resize ends the settle at rest at once; the
     # rest layout is then a different one, so there is no hand-off to check.
