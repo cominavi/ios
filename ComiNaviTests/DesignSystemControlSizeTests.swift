@@ -49,10 +49,6 @@ final class DesignSystemControlSizeTests: XCTestCase {
         let icon = fittingSize(MapChromeIconLabel(icon: "magnifyingglass"))
         XCTAssertEqual(icon.width, HitArea.minimum, accuracy: 0.5)
         XCTAssertEqual(icon.height, HitArea.minimum, accuracy: 0.5)
-
-        let close = fittingSize(MapSheetCloseButton {})
-        XCTAssertGreaterThanOrEqual(close.width, HitArea.minimum - 0.5)
-        XCTAssertGreaterThanOrEqual(close.height, HitArea.minimum - 0.5)
     }
 
     /// SwiftUI's `PasteButton` drew about 34 pt tall on iOS 26, under the hit

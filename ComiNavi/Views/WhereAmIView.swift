@@ -196,10 +196,8 @@ private struct ComiketLocationPickerView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    MapSheetCloseButton {
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("\(purpose.accessibilityPrefix)-close")
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("\(purpose.accessibilityPrefix)-close")
                 }
             }
         }

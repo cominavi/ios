@@ -2486,7 +2486,7 @@ private struct CircleMapDetailSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    MapSheetCloseButton {
+                    SheetCloseButton {
                         dismiss()
                     }
                     .accessibilityIdentifier("map-circle-sheet-close")

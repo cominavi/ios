@@ -47,7 +47,7 @@ Profile (tab root, large title "Profile" / 「プロフィール」)
 ├─ sheet  Report a Problem                                    §4.13
 ├─ link   Privacy Policy (Safari)                             §4.13
 └─ push   Licenses                                            §4.13
-Other tabs' "Sign In" → presents the sign-in sheet directly (not a tab switch)
+Other tabs' "Sign In" → presents the sign-in sheet directly (not a tab switch); every route uses one sheet, closed by the round "x" at the top trailing edge ("Cancel" before iOS 26)
 Tab item: the person's photo or monogram, or the app's person glyph when signed out; the picture is decorative, so VoiceOver reads the tab as "Profile"; `.badge(n)` = the items in Needs Your Attention (§4.14), so the badge and the root's attention row always agree
 Plan events badge the Shared Plans tab (shared plans §4.1), not Profile.
 ```
@@ -456,6 +456,8 @@ The v1 Profile works without these; each row says what v1 does.
 56. **Change Account… is off during the cooldown.** It opened a form whose only action was disabled, with Back and Cancel side by side; another account can't be searched until the wait ends either, so the menu says when, as Search Again does.
 
 57. **The Storage legend has a colour key per part.** Coloured segments with a legend in plain words told the parts apart by colour alone; a dot before each part pairs each colour with its words, as the iPhone Storage page does.
+
+58. **The sign-in sheet closes with the round "x" at the top trailing edge, the same way from Profile and from a circle page.** It has no fields, only sign-in buttons, so closing it throws nothing away, and a sheet that confirms nothing closes with `SheetCloseButton` (docs/design-system.md, Sheet toolbars). Profile had a "Cancel" pill at the leading edge and a circle page's Plan with Friends had no close at all, only a swipe.
 
 ## 9. Open questions
 
