@@ -51,6 +51,11 @@ PLAN_TRANSFORMS = {
     "west": _global((-2.7065817, -1.8877329, 3051.7640, 1.6511345, -2.8324417, 1746.1057)),
     "conference": _global((-2.7082557, -1.8848578, 3052.4173, 1.6483873, -2.8343558, 1748.2396)),
     "south": _global((-2.7060114, -1.8887110, 3043.5240, 1.6520692, -2.8317897, 1732.3841)),
+    # The 2F decks around the Conference Tower. The "conference" fit follows the
+    # tower's roof, which the photo shows displaced from its footprint (the
+    # tower is about 58 m tall); this one is fitted on page 2 to the deck
+    # itself (its skylights and edges), which lies near the ground.
+    "conference-2f": _global((-2.7040117, -1.8921336, 3077.7676, 1.6553398, -2.8295038, 1779.1299)),
 }
 INSET_4F_OFFSET = (227.63, 90.98)
 # Page 2 (2F) is page 1 moved by (-3.4, -68.6) points (matched on the walls of
@@ -224,10 +229,26 @@ WALKWAYS = [
     ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
      [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
      "ガレリア", "Galleria", "East Galleria, 2F walkway"),
-    ("walkway.entrance-hall", "corridor", [2], 2, "conference",
+    ("walkway.entrance-hall", "corridor", [2], 2, "conference-2f",
      rect(526.0, 392.0, 597.0, 424.5), "エントランスホール", "Entrance Hall", "2F"),
-    ("walkway.entrance-plaza", "plaza", [2], 2, "conference",
-     rect(588.0, 421.0, 690.0, 484.0), "エントランスプラザ", "Entrance Plaza", "2F deck"),
+    ("walkway.entrance-plaza", "plaza", [2], 2, "conference-2f",
+     rect(584.0, 421.0, 647.0, 483.0), "エントランスプラザ", "Entrance Plaza",
+     "2F deck with the four skylights; the bus terminal east of it is 1F"),
+    ("walkway.event-plaza", "plaza", [2], 2, "conference-2f",
+     rect(630.0, 396.5, 672.0, 421.0), "イベントプラザ", "Event Plaza",
+     "2F, east of the Entrance Plaza; the passage from South 2F ends here"),
+    ("walkway.south-concourse", "corridor", [2], 2, "conference-2f",
+     [(566.0, 392.0), (600.0, 357.0), (612.0, 357.0), (588.0, 392.0)], "南コンコース", "South Concourse",
+     "2F, from the Entrance Hall north-east to the West Atrium's south side"),
+    ("walkway.south-2f-passage", "corridor", [2], 2, "south",
+     [(678.0, 137.0), (686.0, 137.0), (686.0, 255.0), (683.5, 262.0), (683.0, 400.0), (672.0, 400.0),
+      (672.0, 396.5), (675.5, 396.5), (675.5, 262.0), (678.0, 255.0)],
+     "南展示棟2階連絡通路", "South Halls 2F passage",
+     "2F, from the Event Plaza north along the east side of the South building to its far end"),
+    ("walkway.u11-deck", "deck", [2], 2, "conference-2f",
+     [(643.5, 470.5), (648.5, 466.0), (681.0, 499.5), (702.0, 499.5), (702.0, 505.0), (676.0, 505.5)],
+     "東京ビッグサイト駅連絡デッキ", "Deck to Tokyo Big Sight Station (U11)",
+     "2F, from the Entrance Plaza south-east to the U11 gates"),
     ("walkway.west-atrium-1f", "atrium", [1], 1, "west",
      rect(587.25, 371.5, 650.75, 430.5), "アトリウム", "Atrium", "West Atrium, 1F"),
 ]
