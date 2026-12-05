@@ -668,6 +668,15 @@ struct SharedPlanUndoToast: View {
     let undo: () -> Void
     let dismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var height: CGFloat = 0
+    /// The toast's height while its place still takes taps after it goes.
+    @State private var shield: CGFloat?
+    @State private var shieldCount = 0
+
+    /// How long the toast's place keeps taking taps after it goes: its
+    /// slide out, then about 300 ms, so a late tap on Undo does not land on
+    /// the row underneath.
+    static let shieldDuration: Duration = .milliseconds(650)
 
     var body: some View {
         ZStack {
@@ -697,6 +706,7 @@ struct SharedPlanUndoToast: View {
                 .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                 .id(offer.id)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .gesture(DragGesture(minimumDistance: 12).onEnded { value in
@@ -705,8 +715,29 @@ struct SharedPlanUndoToast: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("shared-plan-toast")
                 .modifier(SharedPlanUndoToastAction(isOn: offer.record != nil, undo: undo))
+            } else if let shield {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: shield)
+                    .contentShape(.rect)
+                    .onTapGesture {}
+                    .accessibilityHidden(true)
             }
         }
         .animation(.spring(duration: 0.35, bounce: 0.2), value: offer?.id)
+        .onChange(of: offer?.id) { old, new in
+            if old != nil, new == nil, height > 0 {
+                shield = height
+                shieldCount += 1
+            } else {
+                shield = nil
+            }
+        }
+        .task(id: shieldCount) {
+            guard shield != nil else { return }
+            try? await Task.sleep(for: Self.shieldDuration)
+            guard !Task.isCancelled else { return }
+            shield = nil
+        }
     }
 }
