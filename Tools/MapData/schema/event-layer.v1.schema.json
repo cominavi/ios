@@ -77,8 +77,7 @@
             "$ref": "common.v1.schema.json#/$defs/localizedText"
           },
           "entryTime": {
-            "type": "string",
-            "pattern": "^\\d{2}:\\d{2}$"
+            "$ref": "common.v1.schema.json#/$defs/localTime"
           },
           "days": {
             "$ref": "common.v1.schema.json#/$defs/days"
@@ -181,6 +180,12 @@
             },
             "days": {
               "$ref": "common.v1.schema.json#/$defs/days"
+            },
+            "from": {
+              "$ref": "common.v1.schema.json#/$defs/localTime"
+            },
+            "until": {
+              "$ref": "common.v1.schema.json#/$defs/localTime"
             }
           }
         }
@@ -356,6 +361,15 @@
                   },
                   "tickets": {
                     "$ref": "#/$defs/ticketIds"
+                  },
+                  "levels": {
+                    "maxItems": 1
+                  },
+                  "continuesTo": {
+                    "$ref": "common.v1.schema.json#/$defs/id"
+                  },
+                  "via": {
+                    "$ref": "common.v1.schema.json#/$defs/id"
                   }
                 }
               }

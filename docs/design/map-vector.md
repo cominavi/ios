@@ -45,6 +45,8 @@ Every feature in the base map and the event layer has these properties.
 | `aerial` | The GSI aerial orthophoto (`seamlessphoto` tiles). Base map positions. |
 | `osm` | OpenStreetMap. Base map only. Needs `osm`, for example `"way/154080996"`, for attribution. |
 
+A `url` is an absolute `https` URL with a host.
+
 Example: `{"kind": "official", "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf", "page": 1, "note": "West Hall 4F escalators"}`.
 
 ## Levels
@@ -158,7 +160,27 @@ Feature classes (all with the common properties; `source.kind` must be
 | `area` | Polygon | `kind`: `cosplay`, `changingRoom`, `ticketExchange`, `corporate`, `other`; `days` |
 | `entrance` | Point | `tickets`: ticket `id`s; `days` |
 | `queueArea` | Polygon | `tickets`; `days` |
-| `route` | LineString | `kind`: `arrival`, `exit`, `transfer`; `tickets` optional; `days`. The coordinate order is the direction of travel. |
+| `route` | LineString | `kind`: `arrival`, `exit`, `transfer`; `tickets` optional; `days`; exactly one level; `continuesTo` and `via` optional (see below). The coordinate order is the direction of travel. |
+
+Every event feature may also have `from` and `until`, local times `HH:MM` in
+Japan time, when the official source gives a time window within the day. For
+example, in C108 the wristband exchange was at the Rinkai Line station until
+12:30 and at the Entrance Plaza from 12:30: two `area` features with the same
+days, one with `until: "12:30"` and one with `from: "12:30"`. The app shows the
+window in the feature's detail and draws a feature only inside its window on
+the current day; outside an event day it draws all of them.
+
+A route that changes level is split into one segment per level. Each segment
+has one level. A segment names the next one in `continuesTo` and the stairs,
+escalator or elevator between them in `via` (a base map `vertical` id). On each
+level the app draws only that level's segment and puts a "to 2F" (or "from 1F")
+marker at the `via` point, so no arrow is drawn on a floor the path does not
+run on.
+
+`hallUse` features have no geometry. The app and the preview tool join them to
+the base map hall with the same `id` as `hall`, for the selected day, and draw
+the result from a source made at run time, `venue-hall-use`. A hall with no
+`hallUse` for the selected day gets no purpose overlay.
 
 The schema makes `source` and `checkedOn` required, and `source` must carry a
 `url`, or a `document` and a `page`. A feature without a source cannot be written.
@@ -174,7 +196,8 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   tool (#76) loads the same files from the repository.
 - Sources the style names: `venue-base` (base map), `venue-event` (event layer),
   `venue-tables` and `venue-block-labels` (made at run time from the catalog and
-  the registration).
+  the registration), and `venue-hall-use` (base halls joined with the selected
+  day's `hallUse` features).
 - The current level is a filter on every venue layer:
   `["in", <level>, ["get", "levels"]]`. The app and the tool set it.
 - Labels are our own symbol layers: hall names from `label` points, block letters
@@ -211,6 +234,8 @@ The whole venue fits a phone screen at about zoom 15.5.
 | The event layer accepts only `official` and `officialX` sources. | #70 decision 3 and #81's rules. |
 | Halls in use reference base map halls, with no geometry of their own. | A hall's shape is permanent; only its use changes. |
 | Route direction is the coordinate order. | No extra property can disagree with the drawn line. |
+| A route segment has one level; level changes go through `continuesTo` and `via`. | A filter on `levels` would otherwise draw a whole cross-level line, with its arrows, on a floor it does not run on. |
+| Optional `from` and `until` on event features. | The committee publishes places that change within a day, such as the C108 wristband exchange before and after 12:30. |
 | Event layer `schemaVersion` with ignore-if-newer. | An old app never draws a file it cannot read; a new field is added with a version bump. |
 | Two style files with the same layer ids, not one with a theme switch. | MapLibre has no theme switch in a style; the app already swaps whole files for Americana light and dark. |
 | Facilities are a closed list. | Decision 8 in #70: no legend and no toggles, so only what is useful is drawn. |
