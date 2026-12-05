@@ -243,16 +243,21 @@ struct SharedPlanFacePile: View {
     let members: [SharedPlanBoard.Member]
 
     var body: some View {
-        HStack(spacing: -8) {
-            ForEach(members.prefix(3)) { member in
-                SharedPlanFace(member: member, size: 28)
+        HStack(spacing: 4) {
+            HStack(spacing: -8) {
+                ForEach(members.prefix(3)) { member in
+                    SharedPlanFace(member: member, size: 28)
+                }
             }
             if members.count > 3 {
                 Text(verbatim: "+\(members.count - 3)")
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 12)
+                    .lineLimit(1)
             }
         }
+        // The toolbar proposes less than the pile needs; the count must
+        // never be the part that is cut off.
+        .fixedSize()
     }
 }
