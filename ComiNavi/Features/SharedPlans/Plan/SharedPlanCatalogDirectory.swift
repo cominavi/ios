@@ -42,6 +42,8 @@ final class SharedPlanCatalogDirectory {
     @ObservationIgnored private var requested: Set<Int> = []
     @ObservationIgnored private var blockAreas: [Int: String]?
     @ObservationIgnored private var dataSourceID: ObjectIdentifier?
+    @ObservationIgnored private var circleSearchCache: SharedPlanCircleSearch?
+    @ObservationIgnored private var circleSearchSourceID: ObjectIdentifier?
 
     /// The walking-order place of every loaded circle, for the board.
     var places: [Int: SharedPlanBoardPlace] {
@@ -193,6 +195,51 @@ final class SharedPlanCatalogDirectory {
         case .south: 4
         case nil: 5
         }
+    }
+
+    /// Every circle of the open catalog for Add to Plan's search, read once
+    /// per catalog.
+    func circleSearch(dataSource: CirclemsDataSource?) async -> SharedPlanCircleSearch? {
+        guard let dataSource, dataSource.readiness == .ready else { return nil }
+        let identity = ObjectIdentifier(dataSource)
+        if let search = circleSearchCache, circleSearchSourceID == identity { return search }
+        guard let catalog = dataSource.comiket as Comiket? else { return nil }
+        let blocks = Dictionary(
+            catalog.blocks.map { ($0.externalBlockId, $0.name) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        async let circleRecords = dataSource.getCircles()
+        async let extensionRecords = dataSource.getCircleExtensions()
+        let (records, extensions) = await (circleRecords, extensionRecords)
+        let extensionsByID = Dictionary(
+            extensions.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let entries = await Task.detached(priority: .userInitiated) {
+            // A circle on both sides of a table is two records; it is one
+            // result, under the a side, as in Explore.
+            CatalogCirclePairing.groups(circles: records, extensionsByCircleID: extensionsByID)
+                .compactMap { group -> SharedPlanCircleSearch.Entry? in
+                guard let record = group.first,
+                      let wcID = extensionsByID[record.id]?.WCId, wcID > 0
+                else { return nil }
+                return SharedPlanCircleSearch.Entry(
+                    wcID: wcID,
+                    day: record.day ?? 0,
+                    blockName: record.blockId.flatMap { blocks[$0] } ?? "",
+                    spaceNumber: record.spaceNo ?? 0,
+                    subspace: record.spaceNoSub ?? 0,
+                    isCombinedAB: group.count == 2,
+                    name: record.circleName ?? "",
+                    kana: record.circleKana,
+                    penName: record.penName
+                )
+            }
+        }.value
+        let search = SharedPlanCircleSearch(entries: entries)
+        circleSearchCache = search
+        circleSearchSourceID = identity
+        return search
     }
 
     /// The catalog record behind a plan circle, for the circle page.
