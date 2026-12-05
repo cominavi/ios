@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Build ComiNavi/Resources/MapData/BigSight/base.geojson.
+
+Every shape comes from one of two sources, and the source is written on the
+feature:
+
+- Building footprints are OpenStreetMap ways, checked against the GSI aerial
+  photo (`measure_outlines.py` prints the offset of each edge).
+- Halls and walkways are traced on Tokyo Big Sight's official campus plan
+  (`Facility_all_df.pdf`, page 1 = 1F, page 2 = 2F, with the 4F insets on
+  page 1) in PDF points of the rotated page. Each building has its own affine
+  transform from plan points to the aerial photo, fitted on that building's
+  walls (see `PLAN_TRANSFORMS`). The transforms map plan points to Web
+  Mercator pixels at zoom 18, the GSI tile grid.
+
+Usage:
+  python3 build_basemap.py --osm osm.json --out ../../../ComiNavi/Resources/MapData/BigSight/base.geojson
+
+`osm.json` is an Overpass API answer (`out body; >; out skel qt;`) that holds
+the ways listed in `OSM_BUILDINGS`.
+"""
+
+import argparse
+import json
+import math
+
+CHECKED_ON = "2026-12-06"
+
+PLAN_URL = "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf"
+AERIAL_URL = "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto"
+
+ZOOM = 18
+
+# Plan point (x, y) -> Web Mercator pixel at zoom 18:
+#   px = a*x + b*y + c, py = d*x + e*y + f
+# Fitted by maximising the correlation of the plan's lines with the edges of
+# the aerial photo, one fit per building. "*-4f" is the 4F inset of page 1,
+# drawn on the plan displaced by (-227.63, -90.98) points (its leader lines).
+_TILE_ORIGIN = (232865 * 256, 103267 * 256)
+
+
+def _global(p):
+    a, b, c, d, e, f = p
+    return (a, b, c + _TILE_ORIGIN[0], d, e, f + _TILE_ORIGIN[1])
+
+
+PLAN_TRANSFORMS = {
+    "east": _global((-2.6872815, -1.8620361, 3027.7588, 1.6304133, -2.8222552, 1754.8000)),
+    "east-new": _global((-2.7172895, -1.8089539, 3002.5265, 1.5798946, -2.8565694, 1771.3096)),
+    "west": _global((-2.7065817, -1.8877329, 3051.7640, 1.6511345, -2.8324417, 1746.1057)),
+    "conference": _global((-2.7082557, -1.8848578, 3052.4173, 1.6483873, -2.8343558, 1748.2396)),
+    "south": _global((-2.7060114, -1.8887110, 3043.5240, 1.6520692, -2.8317897, 1732.3841)),
+}
+INSET_4F_OFFSET = (227.63, 90.98)
+# Page 2 (2F) is page 1 moved by this offset (matched on the walls of every
+# building).
+PAGE2_OFFSET = (3.4, 68.6)
+
+
+def px_to_lnglat(px, py):
+    n = 256 * 2**ZOOM
+    lng = px / n * 360 - 180
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * py / n))))
+    return lng, lat
+
+
+def plan_to_lnglat(x, y, building, page=1, inset4f=False):
+    if page == 2:
+        x, y = x + PAGE2_OFFSET[0], y + PAGE2_OFFSET[1]
+    if inset4f:
+        x, y = x + INSET_4F_OFFSET[0], y + INSET_4F_OFFSET[1]
+    if isinstance(building, tuple):
+        # Linear blend of two buildings' transforms along plan x, for a
+        # feature that spans the gap between them (the bridge).
+        (b0, x0), (b1, x1) = building
+        w = min(1.0, max(0.0, (x - x0) / (x1 - x0)))
+        t = [(1 - w) * u + w * v for u, v in zip(PLAN_TRANSFORMS[b0], PLAN_TRANSFORMS[b1])]
+    else:
+        t = PLAN_TRANSFORMS[building]
+    a, b, c, d, e, f = t
+    return px_to_lnglat(a * x + b * y + c, d * x + e * y + f)
+
+
+def rect(x0, y0, x1, y1):
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def ring_area(ring):
+    return sum(ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1] for i in range(len(ring) - 1)) / 2
+
+
+def close_ccw(coords):
+    ring = [(round(x, 7), round(y, 7)) for x, y in coords]
+    if ring[0] != ring[-1]:
+        ring.append(ring[0])
+    if ring_area(ring) < 0:
+        ring.reverse()
+    return [list(p) for p in ring]
+
+
+def polygon(coords):
+    return {"type": "Polygon", "coordinates": [close_ccw(coords)]}
+
+
+def point(lng, lat):
+    return {"type": "Point", "coordinates": [round(lng, 7), round(lat, 7)]}
+
+
+def plan_source(page, note):
+    return {"kind": "official", "url": PLAN_URL, "page": page, "note": note}
+
+
+def feature(geometry, **props):
+    return {"type": "Feature", "geometry": geometry, "properties": props}
+
+
+def centroid(ring):
+    a = cx = cy = 0.0
+    for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+        k = x0 * y1 - x1 * y0
+        a += k
+        cx += (x0 + x1) * k
+        cy += (y0 + y1) * k
+    a /= 2
+    return cx / (6 * a), cy / (6 * a)
+
+
+# --- Buildings: OpenStreetMap ways -----------------------------------------
+
+OSM_BUILDINGS = [
+    ("building.east", "east", 543048841, {"ja": "東展示棟", "en": "East Exhibition Halls"}),
+    ("building.east-new", "east", 577366022, {"ja": "東展示棟（東7・8ホール）", "en": "East Exhibition Halls (7–8)"}),
+    ("building.west", "west", 154080995, {"ja": "西展示棟", "en": "West Exhibition Halls"}),
+    ("building.south", "south", 740163677, {"ja": "南展示棟", "en": "South Exhibition Halls"}),
+    ("building.conference", "conference", 154080988, {"ja": "会議棟", "en": "Conference Tower"}),
+]
+
+# --- Halls: inner walls on the official plan --------------------------------
+# (id, code, levels, building transform, inset4f, plan ring, ja, en)
+HALLS = [
+    ("E1", [1], "east", False, rect(406.68, 405.25, 463.75, 460.0)),
+    ("E2", [1], "east", False, rect(347.7, 405.25, 406.68, 460.0)),
+    ("E3", [1], "east", False, rect(290.75, 405.25, 347.7, 460.0)),
+    ("E4", [1], "east", False, rect(377.2, 493.75, 434.25, 548.5)),
+    ("E5", [1], "east", False, rect(318.2, 493.75, 377.2, 548.5)),
+    ("E6", [1], "east", False, rect(261.25, 493.75, 318.2, 548.5)),
+    ("E7", [1], "east-new", False,
+     [(203.06, 484.5), (240.0, 484.5), (240.0, 563.5), (160.5, 563.5), (160.5, 552.6)]),
+    ("E8", [1], "east-new", False, [(237.9, 428.75), (262.9, 428.75), (250.2, 467.0), (214.0, 467.0)]),
+    ("W1", [1], "west", False,
+     [(562.25, 346.25), (617.0, 346.25), (617.0, 371.5), (587.25, 371.5), (587.25, 430.5), (562.25, 430.5)]),
+    ("W2", [1], "west", False,
+     [(621.0, 346.25), (675.75, 346.25), (675.75, 430.5), (650.75, 430.5), (650.75, 371.5), (621.0, 371.5)]),
+    ("W3", [4], "west", True, rect(330.0, 282.75, 363.5, 344.5)),
+    ("W4", [4], "west", True,
+     [(330.0, 251.75), (425.25, 251.75), (425.25, 285.0), (363.5, 285.0), (363.5, 282.75), (330.0, 282.75)]),
+    ("S1", [1], "south", False, rect(637.0, 258.5, 677.5, 303.1)),
+    ("S2", [1], "south", False, rect(637.0, 213.75, 677.5, 258.5)),
+    ("S3", [4], "south", True, rect(409.5, 167.1, 450.0, 211.25)),
+    ("S4", [4], "south", True, rect(409.5, 122.25, 450.0, 167.1)),
+]
+HALL_NAMES = {"E": ("東", "East"), "W": ("西", "West"), "S": ("南", "South")}
+
+# --- Walkways traced on the aerial photo -----------------------------------
+# Decks between buildings, where the campus plan is drawn several metres off
+# the photo. Each is shown on the official plan (2F), which is named in the
+# note. Rings are Web Mercator pixels at zoom 18 relative to tile
+# (232865, 103267).
+AERIAL_WALKWAYS = [
+    ("walkway.connecting-bridge", "bridge", [2],
+     [(709.0, 1113.5), (913.0, 1112.5), (913.0, 1165.5), (709.0, 1166.5)],
+     "連絡ブリッジ", "Connecting Bridge",
+     "Roofed deck over the road; on the official campus plan, 2F (Facility_all_df.pdf, page 2)"),
+    ("walkway.bridge-to-entrance-hall", "corridor", [2],
+     [(702.0, 1102.0), (719.0, 1102.0), (695.0, 1282.0), (677.5, 1282.0)],
+     "連絡ブリッジ", "Connecting Bridge",
+     "Covered walkway from the bridge to the Entrance Hall; on the official campus plan, 2F (page 2)"),
+]
+
+# --- Walkways: official plan --------------------------------------------------
+# (id, kind, levels, page, building transform, ring, ja, en, note)
+WALKWAYS = [
+    ("walkway.east-galleria-1f", "galleria", [1], 1, "east",
+     rect(258.0, 465.3, 466.0, 487.5), "ガレリア", "Galleria", "East Galleria, 1F concourse between the hall rows"),
+    ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
+     [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
+     "ガレリア", "Galleria", "East Galleria, 2F walkway"),
+    ("walkway.entrance-hall", "corridor", [2], 2, "conference",
+     rect(526.0, 392.0, 597.0, 424.5), "エントランスホール", "Entrance Hall", "2F"),
+    ("walkway.entrance-plaza", "plaza", [2], 2, "conference",
+     rect(588.0, 421.0, 690.0, 484.0), "エントランスプラザ", "Entrance Plaza", "2F deck"),
+    ("walkway.west-atrium-1f", "atrium", [1], 1, "west",
+     rect(587.25, 371.5, 650.75, 430.5), "アトリウム", "Atrium", "West Atrium, 1F"),
+]
+
+
+def load_osm(path):
+    data = json.load(open(path))
+    nodes = {e["id"]: (e["lon"], e["lat"]) for e in data["elements"] if e["type"] == "node"}
+    ways = {e["id"]: e for e in data["elements"] if e["type"] == "way"}
+    return nodes, ways
+
+
+def build(osm_path):
+    nodes, ways = load_osm(osm_path)
+    features = []
+
+    building_rings = []
+    walkway_rings = []
+    for fid, kind, way_id, name in OSM_BUILDINGS:
+        way = ways[way_id]
+        ring = [nodes[n] for n in way["nodes"]]
+        building_rings.append(ring)
+        features.append(feature(
+            polygon(ring), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
+            source={"kind": "osm", "url": f"https://www.openstreetmap.org/way/{way_id}", "osm": f"way/{way_id}",
+                    "note": "Footprint checked against the GSI aerial photo"},
+            checkedOn=CHECKED_ON))
+
+    labels = []
+    for code, levels, building, inset4f, ring in HALLS:
+        ja, en = HALL_NAMES[code[0]]
+        name = {"ja": f"{ja}{code[1:]}ホール", "en": f"{en} Hall {code[1:]}"}
+        page_note = "4F inset of page 1" if inset4f else "1F"
+        lnglat = [plan_to_lnglat(x, y, building, inset4f=inset4f) for x, y in ring]
+        hid = f"hall.{code.lower()}"
+        features.append(feature(
+            polygon(lnglat), id=hid, **{"class": "hall"}, hall=code, levels=levels, name=name,
+            source=plan_source(1, f"Inner walls, {page_note}; placed on the aerial photo by the {building} transform"),
+            checkedOn=CHECKED_ON))
+        cx, cy = centroid(close_ccw(lnglat))
+        labels.append(feature(
+            point(cx, cy), id=f"label.hall-{code.lower()}", **{"class": "label"}, labelFor=hid, levels=levels,
+            name=name, source=plan_source(1, "Centre of the hall"), checkedOn=CHECKED_ON))
+
+    for fid, kind, levels, page, building, ring, ja, en, note in WALKWAYS:
+        lnglat = [plan_to_lnglat(x, y, building, page=page) for x, y in ring]
+        walkway_rings.append(lnglat)
+        features.append(feature(
+            polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
+            name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
+
+    for fid, kind, levels, ring, ja, en, note in AERIAL_WALKWAYS:
+        lnglat = [px_to_lnglat(x + _TILE_ORIGIN[0], y + _TILE_ORIGIN[1]) for x, y in ring]
+        walkway_rings.append(lnglat)
+        features.append(feature(
+            polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
+            name={"ja": ja, "en": en}, source={"kind": "aerial", "url": AERIAL_URL, "note": note},
+            checkedOn=CHECKED_ON))
+
+    features.insert(0, feature(
+        site_polygon(building_rings + walkway_rings), id="site.bigsight", **{"class": "site"}, levels=[1, 2, 4],
+        name={"ja": "東京ビッグサイト", "en": "Tokyo Big Sight"},
+        source={"kind": "aerial", "url": AERIAL_URL, "note": "Envelope of the exhibition buildings and their decks"},
+        checkedOn=CHECKED_ON))
+
+    features.extend(labels)
+    return {"type": "FeatureCollection", "schema": "cominavi.basemap", "schemaVersion": 1, "features": features}
+
+
+def site_polygon(rings):
+    """The envelope of the exhibition buildings and the decks between them:
+    their union, closed over gaps narrower than 50 m. The map covers
+    OpenStreetMap inside it."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    lat0 = sum(p[1] for r in rings for p in r) / sum(len(r) for r in rings)
+    kx = 111320.0 * math.cos(math.radians(lat0))
+    ky = 110540.0
+    shapes = [Polygon([(x * kx, y * ky) for x, y in r]) for r in rings]
+    hull = unary_union(shapes).buffer(25, join_style="mitre").buffer(-25, join_style="mitre")
+    if hull.geom_type != "Polygon":
+        hull = max(hull.geoms, key=lambda g: g.area)
+    hull = hull.simplify(0.5)
+    return polygon([(x / kx, y / ky) for x, y in hull.exterior.coords[:-1]])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--osm", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    data = build(args.osm)
+    with open(args.out, "w") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print(f"{len(data['features'])} features -> {args.out}")
+
+
+if __name__ == "__main__":
+    main()
