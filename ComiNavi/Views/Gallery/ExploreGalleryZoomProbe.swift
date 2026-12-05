@@ -103,6 +103,9 @@ final class ExploreGalleryZoomProbe {
         /// A cell any zoom frame had to build because it shows the card and
         /// the card had none built ahead: the builds no budget limits.
         case shownBuild
+        /// A card's text block drawn into a bitmap (none when a bitmap for
+        /// the same text, width and appearance is kept).
+        case textDrawn
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
@@ -673,7 +676,7 @@ final class ExploreGalleryZoomProbe {
                     + "\(JSONLine.format(Double(presented.x))),\(JSONLine.format(Double(presented.y))),"
                     + "\(JSONLine.format(Double(layer.transform.m11))),"
                     + "\(JSONLine.format(Double(presentation.opacity))),"
-                    + "\((cell as? ExploreGalleryCardCell)?.card.artworkView.isShowingPlaceholder == true ? 1 : 0)]"
+                    + "\((cell as? ExploreGalleryCardCell)?.card.artwork.isShowingPlaceholder == true ? 1 : 0)]"
             )
         }
         record.array("cells", cells)

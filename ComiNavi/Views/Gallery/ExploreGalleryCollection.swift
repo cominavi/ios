@@ -268,6 +268,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 [weak self] (_: ExploreTouchCancellingCollectionView, _: UITraitCollection) in
                 self?.contentSizeCategoryDidChange()
             }
+            // The cards draw their text and resolve their colors for one
+            // appearance (see `ExploreGalleryCardTextImage`).
+            collectionView.registerForTraitChanges([
+                UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self,
+            ]) { [weak self] (_: ExploreTouchCancellingCollectionView, _: UITraitCollection) in
+                guard let self else { return }
+                self.needsVisibleReconfigure = true
+                self.applyPendingUpdatesIfResting()
+            }
             collectionView.accessibilityCustomActions = [
                 UIAccessibilityCustomAction(name: String(localized: "Zoom in")) { [weak self] _ in
                     self?.stepZoom(towardFewerColumns: true) ?? false
@@ -517,13 +526,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 circle: circle,
                 model: model,
                 detail: arrangement.detail,
+                width: arrangement.itemSize.width,
                 artworkHeight: arrangement.artworkHeight,
                 artworkPixelSize: sizes[arrangements.clamped(columns) - 1],
                 fallbackPixelSizes: sizes,
                 artworkAspectRatio: artworkAspectRatio,
                 bookmark: bookmark,
                 favoriteColorLabel: bookmark.flatMap { favoriteColorLabels[$0.color] },
-                fonts: fonts(for: collectionView.traitCollection)
+                fonts: fonts(for: collectionView.traitCollection),
+                traits: collectionView.traitCollection
             ))
             let onSelect = parent.onSelect
             let onLongPress = parent.onLongPress

@@ -47,6 +47,8 @@ struct ExploreGalleryCardContent {
     let circle: ExploreCircle
     let model: ExploreModel
     let detail: ExploreGalleryCardDetail
+    /// The card's width: the arrangement's item width.
+    let width: CGFloat
     let artworkHeight: CGFloat
     let artworkPixelSize: ExploreArtworkPixelSize
     /// Sizes of this circle's cover that other arrangements request. One that
@@ -56,16 +58,38 @@ struct ExploreGalleryCardContent {
     let bookmark: MapBookmark?
     let favoriteColorLabel: String?
     let fonts: ExploreGalleryCardFonts
+    /// The gallery's traits: the card's colors are resolved with them, and
+    /// its text is drawn at their display scale. A cell that is not in the
+    /// window yet does not have them.
+    let traits: UITraitCollection
 }
 
-/// A gallery cell drawn with plain UIKit views. A zoom only moves and scales
+/// A layer that never animates a change by itself. The card's layers are
+/// not the layers of views, so Core Animation would otherwise fade or move
+/// every change over a quarter of a second.
+final class ExploreGalleryStillLayer: CALayer {
+    override func action(forKey event: String) -> (any CAAction)? {
+        nil
+    }
+}
+
+/// A gallery cell drawn with plain layers. A zoom only moves and scales
 /// cells, so a cell is built once per reuse and never laid out during a pinch.
 ///
-/// A zoom builds cells as it goes, so a cell does as little as it can when it
-/// is built or reused: its card view comes from `ExploreGalleryCardViewPool`,
-/// built while the gallery rests; views that few cards show are made when a
-/// card first shows them; and the accessibility label is put together only
-/// when VoiceOver asks for it.
+/// A zoom builds cells as it goes, and new cells are most of what a zoom
+/// frame costs, so a cell does as little as it can when it is built or
+/// reused:
+/// - Its card is three views (the cell, its content view and the card) and
+///   a few layers. UIKit walks every view of a cell to update its traits
+///   each time the cell goes back into the collection view, and lays out
+///   and draws every label in the frame that adds it.
+/// - Its text is one bitmap (`ExploreGalleryCardTextImage`), drawn once per
+///   circle, width and appearance and kept, not three labels laid out and
+///   drawn again by every cell that shows them.
+/// - Its card comes from `ExploreGalleryCardViewPool`, built while the
+///   gallery rests; layers that few cards show are made when a card first
+///   shows them; and the accessibility label is put together only when
+///   VoiceOver asks for it.
 @MainActor
 final class ExploreGalleryCardCell: UICollectionViewCell {
     static let reuseIdentifier = "ExploreGalleryCard"
@@ -131,7 +155,9 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        card.frame = contentView.bounds
+        if card.frame != contentView.bounds {
+            card.frame = contentView.bounds
+        }
     }
 
     override func prepareForReuse() {
@@ -147,28 +173,24 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
     }
 }
 
+/// A card: its cover, and under it the text block (pen name, title, space
+/// and favorite badge) as one bitmap. Everything inside the view is a layer.
 @MainActor
 final class ExploreGalleryCardView: UIView {
-    let artworkView = ExploreGalleryArtworkView()
-    private let penNameLabel = UILabel()
-    private let titleLabel = UILabel()
-    private let spaceLabel = UILabel()
-    /// Made the first time this card shows a favorite with its text.
-    private var badgeView: ExploreGalleryFavoriteBadgeView?
+    let artwork = ExploreGalleryArtwork()
+    private let textLayer = ExploreGalleryStillLayer()
+    /// The favorite badge's capsule; its text is part of the text bitmap.
+    private var badgeLayer: ExploreGalleryStillLayer?
     private var content: ExploreGalleryCardContent?
+    private var text: ExploreGalleryCardTextImage?
+    private var textKey: String?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        addSubview(artworkView)
-        for label in [penNameLabel, titleLabel, spaceLabel] {
-            label.numberOfLines = 1
-            label.lineBreakMode = .byTruncatingTail
-            addSubview(label)
-        }
-        penNameLabel.textColor = .secondaryLabel
-        titleLabel.textColor = .label
-        spaceLabel.textColor = .secondaryLabel
-        spaceLabel.lineBreakMode = .byClipping
+        artwork.host = self
+        layer.addSublayer(artwork.layer)
+        textLayer.contentsGravity = .resize
+        layer.addSublayer(textLayer)
     }
 
     @available(*, unavailable)
@@ -185,7 +207,7 @@ final class ExploreGalleryCardView: UIView {
             circle.penName,
             circle.displayName,
             circle.spaceLabel,
-            favorite(of: content).map {
+            ExploreGalleryCardTextImage.favorite(of: content).map {
                 content.favoriteColorLabel ?? String(localized: $0.color.displayName)
             },
         ]
@@ -193,229 +215,322 @@ final class ExploreGalleryCardView: UIView {
         .joined(separator: ", ")
     }
 
-    private func favorite(of content: ExploreGalleryCardContent) -> MapBookmark? {
-        content.bookmark.flatMap { $0.isFavorite ? $0 : nil }
-    }
-
     func configure(with content: ExploreGalleryCardContent) {
         self.content = content
-        let circle = content.circle
-        let showsText = content.detail != .artworkOnly
-        let showsPenName = content.detail == .full
-        penNameLabel.isHidden = !showsPenName
-        titleLabel.isHidden = !showsText
-        spaceLabel.isHidden = !showsText
-        // Hidden labels keep what they had; they are filled when they show.
-        if showsPenName {
-            Self.set(content.fonts.penName, on: penNameLabel)
-            // An empty pen name keeps its line, so every card in a row has
-            // the same height and the names line up.
-            penNameLabel.text = circle.penName ?? " "
+        artwork.configure(with: content)
+        let spec = ExploreGalleryCardTextImage.Spec(content: content)
+        if spec?.key != textKey {
+            textKey = spec?.key
+            text = spec.map(ExploreGalleryCardTextImage.image(for:))
+            textLayer.contents = text?.image
+            textLayer.contentsScale = spec?.scale ?? 1
+            textLayer.isHidden = text == nil
+            updateBadge(spec?.badge, traits: content.traits)
         }
-        if showsText {
-            Self.set(content.fonts.title, on: titleLabel)
-            Self.set(content.fonts.space, on: spaceLabel)
-            titleLabel.text = circle.displayName
-        }
-        let favorite = favorite(of: content)
-        if showsText, let favorite {
-            let badgeView = self.badgeView ?? makeBadgeView()
-            badgeView.isHidden = false
-            badgeView.configure(
-                color: favorite.color,
-                label: content.favoriteColorLabel,
-                fonts: content.fonts
-            )
-        } else {
-            badgeView?.isHidden = true
-        }
-        artworkView.configure(with: content)
         setNeedsLayout()
     }
 
-    private static func set(_ font: UIFont, on label: UILabel) {
-        if label.font != font {
-            label.font = font
+    private func updateBadge(_ badge: ExploreGalleryCardTextImage.Badge?, traits: UITraitCollection) {
+        guard let badge else {
+            badgeLayer?.isHidden = true
+            return
         }
+        let capsule = badgeLayer ?? makeBadgeLayer()
+        capsule.isHidden = false
+        capsule.backgroundColor = badge.color.uiColor.resolvedColor(with: traits).cgColor
     }
 
-    private func makeBadgeView() -> ExploreGalleryFavoriteBadgeView {
-        let badgeView = ExploreGalleryFavoriteBadgeView()
-        addSubview(badgeView)
-        self.badgeView = badgeView
-        return badgeView
+    private func makeBadgeLayer() -> ExploreGalleryStillLayer {
+        let capsule = ExploreGalleryStillLayer()
+        capsule.borderWidth = 0.5
+        capsule.borderColor = UIColor.black.withAlphaComponent(0.14).cgColor
+        layer.insertSublayer(capsule, below: textLayer)
+        badgeLayer = capsule
+        return capsule
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        #if DEBUG
-            if let probe = ExploreGalleryZoomProbe.shared {
-                probe.time("cardLayout") { layOut() }
-                return
-            }
-        #endif
-        layOut()
-    }
-
-    private func layOut() {
         guard let content else { return }
-        let width = bounds.width
-        let text = content.fonts.text
-        artworkView.frame = CGRect(x: 0, y: 0, width: width, height: content.artworkHeight)
-        guard content.detail != .artworkOnly else { return }
-
-        var y = content.artworkHeight + text.artworkToTextSpacing
-        if content.detail == .full {
-            penNameLabel.frame = CGRect(x: 0, y: y, width: width, height: text.penNameHeight)
-            y += text.penNameHeight + text.lineSpacing
+        artwork.layer.frame = CGRect(x: 0, y: 0, width: bounds.width, height: content.artworkHeight)
+        artwork.layOut()
+        guard let text else { return }
+        let top = content.artworkHeight + content.fonts.text.artworkToTextSpacing
+        textLayer.frame = CGRect(origin: CGPoint(x: 0, y: top), size: text.size)
+        if let badgeLayer, !badgeLayer.isHidden, let badge = text.badgeFrame {
+            badgeLayer.frame = badge.offsetBy(dx: 0, dy: top)
+            badgeLayer.cornerRadius = badge.height / 2
         }
-        titleLabel.frame = CGRect(x: 0, y: y, width: width, height: text.titleHeight)
-        y += text.titleHeight + text.lineSpacing
-
-        let rowHeight = text.locationHeight
-        var badgeWidth: CGFloat = 0
-        if let badgeView, !badgeView.isHidden {
-            let size = badgeView.fittingSize
-            badgeWidth = size.width
-            badgeView.frame = CGRect(
-                x: width - size.width,
-                y: y + (rowHeight - size.height) / 2,
-                width: size.width,
-                height: size.height
-            )
-        }
-        let available = max(width - (badgeWidth > 0 ? badgeWidth + Spacing.xSmall : 0), 0)
-        // The hall name goes first when the card is narrow: the code is what
-        // an attendee walks to.
-        let full = NonBreaking.unit(content.circle.spaceLabel)
-        let fullWidth = (full as NSString).size(withAttributes: [.font: content.fonts.space]).width
-        spaceLabel.text = fullWidth <= available ? full : NonBreaking.unit(content.circle.spaceCode)
-        let lineHeight = ceil(content.fonts.space.lineHeight)
-        spaceLabel.frame = CGRect(
-            x: 0,
-            y: y + (rowHeight - lineHeight) / 2,
-            width: available,
-            height: lineHeight
-        )
     }
 }
 
-/// The favorite color badge in the card's space row: a capsule with the
-/// user's label, or a dot.
-@MainActor
-final class ExploreGalleryFavoriteBadgeView: UIView {
-    private let label = UILabel()
-    private var color: BookmarkColor = .red
-    private var fonts: ExploreGalleryCardFonts?
+/// The text block under a card's cover (pen name, title, and the space row
+/// with the favorite badge's text) drawn into one bitmap, laid out as the
+/// card's labels were. The bitmaps are kept by content, width and
+/// appearance, so a card built again for a circle it showed before (a zoom
+/// builds and retires cells all the time) draws no text at all.
+final class ExploreGalleryCardTextImage {
+    let image: CGImage
+    /// In points.
+    let size: CGSize
+    /// The favorite badge's capsule in the block, in points.
+    let badgeFrame: CGRect?
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        addSubview(label)
-        label.lineBreakMode = .byTruncatingTail
-        layer.borderWidth = 0.5
-        layer.borderColor = UIColor.black.withAlphaComponent(0.14).cgColor
-        isAccessibilityElement = false
+    init(image: CGImage, size: CGSize, badgeFrame: CGRect?) {
+        self.image = image
+        self.size = size
+        self.badgeFrame = badgeFrame
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+    struct Badge {
+        let color: BookmarkColor
+        let text: String?
     }
 
-    func configure(color: BookmarkColor, label text: String?, fonts: ExploreGalleryCardFonts) {
-        self.color = color
-        self.fonts = fonts
-        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines)
-        label.text = trimmed?.isEmpty == false ? trimmed : nil
-        label.isHidden = label.text == nil
-        label.font = fonts.badge
-        label.textColor = Self.foreground(for: color)
-        backgroundColor = color.uiColor
-        setNeedsLayout()
-    }
+    /// Everything the bitmap depends on.
+    struct Spec {
+        let key: String
+        let width: CGFloat
+        let scale: CGFloat
+        let detail: ExploreGalleryCardDetail
+        let penName: String
+        let title: String
+        let space: String
+        let spaceCode: String
+        let fonts: ExploreGalleryCardFonts
+        let primary: CGColor
+        let secondary: CGColor
+        let badge: Badge?
 
-    var fittingSize: CGSize {
-        guard let fonts else { return .zero }
-        let height = fonts.badgeHeight
-        guard let text = label.text else { return CGSize(width: height, height: height) }
-        let textWidth = ceil((text as NSString).size(withAttributes: [.font: fonts.badge]).width)
-        return CGSize(width: min(textWidth + 2 * fonts.badgePadding, 140), height: height)
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        layer.cornerRadius = bounds.height / 2
-        let padding = fonts?.badgePadding ?? 7
-        label.frame = bounds.insetBy(dx: padding, dy: 0)
-    }
-
-    private static func foreground(for color: BookmarkColor) -> UIColor {
-        switch color {
-        case .orange, .yellow, .cyan, .lime:
-            UIColor.black.withAlphaComponent(0.82)
-        case .memoOnly, .magenta, .green, .purple, .blue, .red:
-            .white
+        @MainActor
+        init?(content: ExploreGalleryCardContent) {
+            guard content.detail != .artworkOnly, content.width > 0 else { return nil }
+            let circle = content.circle
+            let traits = content.traits
+            width = content.width
+            scale = max(traits.displayScale, 1)
+            detail = content.detail
+            // An empty pen name keeps its line, so every card in a row has
+            // the same height and the names line up.
+            penName = content.detail == .full ? (circle.penName ?? "") : ""
+            title = circle.displayName
+            space = NonBreaking.unit(circle.spaceLabel)
+            spaceCode = NonBreaking.unit(circle.spaceCode)
+            fonts = content.fonts
+            primary = UIColor.label.resolvedColor(with: traits).cgColor
+            secondary = UIColor.secondaryLabel.resolvedColor(with: traits).cgColor
+            badge = ExploreGalleryCardTextImage.favorite(of: content).map {
+                let trimmed = content.favoriteColorLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
+                return Badge(color: $0.color, text: trimmed?.isEmpty == false ? trimmed : nil)
+            }
+            let badgeKey = badge.map { "\($0.color)|\($0.text ?? "")" } ?? ""
+            key = [
+                "\(circle.id)", "\(width)", "\(scale)", "\(detail)",
+                "\(traits.userInterfaceStyle.rawValue)", "\(traits.accessibilityContrast.rawValue)",
+                "\(fonts.title.pointSize)", "\(fonts.penName.pointSize)",
+                penName, title, space, spaceCode, badgeKey,
+            ].joined(separator: "\u{1F}")
         }
     }
+
+    static func favorite(of content: ExploreGalleryCardContent) -> MapBookmark? {
+        content.bookmark.flatMap { $0.isFavorite ? $0 : nil }
+    }
+
+    @MainActor private static let cache: NSCache<NSString, ExploreGalleryCardTextImage> = {
+        let cache = NSCache<NSString, ExploreGalleryCardTextImage>()
+        // About two hundred two-column text blocks at 3x.
+        cache.totalCostLimit = 48 << 20
+        return cache
+    }()
+
+    /// The bitmap for `spec`, kept or drawn now.
+    @MainActor
+    static func image(for spec: Spec) -> ExploreGalleryCardTextImage {
+        let key = spec.key as NSString
+        if let cached = cache.object(forKey: key) {
+            return cached
+        }
+        #if DEBUG
+            ExploreGalleryZoomProbe.shared?.count(.textDrawn)
+        #endif
+        let image = render(spec)
+        cache.setObject(image, forKey: key, cost: image.image.bytesPerRow * image.image.height)
+        return image
+    }
+
+    /// Draws the block as the card's labels showed it: each line centered
+    /// in its slot of the text metrics like a one-line label, the pen name
+    /// and title cut with an ellipsis, the space cut at the edge. The space
+    /// row shows the full space when it fits next to the badge and the
+    /// space code otherwise: the code is what an attendee walks to.
+    static func render(_ spec: Spec) -> ExploreGalleryCardTextImage {
+        let metrics = spec.fonts.text
+        let scale = spec.scale
+        let width = spec.width
+        let height = ceil((metrics.height(for: spec.detail) - metrics.artworkToTextSpacing) * scale) / scale
+        // Slots from the top, in points.
+        var y: CGFloat = 0
+        var lines: [(text: String, font: UIFont, color: CGColor, slot: CGRect, ellipsis: Bool)] = []
+        if spec.detail == .full {
+            let slot = CGRect(x: 0, y: y, width: width, height: metrics.penNameHeight)
+            lines.append((spec.penName, spec.fonts.penName, spec.secondary, slot, true))
+            y += metrics.penNameHeight + metrics.lineSpacing
+        }
+        lines.append((spec.title, spec.fonts.title, spec.primary,
+                       CGRect(x: 0, y: y, width: width, height: metrics.titleHeight), true))
+        y += metrics.titleHeight + metrics.lineSpacing
+        let rowHeight = metrics.locationHeight
+        var badgeFrame: CGRect?
+        if let badge = spec.badge {
+            let fonts = spec.fonts
+            var size = CGSize(width: fonts.badgeHeight, height: fonts.badgeHeight)
+            if let text = badge.text {
+                let line = Self.line(text, font: fonts.badge, color: Self.badgeForeground(for: badge.color))
+                let textWidth = ceil(CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)))
+                size.width = min(textWidth + 2 * fonts.badgePadding, 140)
+            }
+            let frame = CGRect(
+                x: width - size.width, y: y + (rowHeight - size.height) / 2,
+                width: size.width, height: size.height
+            )
+            badgeFrame = frame
+            if let text = badge.text {
+                lines.append((text, fonts.badge, Self.badgeForeground(for: badge.color),
+                              frame.insetBy(dx: fonts.badgePadding, dy: 0), true))
+            }
+        }
+        let available = max(width - (badgeFrame.map { $0.width + Spacing.xSmall } ?? 0), 0)
+        let spaceFont = spec.fonts.space
+        let fullWidth = CGFloat(CTLineGetTypographicBounds(
+            Self.line(spec.space, font: spaceFont, color: spec.secondary), nil, nil, nil
+        ))
+        let lineHeight = ceil(spaceFont.lineHeight)
+        lines.append((fullWidth <= available ? spec.space : spec.spaceCode, spaceFont, spec.secondary,
+                      CGRect(x: 0, y: y + (rowHeight - lineHeight) / 2, width: available, height: lineHeight),
+                      false))
+
+        let size = CGSize(width: width, height: height)
+        guard let context = CGContext(
+            data: nil,
+            width: max(Int(ceil(width * scale)), 1),
+            height: max(Int(ceil(height * scale)), 1),
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        ) else {
+            return ExploreGalleryCardTextImage(image: emptyImage, size: size, badgeFrame: badgeFrame)
+        }
+        context.scaleBy(x: scale, y: scale)
+        context.textMatrix = .identity
+        for entry in lines {
+            var line = Self.line(entry.text, font: entry.font, color: entry.color)
+            context.saveGState()
+            if entry.ellipsis {
+                if CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) > entry.slot.width {
+                    let ellipsis = Self.line("\u{2026}", font: entry.font, color: entry.color)
+                    line = CTLineCreateTruncatedLine(line, Double(entry.slot.width), .end, ellipsis) ?? line
+                }
+            } else {
+                context.clip(to: CGRect(x: entry.slot.minX, y: 0, width: entry.slot.width, height: height))
+            }
+            // Core Graphics counts y up from the bottom of the bitmap.
+            let baseline = entry.slot.minY + (entry.slot.height - entry.font.lineHeight) / 2 + entry.font.ascender
+            context.textPosition = CGPoint(x: entry.slot.minX, y: height - baseline)
+            CTLineDraw(line, context)
+            context.restoreGState()
+        }
+        return ExploreGalleryCardTextImage(
+            image: context.makeImage() ?? emptyImage,
+            size: size,
+            badgeFrame: badgeFrame
+        )
+    }
+
+    private static func line(_ text: String, font: UIFont, color: CGColor) -> CTLine {
+        CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+        ]))
+    }
+
+    private static func badgeForeground(for color: BookmarkColor) -> CGColor {
+        switch color {
+        case .orange, .yellow, .cyan, .lime:
+            UIColor.black.withAlphaComponent(0.82).cgColor
+        case .memoOnly, .magenta, .green, .purple, .blue, .red:
+            UIColor.white.cgColor
+        }
+    }
+
+    private static let emptyImage: CGImage = {
+        let context = CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+        )
+        return context!.makeImage()!
+    }()
 }
 
 /// A card's cover: the whole cut fitted over a dark, desaturated, blurred
 /// copy of itself, with the favorite mark or the item-list badge on top.
+/// Plain layers, owned by the card view.
 ///
-/// The view requests its cover at one pixel size and keeps showing what it
-/// has until that size lands: the same cover at another size, never the
+/// It requests its cover at one pixel size and keeps showing what it has
+/// until that size lands: the same cover at another size, never the
 /// loading fill.
 @MainActor
-final class ExploreGalleryArtworkView: UIView {
-    private let backdropView = UIImageView()
-    private let imageView = UIImageView()
-    // Views few covers show, made the first time this view shows them.
-    private var failureView: UIImageView?
-    private var favoriteMarkView: UIView?
-    private var badgeView: UIView?
-    private var badgeIconView: UIImageView?
-    private var favoriteBorderView: UIView?
+final class ExploreGalleryArtwork {
+    let layer = ExploreGalleryStillLayer()
+    /// The card view that shows it.
+    weak var host: UIView?
+    private let backdropLayer = ExploreGalleryStillLayer()
+    private let imageLayer = ExploreGalleryStillLayer()
+    // Layers few covers show, made the first time this cover shows them.
+    private var failureLayer: ExploreGalleryStillLayer?
+    private var favoriteMarkLayer: ExploreGalleryStillLayer?
+    private var badgeLayer: ExploreGalleryStillLayer?
+    private var badgeIconLayer: ExploreGalleryStillLayer?
+    private var favoriteBorderLayer: ExploreGalleryStillLayer?
 
     private var requestedKey: String?
     private var displayedCircleKey: String?
+    private var displayedImage: CGImage?
     private var loadTask: Task<Void, Never>?
     private var displayedSource: ExploreCoverSource?
     private var bookmarkColor: BookmarkColor?
     private var aspectRatio: CGFloat = 0.8
     private var iconScale: CGFloat = 1
+    private var traits: UITraitCollection?
+    /// The appearance the colors were resolved for.
+    private var appearance: Appearance?
 
-    /// True while the view shows the loading fill for a circle it never drew.
+    /// True while it shows the loading fill for a circle it never drew.
     private(set) var isShowingPlaceholder = true
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .secondarySystemFill
+    private struct Appearance: Equatable {
+        let style: UIUserInterfaceStyle
+        let contrast: UIAccessibilityContrast
+    }
+
+    init() {
         layer.cornerRadius = Radius.small
         layer.cornerCurve = .continuous
         layer.masksToBounds = true
         layer.borderWidth = 0.5
-
-        backdropView.contentMode = .scaleAspectFill
-        backdropView.layer.magnificationFilter = .linear
-        imageView.contentMode = .scaleAspectFit
-        addSubview(backdropView)
-        addSubview(imageView)
-        updateBorderColors()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
-            (view: ExploreGalleryArtworkView, _: UITraitCollection) in
-            view.updateBorderColors()
-        }
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+        backdropLayer.contentsGravity = .resizeAspectFill
+        backdropLayer.magnificationFilter = .linear
+        imageLayer.contentsGravity = .resizeAspect
+        layer.addSublayer(backdropLayer)
+        layer.addSublayer(imageLayer)
     }
 
     func configure(with content: ExploreGalleryCardContent) {
         aspectRatio = content.artworkAspectRatio
         iconScale = content.fonts.iconScale
         bookmarkColor = content.bookmark?.color
+        applyColors(content.traits)
         let circle = content.circle
         let key = ExploreCircleArtwork.artworkKey(
             circle: circle,
@@ -471,103 +586,155 @@ final class ExploreGalleryArtworkView: UIView {
             if let decoded {
                 model.storeDecodedCover(decoded, forKey: key)
                 self.show(decoded, circleKey: circleKey)
-            } else if self.displayedCircleKey != circleKey || self.imageView.image == nil {
+            } else if self.displayedCircleKey != circleKey || self.displayedImage == nil {
                 self.showFailure(circleKey: circleKey)
             }
         }
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let bounds = bounds
+    /// Places the layers in the cover's bounds.
+    func layOut() {
+        let bounds = layer.bounds
         // The backdrop is 12 % larger than the frame, as in `FittedArtworkImage`.
-        backdropView.frame = bounds.insetBy(dx: -bounds.width * 0.06, dy: -bounds.height * 0.06)
-        imageView.frame = bounds
-        favoriteBorderView?.frame = bounds
-        if let failureView {
+        backdropLayer.frame = bounds.insetBy(dx: -bounds.width * 0.06, dy: -bounds.height * 0.06)
+        imageLayer.frame = bounds
+        favoriteBorderLayer?.frame = bounds
+        if let failureLayer {
             let iconSize = CGFloat(IconSize.action) * iconScale
-            failureView.frame = CGRect(
+            failureLayer.frame = CGRect(
                 x: bounds.midX - iconSize / 2, y: bounds.midY - iconSize / 2,
                 width: iconSize, height: iconSize
             )
         }
-        favoriteMarkView?.frame = CircleFavoriteMarkGeometry.rect(in: bounds.size)
-        if let badgeView, let badgeIconView {
+        favoriteMarkLayer?.frame = CircleFavoriteMarkGeometry.rect(in: bounds.size)
+        if let badgeLayer, let badgeIconLayer {
             let glyph = CGFloat(IconSize.caption) * iconScale
             let badgeSize = glyph + 2 * Spacing.xSmall
-            badgeView.frame = CGRect(
+            badgeLayer.frame = CGRect(
                 x: bounds.maxX - Spacing.small - badgeSize,
                 y: Spacing.small,
                 width: badgeSize,
                 height: badgeSize
             )
-            badgeView.layer.cornerRadius = badgeSize / 2
-            badgeIconView.frame = badgeView.bounds.insetBy(dx: Spacing.xSmall, dy: Spacing.xSmall)
+            badgeLayer.cornerRadius = badgeSize / 2
+            badgeIconLayer.frame = badgeLayer.bounds.insetBy(dx: Spacing.xSmall, dy: Spacing.xSmall)
         }
     }
 
-    // MARK: Views few covers show
+    // MARK: Colors
 
-    private func makeFailureView() -> UIImageView {
-        let view = UIImageView()
-        view.contentMode = .scaleAspectFit
-        view.image = LucideIcon.uiImage(for: "photo.badge.exclamationmark")
-        view.tintColor = .tertiaryLabel
-        insertSubview(view, aboveSubview: imageView)
-        failureView = view
-        setNeedsLayout()
-        return view
+    /// Resolves the colors that follow the appearance, when it changed.
+    private func applyColors(_ traits: UITraitCollection) {
+        self.traits = traits
+        let appearance = Appearance(style: traits.userInterfaceStyle, contrast: traits.accessibilityContrast)
+        guard appearance != self.appearance else { return }
+        self.appearance = appearance
+        layer.backgroundColor = UIColor.secondarySystemFill.resolvedColor(with: traits).cgColor
+        layer.borderColor = UIColor.separator.withAlphaComponent(0.24).resolvedColor(with: traits).cgColor
+        failureLayer?.contents = Self.failureIcon(traits)
+        badgeLayer?.backgroundColor = UIColor(named: "AccentFill")?.resolvedColor(with: traits).cgColor
+        badgeIconLayer?.contents = Self.badgeIcon(traits)
+        updateDecorations()
     }
 
-    private func makeFavoriteMarkView() -> UIView {
-        let view = UIView()
-        view.layer.shadowColor = UIColor.black.cgColor
-        view.layer.shadowOpacity = 0.12
-        view.layer.shadowRadius = 0.5
-        view.layer.shadowOffset = CGSize(width: 0, height: 0.5)
-        insertSubview(view, aboveSubview: failureView ?? imageView)
-        favoriteMarkView = view
-        setNeedsLayout()
-        return view
+    private static var icons: [String: CGImage] = [:]
+
+    private static func failureIcon(_ traits: UITraitCollection) -> CGImage? {
+        icon("photo.badge.exclamationmark", tint: .tertiaryLabel, traits: traits)
     }
 
-    private func makeBadgeView() -> UIView {
-        let view = UIView()
-        view.backgroundColor = UIColor(named: "AccentFill")
-        let icon = UIImageView()
-        icon.image = LucideIcon.uiImage(for: "doc.richtext.fill")
-        icon.tintColor = UIColor(named: "OnAccentFill")
-        icon.contentMode = .scaleAspectFit
-        view.addSubview(icon)
-        insertSubview(view, aboveSubview: favoriteMarkView ?? failureView ?? imageView)
-        badgeView = view
-        badgeIconView = icon
-        setNeedsLayout()
-        return view
+    private static func badgeIcon(_ traits: UITraitCollection) -> CGImage? {
+        icon("doc.richtext.fill", tint: UIColor(named: "OnAccentFill"), traits: traits)
     }
 
-    private func makeFavoriteBorderView() -> UIView {
-        let view = UIView()
-        view.layer.cornerRadius = Radius.small
-        view.layer.cornerCurve = .continuous
-        view.layer.borderWidth = 2
-        view.isUserInteractionEnabled = false
-        addSubview(view)
-        favoriteBorderView = view
-        setNeedsLayout()
-        return view
+    /// A template icon drawn in `tint`, kept per icon and appearance.
+    private static func icon(_ name: String, tint: UIColor?, traits: UITraitCollection) -> CGImage? {
+        guard let tint else { return nil }
+        let color = tint.resolvedColor(with: traits)
+        let key = "\(name)|\(color)|\(traits.displayScale)"
+        if let cached = icons[key] { return cached }
+        guard let image = LucideIcon.uiImage(for: name) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = max(traits.displayScale, 1)
+        let drawn = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.withTintColor(color, renderingMode: .alwaysOriginal).draw(at: .zero)
+        }.cgImage
+        icons[key] = drawn
+        return drawn
     }
+
+    private var scale: CGFloat { max(traits?.displayScale ?? 1, 1) }
+
+    // MARK: Layers few covers show
+
+    private func makeFailureLayer() -> ExploreGalleryStillLayer {
+        let failure = ExploreGalleryStillLayer()
+        failure.contentsGravity = .resizeAspect
+        failure.contentsScale = scale
+        if let traits {
+            failure.contents = Self.failureIcon(traits)
+        }
+        layer.insertSublayer(failure, above: imageLayer)
+        failureLayer = failure
+        layOut()
+        return failure
+    }
+
+    private func makeFavoriteMarkLayer() -> ExploreGalleryStillLayer {
+        let mark = ExploreGalleryStillLayer()
+        mark.shadowColor = UIColor.black.cgColor
+        mark.shadowOpacity = 0.12
+        mark.shadowRadius = 0.5
+        mark.shadowOffset = CGSize(width: 0, height: 0.5)
+        layer.insertSublayer(mark, above: failureLayer ?? imageLayer)
+        favoriteMarkLayer = mark
+        layOut()
+        return mark
+    }
+
+    private func makeBadgeLayer() -> ExploreGalleryStillLayer {
+        let badge = ExploreGalleryStillLayer()
+        let icon = ExploreGalleryStillLayer()
+        icon.contentsGravity = .resizeAspect
+        icon.contentsScale = scale
+        if let traits {
+            badge.backgroundColor = UIColor(named: "AccentFill")?.resolvedColor(with: traits).cgColor
+            icon.contents = Self.badgeIcon(traits)
+        }
+        badge.addSublayer(icon)
+        layer.insertSublayer(badge, above: favoriteMarkLayer ?? failureLayer ?? imageLayer)
+        badgeLayer = badge
+        badgeIconLayer = icon
+        layOut()
+        return badge
+    }
+
+    private func makeFavoriteBorderLayer() -> ExploreGalleryStillLayer {
+        let border = ExploreGalleryStillLayer()
+        border.cornerRadius = Radius.small
+        border.cornerCurve = .continuous
+        border.borderWidth = 2
+        layer.addSublayer(border)
+        favoriteBorderLayer = border
+        layOut()
+        return border
+    }
+
+    // MARK: Showing a cover
 
     private func show(_ cover: ExploreDecodedCover, circleKey: String) {
-        if imageView.image !== cover.image {
-            imageView.image = cover.image
+        let image = cover.image.cgImage
+        if displayedImage !== image {
+            displayedImage = image
+            imageLayer.contents = image
+            imageLayer.contentsScale = cover.image.scale
         }
         let backdrop = ExploreGalleryBackdrop.image(for: cover, circleKey: circleKey, aspectRatio: aspectRatio)
-        if backdropView.image !== backdrop {
-            backdropView.image = backdrop
+        if backdropLayer.contents as AnyObject? !== backdrop?.cgImage {
+            backdropLayer.contents = backdrop?.cgImage
         }
-        backdropView.isHidden = false
-        failureView?.isHidden = true
+        backdropLayer.isHidden = false
+        failureLayer?.isHidden = true
         displayedSource = cover.source
         displayedCircleKey = circleKey
         isShowingPlaceholder = false
@@ -577,22 +744,23 @@ final class ExploreGalleryArtworkView: UIView {
     #if DEBUG
         /// True in a cell built ahead, which is drawn at zero opacity.
         private var isBuiltAhead: Bool {
-            sequence(first: self as UIView, next: \.superview).contains { $0.alpha == 0 }
+            sequence(first: host, next: { $0?.superview }).contains { $0?.alpha == 0 }
         }
     #endif
 
     private func showPlaceholder(circleKey: String) {
         #if DEBUG
-            if displayedCircleKey == circleKey, imageView.image != nil {
+            if displayedCircleKey == circleKey, displayedImage != nil {
                 ExploreGalleryZoomProbe.shared?.count(.placeholderFlash)
             } else {
                 ExploreGalleryZoomProbe.shared?.count(isBuiltAhead ? .aheadPlaceholderShown : .placeholderShown)
             }
         #endif
-        imageView.image = nil
-        backdropView.image = nil
-        backdropView.isHidden = true
-        failureView?.isHidden = true
+        displayedImage = nil
+        imageLayer.contents = nil
+        backdropLayer.contents = nil
+        backdropLayer.isHidden = true
+        failureLayer?.isHidden = true
         displayedSource = nil
         displayedCircleKey = circleKey
         isShowingPlaceholder = true
@@ -601,38 +769,34 @@ final class ExploreGalleryArtworkView: UIView {
 
     private func showFailure(circleKey: String) {
         showPlaceholder(circleKey: circleKey)
-        (failureView ?? makeFailureView()).isHidden = false
+        (failureLayer ?? makeFailureLayer()).isHidden = false
         isShowingPlaceholder = false
     }
 
     private func updateDecorations() {
         let isShinagaki = displayedSource == .shinagaki
         if isShinagaki {
-            (badgeView ?? makeBadgeView()).isHidden = false
+            (badgeLayer ?? makeBadgeLayer()).isHidden = false
         } else {
-            badgeView?.isHidden = true
+            badgeLayer?.isHidden = true
         }
         if let color = bookmarkColor, color.isFavorite {
+            let resolved = traits.map { color.uiColor.resolvedColor(with: $0) } ?? color.uiColor
             if isShinagaki {
-                favoriteMarkView?.isHidden = true
-                let border = favoriteBorderView ?? makeFavoriteBorderView()
+                favoriteMarkLayer?.isHidden = true
+                let border = favoriteBorderLayer ?? makeFavoriteBorderLayer()
                 border.isHidden = false
-                border.layer.borderColor = color.uiColor.cgColor
+                border.borderColor = resolved.cgColor
             } else {
-                let mark = favoriteMarkView ?? makeFavoriteMarkView()
+                let mark = favoriteMarkLayer ?? makeFavoriteMarkLayer()
                 mark.isHidden = false
-                mark.backgroundColor = color.uiColor
-                favoriteBorderView?.isHidden = true
+                mark.backgroundColor = resolved.cgColor
+                favoriteBorderLayer?.isHidden = true
             }
         } else {
-            favoriteMarkView?.isHidden = true
-            favoriteBorderView?.isHidden = true
+            favoriteMarkLayer?.isHidden = true
+            favoriteBorderLayer?.isHidden = true
         }
-    }
-
-    private func updateBorderColors() {
-        layer.borderColor = UIColor.separator.withAlphaComponent(0.24)
-            .resolvedColor(with: traitCollection).cgColor
     }
 
     static func circleKey(_ circle: ExploreCircle) -> String {
@@ -662,6 +826,15 @@ final class ExploreGalleryArtworkView: UIView {
         let data = cover.data
         let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let image = UIImage(data: data) else { return nil }
+            // The layers show the bitmap as it is stored, so a cover stored
+            // turned is drawn upright first.
+            if image.imageOrientation != .up {
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = image.scale
+                return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+                    image.draw(at: .zero)
+                }
+            }
             return image.preparingForDisplay() ?? image
         }.value
         guard let image else { return nil }
@@ -747,9 +920,9 @@ final class ExploreGalleryCoverPrefetcher {
         #if DEBUG
             ExploreGalleryZoomProbe.shared?.count(.coverPrefetch)
         #endif
-        let circleKey = ExploreGalleryArtworkView.circleKey(circle)
+        let circleKey = ExploreGalleryArtwork.circleKey(circle)
         loads[key] = Task { [weak self] in
-            let decoded = await ExploreGalleryArtworkView.load(
+            let decoded = await ExploreGalleryArtwork.load(
                 circle, model: model, pixelSize: pixelSize, aspectRatio: aspectRatio, circleKey: circleKey
             )
             if let decoded {
