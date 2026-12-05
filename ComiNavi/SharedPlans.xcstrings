@@ -3642,7 +3642,7 @@
       }
     },
     "%lld bought" : {
-      "comment" : "How many of your wants are bought",
+      "comment" : "Decide: this many copies were bought",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3653,7 +3653,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld点買えた"
+            "value" : "%lld個買えた"
           }
         },
         "ko" : {
