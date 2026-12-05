@@ -55,7 +55,9 @@ struct SharedPlanPlanContentBuilder {
     static func notices(model: SharedPlanPlanModel, board: SharedPlanBoard) -> SharedPlanPlanNotices {
         var result = SharedPlanPlanNotices()
         let store = model.store
-        if store.documentSnapshots[model.planID]?.syncIssue != nil {
+        if store.documentSnapshots[model.planID]?.syncIssue != nil
+            || store.localEditLimit(planID: model.planID) != nil
+        {
             result.notices.append(.unsent)
         }
         if !model.openDecisions.isEmpty { result.notices.append(.decide) }

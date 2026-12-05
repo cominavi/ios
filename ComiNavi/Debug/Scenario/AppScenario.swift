@@ -33,11 +33,17 @@ final class AppScenario: Sendable {
         /// `summer-run` on a device that has never connected to the plan, so
         /// it holds no offline edit permission and editing is disabled.
         case summerRunNoLease = "summer-run-no-lease"
+        /// `summer-run` where the server refuses this device's first sync
+        /// frame as an invalid change, so the plan holds unsent changes
+        /// until Try Again.
+        case summerRunUnsent = "summer-run-unsent"
 
         var hasTeam: Bool { [.team, .teamLive, .invite].contains(self) }
         var hasFriends: Bool { ScenarioSeed.peerPlan(for: self) != nil }
         /// The sync socket never opens, as for a device offline since joining.
         var refusesSync: Bool { self == .summerRunNoLease }
+        /// The first sync frame is refused with `invalid_plan_operation`.
+        var rejectsFirstSyncFrame: Bool { self == .summerRunUnsent }
         var hasPendingInvitation: Bool { self == .invite }
         var seedsStoredXImport: Bool { hasTeam }
         var defaultPeerMode: PeerMode { self == .teamLive ? .live : .off }

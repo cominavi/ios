@@ -233,7 +233,7 @@ enum ScenarioSeed {
         case .signedOut, .signedIn, .xImport: []
         case .team, .teamLive: [planA, planB, planC]
         case .invite: [planA, planB, planC, planD]
-        case .summerRun, .summerRunNoLease: [summerRun]
+        case .summerRun, .summerRunNoLease, .summerRunUnsent: [summerRun]
         }
     }
 
@@ -242,7 +242,7 @@ enum ScenarioSeed {
         switch scenario {
         case .signedOut, .signedIn, .xImport: nil
         case .team, .teamLive, .invite: (planA, peerScript)
-        case .summerRun, .summerRunNoLease: (summerRun, summerRunPeerScript)
+        case .summerRun, .summerRunNoLease, .summerRunUnsent: (summerRun, summerRunPeerScript)
         }
     }
 

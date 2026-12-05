@@ -225,7 +225,7 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
   launch [app args...]     Terminate and relaunch (e.g. launch -cominavi-demo-data)
   scenario <name> [tab] [app args...]
                            Relaunch in a Debug scenario (signed-out, signed-in, team, team-live,
-                           invite, x-import, summer-run, summer-run-no-lease) on a tab
+                           invite, x-import, summer-run, summer-run-no-lease, summer-run-unsent) on a tab
                            (map, explore, plans, profile; default plans) in English,
                            and wait until the tab is up. Add -cominavi-scenario-date
                            2024-08-11T10:30 to make it that moment (venue time), e.g. a
@@ -391,7 +391,7 @@ case "${cmd}" in
     "${axe_bin}" "${pinch_args[@]}"
     ;;
   scenario)
-    name="${1:?scenario needs a name: signed-out, signed-in, team, team-live, invite, x-import, summer-run or summer-run-no-lease}"
+    name="${1:?scenario needs a name: signed-out, signed-in, team, team-live, invite, x-import, summer-run, summer-run-no-lease or summer-run-unsent}"
     tab="${2:-plans}"
     shift $(( $# >= 2 ? 2 : 1 ))
     case "${tab}" in

@@ -301,7 +301,10 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
         let isFirstApply = old.numberOfItems == 0
         let layoutChanged = appliedLayoutKey != nil && appliedLayoutKey != content.layoutKey
         appliedLayoutKey = content.layoutKey
-        let anchor = firstVisibleAnchor()
+        // A list resting at the top stays at the top, so a notice that
+        // arrives there is seen; further down, the reading position holds.
+        let isAtTop = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top + 1
+        let anchor = isAtTop ? nil : firstVisibleAnchor()
         let insertsAbove = !layoutChanged && anchor.map { anchor in
             Self.position(of: anchor.id, in: old) != Self.position(of: anchor.id, in: snapshot)
         } ?? false

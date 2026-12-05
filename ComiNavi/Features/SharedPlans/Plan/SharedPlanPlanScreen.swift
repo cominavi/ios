@@ -7,6 +7,7 @@ struct SharedPlanPlanNavigation {
     var openYourWants: () -> Void = {}
     var openOwes: () -> Void = {}
     var openActivity: () -> Void = {}
+    var openUnsent: () -> Void = {}
     var addItem: (Int) -> Void = { _ in }
     /// Add to Plan (§5.8), opened from `plus` or the empty plan.
     var addCircles: ((SharedPlanAddCirclesSheet.Start) -> Void)?
@@ -81,6 +82,9 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             .onChange(of: model.board == nil) { _, isNil in
                 if !isNil, notices == SharedPlanPlanNotices() { decideNotices() }
             }
+            // Unsent changes are news whenever they happen; the notices
+            // are decided again so the row can open Unsent Changes.
+            .onChange(of: hasUnsentChanges) { decideNotices() }
             .task(id: model.planID) { await model.load() }
             // A catalog that opens after the plan names its circles then.
             .task(id: model.isCatalogOpen) {
@@ -100,6 +104,11 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                     }
                 }
             }
+    }
+
+    private var hasUnsentChanges: Bool {
+        model.store.documentSnapshots[model.planID]?.syncIssue != nil
+            || model.store.localEditLimit(planID: model.planID) != nil
     }
 
     private var lensBarIsInList: Bool {
@@ -337,8 +346,10 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 if let wcID = Int(id.split(separator: ":").last ?? "") { navigation.addItem(wcID) }
             } else if id == "you:wants" {
                 navigation.openYourWants()
-            } else if id == "notice:invite" || id == "notice:unsent" {
+            } else if id == "notice:invite" {
                 navigation.openPeople()
+            } else if id == "notice:unsent" {
+                navigation.openUnsent()
             } else if id == "notice:decide" {
                 openFirstDecision()
             } else if id == "notice:owes" {

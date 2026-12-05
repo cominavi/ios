@@ -3011,6 +3011,41 @@
         }
       }
     },
+    "%@ unsent changes" : {
+      "comment" : "Unsent Changes: the exported file's name; the argument is the plan's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unsent changes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未送信の変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 보내지 않은 변경"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未发送的更改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未傳送的更改"
+          }
+        }
+      }
+    },
     "%@ wants %@" : {
       "comment" : "Activity: someone added a want; the second argument is the item and how many",
       "localizations" : {
@@ -3649,6 +3684,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 件已買到的物品沒有價格"
+          }
+        }
+      }
+    },
+    "%lld changes waiting" : {
+      "comment" : "Unsent Changes: how many changes this iPhone holds",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change waiting"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes waiting"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信待ちの変更：%lld件"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내기를 기다리는 변경 %lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待发送的更改：%lld 项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待傳送的更改：%lld 項"
           }
         }
       }
@@ -7304,6 +7386,76 @@
         }
       }
     },
+    "Discard Changes" : {
+      "comment" : "Unsent Changes: confirm dropping the unsent changes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard Changes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更を破棄"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경 버리기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃更改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捨棄更改"
+          }
+        }
+      }
+    },
+    "Discard My Unsent Changes…" : {
+      "comment" : "Unsent Changes: drop the changes this iPhone could not send",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard My Unsent Changes…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できなかった変更を破棄…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내지 못한 변경 버리기…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃未发送的更改…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捨棄未傳送的更改…"
+          }
+        }
+      }
+    },
     "Discard the selected circle?" : {
       "comment" : "Add to Plan: leaving with one circle selected",
       "localizations" : {
@@ -7335,6 +7487,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放棄已選的社團？"
+          }
+        }
+      }
+    },
+    "Discard your unsent changes?" : {
+      "comment" : "Unsent Changes: confirmation title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard your unsent changes?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できなかった変更を破棄しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내지 못한 변경을 버릴까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要放弃未发送的更改吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捨棄未傳送的更改嗎？"
           }
         }
       }
@@ -7860,6 +8047,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部賣完"
+          }
+        }
+      }
+    },
+    "Export a Copy" : {
+      "comment" : "Unsent Changes: save the unsent changes as a file",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export a Copy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーを書き出す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사본 내보내기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出副本"
           }
         }
       }
@@ -14536,6 +14758,41 @@
         }
       }
     },
+    "Support code: %@" : {
+      "comment" : "Unsent Changes: a code to quote when asking for help",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support code: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サポートコード：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지원 코드: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持代码：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支援代碼：%@"
+          }
+        }
+      }
+    },
     "Tap I'll Buy on anything that needs a buyer." : {
       "comment" : "Empty To Buy lens description",
       "localizations" : {
@@ -14746,6 +15003,41 @@
         }
       }
     },
+    "The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them." : {
+      "comment" : "Unsent Changes: what discarding does",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPhoneのプランは、ほかのメンバーが見ている内容に戻ります。あとで必要になりそうなら、先にコピーを書き出してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone의 플랜이 다른 멤버가 보는 내용으로 돌아가요. 나중에 필요할 수도 있다면 먼저 사본을 내보내세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 上的计划会恢复成其他成员看到的样子。如果之后可能还要用，请先导出副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPhone 上的計畫會恢復成其他成員看到的樣子。如果之後可能還要用，請先匯出副本"
+          }
+        }
+      }
+    },
     "The price per item, if you know it. Used for who owes whom." : {
       "comment" : "Footer of the price field",
       "localizations" : {
@@ -14777,6 +15069,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果知道，請填寫單價，用於結算"
+          }
+        }
+      }
+    },
+    "These changes couldn't be sent to the plan. Your copy on this iPhone still has them." : {
+      "comment" : "Unsent Changes: what happened",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These changes couldn't be sent to the plan. Your copy on this iPhone still has them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この変更はプランに送信できませんでした。このiPhoneのコピーには残っています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 변경을 플랜에 보내지 못했어요. 이 iPhone의 사본에는 남아 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些更改没能发送到计划。这台 iPhone 上的副本仍然保留着它们"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些更改沒能傳送到計畫。這台 iPhone 上的副本仍然保留著它們"
           }
         }
       }
@@ -14917,6 +15244,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個社團已從計畫中刪除"
+          }
+        }
+      }
+    },
+    "This iPhone has %@ changes waiting. Connect to send them before making more." : {
+      "comment" : "Unsent Changes: too many changes are waiting to be sent",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone has %@ changes waiting. Connect to send them before making more."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信待ちの変更が%@件あります。続けるには接続して送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내기를 기다리는 변경이 %@개 있어요. 더 바꾸기 전에 연결해서 보내 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 有 %@ 项更改等待发送。请先联网发送，再继续修改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPhone 有 %@ 項更改等待傳送。請先連網傳送，再繼續修改"
+          }
+        }
+      }
+    },
+    "This iPhone's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes." : {
+      "comment" : "Unsent Changes: the copy cannot be repaired",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPhoneのプランを、ほかのメンバーのプランと合わせられません。変更を残すにはコピーを書き出してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone의 플랜을 다른 멤버의 플랜과 맞출 수 없어요. 변경을 남겨 두려면 사본을 내보내세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 上的计划无法与其他成员的对上。要保留你的更改，请导出副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPhone 上的計畫無法與其他成員的對上。要保留你的更改，請匯出副本"
           }
         }
       }
@@ -16421,6 +16818,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接下來可以邀請朋友"
+          }
+        }
+      }
+    },
+    "You can no longer edit this plan, so these changes can't be sent. Export a copy to keep them." : {
+      "comment" : "Unsent Changes: the person lost edit access",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can no longer edit this plan, so these changes can't be sent. Export a copy to keep them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランを編集できなくなったため、変更を送信できません。残すにはコピーを書き出してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랜을 더 이상 편집할 수 없어서 변경을 보낼 수 없어요. 남겨 두려면 사본을 내보내세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已无法编辑这个计划，所以这些更改无法发送。要保留它们，请导出副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已無法編輯這個計畫，所以這些更改無法傳送。要保留它們，請匯出副本"
           }
         }
       }

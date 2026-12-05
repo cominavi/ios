@@ -41,6 +41,7 @@ bar is up, and for `map` and `explore` when the catalog has opened.
 | `x-import` | `signed-in`, with a working Import from X. | The import form, progress, and result. |
 | `summer-run` | Mika and five friends in one plan, Summer Run, with Day 1 and Day 2 circles, every item status and every kind of decision. Friends edit only when asked. | Shared Plans board, item statuses, decisions, notes, people. |
 | `summer-run-no-lease` | `summer-run` on a device that has never connected to the plan: the sync socket is refused and editing is disabled. | The disabled-editing state (design §8.1). |
+| `summer-run-unsent` | `summer-run` where the server refuses the first sync frame as an invalid change (`SP-SC-001`); later sessions sync normally. | The "Some changes weren't sent" notice and Unsent Changes (design §5.19): Try Again clears it. |
 
 The data:
 
@@ -144,6 +145,7 @@ The scenario writes these lines (category `scenario`):
 | `Cancelled by the caller: <request>` | The app cancelled a request, for example the first plan list fetch when the Shared Plans screen restarts its refresh. Normal. |
 | `Refused <method> <url>` | The app called a service API that the scenario does not fake. |
 | `Sync refused: this scenario's device has never connected` | `summer-run-no-lease` refused the sync socket, as intended. |
+| `Sync session refused with invalid_plan_operation` | `summer-run-unsent` refused its first frame, as intended. |
 | `Sync session refused with <code>: <reason>` | The app sent a sync frame that the real backend refuses. The fake answers as the backend does, with an error that is never retryable and a closed socket, so the app quarantines the plan instead of reconnecting. A bug. |
 
 ## Pinch

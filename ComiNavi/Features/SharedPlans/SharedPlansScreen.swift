@@ -16,6 +16,8 @@ enum SharedPlansRoute: Hashable {
     case unpriced(String)
     /// The plan's activity (§5.17).
     case activity(String)
+    /// Changes this iPhone could not send (§5.19).
+    case unsent(String)
     /// A circle with its item sheet or Decide sheet open on top, from
     /// Activity or a notification (§4.2).
     case circleFocus(planID: String, wcID: Int, focus: SharedPlanCircleFocus)
@@ -129,6 +131,8 @@ struct SharedPlansScreen: View {
                         }
                     case let .activity(planID):
                         SharedPlanActivityScreen(model: model(planID))
+                    case let .unsent(planID):
+                        SharedPlanUnsentScreen(model: model(planID))
                     case let .people(planID):
                         SharedPlanPeopleScreen(
                             model: model(planID),
@@ -272,6 +276,7 @@ struct SharedPlansScreen: View {
                 },
                 openOwes: { navigationPath.append(.owes(planID)) },
                 openActivity: { navigationPath.append(.activity(planID)) },
+                openUnsent: { navigationPath.append(.unsent(planID)) },
                 addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
                 addCircles: { presentedSheet = .addCircles(planID: planID, start: $0) },
                 rename: canRename(planID) ? { name in rename(planID, to: name) } : nil

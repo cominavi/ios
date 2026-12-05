@@ -45,10 +45,13 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     /// error frame that is never retryable, then closes the socket.
     private struct SyncRefusal: Error {
         /// The backend's code: `invalid_sync_frame`,
-        /// `sync_sequence_violation`, or `frame_receipt_violation`.
+        /// `sync_sequence_violation`, `frame_receipt_violation`, or
+        /// `invalid_plan_operation`.
         let code: String
         /// Why, for the scenario log. The app gets the backend's message.
         let reason: String
+        /// The support code an `invalid_plan_operation` carries.
+        var supportCode: String?
     }
 
     /// What the backend sends with each refusal code above
@@ -73,6 +76,8 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     /// Every sync session the app opened, for tests that check edits travel
     /// on the open socket instead of a new one.
     private(set) var openedSessionCount = 0
+    /// `summer-run-unsent` refuses one frame, then syncs normally.
+    private var hasRejectedFirstSyncFrame = false
     private var mutationResults: [UUID: SharedPlanMutationResult] = [:]
     private var createdInvitations: [UUID: SharedPlanCreatedInvitation] = [:]
     private var invitationPlans: [String: String] = [:]
@@ -434,6 +439,14 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
               let document = plans[connection.planID]?.document
         else { return }
         do {
+            if scenario.rejectsFirstSyncFrame, !hasRejectedFirstSyncFrame {
+                hasRejectedFirstSyncFrame = true
+                throw SyncRefusal(
+                    code: "invalid_plan_operation",
+                    reason: "summer-run-unsent refuses the first sync frame",
+                    supportCode: "SP-SC-001"
+                )
+            }
             // The backend's order: the envelope, then the frame receipt,
             // then the sequence number, then the Automerge message.
             guard let frame = try? JSONDecoder().decode(SharedPlanClientSyncFrame.self, from: data),
@@ -544,7 +557,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
             code: refusal.code,
             message: Self.refusalMessage,
             retryable: false,
-            details: nil
+            details: refusal.supportCode.map { SharedPlanSyncErrorFrame.Details(supportCode: $0) }
         )
         if let data = try? JSONEncoder().encode(frame) {
             await connection.socket.deliver(data)
