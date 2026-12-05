@@ -186,7 +186,10 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         # 14: the venue boundary covers OpenStreetMap; buildings and halls.
         layer("venue-site-fill", "fill", "venue-base", 14, is_class("site"), paint={"fill-color": c["site"]}),
         layer("venue-site-outline", "line", "venue-base", 14, is_class("site"), paint={"line-color": c["siteLine"], "line-width": 1}),
-        # 15.5: walkways.
+        layer("venue-building-fill", "fill", "venue-base", 14, is_class("building"), paint={"fill-color": c["building"]}),
+        layer("venue-building-outline", "line", "venue-base", 14, is_class("building"), paint={"line-color": c["buildingLine"], "line-width": 1}),
+        # 15.5: walkways, above the buildings: many run inside one (the Entrance
+        # Hall, the Galleria, the South Halls 2F passage).
         layer("venue-walkway-fill", "fill", "venue-base", 15.5, walkway_polygon, paint={"fill-color": c["walkway"]}),
         layer("venue-walkway-outline", "line", "venue-base", 15.5, walkway_polygon, paint={"line-color": c["walkwayLine"], "line-width": 0.8}),
         layer(
@@ -198,8 +201,6 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             layout={"line-cap": "round", "line-join": "round"},
             paint={"line-color": c["path"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1.2, 19, 3], "line-dasharray": [2, 1.5]},
         ),
-        layer("venue-building-fill", "fill", "venue-base", 14, is_class("building"), paint={"fill-color": c["building"]}),
-        layer("venue-building-outline", "line", "venue-base", 14, is_class("building"), paint={"line-color": c["buildingLine"], "line-width": 1}),
         layer("venue-hall-fill", "fill", "venue-base", 14, is_class("hall"), paint={"fill-color": c["hall"]}),
         # 15.5: the purpose of each hall on the selected day.
         layer(
