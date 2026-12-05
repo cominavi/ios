@@ -3096,7 +3096,7 @@ final class SharedPlanStore {
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
         if let coordinator = syncCoordinators[planID] {
-            Task { await coordinator.restartAfterDurableMutation() }
+            Task { await coordinator.localChangesAvailable() }
         }
         return true
     }
@@ -3289,7 +3289,7 @@ final class SharedPlanStore {
 
     /// A coordinator owns a session that is permanently bound to one document
     /// actor. Replacing the document must first fence and stop that session;
-    /// ordinary mutations of the same actor use restartAfterDurableMutation.
+    /// ordinary mutations of the same actor wake it with localChangesAvailable.
     @discardableResult
     private func detachSyncCoordinator(planID: String) async -> Bool {
         syncCoordinatorBindings[planID] = nil

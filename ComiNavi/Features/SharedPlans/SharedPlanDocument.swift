@@ -90,6 +90,19 @@ struct SharedPlanDurableMutationResult: Sendable {
     let circleKeys: [SharedPlanCircleKey]
 }
 
+/// The outcome of a durable batch (design §3.4, §9.3).
+struct SharedPlanDurableBatchResult: Sendable {
+    let snapshot: SharedPlanDocumentSnapshot
+    let circleKeys: [SharedPlanCircleKey]
+    /// The operations that changed the document, in batch order.
+    let committedOperationIDs: [UUID]
+    /// How many leading mutations ran, including ones that changed nothing.
+    let completedCount: Int
+    /// What stopped the batch part way, if anything. The completed
+    /// operations stay recorded and persisted.
+    let failure: SharedPlanError?
+}
+
 struct SharedPlanEncodedChange: Equatable, Sendable {
     let hash: String
     let actorID: String
@@ -319,9 +332,8 @@ actor SharedPlanAutomergeDocument {
         )
     }
 
-    /// Applies a domain mutation to an isolated clone, persists the clone and
-    /// its semantic operation, and only then swaps it into the live actor.
-    /// Reads continue to see the prior document while persistence is pending.
+    /// Applies one domain mutation and persists the result before returning.
+    /// Returns nil when the mutation changes nothing.
     func performDurableMutation(
         _ mutation: SharedPlanDurableMutation,
         operationID: UUID,
@@ -339,75 +351,108 @@ actor SharedPlanAutomergeDocument {
                 received: pendingOperationIDs.count
             )
         }
+        let earlierPending = pendingOperationIDs.filter { $0 != operationID }
+        guard let result = try await performDurableBatch(
+            [(mutation, operationID)],
+            actorUserID: actorUserID,
+            authoredAt: authoredAt,
+            pendingOperationIDs: earlierPending,
+            persist: persist
+        ) else { return nil }
+        if let failure = result.failure { throw failure }
+        return SharedPlanDurableMutationResult(
+            snapshot: result.snapshot,
+            circleKeys: result.circleKeys
+        )
+    }
+
+    /// Applies an ordered batch on the live document, one Automerge change
+    /// and semantic operation per mutation as the server requires, and
+    /// persists once (design §9.2, §9.3). It neither clones the document
+    /// nor drops the live sync state, so the open socket sends the new
+    /// changes incrementally.
+    ///
+    /// A mutation that fails stops the batch; the operations before it stay
+    /// and are reported with the failure. If nothing changed, the failure is
+    /// thrown. If persistence fails, the document rolls back to the heads it
+    /// had before the batch. Sync frames cannot be generated or received
+    /// while the batch persists (`isPersistingDurableMutation`), so no
+    /// unpersisted change leaves the device.
+    func performDurableBatch(
+        _ mutations: [(SharedPlanDurableMutation, UUID)],
+        actorUserID: String,
+        authoredAt: Date,
+        pendingOperationIDs: [UUID],
+        persist: @Sendable (
+            SharedPlanDocumentSnapshot,
+            [SharedPlanCircleKey]
+        ) async throws -> Void
+    ) async throws -> SharedPlanDurableBatchResult? {
         guard !isPersistingDurableMutation else {
             throw SharedPlanError.persistenceFailed
         }
         isPersistingDurableMutation = true
         defer { isPersistingDurableMutation = false }
 
-        let liveDocument = document
-        let liveCirclesObject = circlesObject
-        let liveOperationsObject = operationsObject
-        let liveRetainedPayloadBytes = try retainedOperationPayloadBytes()
-        let stagedDocument = try Document(liveDocument.save())
-        stagedDocument.actor = ActorId(uuid: replicaID)
-        let stagedMetadata = try Self.metadata(in: stagedDocument)
-        document = stagedDocument
-        circlesObject = stagedMetadata.circles
-        operationsObject = stagedMetadata.operations
-        // Do not query the staged clone's heads before its first write:
-        // Automerge Swift can otherwise materialize an empty actor change.
-        pendingRetainedPayloadBytes = liveRetainedPayloadBytes
-
-        do {
-            let changed = try apply(
-                mutation,
-                operationID: operationID,
-                actorUserID: actorUserID,
-                authoredAt: authoredAt,
-                allowingDurableMutation: true
-            )
-            guard changed else {
-                pendingRetainedPayloadBytes = nil
-                document = liveDocument
-                circlesObject = liveCirclesObject
-                operationsObject = liveOperationsObject
-                return nil
+        let previousHeads = document.heads()
+        var committed: [UUID] = []
+        var completed = 0
+        var failure: SharedPlanError?
+        for (mutation, operationID) in mutations {
+            let pendingAfter = pendingOperationIDs.count + committed.count + 1
+            guard pendingAfter <= Self.maximumUnacknowledgedOperations else {
+                failure = .planSyncBacklogLimit(
+                    maximum: Self.maximumUnacknowledgedOperations,
+                    received: pendingAfter
+                )
+                break
             }
+            do {
+                if try apply(
+                    mutation,
+                    operationID: operationID,
+                    actorUserID: actorUserID,
+                    authoredAt: authoredAt,
+                    allowingDurableMutation: true
+                ) {
+                    committed.append(operationID)
+                }
+                completed += 1
+            } catch {
+                failure = (error as? SharedPlanError) ?? .persistenceFailed
+                break
+            }
+        }
+        guard !committed.isEmpty else {
+            if let failure { throw failure }
+            return nil
+        }
 
-            let result = SharedPlanDurableMutationResult(
-                snapshot: snapshot(
-                    pendingOperationIDs: pendingOperationIDs,
-                    localEditLimit: pendingOperationIDs.count
-                        == Self.maximumUnacknowledgedOperations
-                        ? .syncBacklog(
-                            maximum: Self.maximumUnacknowledgedOperations,
-                            pending: pendingOperationIDs.count
-                        )
-                        : nil
-                ),
-                circleKeys: try circleKeys()
-            )
-            // The unpersisted clone must not be observable during this await.
-            document = liveDocument
-            circlesObject = liveCirclesObject
-            operationsObject = liveOperationsObject
-            try await persist(result.snapshot, result.circleKeys)
-
-            document = stagedDocument
-            circlesObject = stagedMetadata.circles
-            operationsObject = stagedMetadata.operations
-            // SyncState belongs to the previous in-memory document. A caller
-            // reconnects with fresh state and new raw frame IDs.
-            syncStates.removeAll()
-            return result
+        let pending = pendingOperationIDs + committed
+        let snapshot = snapshot(
+            pendingOperationIDs: pending,
+            localEditLimit: pending.count == Self.maximumUnacknowledgedOperations
+                ? .syncBacklog(
+                    maximum: Self.maximumUnacknowledgedOperations,
+                    pending: pending.count
+                )
+                : nil
+        )
+        let circleKeys: [SharedPlanCircleKey]
+        do {
+            circleKeys = try self.circleKeys()
+            try await persist(snapshot, circleKeys)
         } catch {
-            pendingRetainedPayloadBytes = nil
-            document = liveDocument
-            circlesObject = liveCirclesObject
-            operationsObject = liveOperationsObject
+            try rollBack(toHeads: previousHeads)
             throw error
         }
+        return SharedPlanDurableBatchResult(
+            snapshot: snapshot,
+            circleKeys: circleKeys,
+            committedOperationIDs: committed,
+            completedCount: completed,
+            failure: failure
+        )
     }
 
     /// Replays one already-durable semantic operation into a fresh
@@ -3513,7 +3558,9 @@ actor SharedPlanAutomergeDocument {
         timestamp: Date,
         _ body: () throws -> Void
     ) throws {
-        let backup = document.save()
+        // Heads before any write; a failure rolls back to them instead of
+        // saving the whole document before every change.
+        let backupHeads = document.heads()
         let initialOperationCount = document.keys(obj: operationsObject).count
         if pendingRetainedPayloadBytes == nil {
             // Seed the transaction before any Automerge write. Calling heads
@@ -3544,9 +3591,15 @@ actor SharedPlanAutomergeDocument {
             pendingRetainedPayloadBytes = nil
         } catch {
             pendingRetainedPayloadBytes = nil
-            try restore(from: backup)
+            try rollBack(toHeads: backupHeads)
             throw error
         }
+    }
+
+    /// Restores the document as it was at `heads`, dropping later local
+    /// changes. Used only when a write or its persistence fails.
+    private func rollBack(toHeads heads: Set<ChangeHash>) throws {
+        try restore(from: document.forkAt(heads: heads).save())
     }
 
     private func appendNeedOperation(
