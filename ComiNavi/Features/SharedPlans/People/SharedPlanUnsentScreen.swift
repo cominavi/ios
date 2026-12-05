@@ -99,7 +99,7 @@ struct SharedPlanUnsentScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: Self.explanation(issue: issue, limit: limit))
                 .font(.body)
-            if pendingCount > 0 {
+            if pendingCount > 0, !isSettled {
                 Text("\(pendingCount) changes waiting", tableName: "SharedPlans", comment: "Unsent Changes: how many changes this iPhone holds")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -114,8 +114,13 @@ struct SharedPlanUnsentScreen: View {
         .padding(.vertical, 4)
     }
 
-    /// What happened, in one or two sentences.
+    /// What happened, in one or two sentences. With nothing unsent, for
+    /// example when the screen is reached just after Try Again worked, it
+    /// says so instead of warning about changes that are gone.
     static func explanation(issue: SharedPlanSyncIssue?, limit: SharedPlanLocalEditLimit?) -> String {
+        if issue == nil, limit == nil {
+            return String(localized: "Everything on this iPhone was sent to the plan.", table: "SharedPlans", comment: "Unsent Changes: nothing is waiting any more")
+        }
         switch issue {
         case .membershipRevoked, .roleChanged:
             return String(localized: "You can no longer edit this plan, so these changes can't be sent. Export a copy to keep them.", table: "SharedPlans", comment: "Unsent Changes: the person lost edit access")

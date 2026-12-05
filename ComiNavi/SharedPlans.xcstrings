@@ -8180,6 +8180,41 @@
         }
       }
     },
+    "Everything on this iPhone was sent to the plan." : {
+      "comment" : "Unsent Changes: nothing is waiting any more",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything on this iPhone was sent to the plan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPhoneの変更はすべてプランに送信されました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone의 변경을 모두 플랜에 보냈어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 上的更改都已发送到计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPhone 上的更改都已傳送到計畫"
+          }
+        }
+      }
+    },
     "Everything sold out" : {
       "comment" : "Decide: label of the whole-circle sold-out mark",
       "localizations" : {

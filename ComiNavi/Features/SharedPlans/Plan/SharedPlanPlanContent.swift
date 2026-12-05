@@ -41,6 +41,19 @@ struct SharedPlanPlanNotices: Equatable {
     var showsYourWants = false
     /// Someone changed the plan in the last 24 hours (§5.2.4).
     var showsLatestActivity = false
+
+    /// Puts the unsent row in or takes it out as the store says, without
+    /// the board: it goes the moment nothing is unsent (§5.19), even while
+    /// a fresh sync session waits for the member list. Can't Edit gives
+    /// way to it, as in the full decision.
+    mutating func follow(hasUnsentChanges: Bool) {
+        if hasUnsentChanges {
+            notices.removeAll { $0 == .cantEdit }
+            if !notices.contains(.unsent) { notices.insert(.unsent, at: 0) }
+        } else {
+            notices.removeAll { $0 == .unsent }
+        }
+    }
 }
 
 /// Builds the Plan screen's rows.

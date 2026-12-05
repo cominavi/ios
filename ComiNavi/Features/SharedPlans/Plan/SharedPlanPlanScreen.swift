@@ -26,6 +26,9 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     @State private var actions: SharedPlanActionCenter
     @State private var lens: SharedPlanBoard.Lens
     @State private var notices = SharedPlanPlanNotices()
+    /// The notices were decided while the board was away; they are decided
+    /// again when it is back.
+    @State private var noticesWaitForBoard = false
     @State private var memory = SharedPlanLensMemory()
     @State private var openItem: SharedPlanItemReference?
     @State private var decide: SharedPlanDecideReference?
@@ -86,7 +89,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             // The board waits for the member list on a first open; the
             // notices are decided when it arrives, not from the skeleton.
             .onChange(of: model.board == nil) { _, isNil in
-                if !isNil, notices == SharedPlanPlanNotices() { decideNotices() }
+                if !isNil, notices == SharedPlanPlanNotices() || noticesWaitForBoard { decideNotices() }
             }
             // Unsent changes are news whenever they happen; the notices
             // are decided again so the row can open Unsent Changes.
@@ -337,7 +340,15 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
 
     private func decideNotices() {
         memory.reset()
-        guard let board = model.board else { return }
+        guard let board = model.board else {
+            // Try Again starts a fresh sync session, and the board waits
+            // for its member list; the unsent row still goes at once, and
+            // the rest is decided when the board is back.
+            notices.follow(hasUnsentChanges: hasUnsentChanges)
+            noticesWaitForBoard = true
+            return
+        }
+        noticesWaitForBoard = false
         notices = SharedPlanPlanContentBuilder.notices(model: model, board: board)
     }
 
