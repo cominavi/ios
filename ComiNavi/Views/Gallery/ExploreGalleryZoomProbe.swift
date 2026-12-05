@@ -106,6 +106,9 @@ final class ExploreGalleryZoomProbe {
         /// A card's text block drawn into a bitmap (none when a bitmap for
         /// the same text, width and appearance is kept).
         case textDrawn
+        /// A card built ahead that came on screen before its text, drawn
+        /// off the main thread, had arrived, and drew it on the main thread.
+        case textDrawnLate
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?

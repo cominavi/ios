@@ -145,6 +145,9 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
         if accessibilityElementsHidden == drawn {
             accessibilityElementsHidden = !drawn
         }
+        if drawn {
+            card.drawTextIfWaiting()
+        }
     }
 
     /// The layout gives every cell its size; asking the cell would only run
@@ -238,11 +241,20 @@ final class ExploreGalleryCardView: UIView {
         setNeedsLayout()
     }
 
-    #if DEBUG
-        /// The card's text is being drawn off the main thread and not shown
-        /// yet (see the zoom probe).
-        var isWaitingForText: Bool { textKey != nil && text == nil }
-    #endif
+    /// The card's text is being drawn off the main thread and not shown yet.
+    var isWaitingForText: Bool { textKey != nil && text == nil }
+
+    /// A card built ahead that comes on screen before its text, drawn off
+    /// the main thread, has arrived draws it now: no card shows without it.
+    func drawTextIfWaiting() {
+        guard isWaitingForText, let content, let spec = ExploreGalleryCardTextImage.Spec(content: content),
+              spec.key == textKey
+        else { return }
+        #if DEBUG
+            ExploreGalleryZoomProbe.shared?.count(.textDrawnLate)
+        #endif
+        show(ExploreGalleryCardTextImage.image(for: spec), spec: spec)
+    }
 
     private func show(_ text: ExploreGalleryCardTextImage?, spec: ExploreGalleryCardTextImage.Spec?) {
         self.text = text
