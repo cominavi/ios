@@ -1603,9 +1603,15 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         var next = cells(layout, in: view)
         XCTAssertEqual(previous.all.subtracting(next.all), [], "the release frame drops no cell")
         XCTAssertTrue(next.all.subtracting(previous.all).isSubset(of: next.drawn), "nor builds one ahead")
-        // Later settle frames keep building the arrangement it settles in
-        // and retire the others' cells, a few per frame.
-        var retired = 0
+        // Later settle frames keep building the arrangement it settles in,
+        // keep the cells of those either side (a pinch that catches the
+        // settle draws one of them at once) and retire the others' cells,
+        // a few per frame.
+        let neighbours = arrangements.neighbours(of: settle.columns)
+        let neighbourCells = next.all.filter {
+            neighbours.contains(ExploreGalleryLayout.columns(forSection: $0.section))
+        }
+        XCTAssertFalse(neighbourCells.isEmpty)
         for frame in 2..<60 {
             previous = next
             layout.setZoomFrame(
@@ -1617,9 +1623,8 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
             XCTAssertLessThanOrEqual(dropped.count, ExploreGalleryLayout.settleRetireBudget, "frame \(frame)")
             let built = next.all.subtracting(previous.all).subtracting(next.drawn)
             XCTAssertLessThanOrEqual(built.count, ExploreGalleryLayout.warmingLimit, "frame \(frame)")
-            retired += dropped.count
         }
-        XCTAssertGreaterThan(retired, 0)
+        XCTAssertTrue(neighbourCells.isSubset(of: next.all), "the settle keeps the neighbours' cells")
     }
 
     @MainActor

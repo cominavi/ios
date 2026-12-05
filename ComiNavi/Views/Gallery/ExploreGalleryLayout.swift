@@ -202,9 +202,20 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
                 retiring.append((layer.columns, item, distance))
             }
         }
+        // A settle keeps the cells of the arrangements next to the one it
+        // settles in, which it no longer draws: the rest builds them ahead
+        // anyway, and a pinch that catches the settle draws them at once.
+        var kept: Set<Int> = []
+        if changes == .settle, let heaviest = zoomFrame.layers.max(by: { $0.weight < $1.weight }) {
+            kept = arrangements.neighbours(of: heaviest.columns)
+        }
         for (columns, items) in aheadItems.merging(shownItems, uniquingKeysWith: { $0.union($1) })
             where !framed.contains(columns)
         {
+            if kept.contains(columns) {
+                ahead[columns, default: []].formUnion(items)
+                continue
+            }
             for item in items {
                 retiring.append((columns, item, .infinity))
             }
