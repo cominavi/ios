@@ -328,6 +328,9 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
             if isinstance(region, dict):
                 label = region.get("note") or "/".join(region.get("blocks") or [])
                 problems.extend(_check_fit(region, file, f"{where} region {index + 1} ({label})"))
+                spaces = region.get("spaces")
+                if spaces and spaces[0] > spaces[1]:
+                    problems.append(Problem(file, f"{where} region {index + 1} ({label})", f"spaces {spaces} runs backwards; write [first, last]"))
     return _dedupe(problems)
 
 
