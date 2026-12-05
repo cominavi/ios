@@ -564,16 +564,19 @@ struct SharedPlanCircleRow: View {
                 .background(Color.primary.opacity(0.08), in: .capsule)
                 .fixedSize()
         }
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                // Under the name a bare number would say nothing.
-                Text("\(data.itemCount) items", tableName: "SharedPlans", comment: "VoiceOver: a number of items")
-            } else {
-                Text(verbatim: "\(data.itemCount)")
+        // A circle with nothing wanted says so in the row under it.
+        if data.itemCount > 0 {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Under the name a bare number would say nothing.
+                    Text("\(data.itemCount) items", tableName: "SharedPlans", comment: "VoiceOver: a number of items")
+                } else {
+                    Text(verbatim: "\(data.itemCount)")
+                }
             }
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
         }
-        .font(.subheadline.monospacedDigit())
-        .foregroundStyle(.secondary)
     }
 }
 
