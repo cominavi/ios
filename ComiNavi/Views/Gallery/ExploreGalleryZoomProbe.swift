@@ -37,6 +37,9 @@ struct ExploreGalleryZoomProbeSnapshot {
     /// The touches before and after each change of the fingers that are
     /// down in this frame.
     var rebases: [(before: [CGPoint], after: [CGPoint])] = []
+    /// At `began`: where the touches were when the pair started, which the
+    /// first frame holds the content of; nil when that is where they are.
+    var startTouches: [CGPoint]?
 }
 
 @MainActor
@@ -391,6 +394,9 @@ final class ExploreGalleryZoomProbe {
         }
         if let clock = snapshot.releaseClock, snapshot.events.contains("release") {
             record.numbers("releaseClock", clock.map { $0.isNaN ? -1 : $0 })
+        }
+        if let start = snapshot.startTouches {
+            record.points("startTouches", start)
         }
         if !snapshot.rebases.isEmpty {
             // [[before x, y, ...], [after x, y, ...]] per change.

@@ -213,6 +213,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             /// The touches before and after each update in this frame that
             /// changed which fingers are down.
             var probeRebases: [(before: [CGPoint], after: [CGPoint])] = []
+            var probeStartTouches: [CGPoint]?
         #endif
 
         init(parent: ExploreGalleryCollection) {
@@ -658,6 +659,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 if start.touches != touches {
                     tracker.update(touches: touches, time: now, arrangements: arrangements)
                     #if DEBUG
+                        probeStartTouches = start.touches
                         followProbeFingerContent(
                             tracker.state, touches: touches, warming: tracker.warming, arrangements: arrangements
                         )
@@ -1663,6 +1665,8 @@ extension ExploreGalleryCollection.Coordinator: ExploreGalleryZoomProbeSource {
         snapshot.touchTime = probeTouchTime
         snapshot.releaseClock = probeReleaseClock
         snapshot.rebases = probeRebases
+        snapshot.startTouches = probeStartTouches
+        probeStartTouches = nil
         probeEvents = []
         probePresented = nil
         probeTouchTime = nil

@@ -18,7 +18,8 @@ prints:
 - fingers: the largest distance between a touch and the content first under
   it, through the cells of every drawn arrangement. A similarity transform
   cannot follow a twist of the fingers, so a rotating pinch adds
-  |angle| * distance / 2; that part is printed apart. In the rubber band
+  |angle| * distance / 2, the angle counted from where the pair started
+  (`startTouches` at `began`); that part is printed apart. In the rubber band
   the content lags the fingers by design; there the content is checked
   against the model's scale about the centroid. Limit 1 pt.
 - lock: for every arrangement in the frame, from the frame it joins the
@@ -594,6 +595,12 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
             layer_fingers = [row["fingerLayer"]]
         if "began" in (row.get("events") or []) or "rebase" in (row.get("events") or []):
             start_angle = None
+            # A pinch from rest holds the content that was under the pair
+            # where it started, before the recognizer took it: its turn
+            # counts from there.
+            start = row.get("startTouches") or []
+            if "began" in (row.get("events") or []) and len(start) == 2:
+                start_angle = math.atan2(start[1][1] - start[0][1], start[1][0] - start[0][0])
         for fingers in layer_fingers:
             if not touches or len(fingers) != len(touches):
                 continue
