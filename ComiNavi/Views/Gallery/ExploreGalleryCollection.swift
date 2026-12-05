@@ -930,7 +930,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             // At rest the search field is open or collapsed: open, its
             // height now is its full height.
-            zoomFieldSpan = searchFieldSpan()
+            _ = searchFieldSpan()
             collectionView.panGestureRecognizer.isEnabled = false
             longPress?.isEnabled = false
             handingOff = nil
@@ -995,12 +995,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // the scroll edge effects and the scroll indicator follow the
             // zoom as they follow a scroll, frame by frame.
             let targetY = frame.scrollOffsetY
-            // A pinch frame that opens or closes the search field spends
-            // 5 to 10 ms in UIKit on the bars; it builds no cell ahead, and
-            // the frames after it catch up.
-            if changes == .pinch, searchFieldMoves(from: currentY, to: targetY) {
-                changes = .hold
-            }
             // The content stays tall enough for the offset, or UIKit would
             // pull the offset back in its own layout pass.
             frame.contentHeight = max(
@@ -1134,20 +1128,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// The search field's height when open. Part open, the field is only
         /// as tall as it shows, so this is the tallest it has been.
         private var searchFieldHeight: CGFloat = 0
-        /// The search field's span (see `searchFieldSpan`) when the zoom
-        /// took over, for `searchFieldMoves(from:to:)`.
-        private var zoomFieldSpan: (collapsed: CGFloat, open: CGFloat)?
-
-        /// True when moving the content offset from `y` to `newY` opens or
-        /// closes the search field: its height follows the offset between
-        /// the collapsed and the open top inset.
-        private func searchFieldMoves(from y: CGFloat, to newY: CGFloat) -> Bool {
-            guard let span = zoomFieldSpan else { return false }
-            func height(_ offset: CGFloat) -> CGFloat {
-                min(max(-offset - span.collapsed, 0), span.open - span.collapsed)
-            }
-            return abs(height(newY) - height(y)) > 0.01
-        }
 
         /// Where the search field is, in viewport points: its top (the top
         /// inset with it collapsed) and its bottom when open (the top inset

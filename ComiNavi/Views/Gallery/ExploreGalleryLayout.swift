@@ -49,8 +49,7 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         /// retire fewer.
         case settle
         /// Only the cells the frame shows that have none (normally none):
-        /// the release frame, a pinch's first frame, and a pinch frame that
-        /// opens or closes the search field.
+        /// the release frame and a pinch's first frame.
         case hold
     }
 
