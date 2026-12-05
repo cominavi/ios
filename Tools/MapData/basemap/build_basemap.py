@@ -221,6 +221,76 @@ INSET_4F_WALKWAYS = [
      "アトリウム（4階）", "Atrium, 4F", "4F gallery around the Atrium void, between W3, W4 and the Rooftop"),
 ]
 
+# --- Toilets: the venue's per-building plans ------------------------------------
+# Each building's plan (E_E_all, E_W_all, E_S_all) labels every toilet, with a
+# leader line to the room. Each drawing (1F, and 4F for West and South) was
+# registered to the campus plan by an affine fitted on the line drawings
+# themselves (ECC); the points below are the leader ends in campus plan page 1
+# coordinates (4F: the inset's). Men's and women's rooms less than 6 points
+# apart are one point. (area, level, building transform, inset4f, point,
+# M/W/MW, or A for an accessible toilet, plan)
+BUILDING_PLANS = {
+    "E_E_all": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+    "E_W_all": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+    "E_S_all": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+}
+TOILETS = [
+    ("east", 1, "east", False, (300.7, 399.8), "MW", "E_E_all"),
+    ("east", 1, "east", False, (334.4, 467.4), "M", "E_E_all"),
+    ("east", 1, "east", False, (272.3, 486.9), "M", "E_E_all"),
+    ("east", 1, "east", False, (342.7, 467.1), "W", "E_E_all"),
+    ("east", 1, "east", False, (397.7, 466.7), "MW", "E_E_all"),
+    ("east", 1, "east", False, (452.3, 466.7), "M", "E_E_all"),
+    ("east", 1, "east", False, (437.3, 481.8), "A", "E_E_all"),
+    ("east", 1, "east", False, (460.6, 466.2), "W", "E_E_all"),
+    ("east", 1, "east", False, (359.6, 399.8), "MW", "E_E_all"),
+    ("east", 1, "east", False, (418.6, 399.8), "MW", "E_E_all"),
+    ("east", 1, "east", False, (320.8, 551.8), "M", "E_E_all"),
+    ("east", 1, "east", False, (290.7, 555.2), "W", "E_E_all"),
+    ("east", 1, "east", False, (379.8, 551.8), "M", "E_E_all"),
+    ("east", 1, "east", False, (349.7, 555.2), "W", "E_E_all"),
+    ("east", 1, "east", False, (408.6, 555.3), "W", "E_E_all"),
+    ("east", 1, "east", False, (265.2, 485.7), "MW", "E_E_all"),
+    ("east", 1, "east", False, (474.6, 463.4), "MW", "E_E_all"),
+    ("east", 1, "east", False, (384.7, 485.7), "MW", "E_E_all"),
+    ("east", 1, "east", False, (325.7, 484.9), "MW", "E_E_all"),
+    ("east", 1, "east", False, (331.3, 486.2), "M", "E_E_all"),
+    ("east", 1, "east", False, (390.2, 485.9), "M", "E_E_all"),
+    ("east", 1, "east-new", False, (211.5, 470.5), "W", "E_E_all"),
+    ("east", 1, "east-new", False, (241.1, 470.0), "M", "E_E_all"),
+    ("east", 1, "east-new", False, (241.7, 541.0), "M", "E_E_all"),
+    ("east", 1, "east-new", False, (241.7, 552.4), "W", "E_E_all"),
+    ("east", 1, "east-new", False, (219.0, 460.2), "MW", "E_E_all"),
+    ("west", 1, "west", False, (584.8, 340.8), "W", "E_W_all"),
+    ("west", 1, "west", False, (593.5, 340.8), "M", "E_W_all"),
+    ("west", 1, "west", False, (652.8, 340.8), "W", "E_W_all"),
+    ("west", 1, "west", False, (644.0, 340.8), "M", "E_W_all"),
+    ("west", 1, "west", False, (679.3, 400.2), "M", "E_W_all"),
+    ("west", 1, "west", False, (679.5, 406.6), "W", "E_W_all"),
+    ("west", 1, "west", False, (557.9, 400.2), "M", "E_W_all"),
+    ("west", 1, "west", False, (558.4, 406.5), "W", "E_W_all"),
+    ("west", 1, "west", False, (598.0, 378.4), "M", "E_W_all"),
+    ("west", 1, "west", False, (594.3, 383.3), "W", "E_W_all"),
+    ("west", 1, "west", False, (639.9, 378.5), "M", "E_W_all"),
+    ("west", 1, "west", False, (643.6, 383.6), "W", "E_W_all"),
+    ("west", 1, "west", False, (604.0, 428.6), "MW", "E_W_all"),
+    ("west", 4, "west", True, (329.9, 308.5), "M", "E_W_all"),
+    ("west", 4, "west", True, (329.6, 316.3), "W", "E_W_all"),
+    ("west", 4, "west", True, (361.2, 249.9), "W", "E_W_all"),
+    ("west", 4, "west", True, (390.7, 249.9), "M", "E_W_all"),
+    ("south", 1, "south", False, (631.7, 222.8), "MW", "E_S_all"),
+    ("south", 1, "south", False, (631.7, 270.2), "MW", "E_S_all"),
+    ("south", 4, "south", True, (404.5, 130.2), "M", "E_S_all"),
+    ("south", 4, "south", True, (404.5, 155.9), "W", "E_S_all"),
+    ("south", 4, "south", True, (454.9, 176.5), "MW", "E_S_all"),
+    ("south", 4, "south", True, (454.9, 129.0), "MW", "E_S_all"),
+    ("south", 4, "south", True, (404.4, 176.2), "M", "E_S_all"),
+    ("south", 4, "south", True, (404.4, 203.1), "W", "E_S_all"),
+]
+TOILET_DETAIL = {
+    "M": ("男性用", "Men"), "W": ("女性用", "Women"), "MW": ("男性用・女性用", "Men and women"),
+}
+
 # --- Walkways and ways up from OpenStreetMap ----------------------------------
 # Both appear on the campus plan (2F) and the visitor guide; OpenStreetMap
 # draws them where the photo shows them.
@@ -489,6 +559,22 @@ def build(osm_path):
         features.append(feature(
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
+
+    counts = {}
+    for area, level, building, inset4f, (x, y), who, plan in TOILETS:
+        counts[(area, level)] = n = counts.get((area, level), 0) + 1
+        accessible = who == "A"
+        props = {"kind": "accessibleToilet" if accessible else "toilet",
+                 "name": {"ja": "多目的トイレ", "en": "Accessible toilet"} if accessible
+                 else {"ja": "トイレ", "en": "Toilets"}}
+        if not accessible:
+            props["detail"] = dict(zip(("ja", "en"), TOILET_DETAIL[who]))
+        features.append(feature(
+            point(*plan_to_lnglat(x, y, building, inset4f=inset4f)), id=f"facility.toilet-{area}-{level}f-{n:02d}",
+            **{"class": "facility"}, **props, levels=[level],
+            source={"kind": "official", "url": BUILDING_PLANS[plan],
+                    "note": "Leader end of the toilet label, registered to the campus plan"},
+            checkedOn=CHECKED_ON))
 
     for fid, kind, levels, page, building, (x, y), ja, en, note in PLAN_VERTICALS:
         features.append(feature(

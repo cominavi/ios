@@ -4363,6 +4363,1634 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7993262,
+     35.6312239
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7981652,
+     35.6318161
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-02",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7988656,
+     35.6324975
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-03",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7980485,
+     35.6317535
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-04",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7972596,
+     35.6313575
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-05",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7964726,
+     35.6309694
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-06",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.796538,
+     35.6312619
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-07",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7963579,
+     35.6309043
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-08",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7984771,
+     35.6308052
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-09",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7976266,
+     35.6303857
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-10",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7975182,
+     35.6329514
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-11",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7979181,
+     35.6332072
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-12",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7966676,
+     35.632532
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-13",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7970676,
+     35.6327878
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-14",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7962175,
+     35.6323703
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-15",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7989799,
+     35.6325333
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-16",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.796184,
+     35.6307703
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-17",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7972573,
+     35.6316838
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-18",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7981158,
+     35.6320933
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-19",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7980221,
+     35.6320695
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-20",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.797176,
+     35.6316471
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-21",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7998705,
+     35.6327729
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-22",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7994439,
+     35.6325628
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-23",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7987461,
+     35.633443
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-24",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7986355,
+     35.633585
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-25",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7998611,
+     35.632593
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-26",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7958413,
+     35.6284784
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795715,
+     35.6284158
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-02",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.794854,
+     35.6279889
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-03",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7949818,
+     35.6280522
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-04",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7938677,
+     35.6285317
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-05",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7938,
+     35.6286093
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-06",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7956303,
+     35.6294057
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-07",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7955593,
+     35.6294799
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-08",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952689,
+     35.6288477
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-09",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795273,
+     35.6289349
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-10",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7946595,
+     35.6285473
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-11",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7945542,
+     35.6285837
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-12",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7946734,
+     35.6294245
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-13",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795643,
+     35.6293994
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7955684,
+     35.6294979
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-02",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795782,
+     35.6284504
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-03",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7953537,
+     35.628238
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-04",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7963118,
+     35.62674
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-1f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7958316,
+     35.6273253
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-1f-02",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.796322,
+     35.6267169
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7960616,
+     35.6270343
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-02",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7951213,
+     35.6269256
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-03",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7956026,
+     35.6263391
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-04",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用・女性用",
+     "en": "Men and women"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7958574,
+     35.6272857
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-05",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "男性用",
+     "en": "Men"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7955849,
+     35.6276178
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-06",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ",
+     "en": "Toilets"
+    },
+    "detail": {
+     "ja": "女性用",
+     "en": "Women"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7988522,
      35.632248
     ]
