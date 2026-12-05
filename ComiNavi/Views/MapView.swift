@@ -203,7 +203,7 @@ struct MapView: View {
                     )
                 }
 
-                if let selectedFacility, model.phase == .ready, !model.isSearchPresented {
+                if let selectedFacility, model.phase == .ready {
                     MapFacilityCallout(facility: selectedFacility) {
                         self.selectedFacility = nil
                     }
