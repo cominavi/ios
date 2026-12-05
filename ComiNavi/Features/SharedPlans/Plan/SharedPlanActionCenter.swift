@@ -1,0 +1,641 @@
+import SwiftUI
+
+/// Runs the verbs of design §3.4 for one screen: asks what needs asking
+/// (a confirmation, how many were bought), hands the write plan to the
+/// store's batch entry point, and offers Undo for exactly what was written.
+///
+/// Each presentation context (the Plan screen, a Circle screen, the item
+/// sheet) owns one, so a dialog is always presented by the screen on top.
+@MainActor
+@Observable
+final class SharedPlanActionCenter {
+    struct Choice: Identifiable {
+        let id = UUID()
+        let title: String
+        var role: ButtonRole?
+        let perform: () -> Void
+    }
+
+    /// A question and its answers, shown as an alert. Cancel is added by
+    /// the presenter.
+    struct Question: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String?
+        let choices: [Choice]
+    }
+
+    /// An alert with one number field: "Other…" counts and Add Price.
+    struct NumberEntry: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String?
+        let prefix: String?
+        let confirmTitle: String
+        let range: ClosedRange<Int>
+        let perform: (Int) -> Void
+    }
+
+    struct UndoOffer: Identifiable, Equatable {
+        let id = UUID()
+        let message: String
+        let record: SharedPlanUndoRecord
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    }
+
+    let store: SharedPlanStore
+    let planID: String
+    var question: Question?
+    var numberEntry: NumberEntry?
+    var undoOffer: UndoOffer?
+    /// Bumped for `.sensoryFeedback`.
+    private(set) var successFeedback = 0
+    private(set) var selectionFeedback = 0
+    @ObservationIgnored weak var undoManager: UndoManager?
+    @ObservationIgnored private var undoDismissal: Task<Void, Never>?
+    @ObservationIgnored private let board: () -> SharedPlanBoard?
+
+    init(store: SharedPlanStore, planID: String, board: @escaping () -> SharedPlanBoard?) {
+        self.store = store
+        self.planID = planID
+        self.board = board
+    }
+
+    private var me: String? { board()?.me }
+
+    // MARK: The tick (§5.3.3)
+
+    func tick(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        guard let board = board(), let me = board.me else { return }
+        if SharedPlanBoardRows.isTicked(item, me: me) {
+            notBought(item, in: circle, board: board, me: me)
+            return
+        }
+        let capacity = SharedPlanWritePlanner.boughtCapacity(item, me: me)
+        if capacity.needsTakeoverConfirmation {
+            let names = capacity.otherBuyerUserIDs.map { SharedPlanText.name($0, in: board) }
+            let who = names.formatted(.list(type: .and))
+            question = Question(
+                title: item.name,
+                message: String(localized: "\(who) is buying this. Mark it bought by you?", table: "SharedPlans", comment: "Confirmation before you tick an item someone else is buying"),
+                choices: [Choice(title: String(localized: "Bought by Me", table: "SharedPlans", comment: "Confirms you bought an item someone else was buying")) { [weak self] in
+                    self?.askHowMany(item, in: circle, upTo: capacity.othersUnbought, takingOver: true)
+                }]
+            )
+            return
+        }
+        if item.wants.contains(where: \.isAttributionUnclear) {
+            var buyers: [String] = []
+            for buyer in item.wants.flatMap(\.buyers) where !buyers.contains(buyer.userID) {
+                buyers.append(buyer.userID)
+            }
+            let names = buyers.map { SharedPlanText.name($0, in: board) }.formatted(.list(type: .and))
+            question = Question(
+                title: item.name,
+                message: String(localized: "\(names) both recorded copies of this. Mark more bought by you?", table: "SharedPlans", comment: "Confirmation when it is unclear who bought a copy"),
+                choices: [Choice(title: String(localized: "Bought by Me", table: "SharedPlans", comment: "Confirms you bought an item someone else was buying")) { [weak self] in
+                    self?.askHowMany(item, in: circle, upTo: capacity.withoutAsking, takingOver: false)
+                }]
+            )
+            return
+        }
+        guard capacity.withoutAsking > 0 else { return }
+        askHowMany(item, in: circle, upTo: capacity.withoutAsking, takingOver: false)
+    }
+
+    /// "How many did you buy?" when your part is 2 or more; otherwise
+    /// records at once.
+    private func askHowMany(
+        _ item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        upTo part: Int,
+        takingOver: Bool
+    ) {
+        guard part > 0 else { return }
+        guard part >= 2 else {
+            markBought(item, in: circle, quantity: 1, takingOver: takingOver)
+            return
+        }
+        var choices: [Choice] = [Choice(
+            title: String(localized: "All \(part)", table: "SharedPlans", comment: "How many did you buy: every copy")
+        ) { [weak self] in
+            self?.markBought(item, in: circle, quantity: part, takingOver: takingOver)
+        }]
+        if part <= 4 {
+            for count in stride(from: part - 1, through: 1, by: -1) {
+                choices.append(Choice(title: count.formatted()) { [weak self] in
+                    self?.markBought(item, in: circle, quantity: count, takingOver: takingOver)
+                })
+            }
+        } else {
+            choices.append(Choice(title: 1.formatted()) { [weak self] in
+                self?.markBought(item, in: circle, quantity: 1, takingOver: takingOver)
+            })
+            choices.append(Choice(title: String(localized: "Other…", table: "SharedPlans", comment: "How many did you buy: type a number")) { [weak self] in
+                self?.numberEntry = NumberEntry(
+                    title: String(localized: "How many did you buy?", table: "SharedPlans", comment: "Title of the count dialog after ticking an item with several copies"),
+                    message: nil,
+                    prefix: nil,
+                    confirmTitle: String(localized: "Done", table: "SharedPlans", comment: "Button"),
+                    range: 1 ... part
+                ) { count in
+                    self?.markBought(item, in: circle, quantity: count, takingOver: takingOver)
+                }
+            })
+        }
+        question = Question(
+            title: String(localized: "How many did you buy?", table: "SharedPlans", comment: "Title of the count dialog after ticking an item with several copies"),
+            message: item.name,
+            choices: choices
+        )
+    }
+
+    private func markBought(
+        _ item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        quantity: Int,
+        takingOver: Bool
+    ) {
+        guard let board = board(), let me = board.me else { return }
+        let current = board.item(wcID: circle.key.wcID, hash: item.hash) ?? item
+        let currentCircle = board.circle(circle.key.wcID) ?? circle
+        run(
+            undo: String(localized: "Marked \(item.name) bought", table: "SharedPlans", comment: "Undo toast after ticking an item"),
+            feedback: .success
+        ) {
+            try SharedPlanWritePlanner.markBought(
+                current, quantity: quantity, takingOver: takingOver,
+                in: currentCircle, board: board, me: me
+            )
+        }
+    }
+
+    private func notBought(
+        _ item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard,
+        me: String
+    ) {
+        let myPart = item.wants.reduce(0) { $0 + ($1.buyer(me)?.boughtPart ?? 0) }
+        if myPart > 0 {
+            run(undo: String(localized: "Marked \(item.name) not bought", table: "SharedPlans", comment: "Undo toast after un-ticking an item")) {
+                try SharedPlanWritePlanner.notBought(item, boughtBy: me, in: circle)
+            }
+            return
+        }
+        var others: [String] = []
+        for want in item.wants {
+            for buyer in want.buyers where buyer.boughtPart > 0 && !others.contains(buyer.userID) {
+                others.append(buyer.userID)
+            }
+            for userID in want.unattributedBoughtByUserIDs where !others.contains(userID) {
+                others.append(userID)
+            }
+        }
+        guard !others.isEmpty else { return }
+        question = Question(
+            title: item.name,
+            message: String(localized: "\(others.map { SharedPlanText.name($0, in: board) }.formatted(.list(type: .and))) bought this. Mark it not bought?", table: "SharedPlans", comment: "Confirmation before un-ticking someone else's purchase"),
+            choices: others.map { other in
+                Choice(
+                    title: others.count == 1
+                        ? String(localized: "Not Bought", table: "SharedPlans", comment: "Un-ticks an item: a swipe action, and the confirmation for someone else's purchase")
+                        : String(localized: "Not Bought by \(SharedPlanText.name(other, in: board))", table: "SharedPlans", comment: "Confirms un-ticking one person's purchase"),
+                    role: .destructive
+                ) { [weak self] in
+                    self?.run(undo: String(localized: "Marked \(item.name) not bought", table: "SharedPlans", comment: "Undo toast after un-ticking an item")) {
+                        try SharedPlanWritePlanner.notBought(item, boughtBy: other, in: circle)
+                    }
+                }
+            }
+        )
+    }
+
+    // MARK: Other verbs
+
+    func meToo(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        guard let me else { return }
+        run(undo: String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too"), feedback: .selection) {
+            try SharedPlanWritePlanner.meToo(item: item, in: circle, me: me)
+        }
+    }
+
+    func illBuy(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        guard let board = board(), let me = board.me else { return }
+        run(undo: String(localized: "You're buying \(item.name)", table: "SharedPlans", comment: "Undo toast after I'll Buy"), feedback: .selection) {
+            try SharedPlanWritePlanner.claim(item, for: me, in: circle, board: board)
+        }
+    }
+
+    func putOnList(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, buyer: String) {
+        guard let board = board() else { return }
+        let who = SharedPlanText.name(buyer, in: board)
+        run(undo: String(localized: "Put \(item.name) on \(who)'s list", table: "SharedPlans", comment: "Undo toast after putting an item on someone's list"), feedback: .selection) {
+            try SharedPlanWritePlanner.claim(item, for: buyer, in: circle, board: board)
+        }
+    }
+
+    func buyInstead(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        guard let board = board(), let me = board.me else { return }
+        let others = item.buyerUserIDs.filter { $0 != me }.map { SharedPlanText.name($0, in: board) }
+        let who = others.formatted(.list(type: .and))
+        question = Question(
+            title: item.name,
+            message: String(localized: "\(who) is buying this. Buy it instead? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before Buy It Instead"),
+            choices: [Choice(title: String(localized: "Buy It Instead", table: "SharedPlans", comment: "Button")) { [weak self] in
+                self?.run(undo: String(localized: "You're buying \(item.name)", table: "SharedPlans", comment: "Undo toast after I'll Buy"), feedback: .selection) {
+                    try SharedPlanWritePlanner.buyInstead(item, in: circle, me: me)
+                }
+            }]
+        )
+    }
+
+    func stopBuying(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        guard let me else { return }
+        run(undo: String(localized: "Stopped buying \(item.name)", table: "SharedPlans", comment: "Undo toast after Stop Buying")) {
+            try SharedPlanWritePlanner.stopBuying(item, in: circle, me: me)
+        }
+    }
+
+    func cantGetHere(_ circle: SharedPlanBoard.Circle, circleName: String) {
+        guard let me else { return }
+        let count = circle.items.filter { item in
+            item.wants.contains { ($0.buyer(me)?.unbought ?? 0) > 0 }
+        }.count
+        question = Question(
+            title: circleName,
+            message: String(localized: "Your \(count) items here will need a buyer.", table: "SharedPlans", comment: "Confirmation before I Can't Get My Items Here"),
+            choices: [Choice(title: String(localized: "I Can't Get My Items Here", table: "SharedPlans", comment: "Circle menu item"), role: .destructive) { [weak self] in
+                self?.run(undo: String(localized: "Your items at \(circleName) need a buyer", table: "SharedPlans", comment: "Undo toast after I Can't Get My Items Here")) {
+                    try SharedPlanWritePlanner.cantGetHere(circle, me: me)
+                }
+            }]
+        )
+    }
+
+    func setSoldOut(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, _ soldOut: Bool) {
+        run(undo: soldOut
+            ? String(localized: "Marked \(item.name) sold out", table: "SharedPlans", comment: "Undo toast after Mark as Sold Out")
+            : String(localized: "Marked \(item.name) available", table: "SharedPlans", comment: "Undo toast after Available Again")
+        ) {
+            try SharedPlanWritePlanner.setSoldOut(item, soldOut, in: circle)
+        }
+    }
+
+    func setEverythingSoldOut(_ circle: SharedPlanBoard.Circle, circleName: String, _ soldOut: Bool) {
+        run(undo: soldOut
+            ? String(localized: "Marked everything at \(circleName) sold out", table: "SharedPlans", comment: "Undo toast after Everything Here Sold Out")
+            : String(localized: "Marked \(circleName) available", table: "SharedPlans", comment: "Undo toast after Available Again")
+        ) {
+            try SharedPlanWritePlanner.setEverythingSoldOut(soldOut, in: circle)
+        }
+    }
+
+    func addPrice(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        numberEntry = NumberEntry(
+            title: String(localized: "Price Paid", table: "SharedPlans", comment: "Title of the Add Price alert"),
+            message: String(localized: "What one \(item.name) cost, in yen.", table: "SharedPlans", comment: "Message of the Add Price alert"),
+            prefix: "¥",
+            confirmTitle: String(localized: "Save", table: "SharedPlans", comment: "Button"),
+            range: 1 ... 999_999
+        ) { [weak self] yen in
+            self?.run(undo: String(localized: "Saved the price of \(item.name)", table: "SharedPlans", comment: "Undo toast after Add Price")) {
+                try SharedPlanWritePlanner.setPricePaid(item, yen: yen, in: circle)
+            }
+        }
+    }
+
+    func changeQuantity(
+        of want: SharedPlanBoard.Want,
+        to quantity: Int,
+        item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle
+    ) {
+        guard let board = board(), let me = board.me else { return }
+        let write = { [weak self] in
+            self?.run(undo: String(localized: "Changed how many you want", table: "SharedPlans", comment: "Undo toast after changing your quantity")) {
+                try SharedPlanWritePlanner.changeQuantity(of: want, to: quantity, in: circle, me: me)
+            }
+        }
+        if quantity < want.claimed, let buyer = want.buyers.first(where: { $0.userID != me }) {
+            let who = SharedPlanText.name(buyer.userID, in: board)
+            question = Question(
+                title: item.name,
+                message: String(localized: "\(who) is buying \(want.claimed). Change to \(quantity)? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before lowering a quantity someone is buying"),
+                choices: [Choice(title: String(localized: "Change to \(quantity)", table: "SharedPlans", comment: "Confirms a lower quantity")) { write() }]
+            )
+        } else {
+            write()
+        }
+    }
+
+    func removeMyWant(_ want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        guard let board = board(), let me = board.me else { return }
+        let write = { [weak self] in
+            self?.run(undo: String(localized: "Removed your \(item.name)", table: "SharedPlans", comment: "Undo toast after Remove My Want")) {
+                try SharedPlanWritePlanner.removeMyWant(want, item: item, in: circle, me: me)
+            }
+        }
+        if let buyer = want.buyers.first(where: { $0.userID != me && $0.unbought > 0 }) {
+            let who = SharedPlanText.name(buyer.userID, in: board)
+            question = Question(
+                title: item.name,
+                message: String(localized: "\(who) is buying this for you. Remove it anyway? \(who) will see that you don't need it.", table: "SharedPlans", comment: "Confirmation before removing a want someone is buying"),
+                choices: [Choice(title: String(localized: "Remove My Want", table: "SharedPlans", comment: "Button"), role: .destructive) { write() }]
+            )
+        } else {
+            write()
+        }
+    }
+
+    func removeForEveryone(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, onRemoved: @escaping () -> Void = {}) {
+        guard let board = board() else { return }
+        let names = SharedPlanText.wanters(of: item)
+            .map { SharedPlanText.name($0.userID, in: board, subject: false) }
+            .formatted(.list(type: .and))
+        question = Question(
+            title: String(localized: "Remove \(item.name) for \(names)?", table: "SharedPlans", comment: "Confirmation before Remove for Everyone"),
+            message: nil,
+            choices: [Choice(title: String(localized: "Remove for Everyone", table: "SharedPlans", comment: "Button"), role: .destructive) { [weak self] in
+                self?.run(undo: String(localized: "Removed \(item.name)", table: "SharedPlans", comment: "Undo toast after Remove for Everyone")) {
+                    try SharedPlanWritePlanner.removeForEveryone(item, in: circle)
+                }
+                onRemoved()
+            }]
+        )
+    }
+
+    func editNameAndPrice(
+        of want: SharedPlanBoard.Want,
+        item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        name: String,
+        price: Int?
+    ) {
+        guard let me else { return }
+        run(undo: String(localized: "Changed \(item.name)", table: "SharedPlans", comment: "Undo toast after editing a name or price")) {
+            try SharedPlanWritePlanner.editNameAndPrice(of: want, item: item, in: circle, name: name, price: price, me: me)
+        }
+    }
+
+    func correctBoughtCount(of want: SharedPlanBoard.Want, to quantity: Int, in circle: SharedPlanBoard.Circle) {
+        run(undo: String(localized: "Corrected the bought count", table: "SharedPlans", comment: "Undo toast after Correct Bought Count")) {
+            try SharedPlanWritePlanner.correctBoughtCount(of: want, to: quantity, in: circle)
+        }
+    }
+
+    func keepBuyer(_ buyer: String, of want: SharedPlanBoard.Want, in circle: SharedPlanBoard.Circle) {
+        guard let board = board() else { return }
+        let who = SharedPlanText.name(buyer, in: board)
+        run(undo: String(localized: "\(who) buys it", table: "SharedPlans", comment: "Decide: keep this person as the buyer; also the Undo toast after it")) {
+            try SharedPlanWritePlanner.keepBuyer(buyer, of: want, in: circle)
+        }
+    }
+
+    func settleBoughtCount(of want: SharedPlanBoard.Want, to quantity: Int, in circle: SharedPlanBoard.Circle) {
+        run(undo: String(localized: "Corrected the bought count", table: "SharedPlans", comment: "Undo toast after Correct Bought Count")) {
+            try SharedPlanWritePlanner.settleBoughtCount(of: want, to: quantity, in: circle)
+        }
+    }
+
+    // MARK: Running a batch
+
+    enum Feedback {
+        case success
+        case selection
+    }
+
+    /// Plans the writes now, so the plan reflects the board the person saw,
+    /// then hands them to the store and offers Undo.
+    func run(
+        undo message: String,
+        feedback: Feedback? = nil,
+        _ plan: () throws -> SharedPlanWritePlan
+    ) {
+        let writes: SharedPlanWritePlan
+        do {
+            writes = try plan()
+        } catch let error as SharedPlanWritePlanError {
+            AppToast.showError(Self.text(for: error), subtitle: nil)
+            return
+        } catch {
+            AppToast.showError(error.localizedDescription, subtitle: nil)
+            return
+        }
+        guard !writes.isEmpty else { return }
+        switch feedback {
+        case .success: successFeedback += 1
+        case .selection: selectionFeedback += 1
+        case nil: break
+        }
+        Task { [store, planID] in
+            do {
+                let outcome = try await store.perform(writes, planID: planID)
+                if let record = outcome.undo {
+                    offerUndo(message, record)
+                }
+                if let failure = outcome.failure {
+                    AppToast.showError(
+                        String(localized: "Some changes weren't recorded. Try again.", table: "SharedPlans", comment: "Toast after a batch stopped part way"),
+                        subtitle: failure.localizedDescription
+                    )
+                }
+            } catch {
+                AppToast.showError(
+                    String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
+                    subtitle: error.localizedDescription
+                )
+            }
+        }
+    }
+
+    private func offerUndo(_ message: String, _ record: SharedPlanUndoRecord) {
+        let offer = UndoOffer(message: message, record: record)
+        undoOffer = offer
+        undoDismissal?.cancel()
+        undoDismissal = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, self?.undoOffer?.id == offer.id else { return }
+            self?.undoOffer = nil
+        }
+        if let undoManager {
+            undoManager.registerUndo(withTarget: self) { center in
+                MainActor.assumeIsolated { center.undo(record) }
+            }
+            undoManager.setActionName(message)
+        }
+    }
+
+    func dismissUndo() {
+        undoDismissal?.cancel()
+        undoOffer = nil
+    }
+
+    func undo(_ record: SharedPlanUndoRecord) {
+        undoOffer = nil
+        undoDismissal?.cancel()
+        let me = me
+        Task { [store, planID] in
+            do {
+                let keptLaterChanges = try await store.undo(record, planID: planID, me: me)
+                if keptLaterChanges {
+                    AppToast.showSuccess(
+                        String(localized: "Kept a friend's later change", table: "SharedPlans", comment: "Toast after Undo left someone else's newer change alone"),
+                        subtitle: nil
+                    )
+                }
+            } catch {
+                AppToast.showError(
+                    String(localized: "Couldn't undo", table: "SharedPlans", comment: "Toast when Undo failed"),
+                    subtitle: error.localizedDescription
+                )
+            }
+        }
+    }
+
+    static func text(for error: SharedPlanWritePlanError) -> String {
+        switch error {
+        case .combining:
+            String(localized: "This circle is being combined. Try again in a moment.", table: "SharedPlans", comment: "Error")
+        case .notAnActiveMember:
+            String(localized: "That person isn't in the plan anymore.", table: "SharedPlans", comment: "Error")
+        case .alreadyBought:
+            String(localized: "Already bought, so it stays.", table: "SharedPlans", comment: "Error: a bought item cannot be removed")
+        case let .belowBought(minimum):
+            String(localized: "\(minimum) already bought, so it can't go lower.", table: "SharedPlans", comment: "Error: a quantity below what is bought")
+        case .invalidQuantity:
+            String(localized: "Enter a number from 1 to 999.", table: "SharedPlans", comment: "Error")
+        case .invalidPrice:
+            String(localized: "Enter a price from ¥1 to ¥999,999.", table: "SharedPlans", comment: "Error")
+        case .markBudgetFull:
+            String(localized: "This circle can't hold more marks.", table: "SharedPlans", comment: "Error: the circle's mark budget is full")
+        case .notYourWant:
+            String(localized: "Only the person who wants it can change that.", table: "SharedPlans", comment: "Error")
+        }
+    }
+}
+
+// MARK: Presentation
+
+extension View {
+    /// Presents the center's questions, number fields and Undo toast, and
+    /// plays its haptics. `toastClearance` keeps the toast above a bottom
+    /// capsule the screen draws inside its content (§7.1).
+    func sharedPlanActions(_ center: SharedPlanActionCenter, toastClearance: CGFloat = 0) -> some View {
+        modifier(SharedPlanActionPresenter(center: center, toastClearance: toastClearance))
+    }
+}
+
+private struct SharedPlanActionPresenter: ViewModifier {
+    @Bindable var center: SharedPlanActionCenter
+    let toastClearance: CGFloat
+    @Environment(\.undoManager) private var undoManager
+    @State private var numberText = ""
+
+    func body(content: Content) -> some View {
+        content
+            // An alert, not a confirmation dialog: on iOS 26 a dialog is a
+            // popover pointing at the view it is attached to, and the control
+            // that asked is a cell deep inside a UIKit list.
+            .alert(
+                center.question?.title ?? "",
+                isPresented: Binding(
+                    get: { center.question != nil },
+                    set: { if !$0 { center.question = nil } }
+                ),
+                presenting: center.question
+            ) { question in
+                ForEach(question.choices) { choice in
+                    Button(choice.title, role: choice.role, action: choice.perform)
+                }
+                Button(String(localized: "Cancel", table: "SharedPlans", comment: "Button"), role: .cancel) {}
+            } message: { question in
+                if let message = question.message {
+                    Text(verbatim: message)
+                }
+            }
+            .alert(
+                center.numberEntry?.title ?? "",
+                isPresented: Binding(
+                    get: { center.numberEntry != nil },
+                    set: { if !$0 { center.numberEntry = nil } }
+                ),
+                presenting: center.numberEntry
+            ) { entry in
+                TextField(entry.prefix ?? "", text: $numberText)
+                    .keyboardType(.numberPad)
+                Button(entry.confirmTitle) {
+                    let digits = numberText.filter(\.isNumber)
+                    numberText = ""
+                    guard let value = Int(digits), entry.range.contains(value) else { return }
+                    entry.perform(value)
+                }
+                Button(String(localized: "Cancel", table: "SharedPlans", comment: "Button"), role: .cancel) {
+                    numberText = ""
+                }
+            } message: { entry in
+                if let message = entry.message {
+                    Text(verbatim: message)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                SharedPlanUndoToast(offer: center.undoOffer) {
+                    if let offer = center.undoOffer { center.undo(offer.record) }
+                } dismiss: {
+                    center.dismissUndo()
+                }
+                .padding(.bottom, toastClearance)
+            }
+            .sensoryFeedback(.success, trigger: center.successFeedback)
+            .sensoryFeedback(.selection, trigger: center.selectionFeedback)
+            .onAppear { center.undoManager = undoManager }
+            .onChange(of: undoManager) { _, manager in center.undoManager = manager }
+    }
+}
+
+/// The Undo toast: slides up from the bottom, above the tab bar (§7.1).
+struct SharedPlanUndoToast: View {
+    let offer: SharedPlanActionCenter.UndoOffer?
+    let undo: () -> Void
+    let dismiss: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let offer {
+                HStack(spacing: 12) {
+                    Text(verbatim: offer.message)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(action: undo) {
+                        Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.primary)
+                    .accessibilityIdentifier("shared-plan-undo")
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 10)
+                .padding(.vertical, 8)
+                .frame(minHeight: 52)
+                .background(.regularMaterial, in: .capsule)
+                .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .id(offer.id)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .gesture(DragGesture(minimumDistance: 12).onEnded { value in
+                    if value.translation.height > 12 { dismiss() }
+                })
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(named: Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change"), undo)
+            }
+        }
+        .animation(.spring(duration: 0.35, bounce: 0.2), value: offer?.id)
+    }
+}
