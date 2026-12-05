@@ -94,12 +94,15 @@ prints:
   center of the card under the fingers from where the main one draws it,
   in points and in that arrangement's column pitch (reported; the cards'
   text blocks differ, so the centers do).
-- bars: the content offset, which drives the navigation bar, the search
-  field and the scroll indicator, holds still through the pinch, and the
-  top inset (the search field) never changes during it. `settle`: the same
-  through the settle up to its last frame, which moves the offset to rest
-  (the bars change there, after the grid has stopped, and the rest frame
-  that follows draws the same picture).
+- bars: the navigation bar, the search field, the scroll edge effects and
+  the scroll indicator do what they do in a scroll, at every pinch and
+  settle frame. The content offset is the one the frame names (where a
+  scroll shows its header; within 1/3 pt, the pixel grid), so UIKit drives
+  the bars from it. The top inset is the bar bottom, which follows the
+  offset between the collapsed and the open search field. Nothing is drawn
+  above the content a scroll at that offset shows (above both the header
+  and the bar bottom), where the edge effect is off and it would show
+  unblurred. `settle`: the same through the settle.
 - settle: the same for every later pair of settle frames; settle anchor:
   where the anchor is drawn against where the spring puts it. Limit 0.5 pt.
 - hand-off: how far any cell moves between the last spring frame and the
@@ -410,6 +413,50 @@ def staying_touches(previous: list, changes: list, touches: list) -> tuple[list,
     return [(touch, origin) for touch, origin in zip(chain[-1], origins) if origin is not None], twist
 
 
+def bars(rows: list[dict], context: list[dict], fail: list[str], name: str) -> dict:
+    """The bars against a scroll at each zoom frame's offset (see "bars")."""
+    opened = max((r["insetTop"] for r in context if "insetTop" in r), default=0)
+    offset_error = 0.0
+    inset_error = 0.0
+    above = []
+    edge_off = 0
+    for row in rows:
+        if "zoomOffsetY" not in row:
+            continue
+        offset = row["offsetY"]
+        offset_error = max(offset_error, abs(offset - row["zoomOffsetY"]))
+        field = row.get("searchBar")
+        collapsed = field[0] if field else opened
+        expected = min(max(-offset, collapsed), opened)
+        if row.get("barBottom") is not None:
+            inset_error = max(inset_error, abs(row["insetTop"] - expected), abs(row["barBottom"] - row["insetTop"]))
+        top = row.get("contentTop")
+        if top is None:
+            continue
+        if row.get("clipTop") is not None:
+            top = max(top, row["clipTop"])
+        line = min(-offset, row.get("barBottom", row["insetTop"]))
+        if top < line - 0.5:
+            above.append((row["frame"], round(top, 1), round(line, 1)))
+        edge = (row.get("edge") or [[None]])[0]
+        if top < row.get("barBottom", row["insetTop"]) - 0.5 and edge[0] is not None and edge[0] < VISIBLE_ALPHA:
+            edge_off += 1
+    if offset_error > HANDOFF_LIMIT:
+        fail.append(f"the content offset is {offset_error:.3f} pt off the zoom's during the {name}")
+    if inset_error > 0.5:
+        fail.append(f"the top inset is {inset_error:.3f} pt off a scroll's during the {name}")
+    if above:
+        fail.append(f"content drawn above what a scroll shows during the {name}: frames {above[:4]}")
+    return {
+        "offsetError": round(offset_error, 4),
+        "insetError": round(inset_error, 4),
+        "above": len(above),
+        # Content under the bars while the edge effect is still fading in,
+        # as in a scroll (UIKit fades it in over about 0.25 s).
+        "underFadingEdge": edge_off,
+    }
+
+
 def counter_delta(first: dict, last: dict, name: str) -> int:
     return int(last["counters"].get(name, 0) - first["counters"].get(name, 0))
 
@@ -693,14 +740,8 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
     if unshared:
         fail.append(f"two grids drawn without a shared card in frames {unshared[:5]}")
 
-    # The bars hold still under a pinch.
-    pinch_offsets = {round(r["offsetY"], 3) for r in pinch if "offsetY" in r}
-    pinch_insets = {round(r["insetTop"], 3) for r in pinch if "insetTop" in r}
-    result["bars"] = {"offsets": len(pinch_offsets), "insets": sorted(pinch_insets)}
-    if len(pinch_offsets) > 1:
-        fail.append(f"the content offset moved during the pinch: {sorted(pinch_offsets)[:4]}")
-    if len(pinch_insets) > 1:
-        fail.append(f"the top inset changed during the pinch: {sorted(pinch_insets)}")
+    # The bars follow a pinch as they follow a scroll.
+    result["bars"] = bars(pinch, (previous or []) + gesture, fail, "pinch")
 
     result["anchor"] = round(anchor_error, 4)
     result["fingers"] = round(max(finger_error, 0.0), 4)
@@ -1007,16 +1048,8 @@ def analyze(gesture: list[dict], previous: list[dict] | None = None, last: bool 
         finish(result, gesture, release_index, gesture[-1], pinch)
         return result
 
-    # The bars hold still through the settle too, but for its last frame,
-    # which hands the rest offset over.
-    held = settle_rows[:-1]
-    settle_offsets = {round(r["offsetY"], 3) for r in held if "offsetY" in r}
-    settle_insets = {round(r["insetTop"], 3) for r in held if "insetTop" in r}
-    result["bars"]["settle"] = {"offsets": len(settle_offsets), "insets": sorted(settle_insets)}
-    if len(settle_offsets | pinch_offsets) > 1:
-        fail.append(f"the content offset moved during the settle: {sorted(settle_offsets)[:4]}")
-    if len(settle_insets) > 1:
-        fail.append(f"the top inset changed during the settle: {sorted(settle_insets)}")
+    # And a settle.
+    result["bars"]["settle"] = bars(settle_rows, (previous or []) + gesture, fail, "settle")
 
     # Hand-off: the last spring frame against the rest layout.
     settled = gesture[settled_index]
@@ -1284,6 +1317,10 @@ def release_cpu(result: dict, gesture: list[dict]) -> None:
             # The layout the zoom forces runs inside its own time.
             "other": round(max(cpu - zoom - commit - max(layout - zoom, 0), 0), 2),
             **cell_changes(before, row),
+            # Cells the release's own hold draw built (cards it shows that
+            # had none); the rest of the frame's cell changes come from the
+            # pinch update the same display frame ran before it.
+            "holdBuilds": counter_delta(before, row, "holdBuild"),
         }
         frames.append(entry)
         if cpu > RELEASE_CPU_LIMIT_MS:
