@@ -1760,13 +1760,15 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
     the grid, or the glide after it lifts) over the budget whose own zoom
     work stays within WORK_BUDGET_MS is reported (`scrollBars`), not
     failed. After two fingers lift, the bars open or close the search field
-    over several frames (`field_steps`). Only the first of them, which
-    takes the field away from fully open or fully closed, is reported
-    instead of failed: UIKit spends 7 to 11 ms on it whatever the step, as
-    in the same frame of a plain scroll (build/followups/zoom/plain*.jsonl,
-    6.6 to 10.3 ms at a load average of 22 to 27, and 3.2 to 5.9 ms for
-    each later frame of the same scroll). Any other two-finger settle frame
-    over the budget fails."""
+    over several frames (`field_steps`). Only the two at its ends, the one
+    that takes the field away from fully open or fully closed and the one
+    that brings it there, are reported instead of failed: UIKit spends up
+    to 11 ms on each whatever the step (it lays the bar out again, and on
+    closing starts the scroll edge effect), as in the same frames of a
+    plain scroll. Over six scrolls from the top and back at a load average
+    of 7 to 8 those frames took 3.7 to 10.6 ms (6 of 18 over 8.33 ms), and
+    the frames between them 3.0 to 5.8 ms. Any other two-finger settle
+    frame over the budget fails."""
     fail = result["failures"]
     over = []
     scroll_bars = []
@@ -1798,9 +1800,9 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
             continue
         timers = b.get("timersMs") or {}
         zoom = timers.get("pinch", 0) + timers.get("settle", 0)
-        before = (a.get("searchBar") or [0, 0])[1]
-        leaves_rest = before < 0.01 or before > opened - 0.01
-        if (one_finger or leaves_rest) and moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
+        heights = (a.get("searchBar") or [0, 0])[1], (b.get("searchBar") or [0, 0])[1]
+        field_end = any(height < 0.01 or height > opened - 0.01 for height in heights)
+        if (one_finger or field_end) and moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
             scroll_bars.append({"frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2)})
             continue
         over.append({
