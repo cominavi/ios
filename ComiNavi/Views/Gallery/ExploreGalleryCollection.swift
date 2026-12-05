@@ -172,15 +172,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// when each reaches the screen and when its touches were made. The
         /// release starts the spring from the newest at its touch time.
         private var pinchPictures: [PinchPicture] = []
-        /// The content offset that drives the bars and the scroll indicator
-        /// during a zoom: where the zoom found it, until the settle ends.
-        private var zoomOffsetY: CGFloat?
         /// A settle at its rest pose whose bars moved to the rest offset in
         /// the last frame; the next frame hands the grid over to the rest
         /// layout (see `handOff`).
         private var handingOff: ExploreGallerySettle?
-        /// The top inset when the last zoom frame was drawn.
-        private var drawnInsetTop: CGFloat?
         /// The cards whose covers this zoom has already loaded or asked for.
         private var prefetchedItems: Set<ExploreGalleryLayoutItem> = []
         /// The coming at-rest prefetch of the neighbouring arrangements'
@@ -868,13 +863,16 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             guard let collectionView, let layout else {
                 return ExploreGalleryZoomState(columns: 2, pose: .rest(boundsOrigin: .zero))
             }
+            // At rest the search field is open or collapsed: open, its
+            // height now is its full height.
+            _ = searchFieldSpan()
             collectionView.panGestureRecognizer.isEnabled = false
             longPress?.isEnabled = false
             handingOff = nil
             cancelNeighbourPrefetch()
             if case .rest = phase {
                 collectionView.setContentOffset(collectionView.contentOffset, animated: false)
-                zoomOffsetY = collectionView.contentOffset.y
+                collectionView.holdsContentOffset = true
                 return ExploreGalleryZoomState(
                     columns: layout.restColumns,
                     pose: .rest(boundsOrigin: collectionView.bounds.origin)
@@ -884,7 +882,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // with the bars where the settle left them. Arrangements that are
             // not visible lose their placement, so the next one to fade in is
             // placed under the new fingers.
-            zoomOffsetY = collectionView.contentOffset.y
             guard let state = drawnState else {
                 return ExploreGalleryZoomState(
                     columns: layout.restColumns,
@@ -896,10 +893,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         /// Draws one zoom frame: the layout places every cell from `state`.
         /// The picture is locked to the viewport, so the content offset only
-        /// drives the bars and the scroll indicator. The whole zoom holds it
-        /// where the zoom found it, so the search field never collapses or
-        /// opens under the fingers or as they lift; the settle's last frame
-        /// hands the rest offset over.
+        /// drives the bars, their scroll edge effects and the scroll
+        /// indicator. Each frame sets the offset a scroll would have to show
+        /// the same picture (`scrollOffsetY`), so they follow the zoom as
+        /// they follow a scroll: the search field collapses as the grid's
+        /// top passes under it and opens as it comes back, and the edge
+        /// effect blurs whatever is drawn under the bars. The last settle
+        /// frame leaves the rest offset, so the release and the end of the
+        /// settle change nothing.
         private func draw(
             _ state: ExploreGalleryZoomState,
             arrangements: ExploreGalleryArrangements,
@@ -921,33 +922,119 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             var frame = arrangements.frame(for: state, warming: warming)
             let insets = collectionView.adjustedContentInset
             let currentY = collectionView.contentOffset.y
-            if let drawnInsetTop, abs(insets.top - drawnInsetTop) > 0.25 {
-                // UIKit changed the insets under the pinch and moved the
-                // offset with them (the search field finishing its collapse
-                // when a settle that had started it is grabbed). The bars
-                // stay where UIKit put them.
-                zoomOffsetY = currentY
-            }
-            drawnInsetTop = insets.top
-            let targetY = max(zoomOffsetY ?? currentY, -insets.top)
+            // The offset a scroll would have to show this picture: the bars,
+            // the scroll edge effects and the scroll indicator follow the
+            // zoom as they follow a scroll, frame by frame.
+            let targetY = frame.scrollOffsetY
             // The content stays tall enough for the offset, or UIKit would
-            // pull the offset back (and the bars with it) in its own layout
-            // pass.
+            // pull the offset back in its own layout pass.
             frame.contentHeight = max(
                 frame.contentHeight,
                 max(targetY, currentY) + collectionView.bounds.height - insets.bottom
             )
             UIView.performWithoutAnimation {
                 layout.setZoomFrame(frame, changes: changes)
-                if abs(currentY - targetY) >= 1 / max(collectionView.traitCollection.displayScale, 1) / 2 {
-                    collectionView.contentOffset = CGPoint(x: collectionView.contentOffset.x, y: targetY)
-                }
+                setZoomOffset(targetY)
                 collectionView.layoutIfNeeded()
             }
+            clipZoom(to: frame, arrangements: arrangements)
             prefetchCovers(for: frame, arrangements: arrangements)
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
             #endif
+        }
+
+        /// Where the zoom's mask cuts the picture off, in viewport points;
+        /// nil when nothing is cut.
+        fileprivate private(set) var zoomClipTop: CGFloat?
+        private var zoomMask: CALayer?
+
+        /// Cuts off whatever a zoom frame draws above the top of the content
+        /// a scroll at its offset shows: above the header, and above the
+        /// bars while the content has not passed under them. A scroll draws
+        /// nothing there. In a crossfade the arrangements' tops differ, and
+        /// near the top of the list one of them can reach above the header
+        /// that the frame draws between them; under the bars without their
+        /// scroll edge effect (which UIKit shows only once the offset has
+        /// passed the top), it would show unblurred. Off in every frame that
+        /// draws nothing there, which is every frame away from the top.
+        private func clipZoom(to frame: ExploreGalleryZoomFrame?, arrangements: ExploreGalleryArrangements) {
+            guard let collectionView else { return }
+            var clipTop: CGFloat?
+            if let frame {
+                let line = min(collectionView.adjustedContentInset.top, frame.headerViewportY)
+                let top = frame.layers.filter { $0.opacity > 0 }
+                    .map { $0.pose.viewportPoint(arrangements[$0.columns].gridOrigin).y }
+                    .min() ?? .infinity
+                if top < line - 0.25 {
+                    clipTop = line
+                }
+            }
+            zoomClipTop = clipTop
+            guard let clipTop else {
+                if collectionView.layer.mask != nil {
+                    collectionView.layer.mask = nil
+                }
+                return
+            }
+            let mask = zoomMask ?? CALayer()
+            zoomMask = mask
+            mask.backgroundColor = UIColor.black.cgColor
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let bounds = collectionView.bounds
+            mask.frame = CGRect(
+                x: bounds.minX - bounds.width,
+                y: bounds.minY + clipTop,
+                width: bounds.width * 3,
+                height: bounds.height * 3
+            )
+            if collectionView.layer.mask !== mask {
+                collectionView.layer.mask = mask
+            }
+            CATransaction.commit()
+        }
+
+        /// Sets the content offset of a zoom frame. The bars follow it as
+        /// they follow a scroll; the collection view keeps UIKit from moving
+        /// it again when they change the top inset (see
+        /// `ExploreTouchCancellingCollectionView.holdsContentOffset`).
+        private func setZoomOffset(_ y: CGFloat) {
+            guard let collectionView, collectionView.contentOffset.y != y else { return }
+            collectionView.setZoomContentOffset(CGPoint(x: collectionView.contentOffset.x, y: y))
+        }
+
+        /// The search field that collapses into the navigation bar as the
+        /// grid scrolls, if there is one.
+        private func collapsingSearchBar() -> UISearchBar? {
+            if let searchField, searchField.window != nil { return searchField }
+            var responder: UIResponder? = collectionView
+            while let next = responder?.next {
+                if let item = (next as? UIViewController)?.navigationItem, let controller = item.searchController {
+                    searchField = item.hidesSearchBarWhenScrolling ? controller.searchBar : nil
+                    return searchField
+                }
+                responder = next
+            }
+            return nil
+        }
+
+        private weak var searchField: UISearchBar?
+        /// The search field's height when open. Part open, the field is only
+        /// as tall as it shows, so this is the tallest it has been.
+        private var searchFieldHeight: CGFloat = 0
+
+        /// Where the search field is, in viewport points: its top (the top
+        /// inset with it collapsed) and its bottom when open (the top inset
+        /// with it open). Nil without a field that collapses as the grid
+        /// scrolls.
+        private func searchFieldSpan() -> (collapsed: CGFloat, open: CGFloat)? {
+            guard let collectionView, let field = collapsingSearchBar(), field.window === collectionView.window
+            else { return nil }
+            let frame = field.convert(field.bounds, to: collectionView)
+            searchFieldHeight = max(searchFieldHeight, frame.height)
+            let top = frame.minY - collectionView.bounds.minY
+            return (top, top + searchFieldHeight)
         }
 
         /// Starts loading the covers each arrangement of `frame` will show
@@ -1281,8 +1368,15 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             if settle.isSettled(at: time) {
                 handOff(settle, arrangements: arrangements)
             } else if settle.glideHasStopped(at: time), let collectionView {
-                // A glide that has slowed to a crawl stops where it is.
-                handOff(settle.stopped(at: time, viewport: viewport(of: collectionView)), arrangements: arrangements)
+                // A glide that has slowed to a crawl stops where it is, or
+                // springs on to where the search field is open or closed.
+                let stopped = settle.stopped(at: time, viewport: viewport(of: collectionView))
+                if stopped.isSettled(at: 0) {
+                    handOff(stopped, arrangements: arrangements)
+                } else {
+                    phase = .settling(stopped, startTime: origin + time)
+                    draw(stopped.state(at: 0), arrangements: arrangements, warming: [stopped.columns], changes: .settle)
+                }
             } else {
                 // The arrangement it settles in stays built ahead (its cells
                 // from the pinch kept) until it fades in. The others' cells
@@ -1297,23 +1391,33 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
         }
 
+        /// The scroll geometry a settle rests in. With a search field that
+        /// collapses as the grid scrolls, the top of the scroll range is
+        /// where the field is open, whatever it shows now (see
+        /// `searchFieldSpan`).
         private func viewport(of collectionView: UICollectionView) -> ExploreGalleryViewport {
             let insets = collectionView.adjustedContentInset
+            var top = insets.top
+            var collapsed: CGFloat?
+            if let span = searchFieldSpan(), span.collapsed <= insets.top + 0.5, insets.top <= span.open + 0.5 {
+                top = span.open
+                collapsed = span.collapsed
+            }
             return ExploreGalleryViewport(
                 size: collectionView.bounds.size,
-                topInset: insets.top,
+                topInset: top,
                 leftInset: insets.left,
-                bottomInset: insets.bottom
+                bottomInset: insets.bottom,
+                collapsedTopInset: collapsed
             )
         }
 
-        /// Ends a settle at its rest pose. The bars move first: a frame draws
-        /// the rest pose, still locked to the viewport, at the rest offset.
-        /// The search field collapses or opens with that offset, and UIKit
-        /// then moves the offset by as much as the bars changed height; the
-        /// picture does not move, as the zoom ignores the offset. The next
-        /// frame puts the rest offset back and hands the grid over to the
-        /// rest layout (`finishSettle`), the same picture.
+        /// Ends a settle at its rest pose. Every zoom frame sets the offset
+        /// of its picture, so the last spring frame left the offset within
+        /// a quarter pixel of the rest offset and the grid goes to the rest
+        /// layout at once. Only when the offset is further off (UIKit moved
+        /// it as the bars changed in that frame) does a frame draw the rest
+        /// pose first, and the next one hands over (`finishSettle`).
         private func handOff(_ settle: ExploreGallerySettle, arrangements: ExploreGalleryArrangements) {
             guard let collectionView else { return }
             let pixel = 1 / max(collectionView.traitCollection.displayScale, 1)
@@ -1322,7 +1426,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 return
             }
             handingOff = settle
-            zoomOffsetY = settle.restOffset.y
             draw(settle.restState, arrangements: arrangements, warming: [settle.columns], changes: .settle)
         }
 
@@ -1331,26 +1434,27 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private static var accessibilityDelay: TimeInterval { 0.05 }
 
         /// Hands the final pose to the scroll view: the rest arrangement at the
-        /// rest offset, which is the same picture as the last spring frame.
-        /// The bars take the rest offset here, after the grid has stopped.
+        /// rest offset, which is the same picture as the last spring frame,
+        /// at the offset that frame set to within a quarter pixel.
         private func finishSettle(_ settle: ExploreGallerySettle) {
             guard let collectionView, let layout else { return }
             stopDisplayLink()
             handingOff = nil
             let previousColumns = layout.restColumns
+            collectionView.holdsContentOffset = false
+            if let arrangements = layout.arrangements {
+                clipZoom(to: nil, arrangements: arrangements)
+            }
             UIView.performWithoutAnimation {
                 // The offset first: the zoom is locked to the viewport, so
                 // this moves nothing, and the rest layout then keeps the
-                // cells built ahead where the grid rests. (It also undoes the
-                // move UIKit made when the bars changed in `handOff`.)
+                // cells built ahead where the grid rests.
                 collectionView.contentOffset = settle.restOffset
                 layout.setZoomFrame(nil, restColumns: settle.columns)
                 collectionView.layoutIfNeeded()
             }
             drawnState = nil
             drawnWarming = []
-            zoomOffsetY = nil
-            drawnInsetTop = nil
             prefetchedItems = []
             phase = .rest
             collectionView.panGestureRecognizer.isEnabled = true
@@ -1464,6 +1568,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         func collectionViewWillResize(_ collectionView: ExploreTouchCancellingCollectionView) {
             cancelZoom()
+            searchFieldHeight = 0
             resizeAnchor = visibleAnchor()
             // UIKit does not always ask the layout about a rotation's bounds
             // change before the bounds already hold the new size, so the
@@ -1626,6 +1731,65 @@ final class ExploreTouchCancellingCollectionView: UICollectionView {
     override func touchesShouldCancel(in view: UIView) -> Bool {
         true
     }
+
+    /// True during a zoom: only `setZoomContentOffset(_:)` moves the
+    /// content offset. When the bars change the top inset (the search field
+    /// collapsing or opening with the offset), UIKit moves the offset by
+    /// as much, to keep the content where it was against the bars. A zoom
+    /// draws its picture locked to the viewport and sets the offset that
+    /// picture shows, so that move would only feed back into the bars: the
+    /// search field would collapse further, UIKit would move the offset
+    /// again, and so on.
+    var holdsContentOffset = false
+
+    /// True while `setZoomContentOffset(_:)` sets the offset, until the
+    /// bounds take it (on the pixel grid). UIKit moves the offset again from
+    /// inside that call, as the bars respond to the new offset at once; the
+    /// hold keeps that move out.
+    private var admitsMove = false
+
+    override var contentOffset: CGPoint {
+        get { super.contentOffset }
+        set {
+            guard !holdsContentOffset || admitsMove || newValue == super.contentOffset else {
+                #if DEBUG
+                    ExploreGalleryZoomProbe.shared?.count(.offsetHeld)
+                #endif
+                return
+            }
+            super.contentOffset = newValue
+        }
+    }
+
+    override var bounds: CGRect {
+        get { super.bounds }
+        set {
+            var bounds = newValue
+            if holdsContentOffset, bounds.origin != super.bounds.origin {
+                if admitsMove {
+                    admitsMove = false
+                } else {
+                    #if DEBUG
+                        ExploreGalleryZoomProbe.shared?.count(.offsetHeld)
+                    #endif
+                    bounds.origin = super.bounds.origin
+                }
+            }
+            super.bounds = bounds
+        }
+    }
+
+    override func setContentOffset(_ contentOffset: CGPoint, animated: Bool) {
+        guard !holdsContentOffset else { return }
+        super.setContentOffset(contentOffset, animated: animated)
+    }
+
+    /// Sets the content offset during a zoom.
+    func setZoomContentOffset(_ offset: CGPoint) {
+        admitsMove = true
+        contentOffset = offset
+        admitsMove = false
+    }
 }
 
 @MainActor
@@ -1678,6 +1842,7 @@ extension ExploreGalleryCollection.Coordinator: ExploreGalleryZoomProbeSource {
         snapshot.releaseClock = probeReleaseClock
         snapshot.rebases = probeRebases
         snapshot.startTouches = probeStartTouches
+        snapshot.clipTop = zoomClipTop
         probeStartTouches = nil
         probeEvents = []
         probePresented = nil

@@ -40,6 +40,9 @@ struct ExploreGalleryZoomProbeSnapshot {
     /// At `began`: where the touches were when the pair started, which the
     /// first frame holds the content of; nil when that is where they are.
     var startTouches: [CGPoint]?
+    /// Where the zoom's mask cuts the picture off (viewport y); nil when
+    /// nothing is cut.
+    var clipTop: CGFloat?
 }
 
 @MainActor
@@ -91,6 +94,9 @@ final class ExploreGalleryZoomProbe {
         /// taken out of them (into the reuse queue).
         case cellShown
         case cellRemoved
+        /// A move of the content offset that the collection view kept out
+        /// during a zoom (UIKit's, after the bars changed the top inset).
+        case offsetHeld
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
@@ -305,8 +311,9 @@ final class ExploreGalleryZoomProbe {
                 CGPoint(x: $0.x - origin.x, y: $0.y - origin.y)
             }
         }
+        let scrolling = collectionView.isTracking || collectionView.isDragging || collectionView.isDecelerating
         let active = snapshot.phase != "rest" || !touches.isEmpty || !snapshot.events.isEmpty
-            || counters != lastCounters
+            || counters != lastCounters || scrolling
         if active {
             quietFrames = 0
         } else {
@@ -350,6 +357,10 @@ final class ExploreGalleryZoomProbe {
         record.number("offsetY", origin.y)
         record.number("insetTop", collectionView.adjustedContentInset.top)
         record.number("insetBottom", collectionView.adjustedContentInset.bottom)
+        if let clipTop = snapshot.clipTop {
+            record.number("clipTop", Double(clipTop))
+        }
+        recordBars(&record, collectionView: collectionView, origin: origin)
         record.number("contentHeight", collectionView.contentSize.height)
         record.number("viewY", collectionView.convert(CGPoint.zero, to: nil).y)
         record.numbers("viewport", [Double(collectionView.bounds.width), Double(collectionView.bounds.height)])
@@ -420,6 +431,9 @@ final class ExploreGalleryZoomProbe {
             let logWidth = arrangements.effectiveLogWidth(state)
             record.number("logWidth", Double(logWidth))
             if let frame = snapshot.zoomFrame {
+                // The offset the frame sets: where a scroll would show the
+                // header it draws.
+                record.number("zoomOffsetY", Double(frame.scrollOffsetY))
                 // columns, weight, opacity, scale, translation x and y.
                 // The scale in full: far down the catalog a millionth of it
                 // is most of a point.
@@ -670,6 +684,113 @@ final class ExploreGalleryZoomProbe {
                 cyan: cyan.map(toWindow)
             )
         }
+    }
+
+    /// The bars against the picture: where the navigation bar (with the
+    /// search field) ends on screen, the top of the topmost drawn content
+    /// (visible cells and the header), and the state of the scroll edge
+    /// effect views UIKit draws under the bars. All in viewport points.
+    ///
+    /// - `barBottom`: the navigation bar's bottom edge.
+    /// - `contentTop`: the topmost drawn edge of a visible cell (opacity over
+    ///   0.01) or of the header.
+    /// - `edge`: per scroll edge effect view UIKit put over the collection
+    ///   view: [opacity, hidden, minY, maxY]; their class names in
+    ///   `edgeKinds` (logged once).
+    private func recordBars(_ record: inout JSONLine, collectionView: UICollectionView, origin: CGPoint) {
+        if let bar = Self.navigationBar(of: collectionView) {
+            let frame = bar.convert(bar.bounds, to: collectionView)
+            record.number("barBottom", Double(frame.maxY - origin.y))
+        }
+        if let searchBar = Self.searchBar(of: collectionView) {
+            let frame = searchBar.convert(searchBar.bounds, to: collectionView)
+            record.numbers("searchBar", [Double(frame.minY - origin.y), Double(frame.height), Double(searchBar.alpha)])
+        }
+        var top = CGFloat.infinity
+        for cell in collectionView.visibleCells where !cell.isHidden && cell.alpha > 0.01 {
+            top = min(top, cell.frame.minY - origin.y)
+        }
+        for view in collectionView.visibleSupplementaryViews(ofKind: ExploreGalleryLayout.headerKind)
+            where !view.isHidden && view.alpha > 0.01
+        {
+            top = min(top, view.frame.minY - origin.y)
+        }
+        if top.isFinite {
+            record.number("contentTop", Double(top))
+        }
+        if edgeViews.isEmpty || edgeViews.contains(where: { $0.value == nil }) {
+            edgeViews = Self.edgeEffectViews(near: collectionView).map { WeakView(value: $0) }
+        }
+        let views = edgeViews.compactMap(\.value)
+        if !views.isEmpty {
+            record.array("edge", views.map { view in
+                let frame = view.convert(view.bounds, to: collectionView)
+                let opacity = Double(view.layer.presentation()?.opacity ?? view.layer.opacity) * Double(view.alpha)
+                let hidden = view.isHidden || Self.hiddenAncestor(view)
+                return "[\(JSONLine.format(opacity)),\(hidden ? 1 : 0),"
+                    + "\(JSONLine.format(Double(frame.minY - origin.y))),\(JSONLine.format(Double(frame.maxY - origin.y)))]"
+            })
+            if !loggedEdgeKinds {
+                loggedEdgeKinds = true
+                record.strings("edgeKinds", views.map { String(describing: type(of: $0)) })
+            }
+        }
+    }
+
+    private struct WeakView {
+        weak var value: UIView?
+    }
+
+    private var edgeViews: [WeakView] = []
+    private var loggedEdgeKinds = false
+
+    private static func navigationBar(of view: UIView) -> UINavigationBar? {
+        var responder: UIResponder? = view
+        while let next = responder?.next {
+            if let controller = next as? UIViewController, let bar = controller.navigationController?.navigationBar {
+                return bar
+            }
+            responder = next
+        }
+        return nil
+    }
+
+    private static func searchBar(of view: UIView) -> UISearchBar? {
+        var responder: UIResponder? = view
+        while let next = responder?.next {
+            if let bar = (next as? UIViewController)?.navigationItem.searchController?.searchBar {
+                return bar
+            }
+            responder = next
+        }
+        return nil
+    }
+
+    private static func hiddenAncestor(_ view: UIView) -> Bool {
+        var current = view.superview
+        while let view = current {
+            if view.isHidden || view.alpha < 0.01 { return true }
+            current = view.superview
+        }
+        return false
+    }
+
+    /// The views UIKit draws a scroll edge effect with: any view in the
+    /// window named for a scroll pocket or an edge effect.
+    private static func edgeEffectViews(near collectionView: UIView) -> [UIView] {
+        guard let window = collectionView.window else { return [] }
+        var found: [UIView] = []
+        var queue: [UIView] = [window]
+        while !queue.isEmpty, found.count < 8 {
+            let view = queue.removeFirst()
+            let name = String(describing: type(of: view))
+            if name.contains("Pocket") || name.contains("EdgeEffect") {
+                found.append(view)
+                continue
+            }
+            queue.append(contentsOf: view.subviews)
+        }
+        return found
     }
 
     /// Scrolls once to `scrollFraction` of the scrollable range, at rest and
