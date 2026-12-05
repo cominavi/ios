@@ -16,6 +16,7 @@ struct SharedPlanItemSheet: View {
     @State private var editing: EditTarget?
     @State private var correctsBoughtCount = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private struct EditTarget: Identifiable {
         let want: SharedPlanBoard.Want
@@ -154,16 +155,26 @@ struct SharedPlanItemSheet: View {
     ) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: SharedPlanText.glyph(for: item.status).systemName)
-                        .foregroundStyle(glyphColor(item.status))
-                    Text(verbatim: SharedPlanText.status(item.status, in: board))
-                        .font(.headline)
-                }
                 Text(verbatim: amounts(item))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
+                // The status keeps two lines' room, so a longer sentence
+                // after I'll Buy never pushes the wants down while you tap
+                // in the sheet (§7.4). The room sits last, above the next
+                // section, where it reads as spacing.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: SharedPlanText.glyph(for: item.status).systemName)
+                        .foregroundStyle(glyphColor(item.status))
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Text(verbatim: SharedPlanText.status(item.status, in: board))
+                            .font(.headline)
+                    } else {
+                        Text(verbatim: SharedPlanText.status(item.status, in: board))
+                            .font(.headline)
+                            .lineLimit(2, reservesSpace: true)
+                    }
+                }
                 if model.unsentItemIDs.contains(reference.id) {
                     Label {
                         Text("Not sent yet — others can't see this until you're online.", tableName: "SharedPlans", comment: "Item sheet: your change is not sent")
