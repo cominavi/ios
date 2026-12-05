@@ -5,6 +5,7 @@ struct SharedPlanPlanNavigation {
     var openCircle: (Int) -> Void = { _ in }
     var openPeople: () -> Void = {}
     var openYourWants: () -> Void = {}
+    var openOwes: () -> Void = {}
     var addItem: (Int) -> Void = { _ in }
     /// Add to Plan (§5.8), opened from `plus` or the empty plan.
     var addCircles: ((SharedPlanAddCirclesSheet.Start) -> Void)?
@@ -337,6 +338,8 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 navigation.openPeople()
             } else if id == "notice:decide" {
                 openFirstDecision()
+            } else if id == "notice:owes" {
+                navigation.openOwes()
             } else {
                 itemSelect(id)
             }

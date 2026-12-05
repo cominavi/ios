@@ -8,6 +8,8 @@ struct SharedPlanPersonScreen: View {
     let userID: String
     let openCircle: (Int) -> Void
     var features: SharedPlanPresentationFeatures = .production
+    /// Opens Who Owes Whom, or one debt's items (§5.13 Money).
+    var openOwes: (String?) -> Void = { _ in }
 
     @State private var actions: SharedPlanActionCenter
     @State private var management: SharedPlanManagementModel
@@ -25,11 +27,13 @@ struct SharedPlanPersonScreen: View {
         model: SharedPlanPlanModel,
         userID: String,
         features: SharedPlanPresentationFeatures = .production,
+        openOwes: @escaping (String?) -> Void = { _ in },
         openCircle: @escaping (Int) -> Void
     ) {
         self.model = model
         self.userID = userID
         self.features = features
+        self.openOwes = openOwes
         self.openCircle = openCircle
         _actions = State(initialValue: SharedPlanActionCenter(
             store: model.store,
@@ -141,6 +145,11 @@ struct SharedPlanPersonScreen: View {
             }))
         }
 
+        if let money = moneyRow(board) {
+            sections.append(title("money", String(localized: "Money", table: "SharedPlans", comment: "Person page section header: what you owe each other")))
+            sections.append(.init(id: "money", kind: .card, rows: [money]))
+        }
+
         if canAdminister {
             sections.append(.init(id: "owner", kind: .card, rows: [
                 .init(id: "action:make-owner", content: .line(SharedPlanLineRowData(
@@ -159,6 +168,25 @@ struct SharedPlanPersonScreen: View {
             ]))
         }
         return SharedPlanListContent(sections: sections)
+    }
+
+    /// "You owe Aoi · ¥2,000" on someone's page, your total on your own;
+    /// nothing when it is zero.
+    private func moneyRow(_ board: SharedPlanBoard) -> SharedPlanListContent.Row? {
+        let settlement = SharedPlanSettlement.make(board: board)
+        let text: String
+        if isMe {
+            guard let total = SharedPlanOwesScreen.total(for: board.me, in: settlement) else { return nil }
+            text = total
+        } else {
+            guard let me = board.me, let debt = settlement.debt(between: me, and: userID) else { return nil }
+            text = SharedPlanOwesScreen.title(debt, board: board) + SharedPlanText.separator + SharedPlanText.yen(debt.amount)
+        }
+        return .init(
+            id: "money",
+            content: .line(SharedPlanLineRowData(symbol: "yensign.circle", text: text, isAccent: false, isSecondary: false)),
+            isNavigable: true
+        )
     }
 
     private var canAdminister: Bool {
@@ -227,6 +255,11 @@ struct SharedPlanPersonScreen: View {
         handlers.select = { id in
             if id.contains(":circle:"), let wcID = Int(id.split(separator: ":").last ?? "") {
                 openCircle(wcID)
+            } else if id == "money" {
+                guard let me = board.me, !isMe,
+                      let debt = SharedPlanSettlement.make(board: board).debt(between: me, and: userID)
+                else { return openOwes(nil) }
+                openOwes(debt.id)
             } else if id == "action:make-owner" {
                 confirmation = .makeOwner
             } else if id == "action:remove" {

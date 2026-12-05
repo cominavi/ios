@@ -275,6 +275,20 @@ final class SharedPlanCatalogDirectory {
         return String(localized: "\(weekday), \(monthDay)", table: "SharedPlans", comment: "An event date: the weekday, then the month and day")
     }
 
+    /// The event is over: it is a day after the catalog's last day in the
+    /// venue's time zone. False when the days are unknown.
+    func isPastLastDay(now: Date = EventClock.now) -> Bool {
+        guard let last = days.values.max(by: { lhs, rhs in
+            (lhs.year ?? 0, lhs.month ?? 0, lhs.day ?? 0) < (rhs.year ?? 0, rhs.month ?? 0, rhs.day ?? 0)
+        }) else { return false }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = EventClock.venueTimeZone
+        guard let start = calendar.date(from: DateComponents(year: last.year, month: last.month, day: last.day)),
+              let end = calendar.date(byAdding: .day, value: 1, to: start)
+        else { return false }
+        return now >= end
+    }
+
     /// The catalog day that is today in the venue's time zone, if any.
     func today(now: Date = EventClock.now) -> Int? {
         var calendar = Calendar(identifier: .gregorian)

@@ -414,6 +414,21 @@ struct SharedPlanPeopleScreen: View {
 
     private var toolsSection: some View {
         Section {
+            NavigationLink(value: SharedPlansRoute.owes(planID)) {
+                LabeledContent {
+                    if let board = model.board,
+                       let total = SharedPlanOwesScreen.total(for: board.me, in: SharedPlanSettlement.make(board: board))
+                    {
+                        Text(verbatim: total)
+                    }
+                } label: {
+                    Label {
+                        Text("Who Owes Whom", tableName: "SharedPlans", comment: "Screen and menu title: what members owe each other")
+                    } icon: {
+                        Image(systemName: "yensign.circle")
+                    }
+                }
+            }
             if let board = model.board, let plan {
                 ShareLink(
                     item: SharedPlanSpreadsheetFile(

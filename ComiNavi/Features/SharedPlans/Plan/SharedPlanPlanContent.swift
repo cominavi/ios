@@ -33,6 +33,8 @@ struct SharedPlanPlanNotices: Equatable {
         case cantEdit
         case otherComiket
         case invite
+        /// After the plan's last event day, while you owe or are owed.
+        case owes
     }
 
     var notices: [Notice] = []
@@ -59,6 +61,11 @@ struct SharedPlanPlanContentBuilder {
             result.notices.append(.cantEdit)
         }
         if model.otherComiket != nil { result.notices.append(.otherComiket) }
+        if model.directory.isPastLastDay(),
+           SharedPlanOwesScreen.total(for: board.me, in: SharedPlanSettlement.make(board: board)) != nil
+        {
+            result.notices.append(.owes)
+        }
         if let me = board.me {
             result.showsYourWants = board.circles.contains { circle in
                 circle.items.contains { $0.wants.contains { $0.requesterUserID == me } }
@@ -292,8 +299,16 @@ struct SharedPlanPlanContentBuilder {
                 text: String(localized: "Invite friends to this plan", table: "SharedPlans", comment: "Notice row while you are the only member"),
                 buttonTitle: nil
             )
+        case .owes:
+            guard let total = SharedPlanOwesScreen.total(for: board.me, in: SharedPlanSettlement.make(board: board)) else { return nil }
+            data = SharedPlanNoticeRowData(
+                symbol: "yensign.circle",
+                tone: .neutral,
+                text: String(localized: "Who owes whom", table: "SharedPlans", comment: "Notice row after the event; followed by what you owe") + SharedPlanText.separator + total,
+                buttonTitle: nil
+            )
         }
-        let navigable = !isSettled && (notice == .decide || notice == .invite || notice == .unsent)
+        let navigable = !isSettled && (notice == .decide || notice == .invite || notice == .unsent || notice == .owes)
         return .init(id: "notice:\(notice.rawValue)", content: .notice(data), isNavigable: navigable)
     }
 

@@ -10,6 +10,10 @@ enum SharedPlansRoute: Hashable {
     case person(planID: String, userID: String)
     case removedPeople(String)
     case archivedPlans
+    /// Who Owes Whom (§5.18), one debt's items, and bought items with no price.
+    case owes(String)
+    case owesBreakdown(planID: String, debtID: String)
+    case unpriced(String)
 }
 
 private enum SharedPlansSheet: Identifiable {
@@ -124,13 +128,26 @@ struct SharedPlansScreen: View {
                             onArchived: { navigationPath.removeAll() }
                         )
                     case let .person(planID, userID):
-                        SharedPlanPersonScreen(model: model(planID), userID: userID, features: features) { wcID in
+                        SharedPlanPersonScreen(
+                            model: model(planID),
+                            userID: userID,
+                            features: features,
+                            openOwes: { debtID in
+                                navigationPath.append(debtID.map { .owesBreakdown(planID: planID, debtID: $0) } ?? .owes(planID))
+                            }
+                        ) { wcID in
                             navigationPath.append(.circle(planID: planID, wcID: wcID))
                         }
                     case let .removedPeople(planID):
                         SharedPlanRemovedPeopleScreen(model: model(planID), features: features)
                     case .archivedPlans:
                         SharedPlanArchivedPlansScreen(store: store)
+                    case let .owes(planID):
+                        SharedPlanOwesScreen(model: model(planID))
+                    case let .owesBreakdown(planID, debtID):
+                        SharedPlanOwesBreakdownScreen(model: model(planID), debtID: debtID)
+                    case let .unpriced(planID):
+                        SharedPlanUnpricedScreen(model: model(planID))
                     }
                 }
         }
@@ -242,6 +259,7 @@ struct SharedPlansScreen: View {
                     guard let currentUserID else { return }
                     navigationPath.append(.person(planID: planID, userID: currentUserID))
                 },
+                openOwes: { navigationPath.append(.owes(planID)) },
                 addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
                 addCircles: { presentedSheet = .addCircles(planID: planID, start: $0) },
                 rename: canRename(planID) ? { name in rename(planID, to: name) } : nil
@@ -313,6 +331,15 @@ struct SharedPlansScreen: View {
                     Text("People and Settings", tableName: "SharedPlans", comment: "Title menu item and screen title")
                 } icon: {
                     Image(systemName: "person.2")
+                }
+            }
+            Button {
+                navigationPath.append(.owes(planID))
+            } label: {
+                Label {
+                    Text("Who Owes Whom", tableName: "SharedPlans", comment: "Screen and menu title: what members owe each other")
+                } icon: {
+                    Image(systemName: "yensign.circle")
                 }
             }
         }
