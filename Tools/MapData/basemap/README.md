@@ -72,8 +72,9 @@ corrections where an OpenStreetMap footprint is more than 2 m off the photo.
 
 Measured on 2026-12-06 with `measure_outlines.py` (±6 m window): 33 of 54
 building edges lie within 2 m of the strongest edge in the photo; median
-1.34 m, max 5.64 m. The East building follows the plan's outer annex walls
-(median 1.27 m). On its long sides the strongest edge is often the hall roof
+1.34 m, max 5.64 m. One more edge, the 35.7 m East edge at the Galleria's
+west end, peaks at the window's edge and is not in these figures. The East
+building follows the plan's outer annex walls (median 1.27 m over 8 edges). On its long sides the strongest edge is often the hall roof
 behind the annex, so a large offset there needs a look at the photo before a
 correction.
 
