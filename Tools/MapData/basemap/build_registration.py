@@ -83,6 +83,12 @@ OFFICIAL_CORNERS = {
     ],
 }
 
+# Halls whose official map is not to scale where tables meet a wall: no single
+# affine puts every table inside the plan's walls (see the README). They stay
+# out of the file until the owner decides how to register them;
+# `--include-pending` writes them anyway, for a look in the map tool.
+PENDING = {"E7", "W1", "W2"}
+
 HALL_BUILDING = {code: (building, inset4f) for code, _, building, inset4f, _ in build_basemap.HALLS}
 
 # Catalog area names use full-width digits: 東１ -> E1.
@@ -95,7 +101,7 @@ def hall_code(area_name):
     return DIRECTION.get(name[0], "?") + name[1:]
 
 
-def build(event, catalog_path):
+def build(event, catalog_path, include_pending=False):
     con = sqlite3.connect(f"file:{catalog_path}?mode=ro", uri=True)
     areas = con.execute(
         "select id, name, mapId from ComiketAreaWC where comiketNo = ? and allFilename != '' order by id", (event,)
@@ -104,7 +110,7 @@ def build(event, catalog_path):
     for area_id, name, map_id in areas:
         code = hall_code(name)
         points = OFFICIAL_CORNERS.get(code)
-        if not points:
+        if not points or (code in PENDING and not include_pending):
             missing.append(name)
             continue
         building, inset4f = HALL_BUILDING[code]
@@ -139,15 +145,16 @@ def main():
     ap.add_argument("--event", type=int, required=True)
     ap.add_argument("--catalog", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--include-pending", action="store_true", help="also write the halls in PENDING")
     args = ap.parse_args()
-    data, missing = build(args.event, args.catalog)
+    data, missing = build(args.event, args.catalog, args.include_pending)
     with open(args.out, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")
     for hall in data["halls"]:
         print(f"{hall['area']} -> {hall['hall']}: {len(hall['controlPoints'])} points, RMS {hall['rmsMeters']:.2f} m")
     if missing:
-        print("no control points for:", ", ".join(missing))
+        print("not registered:", ", ".join(missing))
 
 
 if __name__ == "__main__":
