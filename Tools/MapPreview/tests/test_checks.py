@@ -462,6 +462,23 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(minzoom["venue-table-fill"], 17)
         self.assertEqual(minzoom["venue-block-label"], 17)
 
+    def test_labels_pass_the_contrast_check_in_both_themes(self) -> None:
+        self.assertEqual(make_styles.contrast_problems(), [])
+        self.assertEqual({row[0] for row in make_styles.contrast_report()}, {"light", "dark"})
+
+    def test_contrast_matches_wcag_reference_values(self) -> None:
+        self.assertAlmostEqual(make_styles.contrast("hsl(0, 0%, 0%)", "hsl(0, 0%, 100%)"), 21.0, places=2)
+        self.assertAlmostEqual(make_styles.contrast("hsl(0, 0%, 46.3%)", "hsl(0, 0%, 100%)"), 4.54, places=1)
+
+    def test_a_faint_label_fails_the_contrast_check(self) -> None:
+        original = make_styles.PALETTES["light"]["textFaint"]
+        make_styles.PALETTES["light"]["textFaint"] = "hsl(220, 8%, 70%)"
+        try:
+            problems = make_styles.contrast_problems()
+        finally:
+            make_styles.PALETTES["light"]["textFaint"] = original
+        self.assertTrue(any("venue-hall-other-level-label" in p.where and "against halo" in p.message for p in problems))
+
 
 class ServerTests(unittest.TestCase):
     def test_a_save_keeps_the_catalog_the_points_came_from(self) -> None:
