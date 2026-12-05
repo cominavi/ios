@@ -54,8 +54,15 @@ final class SharedPlanStore {
                 if case .synchronized = syncStatuses[planID] { continue }
                 lastSynchronizedAt[planID] = Date()
             }
+            for planID in Set(oldValue.keys).union(syncStatuses.keys)
+            where oldValue[planID] != syncStatuses[planID] {
+                examineConflicts(planID: planID)
+            }
         }
     }
+    /// Settles the conflicts that need no person and tracks the ones that
+    /// stayed open too long (design §3.6, §9.4).
+    let automaticResolver = SharedPlanAutomaticResolver()
     /// When each plan stopped being up to date with the server in this
     /// launch, for People and Settings' "Last synced" (design §5.12).
     private(set) var lastSynchronizedAt: [String: Date] = [:]
@@ -3007,10 +3014,16 @@ final class SharedPlanStore {
         {
             switch try Self.selectedPresenceState(candidate.value) {
             case .active:
-                guard let need = try await document.purchaseNeed(
+                guard var need = try await document.purchaseNeed(
                     id: needID,
                     circleKey: circle
                 ) else { throw SharedPlanError.syncProtocolViolation }
+                if need.requesterUserID != actorUserID() {
+                    // Only the wanter names an item; anyone else keeping it
+                    // reactivates the want as it stands.
+                    need.itemName = ""
+                    need.unitPrice = nil
+                }
                 return .createNeed(need, circle: circle)
             case .removed:
                 return .deleteNeed(needID, circle: circle)
@@ -3502,7 +3515,63 @@ final class SharedPlanStore {
               boardSourceRequests[planID] == request,
               documents[planID] === document
         else { return }
-        if boardSources[planID] != source { boardSources[planID] = source }
+        if boardSources[planID] != source {
+            boardSources[planID] = source
+            examineConflicts(planID: planID)
+        }
+    }
+
+    /// Hands the plan's open automatic cases to the resolver and sends the
+    /// settlements it asks for (§9.4).
+    private func examineConflicts(planID: String) {
+        guard let source = boardSources[planID],
+              let plan = plans.first(where: { $0.id == planID })
+        else { return }
+        let isInSync: Bool = if case .synchronized = syncStatuses[planID] { true } else { false }
+        let settlements = automaticResolver.examine(planID: planID, .init(
+            comiketNo: plan.comiketNo,
+            resolutions: SharedPlanBoard.automaticResolutions(in: source),
+            isInSync: isInSync,
+            canWrite: plan.lifecycle == .active
+                && plan.role != .viewer
+                && permitsContentMutations(planID: planID)
+        ))
+        for settlement in settlements {
+            Task { try? await self.settle(settlement, planID: planID) }
+        }
+    }
+
+    /// Sends one settlement, the same explicit operation a person's answer
+    /// would send.
+    func settle(
+        _ settlement: SharedPlanAutomaticResolver.Settlement,
+        planID: String
+    ) async throws {
+        switch settlement {
+        case let .selectCandidate(conflictID, changeHash):
+            try await resolveDocumentConflict(
+                planID: planID,
+                conflictID: conflictID,
+                selectedChangeHash: changeHash
+            )
+        case let .combineCircle(circle, keeping):
+            try await resolveCircleParent(
+                planID: planID,
+                circle: circle,
+                selectedParentOperationID: keeping,
+                state: .active,
+                nestedResolutions: []
+            )
+        case let .combineNeed(circle, needID, keeping):
+            try await resolveNeedParent(
+                planID: planID,
+                circle: circle,
+                needID: needID,
+                selectedParentOperationID: keeping,
+                state: .active,
+                nestedResolutions: []
+            )
+        }
     }
 
     private func document(for planID: String) async throws -> SharedPlanAutomergeDocument {
