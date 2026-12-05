@@ -54,7 +54,9 @@ def _west12():
     ]
 
 
-OFFICIAL_CORNERS = {
+# Read for C108 only: every event draws its own maps, so a new event needs its
+# corners read again from its own images.
+OFFICIAL_CORNERS = {108: {
     "E1": _east123(3100, 4680, (406.68, 405.25, 463.75, 460.0)),
     "E2": _east123(1540, 3100, (347.7, 405.25, 406.68, 460.0)),
     "E3": _east123(0, 1540, (290.75, 405.25, 347.7, 460.0)),
@@ -81,7 +83,8 @@ OFFICIAL_CORNERS = {
         ("corner at the Link Space", (83.5, 2595.5), (240.0, 484.5)),
         ("where the outer walls would meet beyond the cut", (2415.5, 2595.5), (160.5, 484.5)),
     ],
-}
+}}
+
 
 # Halls whose official map is not to scale where tables meet a wall: no single
 # affine puts every table inside the plan's walls (see the README). They stay
@@ -102,14 +105,20 @@ def hall_code(area_name):
 
 
 def build(event, catalog_path, include_pending=False):
+    corners = OFFICIAL_CORNERS.get(event)
+    if corners is None:
+        raise SystemExit(f"no control points for C{event}: read them from its maps first ({sorted(OFFICIAL_CORNERS)})")
     con = sqlite3.connect(f"file:{catalog_path}?mode=ro", uri=True)
+    catalog_events = {row[0] for row in con.execute("select comiketNo from ComiketInfoWC")}
+    if catalog_events != {event}:
+        raise SystemExit(f"{catalog_path} is for C{sorted(catalog_events)}, not C{event}")
     areas = con.execute(
         "select id, name, mapId from ComiketAreaWC where comiketNo = ? and allFilename != '' order by id", (event,)
     ).fetchall()
     halls, missing = [], []
     for area_id, name, map_id in areas:
         code = hall_code(name)
-        points = OFFICIAL_CORNERS.get(code)
+        points = corners.get(code)
         if not points or (code in PENDING and not include_pending):
             missing.append(name)
             continue
@@ -131,6 +140,8 @@ def build(event, catalog_path, include_pending=False):
             "rmsMeters": round(fit["rmsMeters"], 3),
             "checkedOn": CHECKED_ON,
         })
+    if not halls:
+        raise SystemExit(f"no hall of {catalog_path} has control points")
     return {
         "schema": "cominavi.registration",
         "schemaVersion": 1,
