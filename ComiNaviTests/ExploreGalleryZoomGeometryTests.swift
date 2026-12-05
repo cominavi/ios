@@ -1326,7 +1326,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         for _ in 0..<(total / budget + 2) {
             layout.setZoomFrame(arrangements.frame(for: state, warming: [4]))
             _ = layout.layoutAttributesForElements(in: rect)
-            counts.append(layout.warmItems.values.map(\.count).reduce(0, +))
+            counts.append(layout.aheadItems.values.map(\.count).reduce(0, +))
         }
         XCTAssertEqual(counts.first, budget)
         for (previous, next) in zip(counts, counts.dropFirst()) {
@@ -1352,8 +1352,11 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
 
         // A zoom that moves fast toward the arrangement builds the cards it
-        // shows a frame before it fades in.
+        // shows a frame before it fades in. (New metrics: nothing built.)
         layout.setZoomFrame(nil)
+        layout.invalidateMetrics()
+        layout.prepareMetricsIfNeeded()
+        XCTAssertTrue(layout.aheadItems.isEmpty)
         let still = arrangements.frame(for: state, warming: [4])
         var fast: [Int] = []
         for lead: CGFloat in [0.03, 0.02, 0.01] {
@@ -1368,15 +1371,17 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                 headerViewportY: still.headerViewportY,
                 contentHeight: still.contentHeight
             ))
-            fast.append(layout.warmItems[4]?.intersection(onScreen).count ?? 0)
+            fast.append(layout.aheadItems[4]?.intersection(onScreen).count ?? 0)
         }
         let limit = ExploreGalleryLayout.warmingLimit
         XCTAssertLessThanOrEqual(onScreen.count, budget + 2 * limit)
         XCTAssertEqual(fast, [budget, min(onScreen.count, budget + limit), onScreen.count])
     }
 
+    /// A layout in a collection view the size of the test viewport,
+    /// scrolled to `offsetY`, with the test metrics and 2 columns at rest.
     @MainActor
-    func testCellsBuiltAtRestCarryIntoAPinchAndDropOnAScroll() {
+    private func makeLayout(offsetY: CGFloat) -> (layout: ExploreGalleryLayout, view: UICollectionView, source: AnyObject) {
         final class Source: ExploreGalleryLayoutMetricsSource {
             let metrics: ExploreGalleryGridMetrics
             init(metrics: ExploreGalleryGridMetrics) {
@@ -1393,8 +1398,15 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         let layout = ExploreGalleryLayout()
         layout.metricsSource = source
         let view = UICollectionView(frame: CGRect(origin: .zero, size: viewport.size), collectionViewLayout: layout)
-        view.contentOffset = CGPoint(x: 0, y: 1_000)
+        view.contentOffset = CGPoint(x: 0, y: offsetY)
         layout.prepareMetricsIfNeeded()
+        return (layout, view, source)
+    }
+
+    @MainActor
+    func testCellsBuiltAtRestCarryIntoAPinchAndRetireAFewPerFrameOnAScroll() {
+        let (layout, view, source) = makeLayout(offsetY: 1_000)
+        defer { withExtendedLifetime(source) {} }
         let state = arrangements.aligned(
             restState(columns: 2, offsetY: 1_000, under: CGPoint(x: 200, y: 500)),
             reference: CGPoint(x: 200, y: 500), warming: [1, 3]
@@ -1411,7 +1423,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(budget, 4)
         XCTAssertTrue(layout.buildRestWarmItems(count: budget), "one left")
         XCTAssertFalse(layout.buildRestWarmItems(count: budget), "all built")
-        XCTAssertEqual(layout.restWarmItems, [1: Set(one), 3: Set(three)], "never the rest arrangement")
+        XCTAssertEqual(layout.aheadItems, [1: Set(one), 3: Set(three)], "never the rest arrangement")
         let ahead = (layout.layoutAttributesForElements(in: view.bounds) ?? []).filter {
             $0.indexPath.section != ExploreGalleryLayout.section(forColumns: 2)
         }
@@ -1420,19 +1432,135 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
 
         // A pinch takes them over.
         layout.setZoomFrame(arrangements.frame(for: state, warming: [1, 3]))
-        XCTAssertTrue(layout.warmItems[1, default: []].isSuperset(of: one))
-        XCTAssertTrue(layout.warmItems[3, default: []].isSuperset(of: three))
-        XCTAssertTrue(layout.restWarmItems.isEmpty)
+        XCTAssertTrue(layout.aheadItems[1, default: []].isSuperset(of: one))
+        XCTAssertTrue(layout.aheadItems[3, default: []].isSuperset(of: three))
+        for _ in 0..<40 {
+            layout.setZoomFrame(arrangements.frame(for: state, warming: [1, 3]))
+        }
+        let built = layout.aheadItems
 
-        // Coming to rest keeps the cells of the arrangements either side.
+        // Coming to rest keeps every cell; the rest arrangement's cards on
+        // screen draw it.
         layout.setZoomFrame(nil, restColumns: 2)
-        XCTAssertFalse(layout.restWarmItems.isEmpty)
-        XCTAssertNil(layout.restWarmItems[2])
-        // A scroll drops them.
-        XCTAssertTrue(layout.shouldInvalidateLayout(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)))
-        layout.invalidateLayout(with: layout.invalidationContext(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)))
-        XCTAssertTrue(layout.restWarmItems.isEmpty)
-        XCTAssertFalse(layout.shouldInvalidateLayout(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 80)))
+        XCTAssertEqual(layout.aheadItems[1], built[1])
+        XCTAssertEqual(layout.aheadItems[3], built[3])
+        let rest = arrangements[2]
+        XCTAssertFalse(layout.aheadItems[2, default: []].contains { rest.frame(ofItem: $0).intersects(view.bounds) })
+        XCTAssertFalse(layout.aheadItems[2, default: []].isEmpty, "the cards past the edges stay too")
+        let restAttributes = layout.layoutAttributesForElements(in: view.bounds) ?? []
+        XCTAssertEqual(Set(restAttributes.map(\.indexPath)).count, restAttributes.count, "each item once")
+        for item in layout.aheadItems[2, default: []] {
+            let indexPath = IndexPath(item: item, section: ExploreGalleryLayout.section(forColumns: 2))
+            XCTAssertEqual(layout.layoutAttributesForItem(at: indexPath)?.alpha, 0)
+            XCTAssertEqual(restAttributes.first { $0.indexPath == indexPath }?.alpha, 0)
+        }
+
+        // A scroll retires them, a few per frame.
+        var count = layout.aheadItems.values.map(\.count).reduce(0, +)
+        XCTAssertGreaterThan(count, 2 * ExploreGalleryLayout.retireBudget)
+        var frames = 0
+        while layout.shouldInvalidateLayout(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)) {
+            layout.invalidateLayout(with: layout.invalidationContext(forBoundsChange: view.bounds.offsetBy(dx: 0, dy: 40)))
+            let next = layout.aheadItems.values.map(\.count).reduce(0, +)
+            XCTAssertLessThanOrEqual(count - next, ExploreGalleryLayout.retireBudget)
+            XCTAssertLessThan(next, count)
+            count = next
+            frames += 1
+            if frames > 200 { break }
+        }
+        XCTAssertTrue(layout.aheadItems.isEmpty)
+        XCTAssertGreaterThan(frames, 2)
+    }
+
+    /// The cells the layout keeps in `view`: every item it gives
+    /// attributes on screen, and those of them drawn (not transparent).
+    @MainActor
+    private func cells(
+        _ layout: ExploreGalleryLayout,
+        in view: UICollectionView
+    ) -> (all: Set<IndexPath>, drawn: Set<IndexPath>) {
+        let attributes = (layout.layoutAttributesForElements(in: view.bounds) ?? [])
+            .filter { $0.representedElementCategory == .cell }
+        XCTAssertEqual(Set(attributes.map(\.indexPath)).count, attributes.count, "each item once")
+        return (Set(attributes.map(\.indexPath)), Set(attributes.filter { $0.alpha > 0 }.map(\.indexPath)))
+    }
+
+    @MainActor
+    func testTheReleaseFrameNeitherBuildsNorDropsACell() {
+        let (layout, view, source) = makeLayout(offsetY: 1_000)
+        defer { withExtendedLifetime(source) {} }
+        let center = CGPoint(x: 200, y: 500)
+        // A pinch from 2 columns into the 2|3 crossfade, with the
+        // arrangements either side built ahead.
+        let run = pinch(from: 2, offsetY: 1_000, center: center, spread: 0.8, steps: 12)
+        for _ in 0..<30 {
+            layout.setZoomFrame(arrangements.frame(for: run.tracker.state, warming: run.tracker.warming))
+        }
+        var previous = cells(layout, in: view)
+        XCTAssertGreaterThan(previous.all.count, previous.drawn.count + 10)
+        let settle = ExploreGallerySettle(
+            releasing: run.tracker.state,
+            referencePoint: run.tracker.referencePoint,
+            velocity: .zero,
+            arrangements: arrangements,
+            viewport: viewport,
+            spring: .standard
+        )
+        // The release frame builds only cells it shows that have none, and
+        // drops none.
+        layout.setZoomFrame(
+            arrangements.frame(for: settle.state(at: 1.0 / 120), warming: [settle.columns]), changes: .hold
+        )
+        var next = cells(layout, in: view)
+        XCTAssertEqual(previous.all.subtracting(next.all), [], "the release frame drops no cell")
+        XCTAssertTrue(next.all.subtracting(previous.all).isSubset(of: next.drawn), "nor builds one ahead")
+        // Later settle frames keep building the arrangement it settles in
+        // and retire the others' cells, a few per frame.
+        var retired = 0
+        for frame in 2..<60 {
+            previous = next
+            layout.setZoomFrame(
+                arrangements.frame(for: settle.state(at: Double(frame) / 120), warming: [settle.columns]),
+                changes: .settle
+            )
+            next = cells(layout, in: view)
+            let dropped = previous.all.subtracting(next.all)
+            XCTAssertLessThanOrEqual(dropped.count, ExploreGalleryLayout.settleRetireBudget, "frame \(frame)")
+            let built = next.all.subtracting(previous.all).subtracting(next.drawn)
+            XCTAssertLessThanOrEqual(built.count, ExploreGalleryLayout.warmingLimit, "frame \(frame)")
+            retired += dropped.count
+        }
+        XCTAssertGreaterThan(retired, 0)
+    }
+
+    @MainActor
+    func testAPinchRetiresTheCellsItLeavesAFewPerFrame() {
+        let (layout, view, source) = makeLayout(offsetY: 1_000)
+        defer { withExtendedLifetime(source) {} }
+        let center = CGPoint(x: 200, y: 500)
+        let start = arrangements.aligned(
+            restState(columns: 2, offsetY: 1_000, under: center), reference: center, warming: [1, 3]
+        )
+        for _ in 0..<40 {
+            layout.setZoomFrame(arrangements.frame(for: start, warming: [1, 3]))
+        }
+        let old = cells(layout, in: view).all
+        XCTAssertGreaterThan(old.count, 3 * ExploreGalleryLayout.retireBudget)
+        // The fingers drag the grid two screens: every card built so far is
+        // out of reach, and the arrangements either side are no longer built.
+        var moved = start
+        moved.pose.translation.y -= 2 * viewport.size.height
+        var previous = old
+        var frames = 0
+        while !previous.isDisjoint(with: old), frames < 200 {
+            layout.setZoomFrame(arrangements.frame(for: moved, warming: []))
+            let next = cells(layout, in: view).all
+            XCTAssertLessThanOrEqual(previous.subtracting(next).count, ExploreGalleryLayout.retireBudget)
+            previous = next
+            frames += 1
+        }
+        XCTAssertTrue(previous.isDisjoint(with: old), "every old cell retired in the end")
+        XCTAssertGreaterThan(frames, 3)
     }
 
     // MARK: Densities and card detail

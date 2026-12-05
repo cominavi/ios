@@ -10,7 +10,7 @@ protocol ExploreGalleryLayoutMetricsSource: AnyObject {
 
 /// Marks an invalidation that changes the rest arrangements (size, Dynamic
 /// Type, header), as opposed to one that only moves the zoom, and one that
-/// scrolls the grid away from where its cells built ahead were built.
+/// scrolls the grid at rest, which retires the cells built ahead.
 final class ExploreGalleryLayoutInvalidationContext: UICollectionViewLayoutInvalidationContext {
     var invalidatesMetrics = false
     var invalidatesRestWarmItems = false
@@ -23,16 +23,34 @@ final class ExploreGalleryLayoutInvalidationContext: UICollectionViewLayoutInval
 /// `transform` and `alpha`, locked to the viewport, so whoever moves the
 /// bounds origin cannot move the picture.
 ///
-/// Cells are built ahead, a few per frame, and drawn at zero opacity until
-/// they show: during a zoom for the arrangements either side of the one on
-/// screen and for the cards just past the screen's edges that a shrinking
-/// arrangement brings in; at rest for the cards the arrangements either side
-/// show first when a pinch brings them in. No frame then builds a screenful
-/// of cells at once. (The collection view makes no cell for a hidden item, so
-/// they are transparent instead.)
+/// Cells are built ahead and drawn at zero opacity until they show: during a
+/// zoom for the arrangements either side of the one on screen and for the
+/// cards just past the screen's edges that a shrinking arrangement brings
+/// in; at rest for the cards the arrangements either side show first when a
+/// pinch brings them in. (The collection view makes no cell for a hidden
+/// item, so they are transparent instead.)
+///
+/// Which cells exist changes a few per frame, both ways: each frame builds
+/// at most `warmingBudget` cells ahead and retires at most `retireBudget`
+/// that it no longer needs, which stay transparent until then. Adding or
+/// removing a cell costs a frame far more than moving one, so no frame (the
+/// first rest frame, a scroll's first frame) adds or drops a screenful at
+/// once, and the release frame changes none.
 @MainActor
 final class ExploreGalleryLayout: UICollectionViewLayout {
     static let headerKind = UICollectionView.elementKindSectionHeader
+
+    /// How a zoom frame may change which cells exist.
+    enum CellChanges {
+        /// A pinch: build ahead and retire, a few each.
+        case pinch
+        /// A settle: build ahead for the arrangement it settles in, and
+        /// retire fewer.
+        case settle
+        /// Only the cells the frame shows that have none (normally none):
+        /// the release frame.
+        case hold
+    }
 
     weak var metricsSource: ExploreGalleryLayoutMetricsSource?
     private(set) var arrangements: ExploreGalleryArrangements?
@@ -40,27 +58,28 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// Non-nil while a pinch or a settle runs.
     private(set) var zoomFrame: ExploreGalleryZoomFrame?
     private var needsMetrics = true
-    /// During a zoom, the items of each arrangement in the frame whose
-    /// cells are built ahead: all of its built items for one drawn at zero
-    /// weight, those past the screen's edges for one on screen.
-    private(set) var warmItems: [Int: Set<Int>] = [:]
-    /// The items each arrangement on screen drew in the last frame. An item
-    /// that leaves the screen keeps its cell, transparent, while it stays
-    /// within reach.
+    /// The items, by arrangement, whose cells exist but are drawn
+    /// transparent in the middle of the screen: built ahead, or retiring.
+    /// During a zoom none of them is on screen in its arrangement; at rest
+    /// none of the rest arrangement's is.
+    private(set) var aheadItems: [Int: Set<Int>] = [:]
+    /// The items each arrangement on screen drew in the last zoom frame.
     private var shownItems: [Int: Set<Int>] = [:]
     /// Each warming arrangement's lead in the previous frame.
     private var warmLeads: [Int: CGFloat] = [:]
-    /// At rest, the items of the arrangements either side of the rest one
-    /// whose cells are built ahead, a few per frame toward
-    /// `restWarmTarget` while the grid stays where `restWarmOrigin` is.
-    private(set) var restWarmItems: [Int: Set<Int>] = [:]
+    /// At rest, the cells wanted ahead, by arrangement, most wanted first,
+    /// for the grid where it rests now. `buildRestWarmItems(count:)` moves
+    /// `aheadItems` toward it.
     private var restWarmTarget: [Int: [Int]] = [:]
-    private var restWarmOrigin: CGPoint?
     /// Cells built ahead per frame, shared by every arrangement in the frame.
     static let warmingBudget = 4
     /// Cells built ahead per frame at most, when the zoom moves so fast toward
     /// an arrangement that the budget would not finish it before it fades in.
     static let warmingLimit = 10
+    /// Cells retired per frame during a pinch, at rest and in a scroll.
+    static let retireBudget = 4
+    /// Cells retired per frame during a settle.
+    static let settleRetireBudget = 2
     /// How far past each edge of the screen, as a share of its size, a zoom
     /// keeps cells for the arrangements it draws: what an arrangement brings
     /// in as it shrinks by about a quarter.
@@ -73,22 +92,28 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     static func section(forColumns columns: Int) -> Int { columns - 1 }
     static func columns(forSection section: Int) -> Int { section + 1 }
 
-    /// Shows `frame` (a zoom) or, with `nil`, the rest arrangement. A zoom
-    /// takes over the cells built at rest; the rest takes over the zoom's
-    /// cells of the arrangements either side, so neither builds them again.
-    func setZoomFrame(_ frame: ExploreGalleryZoomFrame?, restColumns: Int? = nil) {
+    /// Shows `frame` (a zoom) or, with `nil`, the rest arrangement. Neither
+    /// change drops a cell: a zoom takes over the cells built at rest, and
+    /// the rest takes over every cell of the zoom, to retire later the ones
+    /// it does not want.
+    func setZoomFrame(
+        _ frame: ExploreGalleryZoomFrame?,
+        restColumns: Int? = nil,
+        changes: CellChanges = .pinch
+    ) {
         if let restColumns {
             self.restColumns = restColumns
         }
         if zoomFrame == nil, frame != nil {
-            warmItems = restWarmItems
             shownItems = [:]
-            clearRestWarmItems()
+            restWarmTarget = [:]
         } else if zoomFrame != nil, frame == nil {
             keepZoomCellsAtRest()
         }
         zoomFrame = frame
-        updateWarmItems()
+        if frame != nil {
+            updateWarmItems(changes: changes)
+        }
         invalidateLayout(with: ExploreGalleryLayoutInvalidationContext())
     }
 
@@ -97,10 +122,12 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// an arrangement about to fade in as many as finish it a frame before it
     /// does at the zoom's current speed, up to `warmingLimit` in all. The
     /// arrangement nearest to fading in goes first, then the cards past the
-    /// edges of those on screen.
-    private func updateWarmItems() {
+    /// edges of those on screen. Cells no longer wanted stay, transparent,
+    /// until the frame's retire budget takes them: those of arrangements the
+    /// frame no longer draws first, then the farthest from the screen.
+    private func updateWarmItems(changes: CellChanges) {
         guard let zoomFrame, let collectionView, let arrangements else {
-            warmItems = [:]
+            aheadItems = [:]
             shownItems = [:]
             warmLeads = [:]
             return
@@ -115,44 +142,73 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         func urgency(_ layer: ExploreGalleryZoomLayer) -> CGFloat {
             layer.weight > 0 ? edgeLead : layer.lead
         }
-        var budget = Self.warmingBudget
-        var limit = Self.warmingLimit
-        var warm: [Int: Set<Int>] = [:]
+        let holds = changes == .hold
+        var budget = holds ? 0 : Self.warmingBudget
+        var limit = holds ? 0 : Self.warmingLimit
+        var ahead: [Int: Set<Int>] = [:]
         var shown: [Int: Set<Int>] = [:]
         var leads: [Int: CGFloat] = [:]
+        // Built cells no longer wanted, with how far off they are.
+        var retiring: [(columns: Int, item: Int, distance: CGFloat)] = []
+        var framed: Set<Int> = []
         for layer in zoomFrame.layers.sorted(by: { urgency($0) < urgency($1) }) {
+            framed.insert(layer.columns)
             let arrangement = arrangements[layer.columns]
             let drawn = layer.weight > 0
-            let onScreen = Set(arrangement.items(in: layer.pose.restRect(viewport)))
+            let inView = Set(arrangement.items(in: layer.pose.restRect(viewport)))
             // An arrangement on screen draws its cells there itself.
+            let onScreen = drawn ? inView : []
             let candidates = arrangement.items(in: layer.pose.restRect(reach))
-                .filter { !drawn || !onScreen.contains($0) }
-            let built = (warmItems[layer.columns] ?? []).union(shownItems[layer.columns] ?? [])
+                .filter { !onScreen.contains($0) }
+            let built = (aheadItems[layer.columns] ?? []).union(shownItems[layer.columns] ?? [])
             var items = built.intersection(candidates)
             // The cards it shows when it fades in first, then those past the
             // edges; nearest the middle first.
             let center = layer.pose.restPoint(middle)
+            let showsFirst = drawn ? [] : inView
             let missing = candidates.filter { !items.contains($0) }.map { item in
-                (item: item, later: onScreen.contains(item) ? 0 : 1,
+                (item: item, later: showsFirst.contains(item) ? 0 : 1,
                  distance: Self.distance(arrangement.center(ofItem: item), center))
             }.sorted { ($0.later, $0.distance) < ($1.later, $1.distance) }.map(\.item)
             var allowance = budget
-            if !drawn, let previous = warmLeads[layer.columns], previous - layer.lead > 1e-5 {
+            if !drawn, !holds, let previous = warmLeads[layer.columns], previous - layer.lead > 1e-5 {
                 let framesLeft = layer.lead / (previous - layer.lead)
-                let needed = onScreen.subtracting(items).count
+                let needed = showsFirst.subtracting(items).count
                 allowance = max(allowance, Int(ceil(CGFloat(needed) / max(framesLeft - 1, 1))))
             }
             let count = max(min(allowance, limit, missing.count), 0)
             items.formUnion(missing.prefix(count))
             budget = max(budget - count, 0)
             limit -= count
-            warm[layer.columns] = items
-            shown[layer.columns] = drawn ? onScreen : []
+            ahead[layer.columns] = items
+            shown[layer.columns] = onScreen
             if !drawn {
                 leads[layer.columns] = layer.lead
             }
+            for item in built.subtracting(items).subtracting(onScreen) {
+                let distance = Self.distance(arrangement.center(ofItem: item), center) * layer.pose.scale
+                retiring.append((layer.columns, item, distance))
+            }
         }
-        warmItems = warm
+        for (columns, items) in aheadItems.merging(shownItems, uniquingKeysWith: { $0.union($1) })
+            where !framed.contains(columns)
+        {
+            for item in items {
+                retiring.append((columns, item, .infinity))
+            }
+        }
+        let retire: Int
+        switch changes {
+        case .pinch: retire = Self.retireBudget
+        case .settle: retire = Self.settleRetireBudget
+        case .hold: retire = 0
+        }
+        // Arrangements no longer drawn first, then the farthest cards.
+        retiring.sort { ($0.distance, $0.columns, $0.item) > ($1.distance, $1.columns, $1.item) }
+        for entry in retiring.dropFirst(retire) {
+            ahead[entry.columns, default: []].insert(entry.item)
+        }
+        aheadItems = ahead.filter { !$0.value.isEmpty }
         shownItems = shown
         warmLeads = leads
     }
@@ -160,72 +216,83 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     // MARK: Building ahead at rest
 
     /// Asks for cells built ahead for `target`'s items (by arrangement, most
-    /// wanted first) while the grid stays where it is now. Built ones that
-    /// are still wanted stay; `buildRestWarmItems(count:)` adds the rest.
+    /// wanted first) while the grid stays where it is now.
+    /// `buildRestWarmItems(count:)` builds them and retires the others.
     func setRestWarmTarget(_ target: [Int: [Int]]) {
-        guard zoomFrame == nil, let collectionView else { return }
+        guard zoomFrame == nil else { return }
         restWarmTarget = target.filter { $0.key != restColumns }
-        restWarmOrigin = collectionView.bounds.origin
-        var kept: [Int: Set<Int>] = [:]
-        for (columns, items) in restWarmTarget {
-            kept[columns] = (restWarmItems[columns] ?? []).intersection(items)
-        }
-        if kept != restWarmItems {
-            restWarmItems = kept
-            invalidateLayout(with: ExploreGalleryLayoutInvalidationContext())
-        }
     }
 
     /// Builds up to `count` more cells toward the rest target, taking the
-    /// arrangements in turn. Returns false once there is nothing left to
-    /// build, or the grid has moved or started zooming.
+    /// arrangements in turn, and retires up to `count` that it does not
+    /// want. Returns false once there is nothing left to do, or the grid
+    /// has started zooming.
     @discardableResult
     func buildRestWarmItems(count: Int) -> Bool {
-        guard zoomFrame == nil, restWarmIsCurrent, !restWarmTarget.isEmpty else { return false }
+        guard zoomFrame == nil else { return false }
         var queues = restWarmTarget.sorted { $0.key < $1.key }.map { columns, items in
-            (columns: columns, items: items.filter { !(restWarmItems[columns]?.contains($0) ?? false) }[...])
+            (columns: columns, items: items.filter { !(aheadItems[columns]?.contains($0) ?? false) }[...])
         }
         var added = 0
         while added < count, queues.contains(where: { !$0.items.isEmpty }) {
             for index in queues.indices where added < count {
                 guard let item = queues[index].items.popFirst() else { continue }
-                restWarmItems[queues[index].columns, default: []].insert(item)
+                aheadItems[queues[index].columns, default: []].insert(item)
                 added += 1
             }
         }
-        if added > 0 {
+        let unwanted = unwantedRestItems()
+        for (columns, item) in unwanted.prefix(count) {
+            aheadItems[columns]?.remove(item)
+        }
+        aheadItems = aheadItems.filter { !$0.value.isEmpty }
+        if added > 0 || !unwanted.isEmpty {
             invalidateLayout(with: ExploreGalleryLayoutInvalidationContext())
         }
-        return queues.contains { !$0.items.isEmpty }
+        return queues.contains { !$0.items.isEmpty } || unwanted.count > count
     }
 
-    private func clearRestWarmItems() {
-        restWarmItems = [:]
-        restWarmTarget = [:]
-        restWarmOrigin = nil
-    }
-
-    /// At the end of a zoom: its cells of the arrangements either side of
-    /// the rest one stay, transparent, for the next pinch from here.
-    private func keepZoomCellsAtRest() {
-        clearRestWarmItems()
-        guard let collectionView, let arrangements else { return }
-        var kept: [Int: Set<Int>] = [:]
-        for columns in arrangements.neighbours(of: restColumns) {
-            let items = (warmItems[columns] ?? []).union(shownItems[columns] ?? [])
-            if !items.isEmpty {
-                kept[columns] = items
+    /// The cells kept at rest that the rest target does not want: first
+    /// those of arrangements it does not build at all.
+    private func unwantedRestItems() -> [(columns: Int, item: Int)] {
+        var first: [(columns: Int, item: Int)] = []
+        var later: [(columns: Int, item: Int)] = []
+        for (columns, items) in aheadItems.sorted(by: { $0.key < $1.key }) {
+            let wanted = Set(restWarmTarget[columns] ?? [])
+            let unwanted = items.subtracting(wanted).sorted().map { (columns: columns, item: $0) }
+            if wanted.isEmpty {
+                first.append(contentsOf: unwanted)
+            } else {
+                later.append(contentsOf: unwanted)
             }
         }
-        restWarmItems = kept
-        restWarmOrigin = collectionView.bounds.origin
+        return first + later
     }
 
-    /// True while the grid rests where its cells built ahead were built.
-    private var restWarmIsCurrent: Bool {
-        guard let restWarmOrigin, let collectionView else { return false }
-        let origin = collectionView.bounds.origin
-        return abs(origin.x - restWarmOrigin.x) < 0.01 && abs(origin.y - restWarmOrigin.y) < 0.01
+    /// At the end of a zoom: every cell of the zoom stays. The rest
+    /// arrangement's cells on screen draw it; every other one is drawn
+    /// transparent until the rest target retires it.
+    private func keepZoomCellsAtRest() {
+        restWarmTarget = [:]
+        var kept = aheadItems.merging(shownItems, uniquingKeysWith: { $0.union($1) })
+        if let rest = kept[restColumns] {
+            kept[restColumns] = rest.filter { !restItemIsOnScreen($0) }
+        }
+        aheadItems = kept.filter { !$0.value.isEmpty }
+        shownItems = [:]
+        warmLeads = [:]
+    }
+
+    /// True for an item of the rest arrangement whose frame is on screen.
+    private func restItemIsOnScreen(_ item: Int) -> Bool {
+        guard let collectionView, let arrangements else { return false }
+        return arrangements[restColumns].frame(ofItem: item).intersects(collectionView.bounds)
+    }
+
+    /// True for an item of the rest arrangement drawn at rest as a
+    /// transparent cell: kept, and off screen.
+    private func isAheadAtRest(_ item: Int) -> Bool {
+        aheadItems[restColumns]?.contains(item) == true && !restItemIsOnScreen(item)
     }
 
     private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
@@ -267,14 +334,14 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         if context.invalidateEverything || context.invalidateDataSourceCounts || own?.invalidatesMetrics == true {
             needsMetrics = true
             // Other arrangements: nothing built ahead fits them.
-            clearRestWarmItems()
-            warmItems = [:]
+            restWarmTarget = [:]
+            aheadItems = [:]
             shownItems = [:]
             #if DEBUG
                 ExploreGalleryZoomProbe.shared?.count(.fullInvalidation)
             #endif
         } else if own?.invalidatesRestWarmItems == true {
-            clearRestWarmItems()
+            retireRestItemsForScroll()
         }
         super.invalidateLayout(with: context)
     }
@@ -293,9 +360,23 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             return true
         }
         // A zoom is locked to the viewport, so every bounds origin change
-        // places it again. At rest, a scroll drops the cells built ahead
-        // for a pinch where the grid was.
-        return zoomFrame != nil || restWarmOrigin != nil
+        // places it again. At rest, the transparent cells stay in the
+        // middle of the screen while a scroll retires them.
+        return zoomFrame != nil || !aheadItems.isEmpty
+    }
+
+    /// A scroll at rest: the cells built ahead were for a pinch where the
+    /// grid was. A few retire per frame; the rest arrangement's cards that
+    /// come on screen draw it.
+    private func retireRestItemsForScroll() {
+        restWarmTarget = [:]
+        if let rest = aheadItems[restColumns] {
+            aheadItems[restColumns] = rest.filter { !restItemIsOnScreen($0) }
+        }
+        for (columns, item) in unwantedRestItems().prefix(Self.retireBudget) {
+            aheadItems[columns]?.remove(item)
+        }
+        aheadItems = aheadItems.filter { !$0.value.isEmpty }
     }
 
     override func invalidationContext(
@@ -306,7 +387,7 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             if newBounds.width != collectionView.bounds.width {
                 context.invalidatesMetrics = true
             }
-            if zoomFrame == nil, restWarmOrigin != nil {
+            if zoomFrame == nil, !aheadItems.isEmpty {
                 context.invalidatesRestWarmItems = true
             }
         }
@@ -324,28 +405,26 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         let origin = collectionView.bounds.origin
         if let zoomFrame {
             let viewportRect = rect.offsetBy(dx: -origin.x, dy: -origin.y)
-            for layer in zoomFrame.layers {
+            for layer in zoomFrame.layers where layer.weight > 0 {
                 let arrangement = arrangements[layer.columns]
-                let warm = warmItems[layer.columns] ?? []
-                if layer.weight > 0 {
-                    for item in arrangement.items(in: layer.pose.restRect(viewportRect)) where !warm.contains(item) {
-                        result.append(attributes(item: item, layer: layer, origin: origin))
-                    }
+                let ahead = aheadItems[layer.columns] ?? []
+                for item in arrangement.items(in: layer.pose.restRect(viewportRect)) where !ahead.contains(item) {
+                    result.append(attributes(item: item, layer: layer, origin: origin))
                 }
-                for item in warm {
-                    result.append(aheadAttributes(item: item, columns: layer.columns))
+            }
+            for (columns, items) in aheadItems {
+                for item in items {
+                    result.append(aheadAttributes(item: item, columns: columns))
                 }
             }
         } else {
             let arrangement = arrangements[restColumns]
-            for item in arrangement.items(in: rect) {
+            for item in arrangement.items(in: rect) where !isAheadAtRest(item) {
                 result.append(restAttributes(item: item, arrangement: arrangement))
             }
-            if restWarmIsCurrent {
-                for (columns, items) in restWarmItems where columns != restColumns {
-                    for item in items {
-                        result.append(aheadAttributes(item: item, columns: columns))
-                    }
+            for (columns, items) in aheadItems {
+                for item in items where columns != restColumns || isAheadAtRest(item) {
+                    result.append(aheadAttributes(item: item, columns: columns))
                 }
             }
         }
@@ -364,15 +443,15 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
               indexPath.item < arrangements[columns].itemCount
         else { return nil }
         if let zoomFrame {
-            if warmItems[columns]?.contains(indexPath.item) == true {
+            if aheadItems[columns]?.contains(indexPath.item) == true {
                 return aheadAttributes(item: indexPath.item, columns: columns)
             }
             if let layer = zoomFrame.layers.first(where: { $0.columns == columns }) {
                 return attributes(item: indexPath.item, layer: layer, origin: collectionView.bounds.origin)
             }
-        } else if columns == restColumns {
+        } else if columns == restColumns, !isAheadAtRest(indexPath.item) {
             return restAttributes(item: indexPath.item, arrangement: arrangements[columns])
-        } else if restWarmIsCurrent, restWarmItems[columns]?.contains(indexPath.item) == true {
+        } else if aheadItems[columns]?.contains(indexPath.item) == true {
             return aheadAttributes(item: indexPath.item, columns: columns)
         }
         // An arrangement that is not on screen.
