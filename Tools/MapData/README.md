@@ -13,3 +13,5 @@ is [`docs/design/map-vector.md`](../../docs/design/map-vector.md).
 
 The schemas use JSON Schema draft 2020-12. Load `common.v1.schema.json` first;
 the others refer to it by its `$id`.
+
+The preview and registration tool that reads these files is [`Tools/MapPreview`](../MapPreview/README.md); `python3 Tools/MapPreview/check.py` checks them.
