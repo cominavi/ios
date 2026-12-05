@@ -449,6 +449,14 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// neighbour on the side of the arrangement with the most weight, at
     /// `reference`, so the two arrangements of any crossfade share the card
     /// under the fingers.
+    ///
+    /// The base arrangement is no exception: once it has no weight, the
+    /// frame is expressed on the arrangement with the most weight instead,
+    /// so the old base loses its placement when it is no longer drawn and,
+    /// like any other, joins again from its neighbour. A pinch that goes out
+    /// and comes back in the same gesture therefore crossfades back into it
+    /// with the card under the fingers shared. Re-expressing the frame does
+    /// not move anything on screen.
     func aligned(
         _ state: ExploreGalleryZoomState,
         reference: CGPoint,
@@ -458,11 +466,10 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         var result = state
         result.placements = state.placements.filter { drawn.contains($0.key) && $0.key != state.columns }
         func isPlaced(_ columns: Int) -> Bool {
-            columns == state.columns || result.placements[columns] != nil
+            columns == result.columns || result.placements[columns] != nil
         }
         result.links = state.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
         let missing = drawn.filter { !isPlaced($0) }
-        guard !missing.isEmpty else { return result }
         let shares = weights(forLogWidth: effectiveLogWidth(state))
         func weight(_ columns: Int) -> CGFloat { shares[clamped(columns) - columnRange.lowerBound] }
         let heaviest = columnRange.max { weight($0) < weight($1) } ?? state.columns
@@ -480,6 +487,36 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
             result.placements[columns] = joined.placement
             result.links[columns] = joined.link
         }
+        guard weight(result.columns) == 0, isPlaced(heaviest) else { return result }
+        let base = result.columns
+        result = rebased(result, to: heaviest)
+        if !drawn.contains(base) {
+            result.placements[base] = nil
+        }
+        result.links = result.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
+        return result
+    }
+
+    /// `state` with only the arrangements on screen placed: the base moves
+    /// to the arrangement with the most weight if it has none, and every
+    /// arrangement drawn at zero opacity loses its placement, so it joins
+    /// again from where the fingers are now. Used when the fingers change
+    /// (a finger lands or lifts, or a touch grabs a settle): the card under
+    /// the new fingers is then the one the next crossfade shares, while
+    /// nothing visible moves.
+    func keepingVisiblePlacements(_ state: ExploreGalleryZoomState) -> ExploreGalleryZoomState {
+        let shares = weights(forLogWidth: effectiveLogWidth(state))
+        func weight(_ columns: Int) -> CGFloat { shares[clamped(columns) - columnRange.lowerBound] }
+        var result = state
+        let heaviest = columnRange.max { weight($0) < weight($1) } ?? state.columns
+        if weight(state.columns) == 0, state.placements[heaviest] != nil {
+            result = rebased(state, to: heaviest)
+        }
+        result.placements = result.placements.filter { weight($0.key) > 0 && $0.key != result.columns }
+        func isPlaced(_ columns: Int) -> Bool {
+            columns == result.columns || result.placements[columns] != nil
+        }
+        result.links = result.links.filter { isPlaced($0.key) && isPlaced($0.value.partner) }
         return result
     }
 
@@ -1080,12 +1117,14 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     ) {
         let touches = Array(touches.prefix(2))
         self.touches = touches
-        referencePoint = Self.reference(of: touches)
-        anchor = state.pose.restPoint(referencePoint)
+        let referencePoint = Self.reference(of: touches)
+        self.referencePoint = referencePoint
         rawLogWidth = arrangements.unrubberBanded(arrangements.effectiveLogWidth(state))
         startRawLogWidth = rawLogWidth
         startDistance = Self.distance(of: touches)
-        self.state = arrangements.aligned(state, reference: referencePoint)
+        let aligned = arrangements.aligned(state, reference: referencePoint)
+        self.state = aligned
+        anchor = aligned.pose.restPoint(referencePoint)
         samples = [Sample(
             time: time,
             logWidth: arrangements.effectiveLogWidth(state),
@@ -1129,7 +1168,13 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
             direction = after < before ? -1 : 1
         }
         warming = arrangements.nextColumns(fromLogWidth: after, direction: direction).map { [$0] } ?? []
+        let base = state.columns
         state = arrangements.aligned(state, reference: referencePoint, warming: warming)
+        if state.columns != base {
+            // The frame moved to another base arrangement: hold the same
+            // content, as a rest point of the new base.
+            anchor = state.pose.restPoint(referencePoint)
+        }
         return state
     }
 
@@ -1217,6 +1262,8 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     ) {
         touches = current
         referencePoint = Self.reference(of: current)
+        // Arrangements not on screen join again from the new fingers.
+        state = arrangements.keepingVisiblePlacements(state)
         anchor = state.pose.restPoint(referencePoint)
         startDistance = Self.distance(of: current)
         startRawLogWidth = rawLogWidth

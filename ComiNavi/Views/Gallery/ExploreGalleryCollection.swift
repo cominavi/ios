@@ -775,17 +775,13 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // not visible lose their placement, so the next one to fade in is
             // placed under the new fingers.
             zoomOffsetY = collectionView.contentOffset.y
-            guard var state = drawnState else {
+            guard let state = drawnState else {
                 return ExploreGalleryZoomState(
                     columns: layout.restColumns,
                     pose: .rest(boundsOrigin: collectionView.bounds.origin)
                 )
             }
-            let shares = arrangements.weights(forLogWidth: arrangements.effectiveLogWidth(state))
-            state.placements = state.placements.filter {
-                shares[arrangements.clamped($0.key) - arrangements.columnRange.lowerBound] > 0
-            }
-            return state
+            return arrangements.keepingVisiblePlacements(state)
         }
 
         /// Draws one zoom frame: the layout places every cell from `state`.

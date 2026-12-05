@@ -149,13 +149,44 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
 
     // MARK: Following the fingers
 
+    /// Content followed through a zoom in every arrangement it draws: the
+    /// rest points of each arrangement under `points` in the first frame it
+    /// drew in. The frame's base arrangement may change during a zoom, so
+    /// content is held per arrangement, not as rest points of the base.
+    private struct FollowedContent {
+        var content: [Int: [CGPoint]] = [:]
+
+        /// Where each arrangement `state` draws, that also drew in the
+        /// previous frame, now draws its followed content. Arrangements new
+        /// in this frame start following `points`.
+        mutating func follow(
+            _ state: ExploreGalleryZoomState,
+            points: [CGPoint],
+            arrangements: ExploreGalleryArrangements
+        ) -> [Int: [CGPoint]] {
+            let frame = arrangements.frame(for: state)
+            let drawn = Set(frame.layers.map(\.columns))
+            content = content.filter { drawn.contains($0.key) }
+            var result: [Int: [CGPoint]] = [:]
+            for layer in frame.layers {
+                if let known = content[layer.columns] {
+                    result[layer.columns] = known.map { layer.pose.viewportPoint($0) }
+                } else {
+                    content[layer.columns] = points.map { layer.pose.restPoint($0) }
+                }
+            }
+            return result
+        }
+    }
+
     func testPinchHoldsTheContentUnderTheCentroidAndScalesWithTheFingers() {
         let first = [CGPoint(x: 140, y: 420), CGPoint(x: 260, y: 560)]
         let center = ExploreGalleryPinchTracker.reference(of: first)
         let state = restState(columns: 2, offsetY: 300, under: center)
         var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
         XCTAssertEqual(tracker.state, state, "Touching down moves nothing")
-        let content = first.map { state.pose.restPoint($0) }
+        var followed = FollowedContent()
+        _ = followed.follow(state, points: first + [center], arrangements: arrangements)
         let startLogWidth = arrangements.effectiveLogWidth(state)
         let d0 = ExploreGalleryPinchTracker.distance(of: first)
 
@@ -184,31 +215,41 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
             // m / m0 = d / d0.
             let ratio = exp(arrangements.effectiveLogWidth(drawn) - startLogWidth)
             XCTAssertEqual(ratio, ExploreGalleryPinchTracker.distance(of: touches) / d0, accuracy: 1e-12)
-            // Distances between content points scale by d / d0.
-            let drawnContent = content.map { drawn.pose.viewportPoint($0) }
-            XCTAssertEqual(
-                distance(drawnContent[0], drawnContent[1]),
-                distance(touches[0], touches[1]),
-                accuracy: 1e-9
-            )
+            // In every arrangement drawn: the content under the centroid
+            // stays under it, and distances between content points scale by
+            // d / d0.
+            let shown = followed.follow(drawn, points: touches + [reference], arrangements: arrangements)
+            for (columns, points) in shown {
+                assertEqual(points[2], reference, accuracy: 1e-9, "columns \(columns), step \(step)")
+                XCTAssertEqual(
+                    distance(points[0], points[1]),
+                    distance(touches[0], touches[1]),
+                    accuracy: 1e-9
+                )
+            }
         }
+        XCTAssertNotEqual(tracker.state.columns, 2, "the pinch went through a crossfade")
     }
 
     func testARadialPinchKeepsEachFingerOnItsContent() {
         let first = [CGPoint(x: 120, y: 500), CGPoint(x: 282, y: 500)]
         let state = restState(columns: 3, offsetY: -170, under: ExploreGalleryPinchTracker.reference(of: first))
         var tracker = ExploreGalleryPinchTracker(state: state, touches: first, time: 0, arrangements: arrangements)
-        let content = first.map { state.pose.restPoint($0) }
+        var followed = FollowedContent()
+        _ = followed.follow(state, points: first, arrangements: arrangements)
         for spread in stride(from: CGFloat(1), through: 1.6, by: 0.05) {
             let touches = [
                 CGPoint(x: 201 - 81 * spread, y: 500 + 10 * spread),
                 CGPoint(x: 201 + 81 * spread, y: 500 + 10 * spread),
             ]
             let drawn = tracker.update(touches: touches, time: Double(spread), arrangements: arrangements)
-            for (point, touch) in zip(content, touches) {
-                assertEqual(drawn.pose.viewportPoint(point), touch, accuracy: 1e-9)
+            for (columns, points) in followed.follow(drawn, points: touches, arrangements: arrangements) {
+                for (point, touch) in zip(points, touches) {
+                    assertEqual(point, touch, accuracy: 1e-9, "columns \(columns), spread \(spread)")
+                }
             }
         }
+        XCTAssertEqual(tracker.state.columns, 2, "the pinch went through the 3|2 crossfade")
     }
 
     /// A pinch about `center` from rest in `columns`: two fingers 140 pt
@@ -384,6 +425,180 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                     )
                 }
                 XCTAssertGreaterThan(crossfades, spread < 1 ? 9 : 3, "offset \(offsetY), spread \(spread)")
+            }
+        }
+    }
+
+    /// Checks the frame of `state` with the fingers' reference point at
+    /// `reference`. When it crossfades two arrangements: a link joins them,
+    /// its card is the card under the fingers in the arrangement it was
+    /// placed from, and both draw that card's artwork in the same place.
+    /// Returns whether it crossfades.
+    @discardableResult
+    private func assertSharesTheCardUnderTheFingers(
+        _ state: ExploreGalleryZoomState,
+        reference: CGPoint,
+        _ message: @autoclosure () -> String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> Bool {
+        let frame = arrangements.frame(for: state)
+        let shown = frame.layers.filter { $0.weight > 0 }
+        guard shown.count == 2 else { return false }
+        let pair = Set(shown.map(\.columns))
+        guard let (columns, shared) = state.links.first(where: { pair == [$0.key, $0.value.partner] }) else {
+            XCTFail("columns \(pair) crossfade without a shared card; \(message())", file: file, line: line)
+            return true
+        }
+        let own = shown.first { $0.columns == columns }!
+        let partner = shown.first { $0.columns == shared.partner }!
+        let source = arrangements[shared.partner]
+        XCTAssertEqual(
+            source.item(under: partner.pose.restPoint(reference)), shared.item,
+            "the shared card is not the one under the fingers; columns \(pair); \(message())",
+            file: file, line: line
+        )
+        assertSameArtwork(
+            artwork(shared.item, arrangements[columns], own.pose),
+            artwork(shared.item, source, partner.pose),
+            "columns \(pair); \(message())", file: file, line: line
+        )
+        return true
+    }
+
+    func testAPinchOutAndBackInOneGestureSharesTheCardUnderTheFingersInEveryCrossfade() {
+        let grid = arrangements[2]
+        let card = grid.frame(ofItem: 0)
+        let art = grid.artworkFrame(ofItem: 0)
+        let below = grid.frame(ofItem: 2)
+        let top = -viewport.topInset
+        let middle: CGFloat = 2_400
+        // Rest points of the 2-column grid: on a cover, on a card's text,
+        // in the gap between two columns and in the gap between two rows.
+        let places: [(String, CGPoint)] = [
+            ("artwork", CGPoint(x: card.midX, y: art.midY)),
+            ("text", CGPoint(x: card.midX, y: (art.maxY + card.maxY) / 2)),
+            ("column gap", CGPoint(x: card.maxX + 4, y: art.midY)),
+            // A third of the way down the gap: not on its midline, where
+            // either row is the nearer one by rounding.
+            ("row gap", CGPoint(x: card.midX + 20, y: card.maxY + (below.minY - card.maxY) / 3)),
+        ]
+        // Finger spreads, relative to the start, that one gesture passes
+        // through: out past 5 columns and back to 2, in past 1 and back,
+        // and back and forth over several levels.
+        let paths: [(String, [CGFloat])] = [
+            ("out past 5 and back", [1, 0.2, 1]),
+            ("in past 1 and back", [1, 2.6, 1]),
+            ("back and forth", [1, 0.3, 0.75, 0.25, 1.9, 0.6, 1]),
+        ]
+        for offsetY in [top, middle] {
+            for (place, rest) in places {
+                // The same place on a card whole rows further down in the
+                // middle of the catalog, about halfway down the screen.
+                let rows = offsetY == top ? 0 : ((offsetY + 500 - rest.y) / grid.rowPitch).rounded(.down)
+                let center = CGPoint(x: rest.x, y: rest.y + rows * grid.rowPitch - offsetY)
+                for (name, spreads) in paths {
+                    let label = "\(name), fingers on the \(place), offset \(offsetY)"
+                    func touches(_ factor: CGFloat) -> [CGPoint] {
+                        [CGPoint(x: center.x - 70 * factor, y: center.y), CGPoint(x: center.x + 70 * factor, y: center.y)]
+                    }
+                    var tracker = ExploreGalleryPinchTracker(
+                        state: restState(columns: 2, offsetY: offsetY, under: center),
+                        touches: touches(1),
+                        time: 0,
+                        arrangements: arrangements
+                    )
+                    var crossfades = 0
+                    var step = 0
+                    for (from, to) in zip(spreads, spreads.dropFirst()) {
+                        for index in 1...160 {
+                            step += 1
+                            let factor = from * pow(to / from, CGFloat(index) / 160)
+                            let state = tracker.update(
+                                touches: touches(factor), time: Double(step) / 120, arrangements: arrangements
+                            )
+                            if assertSharesTheCardUnderTheFingers(state, reference: center, "\(label), step \(step)") {
+                                crossfades += 1
+                            }
+                            guard place == "artwork" else { continue }
+                            // A cover under the fingers stays under them in
+                            // every arrangement the gesture draws.
+                            let item = grid.item(under: CGPoint(x: rest.x, y: center.y + offsetY))
+                            for layer in arrangements.frame(for: state).layers where layer.weight > 0 {
+                                XCTAssertTrue(
+                                    artwork(item ?? -1, arrangements[layer.columns], layer.pose).contains(center),
+                                    "\(label), step \(step), columns \(layer.columns)"
+                                )
+                            }
+                        }
+                    }
+                    XCTAssertGreaterThan(crossfades, 20, label)
+                }
+            }
+        }
+    }
+
+    func testACrossfadeAfterTheFingersChangeSharesTheCardUnderTheNewFingers() {
+        // From 4 columns: a pinch out starts building 5 under the first
+        // fingers. One finger lifts and the other drags the grid; a finger
+        // lands (or one finger is swapped for another) somewhere else and
+        // the new pair pinches into the 4|5 crossfade.
+        let center = CGPoint(x: 150, y: 420)
+        for change in ["land", "swap"] {
+            for (pinchIn, dx, dy) in [(false, CGFloat(60), CGFloat(170)), (false, -90, -40), (true, 40, 120)] {
+                let start = restState(columns: pinchIn ? 2 : 4, offsetY: 900, under: center)
+                let first = [CGPoint(x: center.x - 50, y: center.y), CGPoint(x: center.x + 50, y: center.y)]
+                var tracker = ExploreGalleryPinchTracker(
+                    state: start, touches: first, time: 0, arrangements: arrangements
+                )
+                let label = "\(change), pinch \(pinchIn ? "in" : "out"), drag (\(dx), \(dy))"
+                // A little way toward the next arrangement, short of its band.
+                let toward: CGFloat = pinchIn ? 1.06 : 0.95
+                var touches = [
+                    CGPoint(x: center.x - 50 * toward, y: center.y), CGPoint(x: center.x + 50 * toward, y: center.y),
+                ]
+                var time = 0.0
+                time += 0.02
+                tracker.update(touches: touches, time: time, arrangements: arrangements)
+                let next = pinchIn ? 1 : 5
+                XCTAssertNotNil(tracker.state.placements[next], "\(label): \(next) is built ahead")
+                var reference = center
+                switch change {
+                case "land":
+                    // The left finger lifts; the right one drags; a finger
+                    // lands to its left.
+                    var finger = touches[1]
+                    for index in 1...10 {
+                        time += 0.02
+                        finger = CGPoint(x: touches[1].x + dx * CGFloat(index) / 10, y: touches[1].y + dy * CGFloat(index) / 10)
+                        tracker.update(touches: [finger], time: time, arrangements: arrangements)
+                    }
+                    time += 0.02
+                    touches = [CGPoint(x: finger.x - 90, y: finger.y + 30), finger]
+                    tracker.update(touches: touches, time: time, arrangements: arrangements)
+                default:
+                    // The left finger is swapped for one that lands far away.
+                    time += 0.02
+                    touches = [CGPoint(x: touches[1].x + dx - 60, y: touches[1].y + dy), touches[1]]
+                    tracker.update(touches: touches, time: time, arrangements: arrangements, replacingTouches: true)
+                }
+                reference = ExploreGalleryPinchTracker.reference(of: touches)
+                // The new pair pinches through the crossfade about its centroid.
+                let half = CGPoint(x: (touches[1].x - touches[0].x) / 2, y: (touches[1].y - touches[0].y) / 2)
+                var crossfades = 0
+                for index in 1...80 {
+                    time += 1.0 / 120
+                    let factor = pow(pinchIn ? 1.9 : 0.5, CGFloat(index) / 80)
+                    let pair = [
+                        CGPoint(x: reference.x - half.x * factor, y: reference.y - half.y * factor),
+                        CGPoint(x: reference.x + half.x * factor, y: reference.y + half.y * factor),
+                    ]
+                    let state = tracker.update(touches: pair, time: time, arrangements: arrangements)
+                    if assertSharesTheCardUnderTheFingers(state, reference: reference, "\(label), step \(index)") {
+                        crossfades += 1
+                    }
+                }
+                XCTAssertGreaterThan(crossfades, 5, label)
             }
         }
     }
@@ -803,12 +1018,17 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(after.pose.scale, before.pose.scale, accuracy: 1e-12)
         assertEqual(after.pose.translation, before.pose.translation, accuracy: 1e-9)
         // The new pair pinches from its own distance about its own centroid.
-        let content = swapped.map { after.pose.restPoint($0) }
+        var followed = FollowedContent()
+        _ = followed.follow(after, points: swapped, arrangements: arrangements)
         // 1.2 times as far apart about the centroid (110, 545), no twist.
         let spread = [CGPoint(x: 134, y: 359), CGPoint(x: 86, y: 731)]
         let pinchedAgain = tracker.update(touches: spread, time: 0.05, arrangements: arrangements)
-        for (point, touch) in zip(content, spread) {
-            assertEqual(pinchedAgain.pose.viewportPoint(point), touch, accuracy: 1e-9)
+        let shown = followed.follow(pinchedAgain, points: spread, arrangements: arrangements)
+        XCTAssertFalse(shown.isEmpty)
+        for (columns, points) in shown {
+            for (point, touch) in zip(points, spread) {
+                assertEqual(point, touch, accuracy: 1e-9, "columns \(columns)")
+            }
         }
     }
 
