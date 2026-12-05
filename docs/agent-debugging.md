@@ -63,6 +63,24 @@ These launch arguments change a scenario for Profile work:
   Notification Settings report that system permission instead of asking the
   simulator.
 
+This launch argument holds the Map and Explore tabs on the catalog's
+loading or failure surface instead of opening the demo catalog:
+
+- `-cominavi-scenario-catalog opening|downloading|failed`. The catalog lists
+  C108, C107 and C106, so Choose another Comiket shows, and every Comiket
+  holds the same state. `opening` stays on "Opening catalog…" with a
+  spinner. `downloading` stays on "Downloading catalog…" at 37.5 % of the
+  image database. `failed` shows "Catalog unavailable" with "The catalog
+  download was incomplete. Please try again."; Try Again fails again.
+  Shared Plans and Profile work as usual.
+
+```sh
+$S scenario signed-in explore -cominavi-scenario-catalog opening
+```
+
+With this argument, `scenario … map` and `scenario … explore` return when
+the surface (`catalog-status-surface` or `catalog-error-surface`) is up.
+
 Sign out and Delete Account work in every signed-in scenario: the fake
 service ends the session after a short wait, and Profile shows the
 signed-out state until the app is relaunched.
@@ -255,6 +273,7 @@ Scripts/test unit ScenarioSharedPlanServerTests ScenarioSummerRunTests
 | `ComiNavi/Debug/Scenario/ScenarioPeerDirector.swift` | Live and stepped friend edits |
 | `ComiNavi/Debug/Scenario/ScenarioProfileService.swift`, `ScenarioAvatars.swift`, `ScenarioAccountService.swift` | Profile, avatars, sign out, account deletion, Circle.ms copying, push device |
 | `ComiNavi/Debug/Scenario/ScenarioFollowingImport.swift` | Find Circles from X |
+| `ComiNavi/Debug/Scenario/ScenarioCatalogHold.swift` | The held catalog of `-cominavi-scenario-catalog` |
 | `ComiNavi/Configuration/ScenarioLaunch.swift` | The flags the rest of the app reads |
 
 To add a scenario, add a case to `AppScenario.Name`, give it data in

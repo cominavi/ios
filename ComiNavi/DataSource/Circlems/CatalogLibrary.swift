@@ -350,6 +350,13 @@ final class CatalogLibrary {
         #if DEBUG || COMINAVI_STAGING
         sources[.circlems] = CirclemsCatalogSource(service: service)
         #endif
+        #if DEBUG
+        // `-cominavi-scenario-catalog`: a scenario opens the demo catalog,
+        // so the held source stands in for it.
+        if let hold = AppScenario.current?.catalogHold {
+            sources[.demo] = ScenarioHeldCatalogSource(hold: hold)
+        }
+        #endif
         self.sources = sources
         self.defaults = defaults
         mode = Self.initialMode(

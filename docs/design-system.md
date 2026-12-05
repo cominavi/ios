@@ -141,10 +141,18 @@ Rules:
 one or two actions: catalog download, errors, sign-in prompts, and
 invitations. Its layout is fixed:
 
-- An `IconSize.hero` Lucide glyph in the tint color at the top leading edge,
-  and a faint, large copy of it as the backdrop.
-- The message at the bottom: an optional eyebrow, the
-  `Font.focusedSurfaceTitle` title, and a `rowSubtitle` subtitle.
+- One block at the bottom of the screen, read top to bottom as a unit, as
+  in `ContentUnavailableView`: an `IconSize.hero` Lucide glyph in the tint
+  color, 16 pt above an optional eyebrow, the `Font.focusedSurfaceTitle`
+  title, and a secondary `body` subtitle. The space above the block stays
+  empty.
+- The background is the plain system background. Nothing is drawn behind
+  the text: no enlarged, faint or moving copy of the glyph. Such a backdrop
+  competes with the title, and on a device it drew as a solid white glyph
+  over it.
+- The catalog error (`CatalogErrorSurface`) uses the same block: the red
+  warning glyph, "Catalog unavailable", the reason, and the advice only when
+  the reason does not already say it.
 - `FocusedActionButton` actions under the message, at full width
   (`ActionButtonStyle` large). A destructive primary action uses the
   destructive role. Do not put white text on a red fill.
