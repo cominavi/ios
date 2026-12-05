@@ -213,8 +213,12 @@ struct SharedPlanPlanContentBuilder {
         )
     }
 
+    /// A notice decided on appear stays until the next decision, so no row
+    /// below it moves while you look (§5.2.4, §7.4). When its cause clears
+    /// in the meantime, the row says so in place and opens nothing.
     private func noticeRow(_ notice: SharedPlanPlanNotices.Notice) -> SharedPlanListContent.Row? {
         let data: SharedPlanNoticeRowData
+        var isSettled = false
         switch notice {
         case .unsent:
             data = SharedPlanNoticeRowData(
@@ -225,15 +229,34 @@ struct SharedPlanPlanContentBuilder {
             )
         case .decide:
             let count = board.decisions.count
-            data = SharedPlanNoticeRowData(
-                symbol: "exclamationmark.triangle.fill",
-                tone: .decision,
-                text: String(localized: "\(count) things to decide", table: "SharedPlans", comment: "Notice row: open decisions"),
-                buttonTitle: nil
-            )
+            if count > 0 {
+                data = SharedPlanNoticeRowData(
+                    symbol: "exclamationmark.triangle.fill",
+                    tone: .decision,
+                    text: String(localized: "\(count) things to decide", table: "SharedPlans", comment: "Notice row: open decisions"),
+                    buttonTitle: nil
+                )
+            } else {
+                isSettled = true
+                data = SharedPlanNoticeRowData(
+                    symbol: "checkmark.circle",
+                    tone: .neutral,
+                    text: String(localized: "Nothing left to decide", table: "SharedPlans", comment: "Notice row once every open decision was answered while the screen is open"),
+                    buttonTitle: nil
+                )
+            }
         case .cantEdit:
-            guard let reason = model.disabledReason else { return nil }
-            data = SharedPlanNoticeRowData(symbol: "pencil.slash", tone: .neutral, text: reason, buttonTitle: nil)
+            if let reason = model.disabledReason {
+                data = SharedPlanNoticeRowData(symbol: "pencil.slash", tone: .neutral, text: reason, buttonTitle: nil)
+            } else {
+                isSettled = true
+                data = SharedPlanNoticeRowData(
+                    symbol: "pencil",
+                    tone: .neutral,
+                    text: String(localized: "You can edit now", table: "SharedPlans", comment: "Notice row once editing turns on while the screen is open, for example after the first sync"),
+                    buttonTitle: nil
+                )
+            }
         case .otherComiket:
             guard let other = model.otherComiket else { return nil }
             data = SharedPlanNoticeRowData(
@@ -250,7 +273,7 @@ struct SharedPlanPlanContentBuilder {
                 buttonTitle: nil
             )
         }
-        let navigable = notice == .decide || notice == .invite || notice == .unsent
+        let navigable = !isSettled && (notice == .decide || notice == .invite || notice == .unsent)
         return .init(id: "notice:\(notice.rawValue)", content: .notice(data), isNavigable: navigable)
     }
 

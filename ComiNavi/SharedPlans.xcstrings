@@ -4632,6 +4632,41 @@
         }
       }
     },
+    "Nothing left to decide" : {
+      "comment" : "Notice row once every open decision was answered while the screen is open",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing left to decide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "決めることはもうありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 정할 일이 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有要决定的事了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有要決定的事了"
+          }
+        }
+      }
+    },
     "Nothing wanted yet · Add an Item" : {
       "comment" : "Row of a circle with no items; opens Add an Item",
       "localizations" : {
@@ -7192,6 +7227,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這裡買到了 %1$lld 件 · %2$@"
+          }
+        }
+      }
+    },
+    "You can edit now" : {
+      "comment" : "Notice row once editing turns on while the screen is open, for example after the first sync",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can edit now"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編集できるようになりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 편집할 수 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在可以编辑了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在可以編輯了"
           }
         }
       }
