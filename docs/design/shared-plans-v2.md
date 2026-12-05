@@ -503,12 +503,14 @@ Push from a circle row, the To Buy "Also wanted here" row, the accessory, the ma
 
 The answer to "what next, where" at the thumb.
 
-- iOS 26: `.tabViewBottomAccessory` on the app's `TabView`, so it shows on every tab, including the Map. iOS 18: a bottom `safeAreaInset` bar on the Plan screen only, same content.
-- Attached on an event day of the tab's current plan, decided when the scene becomes active and at midnight, and kept for the whole day, so it never appears or disappears while you use the app.
-- Content, one tap target: leading `bag`; "Next: キャッスルカーミラ" `.subheadline.semibold`; "East C54b · 1 to buy" `.footnote` secondary. Trailing **Later** / 「あとで」 (bordered, small): moves this circle to the end of your order for today, stored on this device only. When the Circle screen of that circle is on screen, the accessory shows the circle after it ("After this: …" / 「次：…」).
-- "Next" = the first circle in walking order (§3.7) where you are buying something unbought and not sold out, skipping circles you put Later.
-- Nothing left: "Nothing left to buy today · 6 bought" / 「今日買う物はもうありません・6点買えた」, tap → To Buy lens.
-- VoiceOver: "Next circle: キャッスルカーミラ, East C54b, 1 to buy. Button." with the Later action.
+- iOS 26.1 and later: `.tabViewBottomAccessory(isEnabled:)` on the app's `TabView`, so it shows on every tab, including the Map. When the tab bar is minimized (`tabViewBottomAccessoryPlacement == .inline`) it keeps only its first line, without Later. iOS 18 and 26.0: a bottom `safeAreaInset` bar on `.bar` material with a top hairline, on the Plan screen only, same content, and not in iPhone landscape (§5.21).
+- Attached on an event day (a catalog day in the venue's time zone) of the plan the tab shows (§4.3), when that plan is active for the open catalog's Comiket and you are not a viewer. Decided when the scene becomes active, at midnight in the venue's time zone, and once the plans and your profile first arrive after launch; kept for the whole day otherwise, so it never appears or disappears while you use the app.
+- Content, one tap target: leading `bag`; "Next: キャッスルカーミラ" / 「次：キャッスルカーミラ」 `.subheadline.semibold`; "East C54b · 1 to buy" / 「東C54b・1点買う」 `.footnote` secondary, the copies you buy there that are not bought yet. Trailing **Later** / 「あとで」 (bordered capsule, small): moves this circle to the end of your order for today, stored on this device only, per person, plan and day.
+- "Next" = the first circle of today in walking order (§3.7) where you are buying something unbought and not sold out, with the circles you put Later at the end in the order you put them there.
+- On the Circle screen of a circle in that order, the accessory shows the circle after it: "After this: …" / 「その次：…」. At the last one it points back to the first still to visit. When the circle on screen is the only one left: "Last stop today: …" / 「今日の最後：…」.
+- Nothing left: `checkmark.circle` and "Nothing left to buy today · 6 bought" / 「今日買う物はもうありません・6点買えた」, the copies you bought today; "Nothing to buy today" / 「今日買う物はありません」 when you neither buy nor bought anything today. Tap → the plan on the To Buy lens.
+- Tap on a circle → Shared Plans tab → that Circle screen, replacing what was pushed.
+- VoiceOver: "Next circle: キャッスルカーミラ, East C54b · 1 to buy. Button." with the Later action; on a Circle screen it reads the visible title instead.
 
 ### 5.6 Item sheet
 
@@ -679,6 +681,11 @@ Push from the latest-activity row or People and Settings. It is the Profile inbo
 - Row (a `NavigationLink`, with chevron): actor's 28 pt face, text `.subheadline` with the actor's name in `.semibold`, a second line `.footnote` secondary with the circle and space, time trailing `.footnote` secondary. Unread: an 8 pt dot in the accent text colour (olive light, lime dark) leading the time, and VoiceOver "Unread". A "For you" / 「自分の分」 capsule (`.caption2.semibold`) when the event touched your wants or your errands.
 - Tap → Circle screen; a single-item group opens its Item sheet too; a decision opens the Decide sheet. Rows are marked read when they have been on screen for a second, by the group's event-ID range (batched `markNotificationRead`).
 - Pull to refresh.
+- Your own changes are not listed: the server never sends an event to the person who made it, and Activity reads only the inbox.
+- A "Needs a decision" line stays while the question is open and drops out once it is settled.
+- The Plan screen's latest-activity row (§5.2) shows the newest group that is not a question, from the last 24 hours; open questions are already counted by the decide notice above it.
+
+**Where a line opens.** A group opens the Item sheet when all its events are about one item, even across several wants of it; the Circle screen when they span items of one circle; the Decide sheet for an open question. A line that spans circles opens the first of them.
 
 **Grouping rule.** Walking newest first, an event joins the current group when it has the same plan, actor, family (below) and circle (families "want" and "circle" may span circles), and is within 10 minutes of the group's newest event. Decisions are never grouped. When a group contains both "buying" and "bought" events for the same items, the row describes the final state. Counts distinguish items from copies ("新刊セット ×3", "3 items"). Each event's quantity is the change from the previous assignment on the same path (from the local ledger), because event payloads carry absolute values (`server` L600-615). Names come from the document by need ID, including removed wants, whose tombstones keep `itemName`.
 
@@ -713,26 +720,31 @@ Push from People and Settings or the after-event notice. Arithmetic plus one dev
 
 ### 5.19 Unsent changes (recovery)
 
-Push from the notice row. Title "Unsent Changes" / 「未送信の変更」.
+Push from the notice row "Some changes weren't sent" (§5.2.4), which also shows at the local edit limit. Title "Unsent Changes" / 「未送信の変更」. An inset grouped list.
 
-- Explanation: "These changes couldn't be sent to the plan. Your copy on this iPhone still has them." / 「この変更はプランに送信できませんでした。このiPhoneのコピーには残っています。」
-- **Try Again** / 「もう一度送る」 → `rebaseUnsyncedContent(planID:now:)` (store L2138).
-- **Discard My Unsent Changes…** / 「送信できなかった変更を破棄…」 (red; confirmation) → `discardUnsyncedContentAndRebootstrap(planID:)` (store L2091).
-- **Export a Copy** / 「コピーを書き出す」 → the existing ZIP export.
-- Local edit limit (1,000 unacknowledged operations): "This iPhone has 1,000 changes waiting. Connect to send them before making more." / 「送信待ちの変更が1,000件あります。続けるには接続して送信してください。」
+- **What happened**, with the support code under it ("Support code: SP-SC-001" / 「サポートコード：SP-SC-001」) when the server gave one:
+  - Refused: "These changes couldn't be sent to the plan. Your copy on this iPhone still has them." / 「この変更はプランに送信できませんでした。このiPhoneのコピーには残っています。」
+  - No longer an editor: "You can no longer edit this plan, so these changes can't be sent. Export a copy to keep them." / 「このプランを編集できなくなったため、変更を送信できません。残すにはコピーを書き出してください。」
+  - Cannot be matched: "This iPhone's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes." / 「このiPhoneのプランを、ほかのメンバーのプランと合わせられません。変更を残すにはコピーを書き出してください。」
+  - Local edit limit (1,000 unacknowledged operations): "This iPhone has 1,000 changes waiting. Connect to send them before making more." / 「送信待ちの変更が1,000件あります。続けるには接続して送信してください。」
+- "3 changes waiting" / 「送信待ちの変更：3件」 when any are pending.
+- **Try Again** / 「もう一度送る」 (`arrow.clockwise`, a progress view while it runs) → `rebaseUnsyncedContent(planID:now:)`. **Export a Copy** / 「コピーを書き出す」 (`square.and.arrow.up`) → a `ShareLink` of the store's recovery document as a JSON file named "Summer Run unsent changes" / 「Summer Run 未送信の変更」; a failure to build it shows in the section footer. Try Again appears only when the store can rebuild this copy.
+- **Discard My Unsent Changes…** / 「送信できなかった変更を破棄…」 (red, its own section; confirmation "Discard your unsent changes?" / 「送信できなかった変更を破棄しますか？」 with "The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them." and **Discard Changes**) → `discardUnsyncedContentAndRebootstrap(planID:)`.
+- The screen closes by itself once nothing is unsent, and the notice goes with it.
 
 ### 5.20 Map
 
-Out of this document's scope except for the hooks the plan needs:
+Out of this document's scope except for the hooks the plan needs. The Map shows the plan the tab shows (§4.3) when it is an active plan for the open catalog's Comiket.
 
-- Plan circles show a small marker by state: `bag` (you're buying something here), `circle.dashed` (something here needs a buyer), `checkmark` (all bought), `xmark` (sold out). Never colour alone.
-- The selection card shows "2 items wanted here · You're buying 1" / 「ここで2点・自分が1点買う」 with **Open in Plan** → Circle screen.
+- Plan circles keep their green fill and add a glyph for their state, centred in the space and scaled with the map, in both the campus and the hall renderers: `bag` (you're buying something unbought here), `circle.dashed` (something here needs a buyer), `checkmark` (everything wanted here is bought), `xmark` (the circle, or everything still wanted, is sold out). No glyph when there is nothing to tell (no wants yet, or others are buying everything unbought). Never colour alone.
+- The circle sheet adds a card per plan circle in the selected space, after the circle cards: the state glyph, the plan's name `.footnote` secondary (prefixed with the circle's name when both circles of the space are in the plan), "2 items wanted here · You're buying 1" / 「ここで2点・自分が1点買う」 `.subheadline`, and **Open in Plan** / 「プランで開く」 (bordered capsule, small) under it, which closes the sheet and lands on the Circle screen.
 - On event days the next-circle accessory (§5.5) shows over the Map tab too.
 
 ### 5.21 iPad and landscape
 
-- **Regular width (iPad)**: lists use a readable width of 680 pt, centred; bottom capsules are at most 420 pt wide, centred; sheets are form sheets (`.medium` detents do not apply). The Circle screen pushes as on iPhone.
-- **Compact height (iPhone landscape)**: the lens chips become the list's first row and scroll away (§5.2.3); the iOS 18 accessory bar is not attached; sheets open at `.large`.
+- **Wide screens (iPad, iPhone landscape)**: lists cap their sections at 680 pt, centred, by widening the section insets; bottom capsules are at most 420 pt wide, centred. The Circle screen pushes as on iPhone.
+- **Sheets**: the item, decide and join sheets are form sheets (`.presentationSizing(.form)`), where detents do not apply on iPad; in compact height (iPhone landscape) they open at `.large`.
+- **Compact height (iPhone landscape)**: the lens chips become the list's first row and scroll away (§5.2.3); the iOS 18 accessory bar is not attached.
 
 ---
 
@@ -830,12 +842,12 @@ These are needed for the design to behave as described. None changes the wire pr
 3. **Atomic-looking batches.** One store entry point (`SharedPlanStore.perform(_:planID:)`) takes a verb's write plan, validates every operation (circle present and not being combined, every named buyer an active member, the circle's communication fields within 64, the local edit budget against the batch size) before the first commit, commits each as its own Automerge change and operation record, persists once, wakes the sync session once, and returns how many committed and the Undo record for exactly those (§3.4). The verbs' write plans are pure functions of the board (`SharedPlanWritePlanner`), with their own errors for the checks a person can act on.
 4. **Automatic resolver.** A store component that watches the conflict inventory, settles the automatic cases of §3.6 when this device authored the candidate with the greatest change hash, and surfaces the rest as decisions; after 10 minutes online, unsettled automatic cases surface as one-tap decisions.
 5. **Plan-wide socket.** Keep the selected plan's sync running while the Shared Plans tab is visible and, on event days (each catalog day in the venue's time zone), while the app is in the foreground on any tab, so friends' changes arrive before the tab is opened. These are counted holds (`holdSync(planID:)`) tied to a view task's lifetime; a screen's own start and stop leave a hold in place, so closing a pushed screen never ends the session.
-6. **Notification taps.** `userNotificationCenter(_:didReceive:)` routing to the plan, circle, item or decision (§4.2).
+6. **Notification taps.** `userNotificationCenter(_:didReceive:)` reads the server's `cominavi` payload (`version` 1, `kind` "sharedPlanEvent", `planID`, `eventID`) and asks the Shared Plans router for that event. The tab selects the plan, finds the event in the inbox (refreshing it when it is not there yet) and opens what an Activity line for it would open (§5.17): the circle, its item or its question; a question settled since opens its circle.
 7. **Undo.** Each verb records the registers it wrote with their previous values; Undo performs compare-and-write and the inverse delta for `fulfilledQuantity` (§3.4); deletions undo by reactivation. The same closure is registered with the window's `UndoManager`.
 8. **Notes saving.** `SharedPlanMemoDraft` stores the base text: the note when this round of editing began. A commit moves the base→draft change through what changed since (a scalar diff of the base and the current note) and writes one splice, so concurrent text from others survives: text they inserted inside the range you replaced stays, after yours, and text both of you added at one place goes theirs first (`SharedPlanMemoMerge`). Typing that continues while a save is in flight starts again from the saved text. A draft from an older build has no base and replaces the text. Commit after 5 s idle, on focus loss, on leaving the screen and on backgrounding; never while the field has marked text (`markedTextRange != nil`, Japanese input). The idle timer is a cancellable `Task.sleep(for: .seconds(5))`.
-9. **Seeded fixtures.** Two DEBUG scenarios in the scenario layer (`docs/agent-debugging.md`) with this document's sample data (six members, Day 1 and Day 2 circles, every item status, one over-claimed want, one double-bought want, one circle added twice, one sold-out circle, and a claim by Kai, who left the plan): `-cominavi-scenario summer-run`, which edits through the scenario server's real sync session, and `summer-run-no-lease`, whose sync socket is refused, so the device never receives the offline edit permission and the disabled-editing state (§8.1) is visible. Friends' scripted edits to the plan play with `-cominavi-scenario-peers step` or `live`. They replace `SharedPlanPurchaseUITestSurface` and `SharedPlanListUITestSurface`.
+9. **Seeded fixtures.** Two DEBUG scenarios in the scenario layer (`docs/agent-debugging.md`) with this document's sample data (six members, Day 1 and Day 2 circles, every item status, one over-claimed want, one double-bought want, one circle added twice, one sold-out circle, and a claim by Kai, who left the plan): `-cominavi-scenario summer-run`, which edits through the scenario server's real sync session, `summer-run-unsent`, whose server refuses the first sync frame as an invalid change (support code SP-SC-001) so the Unsent Changes flow (§5.19) can be seen and Try Again then succeeds, and `summer-run-no-lease`, whose sync socket is refused, so the device never receives the offline edit permission and the disabled-editing state (§8.1) is visible. Friends' scripted edits to the plan play with `-cominavi-scenario-peers step` or `live`. They replace `SharedPlanPurchaseUITestSurface` and `SharedPlanListUITestSurface`.
 10. **Tests.** Item key vectors (§3.1); status table cases (§3.3); Bought fill order and takeover writes (§3.4); Count Both arithmetic (§3.6); contrast pairs (§5, §3.8); UI tests for row button isolation (§5.3.1) and scroll anchoring (§7.3).
-11. **Deletions.** The old screens, `SharedPlanManagementScreen` (dead), the `viewer` role, the "needs review" state, `SharedPlanPurchaseStageBar`, and the three-colour legend.
+11. **Deletions.** The old screens, `SharedPlanManagementScreen` (dead), the `viewer` role, the "needs review" state, `SharedPlanPurchaseStageBar`, the three-colour legend, `SharedPlanCircleResolver`, the purchase preset chip row and the `SharedPlanProjectionSource` protocol.
 
 ## 10. Server changes
 
@@ -890,7 +902,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 28. **Row controls are siblings of the tap target, each in its own 44 pt band.** Buttons nested in a button's label misfire, and overlapping bands made Me Too and the verb steal each other's taps. The row is about 124 pt.
 29. **Nothing dims.** Dimmed rows read as disabled; a row that left the lens keeps full strength and its current status; remote changes get a neutral highlight, since nobody memorises member colours.
 30. **Sync state never changes layout.** iOS 18 shows a fixed-size toolbar glyph, iOS 26 the subtitle, and "Saving…" appears only after 3 s, so connectivity flapping at Big Sight does not jump the list.
-31. **Notices and the latest-activity row are decided on appear; day and hall headers are their own sections.** Rows inserted above what you read, and headers that re-compose when a new first circle arrives, are the re-layout the owner rejects.
+31. **Notices and the latest-activity row are decided on appear, except the unsent notice, which is also decided when unsent changes appear; day and hall headers are their own sections.** Rows inserted above what you read, and headers that re-compose when a new first circle arrives, are the re-layout the owner rejects. Unsent changes are the one state whose notice must not wait for the next visit: changes are kept only on this iPhone until someone acts.
 32. **The tab bar stays visible on the Circle screen.** A tab bar that hides on push snaps back after an interactive back swipe; with ticks on rows, no bottom bar is needed.
 33. **Swipe actions and context menus mirror visible controls.** They speed up people who know them and are never the only way to do anything.
 34. **The title menu holds plan switching and the plan's actions; the people button is a shortcut.** It is the system's document-actions menu, and Invite and Who Owes Whom had been reachable only through unlabelled faces.
@@ -974,6 +986,24 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 112. **Circle Page hides the plan control as well as the sections.** Inside a plan, In Plan's "Open in Summer run" would push the plan on top of itself; the plan's own Circle screen already has Add an Item and Remove from Plan.
 113. **A `signed-out` Debug scenario exists.** Signing out inside a scenario reaches the refusing service client and fails, so the signed-out states (Plan with Friends) needed a scenario whose profile service answers "not logged in".
 114. **The invite share sheet carries its own preview.** Without one, iOS fetches the link's web page for a title before anyone has opened it, which costs a request and can show the page's error text instead of the plan's name.
+115. **Activity leaves out your own changes.** The server never sends an event to the person who made it (`plan-notifications.ts`), and Activity reads only the inbox; adding your own from the local ledger would mix two sources with different read states, for changes you already know about.
+116. **An Activity line opens one place.** A group that touches one item opens its Item sheet even when it spans several wants of that item, one that spans items opens the circle, and an open question opens the Decide sheet, so every line lands where its words point.
+117. **The latest-activity row skips questions.** The decide notice above it already counts them; showing "Needs a decision" there said the same thing twice.
+118. **Export a Copy shares the recovery document as a JSON file.** The ZIP export is gone (Decision 89), and the recovery document is exactly what support needs to restore the changes; the share sheet can save it to Files or send it.
+119. **A `summer-run-unsent` Debug scenario exists.** Its server refuses the first sync frame as an invalid change, so the notice, the Unsent Changes screen and a Try Again that succeeds can all be seen without a broken server.
+120. **A Paid mark remembers the amount it was made for.** A debt that grows after you marked it paid reads as unpaid again, instead of hiding the new money behind an old tick.
+121. **Copies no claim explains belong to the one person who recorded them, or else to the one person who left holding a claim; otherwise the want is unclear and left out of Who Owes Whom.** Guessing between two candidates would put money on the wrong person; the footer says what was left out.
+122. **A list resting at the top stays at the top when a row arrives above it.** Scroll anchoring keeps your place once you have scrolled; at the top it pushed a new notice under the lens bar, unseen.
+123. **A tapped notification opens through the inbox.** The push carries only the plan and event IDs, so the client finds the event in the inbox and opens what its Activity line would; the push and the inbox never disagree about where an event leads.
+124. **The tab bar accessory is used only from iOS 26.1, through `tabViewBottomAccessory(isEnabled:)`.** On 26.0 the accessory cannot be detached without rebuilding the `TabView`, which would reset every tab; those systems use the Plan screen's bar, as iOS 18 does.
+125. **On the Circle screen of the only circle left, the accessory reads "Last stop today".** "Next: smycke" on smycke's own screen read as a mistake; at the last circle of a longer order it points back to the first still to visit, which is where the Later circles wait.
+126. **With nothing bought and nothing to buy today, the accessory reads "Nothing to buy today".** "Nothing left to buy today · 0 bought" implied a list that was finished.
+127. **Later is stored per person, plan and day on this device.** It is a walking order, not a plan change; nobody else needs it, and a new day starts from the walking route.
+128. **The Map and the accessory follow the plan the tab shows (§4.3), not only a stored choice.** On a new device, or before the tab was opened, they showed nothing while the tab would open a plan.
+129. **Map state glyphs are drawn in the space and scale with the map.** A fixed-size badge would cover neighbouring spaces when zoomed out; at walking zoom the glyph is legible, and zoomed out the green fill still marks the plan circle.
+130. **The Map's plan card puts Open in Plan under its text.** Beside the text, the button left 170 pt for "2 items wanted here · You're buying 1", which broke at the separator; when both circles of a space are in the plan, each card names its circle.
+131. **The readable width is 680 pt from the section insets, not the readable content guide.** The guide changes with Dynamic Type and is narrower than the cards drawn elsewhere at 680 pt; one number keeps the list and the Decide sheet aligned.
+132. **Sheets open at `.large` in iPhone landscape and as form sheets on iPad.** A medium detent in landscape leaves a strip too short for the content; on iPad, detents do not apply to form sheets.
 
 ## 13. Open questions
 
