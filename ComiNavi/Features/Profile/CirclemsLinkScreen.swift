@@ -1,28 +1,58 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Circle.ms: the link, its health, and copying favorites. Reached from
-/// the Profile row "Copy Favorites to Circle.ms".
+/// Copy Favorites to Circle.ms: what copying does, whether it is working,
+/// and the link to Circle.ms it needs. Reached from the Profile row of the
+/// same name and from Needs Your Attention.
+///
+/// A page of its own design rather than settings rows: a header that says
+/// what the feature does, a status card that says in one headline whether
+/// copying is working and offers the action that fixes it, and the facts a
+/// person wants before turning it on (profile-v2 §4.8).
 struct CirclemsLinkScreen: View {
     let profileStore: CominaviProfileStore
     let catalogLibrary: CatalogLibrary
     @StateObject private var linkViewModel = SignInViewModel()
     @State private var linkIssue: String?
+    /// The bottom of the header's title in the scroll content, so the bar
+    /// shows the title only once the header's own title has scrolled under it.
+    @State private var headerTitleBottom: CGFloat = 0
+    @State private var showsBarTitle = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        List {
+        Group {
             if let identity = circlemsIdentity, let userID = profileStore.profile?.id {
-                linkedSections(identity: identity, copyStore: CirclemsCopyStore.shared(for: userID))
+                page {
+                    linkedContent(identity: identity, copyStore: CirclemsCopyStore.shared(for: userID))
+                }
             } else {
-                notLinkedSections
+                page { notLinkedContent }
+                    .profileBottomBar {
+                        ProfileBottomBarButton(
+                            title: isLinking
+                                ? Text("Linking…", tableName: "Profile")
+                                : Text("Link Circle.ms Account", tableName: "Profile"),
+                            isBusy: isLinking
+                        ) {
+                            link()
+                        }
+                        .disabled(isLinking || !profileStore.isIdentityVerified)
+                        .accessibilityIdentifier("profile-link-circlems")
+                    }
             }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .readableFormWidth(ReadableWidth.form)
-        .navigationTitle(Text(verbatim: "Circle.ms"))
+        .navigationTitle(Text("Copy Favorites to Circle.ms", tableName: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Copy Favorites to Circle.ms", tableName: "Profile")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(showsBarTitle ? 1 : 0)
+                    .accessibilityHidden(!showsBarTitle)
+            }
+        }
     }
 
     private var circlemsIdentity: CominaviProfileIdentity? {
@@ -31,118 +61,171 @@ struct CirclemsLinkScreen: View {
 
     private var isLinking: Bool { linkViewModel.state == .authenticating }
 
+    /// The scroll content's own coordinates, which scrolling doesn't move.
+    private static let contentSpace = "circlems-page-content"
+
+    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView {
+            VStack(spacing: Spacing.sectionGap) {
+                content()
+            }
+            .padding(.horizontal, Spacing.screenGutter)
+            .padding(.top, Spacing.small)
+            .padding(.bottom, Spacing.xxxLarge)
+            .readableWidth(ReadableWidth.form)
+            .coordinateSpace(.named(Self.contentSpace))
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            headerTitleBottom > 0 && geometry.contentOffset.y + geometry.contentInsets.top >= headerTitleBottom
+        } action: { _, shows in
+            withAnimation(.easeOut(duration: 0.15)) { showsBarTitle = shows }
+        }
+    }
+
+    // MARK: - Header
+
+    private func header(_ flow: CirclemsFlowIllustration.State) -> some View {
+        VStack(spacing: Spacing.large) {
+            // A picture of what the words say: at accessibility sizes the
+            // words need the room, and the tiles would squeeze the line
+            // between them to nothing.
+            if !dynamicTypeSize.isAccessibilitySize {
+                CirclemsFlowIllustration(state: flow)
+            }
+            VStack(spacing: Spacing.small) {
+                Text("Copy Favorites to Circle.ms", tableName: "Profile")
+                    // The page's own title, drawn large as Settings' feature
+                    // pages do under their icon; the bar shows it once this
+                    // line scrolls away.
+                    .font(.title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .named(Self.contentSpace)).maxY
+                    } action: { bottom in
+                        headerTitleBottom = bottom
+                    }
+                Text(
+                    "Circles you favorite in ComiNavi are added to your Circle.ms favorites too.",
+                    tableName: "Profile"
+                )
+                .font(.rowSubtitle)
+                .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .wrapsFully()
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Spacing.small)
+    }
+
     // MARK: - Not linked
 
     @ViewBuilder
-    private var notLinkedSections: some View {
-        Section {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                Text("Link Circle.ms", tableName: "Profile")
-                    .font(.title3.bold())
-                Text("Linking lets you:", tableName: "Profile")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .listRowBackground(Color.clear)
+    private var notLinkedContent: some View {
+        header(.notLinked)
+        if let linkIssue {
+            InlineBanner(Text(linkIssue), icon: "triangle-alert", tone: .warning)
         }
-
-        Section {
-            Label {
-                Text("Copy your favorites to Circle.ms", tableName: "Profile")
-            } icon: {
-                Image(systemName: "arrow.triangle.2.circlepath")
-            }
-            Label {
-                Text("Bring Circle.ms favorites into a shared plan", tableName: "Profile")
-            } icon: {
-                Image(systemName: "person.2")
-            }
-        }
-
-        Section {
-            Button {
-                link()
-            } label: {
-                HStack(spacing: Spacing.small) {
-                    Text(isLinking
-                        ? String(localized: "Linking…", table: "Profile")
-                        : String(localized: "Link Circle.ms Account", table: "Profile"))
-                    Spacer(minLength: 0)
-                    if isLinking { ProgressView() }
-                }
-            }
-            .disabled(isLinking || !profileStore.isIdentityVerified)
-            .accessibilityIdentifier("profile-link-circlems")
-        } footer: {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                if let linkIssue {
-                    Text(linkIssue).foregroundStyle(.red)
-                }
-                Text(
+        CirclemsFactCard(facts: [
+            .init(
+                symbol: "arrow.triangle.2.circlepath",
+                title: Text("Nothing on Circle.ms is deleted", tableName: "Profile"),
+                detail: Text(
+                    "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there.",
+                    tableName: "Profile"
+                )
+            ),
+            .init(
+                symbol: "person.2",
+                title: Text("Bring Circle.ms favorites into a shared plan", tableName: "Profile"),
+                detail: Text("Add the circles you saved on Circle.ms to a plan with friends.", tableName: "Profile")
+            ),
+            .init(
+                symbol: "lock",
+                title: Text("Your password stays with Circle.ms", tableName: "Profile"),
+                detail: Text(
                     "You sign in on Circle.ms's own page. ComiNavi keeps the connection on its server and never shows your Circle.ms password to anyone.",
                     tableName: "Profile"
                 )
-            }
-        }
+            ),
+        ])
     }
 
     // MARK: - Linked
 
     @ViewBuilder
-    private func linkedSections(
+    private func linkedContent(
         identity: CominaviProfileIdentity,
         copyStore: CirclemsCopyStore
     ) -> some View {
-        let needsSignIn = copyStore.lastOutcome?.kind == .needsSignIn
-        // Circle.ms refused the connection the service keeps, or could not
-        // be reached to renew it; the service doesn't say which yet.
-        let couldNotConnect = copyStore.lastOutcome?.reason == .circlemsConnection
-        Section {
-            LabeledContent {
-                // One line, cut in the middle, until accessibility sizes,
-                // where the whole address wraps.
-                (identity.email.map(SignInAddress.text) ?? Text("Linked", tableName: "Profile"))
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                    .truncationMode(.middle)
-            } label: {
-                Text("Signed in as", tableName: "Profile")
+        let status = CirclemsPageStatus(
+            isEnabled: copyStore.isEnabled,
+            isCopying: copyStore.isCopying,
+            lastOutcome: copyStore.lastOutcome
+        )
+        header(CirclemsFlowIllustration.State(status.tone))
+        VStack(spacing: Spacing.medium) {
+            statusCard(status, copyStore: copyStore)
+            actions(status, copyStore: copyStore)
+            if catalogLibrary.dataSource == nil {
+                Text("Open a Comiket catalog first.", tableName: "Profile")
+                    .font(.meta)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.large)
             }
-            LabeledContent {
-                Text(needsSignIn
-                    ? String(localized: "Needs sign-in again", table: "Profile")
-                    : couldNotConnect
-                    ? String(localized: "Couldn't connect", table: "Profile")
-                    : String(localized: "Connected", table: "Profile"))
-                    .foregroundStyle(needsSignIn || couldNotConnect ? Color.orange : Color.secondary)
-            } label: {
-                Text("Status", tableName: "Profile")
-            }
-            if needsSignIn || couldNotConnect {
-                Button {
-                    link(copyStore: copyStore)
-                } label: {
-                    HStack {
-                        Text("Sign In Again", tableName: "Profile")
-                        Spacer(minLength: 0)
-                        if isLinking { ProgressView() }
-                    }
-                }
-                .disabled(isLinking)
-            }
-        } header: {
-            Text("Account", tableName: "Profile")
-        } footer: {
             if let linkIssue {
-                Text(linkIssue).foregroundStyle(.red)
+                InlineBanner(Text(linkIssue), icon: "triangle-alert", tone: .warning)
             }
         }
+        accountCard(identity)
+        CirclemsFactCard(facts: [
+            .init(
+                symbol: "star",
+                title: Text("ComiNavi always keeps your favorites", tableName: "Profile"),
+                detail: Text("They stay in your ComiNavi account whether copying is on or off.", tableName: "Profile")
+            ),
+            .init(
+                symbol: "arrow.triangle.2.circlepath",
+                title: Text("Nothing on Circle.ms is deleted", tableName: "Profile"),
+                detail: Text(
+                    "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there.",
+                    tableName: "Profile"
+                )
+            ),
+        ])
+    }
 
-        Section {
-            LabeledContent {
-                Text("Always saved", tableName: "Profile")
-            } label: {
-                Text(verbatim: "ComiNavi")
+    /// The headline says whether copying is working; the switch under it
+    /// is the choice that headline reports on.
+    private func statusCard(_ status: CirclemsPageStatus, copyStore: CirclemsCopyStore) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            dynamicTypeSize.circlemsGlyphRow {
+                CirclemsStatusGlyph(tone: status.tone)
+                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                    Text(status.headline)
+                        .font(.rowTitle)
+                        .foregroundStyle(status.tone == .warning ? Color.orange : Color.primary)
+                    Text(status.detail)
+                        .font(.rowSubtitle)
+                        .foregroundStyle(.secondary)
+                    if let footnote = status.footnote {
+                        Text(footnote)
+                            .font(.meta)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .wrapsFully()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(Spacing.cardPadding)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("profile-circlems-status")
+
+            Divider()
+                .padding(.leading, Spacing.cardPadding)
+
             Toggle(isOn: Binding(
                 get: { copyStore.isEnabled },
                 set: { enabled in
@@ -152,79 +235,83 @@ struct CirclemsLinkScreen: View {
                     }
                 }
             )) {
-                Text("Copy to Circle.ms", tableName: "Profile")
-            }
-            .accessibilityIdentifier("profile-circlems-copy-toggle")
-            // Copy Now comes before its result, as Back Up Now does in
-            // iCloud Backup: the first result appears below the button
-            // instead of pushing it down under the finger.
-            Button {
-                guard let dataSource = catalogLibrary.dataSource else { return }
-                Task { await copyStore.copy(dataSource: dataSource) }
-            } label: {
-                HStack {
-                    Text("Copy Now", tableName: "Profile")
-                    Spacer(minLength: 0)
-                    if copyStore.isCopying { ProgressView() }
-                }
-            }
-            .disabled(copyStore.isCopying || needsSignIn || catalogLibrary.dataSource == nil)
-            .accessibilityIdentifier("profile-circlems-copy-now")
-            lastCopiedRow(copyStore)
-        } header: {
-            Text("Favorites", tableName: "Profile")
-        } footer: {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                if catalogLibrary.dataSource == nil {
-                    Text("Open a Comiket catalog first.", tableName: "Profile")
-                }
-                Text(
-                    "While this is on, favorites you change are copied a moment later, and again when you open ComiNavi.",
-                    tableName: "Profile"
-                )
-                Text(
-                    "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there.",
-                    tableName: "Profile"
-                )
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func lastCopiedRow(_ copyStore: CirclemsCopyStore) -> some View {
-        if let outcome = copyStore.lastOutcome {
-            // The value is the one-line summary. A failure's reason runs the
-            // full width under it, from the leading edge like the rest of
-            // the page, in secondary text: Status above carries the colour,
-            // and every reason here is one to try again.
-            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                LabeledContent {
-                    Text(Self.summary(of: outcome))
-                } label: {
-                    Text("Last copied", tableName: "Profile")
-                }
-                if outcome.kind != .copied, let message = outcome.message {
-                    Text(message)
-                        .font(.footnote)
+                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                    Text("Copy Automatically", tableName: "Profile")
+                        .font(.body)
+                    Text("A moment after you change favorites, and when you open ComiNavi.", tableName: "Profile")
+                        .font(.meta)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .wrapsFully()
             }
-            .accessibilityElement(children: .combine)
+            .padding(.horizontal, Spacing.cardPadding)
+            .padding(.vertical, Spacing.medium)
+            .accessibilityIdentifier("profile-circlems-copy-toggle")
+        }
+        .surface(.card, padding: 0)
+    }
+
+    /// Copy Now, and Sign In Again when signing in may help. Copy Now stays
+    /// in its place while a copy runs, so nothing moves under the finger.
+    @ViewBuilder
+    private func actions(_ status: CirclemsPageStatus, copyStore: CirclemsCopyStore) -> some View {
+        AdaptiveButtonRow {
+            if status.offersCopyNow {
+                Button {
+                    guard let dataSource = catalogLibrary.dataSource else { return }
+                    Task { await copyStore.copy(dataSource: dataSource) }
+                } label: {
+                    HStack(spacing: Spacing.small) {
+                        if copyStore.isCopying { ProgressView() }
+                        Text("Copy Now", tableName: "Profile")
+                    }
+                }
+                .buttonStyle(.secondaryAction)
+                .disabled(copyStore.isCopying || catalogLibrary.dataSource == nil)
+                .accessibilityIdentifier("profile-circlems-copy-now")
+            }
+            if status.signIn != .none {
+                Button {
+                    link(copyStore: copyStore)
+                } label: {
+                    HStack(spacing: Spacing.small) {
+                        if isLinking { ProgressView() }
+                        Text("Sign In Again", tableName: "Profile")
+                    }
+                }
+                .buttonStyle(status.signIn == .required ? .primaryAction : .secondaryAction)
+                .disabled(isLinking)
+                .accessibilityIdentifier("profile-circlems-sign-in-again")
+            }
         }
     }
 
-    static func summary(of outcome: CirclemsCopyStore.Outcome) -> String {
-        let time = ProfileFormatting.relativeDayAndTime(outcome.date)
-        switch outcome.kind {
-        case .copied:
-            return String(
-                localized: "\(time) · \(outcome.addedCount) added, \(outcome.updatedCount) updated",
-                table: "Profile"
-            )
-        case .failed, .needsSignIn:
-            return String(localized: "Didn't finish · \(time)", table: "Profile")
+    private func accountCard(_ identity: CominaviProfileIdentity) -> some View {
+        // The picture is centred on the two lines beside it, and above them
+        // at accessibility sizes.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small))
+            : AnyLayout(HStackLayout(spacing: Spacing.iconToText))
+        return layout {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text("Circle.ms Account", tableName: "Profile")
+                    .font(.meta)
+                    .foregroundStyle(.secondary)
+                // One line, cut in the middle, until accessibility sizes,
+                // where the whole address wraps.
+                (identity.email.map(SignInAddress.text) ?? Text("Linked", tableName: "Profile"))
+                    .font(.body)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .surface(.card)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Linking
@@ -243,6 +330,273 @@ struct CirclemsLinkScreen: View {
                     linkIssue = ProfileFailure.message(for: error, after: .linkCirclems)
                 }
             }
+        }
+    }
+}
+
+// MARK: - Parts
+
+/// A glyph beside its text, on the text's first line; at accessibility
+/// sizes the glyph goes above the text, as Settings puts its icons, so the
+/// words keep the whole width.
+private extension DynamicTypeSize {
+    var circlemsGlyphRow: AnyLayout {
+        isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.iconToText))
+    }
+}
+
+/// The status card's leading glyph: a check while copying is on, a pause
+/// while it is off, a turning arrow while a copy runs, and a warning when
+/// the person may need to act.
+private struct CirclemsStatusGlyph: View {
+    let tone: CirclemsPageStatus.Tone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            // The turning glyph is a view of its own, removed as soon as the
+            // copy ends: a rotation switched off finishes its turn first,
+            // which held the result's check at an angle for a second.
+            if tone == .busy {
+                Image(systemName: symbol)
+                    .symbolEffect(.rotate, options: .repeat(.continuous), isActive: !reduceMotion)
+                    .transition(.opacity)
+            } else {
+                Image(systemName: symbol)
+                    .contentTransition(.symbolEffect(.replace))
+                    .transition(.opacity)
+            }
+        }
+        .font(.title3.weight(.semibold))
+        .foregroundStyle(color)
+        // Only the glyph animates: words that crossfade overlap while they
+        // change, so the headline and the buttons change at once.
+        .animation(.snappy, value: tone)
+        .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch tone {
+        case .active: "checkmark.circle.fill"
+        case .idle: "pause.circle.fill"
+        case .busy: "arrow.triangle.2.circlepath.circle.fill"
+        case .warning: "exclamationmark.triangle.fill"
+        }
+    }
+
+    private var color: Color {
+        switch tone {
+        case .active, .busy: .accentColor
+        case .idle: .secondary
+        case .warning: .orange
+        }
+    }
+}
+
+/// Short facts about copying, each a glyph, a title and a sentence, in one
+/// card with a divider between them.
+private struct CirclemsFactCard: View {
+    struct Fact {
+        let symbol: String
+        let title: Text
+        let detail: Text
+    }
+
+    let facts: [Fact]
+    /// The glyph column, so every title starts at one x at every text size.
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(facts.indices, id: \.self) { index in
+                if index > 0 {
+                    Divider()
+                        .padding(
+                            .leading,
+                            dynamicTypeSize.isAccessibilitySize
+                                ? Spacing.cardPadding
+                                : Spacing.cardPadding + glyphWidth + Spacing.iconToText
+                        )
+                }
+                let fact = facts[index]
+                dynamicTypeSize.circlemsGlyphRow {
+                    Image(systemName: fact.symbol)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : glyphWidth)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                        fact.title
+                            .font(.rowTitle)
+                        fact.detail
+                            .font(.rowSubtitle)
+                            .foregroundStyle(.secondary)
+                    }
+                    .wrapsFully()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(Spacing.cardPadding)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .surface(.card, padding: 0)
+    }
+}
+
+/// ComiNavi and Circle.ms side by side with the copy between them. The line
+/// and its badge show the state: solid with a star while copying is on,
+/// moving while a copy runs, dashed with a pause while it is off, dashed in
+/// orange when something needs the person, and dashed with a link before
+/// Circle.ms is linked. Decorative: the status card says the same in words.
+struct CirclemsFlowIllustration: View {
+    enum State: Equatable {
+        case notLinked
+        case active
+        case idle
+        case busy
+        case warning
+
+        init(_ tone: CirclemsPageStatus.Tone) {
+            switch tone {
+            case .active: self = .active
+            case .idle: self = .idle
+            case .busy: self = .busy
+            case .warning: self = .warning
+            }
+        }
+    }
+
+    let state: State
+    @ScaledMetric(relativeTo: .title) private var scaledTile: CGFloat = 64
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Grows with the text a little, then stops: the tiles are pictures,
+    /// and at accessibility sizes the words below need the room.
+    private var tile: CGFloat { min(scaledTile, 84) }
+    private var badge: CGFloat { (tile * 0.47).rounded() }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            endpoint(name: "ComiNavi") {
+                Image("Logo")
+                    .resizable()
+                    .scaledToFit()
+                    .background(Color.white)
+            }
+            connector
+                .frame(maxWidth: 112)
+                .frame(height: tile)
+            endpoint(name: "Circle.ms") {
+                ZStack {
+                    Color(uiColor: .secondarySystemGroupedBackground)
+                    Image(systemName: "globe")
+                        .font(.system(size: tile * 0.44, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
+        .animation(.snappy, value: state)
+    }
+
+    private func endpoint<Picture: View>(name: String, @ViewBuilder picture: () -> Picture) -> some View {
+        let shape = RoundedRectangle(cornerRadius: tile * 0.225, style: .continuous)
+        return VStack(spacing: Spacing.small) {
+            picture()
+                .frame(width: tile, height: tile)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Color.hairline, lineWidth: 0.5) }
+            Text(verbatim: name)
+                .font(.meta.weight(.medium))
+                .foregroundStyle(.secondary)
+                .singleLineToken()
+        }
+    }
+
+    private var connector: some View {
+        ZStack {
+            if state == .busy, !reduceMotion {
+                TimelineView(.animation) { context in
+                    let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.6) / 0.6
+                    line(dashPhase: -phase * 10)
+                }
+            } else {
+                line(dashPhase: 0)
+            }
+            ZStack {
+                Circle().fill(Color(uiColor: .systemGroupedBackground))
+                Circle().fill(badgeFill)
+                Image(systemName: badgeSymbol)
+                    .font(.system(size: badge * 0.42, weight: .bold))
+                    .foregroundStyle(badgeForeground)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .frame(width: badge, height: badge)
+        }
+    }
+
+    private func line(dashPhase: CGFloat) -> some View {
+        ConnectorLine()
+            .stroke(
+                lineColor,
+                style: StrokeStyle(
+                    lineWidth: 2,
+                    lineCap: .round,
+                    dash: isSolid ? [] : [1, 6],
+                    dashPhase: dashPhase
+                )
+            )
+            .frame(height: 2)
+    }
+
+    /// Solid while copying is on; the copy in progress marches.
+    private var isSolid: Bool { state == .active }
+
+    private var lineColor: Color {
+        switch state {
+        case .active, .busy: .accentColor
+        case .warning: .orange
+        case .notLinked, .idle: Color(uiColor: .tertiaryLabel)
+        }
+    }
+
+    private var badgeSymbol: String {
+        switch state {
+        case .notLinked: "link"
+        case .active: "star.fill"
+        case .idle: "pause.fill"
+        case .busy: "arrow.right"
+        case .warning: "exclamationmark"
+        }
+    }
+
+    private var badgeFill: Color {
+        switch state {
+        case .active, .busy: .accentFill
+        // 0.14: inside the 0.08–0.14 status-fill range of the Color rules.
+        case .warning: Color.orange.opacity(0.14)
+        case .notLinked, .idle: Color(uiColor: .tertiarySystemFill)
+        }
+    }
+
+    private var badgeForeground: Color {
+        switch state {
+        case .active, .busy: .onAccentFill
+        case .warning: .orange
+        case .notLinked, .idle: .secondary
+        }
+    }
+}
+
+private struct ConnectorLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         }
     }
 }
