@@ -193,13 +193,28 @@ inferred routes, and the one-way rules and closures that only appear on the day.
 - One MapLibre style for the venue overlay, in two files with the same layer ids:
   `ComiNavi/Resources/MapStyles/VenueLight.json` and `VenueDark.json`. The app
   inserts their sources and layers above the Americana base style. The preview
-  tool (#76) loads the same files from the repository.
+  tool (`Tools/MapPreview`, #76) loads the same files from the repository.
+  `Tools/MapPreview/make_styles.py` writes both files from one layer list; edit
+  the script, not the JSON. `Scripts/check` fails when the files differ from it.
 - Sources the style names: `venue-base` (base map), `venue-event` (event layer),
   `venue-tables` and `venue-block-labels` (made at run time from the catalog and
   the registration), and `venue-hall-use` (base halls joined with the selected
   day's `hallUse` features).
 - The current level is a filter on every venue layer:
   `["in", <level>, ["get", "levels"]]`. The app and the tool set it.
+- Each layer's `metadata` holds what the runtime composes the filter from:
+  `cominavi:filter` (the layer's own class filter), `cominavi:level` (`"on"`, or
+  `"off"` for the faint outline and name of a hall on another level), and
+  `cominavi:day` (`true` on `venue-event` layers). The filter is
+  `["all", <cominavi:filter>, <level test>]`, and on event layers also
+  `["in", <day>, ["get", "days"]]` for the selected event day, and the
+  `from`/`until` window for the current local time (`"HH:MM"` strings compare in
+  order). `venue_filter` in `make_styles.py` and `venueFilter` in the tool are
+  the reference; the files hold the filter for level 1 with no day.
+- Symbol layers draw a flat `label` property. The runtime copies the display
+  language's `name` into it (falling back to `en`, then `ja`), because nested
+  GeoJSON objects do not reach style expressions. A table may carry a `color`
+  property, the genre colour.
 - Labels are our own symbol layers: hall names from `label` points, block letters
   from `venue-block-labels`. Text stays upright on screen
   (`text-rotation-alignment: viewport`) and does not overlap

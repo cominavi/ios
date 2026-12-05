@@ -1,0 +1,376 @@
+"""Checks for the base map, the event layer, the registration and the tables.
+
+Each check returns a list of `Problem`. `check.py` runs them from the command
+line and `Scripts/check` runs that in CI; `serve.py` shows the same list in the
+preview page.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Sequence
+
+import mapdata
+from schema_lite import Registry, Validator, format_path
+
+SCHEMA_IDS = {
+    "basemap": "https://cominavi.net/schema/map/basemap.v1.schema.json",
+    "event-layer": "https://cominavi.net/schema/map/event-layer.v1.schema.json",
+    "registration": "https://cominavi.net/schema/map/registration.v1.schema.json",
+}
+
+# A table edge may touch the hall wall: the fit and the drawing round to the
+# centimetre, so allow that much before a corner counts as outside.
+INSIDE_TOLERANCE_METERS = 0.05
+# The stored residuals and RMS must agree with a refit of the stored points.
+RESIDUAL_TOLERANCE_METERS = 0.05
+MAX_DECIMALS = 7
+
+
+@dataclass(frozen=True)
+class Problem:
+    file: str
+    where: str
+    message: str
+    severity: str = "error"  # or "warning"
+
+    def __str__(self) -> str:
+        return f"{self.severity}: {self.file}: {self.where}: {self.message}"
+
+
+_registry: Registry | None = None
+
+
+def registry() -> Registry:
+    global _registry
+    if _registry is None:
+        _registry = Registry.from_directory(mapdata.SCHEMA_DIR)
+    return _registry
+
+
+def display(path: Path | str) -> str:
+    path = Path(path)
+    try:
+        return str(path.resolve().relative_to(mapdata.PROJECT_ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _where(document: Any, path: tuple[Any, ...]) -> str:
+    """Name a feature by its id rather than its index, when it has one."""
+    if len(path) >= 2 and path[0] == "features" and isinstance(path[1], int):
+        try:
+            feature_id = document["features"][path[1]]["properties"]["id"]
+        except (KeyError, IndexError, TypeError):
+            feature_id = None
+        if isinstance(feature_id, str):
+            rest = format_path(path[2:]) if len(path) > 2 else ""
+            return f"{feature_id}" + (f" ({rest})" if rest else "")
+    return format_path(path)
+
+
+def schema_problems(kind: str, document: Any, file: str) -> list[Problem]:
+    validator = Validator(registry(), SCHEMA_IDS[kind])
+    seen: set[tuple[str, str]] = set()
+    problems = []
+    for path, message in validator.errors(document):
+        key = (_where(document, path), message)
+        if key not in seen:
+            seen.add(key)
+            problems.append(Problem(file, key[0], message))
+    return problems
+
+
+def _features(document: Any) -> list[dict[str, Any]]:
+    features = document.get("features") if isinstance(document, dict) else None
+    return [f for f in features if isinstance(f, dict)] if isinstance(features, list) else []
+
+
+def _props(feature: dict[str, Any]) -> dict[str, Any]:
+    props = feature.get("properties")
+    return props if isinstance(props, dict) else {}
+
+
+def _positions(geometry: Any) -> list[Sequence[float]]:
+    if not isinstance(geometry, dict):
+        return []
+    coordinates = geometry.get("coordinates")
+    kind = geometry.get("type")
+    if kind == "Point":
+        return [coordinates]
+    if kind == "LineString":
+        return list(coordinates or [])
+    if kind == "Polygon":
+        return [p for ring in coordinates or [] for p in ring]
+    return []
+
+
+def _decimals(value: float) -> int:
+    text = repr(float(value))
+    if "e" in text or "E" in text:
+        return 0 if float(value) == 0 else 99
+    return len(text.split(".")[1].rstrip("0")) if "." in text else 0
+
+
+def geometry_problems(document: Any, file: str) -> list[Problem]:
+    """Closed rings, counter-clockwise outer rings, at most 7 decimals."""
+    problems = []
+    for feature in _features(document):
+        where = str(_props(feature).get("id", "?"))
+        geometry = feature.get("geometry")
+        for position in _positions(geometry):
+            if isinstance(position, list) and any(
+                isinstance(v, (int, float)) and _decimals(v) > MAX_DECIMALS for v in position
+            ):
+                problems.append(Problem(file, where, f"position {position} has more than {MAX_DECIMALS} decimals"))
+                break
+        if isinstance(geometry, dict) and geometry.get("type") == "Polygon":
+            rings = geometry.get("coordinates") or []
+            for index, ring in enumerate(rings):
+                if len(ring) >= 2 and ring[0] != ring[-1]:
+                    problems.append(Problem(file, where, f"ring {index} is not closed"))
+            if rings and len(rings[0]) >= 4 and mapdata.signed_area(rings[0]) < 0:
+                problems.append(Problem(file, where, "outer ring is clockwise; RFC 7946 wants counter-clockwise"))
+    return problems
+
+
+def _unique_ids(document: Any, file: str) -> tuple[dict[str, dict[str, Any]], list[Problem]]:
+    ids = Counter(_props(f).get("id") for f in _features(document))
+    problems = [
+        Problem(file, str(feature_id), f"id is used {count} times")
+        for feature_id, count in ids.items()
+        if feature_id is not None and count > 1
+    ]
+    by_id = {}
+    for feature in _features(document):
+        feature_id = _props(feature).get("id")
+        if isinstance(feature_id, str):
+            by_id.setdefault(feature_id, feature)
+    return by_id, problems
+
+
+def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
+    """Schema, unique ids, closed rings, and references that resolve."""
+    problems = schema_problems("basemap", document, file)
+    by_id, id_problems = _unique_ids(document, file)
+    problems += id_problems
+    problems += geometry_problems(document, file)
+
+    for feature in _features(document):
+        props = _props(feature)
+        where = str(props.get("id", "?"))
+        cls = props.get("class")
+        levels = props.get("levels") if isinstance(props.get("levels"), list) else []
+        if cls == "doorway":
+            connects = props.get("connects") or []
+            for target in connects:
+                other = by_id.get(target)
+                if other is None:
+                    problems.append(Problem(file, where, f"connects {target!r}, which is not in the base map"))
+                elif _props(other).get("class") not in ("hall", "walkway"):
+                    problems.append(
+                        Problem(file, where, f"connects {target!r}, a {_props(other).get('class')}; expected a hall or walkway")
+                    )
+                elif not set(levels) & set(_props(other).get("levels") or []):
+                    problems.append(Problem(file, where, f"is on levels {levels}, but {target!r} is not"))
+            if len(connects) == 2 and connects[0] == connects[1]:
+                problems.append(Problem(file, where, "connects a feature to itself"))
+        if cls == "label":
+            target = props.get("labelFor")
+            if isinstance(target, str) and target not in by_id:
+                problems.append(Problem(file, where, f"labelFor {target!r} is not in the base map"))
+        if cls == "site":
+            sites = [f for f in _features(document) if _props(f).get("class") == "site"]
+            if len(sites) > 1:
+                problems.append(Problem(file, where, "the base map has more than one site"))
+    halls = Counter(_props(f).get("hall") for f in _features(document) if _props(f).get("class") == "hall")
+    for code, count in halls.items():
+        if count > 1:
+            problems.append(Problem(file, f"hall {code}", f"{count} hall features have this code"))
+    return _dedupe(problems)
+
+
+def check_event_layer(document: Any, file: str = "event layer", basemap: Any = None) -> list[Problem]:
+    """Schema, a source with url or document+page and a checkedOn on every
+    feature and ticket, and references to the base map and other routes."""
+    problems = schema_problems("event-layer", document, file)
+    by_id, id_problems = _unique_ids(document, file)
+    problems += id_problems
+    problems += geometry_problems(document, file)
+    base_ids = {}
+    if basemap is not None:
+        base_ids = {_props(f).get("id"): f for f in _features(basemap)}
+    tickets = {t.get("id") for t in document.get("tickets", []) if isinstance(t, dict)} if isinstance(document, dict) else set()
+    days = {d.get("day") for d in document.get("days", []) if isinstance(d, dict)} if isinstance(document, dict) else set()
+
+    for index, ticket in enumerate(document.get("tickets", []) if isinstance(document, dict) else []):
+        problems += _source_problems(ticket, file, f"tickets[{index}] ({ticket.get('id', '?')})")
+    for feature in _features(document):
+        props = _props(feature)
+        where = str(props.get("id", "?"))
+        problems += _source_problems(props, file, where)
+        for ticket in props.get("tickets") or []:
+            if ticket not in tickets:
+                problems.append(Problem(file, where, f"ticket {ticket!r} is not in tickets"))
+        for day in props.get("days") or []:
+            if days and day not in days:
+                problems.append(Problem(file, where, f"day {day} is not in days"))
+        if props.get("from") and props.get("until") and props["from"] >= props["until"]:
+            problems.append(Problem(file, where, f"from {props['from']} is not before until {props['until']}"))
+        cls = props.get("class")
+        if cls == "hallUse" and basemap is not None:
+            hall = base_ids.get(props.get("hall"))
+            if hall is None or _props(hall).get("class") != "hall":
+                problems.append(Problem(file, where, f"hall {props.get('hall')!r} is not a hall in the base map"))
+        if cls == "route":
+            target = props.get("continuesTo")
+            if target is not None:
+                nxt = by_id.get(target)
+                if nxt is None or _props(nxt).get("class") != "route":
+                    problems.append(Problem(file, where, f"continuesTo {target!r} is not a route in this file"))
+                elif _props(nxt).get("levels") == props.get("levels"):
+                    problems.append(Problem(file, where, f"continuesTo {target!r} is on the same level"))
+                if "via" not in props:
+                    problems.append(Problem(file, where, "has continuesTo but no via"))
+            via = props.get("via")
+            if via is not None and basemap is not None:
+                vertical = base_ids.get(via)
+                if vertical is None or _props(vertical).get("class") != "vertical":
+                    problems.append(Problem(file, where, f"via {via!r} is not a vertical in the base map"))
+                else:
+                    joined = set(_props(vertical).get("levels") or [])
+                    needed = set(props.get("levels") or [])
+                    if target in by_id:
+                        needed |= set(_props(by_id[target]).get("levels") or [])
+                    if not needed <= joined:
+                        problems.append(Problem(file, where, f"via {via!r} does not join levels {sorted(needed)}"))
+    return _dedupe(problems)
+
+
+def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Problem]:
+    """The schema says the same; this keeps the message plain for #81's editors."""
+    problems = []
+    source = item.get("source")
+    if not isinstance(source, dict):
+        problems.append(Problem(file, where, "has no source"))
+    elif not source.get("url") and not (source.get("document") and source.get("page")):
+        problems.append(Problem(file, where, "source needs a url, or a document and a page"))
+    if not item.get("checkedOn"):
+        problems.append(Problem(file, where, "has no checkedOn date"))
+    return problems
+
+
+def check_registration(document: Any, file: str = "registration", basemap: Any = None) -> list[Problem]:
+    """Schema, halls that exist in the base map, and residuals that agree with a refit."""
+    problems = schema_problems("registration", document, file)
+    if not isinstance(document, dict):
+        return problems
+    base_ids = {_props(f).get("id"): f for f in _features(basemap)} if basemap is not None else {}
+    for hall in document.get("halls", []):
+        if not isinstance(hall, dict):
+            continue
+        where = f"{hall.get('area', '?')} ({hall.get('hall', '?')})"
+        if basemap is not None:
+            feature = base_ids.get(hall.get("hall"))
+            if feature is None or _props(feature).get("class") != "hall":
+                problems.append(Problem(file, where, f"hall {hall.get('hall')!r} is not a hall in the base map"))
+        points = hall.get("controlPoints") or []
+        try:
+            fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        except (KeyError, TypeError, ValueError) as error:
+            problems.append(Problem(file, where, f"cannot refit the control points: {error}"))
+            continue
+        for point, residual in zip(points, fit["residualsMeters"]):
+            stored = point.get("residualMeters")
+            if isinstance(stored, (int, float)) and abs(stored - residual) > RESIDUAL_TOLERANCE_METERS:
+                problems.append(
+                    Problem(file, where, f"point {point.get('label')!r} stores residual {stored} m; the refit gives {residual:.2f} m")
+                )
+        stored_rms = hall.get("rmsMeters")
+        if isinstance(stored_rms, (int, float)) and abs(stored_rms - fit["rmsMeters"]) > RESIDUAL_TOLERANCE_METERS:
+            problems.append(Problem(file, where, f"rmsMeters is {stored_rms}; the refit gives {fit['rmsMeters']:.2f}"))
+        transform = hall.get("transform")
+        if isinstance(transform, list) and len(transform) == 6:
+            # The stored matrix must place every point where the refit does.
+            for point in points:
+                stored_at = mapdata.apply_transform(transform, *point["map"])
+                refit_at = mapdata.apply_transform(fit["transform"], *point["map"])
+                if mapdata.distance_meters(stored_at, refit_at) > RESIDUAL_TOLERANCE_METERS:
+                    problems.append(
+                        Problem(file, where, "transform is not the least-squares fit of its control points; refit in the tool")
+                    )
+                    break
+    return _dedupe(problems)
+
+
+def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:
+    """Every table of a registered hall lies inside that hall's polygon."""
+    problems = []
+    if not isinstance(registration, dict):
+        return problems
+    if registration.get("comiketNo") != catalog.comiket_no:
+        problems.append(
+            Problem(file, display(catalog.path), f"the catalog is C{catalog.comiket_no}; the registration is C{registration.get('comiketNo')}")
+        )
+        return problems
+    expected_sha = registration.get("catalogSha256")
+    actual_sha = mapdata.sha256_file(catalog.path)
+    if expected_sha and expected_sha != actual_sha:
+        problems.append(
+            Problem(
+                file,
+                display(catalog.path),
+                "the catalog differs from the one the points were taken from; check the tables still fit",
+                "warning",
+            )
+        )
+    base_halls = {_props(f).get("id"): f for f in _features(basemap) if _props(f).get("class") == "hall"}
+    registered = set()
+    for hall in registration.get("halls", []):
+        area_id = hall.get("areaId")
+        registered.add(area_id)
+        feature = base_halls.get(hall.get("hall"))
+        where = f"{hall.get('area')} ({hall.get('hall')})"
+        if feature is None:
+            problems.append(Problem(file, where, "the hall is not in the base map; cannot check its tables"))
+            continue
+        rings = (feature.get("geometry") or {}).get("coordinates") or []
+        tables = catalog.tables_in_hall(area_id)
+        if not tables:
+            problems.append(Problem(file, where, f"the catalog has no tables with hallId {area_id}", "warning"))
+        outside = []
+        for table in tables:
+            worst = 0.0
+            for corner in mapdata.table_corners(table, catalog.table_width, catalog.table_height):
+                lng_lat = mapdata.apply_transform(hall["transform"], *corner)
+                if not mapdata.point_in_polygon(lng_lat, rings):
+                    worst = max(worst, mapdata.distance_to_rings_meters(lng_lat, rings))
+            if worst > INSIDE_TOLERANCE_METERS:
+                outside.append((worst, table))
+        for worst, table in sorted(outside, key=lambda item: -item[0])[:10]:
+            problems.append(Problem(file, where, f"table {table.label} lies {worst:.2f} m outside the hall"))
+        if len(outside) > 10:
+            problems.append(Problem(file, where, f"{len(outside) - 10} more tables lie outside the hall"))
+    for hall in catalog.halls:
+        if hall["id"] not in registered and catalog.tables_in_hall(hall["id"]):
+            problems.append(
+                Problem(file, f"{hall['name']} (areaId {hall['id']})", "has tables but no registration; the map does not draw them", "warning")
+            )
+    return problems
+
+
+def _dedupe(problems: list[Problem]) -> list[Problem]:
+    seen = set()
+    result = []
+    for problem in problems:
+        if problem not in seen:
+            seen.add(problem)
+            result.append(problem)
+    return result
+
+
+def errors(problems: list[Problem]) -> list[Problem]:
+    return [p for p in problems if p.severity == "error"]
+
