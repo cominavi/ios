@@ -80,8 +80,9 @@ struct SharedPlanCircleScreen: View {
             NavigationStack {
                 CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
+                        ToolbarItem(placement: .topBarTrailing) {
                             SheetCloseButton { circlePage = nil }
+                                .accessibilityIdentifier("shared-plan-circle-page-close")
                         }
                     }
             }

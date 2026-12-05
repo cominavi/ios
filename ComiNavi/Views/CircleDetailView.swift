@@ -212,8 +212,7 @@ struct CircleDetailView: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $isShowingSignIn) {
-            SignInView()
-                .presentationDragIndicator(.visible)
+            SignInSheet()
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, isVerified in
             if isVerified {

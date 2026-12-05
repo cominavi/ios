@@ -133,7 +133,7 @@ Rules:
 | Color swatch | `ColorSwatch(color:size:)` | A favorite label color: filled circle, hairline. `IconSize.row` in rows. |
 | Focused action | `FocusedActionButton { … }` | Full-width large action of a `FocusedActionSurface`. |
 | Sheet close | `SheetCloseButton { dismiss() }` | The close control of a sheet: the system's round "x" on iOS 26, a text button before it. See [Sheet toolbars](#sheet-toolbars). In `DesignSystem/SheetCloseButton.swift`. |
-| Map icon control | `MapChromeIconLabel` | 44 pt round map controls. In `Features/Map/MapChrome.swift`. `MapSheetCloseButton` there is the map circle sheet's close until the map rewrite moves it to `SheetCloseButton`. |
+| Map icon control | `MapChromeIconLabel` | 44 pt round map controls. In `Features/Map/MapChrome.swift`. |
 | Readable list | `.readableFormWidth()` | Centers a `Form` or `List` at `ReadableWidth.content` on iPad by content margins. In `Screens/ReadableFormWidth.swift`. |
 
 ### Focused states
@@ -154,15 +154,20 @@ invitations. Its layout is fixed:
 Do not use the hero style for a notice inside a screen. Use `InlineBanner` or
 `EmptyStateView` there.
 
+System `.bordered` and `.borderedProminent` stay valid inside alerts, forms,
+and `List` rows. Do not use `.bordered` over the map: its translucent grey fill
+has low contrast on map tiles. Use `.surface(.floating)` or `.glass` there.
+
 ### Sheet toolbars
 
 A sheet is a system container, and its bar uses the system's own controls,
 so a sheet in ComiNavi closes the way a sheet in Maps or Settings does.
 
-- A sheet that only shows something (Data sources, Match confidence, Your
-  location), or whose choices apply as they are made (Day & Comiket, Filter
-  circles), has one dismiss control: `SheetCloseButton` at the top trailing
-  edge (`.topBarTrailing`). On iOS 26 it is `Button(role: .close)`, which the
+- A sheet that only shows something (Circle details on the map, Circle
+  Page, Data sources, Match confidence, Your location, Sign In), or whose
+  choices apply as they are made (Day & Comiket, Filter circles), has one
+  dismiss control: `SheetCloseButton` at the top trailing edge
+  (`.topBarTrailing`). On iOS 26 it is `Button(role: .close)`, which the
   system draws as a round glass "x" and VoiceOver reads as "Close" in the
   reader's language. Before iOS 26, bars had no close button, and it is the
   text button "Done" (or "Cancel" with `fallback: .cancel`). When the
@@ -182,10 +187,6 @@ so a sheet in ComiNavi closes the way a sheet in Maps or Settings does.
   loses the system's label and its other languages.
 - The "x" is neutral, never the accent colour, even in a sheet that sets
   `.tint(.accentColor)`: only a confirm is coloured.
-
-System `.bordered` and `.borderedProminent` stay valid inside alerts, forms,
-and `List` rows. Do not use `.bordered` over the map: its translucent grey fill
-has low contrast on map tiles. Use `.surface(.floating)` or `.glass` there.
 
 ## Icons
 
