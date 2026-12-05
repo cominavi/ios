@@ -159,6 +159,9 @@ extension ScenarioSeed {
             ScenarioCast.sora, ScenarioCast.yuki
         )
         return [
+            // A new item at the first circle: a row appears above everything
+            // else on Day 1 (the scroll anchoring test, design §7.3).
+            .by(yuki, .want(need: "s-yuki-keychain", wcID: smycke, item: "アクキー", price: 800, quantity: 1)),
             .by(aoi, .assign(need: "s-ren-set", wcID: smycke, buyer: aoi, quantity: 1)),
             .by(sora, .fulfil(need: "s-hina-set", wcID: smycke, quantity: 1)),
             .by(hina, .want(need: "s-hina-gadget", wcID: gadgetKoubou, item: summerGoods, price: 3_000, quantity: 1)),

@@ -20,7 +20,7 @@ S=Scripts/sim/cominavi-sim      # simulator: "iPhone 17 Pro" unless COMINAVI_SIM
 $S build && $S install
 $S scenario team                # relaunch in the team scenario on Shared Plans, wait until it is up
 $S ui                           # what is on screen: type, label, value, id, frame, center
-$S tap-id shared-plan-picker-698a6675-b138-4ce2-af35-89fb82f98e5a
+$S tap-id lens:all              # tap by accessibility identifier
 $S shot day-1-west              # build/sim-shots/day-1-west.png
 ```
 
@@ -88,11 +88,12 @@ Release builds keep only `ScenarioLaunch`, whose flags are always false there.
 Friends follow a script of ten edits to Day 1 West: Yuki asks for a set at
 smycke, Aoi takes Ren's request and buys Mika's, Sora marks a circle sold out,
 Ren adds a circle, and so on. Edit 9 is two friends changing the same quantity
-at once, which makes a second conflict. In `summer-run` the script has eight
-edits to Summer Run: Aoi takes and buys Ren's set, Sora buys Hina's, Hina
-says Me Too, Ren finishes Hina's goods, Yuki marks 既刊セット sold out, and a
-note. Each friend edits through their own Automerge replica, so edits reach
-the app through the real sync session and the real notification feed.
+at once, which makes a second conflict. In `summer-run` the script has nine
+edits to Summer Run: Yuki adds アクキー at smycke (a new row at the top of
+Day 1), Aoi takes and buys Ren's set, Sora buys Hina's, Hina says Me Too, Ren
+finishes Hina's goods, Yuki marks 既刊セット sold out, and a note. Each friend
+edits through their own Automerge replica, so edits reach the app through the
+real sync session and the real notification feed.
 
 ```sh
 $S scenario team plans -cominavi-scenario-peers step
@@ -122,7 +123,7 @@ The scenario writes these lines (category `scenario`):
 | `Scenario team (peers step) at https://scenario.cominavi.test` | The scenario launched. |
 | `Sync session opened: plan <id>` / `Sync session closed by the app: plan <id>` | The app started or stopped live sync for a plan. |
 | `Pushing to <n> open sync session(s) of plan <id>` | A friend edit is going out. With 0, the screen will not change. |
-| `Peer step <i> of <n> applied` / `Peer script finished` | A scripted friend edit ran (10 in `team`, 8 in `summer-run`). |
+| `Peer step <i> of <n> applied` / `Peer script finished` | A scripted friend edit ran (10 in `team`, 9 in `summer-run`). |
 | `Cancelled by the caller: <request>` | The app cancelled a request, for example the first plan list fetch when the Shared Plans screen restarts its refresh. Normal. |
 | `Refused <method> <url>` | The app called a service API that the scenario does not fake. |
 | `Sync refused: this scenario's device has never connected` | `summer-run-no-lease` refused the sync socket, as intended. |
