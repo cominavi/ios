@@ -1083,7 +1083,7 @@ private struct CircleDetailActionRow: View {
             if sharedPlanAvailability == .signedOut {
                 LucideLabel("Sign in to add to plan", icon: "cart.fill")
             } else {
-                LucideLabel("Add to shared plan", icon: "cart.fill")
+                LucideLabel("Add to Plan", icon: "cart.fill")
             }
         }
         .buttonStyle(.secondaryAction)

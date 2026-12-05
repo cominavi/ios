@@ -3449,30 +3449,30 @@
         }
       }
     },
-    "Add to shared plan" : {
+    "Add to Plan" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共有プランに追加"
+            "value" : "プランに追加"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "공유 플랜에 추가"
+            "value" : "플랜에 추가"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加到共享计划"
+            "value" : "添加到计划"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入共享計畫"
+            "value" : "加入計畫"
           }
         }
       }

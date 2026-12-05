@@ -4,14 +4,14 @@ import SwiftUI
 /// when the widest title does not fit on one line in an equal share.
 ///
 /// `ViewThatFits` with an `HStack` is not enough for equal-width buttons: the
-/// row fits by total width, so a long title such as "Add to shared plan" still
+/// row fits by total width, so a long title such as "Sign in to add to plan" still
 /// wraps in its half while a short sibling stays on one line. This layout
 /// compares the widest ideal width with the equal share instead.
 ///
 /// ```swift
 /// AdaptiveButtonRow {
 ///     Button("Favorite") { … }.buttonStyle(.primaryAction)
-///     Button("Add to shared plan") { … }.buttonStyle(.secondaryAction)
+///     Button("Add to Plan") { … }.buttonStyle(.secondaryAction)
 /// }
 /// ```
 struct AdaptiveButtonRow: Layout {
