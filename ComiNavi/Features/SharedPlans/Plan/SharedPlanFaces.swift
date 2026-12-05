@@ -110,14 +110,18 @@ struct SharedPlanWantChip: View {
             Text(verbatim: name)
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
+            // Given less than its width, the chip shortens the name and
+            // keeps the count and the tick.
             if let suffix = SharedPlanText.quantitySuffix(quantity) {
                 Text(verbatim: suffix)
                     .font(.footnote.monospacedDigit())
+                    .fixedSize()
             }
             if isFullyBought {
                 Image(systemName: "checkmark")
                     .font(.caption2.bold())
                     .foregroundStyle(Color.sharedPlanAccentText)
+                    .fixedSize()
             }
         }
         .foregroundStyle(.primary)
@@ -128,7 +132,7 @@ struct SharedPlanWantChip: View {
             SharedPlanMemberColor.chipTint(member?.colorIndex ?? 6, scheme: colorScheme, contrast: contrast),
             in: .capsule
         )
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -175,7 +179,7 @@ struct SharedPlanChipLine: View {
             index -= 1
         }
         return HStack(spacing: 6) {
-            ForEach(shown) { chip($0) }
+            ForEach(shown) { chip($0).fixedSize() }
             if removed > 0 {
                 Text(verbatim: "+\(removed)")
                     .font(.footnote.weight(.semibold).monospacedDigit())
@@ -206,7 +210,7 @@ struct SharedPlanFlowLayout: Layout {
         var lineHeight: CGFloat = 0
         var widest: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = Self.size(of: subview, width: width)
             if x > 0, x + size.width > width {
                 y += lineHeight + spacing
                 x = 0
@@ -224,7 +228,7 @@ struct SharedPlanFlowLayout: Layout {
         var y = bounds.minY
         var lineHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = Self.size(of: subview, width: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX {
                 y += lineHeight + spacing
                 x = bounds.minX
@@ -234,6 +238,13 @@ struct SharedPlanFlowLayout: Layout {
             x += size.width + spacing
             lineHeight = max(lineHeight, size.height)
         }
+    }
+
+    /// A subview's own size, but never wider than a line.
+    private static func size(of subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = subview.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return ideal }
+        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
     }
 }
 
