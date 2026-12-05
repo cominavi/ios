@@ -491,6 +491,76 @@
         }
       }
     },
+    "%@ bought for %@" : {
+      "comment" : "Who Owes Whom section header: the first person bought for the second",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bought for %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@の分を買った"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@ 님 대신 산 것"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@替%2$@买的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@替%2$@買的"
+          }
+        }
+      }
+    },
+    "%@ bought for you" : {
+      "comment" : "Who Owes Whom section header; the argument is a person",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bought for you"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が自分の分を買った"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 내 대신 산 것"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@替我买的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@替我買的"
+          }
+        }
+      }
+    },
     "%@ bought this. Mark it not bought?" : {
       "comment" : "Confirmation before un-ticking someone else's purchase",
       "localizations" : {
@@ -1366,6 +1436,76 @@
         }
       }
     },
+    "%@ owes %@" : {
+      "comment" : "Who Owes Whom row: the first person owes the second",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ owes %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@に払う"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@ 님에게 줄 돈"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@欠%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@欠%2$@"
+          }
+        }
+      }
+    },
+    "%@ owes you" : {
+      "comment" : "Who Owes Whom row; the argument is a person",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ owes you"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から受け取る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님에게 받을 돈"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@欠我"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@欠我"
+          }
+        }
+      }
+    },
     "%@ recorded it on two devices at %@." : {
       "comment" : "Decide: one person recorded a purchase on two devices at once; the second argument is a time",
       "localizations" : {
@@ -1716,6 +1856,41 @@
         }
       }
     },
+    "%@ · who owes whom" : {
+      "comment" : "First line of the shared Who Owes Whom summary; the argument is the plan's name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · who owes whom"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@・精算"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 정산"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 谁欠谁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 誰欠誰"
+          }
+        }
+      }
+    },
     "%@'s change is kept" : {
       "comment" : "Decide: keeping an item keeps the change this person made to it",
       "localizations" : {
@@ -1992,6 +2167,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已買 %lld 件"
+          }
+        }
+      }
+    },
+    "%lld bought items have no price" : {
+      "comment" : "Who Owes Whom row; opens the items to add prices to",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bought item has no price"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bought items have no price"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "価格のない買えた物が%lld点"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격이 없는 구매 물건 %lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件已买到的物品没有价格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件已買到的物品沒有價格"
           }
         }
       }
@@ -3058,6 +3280,41 @@
         }
       }
     },
+    "Add what one cost to include it in who owes whom." : {
+      "comment" : "Footer of Items Without a Price",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add what one cost to include it in who owes whom."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1個あたりの価格を入力すると精算に含まれます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1개당 가격을 입력하면 정산에 포함돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填写单价后即可计入谁欠谁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填寫單價後即可計入誰欠誰"
+          }
+        }
+      }
+    },
     "Added %@ for you" : {
       "comment" : "Undo toast after Me Too",
       "localizations" : {
@@ -3334,6 +3591,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這裡還有 %lld 件"
+          }
+        }
+      }
+    },
+    "Amounts appear when someone buys something for someone else." : {
+      "comment" : "Who Owes Whom with no amounts",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts appear when someone buys something for someone else."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誰かが他の人の分を買うと、ここに金額が表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누군가 다른 사람의 물건을 사면 여기에 금액이 표시돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人替别人买了东西后，金额会显示在这里"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人替別人買了東西後，金額會顯示在這裡"
           }
         }
       }
@@ -5717,6 +6009,41 @@
         }
       }
     },
+    "Every bought item has a price" : {
+      "comment" : "Items Without a Price, once none are left",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every bought item has a price"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買えた物すべてに価格があります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매한 물건 모두 가격이 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有已买到的物品都有价格了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有已買到的物品都有價格了"
+          }
+        }
+      }
+    },
     "Every link shared for this plan stops working. People already in the plan stay." : {
       "comment" : "Confirmation message for Stop All Invite Links",
       "localizations" : {
@@ -5748,6 +6075,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個計畫分享過的所有連結都會失效，已加入的人不受影響"
+          }
+        }
+      }
+    },
+    "Everyone Else" : {
+      "comment" : "Who Owes Whom section: debts between other members",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone Else"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のメンバー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 멤버"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他成员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他成員"
           }
         }
       }
@@ -7012,6 +7374,41 @@
         }
       }
     },
+    "Items Without a Price" : {
+      "comment" : "Screen title: bought items nobody priced",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items Without a Price"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "価格のない物"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격이 없는 물건"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有价格的物品"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有價格的物品"
+          }
+        }
+      }
+    },
     "Its items leave the list for everyone." : {
       "comment" : "Confirmation message when removing a circle that has items",
       "localizations" : {
@@ -7463,6 +7860,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次同步 %@"
+          }
+        }
+      }
+    },
+    "Left out: %lld items whose buyer is unclear." : {
+      "comment" : "Who Owes Whom footer: items whose buyer the app cannot tell",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Left out: %lld item whose buyer is unclear."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Left out: %lld items whose buyer is unclear."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含まないもの：買った人がはっきりしない%lld点。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제외됨: 누가 샀는지 알 수 없는 물건 %lld개."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未计入：%lld 件不清楚是谁买的物品"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未計入：%lld 件不清楚是誰買的物品"
           }
         }
       }
@@ -7988,6 +8432,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改為我也要"
+          }
+        }
+      }
+    },
+    "Money" : {
+      "comment" : "Person page section header: what you owe each other",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Money"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お金"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "돈"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钱款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "款項"
           }
         }
       }
@@ -8692,6 +9171,41 @@
         }
       }
     },
+    "Nobody owes anything yet" : {
+      "comment" : "Who Owes Whom with no amounts",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody owes anything yet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ精算はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 정산할 금액이 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前没人欠钱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒人欠錢"
+          }
+        }
+      }
+    },
     "Nobody's buying yet" : {
       "comment" : "Item status: no want has a buyer",
       "localizations" : {
@@ -8828,6 +9342,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以後再說"
+          }
+        }
+      }
+    },
+    "Not Paid" : {
+      "comment" : "Swipe action: clear a Paid mark",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Paid"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未払いに戻す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미지불로 되돌리기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改为未付款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改為未付款"
           }
         }
       }
@@ -9038,6 +9587,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有要決定的事了"
+          }
+        }
+      }
+    },
+    "Nothing owed here anymore" : {
+      "comment" : "A debt that netted to zero while its page was open",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing owed here anymore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精算するものはもうありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 이상 정산할 금액이 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里已经没有欠款了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡已經沒有欠款了"
           }
         }
       }
@@ -9503,6 +10087,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有者"
+          }
+        }
+      }
+    },
+    "Paid" : {
+      "comment" : "Who Owes Whom: this amount was settled",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支払済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지불 완료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已付款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已付款"
+          }
+        }
+      }
+    },
+    "Paid marks are only on this iPad." : {
+      "comment" : "Who Owes Whom footer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid marks are only on this iPad."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支払済みの印はこのiPadだけに保存されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지불 완료 표시는 이 iPad에만 저장돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已付款标记只保存在这台 iPad 上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已付款標記只儲存在這台 iPad 上"
+          }
+        }
+      }
+    },
+    "Paid marks are only on this iPhone." : {
+      "comment" : "Who Owes Whom footer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid marks are only on this iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支払済みの印はこのiPhoneだけに保存されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지불 완료 표시는 이 iPhone에만 저장돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已付款标记只保存在这台 iPhone 上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已付款標記只儲存在這台 iPhone 上"
           }
         }
       }
@@ -11183,6 +11872,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享邀請連結"
+          }
+        }
+      }
+    },
+    "Share Summary" : {
+      "comment" : "Who Owes Whom: share the amounts as text",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Summary"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まとめを共有"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요약 공유"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享汇总"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享彙總"
           }
         }
       }
@@ -12972,6 +13696,41 @@
         }
       }
     },
+    "Total" : {
+      "comment" : "Who Owes Whom: the amount of one debt",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合計"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "합계"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合計"
+          }
+        }
+      }
+    },
     "Try Again" : {
       "comment" : "Button",
       "localizations" : {
@@ -13496,6 +14255,41 @@
         }
       }
     },
+    "Who Owes Whom" : {
+      "comment" : "Screen and menu title: what members owe each other",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who Owes Whom"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精算"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정산"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谁欠谁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誰欠誰"
+          }
+        }
+      }
+    },
     "Who Wants It" : {
       "comment" : "Item sheet section",
       "localizations" : {
@@ -13527,6 +14321,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想要的人"
+          }
+        }
+      }
+    },
+    "Who owes whom" : {
+      "comment" : "Notice row after the event; followed by what you owe",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who owes whom"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精算"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정산"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谁欠谁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誰欠誰"
           }
         }
       }
@@ -13811,6 +14640,41 @@
         }
       }
     },
+    "You bought for %@" : {
+      "comment" : "Who Owes Whom section header; the argument is a person",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You bought for %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分が%@の分を買った"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 %@ 님 대신 산 것"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我替%@买的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我替%@買的"
+          }
+        }
+      }
+    },
     "You can edit now" : {
       "comment" : "Notice row once editing turns on while the screen is open, for example after the first sync",
       "localizations" : {
@@ -14017,6 +14881,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加入 %@"
+          }
+        }
+      }
+    },
+    "You owe %@" : {
+      "comment" : "Who Owes Whom row; the argument is a person",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You owe %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に払う"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님에게 줄 돈"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我欠%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我欠%@"
+          }
+        }
+      }
+    },
+    "You owe %@ in all" : {
+      "comment" : "Who Owes Whom total; the argument is an amount in yen",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You owe %@ in all"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の支払い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "총 %@ 줄 돈"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我共欠 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我共欠 %@"
           }
         }
       }
@@ -14262,6 +15196,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我會買兩個"
+          }
+        }
+      }
+    },
+    "You're owed %@ in all" : {
+      "comment" : "Who Owes Whom total; the argument is an amount in yen",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're owed %@ in all"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の受け取り"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "총 %@ 받을 돈"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别人共欠我 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別人共欠我 %@"
           }
         }
       }
