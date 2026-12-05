@@ -106,7 +106,7 @@ struct SharedPlanItemRow: View {
             playHighlight()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: data.accessibilityLabel))
+        .accessibilityLabel(Text(verbatim: accessibilityLabel))
         .accessibilityHint(Text("Opens the item.", tableName: "SharedPlans"))
         .accessibilityInputLabels([Text(verbatim: data.name)])
         .accessibilityAddTraits(.isButton)
@@ -241,8 +241,14 @@ struct SharedPlanItemRow: View {
         if let removedBy = data.removedBy {
             return String(localized: "Removed by \(removedBy)", table: "SharedPlans", comment: "Item status for a moment after a friend removed it")
         }
-        guard data.isJustChanged else { return data.statusText }
-        return data.statusText + String(localized: " · just now", table: "SharedPlans", comment: "Appended to a status a friend changed in the last few seconds; starts with a separator")
+        return data.statusText
+    }
+
+    /// VoiceOver hears "just now" after a friend's change. On screen the
+    /// highlight says it, so the status line never gains a line (§7.2).
+    private var accessibilityLabel: String {
+        guard data.isJustChanged else { return data.accessibilityLabel }
+        return data.accessibilityLabel + String(localized: " · just now", table: "SharedPlans", comment: "Appended to a status a friend changed in the last few seconds; starts with a separator")
     }
 
     private var glyphColor: Color {
