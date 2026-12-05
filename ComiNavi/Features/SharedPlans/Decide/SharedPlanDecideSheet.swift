@@ -407,21 +407,26 @@ struct SharedPlanDecideSheet: View {
         let want = decision.needID.flatMap { needID in
             circle.items.flatMap(\.wants).first { $0.needID == needID }
         }
+        // Decide answers several questions in a row, so each toast names
+        // its item.
+        let itemName = want.flatMap { want in
+            circle.items.first { $0.wants.contains { $0.needID == want.needID } }?.name
+        } ?? ""
         switch action {
         case .keepBuyer(let buyer):
             guard let want else { return false }
             let who = SharedPlanText.name(buyer, in: board)
-            return await actions.perform(undo: String(localized: "\(who) buys it", table: "SharedPlans", comment: "Decide: keep this person as the buyer; also the Undo toast after it")) {
+            return await actions.perform(undo: String(localized: "\(who) buys \(itemName)", table: "SharedPlans", comment: "Undo toast after Decide keeps a buyer; the arguments are the buyer and the item")) {
                 try SharedPlanWritePlanner.keepBuyer(buyer, of: want, in: circle)
             }
         case .wantEvery(let quantity):
             guard let want, let me = board.me else { return false }
-            return await actions.perform(undo: String(localized: "Changed how many you want", table: "SharedPlans", comment: "Undo toast after changing your quantity")) {
+            return await actions.perform(undo: String(localized: "Changed how many \(itemName) you want", table: "SharedPlans", comment: "Undo toast after Decide changes your quantity; the argument is the item")) {
                 try SharedPlanWritePlanner.changeQuantity(of: want, to: quantity, in: circle, me: me)
             }
         case .settleBoughtCount(let quantity):
             guard let want else { return false }
-            return await actions.perform(undo: String(localized: "Corrected the bought count", table: "SharedPlans", comment: "Undo toast after Correct Bought Count")) {
+            return await actions.perform(undo: String(localized: "Corrected how many \(itemName) were bought", table: "SharedPlans", comment: "Undo toast after Decide settles a bought count; the argument is the item")) {
                 try SharedPlanWritePlanner.settleBoughtCount(of: want, to: quantity, in: circle)
             }
         case .selectCandidate(let changeHash):

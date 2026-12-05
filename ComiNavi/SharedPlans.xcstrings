@@ -911,37 +911,37 @@
         }
       }
     },
-    "%@ buys it" : {
-      "comment" : "Decide: keep this person as the buyer; also the Undo toast after it",
+    "%@ buys %@" : {
+      "comment" : "Undo toast after Decide keeps a buyer; the arguments are the buyer and the item",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ buys it"
+            "value" : "%@ buys %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@が買う"
+            "value" : "%2$@は%1$@が買います"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 님이 사요"
+            "value" : "%2$@은(는) %1$@ 님이 사요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由%@买"
+            "value" : "%2$@ 由%1$@买"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由%@買"
+            "value" : "%2$@ 由%1$@買"
           }
         }
       }
@@ -6536,6 +6536,41 @@
         }
       }
     },
+    "Changed how many %@ you want" : {
+      "comment" : "Undo toast after Decide changes your quantity; the argument is the item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed how many %@ you want"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の欲しい個数を変更しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 원하는 개수를 바꿨어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更改你要的 %@ 数量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更改你要的 %@ 數量"
+          }
+        }
+      }
+    },
     "Changed how many you want" : {
       "comment" : "Undo toast after changing your quantity",
       "localizations" : {
@@ -6987,6 +7022,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修改已買數量…"
+          }
+        }
+      }
+    },
+    "Corrected how many %@ were bought" : {
+      "comment" : "Undo toast after Decide settles a bought count; the argument is the item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrected how many %@ were bought"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の買えた数を直しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 구매 개수를 수정했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改 %@ 的已买数量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改 %@ 的已買數量"
           }
         }
       }
