@@ -53,8 +53,8 @@ PLAN_TRANSFORMS = {
     "south": _global((-2.7060114, -1.8887110, 3043.5240, 1.6520692, -2.8317897, 1732.3841)),
 }
 INSET_4F_OFFSET = (227.63, 90.98)
-# Page 2 (2F) is page 1 moved by this offset (matched on the walls of every
-# building).
+# Page 2 (2F) is page 1 moved by (-3.4, -68.6) points (matched on the walls of
+# every building); plan_to_lnglat adds this to a page 2 point to get page 1.
 PAGE2_OFFSET = (3.4, 68.6)
 
 
