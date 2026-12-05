@@ -3,10 +3,13 @@
 
 Reads a Simulator screen recording of the Explore gallery and measures, in
 every recorded frame, how much the luma varies over the content area (below
-the search field, above the tab bar): the spread between the 10th and the
-90th percentile (ffmpeg `signalstats` YLOW and YHIGH). A frame that shows
-cards has covers, borders and text there; a frame that shows only the
-background (the grid masked away, or no cell drawn) is nearly flat.
+the search field, above the tab bar): the spread between its darkest and
+its lightest pixel (ffmpeg `signalstats` YMIN and YMAX). A frame that shows
+cards has borders and text there, even when the last row of the list or a
+small grid covers only a corner of it; a frame that shows only the
+background (the grid masked away, or no cell drawn) is flat but for the
+video's noise. The frames before the content area first keeps content for
+a second (the app's launch and the catalog loading) are not counted.
 
     python3 -I Scripts/sim/blank-frame-scan.py run.mp4
     python3 -I Scripts/sim/blank-frame-scan.py run.mp4 --top 0.14 --bottom 0.88
@@ -25,7 +28,7 @@ import tempfile
 from pathlib import Path
 
 # Below this spread (of 255) a frame's content area is background only.
-FLAT_SPREAD = 6.0
+FLAT_SPREAD = 40.0
 
 
 def frame_times(video: Path) -> list[float]:
@@ -38,7 +41,7 @@ def frame_times(video: Path) -> list[float]:
 
 
 def spreads(video: Path, top: float, bottom: float) -> list[float]:
-    """The YHIGH - YLOW spread of each recorded frame's content area."""
+    """The YMAX - YMIN spread of each recorded frame's content area."""
     with tempfile.TemporaryDirectory() as folder:
         stats = Path(folder) / "stats.txt"
         chain = (
@@ -51,19 +54,35 @@ def spreads(video: Path, top: float, bottom: float) -> list[float]:
             check=True,
         )
         text = stats.read_text()
-    lows = [float(v) for v in re.findall(r"lavfi\.signalstats\.YLOW=([0-9.]+)", text)]
-    highs = [float(v) for v in re.findall(r"lavfi\.signalstats\.YHIGH=([0-9.]+)", text)]
+    lows = [float(v) for v in re.findall(r"lavfi\.signalstats\.YMIN=([0-9.]+)", text)]
+    highs = [float(v) for v in re.findall(r"lavfi\.signalstats\.YMAX=([0-9.]+)", text)]
     return [high - low for low, high in zip(lows, highs)]
+
+
+def settled(times: list[float], values: list[float], hold: float = 1.0) -> int:
+    """The first frame from which the content area keeps content for `hold`
+    seconds."""
+    start = None
+    for index, spread in enumerate(values):
+        if spread < FLAT_SPREAD:
+            start = None
+            continue
+        if start is None:
+            start = index
+        if index < len(times) and times[index] - times[start] >= hold:
+            return start
+    return len(values)
 
 
 def scan(video: Path, top: float = 0.14, bottom: float = 0.88) -> list[tuple[int, float, float]]:
     """(frame index, time, spread) of every blank frame."""
     times = frame_times(video)
     values = spreads(video, top, bottom)
+    first = settled(times, values)
     return [
         (index, times[index] if index < len(times) else -1.0, spread)
         for index, spread in enumerate(values)
-        if spread < FLAT_SPREAD
+        if index >= first and spread < FLAT_SPREAD
     ]
 
 
