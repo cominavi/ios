@@ -37,8 +37,38 @@ final class SharedPlanPlanModel {
 
     var plan: SharedPlan? { store.plans.first { $0.id == planID } }
 
+    /// Set when fetching the member list failed, so the board stops
+    /// waiting for it.
+    var memberListUnavailable = false
+
+    /// The plan's first sync is still on its way: no member list is on
+    /// the device yet, or this device cannot edit until the session
+    /// connects. A board shown now would name friends "Someone" and you as
+    /// having left, and the notices would be decided from it ("Connect once
+    /// to start editing" a second before editing turns on), so the board
+    /// waits (§5.2.7). Offline the status moves on and the board shows.
+    var isWaitingForMembers: Bool {
+        // An archived plan has no session to wait for.
+        guard plan?.lifecycle == .active else { return false }
+        let membersUnknown = store.membersByPlanID[planID] == nil && !memberListUnavailable
+        // Only the missing connection is waited for; unsent changes keep
+        // editing off whatever the session does.
+        let awaitsConnection = store.localEditLimit(planID: planID) == nil
+            && store.documentSnapshots[planID]?.syncIssue == nil
+            && !store.permitsContentMutations(planID: planID)
+        switch store.syncStatuses[planID] {
+        case nil, .idle?, .connecting?, .connected?:
+            return membersUnknown || awaitsConnection
+        case .synchronized?:
+            return membersUnknown
+        default:
+            return false
+        }
+    }
+
     var board: SharedPlanBoard? {
-        store.board(planID: planID, me: me, places: directory.places)
+        guard !isWaitingForMembers else { return nil }
+        return store.board(planID: planID, me: me, places: directory.places)
     }
 
     /// The catalog that names this plan's circles is not open (§5.2.6).

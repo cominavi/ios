@@ -54,15 +54,7 @@ struct SharedPlanLoadingPlan: View {
             })
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: -8) {
-                        ForEach(0 ..< 3, id: \.self) { _ in
-                            Circle()
-                                .fill(Color(uiColor: .tertiarySystemFill))
-                                .frame(width: 28, height: 28)
-                        }
-                    }
-                    .fixedSize()
-                    .accessibilityHidden(true)
+                    SharedPlanFacePilePlaceholder()
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {} label: {
@@ -80,6 +72,22 @@ struct SharedPlanLoadingPlan: View {
     /// The same rule as the Plan screen's.
     private var lensBarIsInList: Bool {
         dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
+    }
+}
+
+/// Three grey faces where the people button's face pile goes while the
+/// member list is not on this device yet.
+struct SharedPlanFacePilePlaceholder: View {
+    var body: some View {
+        HStack(spacing: -8) {
+            ForEach(0 ..< 3, id: \.self) { _ in
+                Circle()
+                    .fill(Color(uiColor: .tertiarySystemFill))
+                    .frame(width: 28, height: 28)
+            }
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }
 

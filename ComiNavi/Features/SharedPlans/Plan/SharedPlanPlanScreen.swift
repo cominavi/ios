@@ -64,12 +64,22 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                 Task { await model.loadCatalog() }
                 if notices == SharedPlanPlanNotices() { decideNotices() }
             }
+            // The board waits for the member list on a first open; the
+            // notices are decided when it arrives, not from the skeleton.
+            .onChange(of: model.board == nil) { _, isNil in
+                if !isNil, notices == SharedPlanPlanNotices() { decideNotices() }
+            }
             .task(id: model.planID) { await model.load() }
             .task(id: model.store.syncStatuses[model.planID]) {
                 // Claims for other people name buyers, which the store
                 // checks against the latest complete member list.
                 if case .synchronized = model.store.syncStatuses[model.planID] {
-                    try? await model.store.refreshAllAllocationMembers(planID: model.planID)
+                    do {
+                        try await model.store.refreshAllAllocationMembers(planID: model.planID)
+                    } catch is CancellationError {
+                    } catch {
+                        model.memberListUnavailable = true
+                    }
                 }
             }
     }
@@ -215,7 +225,11 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
 
     private var peopleButton: some View {
         Button(action: navigation.openPeople) {
-            SharedPlanFacePile(members: model.people)
+            if model.people.isEmpty {
+                SharedPlanFacePilePlaceholder()
+            } else {
+                SharedPlanFacePile(members: model.people)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityShowsLargeContentViewer()
