@@ -957,18 +957,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// that the frame draws between them; under the bars without their
         /// scroll edge effect (which UIKit shows only once the offset has
         /// passed the top), it would show unblurred. Off in every frame that
-        /// draws nothing there, which is every frame away from the top.
+        /// draws nothing there on screen (see `clipLine(of:topInset:)`).
         private func clipZoom(to frame: ExploreGalleryZoomFrame?, arrangements: ExploreGalleryArrangements) {
             guard let collectionView else { return }
-            var clipTop: CGFloat?
-            if let frame {
-                let line = min(collectionView.adjustedContentInset.top, frame.headerViewportY)
-                let top = frame.layers.filter { $0.opacity > 0 }
-                    .map { $0.pose.viewportPoint(arrangements[$0.columns].gridOrigin).y }
-                    .min() ?? .infinity
-                if top < line - 0.25 {
-                    clipTop = line
-                }
+            let clipTop = frame.flatMap {
+                arrangements.clipLine(of: $0, topInset: collectionView.adjustedContentInset.top)
             }
             zoomClipTop = clipTop
             guard let clipTop else {
@@ -982,12 +975,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             mask.backgroundColor = UIColor.black.cgColor
             CATransaction.begin()
             CATransaction.setDisableActions(true)
+            // From the line to well past the bottom of the screen: the
+            // mask covers every point below the line, whatever the line.
             let bounds = collectionView.bounds
             mask.frame = CGRect(
                 x: bounds.minX - bounds.width,
                 y: bounds.minY + clipTop,
                 width: bounds.width * 3,
-                height: bounds.height * 3
+                height: max(bounds.height - clipTop, 0) + bounds.height
             )
             if collectionView.layer.mask !== mask {
                 collectionView.layer.mask = mask

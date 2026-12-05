@@ -712,6 +712,42 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
     }
 
+    func testTheZoomMaskCutsOnlyALineOnScreen() {
+        let topInset = viewport.topInset
+        // In the middle of the list a crossfade's grids start at different
+        // heights far above the screen: nothing on screen is cut.
+        let middle = pinch(from: 2, offsetY: 9_000, center: CGPoint(x: 201, y: 480), spread: 0.75, steps: 60)
+        var crossfades = 0
+        for state in middle.states {
+            let frame = arrangements.frame(for: state)
+            if frame.layers.filter({ $0.weight > 0 }).count == 2 {
+                crossfades += 1
+            }
+            XCTAssertNil(arrangements.clipLine(of: frame, topInset: topInset))
+        }
+        XCTAssertGreaterThan(crossfades, 5)
+        // A deep zoom at the top: the header is far above the screen.
+        let deep = pinch(from: 2, offsetY: -topInset, center: CGPoint(x: 201, y: 700), spread: 2.4, steps: 60)
+        let last = arrangements.frame(for: deep.states.last!)
+        XCTAssertLessThan(last.headerViewportY, 0)
+        XCTAssertNil(arrangements.clipLine(of: last, topInset: topInset))
+        // At rest at the top nothing is drawn above the header.
+        let rest = arrangements.frame(for: restState(columns: 2, offsetY: -topInset, under: .zero))
+        XCTAssertNil(arrangements.clipLine(of: rest, topInset: topInset))
+        // Near the top, a crossfade whose wider grid reaches above the
+        // header it draws between them is cut at the header, on screen.
+        let state = ExploreGalleryZoomState(
+            columns: 2,
+            pose: ExploreGalleryPose(scale: 0.8, translation: CGPoint(x: 40, y: 300)),
+            placements: [3: CGPoint(x: 0, y: -561)]
+        )
+        let frame = arrangements.frame(for: state)
+        XCTAssertEqual(frame.layers.filter { $0.weight > 0 }.count, 2)
+        let line = arrangements.clipLine(of: frame, topInset: topInset)
+        XCTAssertEqual(line ?? -1, min(topInset, frame.headerViewportY), accuracy: 1e-9)
+        XCTAssertGreaterThan(line ?? -1, 0)
+    }
+
     func testSettlingInTheMiddleOfTheCatalogDoesNotMoveTheRowUnderTheFingers() {
         let center = CGPoint(x: 230, y: 520)
         for (spread, columns) in [(CGFloat(0.62), 3), (1.75, 1)] {

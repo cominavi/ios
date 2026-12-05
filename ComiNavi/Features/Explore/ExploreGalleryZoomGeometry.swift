@@ -723,6 +723,23 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         )
     }
 
+    /// Where a zoom frame's picture is cut off at the top, in viewport
+    /// points, or nil when nothing on screen is cut. A scroll draws nothing
+    /// above the header, nor above the bars while the header has not passed
+    /// under them (`topInset`); in a crossfade near the top of the list one
+    /// arrangement's grid can reach above the header the frame draws
+    /// between them. The line is only returned when it is on screen and an
+    /// arrangement drawn draws above it: a line above the screen cuts
+    /// nothing anyone sees.
+    func clipLine(of frame: ExploreGalleryZoomFrame, topInset: CGFloat) -> CGFloat? {
+        let line = min(topInset, frame.headerViewportY)
+        guard line > 0 else { return nil }
+        let top = frame.layers.filter { $0.opacity > 0 }
+            .map { $0.pose.viewportPoint(self[$0.columns].gridOrigin).y }
+            .min() ?? .infinity
+        return top < line - 0.25 ? line : nil
+    }
+
     // MARK: Release
 
     /// How far ahead the release velocity is projected, in seconds, when
