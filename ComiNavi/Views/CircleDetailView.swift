@@ -1382,10 +1382,9 @@ private struct CircleDetailDataSourcesSheet: View {
             .navigationTitle("Data sources")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("circle-data-sources-close")
                 }
             }
         }
@@ -1866,10 +1865,9 @@ private struct ShinagakiConfidenceSheet: View {
             .navigationTitle("Match confidence")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("shinagaki-confidence-close")
                 }
             }
         }

@@ -55,7 +55,8 @@ struct SharedPlanFavoriteImportScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", role: .cancel) { dismiss() }
+                    SheetCloseButton(fallback: .cancel) { dismiss() }
+                        .accessibilityIdentifier("shared-plan-favorites-close")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add (\(model.selectedCount))") {

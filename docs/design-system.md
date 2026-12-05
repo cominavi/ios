@@ -132,7 +132,8 @@ Rules:
 | Progress bar | `CapsuleProgressBar(segments:)` | The one custom progress track, 8 pt (scaled), capsule. |
 | Color swatch | `ColorSwatch(color:size:)` | A favorite label color: filled circle, hairline. `IconSize.row` in rows. |
 | Focused action | `FocusedActionButton { … }` | Full-width large action of a `FocusedActionSurface`. |
-| Map icon control | `MapChromeIconLabel`, `MapSheetCloseButton` | 44 pt round map controls and the close "x" of sheets over the map. In `Features/Map/MapChrome.swift`. |
+| Sheet close | `SheetCloseButton { dismiss() }` | The close control of a sheet: the system's round "x" on iOS 26, a text button before it. See [Sheet toolbars](#sheet-toolbars). In `DesignSystem/SheetCloseButton.swift`. |
+| Map icon control | `MapChromeIconLabel` | 44 pt round map controls. In `Features/Map/MapChrome.swift`. `MapSheetCloseButton` there is the map circle sheet's close until the map rewrite moves it to `SheetCloseButton`. |
 | Readable list | `.readableFormWidth()` | Centers a `Form` or `List` at `ReadableWidth.content` on iPad by content margins. In `Screens/ReadableFormWidth.swift`. |
 
 ### Focused states
@@ -152,6 +153,35 @@ invitations. Its layout is fixed:
 
 Do not use the hero style for a notice inside a screen. Use `InlineBanner` or
 `EmptyStateView` there.
+
+### Sheet toolbars
+
+A sheet is a system container, and its bar uses the system's own controls,
+so a sheet in ComiNavi closes the way a sheet in Maps or Settings does.
+
+- A sheet that only shows something (Data sources, Match confidence, Your
+  location), or whose choices apply as they are made (Day & Comiket, Filter
+  circles), has one dismiss control: `SheetCloseButton` at the top trailing
+  edge (`.topBarTrailing`). On iOS 26 it is `Button(role: .close)`, which the
+  system draws as a round glass "x" and VoiceOver reads as "Close" in the
+  reader's language. Before iOS 26, bars had no close button, and it is the
+  text button "Done" (or "Cancel" with `fallback: .cancel`). When the
+  trailing edge holds the sheet's own menu (More on a Shared Plans item),
+  the close moves to the leading edge.
+- A sheet that confirms something (Save, Add, Create, Send) puts the confirm
+  at the trailing edge and the dismiss at the leading edge
+  (`.cancellationAction`): `SheetCloseButton` when closing loses nothing
+  that matters, or one that asks first, as Add to Plan does; "Cancel" when
+  closing throws away typing in a form. Once the confirm has run (a sent
+  report), nothing is left to confirm: the sheet has only `SheetCloseButton`,
+  at the trailing edge.
+- On iOS 26, "Done" is a confirm. Do not use it to close a sheet that
+  confirms nothing: it draws as a text pill beside the round glass buttons.
+- Do not draw the "x" yourself with a `LucideIcon` or `xmark.circle.fill`:
+  on iOS 26 a custom label in a bar gets a capsule, not the round button, and
+  loses the system's label and its other languages.
+- The "x" is neutral, never the accent colour, even in a sheet that sets
+  `.tint(.accentColor)`: only a confirm is coloured.
 
 System `.bordered` and `.borderedProminent` stay valid inside alerts, forms,
 and `List` rows. Do not use `.bordered` over the map: its translucent grey fill
@@ -298,5 +328,6 @@ Rules:
 - [ ] No white text on lime.
 - [ ] Every text view has a decided wrap policy.
 - [ ] Sibling buttons are in `AdaptiveButtonRow`.
+- [ ] A sheet closes with `SheetCloseButton`; "Done" only confirms.
 - [ ] Dates and space codes cannot split.
 - [ ] Checked in English, Japanese, XXXL, AX3, light, dark, iPhone, iPad.
