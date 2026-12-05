@@ -402,6 +402,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let widthClass = densityClass(for: arrangements)
             let columns = arrangements.clamped(parent.model.galleryColumnChoices[widthClass] ?? widthClass)
             collectionView?.accessibilityValue = String(localized: "\(columns) columns")
+            // New arrangements at rest (the first layout among them): the
+            // covers a pinch from here shows load a moment later.
+            scheduleNeighbourPrefetch()
             return columns
         }
 
