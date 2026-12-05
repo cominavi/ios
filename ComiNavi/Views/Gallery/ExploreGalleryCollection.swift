@@ -175,6 +175,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var settleOffset: (start: CGFloat, progress: Double)?
         /// The cards whose covers this zoom has already loaded or asked for.
         private var prefetchedItems: Set<ExploreGalleryLayoutItem> = []
+        /// The coming at-rest prefetch of the neighbouring arrangements'
+        /// covers (see `prefetchNeighbourCovers`).
+        private var neighbourPrefetch: Task<Void, Never>?
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
         private var drawnWarming: Set<Int> = []
@@ -336,6 +339,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 #if DEBUG
                     ExploreGalleryZoomProbe.shared?.count(.reloadData)
                 #endif
+                scheduleNeighbourPrefetch()
                 return
             }
             if needsMetricsUpdate {
@@ -872,14 +876,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// their first frame instead of the loading fill.
         private func prefetchCovers(for frame: ExploreGalleryZoomFrame, arrangements: ExploreGalleryArrangements) {
             guard let collectionView, !circles.isEmpty else { return }
-            let prefetcher = ExploreGalleryCoverPrefetcher.shared
-            guard prefetcher.hasCapacity else { return }
+            guard ExploreGalleryCoverPrefetcher.shared.hasCapacity else { return }
             let size = collectionView.bounds.size
             let middle = CGPoint(x: size.width / 2, y: size.height / 2)
-            let sizes = pixelSizes(for: arrangements)
-            let model = parent.model
             for layer in frame.layers.sorted(by: { $0.weight > $1.weight }) {
-                let arrangement = arrangements[layer.columns]
                 let grow = 1 / min(0.8, 1 / layer.pose.scale)
                 let region = CGRect(
                     x: middle.x - size.width * grow / 2,
@@ -887,23 +887,110 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     width: size.width * grow,
                     height: size.height * grow
                 )
-                let center = layer.pose.restPoint(middle)
-                let items = arrangement.items(in: layer.pose.restRect(region))
-                    .filter { !prefetchedItems.contains(ExploreGalleryLayoutItem(columns: layer.columns, item: $0)) }
-                    .sorted {
-                        hypot(arrangement.center(ofItem: $0).x - center.x, arrangement.center(ofItem: $0).y - center.y)
-                            < hypot(arrangement.center(ofItem: $1).x - center.x, arrangement.center(ofItem: $1).y - center.y)
-                    }
-                for item in items where circles.indices.contains(item) {
-                    guard prefetcher.prefetch(
-                        circles[item],
-                        pixelSize: sizes[layer.columns - arrangements.columnRange.lowerBound],
-                        aspectRatio: artworkAspectRatio,
-                        model: model
-                    ) else { return }
-                    prefetchedItems.insert(ExploreGalleryLayoutItem(columns: layer.columns, item: item))
+                let items = coverItems(of: layer.columns, pose: layer.pose, in: region, arrangements: arrangements)
+                    .filter { !prefetchedItems.contains($0) }
+                guard prefetchCovers(of: items, arrangements: arrangements) else { return }
+            }
+        }
+
+        /// The cards of `columns` drawn with `pose` in the viewport rect
+        /// `region`, nearest its middle first.
+        private func coverItems(
+            of columns: Int,
+            pose: ExploreGalleryPose,
+            in region: CGRect,
+            arrangements: ExploreGalleryArrangements
+        ) -> [ExploreGalleryLayoutItem] {
+            let arrangement = arrangements[columns]
+            let center = pose.restPoint(CGPoint(x: region.midX, y: region.midY))
+            func distance(_ item: Int) -> CGFloat {
+                let point = arrangement.center(ofItem: item)
+                return hypot(point.x - center.x, point.y - center.y)
+            }
+            return arrangement.items(in: pose.restRect(region))
+                .filter { circles.indices.contains($0) }
+                .sorted { distance($0) < distance($1) }
+                .map { ExploreGalleryLayoutItem(columns: columns, item: $0) }
+        }
+
+        /// Starts loading the covers of `items` in order, at the size their
+        /// arrangement shows them. Returns false when the prefetcher became
+        /// busy before it got through them.
+        private func prefetchCovers(of items: [ExploreGalleryLayoutItem], arrangements: ExploreGalleryArrangements) -> Bool {
+            let prefetcher = ExploreGalleryCoverPrefetcher.shared
+            let sizes = pixelSizes(for: arrangements)
+            let model = parent.model
+            for entry in items where circles.indices.contains(entry.item) {
+                guard prefetcher.prefetch(
+                    circles[entry.item],
+                    pixelSize: sizes[arrangements.clamped(entry.columns) - arrangements.columnRange.lowerBound],
+                    aspectRatio: artworkAspectRatio,
+                    model: model
+                ) else { return false }
+                prefetchedItems.insert(entry)
+            }
+            return true
+        }
+
+        /// At rest, a moment after the grid stops, starts loading the covers
+        /// the arrangements one column either side show when a pinch from
+        /// here brings them in, so their cards draw covers in the first frame
+        /// they appear even when the pinch is too fast for the zoom's own
+        /// prefetch. Each is placed as a pinch at the middle of the screen
+        /// places it, halfway through its crossfade; the covers nearest the
+        /// middle of the screen go first, whichever arrangement they are in.
+        /// While the prefetcher is busy it tries again; any scroll or zoom
+        /// cancels it.
+        private func scheduleNeighbourPrefetch(after delay: Duration = .milliseconds(250)) {
+            neighbourPrefetch?.cancel()
+            neighbourPrefetch = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                self.neighbourPrefetch = nil
+                self.prefetchNeighbourCovers()
+            }
+        }
+
+        private func cancelNeighbourPrefetch() {
+            neighbourPrefetch?.cancel()
+            neighbourPrefetch = nil
+        }
+
+        private func prefetchNeighbourCovers() {
+            guard case .rest = phase, let collectionView, let layout, let arrangements = layout.arrangements,
+                  !circles.isEmpty, !collectionView.isDragging, !collectionView.isDecelerating
+            else { return }
+            let rest = ExploreGalleryZoomState(
+                columns: layout.restColumns,
+                pose: .rest(boundsOrigin: collectionView.bounds.origin)
+            )
+            let viewport = CGRect(origin: .zero, size: collectionView.bounds.size)
+            let middle = CGPoint(x: viewport.midX, y: viewport.midY)
+            var items: [(entry: ExploreGalleryLayoutItem, distance: CGFloat)] = []
+            for columns in [rest.columns - 1, rest.columns + 1] where arrangements.columnRange.contains(columns) {
+                guard let placed = arrangements.placement(
+                    of: columns, in: rest, from: rest.columns, reference: middle
+                ) else { continue }
+                var state = rest
+                state.placements[columns] = placed.placement
+                state.links[columns] = placed.link
+                let joining = arrangements.pose(of: columns, in: state)
+                let shared = arrangements[columns].artworkCenter(ofItem: placed.link.item)
+                let pose = ExploreGalleryPose.anchoring(
+                    shared,
+                    at: joining.viewportPoint(shared),
+                    scale: sqrt(joining.scale)
+                )
+                for entry in coverItems(of: columns, pose: pose, in: viewport, arrangements: arrangements) {
+                    let point = pose.viewportPoint(arrangements[columns].center(ofItem: entry.item))
+                    items.append((entry, hypot(point.x - middle.x, point.y - middle.y)))
                 }
             }
+            let ordered = items.sorted { $0.distance < $1.distance }.map(\.entry)
+            if !prefetchCovers(of: ordered, arrangements: arrangements) {
+                scheduleNeighbourPrefetch(after: .milliseconds(150))
+            }
+            prefetchedItems = []
         }
 
         /// The settle's offset `time` after its start: from where the bars
@@ -1098,6 +1185,27 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 )
             }
             applyPendingUpdatesIfResting()
+            scheduleNeighbourPrefetch()
+        }
+
+        // MARK: Scrolling
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            cancelNeighbourPrefetch()
+        }
+
+        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+            if !decelerate {
+                scheduleNeighbourPrefetch()
+            }
+        }
+
+        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+            scheduleNeighbourPrefetch()
+        }
+
+        func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
+            scheduleNeighbourPrefetch()
         }
 
         private func stopDisplayLink() {
@@ -1176,6 +1284,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             restore(anchor: resizeAnchor)
             resizeAnchor = nil
             updateAccessibility()
+            scheduleNeighbourPrefetch()
         }
 
         /// Keeps the item at the middle of the screen in place across a change
