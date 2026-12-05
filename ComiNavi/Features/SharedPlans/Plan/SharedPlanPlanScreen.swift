@@ -7,6 +7,9 @@ struct SharedPlanPlanNavigation {
     var openYourWants: () -> Void = {}
     var addItem: (Int) -> Void = { _ in }
     var addFromFavorites: (() -> Void)?
+    /// Set when you can rename the plan; the title menu's Rename edits the
+    /// title in place (design §5.11).
+    var rename: ((String) -> Void)?
 }
 
 /// The plan's home (design §5.2): the lens bar, notices, and every circle
@@ -45,7 +48,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     var body: some View {
         content
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(model.plan?.name ?? "")
+            .modifier(SharedPlanRenamableTitle(name: model.plan?.name ?? "", rename: navigation.rename))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarTitleMenu { titleMenu() }
             .modifier(SharedPlanSubtitle(text: model.subtitle))
@@ -299,6 +302,19 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             guard id == "lens" else { return AnyView(EmptyView()) }
             return AnyView(SharedPlanLensBar(lens: $lens, counts: board.counts, horizontalInset: 0))
         }
+        handlers.noticeButton = { id in
+            guard id == "notice:cantEdit" else { return }
+            Task {
+                do {
+                    try await model.store.reopenPlan(id: model.planID)
+                } catch {
+                    AppToast.showError(
+                        String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
+                        subtitle: error.localizedDescription
+                    )
+                }
+            }
+        }
         handlers.contextMenu = { id in
             if id.hasPrefix("circle:"), let wcID = Int(id.split(separator: ":").last ?? "") {
                 return SharedPlanItemHandlers.circleMenu(wcID: wcID, model: model, actions: actions)
@@ -394,4 +410,19 @@ enum SharedPlanLensStorage {
     private static var prefix: String { "SharedPlans.lens.\(AppEnvironment.current.storageNamespace)." }
 
     private static func key(_ planID: String) -> String { prefix + planID }
+}
+
+/// The plan's name as the navigation title. With a rename action the title
+/// is a binding, so the title menu's RenameButton edits it in place.
+private struct SharedPlanRenamableTitle: ViewModifier {
+    let name: String
+    let rename: ((String) -> Void)?
+
+    func body(content: Content) -> some View {
+        if let rename {
+            content.navigationTitle(Binding(get: { name }, set: { rename($0) }))
+        } else {
+            content.navigationTitle(name)
+        }
+    }
 }

@@ -2078,41 +2078,6 @@
         }
       }
     },
-    "All Plans…" : {
-      "comment" : "Title menu item: every plan, archived plans and unsent copies",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All Plans…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのプラン…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 플랜…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有计划…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有計畫…"
-          }
-        }
-      }
-    },
     "All bought" : {
       "comment" : "Item status: three or more people bought it, or nobody's copy can be named",
       "localizations" : {

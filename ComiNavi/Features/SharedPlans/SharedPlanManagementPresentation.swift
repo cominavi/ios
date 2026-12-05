@@ -58,18 +58,21 @@ struct SharedPlanPrimaryPlanPreference {
         return storedPlanID
     }
 
-    /// The plan that the Shared Plans tab opens (design §5.1). A stored
-    /// choice wins; otherwise the active plan changed most recently, so the
-    /// tab always opens a plan and never asks which one first.
+    /// The plan that the Shared Plans tab opens (design §4.3). A stored
+    /// choice wins, even a plan for another Comiket; otherwise the active
+    /// plan for the open catalog's Comiket changed most recently, then the
+    /// most recent of any Comiket. The tab never asks which plan to open.
     static func resolvedPlanID(
         _ storedPlanID: String?,
-        among plans: [SharedPlan]
+        among plans: [SharedPlan],
+        openComiket: Int?
     ) -> String? {
         if let validPlanID = validPlanID(storedPlanID, among: plans) {
             return validPlanID
         }
-        return plans
-            .filter { $0.lifecycle == .active }
+        let active = plans.filter { $0.lifecycle == .active }
+        let forOpenComiket = active.filter { $0.comiketNo == openComiket }
+        return (forOpenComiket.isEmpty ? active : forOpenComiket)
             .max { $0.updatedAt < $1.updatedAt }?
             .id
     }

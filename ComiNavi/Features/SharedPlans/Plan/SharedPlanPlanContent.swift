@@ -164,14 +164,23 @@ struct SharedPlanPlanContentBuilder {
             rows.append(.init(id: data.id, content: .item(data), isNavigable: false))
         }
         if lens == .all, circle.items.isEmpty {
+            // In a plan you can't edit, such as an archived one, the row
+            // only says that nothing is wanted.
             rows.append(.init(
-                id: "empty:\(wcID)",
-                content: .line(SharedPlanLineRowData(
-                    symbol: "plus",
-                    text: String(localized: "Nothing wanted yet · Add an Item", table: "SharedPlans", comment: "Row of a circle with no items; opens Add an Item"),
-                    isAccent: true,
-                    isSecondary: false
-                )),
+                id: context.canEdit ? "empty:\(wcID)" : "nothing:\(wcID)",
+                content: .line(context.canEdit
+                    ? SharedPlanLineRowData(
+                        symbol: "plus",
+                        text: String(localized: "Nothing wanted yet · Add an Item", table: "SharedPlans", comment: "Row of a circle with no items; opens Add an Item"),
+                        isAccent: true,
+                        isSecondary: false
+                    )
+                    : SharedPlanLineRowData(
+                        symbol: nil,
+                        text: String(localized: "Nothing wanted yet", table: "SharedPlans", comment: "Person page with no wants"),
+                        isAccent: false,
+                        isSecondary: true
+                    )),
                 isNavigable: false
             ))
         }
@@ -247,7 +256,15 @@ struct SharedPlanPlanContentBuilder {
             }
         case .cantEdit:
             if let reason = model.disabledReason {
-                data = SharedPlanNoticeRowData(symbol: "pencil.slash", tone: .neutral, text: reason, buttonTitle: nil)
+                let canReopen = model.plan.map { $0.lifecycle == .archived && $0.role == .owner } ?? false
+                data = SharedPlanNoticeRowData(
+                    symbol: canReopen ? "archivebox" : "pencil.slash",
+                    tone: .neutral,
+                    text: reason,
+                    buttonTitle: canReopen
+                        ? String(localized: "Reopen", table: "SharedPlans", comment: "Button: make an archived plan editable again")
+                        : nil
+                )
             } else {
                 isSettled = true
                 data = SharedPlanNoticeRowData(

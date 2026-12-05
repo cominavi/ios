@@ -302,7 +302,7 @@ Pushes are places you browse; sheets are tasks that end (add, decide, correct, j
 
 ### 4.3 Which plan the tab shows
 
-- The tab shows one plan at a time: the last plan you opened for the open catalog's Comiket (stored per user and Comiket, as today in `SharedPlanManagementPresentation.swift:18-75`). With no stored choice, it opens the active plan changed most recently; the tab never asks which plan to open first.
+- The tab shows one plan at a time: the last plan you opened for the open catalog's Comiket (stored per user and Comiket, as today in `SharedPlanManagementPresentation.swift:18-75`). The stored plan may be for another Comiket, such as one you just joined, and stays open. With no stored choice, it opens the active plan for the open catalog's Comiket changed most recently; the tab never asks which plan to open first.
 - If you have plans only for other Comikets, the tab shows the most recent one with the notice in §5.2.4.
 - The plan list for the title menu comes from `activePlans(comiketNo:)` (store L2018) for every Comiket you have plans in.
 
@@ -593,8 +593,9 @@ Plans                                         (inline Picker)
 - The plans are an inline `Picker`, so the checkmark and the VoiceOver selection come from the system. A plan with unread events shows a dot in its subtitle row.
 - **Rename** is a `RenameButton` with `.navigationTitle($name)`, editing the title in place (`renamePlan`, store L953). Editors do not see it.
 - **Invite People…** pushes People and Settings with the Share Invite Link row (§5.14).
-- Rename, Invite People… and Who Owes Whom arrive with §5.12, §5.14 and §5.18. Until then the menu holds Plans, People and Settings, New Plan…, Join with a Link… and, when there are archived plans or unsent copies, **All Plans…**, which opens the existing plan list with both.
-- **Archived Plans** pushes a list; opening one shows the Plan screen read-only with the notice "Archived. Only Mika can reopen it." / 「アーカイブ済み。再開できるのはMikaだけです。」 and, for the owner, **Reopen** (`reopenPlan`).
+- Who Owes Whom and the unread dot arrive with Who Owes Whom (§5.18) and Activity (§5.17).
+- A plan's subtitle shows "6 people" once its member list has loaded; the tab loads the member lists of your active plans when it appears, so the menu rarely shows the Comiket alone.
+- **Archived Plans** (shown when there are archived plans or unsent copies) pushes a list: archived plans with "C104 · Archived Aug 14", then, under "Unsent Changes", copies of changes that could not be sent before a plan went away, each with **Save a Copy** (§5.19). Opening an archived plan shows the Plan screen read-only with the notice "Archived. Only Mika can reopen it." / 「アーカイブ済み。再開できるのはMikaだけです。」, or for the owner "Archived. You can reopen it." with **Reopen** (`reopenPlan`). Empty circles there read "Nothing wanted yet" without Add an Item. Its title menu holds only that plan's actions.
 
 ### 5.12 People and Settings
 
@@ -602,30 +603,32 @@ Push from the people button or the title menu. Inline title "People and Settings
 
 1. **Plan**: "Name" `LabeledContent` (rename is in the title menu); "Comiket" `LabeledContent` "C104 · Aug 11–12" / 「C104・8月11–12日」.
 2. **People · 6** / 「メンバー・6人」:
-   - **Share Invite Link** / 「招待リンクを共有」 (`person.badge.plus`, accent text): a `ShareLink` (§5.14).
-   - "Link Works Until" / 「リンクの有効期限」: `Picker(.menu)` (§5.14).
+   - **Share Invite Link** / 「招待リンクを共有」 (accent text, trailing `square.and.arrow.up`): a `ShareLink` (§5.14). The rows of this section have no leading glyphs, so "Link Works Until" and its value fit on one line at 402 pt and every row starts at the edge of the member faces.
+   - "Link Works Until" / 「リンクの有効期限」: `Picker(.menu)`, value in secondary text (§5.14).
    - **Stop Link and Make New** / 「リンクを無効にして作り直す」 (confirmation).
    - One row per active member, each a `NavigationLink` → Person page (yours → Your wants): 32 pt face, name `.body`, `.footnote` secondary "Owner" / 「オーナー」 or "Joined Aug 2" / 「8月2日に参加」, trailing "You" / 「自分」 for you. The owner can swipe a member's row to **Remove…** (the same confirmation as the Person page).
-   - "Removed · 1" / 「外したメンバー・1」 (owner only, when any) → list with **Add Back** / 「戻す」 (`reinstateMember`, store L1286).
+   - "Removed · 1" / 「外したメンバー・1」 (owner only, when any) → list "Removed" with "Removed on Aug 9" under each name and **Add Back** / 「戻す」 (`reinstateMember`, store L1286); footer "A person you add back sees the plan again and can edit it."
    - Footer: "Anyone with the link can join and edit this plan." / 「リンクを知っている人は誰でも参加して編集できます。」
-3. **Notifications** / 「通知」: `Picker(.menu)` "For This Plan" / 「このプラン」: "Everything" / 「すべて」, "My Items and Decisions" / 「自分の分と決めること」, "Off" / 「オフ」 (§10, server preference). Footer: "Your inbox keeps everything either way." / 「どの設定でも受信箱にはすべて残ります。」
-4. **Plan Tools**: "Activity" / 「アクティビティ」 → §5.17; "Who Owes Whom" / 「精算」 → §5.18, trailing "You owe ¥4,700" / 「4,700円の支払い」; "Export as Spreadsheet" / 「表計算ファイルに書き出す」 → share sheet with a CSV (§5.12.1); "Import Circle.ms Favorites" (when linked); for the owner, "Stop All Invite Links…" / 「すべての招待リンクを無効にする…」.
+3. **Notifications** / 「通知」: `Picker(.menu)` "For This Plan" / 「このプラン」: "Everything" / 「すべて」, "My Items and Decisions" / 「自分の分と決めること」, "Off" / 「オフ」 (§10, server preference). Footer: "Your inbox keeps everything either way." / 「どの設定でも受信箱にはすべて残ります。」 The section appears when the server stores the preference.
+   - **Some changes weren't sent** (only when the server refused a plan change, such as a rename while someone else renamed): one row per change ("Rename to “Summer run”", "Change who is in the plan"), each swiped to **Discard**; **Try Again** with the footer "Someone changed the plan at the same time." when that is why every change was refused; and **Discard All**. Archive Plan… is disabled until the list is empty.
+4. **Plan Tools**: "Activity" / 「アクティビティ」 → §5.17; "Who Owes Whom" / 「精算」 → §5.18, trailing "You owe ¥4,700" / 「4,700円の支払い」; "Export as Spreadsheet" / 「表計算ファイルに書き出す」 → share sheet with a CSV (§5.12.1); "Import Circle.ms Favorites" (when linked); for the owner, "Stop All Invite Links…" / 「すべての招待リンクを無効にする…」, which revokes every link of the plan and makes you a new one. Activity and Who Owes Whom appear with their screens.
 5. **Leave or archive**:
    - Owner: "Archive Plan…" / 「プランをアーカイブ…」, red text → confirmation "Archive Summer run?" / 「夏コミ買い出しをアーカイブしますか？」, "Nobody can edit it, and invite links stop working. You can reopen it later." / 「誰も編集できなくなり、招待リンクも無効になります。あとで再開できます。」 → `archivePlan`.
-   - Editor: "Leave Plan…" / 「プランを抜ける…」, red text → confirmation "Leave Summer run? Your wants stay in the list, and items you were buying will need a buyer." / 「夏コミ買い出しを抜けますか？欲しい物はリストに残り、買う予定だった物は募集中に戻ります。」 (§10).
-   - Footer of the last section: "Last synced 10:48" / 「最終同期 10:48」.
+   - Editor: "Leave Plan…" / 「プランを抜ける…」, red text → confirmation "Leave Summer run? Your wants stay in the list, and items you were buying will need a buyer." / 「夏コミ買い出しを抜けますか？欲しい物はリストに残り、買う予定だった物は募集中に戻ります。」 (§10). Until the server has Leave Plan, an editor's People and Settings has no last section.
+   - Footer of the last section: "Up to date" / 「最新の状態です」 while the plan is in sync; after that, "Last synced 10:48" / 「最終同期 10:48」, the moment it stopped being in sync in this launch; offline before any sync, the Plan screen's sync text.
+- Confirmations here and on the Person page are alerts (Decision 72): Remove comes from a swipe, which a popover cannot point at.
 
 #### 5.12.1 Spreadsheet export
 
-Columns (English header row; Japanese when the app language is Japanese): Day, Hall, Space, Circle, Item, Price, Wanted by, Wanted, Buyer, Bought, Sold out. One line per want ("Aoi", 2, "Ren", 1, "no"). Change in `SharedPlanExport.swift:99-209`; client only.
+Columns (English header row; Japanese when the app language is Japanese): Day, Hall, Space, Circle, Item, Price, Wanted by, Wanted, Buyer, Bought, Sold out. One line per want ("Aoi", 2, "Ren", 1, "no"); several buyers are joined with ", ". Price is the item's price paid, otherwise the want's own price. The file (`SharedPlanSpreadsheet.swift`) is UTF-8 with a byte order mark and CRLF line ends, so Excel and Numbers open Japanese text intact, and is named after the plan ("Summer run.csv"); client only.
 
 ### 5.13 Person page and Your wants
 
 Push from a member row; Your wants is your own Person page, pushed from the "Your wants" row.
 
 - Header (clear row): 72 pt face, name `.title2.bold`, "Joined Aug 2 · Owner" `.subheadline` secondary.
-- Sections: "Wants · 5" / 「欲しい物・5」 (item rows in walking order, status from that person's side), "Buying · 3" / 「買う物・3」 (errand rows), "Money" one `LabeledContent` "You owe Aoi" "¥2,000" when non-zero.
-- Owner viewing someone else: "Make Owner…" / 「オーナーにする…」 (`transferOwnership`, store L1311; confirmation explains you become an editor); "Remove from Plan…" / 「プランから外す…」 (red; `revokeMember`, store L1259). The confirmation lists their errands: "Aoi's wants stay in the list. Aoi was buying 4 items; they'll need a buyer. Aoi can't open the plan anymore." / 「Aoiの欲しい物はリストに残ります。Aoiが買う予定だった4点は募集中に戻ります。Aoiはプランを開けなくなります。」
+- Sections: "Wants · 5" / 「欲しい物・5」 (item rows in walking order under their circle rows), "Buying · 3" / 「買う物・3」 (items they claimed, bought or not, as item rows), "Money" one `LabeledContent` "You owe Aoi" "¥2,000" when non-zero, which arrives with Who Owes Whom (§5.18). Rows read from your side, as on the Plan screen, because their tick and verbs act for you. An empty section says "Nothing wanted yet" / "Not buying anything yet" ("You don't want anything yet" on Your wants).
+- Owner viewing someone else: "Make Owner…" / 「オーナーにする…」 (`transferOwnership`, store L1311; confirmation explains you become an editor); "Remove from Plan…" / 「プランから外す…」 (red; `revokeMember`, store L1259). The confirmation lists their errands, one sentence per line: "Aoi's wants stay in the list. Aoi was buying 4 items; they'll need a buyer. Aoi can't open the plan anymore." / 「Aoiの欲しい物はリストに残ります。Aoiが買う予定だった4点は募集中に戻ります。Aoiはプランを開けなくなります。」 The errand sentence appears only when they have copies left to buy. If the person is removed while their page is open, the page closes.
 
 ### 5.14 Inviting
 
@@ -633,9 +636,10 @@ One link per member per plan, shared from a row you tap.
 
 - People and Settings prepares your link when it appears: it reuses the link you created for this plan if it is still in the created-invitation vault (`createdInvitations`) with at least 24 hours left; otherwise `createInvitation(planID:expiresAt:)` (store L1371) with the default expiry: the end of the day after the plan's last event day (JST), clamped to between 1 and 90 days from now; 7 days when the event dates are unknown or past.
 - **Share Invite Link** is a `ShareLink` with the text "Join my Comiket plan “Summer run” on ComiNavi" / 「ComiNaviの共有プラン「夏コミ買い出し」に参加してね」 and the HTTPS link `https://cominavi.net/join/<token>`. The `cominavi://` link is never the shared URL (AGENTS "Invitations and links"). The share sheet opens only from this tap.
-- While the link is being created, the row shows a spinner in place of its icon and is disabled. Offline: the row reads "The link will be ready when you're online" / 「オンラインになるとリンクを作成します」, disabled.
+- While the link is being created, the row shows a spinner at its trailing edge and is disabled. If creating it fails, the row says why with **Try Again**. Offline: the row reads "The link will be ready when you're online" / 「オンラインになるとリンクを作成します」, disabled.
 - **Link Works Until** `Picker(.menu)`: "1 Day", "1 Week", "Until the Event Ends" (default), "30 Days", "90 Days" / 「1日」「1週間」「イベント終了まで」「30日」「90日」. Choosing another value makes a new link and revokes your previous one.
-- **Stop Link and Make New** revokes your link (`revokeInvitation`) and makes a new one with the same expiry. The owner's **Stop All Invite Links…** revokes every link of the plan.
+- **Stop Link and Make New** revokes your link (`revokeInvitation`) and makes a new one with the same expiry. The owner's **Stop All Invite Links…** revokes every link of the plan and makes the owner a new one.
+- The menu shows the choice closest to your current link's lifetime (from when it was made to when it expires), so a reused link shows how long it lasts.
 - At 50 members, Share Invite Link is disabled and the section footer reads "This plan is full (50 people)." / 「このプランは満員です（50人）。」
 
 ### 5.15 Joining
@@ -927,12 +931,22 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 76. **Your tick follows your own errand.** When you buy part of an item, the tick fills once your copies are bought; without this, a tick you had just tapped stayed empty while others still had copies to buy, and a second tap asked to take theirs over.
 77. **The Item sheet does not list I Want This Too when the bottom capsule is I Want This Too.** The same action twice on one screen read as two different actions.
 78. **Japanese buying statuses end in 予定 (「Renが買う予定」, 「自分が買う予定」).** 「自分が買う」 is the button; a status with the same words read as a second button.
-79. **With no stored choice, the tab opens the active plan changed most recently.** A list asking which plan to open put a step before every plan on a new device; §5.1 has no such state.
+79. **With no stored choice, the tab opens the active plan for the open catalog's Comiket changed most recently, then the most recent of any Comiket; a stored plan for another Comiket stays open.** A list asking which plan to open put a step before every plan on a new device; §5.1 has no such state. A plan you just joined for another Comiket must not disappear when the tab reconciles (Decision 54).
 80. **Until Add to Plan is built, circle detail pushes the plan's Circle screen.** The old editor it pushed is deleted, and the Circle screen is the one place that shows a circle's items with every action and its notes.
-81. **The people button opens the existing plan information screen, the Decide verb opens the Item sheet, and Add (+), Rename, Invite People… and Who Owes Whom wait for their own screens (§5.7, §5.8, §5.12, §5.14, §5.18).** Each is a screen of its own; the Plan screen's rows and verbs do not depend on them.
+81. **The Decide verb opens the Item sheet, and Add (+) and Who Owes Whom wait for their own screens (§5.7, §5.8, §5.18).** Each is a screen of its own; the Plan screen's rows and verbs do not depend on them.
 82. **The Plan screen has no inbox bell.** Notifications belong to Profile (§5.2.2, `profile-v2.md`), which carries the inbox entry. Until Profile shows the inbox, the inbox screen has no entry point; invitation links still open the invitation sheet.
 83. **summer-run's first friend step adds アクキー at smycke, the first circle of Day 1.** The scroll-anchoring UI test (§7.3) needs a new row above what you are reading.
 84. **Notes are saved through the store's memo drafts.** Each edit is kept on the device as a draft and committed with the §9.8 merge after 5 s idle, when the field loses focus, when you leave and when the app goes to the background. The drafts already survive a relaunch and carry the base text the merge needs.
+85. **Adding circles writes one presence operation per circle in one batch, and a circle with its first want is one batch too.** One flush per circle made Add 3 Circles three round trips; the store's batch check refused a want on a circle the same batch adds, so it now allows writes to circles added earlier in the batch.
+86. **A new invite link lasts until the end of the day after the plan's last event day (JST), at most 90 days; 7 days when the dates are unknown or past.** People keep forwarding links during the event and stop needing them after it; a fixed week either expired mid-event or outlived it.
+87. **People and Settings reuses your link while it has at least 24 hours left and is not revoked.** A link about to expire would fail for the friend who opens it tomorrow; making a new link each visit would leave dozens of live links.
+88. **Changing Link Works Until makes the new link first, then stops the old one.** Stopping first would leave you with no link when the new one cannot be made offline.
+89. **The spreadsheet export is one CSV, replacing the ZIP export.** A CSV opens in Numbers, Excel or Google Sheets straight from the share sheet; the ZIP wrapped a CSV with circle cut images, so it had to be unpacked first, and the cuts are already in the app.
+90. **Spreadsheet headers are Japanese only when the app is in Japanese.** The columns are read by people, and Korean or Chinese headers would not open more files than English ones.
+91. **The Person page reads from your side.** Its rows carry your tick and verbs, so statuses written from the other person's side would describe actions you cannot take.
+92. **People and Settings has no leading glyphs in the People section.** With glyphs, "Link Works Until" and its value broke onto two lines at 402 pt; without them the rows line up with the member faces.
+93. **Plan changes the server refused are listed in People and Settings.** They are the plan's own data (a rename, an archive, a membership change); a list there is where the owner looks for them, and Discard and Try Again need a place.
+94. **The footer says "Up to date" while the plan is in sync and "Last synced" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches.
 
 ## 13. Open questions
 

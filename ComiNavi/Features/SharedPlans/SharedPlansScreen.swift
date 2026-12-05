@@ -1,11 +1,11 @@
 import SwiftUI
 
+/// The places the Shared Plans tab pushes (design §4.1).
 enum SharedPlansRoute: Hashable {
     /// A plan other than the tab's own, such as an archived one.
     case plan(String)
     case circle(planID: String, wcID: Int)
     case people(String)
-    case yourWants(String)
     /// A member's Person page; your own is Your wants (§5.13).
     case person(planID: String, userID: String)
     case removedPeople(String)
@@ -14,7 +14,6 @@ enum SharedPlansRoute: Hashable {
 
 private enum SharedPlansSheet: Identifiable {
     case create(comiketNo: Int)
-    case allPlans
     case join
     case addItem(planID: String, wcID: Int)
     case favorites(planID: String)
@@ -22,7 +21,6 @@ private enum SharedPlansSheet: Identifiable {
     var id: String {
         switch self {
         case .create(let comiketNo): "create-\(comiketNo)"
-        case .allPlans: "all-plans"
         case .join: "join"
         case let .addItem(planID, wcID): "add-item-\(planID)-\(wcID)"
         case .favorites(let planID): "favorites-\(planID)"
@@ -110,23 +108,20 @@ struct SharedPlansScreen: View {
                 .navigationDestination(for: SharedPlansRoute.self) { route in
                     switch route {
                     case let .plan(planID):
-                        planScreen(planID: planID)
+                        planScreen(planID: planID, isPushed: true)
                     case let .circle(planID, wcID):
                         SharedPlanCircleScreen(model: model(planID), wcID: wcID) { wcID in
                             presentedSheet = .addItem(planID: planID, wcID: wcID)
                         }
                     case let .people(planID):
-                        SharedPlanInformationScreen(
-                            store: store,
-                            planID: planID,
+                        SharedPlanPeopleScreen(
+                            model: model(planID),
                             features: features,
-                            favoriteImportService: favoriteImportService,
-                            catalogDataSource: catalogDataSource
+                            importCirclemsFavorites: isCirclemsLinked
+                                ? { presentedSheet = .favorites(planID: planID) }
+                                : nil,
+                            onArchived: { navigationPath.removeAll() }
                         )
-                    case let .yourWants(planID):
-                        SharedPlanYourWantsScreen(model: model(planID)) { wcID in
-                            navigationPath.append(.circle(planID: planID, wcID: wcID))
-                        }
                     case let .person(planID, userID):
                         SharedPlanPersonScreen(model: model(planID), userID: userID, features: features) { wcID in
                             navigationPath.append(.circle(planID: planID, wcID: wcID))
@@ -146,21 +141,6 @@ struct SharedPlansScreen: View {
                     comiketNo: comiketNo,
                     onCreated: selectPrimaryPlan,
                     onSignIn: onRequestSignIn.map { _ in requestSignInAfterDismissal }
-                )
-            case .allPlans:
-                SharedPlanSwitcherSheet(
-                    activePlans: activePlans,
-                    archivedPlans: archivedPlans,
-                    recoveryDocuments: store.recoveryDocuments,
-                    visiblePlanIDs: Set(store.plans.map(\.id)),
-                    primaryPlanID: primaryPlanID,
-                    pendingPlanIDs: pendingPlanIDs,
-                    canCreate: canCreatePlan,
-                    comiketNo: comiketNo,
-                    onSelectPrimary: selectPrimaryPlan,
-                    onOpenArchived: queueOpeningPlan,
-                    onCreate: { queueSheet(.create(comiketNo: $0)) },
-                    onJoin: { queueSheet(.join) }
                 )
             case .join:
                 SharedPlanJoinSheet(
@@ -213,6 +193,12 @@ struct SharedPlansScreen: View {
         .onChange(of: store.isLoaded) {
             reconcilePrimaryPlan()
         }
+        .task(id: activePlanSignature) {
+            // The title menu says how many people each plan has.
+            for plan in allActivePlans where store.membersByPlanID[plan.id] == nil {
+                try? await store.refreshMembers(planID: plan.id)
+            }
+        }
         .onChange(of: store.issueMessage) { _, message in
             guard let message else { return }
             AppToast.showError(
@@ -227,40 +213,80 @@ struct SharedPlansScreen: View {
         models.model(planID: planID, store: store, me: currentUserID, catalogDataSource: catalogDataSource)
     }
 
-    private func planScreen(planID: String) -> some View {
+    private func planScreen(planID: String, isPushed: Bool = false) -> some View {
         SharedPlanPlanScreen(
             model: model(planID),
             navigation: SharedPlanPlanNavigation(
                 openCircle: { navigationPath.append(.circle(planID: planID, wcID: $0)) },
                 openPeople: { navigationPath.append(.people(planID)) },
-                openYourWants: { navigationPath.append(.yourWants(planID)) },
+                openYourWants: {
+                    guard let currentUserID else { return }
+                    navigationPath.append(.person(planID: planID, userID: currentUserID))
+                },
                 addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
-                addFromFavorites: { presentedSheet = .favorites(planID: planID) }
+                addFromFavorites: { presentedSheet = .favorites(planID: planID) },
+                rename: canRename(planID) ? { name in rename(planID, to: name) } : nil
             )
         ) {
-            titleMenu(planID: planID)
+            titleMenu(planID: planID, isPushed: isPushed)
+        }
+    }
+
+    /// Only the owner renames, and only an active plan (design §5.11).
+    private func canRename(_ planID: String) -> Bool {
+        guard let plan = store.plans.first(where: { $0.id == planID }) else { return false }
+        return plan.role == .owner && plan.lifecycle == .active && features.writesEnabled
+    }
+
+    private func rename(_ planID: String, to name: String) {
+        Task {
+            do {
+                try await store.renamePlan(id: planID, name: name)
+            } catch {
+                AppToast.showError(
+                    String(localized: "Couldn't rename the plan", table: "SharedPlans", comment: "Toast when renaming fails"),
+                    subtitle: error.localizedDescription
+                )
+            }
         }
     }
 
     /// The plan switcher and the plan's actions (design §5.11).
     @ViewBuilder
-    private func titleMenu(planID: String) -> some View {
-        if activePlans.count > 1 {
-            Picker(
-                selection: Binding(
-                    get: { primaryPlanID ?? planID },
-                    set: { selectPrimaryPlan($0) }
-                )
-            ) {
-                ForEach(activePlans) { plan in
-                    Text(verbatim: plan.name).tag(plan.id)
+    private func titleMenu(planID: String, isPushed: Bool) -> some View {
+        let plan = store.plans.first { $0.id == planID }
+        let isActive = plan?.lifecycle == .active
+        if !isPushed {
+            if !activePlans.isEmpty {
+                planPicker(activePlans, planID: planID) {
+                    Text("Plans", tableName: "SharedPlans", comment: "Title menu: the plan picker")
                 }
-            } label: {
-                Text("Plans", tableName: "SharedPlans", comment: "Title menu: the plan picker")
             }
-            .pickerStyle(.inline)
+            ForEach(otherComikets, id: \.self) { number in
+                Menu {
+                    planPicker(allActivePlans.filter { $0.comiketNo == number }, planID: planID) {
+                        Text(verbatim: "C\(number)")
+                    }
+                } label: {
+                    Text("C\(number) Plans", tableName: "SharedPlans", comment: "Title menu: plans for another Comiket; the argument is its number")
+                }
+            }
         }
         Section {
+            if canRename(planID) {
+                RenameButton()
+            }
+            if isActive {
+                Button {
+                    navigationPath.append(.people(planID))
+                } label: {
+                    Label {
+                        Text("Invite People…", tableName: "SharedPlans", comment: "Title menu item")
+                    } icon: {
+                        Image(systemName: "person.badge.plus")
+                    }
+                }
+            }
             Button {
                 navigationPath.append(.people(planID))
             } label: {
@@ -271,49 +297,99 @@ struct SharedPlansScreen: View {
                 }
             }
         }
-        Section {
-            if canCreatePlan {
-                Button(action: presentCreateSheet) {
-                    Label {
-                        Text("New Plan…", tableName: "SharedPlans", comment: "Title menu item")
-                    } icon: {
-                        Image(systemName: "plus")
+        if !isPushed {
+            Section {
+                if canCreatePlan {
+                    Button(action: presentCreateSheet) {
+                        Label {
+                            Text("New Plan…", tableName: "SharedPlans", comment: "Title menu item")
+                        } icon: {
+                            Image(systemName: "plus")
+                        }
                     }
                 }
-            }
-            Button {
-                presentedSheet = .join
-            } label: {
-                Label {
-                    Text("Join with a Link…", tableName: "SharedPlans", comment: "Title menu item")
-                } icon: {
-                    Image(systemName: "link")
-                }
-            }
-            if !archivedPlans.isEmpty || !store.recoveryDocuments.isEmpty {
                 Button {
-                    presentedSheet = .allPlans
+                    presentedSheet = .join
                 } label: {
                     Label {
-                        Text("All Plans…", tableName: "SharedPlans", comment: "Title menu item: every plan, archived plans and unsent copies")
+                        Text("Join with a Link…", tableName: "SharedPlans", comment: "Title menu item")
                     } icon: {
-                        Image(systemName: "rectangle.stack")
+                        Image(systemName: "link")
+                    }
+                }
+                if hasArchivedPlans {
+                    Button {
+                        navigationPath.append(.archivedPlans)
+                    } label: {
+                        Label {
+                            Text("Archived Plans", tableName: "SharedPlans", comment: "Title menu item and screen title")
+                        } icon: {
+                            Image(systemName: "archivebox")
+                        }
                     }
                 }
             }
         }
     }
 
+    /// An inline picker of plans, each with "C104 · 6 people" under its
+    /// name, so the checkmark and VoiceOver selection come from the system.
+    private func planPicker(
+        _ plans: [SharedPlan],
+        planID: String,
+        @ViewBuilder label: () -> some View
+    ) -> some View {
+        Picker(
+            selection: Binding(
+                get: { primaryPlanID ?? planID },
+                set: { selectPrimaryPlan($0) }
+            )
+        ) {
+            ForEach(plans) { plan in
+                Button {} label: {
+                    Text(verbatim: plan.name)
+                    Text(verbatim: planSubtitle(plan))
+                }
+                .tag(plan.id)
+            }
+        } label: {
+            label()
+        }
+        .pickerStyle(.inline)
+    }
+
+    /// "C104 · 6 people", or "C104" before the member list has loaded.
+    private func planSubtitle(_ plan: SharedPlan) -> String {
+        let event = "C\(plan.comiketNo)"
+        guard let members = store.membersByPlanID[plan.id] else { return event }
+        let count = members.count { $0.membershipStatus == .active }
+        return event + SharedPlanText.separator
+            + String(localized: "\(count) people", table: "SharedPlans", comment: "How many people are in the plan")
+    }
+
+    /// Comikets other than the open catalog's with active plans.
+    private var otherComikets: [Int] {
+        Array(Set(allActivePlans.map(\.comiketNo)).subtracting(comiketNo.map { [$0] } ?? [])).sorted()
+    }
+
+    private var hasArchivedPlans: Bool {
+        store.plans.contains { $0.lifecycle == .archived } || !store.recoveryDocuments.isEmpty
+    }
+
+    private var isCirclemsLinked: Bool {
+        AppData.profileStore.profile?.identities.contains { $0.provider == "circlems" } ?? false
+    }
+
     @ViewBuilder
     private var primaryPlanHome: some View {
-        if !store.isLoaded || !hasLoadedPrimaryPreference || (activePlans.isEmpty && !hasRefreshed) {
+        if !store.isLoaded || !hasLoadedPrimaryPreference || (allActivePlans.isEmpty && !hasRefreshed) {
             SharedPlanLoadingPlan()
                 .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
                 .navigationBarTitleDisplayMode(.inline)
         } else if let primaryPlan {
             planScreen(planID: primaryPlan.id)
                 .id(primaryPlan.id)
-        } else if activePlans.isEmpty {
+        } else if allActivePlans.isEmpty {
             SharedPlanIntro(
                 isSignedIn: currentUserID != nil,
                 createUnavailableReason: createUnavailableReason,
@@ -333,28 +409,28 @@ struct SharedPlansScreen: View {
     }
 
     /// Toolbar for the tab root when no plan is open. Archived plans and
-    /// recovery copies stay reachable even when no active plan exists.
+    /// unsent copies stay reachable even when no active plan exists.
     @ToolbarContentBuilder
     private var planListToolbar: some ToolbarContent {
-        if !archivedPlans.isEmpty || !store.recoveryDocuments.isEmpty {
+        if hasArchivedPlans {
             ToolbarItem(placement: .topBarLeading) {
                 Button {
-                    presentedSheet = .allPlans
+                    navigationPath.append(.archivedPlans)
                 } label: {
                     Label {
-                        Text("All Plans…", tableName: "SharedPlans", comment: "Title menu item: every plan, archived plans and unsent copies")
+                        Text("Archived Plans", tableName: "SharedPlans", comment: "Title menu item and screen title")
                     } icon: {
-                        Image(systemName: "rectangle.stack")
+                        Image(systemName: "archivebox")
                     }
                 }
-                .accessibilityIdentifier("shared-plan-switcher-button")
+                .accessibilityIdentifier("shared-plan-archived-plans")
             }
         }
     }
 
     private var primaryPlan: SharedPlan? {
         guard let primaryPlanID else { return nil }
-        return activePlans.first { $0.id == primaryPlanID }
+        return allActivePlans.first { $0.id == primaryPlanID }
     }
 
     /// The selected plan, when this member can sync it.
@@ -371,7 +447,7 @@ struct SharedPlansScreen: View {
     }
 
     private var activePlanSignature: String {
-        activePlans.map(\.id).joined(separator: ",")
+        allActivePlans.map(\.id).joined(separator: ",")
     }
 
     private var canCreatePlan: Bool {
@@ -396,15 +472,12 @@ struct SharedPlansScreen: View {
         return nil
     }
 
-    private var pendingPlanIDs: Set<String> {
-        Set((store.pendingRESTWrites + store.quarantinedRESTWrites).map(\.planID))
-    }
-
     private func reconcilePrimaryPlan() {
         guard store.isLoaded, hasLoadedPrimaryPreference else { return }
         let resolvedPlanID = SharedPlanPrimaryPlanPreference.resolvedPlanID(
             primaryPlanID,
-            among: activePlans
+            among: allActivePlans,
+            openComiket: comiketNo
         )
         guard resolvedPlanID != primaryPlanID else { return }
         primaryPlanID = resolvedPlanID
@@ -417,7 +490,7 @@ struct SharedPlansScreen: View {
     }
 
     private func selectPrimaryPlan(_ planID: String) {
-        guard activePlans.contains(where: { $0.id == planID }) else { return }
+        guard allActivePlans.contains(where: { $0.id == planID }) else { return }
         primaryPlanID = planID
         primaryPlanPreference.setPlanID(
             planID,
@@ -425,11 +498,6 @@ struct SharedPlansScreen: View {
             comiketNo: comiketNo
         )
         navigationPath.removeAll()
-        presentedSheet = nil
-    }
-
-    private func queueOpeningPlan(_ planID: String) {
-        queuedRoute = .plan(planID)
         presentedSheet = nil
     }
 
@@ -486,181 +554,16 @@ struct SharedPlansScreen: View {
         presentedSheet = .create(comiketNo: comiketNo)
     }
 
+    /// Active plans for the open catalog's Comiket.
     private var activePlans: [SharedPlan] {
-        store.plans.filter {
-            (comiketNo == nil || $0.comiketNo == comiketNo)
-                && $0.lifecycle == .active
-        }
+        allActivePlans.filter { comiketNo == nil || $0.comiketNo == comiketNo }
     }
 
-    private var archivedPlans: [SharedPlan] {
-        store.plans.filter {
-            (comiketNo == nil || $0.comiketNo == comiketNo)
-                && $0.lifecycle == .archived
-        }
+    /// Active plans for every Comiket; the tab can show any of them (§4.3).
+    private var allActivePlans: [SharedPlan] {
+        store.plans.filter { $0.lifecycle == .active }
     }
 
-}
-
-private struct SharedPlanSwitcherSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let activePlans: [SharedPlan]
-    let archivedPlans: [SharedPlan]
-    let recoveryDocuments: [SharedPlanRecoveryDocument]
-    let visiblePlanIDs: Set<String>
-    let primaryPlanID: String?
-    let pendingPlanIDs: Set<String>
-    let canCreate: Bool
-    let comiketNo: Int?
-    let onSelectPrimary: (String) -> Void
-    let onOpenArchived: (String) -> Void
-    let onCreate: (Int) -> Void
-    let onJoin: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Your plans") {
-                    ForEach(activePlans) { plan in
-                        Button {
-                            onSelectPrimary(plan.id)
-                        } label: {
-                            SharedPlanPickerRow(
-                                plan: plan,
-                                hasPendingChanges: pendingPlanIDs.contains(plan.id),
-                                isSelected: plan.id == primaryPlanID,
-                                isArchived: false
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("shared-plan-picker-\(plan.id)")
-                    }
-                }
-
-                if !archivedPlans.isEmpty {
-                    Section("Archived") {
-                        ForEach(archivedPlans) { plan in
-                            Button {
-                                onOpenArchived(plan.id)
-                            } label: {
-                                SharedPlanPickerRow(
-                                    plan: plan,
-                                    hasPendingChanges: pendingPlanIDs.contains(plan.id),
-                                    isSelected: false,
-                                    isArchived: true
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                if !recoveryDocuments.isEmpty {
-                    Section("Recovery") {
-                        ForEach(recoveryDocuments) { recovery in
-                            SharedPlanRecoveryPickerRow(
-                                recovery: recovery,
-                                canOpenPlan: visiblePlanIDs.contains(recovery.planID),
-                                onOpenPlan: onOpenArchived
-                            )
-                        }
-                    }
-                }
-
-                Section {
-                    if canCreate, let comiketNo {
-                        Button {
-                            onCreate(comiketNo)
-                        } label: {
-                            LucideLabel("Create a plan", icon: "plus")
-                        }
-                    }
-                    Button(action: onJoin) {
-                        LucideLabel("Join with an invite link", icon: "users")
-                    }
-                }
-            }
-            .navigationTitle("All plans")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .accessibilityIdentifier("shared-plan-switcher-sheet")
-    }
-}
-
-private struct SharedPlanRecoveryPickerRow: View {
-    let recovery: SharedPlanRecoveryDocument
-    let canOpenPlan: Bool
-    let onOpenPlan: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            LucideLabel("Recovery copy", icon: "database")
-                .font(.rowTitle)
-            Text("\(recovery.pendingOperationCount) item changes and \(recovery.metadataIntentCount) plan updates are available in this recovery copy.")
-                .font(.meta)
-                .foregroundStyle(.secondary)
-                .wrapsFully()
-            AdaptiveButtonRow(spacing: Spacing.small) {
-                ShareLink(item: recovery.exportText) {
-                    LucideLabel("Download recovery copy", icon: "share")
-                }
-                .buttonStyle(.secondaryAction)
-                if canOpenPlan {
-                    Button("Open") { onOpenPlan(recovery.planID) }
-                        .buttonStyle(.secondaryAction)
-                }
-            }
-        }
-    }
-}
-
-private struct SharedPlanPickerRow: View {
-    let plan: SharedPlan
-    let hasPendingChanges: Bool
-    let isSelected: Bool
-    let isArchived: Bool
-    var showsDisclosure = false
-
-    var body: some View {
-        HStack(spacing: Spacing.iconToText) {
-            LucideIcon(isArchived ? "archive" : "list-checks", size: IconSize.row)
-                .foregroundStyle(isArchived ? Color.secondary : Color.accentColor)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                Text(plan.name)
-                    .font(.rowTitle)
-                Text("C\(plan.comiketNo) · \(plan.circleKeys.count) circles")
-                    .font(.meta)
-                    .foregroundStyle(.secondary)
-            }
-            .wrapsFully()
-            .layoutPriority(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if hasPendingChanges {
-                LucideIcon("cloud-upload", size: IconSize.inline)
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel("Pending changes")
-            }
-            if isSelected {
-                LucideIcon("check", size: IconSize.inline)
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel("Current plan")
-            } else if isArchived || showsDisclosure {
-                LucideIcon("chevron-right", size: IconSize.inline)
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-        }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
 }
 
 /// On iPad, a form sheet as tall as the join form, so a short form does not
@@ -933,469 +836,4 @@ private struct SharedPlanCreateSheet: View {
             isSaving = false
         }
     }
-}
-
-/// People and Settings until the redesigned screen (§5.12) replaces it:
-/// members, invite links, export, Circle.ms favorites and archiving.
-struct SharedPlanInformationScreen: View {
-    private enum Confirmation: Identifiable {
-        case archive
-        case administrative(SharedPlanAdministrativeAction)
-
-        var id: String {
-            switch self {
-            case .archive: "archive-plan"
-            case .administrative(let action): action.id
-            }
-        }
-    }
-
-    let store: SharedPlanStore
-    @State private var editedName = ""
-    @State private var issue: String?
-    @State private var showsFavoriteImport = false
-    @State private var managementModel: SharedPlanManagementModel
-    @State private var presentedManagementSheet: SharedPlanManagementSheet?
-    @State private var confirmation: Confirmation?
-    let planID: String
-    let features: SharedPlanPresentationFeatures
-    let favoriteImportService: any CirclemsFavoriteImportServicing
-    let catalogDataSource: CirclemsDataSource?
-
-    init(
-        store: SharedPlanStore,
-        planID: String,
-        features: SharedPlanPresentationFeatures,
-        favoriteImportService: any CirclemsFavoriteImportServicing,
-        catalogDataSource: CirclemsDataSource?
-    ) {
-        self.store = store
-        self.planID = planID
-        self.features = features
-        self.favoriteImportService = favoriteImportService
-        self.catalogDataSource = catalogDataSource
-        _managementModel = State(initialValue: SharedPlanManagementModel(
-            planID: planID,
-            features: features
-        ))
-    }
-
-    var body: some View {
-        Group {
-            if let plan {
-                List {
-                    if !features.writesEnabled {
-                        SharedPlanReadOnlyNotice()
-                    }
-
-                    if !quarantinedChanges.isEmpty {
-                        Section("Changes to review") {
-                            Text("This is the latest version of the plan. Review your remaining changes.")
-                                .font(.rowSubtitle)
-                                .foregroundStyle(.orange)
-                            ForEach(quarantinedChanges) { write in
-                                VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                                    Text(quarantinedTitle(write))
-                                        .font(.rowTitle)
-                                    if let message = write.quarantineMessage {
-                                        Text(message)
-                                            .font(.meta)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Button("Discard this change", role: .destructive) {
-                                        discard(write)
-                                    }
-                                    .font(.control)
-                                }
-                            }
-                            if features.writesEnabled,
-                               quarantinedChanges.allSatisfy({
-                                $0.quarantineReason == .revisionConflict
-                            }) {
-                                // Lime fill with dark text; the system prominent
-                                // style would draw white text on the lime tint.
-                                Button("Try again with the latest plan") { retryConflict() }
-                                    .buttonStyle(.primaryAction)
-                                Button("Discard all remaining changes", role: .destructive) {
-                                    discardAllConflicts()
-                                }
-                            }
-                        }
-                    }
-
-                    Section("Plan name") {
-                        if features.writesEnabled {
-                            TextField("Plan name", text: $editedName)
-                                .disabled(plan.role != .owner || !quarantinedChanges.isEmpty)
-                                .onSubmit { saveName() }
-                            if plan.role == .owner, editedName != plan.name {
-                                Button("Save name") { saveName() }
-                            }
-                        } else {
-                            Text(plan.name)
-                        }
-                    }
-
-                    membersSection
-                    invitationLinksSection
-
-                    Section("Circle import") {
-                        Button {
-                            showsFavoriteImport = true
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                                    Text("Import Circle.ms favorites")
-                                    Text("Review and add only the circles that are not in this plan yet.")
-                                        .font(.meta)
-                                        .foregroundStyle(.secondary)
-                                }
-                            } icon: {
-                                LucideIcon("download")
-                            }
-                        }
-                    }
-
-                    if let catalogDataSource {
-                        Section {
-                            NavigationLink {
-                                SharedPlanExportScreen(
-                                    store: store,
-                                    planID: plan.id,
-                                    dataSource: catalogDataSource
-                                )
-                            } label: {
-                                LucideLabel("Export sharing plan", icon: "archive")
-                            }
-                            .accessibilityIdentifier("shared-plan-export-button")
-                        }
-                    }
-
-                    if features.writesEnabled, plan.role == .owner {
-                        VStack(alignment: .leading, spacing: Spacing.small) {
-                            Button(role: plan.lifecycle == .active ? .destructive : nil) {
-                                if plan.lifecycle == .active {
-                                    confirmation = .archive
-                                } else {
-                                    toggleArchive(plan)
-                                }
-                            } label: {
-                                Text(archiveButtonTitle(for: plan))
-                                    .font(.control)
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.roundedRectangle(radius: Radius.control))
-                            .controlSize(.large)
-                            .tint(plan.lifecycle == .active ? .red : .accentColor)
-                            .frame(maxWidth: .infinity)
-                            .disabled(!quarantinedChanges.isEmpty)
-
-                            Text(plan.lifecycle == .active
-                                ? String(localized: "Archived plans remain available but cannot be edited.")
-                                : String(localized: "Reopen this plan to make it editable again."))
-                                .font(.meta)
-                                .foregroundStyle(.secondary)
-                                .wrapsFully()
-                        }
-                        .listRowInsets(EdgeInsets(
-                            top: Spacing.small,
-                            leading: Spacing.large,
-                            bottom: Spacing.small,
-                            trailing: Spacing.large
-                        ))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    }
-
-                    if let issue {
-                        Section {
-                            Text(issue)
-                                .foregroundStyle(.orange)
-                        }
-                    }
-                }
-                .navigationTitle("Plan information")
-                .navigationBarTitleDisplayMode(.inline)
-                .accessibilityIdentifier("shared-plan-information-screen")
-                .onAppear { editedName = plan.name }
-                .onChange(of: plan.name) { _, value in editedName = value }
-                .refreshable { await managementModel.refresh(using: store) }
-                .task(id: planID) { await managementModel.load(using: store) }
-                .sheet(isPresented: $showsFavoriteImport) {
-                    SharedPlanFavoriteImportScreen(
-                        store: store,
-                        previewService: favoriteImportService,
-                        planID: plan.id,
-                        eventNumber: plan.comiketNo,
-                        features: features
-                    )
-                }
-                .sheet(item: $presentedManagementSheet) { sheet in
-                    switch sheet {
-                    case .createInvitation:
-                        SharedPlanCreateInvitationSheet(
-                            model: managementModel,
-                            store: store,
-                            presentedSheet: $presentedManagementSheet
-                        )
-                    case .createdInvitation(let invitation):
-                        SharedPlanCreatedInvitationSheet(
-                            invitation: invitation,
-                            model: managementModel
-                        )
-                    }
-                }
-                .confirmationDialog(
-                    "Confirm Shared Plan change",
-                    isPresented: Binding(
-                        get: { confirmation != nil },
-                        set: { if !$0 { confirmation = nil } }
-                    ),
-                    titleVisibility: .visible,
-                    presenting: confirmation
-                ) { item in
-                    confirmationActions(item)
-                } message: { item in
-                    Text(confirmationMessage(item))
-                }
-                .onChange(of: managementModel.actionIssue) { _, message in
-                    guard let message else { return }
-                    AppToast.showError(
-                        String(localized: "Shared Plan could not be updated"),
-                        subtitle: message
-                    )
-                    managementModel.dismissActionIssue()
-                }
-            } else {
-                FocusedActionSurface(
-                    symbolName: "exclamationmark.triangle.fill",
-                    tint: .orange
-                ) {
-                    Text("Plan not found")
-                        .font(.focusedSurfaceTitle)
-                        .wrapsFully()
-                    Text("This plan was deleted, or you no longer have access to it.")
-                        .foregroundStyle(.secondary)
-                        .wrapsFully()
-                        .padding(.top, Spacing.medium)
-                }
-            }
-        }
-    }
-
-    private var plan: SharedPlan? {
-        store.plans.first { $0.id == planID }
-    }
-
-    private var quarantinedChanges: [SharedPlanRESTWrite] {
-        store.quarantinedChanges(planID: planID)
-    }
-
-    @ViewBuilder
-    private var membersSection: some View {
-        Section {
-            if managementModel.members.isEmpty,
-               managementModel.memberIssue == nil,
-               managementModel.isRefreshing
-            {
-                SharedPlanLoadingRow(label: "Loading members")
-            } else if managementModel.members.isEmpty {
-                ContentUnavailableView(
-                    "No members available",
-                    systemImage: "person.2.slash",
-                    description: Text(
-                        managementModel.memberIssue
-                            ?? String(localized: "Pull to refresh and try again.")
-                    )
-                )
-            } else {
-                ForEach(managementModel.members) { member in
-                    SharedPlanMemberRow(
-                        member: member,
-                        canManage: managementModel.permitsMembershipAdministration
-                    ) { action in
-                        confirmation = .administrative(action)
-                    }
-                }
-                if managementModel.canLoadMoreMembers {
-                    SharedPlanLoadMoreRow(
-                        label: "Load more members",
-                        isLoading: managementModel.isLoadingMoreMembers
-                    ) {
-                        Task { await managementModel.loadMoreMembers(using: store) }
-                    }
-                }
-            }
-
-            if managementModel.permitsInvitationCreation {
-                Button {
-                    presentedManagementSheet = .createInvitation
-                } label: {
-                    Label("Add member", systemImage: "link.badge.plus")
-                }
-                .disabled(managementModel.isPerformingAction)
-                .accessibilityIdentifier("shared-plan-add-member")
-            }
-
-            if let issue = managementModel.memberIssue,
-               !managementModel.members.isEmpty
-            {
-                SharedPlanInlineIssue(message: issue) {
-                    Task { await managementModel.refresh(using: store) }
-                }
-            }
-        } header: {
-            Text("Members")
-        } footer: {
-            if managementModel.isOwner {
-                Text("Removed members remain listed so the owner can explicitly reinstate them.")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var invitationLinksSection: some View {
-        if !managementModel.visibleInvitations.isEmpty
-            || managementModel.isRefreshing
-            || managementModel.invitationIssue != nil
-        {
-            Section("Invitation links") {
-                if managementModel.visibleInvitations.isEmpty,
-                   managementModel.invitationIssue == nil,
-                   managementModel.isRefreshing
-                {
-                    SharedPlanLoadingRow(label: "Loading invitation links")
-                }
-
-                ForEach(managementModel.visibleInvitations) { invitation in
-                    SharedPlanInvitationRow(
-                        invitation: invitation,
-                        canManage: managementModel.permitsInvitationRevocation(
-                            invitationID: invitation.invitationID
-                        )
-                    ) {
-                        confirmation = .administrative(.revokeInvitation(
-                            invitationID: invitation.invitationID
-                        ))
-                    }
-                }
-
-                if managementModel.canLoadMoreInvitations {
-                    SharedPlanLoadMoreRow(
-                        label: "Load more invitation links",
-                        isLoading: managementModel.isLoadingMoreInvitations
-                    ) {
-                        Task { await managementModel.loadMoreInvitations(using: store) }
-                    }
-                }
-
-                if let issue = managementModel.invitationIssue {
-                    SharedPlanInlineIssue(message: issue) {
-                        Task { await managementModel.refresh(using: store) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func archiveButtonTitle(for plan: SharedPlan) -> LocalizedStringResource {
-        plan.lifecycle == .active ? "Archive..." : "Reopen"
-    }
-
-    @ViewBuilder
-    private func confirmationActions(_ item: Confirmation) -> some View {
-        switch item {
-        case .archive:
-            Button("Archive", role: .destructive) {
-                confirmation = nil
-                guard let plan else { return }
-                toggleArchive(plan)
-            }
-        case .administrative(let action):
-            Button(role: action.isDestructive ? .destructive : nil) {
-                confirmation = nil
-                Task { await managementModel.perform(action, using: store) }
-            } label: {
-                Text(action.confirmationButtonTitle)
-            }
-        }
-        Button("Cancel", role: .cancel) { confirmation = nil }
-    }
-
-    private func confirmationMessage(_ item: Confirmation) -> String {
-        switch item {
-        case .archive:
-            String(localized: "This plan will become read-only. You can reopen it later.")
-        case .administrative(let action):
-            action.confirmationMessage
-        }
-    }
-
-    private func quarantinedTitle(_ write: SharedPlanRESTWrite) -> String {
-        switch write.kind {
-        case .rename: String(localized: "Rename to “\(write.name ?? "")”")
-        case .archive: String(localized: "Archive")
-        case .reopen: String(localized: "Reopen")
-        case .create: String(localized: "Create plan")
-        case .acceptInvitation: String(localized: "Join from invitation")
-        case .revokeMember: String(localized: "Remove member")
-        case .reinstateMember: String(localized: "Reinstate member")
-        case .transferOwnership: String(localized: "Transfer ownership")
-        case .createInvitation: String(localized: "Create invitation")
-        case .revokeInvitation: String(localized: "Revoke invitation")
-        }
-    }
-
-    private func retryConflict() {
-        Task {
-            do {
-                try await store.retryQuarantinedMetadataChanges(planID: planID)
-                issue = nil
-            } catch { issue = error.localizedDescription }
-        }
-    }
-
-    private func discardAllConflicts() {
-        Task {
-            do {
-                try await store.discardQuarantinedMetadataChanges(planID: planID)
-                if let plan { editedName = plan.name }
-                issue = nil
-            } catch { issue = error.localizedDescription }
-        }
-    }
-
-    private func discard(_ write: SharedPlanRESTWrite) {
-        Task {
-            do {
-                try await store.discardQuarantinedWrite(id: write.id)
-                if let plan { editedName = plan.name }
-                issue = nil
-            } catch { issue = error.localizedDescription }
-        }
-    }
-
-    private func saveName() {
-        Task {
-            do {
-                try await store.renamePlan(id: planID, name: editedName)
-                issue = nil
-            } catch { issue = error.localizedDescription }
-        }
-    }
-
-    private func toggleArchive(_ plan: SharedPlan) {
-        Task {
-            do {
-                if plan.lifecycle == .active {
-                    try await store.archivePlan(id: plan.id)
-                } else {
-                    try await store.reopenPlan(id: plan.id)
-                }
-                issue = nil
-            } catch { issue = error.localizedDescription }
-        }
-    }
-
 }
