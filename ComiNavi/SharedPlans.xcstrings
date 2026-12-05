@@ -4352,41 +4352,6 @@
         }
       }
     },
-    "Nothing bought here yet" : {
-      "comment" : "Circle screen footer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing bought here yet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここではまだ買えていません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "여기서는 아직 산 게 없어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这里还没买到东西"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這裡還沒買到東西"
-          }
-        }
-      }
-    },
     "Nothing for you to buy yet" : {
       "comment" : "Empty To Buy lens title",
       "localizations" : {
@@ -7017,6 +6982,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這裡買到了 %1$lld 件 · %2$@"
+          }
+        }
+      }
+    },
+    "You haven't bought anything here yet" : {
+      "comment" : "Circle screen footer: you have bought nothing at this circle",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You haven't bought anything here yet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここで自分はまだ買っていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기서 내가 산 건 아직 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在这里还没买到东西"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在這裡還沒買到東西"
           }
         }
       }

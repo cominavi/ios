@@ -390,7 +390,7 @@ struct SharedPlanCircleFooter: View {
         let (count, total) = bought()
         Group {
             if count == 0 {
-                Text("Nothing bought here yet", tableName: "SharedPlans", comment: "Circle screen footer")
+                Text("You haven't bought anything here yet", tableName: "SharedPlans", comment: "Circle screen footer: you have bought nothing at this circle")
             } else if total > 0 {
                 Text("You bought \(count) here · \(SharedPlanText.yen(total))", tableName: "SharedPlans", comment: "Circle screen footer: how many you bought here and what they cost")
             } else {
