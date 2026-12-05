@@ -82,27 +82,40 @@ final class SharedPlanBoardUITests: XCTestCase {
     }
 
     @MainActor
-    func testEachDecideAnswerShowsItsToast() throws {
+    func testDecideToastsShowOverTheSheetAndThenThePlan() throws {
         let app = launchSummerRun()
         XCTAssertTrue(app.buttons[standRow].waitForExistence(timeout: 60))
         let notice = app.cells.matching(NSPredicate(format: "label == %@", "2 things to decide")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 15))
         notice.tap()
 
-        // The first answer's toast shows over the sheet, which has moved
-        // on to the second question.
-        let countBoth = app.buttons["decide-choice-count-both"]
-        XCTAssertTrue(countBoth.waitForExistence(timeout: 5))
-        countBoth.tap()
-        let toast = app.descendants(matching: .any)["shared-plan-toast"]
-        XCTAssertTrue(toast.staticTexts["Corrected how many 新刊 were bought"].waitForExistence(timeout: 5))
+        // An answer's toast shows over the sheet, above the question
+        // still open.
+        let next = app.buttons["decide-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.tap()
         let ren = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ren,")).firstMatch
         XCTAssertTrue(ren.waitForExistence(timeout: 5))
-
-        // The last answer closes the sheet; its toast shows on the Plan.
         ren.tap()
-        XCTAssertTrue(wait(for: app.buttons["decide-later"], toExist: false))
+        let toast = app.descendants(matching: .any)["shared-plan-toast"]
         XCTAssertTrue(toast.staticTexts["Ren buys 色紙"].waitForExistence(timeout: 5))
+        let countBoth = app.buttons["decide-choice-count-both"]
+        XCTAssertTrue(countBoth.waitForExistence(timeout: 5))
+
+        // Decide Later closes the sheet; the toast goes on over the Plan.
+        app.buttons["decide-later"].tap()
+        XCTAssertTrue(wait(for: app.buttons["decide-later"], toExist: false))
+        XCTAssertTrue(toast.staticTexts["Ren buys 色紙"].exists)
+        XCTAssertTrue(wait(for: toast, toExist: false))
+
+        // Count Both has no Undo, so it shows no toast.
+        let remaining = app.cells.matching(NSPredicate(format: "label == %@", "1 thing to decide")).firstMatch
+        XCTAssertTrue(remaining.waitForExistence(timeout: 5))
+        remaining.tap()
+        XCTAssertTrue(countBoth.waitForExistence(timeout: 5))
+        countBoth.tap()
+        XCTAssertTrue(wait(for: app.buttons["decide-later"], toExist: false))
+        XCTAssertFalse(toast.exists)
     }
 
     @MainActor
