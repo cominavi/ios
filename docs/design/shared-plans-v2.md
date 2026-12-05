@@ -37,11 +37,11 @@ The UI never says request, requester, assign, allocation, purchase need, fulfil,
 | A circle in the plan | circle | サークル | The physical booth. The UI says circle everywhere, as the rest of the app does. |
 | A thing to buy | item | アイテム | One item = the wants with the same name (and price, §3.1) at one circle. |
 | Wanting | wants, Wanted by | 欲しい、欲しい人 | "Ren ×2" means Ren wants two. "×1" is never shown. |
-| Buying for the group | buying | 買う | "Ren is buying" / 「Renが買う」. |
+| Buying for the group | buying | 買う予定 | "Ren is buying" / 「Renが買う予定」. A status line never reads the same as the 「自分が買う」 button. |
 | Done | bought | 買えた | "Bought by Ren" / 「Renが買えた」. |
 | Nobody buying | needs a buyer | 買う人募集中 | "Nobody's buying yet" / 「買う人募集中」. |
 | Unavailable | sold out | 完売 | Per item, or for the whole circle. |
-| Me | You | 自分 | "You're buying" / 「自分が買う」; chips read "You" / 「自分」. |
+| Me | You | 自分 | "You're buying" / 「自分が買う予定」; chips read "You" / 「自分」. |
 | A disagreement to settle | decide | 決める | Only for plan disagreements. Unsent changes are 「未送信の変更」 and the Profile attention page is 「対応が必要」, so the three never share a word. |
 
 English buttons and menu items use Title Case ("I'll Buy", "Mark as Bought"). Status lines, footers and body text use sentence case. Japanese uses plain forms without honorifics and says 自分 for the person holding the phone everywhere; names appear exactly as members set them.
@@ -154,7 +154,7 @@ Actor `a` throughout. Store methods: `createPurchaseNeed` (store L1805), `delete
 
 - `p` = 0 and someone else is buying: a confirmation first, "Ren is buying this. Mark it bought by you?" / 「Renが買う予定です。自分が買えたことにしますか？」 with **Bought by Me** / 「自分が買えた」. Then `p` = their unbought copies, and the writes below take their claim over.
 - A want with unclear attribution (§3.2): a confirmation naming both buyers.
-- `p` ≥ 2: a `confirmationDialog` "How many did you buy?" / 「何個買えた？」 with "All 3" / 「3個とも」, "2", "1" (up to four buttons; above 4 copies: "All 12", "1", "Other…" with a number alert).
+- `p` ≥ 2: an alert "How many did you buy?" / 「何個買えた？」 with "All 3" / 「3個とも」, "2", "1" (up to four buttons; above 4 copies: "All 12", "1", "Other…" with a number alert).
 - Otherwise the tick writes at once.
 
 The bought quantity `g` fills wants in this order: (1) wants where you have an unbought claim, oldest want first; (2) wants nobody claimed, oldest first; (3) only after the confirmation above, wants others claimed, oldest first. Per want, `take = min(remaining g, wanted − bought)`:
@@ -302,7 +302,7 @@ Pushes are places you browse; sheets are tasks that end (add, decide, correct, j
 
 ### 4.3 Which plan the tab shows
 
-- The tab shows one plan at a time: the last plan you opened for the open catalog's Comiket (stored per user and Comiket, as today in `SharedPlanManagementPresentation.swift:18-75`).
+- The tab shows one plan at a time: the last plan you opened for the open catalog's Comiket (stored per user and Comiket, as today in `SharedPlanManagementPresentation.swift:18-75`). With no stored choice, it opens the active plan changed most recently; the tab never asks which plan to open first.
 - If you have plans only for other Comikets, the tab shows the most recent one with the notice in §5.2.4.
 - The plan list for the title menu comes from `activePlans(comiketNo:)` (store L2018) for every Comiket you have plans in.
 
@@ -312,7 +312,7 @@ Pushes are places you browse; sheets are tasks that end (add, decide, correct, j
 
 Measurements are for iPhone 17 Pro (402 × 874 pt) at the default text size; every screen is also checked at 375 pt (iPhone SE, §6). Spacing tokens are ComiNavi's (`Spacing.small` 8, `.medium` 12, `.large` 16, `.screenGutter` 20). Radii stay at 16 or less on anything drawn by hand (owner rule). Glyph names are SF Symbols (Decision 47).
 
-**Buttons**: verbs and chips use `.buttonStyle(.bordered)` with `.buttonBorderShape(.capsule)` and `.tint(.primary)`, so they get the system's pressed, disabled, Increase Contrast and Button Shapes behaviour. Every lime fill (the one primary action of a screen, the selected lens) carries a near-black label (`#141414`, 9.8:1 on `#A3D21B`); white is never drawn on lime. On iOS 26 a bottom primary action is a `.glassProminent` capsule tinted lime with the label forced to near-black, inside `safeAreaBar(edge: .bottom)` with no slab; on iOS 18 it is the same capsule on a `.bar` slab with a top hairline. Sheet toolbars on iOS 26 use `Button(role: .close)`, which the system draws as a neutral glass `xmark`, and `Button(role: .confirm)`, whose `checkmark` takes the app tint: olive `#4F6B00` in both appearances (white glyph 6.1:1), never lime; on iOS 18 they are text buttons ("Cancel", "Done"). A contrast unit test asserts every label and fill pair.
+**Buttons**: Me Too, the verb and the intro's secondary button are flat capsules on `tertiarySystemFill` with a 44 pt hit area (§5.3), whose fill already shows the button shape and follows Increase Contrast; other secondary buttons use `.buttonStyle(.bordered)` with `.buttonBorderShape(.capsule)` and `.tint(.primary)`. Every lime fill (the one primary action of a screen, the selected lens) carries a near-black label (`#141414`, 9.8:1 on `#A3D21B`); white is never drawn on lime. On iOS 26 a bottom primary action is a `.glassProminent` capsule tinted lime with the label forced to near-black, inside `safeAreaBar(edge: .bottom)` with no slab; on iOS 18 it is the same capsule on a `.bar` slab with a top hairline. Sheet toolbars on iOS 26 use `Button(role: .close)`, which the system draws as a neutral glass `xmark`, and `Button(role: .confirm)`, whose `checkmark` takes the app tint: olive `#4F6B00` in both appearances (white glyph 6.1:1), never lime; on iOS 18 they are text buttons ("Cancel", "Done"). A contrast unit test asserts every label and fill pair.
 
 ### 5.1 Tab root states
 
@@ -345,8 +345,8 @@ The background is `systemGroupedBackground`.
 - **Title**: the plan name, inline, with `.toolbarTitleMenu` so the system draws "Summer run ⌄". Menu contents in §5.11. A long name truncates in the middle of the title space; the leading face pile takes about 90 pt, leaving about 190 pt for the title and its chevron at 402 pt.
 - **Subtitle** (iOS 26 `.navigationSubtitle`): "C104 · 6 people" / 「C104・6人」, replaced by the sync text when it is not up to date (§8.2). The subtitle is always present, so its line never appears or disappears.
 - **iOS 18 sync glyph**: a fixed 44 × 44 trailing toolbar item, before Add, that is empty when synced and shows `icloud.slash` (or `exclamationmark.icloud`) with opacity 0/1 otherwise; tapping it shows the sync text in a popover. The bar's height never changes.
-- **Leading item**: the **people button**, Apple's collaboration pattern (Notes, Freeform): up to three 28 pt faces overlapping by 8 pt, then "+3" in `.caption.semibold`. It opens People and Settings (§5.12); the title menu has the same destination as a labelled item. On iOS 26 the item uses `.sharedBackgroundVisibility(.hidden)` so the faces are not wrapped in a glass halo; the faces carry no rings. `.accessibilityShowsLargeContentViewer()`, label "People: Mika, Aoi, Ren and 3 more" / 「メンバー：Mika、Aoi、Ren 他3人」, hint "Opens people and settings".
-- **Trailing item**: **Add** (`plus`): opens Add to Plan (§5.8). VoiceOver "Add Circles" / 「サークルを追加」.
+- **Leading item**: the **people button**, Apple's collaboration pattern (Notes, Freeform): up to three 28 pt faces overlapping by 8 pt, then "+3" in `.caption.semibold`. It opens People and Settings (§5.12); the title menu has the same destination as a labelled item. Until §5.12 is built, both open the existing plan information screen. On iOS 26 the item uses `.sharedBackgroundVisibility(.hidden)` so the faces are not wrapped in a glass halo; the faces carry no rings. `.accessibilityShowsLargeContentViewer()`, label "People: Mika, Aoi, Ren and 3 more" / 「メンバー：Mika、Aoi、Ren 他3人」, hint "Opens people and settings".
+- **Trailing item**: **Add** (`plus`): opens Add to Plan (§5.8). VoiceOver "Add Circles" / 「サークルを追加」. It arrives with Add to Plan; until then an empty plan offers Add from Favorites and points to Explore and the Map.
 
 There is no bell and no info glyph. Notifications live in Profile; plan activity is a row in the list (§5.2.4).
 
@@ -435,17 +435,19 @@ One component for every list of items (Plan screen, Circle screen, circle detail
 | Tick | Leading, 44 × 44 pt hit area, 24 pt `circle` / `checkmark.circle.fill` (accent) aligned with line 1 | — | §5.3.3. |
 | Line 1 | Item name; price trailing | name `.body.semibold`; price `.subheadline` secondary `.monospacedDigit()` | Name wraps to 2 lines at most at default sizes. Price "¥3,000" / 「3,000円」. With no price, the price slot shows nothing, or **Add Price** (`.footnote`, borderless) once the item has anything bought. |
 | Line 2 | "Wanted by" / 「欲しい人」 in `.footnote` secondary, then one display-only chip per wanter in the order they asked; **Me Too** trailing when you are not a wanter | 44 pt band | Chips use a custom `Layout` that fits what it can, then a fixed-width "+2" slot; your chip is never the one hidden. All chips wrap at accessibility sizes. |
-| Line 3 | Status (§3.3): glyph then words; one verb trailing | `.subheadline`, 44 pt band | One line, tail truncation; the full text is in the VoiceOver label and the item sheet. |
+| Line 3 | Status (§3.3): glyph then words; one verb trailing | `.subheadline`, 44 pt band | Up to two lines at default sizes, then tail truncation; unlimited at accessibility sizes. The full text is in the VoiceOver label and the item sheet. |
 
 **Want chip** (display only, never a button): capsule 26 pt; 20 pt face, 4 pt gap, name `.footnote.semibold`, then " ×2" `.footnote` `.monospacedDigit()` only when the quantity is 2 or more; fill = member colour at 12% (light) / 22% (dark), text primary. Your chip reads "You" / 「自分」. A trailing `checkmark` (`.caption2.bold`) marks a want fully bought.
 
-**Me Too**: bordered capsule, `.controlSize(.small)`, `plus` + "Me Too" / 「自分も欲しい」. Hidden when the item is sold out.
+**Row buttons** (Me Too and the verb): a flat capsule on `tertiarySystemFill`, 30 pt visible inside a 44 pt hit area, 11 pt horizontal padding, primary label (secondary when disabled), dimmed while pressed. They read as buttons beside the display-only chips, which are tinted by member colour.
 
-**Verb** (one at most, bordered capsule, `.subheadline.semibold`):
+**Me Too**: a row button, `plus` + "Me Too" / 「自分も欲しい」 in `.footnote.semibold`. Hidden when the item is sold out.
+
+**Verb** (one at most, a row button, `.subheadline.semibold`; none while the circle is being combined, §3.6):
 
 | Verb | Shown when (first match) | Glyph |
 |---|---|---|
-| Decide / 決める | the item has an open decision | `exclamationmark.triangle` |
+| Decide / 決める | the item has an open decision | `exclamationmark.triangle`; opens the Item sheet until the Decide sheet (§5.7) is built |
 | I'll Buy / 自分が買う | a want needs a buyer, and the item is not sold out | `bag` |
 | none | otherwise | — |
 
@@ -468,7 +470,7 @@ About 80 pt. Line 2 is "for" / 「〜の分」 followed by the chips of the want
 
 #### 5.3.3 The tick
 
-The tick is the one control that records a purchase, on every screen and every day, as Reminders' circle is. Its effect is §3.4 "Bought": immediate for your own part; a confirmation when someone else is buying; a count dialog when your part is 2 or more. Haptic `.success` and `.symbolEffect(.bounce)` on the check. Disabled (with the row's reason as its VoiceOver hint) while edits are not allowed (§8.1). An item you ticked offline shows a `clock` glyph after its status, VoiceOver "Not sent yet", until the change is acknowledged.
+The tick is the one control that records a purchase, on every screen and every day, as Reminders' circle is. Its effect is §3.4 "Bought": immediate for your own part; a confirmation when someone else is buying; a count question when your part is 2 or more. Confirmations and the count question are alerts. While you are buying part of the item, the tick is filled once every copy you took is bought, whoever still has copies to buy; otherwise it is filled when every wanted copy is bought. Tapping a filled tick is Not Bought. Haptic `.success` and `.symbolEffect(.bounce)` on the check. Disabled (with the row's reason as its VoiceOver hint) while edits are not allowed (§8.1). An item you ticked offline shows a `clock` glyph after its status, VoiceOver "Not sent yet", until the change is acknowledged.
 
 #### 5.3.4 Swipe actions and context menu
 
@@ -514,7 +516,7 @@ Opened by selecting an item row. Everything about one item, with every action vi
 - Sheet, `.presentationDetents([.medium, .large])`, NavigationStack. Inline title = item name; subtitle "QP:flapper · East A04a". Toolbar: close (leading; `role: .close` on iOS 26, "Done" on iOS 18); More menu (trailing): "Edit Name and Price" / 「名前と価格を編集」 or "Fix My Name and Price" (§3.4; your own want only), "Correct Bought Count…" / 「買えた数を直す…」 (when anything is bought), "Remove for Everyone…" / 「全員分を削除…」 (destructive, confirmation "Remove 新刊セット for Aoi, Ren and you?" / 「Aoi、Ren、自分の新刊セットを削除しますか？」; disabled when anything is bought).
 - **List** (inset grouped):
   1. **Summary** (clear row): status (§3.3) at `.headline`, then `.subheadline` secondary "¥3,000 each · 3 wanted · ¥9,000 in all" / 「1個3,000円・3個・合計9,000円」. When bought and no price: **Add Price** / 「価格を入力」 (alert with a ¥ number field; writes `pp.`).
-  2. **Who Wants It** / 「欲しい人」: one row per want, not a link: 32 pt face, name `.body`, ×N trailing `.body.monospacedDigit()` from 2; subtitle `.footnote` secondary with that want's buyer: "Ren is buying" / 「Renが買う」, "Bought by Ren" / 「Renが買えた」, "Needs a buyer" / 「買う人募集中」, "Ren, Hina — check with each other" / 「Ren、Hina — 確認してください」. **Your row** is a `Stepper` labelled "You · ×1" (minimum = bought for you, maximum 999), with **Remove My Want** / 「自分の分を削除」 under it (§3.4). When you are not a wanter, the last row is **I Want This Too** / 「自分も欲しい」 (`plus.circle`, accent text).
+  2. **Who Wants It** / 「欲しい人」: one row per want, not a link: 32 pt face, name `.body`, ×N trailing `.body.monospacedDigit()` from 2; subtitle `.footnote` secondary with that want's buyer: "Ren is buying" / 「Renが買う予定」, "Bought by Ren" / 「Renが買えた」, "Needs a buyer" / 「買う人募集中」, "Ren, Hina — check with each other" / 「Ren、Hina — 確認してください」. **Your row** is a `Stepper` labelled "You · ×1" (minimum = bought for you, maximum 999), with **Remove My Want** / 「自分の分を削除」 under it (§3.4). When you are not a wanter, the last row is **I Want This Too** / 「自分も欲しい」 (`plus.circle`, accent text), unless the bottom capsule is already I Want This Too.
   3. **Buying** / 「買う人」, rows that apply:
      - **Put on Someone's List…** / 「誰かの買う物にする…」: a `Menu` of active members other than you ("Put on Aoi's List" / 「Aoiの買う物にする」), when a want needs a buyer.
      - **Buy It Instead…** / 「代わりに自分が買う…」, when someone else is buying.
@@ -564,6 +566,7 @@ From the Circle screen, a "Nothing wanted yet" row, circle detail, and after add
 
 - **Add to Plan** opens Add an Item (§5.9) for this circle in the tab's current plan. With several plans for this Comiket, the sheet's title is a plan menu. When the circle is already in the plan, the control is **In Plan** / 「プランに追加済み」 with `checkmark`, a `Menu`: "Add an Item", "Open in Summer run" / 「夏コミ買い出しで開く」, "Remove from Plan…". Add to Plan and In Plan are two fixed-width controls that swap, never one menu whose label changes width (dx §12.2 #16).
 - **"In Summer run" section** (shown when the circle is in a plan): header "In Summer run" / 「夏コミ買い出し」; item rows (§5.3); "Add an Item". "Open in Summer run" in the section footer switches to the Shared Plans tab and pushes the Circle screen. This section never pushes the plan inside the circle detail's own stack.
+- Until Add to Plan and the "In Summer run" section are built, circle detail keeps its per-plan list of wanted items, and each row pushes that plan's Circle screen (§5.4) in circle detail's own stack, with the plan's sync held while it is open.
 - From the Circle screen, "Circle Page" presents circle detail as a sheet with its "In plan" section hidden, so there is no route back into the plan from inside the plan.
 - Signed out: **Add to Plan** reads "Plan with Friends" / 「友達とプラン」 and presents sign-in.
 
@@ -590,6 +593,7 @@ Plans                                         (inline Picker)
 - The plans are an inline `Picker`, so the checkmark and the VoiceOver selection come from the system. A plan with unread events shows a dot in its subtitle row.
 - **Rename** is a `RenameButton` with `.navigationTitle($name)`, editing the title in place (`renamePlan`, store L953). Editors do not see it.
 - **Invite People…** pushes People and Settings with the Share Invite Link row (§5.14).
+- Rename, Invite People… and Who Owes Whom arrive with §5.12, §5.14 and §5.18. Until then the menu holds Plans, People and Settings, New Plan…, Join with a Link… and, when there are archived plans or unsent copies, **All Plans…**, which opens the existing plan list with both.
 - **Archived Plans** pushes a list; opening one shows the Plan screen read-only with the notice "Archived. Only Mika can reopen it." / 「アーカイブ済み。再開できるのはMikaだけです。」 and, for the owner, **Reopen** (`reopenPlan`).
 
 ### 5.12 People and Settings
@@ -914,6 +918,21 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 67. **A correction downward takes back the newest claim's copies first.** It mirrors the upward fill order (oldest claim first), so a mistaken tick and its correction cancel on the same person.
 68. **Sold-out items that are not fully bought leave To Buy and Needs a Buyer.** Nothing there can be bought; the item stays in All with its sold-out status.
 69. **A screen's start and stop of sync are not counted; plan-wide holds are.** The existing screens call start on appear and stop on disappear without pairing across navigation, while a hold lives exactly as long as the view task that took it.
+70. **The Plan, Circle and Item screens live in `Features/SharedPlans/Plan`, with one `SharedPlanPlanModel` per plan kept by the tab root and one action center per presented screen.** The Plan screen, its Circle screens and its sheets read one board, so a change shows on all of them at once and a friend's change is highlighted once (§7.2). Each presented screen gets its own center, so a question or an Undo toast always shows over the screen that asked.
+71. **Day and hall headers are plain list sections placed exactly like the cards.** An inset grouped cell masks its rounded corners, which cut off the first glyph of a header's last line.
+72. **Questions (confirmations and how many you bought) are alerts.** On iOS 26 a confirmation dialog is a popover pointing at the view it is attached to; the tick that asks lives in a UIKit cell, so the arrow pointed at another row.
+73. **Me Too and the verb are flat capsules on `tertiarySystemFill` with a 44 pt hit area.** Small bordered buttons drew heavy grey pills with 28 pt targets, and they looked like the member chips beside them, which are not buttons.
+74. **Status lines wrap to two lines.** At one line, "Ren and Sora are both buying" lost its verb in English at 402 pt, and the status is the line people read.
+75. **A circle being combined shows no verb.** Nothing there can change until the combine finishes (§3.6), so a verb could only fail.
+76. **Your tick follows your own errand.** When you buy part of an item, the tick fills once your copies are bought; without this, a tick you had just tapped stayed empty while others still had copies to buy, and a second tap asked to take theirs over.
+77. **The Item sheet does not list I Want This Too when the bottom capsule is I Want This Too.** The same action twice on one screen read as two different actions.
+78. **Japanese buying statuses end in 予定 (「Renが買う予定」, 「自分が買う予定」).** 「自分が買う」 is the button; a status with the same words read as a second button.
+79. **With no stored choice, the tab opens the active plan changed most recently.** A list asking which plan to open put a step before every plan on a new device; §5.1 has no such state.
+80. **Until Add to Plan is built, circle detail pushes the plan's Circle screen.** The old editor it pushed is deleted, and the Circle screen is the one place that shows a circle's items with every action and its notes.
+81. **The people button opens the existing plan information screen, the Decide verb opens the Item sheet, and Add (+), Rename, Invite People… and Who Owes Whom wait for their own screens (§5.7, §5.8, §5.12, §5.14, §5.18).** Each is a screen of its own; the Plan screen's rows and verbs do not depend on them.
+82. **The Plan screen has no inbox bell.** Notifications belong to Profile (§5.2.2, `profile-v2.md`), which carries the inbox entry. Until Profile shows the inbox, the inbox screen has no entry point; invitation links still open the invitation sheet.
+83. **summer-run's first friend step adds アクキー at smycke, the first circle of Day 1.** The scroll-anchoring UI test (§7.3) needs a new row above what you are reading.
+84. **Notes are saved through the store's memo drafts.** Each edit is kept on the device as a draft and committed with the §9.8 merge after 5 s idle, when the field loses focus, when you leave and when the app goes to the background. The drafts already survive a relaunch and carry the base text the merge needs.
 
 ## 13. Open questions
 
