@@ -672,6 +672,7 @@ struct SharedPlanUndoToast: View {
     let undo: () -> Void
     let dismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var height: CGFloat = 0
     /// The toast's height while its place still takes taps after it goes.
     @State private var shield: CGFloat?
@@ -682,18 +683,39 @@ struct SharedPlanUndoToast: View {
     /// the row underneath.
     static let shieldDuration: Duration = .milliseconds(650)
 
+    /// At accessibility sizes the message takes the full width, up to four
+    /// lines, and Undo sits under it, so neither the item's name nor the
+    /// button's word is cut.
+    private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    @ViewBuilder private var chrome: some View {
+        if isStacked {
+            let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+            shape.fill(.regularMaterial)
+                .overlay(shape.strokeBorder(Color.hairline, lineWidth: 0.5))
+        } else {
+            Capsule().fill(.regularMaterial)
+                .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 0.5))
+        }
+    }
+
     var body: some View {
         ZStack {
             if let offer {
-                HStack(spacing: 12) {
+                let layout = isStacked
+                    ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     Text(verbatim: offer.message)
                         .font(.subheadline)
-                        .lineLimit(2)
+                        .lineLimit(isStacked ? 4 : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if offer.record != nil {
                         Button(action: undo) {
                             Text("Undo", tableName: "SharedPlans", comment: "Button on the toast after a change")
                                 .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
@@ -702,11 +724,10 @@ struct SharedPlanUndoToast: View {
                     }
                 }
                 .padding(.leading, 18)
-                .padding(.trailing, offer.record == nil ? 18 : 10)
-                .padding(.vertical, 8)
+                .padding(.trailing, offer.record == nil || isStacked ? 18 : 10)
+                .padding(.vertical, isStacked ? 14 : 8)
                 .frame(minHeight: 52)
-                .background(.regularMaterial, in: .capsule)
-                .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 0.5))
+                .background { chrome }
                 .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
