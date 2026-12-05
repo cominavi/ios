@@ -1,0 +1,74 @@
+{
+  "schema": "cominavi.registration",
+  "schemaVersion": 1,
+  "comiketNo": 108,
+  "catalogSha256": "8ba60301ce35f1c9c3ba49033235175ababf92655724e1f5a55fb5120e20ba56",
+  "halls": [
+    {
+      "area": "西１",
+      "areaId": 9,
+      "mapId": 3,
+      "hall": "hall.w1",
+      "controlPoints": [
+        {
+          "label": "NW inner corner",
+          "map": [
+            0,
+            0
+          ],
+          "lngLat": [
+            139.7943,
+            35.6294
+          ],
+          "residualMeters": 0.31
+        },
+        {
+          "label": "NE inner corner",
+          "map": [
+            1800,
+            0
+          ],
+          "lngLat": [
+            139.795,
+            35.6294
+          ],
+          "residualMeters": 0.28
+        },
+        {
+          "label": "SE inner corner",
+          "map": [
+            1800,
+            2680
+          ],
+          "lngLat": [
+            139.795,
+            35.6283
+          ],
+          "residualMeters": 0.35
+        },
+        {
+          "label": "SW inner corner",
+          "map": [
+            0,
+            2680
+          ],
+          "lngLat": [
+            139.7943,
+            35.6283
+          ],
+          "residualMeters": 0.3
+        }
+      ],
+      "transform": [
+        3.888889e-07,
+        0,
+        139.7943,
+        0,
+        -4.104478e-07,
+        35.6294
+      ],
+      "rmsMeters": 0.31,
+      "checkedOn": "2026-12-06"
+    }
+  ]
+}

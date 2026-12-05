@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cominavi.net/schema/map/registration.v1.schema.json",
+  "title": "ComiNavi table registration for one Comiket",
+  "type": "object",
+  "required": [
+    "schema",
+    "schemaVersion",
+    "comiketNo",
+    "catalogSha256",
+    "halls"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cominavi.registration"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "comiketNo": {
+      "type": "integer",
+      "minimum": 100
+    },
+    "catalogSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "halls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "area",
+          "areaId",
+          "mapId",
+          "hall",
+          "controlPoints",
+          "transform",
+          "rmsMeters",
+          "checkedOn"
+        ],
+        "properties": {
+          "area": {
+            "type": "string",
+            "minLength": 1
+          },
+          "areaId": {
+            "type": "integer"
+          },
+          "mapId": {
+            "type": "integer"
+          },
+          "hall": {
+            "$ref": "common.v1.schema.json#/$defs/id"
+          },
+          "controlPoints": {
+            "type": "array",
+            "minItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "map",
+                "lngLat",
+                "residualMeters"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "map": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "lngLat": {
+                  "$ref": "common.v1.schema.json#/$defs/position"
+                },
+                "residualMeters": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "transform": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 6,
+            "maxItems": 6
+          },
+          "rmsMeters": {
+            "type": "number",
+            "minimum": 0
+          },
+          "checkedOn": {
+            "$ref": "common.v1.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

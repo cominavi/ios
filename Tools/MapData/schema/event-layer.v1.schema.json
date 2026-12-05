@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cominavi.net/schema/map/event-layer.v1.schema.json",
+  "title": "ComiNavi event layer for one Comiket",
+  "type": "object",
+  "required": [
+    "type",
+    "schema",
+    "schemaVersion",
+    "comiketNo",
+    "publishedAt",
+    "informationAsOf",
+    "days",
+    "tickets",
+    "pending",
+    "features"
+  ],
+  "properties": {
+    "type": {
+      "const": "FeatureCollection"
+    },
+    "schema": {
+      "const": "cominavi.event-layer"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "comiketNo": {
+      "type": "integer",
+      "minimum": 100
+    },
+    "publishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "informationAsOf": {
+      "$ref": "common.v1.schema.json#/$defs/date"
+    },
+    "days": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "day",
+          "date"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "date": {
+            "$ref": "common.v1.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "tickets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "source",
+          "checkedOn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "$ref": "common.v1.schema.json#/$defs/localizedText"
+          },
+          "entryTime": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "days": {
+            "$ref": "common.v1.schema.json#/$defs/days"
+          },
+          "source": {
+            "$ref": "#/$defs/officialSource"
+          },
+          "checkedOn": {
+            "$ref": "common.v1.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "what"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectedBy": {
+            "$ref": "common.v1.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    }
+  },
+  "$defs": {
+    "officialSource": {
+      "allOf": [
+        {
+          "$ref": "common.v1.schema.json#/$defs/source"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "official",
+                "officialX"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ticketIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "feature": {
+      "type": "object",
+      "required": [
+        "type",
+        "geometry",
+        "properties"
+      ],
+      "properties": {
+        "type": {
+          "const": "Feature"
+        },
+        "properties": {
+          "allOf": [
+            {
+              "$ref": "common.v1.schema.json#/$defs/commonProperties"
+            }
+          ],
+          "required": [
+            "days"
+          ],
+          "properties": {
+            "class": {
+              "enum": [
+                "hallUse",
+                "area",
+                "entrance",
+                "queueArea",
+                "route"
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/officialSource"
+            },
+            "days": {
+              "$ref": "common.v1.schema.json#/$defs/days"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "hallUse"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "type": "null"
+              },
+              "properties": {
+                "required": [
+                  "hall",
+                  "purpose"
+                ],
+                "properties": {
+                  "hall": {
+                    "$ref": "common.v1.schema.json#/$defs/id"
+                  },
+                  "purpose": {
+                    "enum": [
+                      "circles",
+                      "corporate",
+                      "cosplay",
+                      "changingRoom",
+                      "closed",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "area"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/polygon"
+              },
+              "properties": {
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "cosplay",
+                      "changingRoom",
+                      "ticketExchange",
+                      "corporate",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "entrance"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/point"
+              },
+              "properties": {
+                "required": [
+                  "tickets",
+                  "name"
+                ],
+                "properties": {
+                  "tickets": {
+                    "$ref": "#/$defs/ticketIds"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "queueArea"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/polygon"
+              },
+              "properties": {
+                "required": [
+                  "tickets"
+                ],
+                "properties": {
+                  "tickets": {
+                    "$ref": "#/$defs/ticketIds"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "route"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/lineString"
+              },
+              "properties": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "arrival",
+                      "exit",
+                      "transfer"
+                    ]
+                  },
+                  "tickets": {
+                    "$ref": "#/$defs/ticketIds"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
