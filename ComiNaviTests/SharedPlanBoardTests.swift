@@ -143,6 +143,9 @@ final class SharedPlanBoardTests: XCTestCase {
         XCTAssertEqual(want.buyer("ren")?.boughtPart, 0)
         XCTAssertEqual(want.buyer("hina")?.boughtPart, 1)
         XCTAssertFalse(want.isAttributionUnclear)
+        // Hina is done, so only Ren is still buying.
+        let partly = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(partly.status, .buying(buyerUserIDs: ["ren"], bought: 1, wanted: 2))
 
         try await plan.bought(need, 2, by: "ren")
         var item = try await plan.onlyItem(me: "mika")

@@ -189,7 +189,9 @@ struct SharedPlanBoard: Equatable, Sendable {
         case soldOut(reporterUserID: String?, bought: Int, wanted: Int, wholeCircle: Bool)
         /// Rule 3. Empty when nobody's copy can be named.
         case bought(byUserIDs: [String])
-        /// Rule 4.
+        /// Rule 4. The buyers who still have copies to buy, so someone who
+        /// has finished is not named as buying; every buyer while it is
+        /// unclear whose copy was bought.
         case buying(buyerUserIDs: [String], bought: Int, wanted: Int)
         /// Rule 5.
         case needsBuyer(NeedsBuyer)
@@ -694,7 +696,15 @@ private struct CircleDerivation {
         }
         let uncovered = wants.filter { $0.unclaimed > 0 }
         if uncovered.isEmpty {
-            return .buying(buyerUserIDs: buyerIDs, bought: bought, wanted: wanted)
+            let stillBuying = buyerIDs.filter { userID in
+                wants.contains { ($0.buyer(userID)?.unbought ?? 0) > 0 }
+            }
+            let isUnclear = wants.contains(where: \.isAttributionUnclear)
+            return .buying(
+                buyerUserIDs: stillBuying.isEmpty || isUnclear ? buyerIDs : stillBuying,
+                bought: bought,
+                wanted: wanted
+            )
         }
         if let departed = uncovered.lazy.compactMap({ $0.departedClaims.keys.sorted().first }).first {
             return .needsBuyer(.buyerLeft(departed))
