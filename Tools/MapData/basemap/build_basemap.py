@@ -22,6 +22,7 @@ the ways listed in `OSM_BUILDINGS`.
 
 import argparse
 import json
+import os
 import math
 
 CHECKED_ON = "2026-12-06"
@@ -115,14 +116,19 @@ def feature(geometry, **props):
 
 
 def centroid(ring):
+    """Area centroid, computed in local metres: in raw degrees the shoelace
+    terms nearly cancel and the result drifts by metres."""
+    lng0, lat0 = ring[0]
+    kx = math.cos(math.radians(lat0))
+    pts = [((x - lng0) * kx, y - lat0) for x, y in ring]
     a = cx = cy = 0.0
-    for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         k = x0 * y1 - x1 * y0
         a += k
         cx += (x0 + x1) * k
         cy += (y0 + y1) * k
     a /= 2
-    return cx / (6 * a), cy / (6 * a)
+    return lng0 + cx / (6 * a) / kx, lat0 + cy / (6 * a)
 
 
 # --- Buildings: OpenStreetMap ways -----------------------------------------
@@ -136,7 +142,8 @@ OSM_BUILDINGS = [
 ]
 
 # --- Halls: inner walls on the official plan --------------------------------
-# (id, code, levels, building transform, inset4f, plan ring, ja, en)
+# (code, levels, building transform, inset4f, plan ring). The id is
+# "hall.<code>"; the names come from HALL_NAMES and the code.
 HALLS = [
     ("E1", [1], "east", False, rect(406.68, 405.25, 463.75, 460.0)),
     ("E2", [1], "east", False, rect(347.7, 405.25, 406.68, 460.0)),
@@ -207,6 +214,7 @@ def build(osm_path):
 
     building_rings = []
     walkway_rings = []
+    hall_rings = []
     for fid, kind, way_id, name in OSM_BUILDINGS:
         way = ways[way_id]
         ring = [nodes[n] for n in way["nodes"]]
@@ -224,6 +232,7 @@ def build(osm_path):
         page_note = "4F inset of page 1" if inset4f else "1F"
         lnglat = [plan_to_lnglat(x, y, building, inset4f=inset4f) for x, y in ring]
         hid = f"hall.{code.lower()}"
+        hall_rings.append(lnglat)
         features.append(feature(
             polygon(lnglat), id=hid, **{"class": "hall"}, hall=code, levels=levels, name=name,
             source=plan_source(1, f"Inner walls, {page_note}; placed on the aerial photo by the {building} transform"),
@@ -249,7 +258,7 @@ def build(osm_path):
             checkedOn=CHECKED_ON))
 
     features.insert(0, feature(
-        site_polygon(building_rings + walkway_rings), id="site.bigsight", **{"class": "site"}, levels=[1, 2, 4],
+        site_polygon(building_rings + hall_rings + walkway_rings), id="site.bigsight", **{"class": "site"}, levels=[1, 2, 4],
         name={"ja": "東京ビッグサイト", "en": "Tokyo Big Sight"},
         source={"kind": "aerial", "url": AERIAL_URL, "note": "Envelope of the exhibition buildings and their decks"},
         checkedOn=CHECKED_ON))
@@ -259,9 +268,9 @@ def build(osm_path):
 
 
 def site_polygon(rings):
-    """The envelope of the exhibition buildings and the decks between them:
-    their union, closed over gaps narrower than 50 m. The map covers
-    OpenStreetMap inside it."""
+    """The envelope of the exhibition buildings, their halls and the decks
+    between them: their union, closed over gaps narrower than 50 m. The map
+    covers OpenStreetMap inside it, so every hall must lie inside it too."""
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
 
@@ -272,13 +281,20 @@ def site_polygon(rings):
     hull = unary_union(shapes).buffer(25, join_style="mitre").buffer(-25, join_style="mitre")
     if hull.geom_type != "Polygon":
         hull = max(hull.geoms, key=lambda g: g.area)
-    hull = hull.simplify(0.5)
+    # Simplifying can cut up to 0.5 m into an input; add the inputs back.
+    hull = unary_union([hull.simplify(0.5)] + shapes)
+    if hull.geom_type != "Polygon":
+        hull = max(hull.geoms, key=lambda g: g.area)
+    missing = sum(s.difference(hull).area for s in shapes)
+    if missing > 1.0:
+        raise SystemExit(f"site boundary leaves {missing:.0f} m² of its inputs outside")
     return polygon([(x / kx, y / ky) for x, y in hull.exterior.coords[:-1]])
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--osm", required=True)
+    ap.add_argument("--osm", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-ways.json"),
+                    help="OpenStreetMap ways and nodes (default: the snapshot next to this script)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     data = build(args.osm)

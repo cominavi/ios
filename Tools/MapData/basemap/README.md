@@ -22,12 +22,22 @@ which is the offset of their leader lines; page 2 is page 1 moved by
 ## Rebuild
 
 ```sh
-# OpenStreetMap ways (polite: one request)
-curl -s --data-urlencode 'data=[out:json];way(id:543048841,577366022,154080995,740163677,154080988);out body;>;out skel qt;' \
-  https://overpass-api.de/api/interpreter -o osm.json
-python3 Tools/MapData/basemap/build_basemap.py --osm osm.json \
+python3 Tools/MapData/basemap/build_basemap.py \
   --out ComiNavi/Resources/MapData/BigSight/base.geojson
 python3 Tools/MapData/basemap/measure_outlines.py ComiNavi/Resources/MapData/BigSight/base.geojson
+```
+
+`osm-ways.json` is the input for the five OpenStreetMap ways (543048841,
+577366022, 154080995, 740163677, 154080988) and their nodes, as of its
+`timestamp_osm_base`. © OpenStreetMap contributors, ODbL 1.0. To take later
+edits, fetch each way from the OpenStreetMap API, one request each, and pass the
+merged answer with `--osm`:
+
+```sh
+for w in 543048841 577366022 154080995 740163677 154080988; do
+  curl -s "https://api.openstreetmap.org/api/0.6/way/$w/full.json" -o "way-$w.json"; sleep 1
+done
+jq -s '{elements: (map(.elements) | add)}' way-*.json > osm.json
 ```
 
 `build_basemap.py` needs `shapely`; `measure_outlines.py` needs `numpy`,
@@ -43,3 +53,8 @@ Entrance Plaza (2F), the West Atrium (1F), and a label for each hall.
 Not yet: doorways, stairs, escalators and elevators, facilities, the 4F
 walkways between the West and South halls, the station walkways, and edge
 corrections where an OpenStreetMap footprint is more than 2 m off the photo.
+
+Measured on 2026-12-06 with `measure_outlines.py` (±6 m window): 36 of 60
+building edges lie within 2 m of the photo's edge; median 1.64 m, max 5.64 m.
+The East footprint follows the roof of the halls and leaves out the service
+strips, so the site boundary also takes in the halls.
