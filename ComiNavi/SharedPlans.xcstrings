@@ -141,6 +141,111 @@
         }
       }
     },
+    "%@ added %@" : {
+      "comment" : "Activity: someone added a circle to the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ added %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) 추가했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@添加了%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@新增了%2$@"
+          }
+        }
+      }
+    },
+    "%@ added %lld circles" : {
+      "comment" : "Activity: someone added several circles to the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ added %lld circles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lldサークルを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 서클 %2$lld곳을 추가했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@添加了 %2$lld 个社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@新增了 %2$lld 個社團"
+          }
+        }
+      }
+    },
+    "%@ added %lld prices" : {
+      "comment" : "Activity: someone recorded what several items cost",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ added %lld prices"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点の価格を入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개의 가격을 입력했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@填写了 %2$lld 件的价格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@填寫了 %2$lld 件的價格"
+          }
+        }
+      }
+    },
     "%@ added %lld wants" : {
       "comment" : "Activity: someone added several wants at one circle",
       "localizations" : {
@@ -277,6 +382,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@同時加入了它。合併後兩份清單都會保留"
+          }
+        }
+      }
+    },
+    "%@ added the price of %@: %@" : {
+      "comment" : "Activity: someone recorded what an item cost; arguments: who, the item, the price",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ added the price of %@: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@の価格を入力：%3$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@ 가격을 입력했어요: %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@填写了%2$@的价格：%3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@填寫了%2$@的價格：%3$@"
           }
         }
       }
@@ -876,6 +1016,41 @@
         }
       }
     },
+    "%@ changed %lld circles" : {
+      "comment" : "Activity: someone added and removed circles",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed %lld circles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lldサークルを変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 서클 %2$lld곳을 바꿨어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@修改了 %2$lld 个社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@修改了 %2$lld 個社團"
+          }
+        }
+      }
+    },
     "%@ changed %lld wants" : {
       "comment" : "Activity: someone changed several of their wants",
       "localizations" : {
@@ -1051,6 +1226,111 @@
         }
       }
     },
+    "%@ combined two copies of %@" : {
+      "comment" : "Activity: two copies of a circle or item added at the same time were combined into one",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ combined two copies of %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が重複した%2$@をまとめた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 두 번 추가된 %2$@을(를) 합쳤어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@合并了重复的%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@合併了重複的%2$@"
+          }
+        }
+      }
+    },
+    "%@ corrected %@ to %lld bought" : {
+      "comment" : "Activity: someone lowered how many of an item were bought",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ corrected %@ to %lld bought"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@の買えた数を%3$lldに修正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@ 구매 수를 %3$lld개로 고쳤어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把%2$@的已买数量改为 %3$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把%2$@的已買數量改為 %3$lld"
+          }
+        }
+      }
+    },
+    "%@ corrected %lld bought counts" : {
+      "comment" : "Activity: someone lowered the bought counts of several items",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ corrected %lld bought counts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点の買えた数を修正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개의 구매 수를 고쳤어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@修改了 %2$lld 件的已买数量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@修改了 %2$lld 件的已買數量"
+          }
+        }
+      }
+    },
     "%@ decided" : {
       "comment" : "Decide sheet: this person answered the question while it was open",
       "localizations" : {
@@ -1082,6 +1362,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@已決定"
+          }
+        }
+      }
+    },
+    "%@ decided about %@" : {
+      "comment" : "Activity: someone answered an open question about an item or circle",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ decided about %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@について決定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@에 대해 정했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@对%2$@做了决定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@對%2$@做了決定"
           }
         }
       }
@@ -1681,6 +1996,181 @@
         }
       }
     },
+    "%@ marked %@ available again" : {
+      "comment" : "Activity: someone cleared an item's sold-out mark",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marked %@ available again"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@の完売を取り消した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@ 품절 표시를 취소했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@取消了%2$@的售罄标记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@取消了%2$@的售罄標記"
+          }
+        }
+      }
+    },
+    "%@ marked %@ sold out" : {
+      "comment" : "Activity: someone marked an item sold out",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marked %@ sold out"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を完売にした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) 품절로 표시했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把%2$@标记为售罄"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把%2$@標記為售罄"
+          }
+        }
+      }
+    },
+    "%@ marked %lld items sold out" : {
+      "comment" : "Activity: someone marked several items sold out",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marked %lld items sold out"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点を完売にした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개를 품절로 표시했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把 %2$lld 件标记为售罄"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把 %2$lld 件標記為售罄"
+          }
+        }
+      }
+    },
+    "%@ marked everything here sold out" : {
+      "comment" : "Activity: someone marked a whole circle sold out",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marked everything here sold out"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がここを全部完売にした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 여기를 모두 품절로 표시했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@把这里标记为全部售罄"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@把這裡標記為全部售罄"
+          }
+        }
+      }
+    },
+    "%@ marked this circle available again" : {
+      "comment" : "Activity: someone cleared a whole circle's sold-out mark",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marked this circle available again"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がここの完売を取り消した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 여기 품절 표시를 취소했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@取消了这里的售罄标记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@取消了這裡的售罄標記"
+          }
+        }
+      }
+    },
     "%@ no longer wants %@" : {
       "comment" : "Activity: someone removed their own want",
       "localizations" : {
@@ -1786,6 +2276,41 @@
         }
       }
     },
+    "%@ put %@ on %@'s list" : {
+      "comment" : "Activity: someone gave an item to another person to buy; arguments: who, the item, the buyer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ put %@ on %@'s list"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を%3$@の買う物にした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) %3$@ 님이 살 목록에 넣었어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@让%3$@来买%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@讓%3$@來買%2$@"
+          }
+        }
+      }
+    },
     "%@ put %@ on your list" : {
       "comment" : "Activity: someone asked you to buy an item",
       "localizations" : {
@@ -1817,6 +2342,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@讓我來買%2$@"
+          }
+        }
+      }
+    },
+    "%@ put %lld items on %@'s list" : {
+      "comment" : "Activity: someone gave several items to another person to buy; arguments: who, how many, the buyer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ put %lld items on %@'s list"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点を%3$@の買う物にした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개를 %3$@ 님이 살 목록에 넣었어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@让%3$@来买 %2$lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@讓%3$@來買 %2$lld 件"
+          }
+        }
+      }
+    },
+    "%@ put %lld items on others' lists" : {
+      "comment" : "Activity: someone gave several items to other people to buy",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ put %lld items on others' lists"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点を他のメンバーの買う物にした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개를 다른 멤버가 살 목록에 넣었어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把 %2$lld 件交给其他成员来买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把 %2$lld 件交給其他成員來買"
           }
         }
       }
@@ -1961,6 +2556,41 @@
         }
       }
     },
+    "%@ removed %@ from the plan" : {
+      "comment" : "Activity: someone removed a circle from the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ removed %@ from the plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@をプランから外した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) 플랜에서 뺐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把%2$@移出了计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把%2$@移出了計畫"
+          }
+        }
+      }
+    },
     "%@ removed %@'s %@" : {
       "comment" : "Activity: someone removed another person's want; arguments: who removed it, whose it was, the item",
       "localizations" : {
@@ -1992,6 +2622,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@刪除了%2$@的%3$@"
+          }
+        }
+      }
+    },
+    "%@ removed %lld circles from the plan" : {
+      "comment" : "Activity: someone removed several circles from the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ removed %lld circles from the plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lldサークルをプランから外した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 서클 %2$lld곳을 플랜에서 뺐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把 %2$lld 个社团移出了计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@把 %2$lld 個社團移出了計畫"
           }
         }
       }
@@ -2167,6 +2832,181 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@賣完"
+          }
+        }
+      }
+    },
+    "%@ stopped buying %@" : {
+      "comment" : "Activity: someone will no longer buy an item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stopped buying %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を買うのをやめた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) 사지 않기로 했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@不买%2$@了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@不買%2$@了"
+          }
+        }
+      }
+    },
+    "%@ stopped buying %lld items" : {
+      "comment" : "Activity: someone will no longer buy several items",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stopped buying %lld items"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点を買うのをやめた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개를 사지 않기로 했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@不再买其中 %2$lld 件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@不再買其中 %2$lld 件"
+          }
+        }
+      }
+    },
+    "%@ took %@ off %@'s list" : {
+      "comment" : "Activity: someone said another person no longer needs to buy an item; arguments: who, the item, the buyer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ took %@ off %@'s list"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を%3$@の買う物から外した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) %3$@ 님이 살 목록에서 뺐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@让%3$@不用买%2$@了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@讓%3$@不用買%2$@了"
+          }
+        }
+      }
+    },
+    "%@ took %@ off your list" : {
+      "comment" : "Activity: someone said you no longer need to buy an item",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ took %@ off your list"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を自分の買う物から外した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$@을(를) 내가 살 목록에서 뺐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@让我不用买%2$@了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@讓我不用買%2$@了"
+          }
+        }
+      }
+    },
+    "%@ took %lld items off lists" : {
+      "comment" : "Activity: someone took several items off people's lists",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ took %lld items off lists"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$lld点を買う物から外した"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 님이 %2$lld개를 살 목록에서 뺐어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@取消了 %2$lld 件的购买安排"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@取消了 %2$lld 件的購買安排"
           }
         }
       }
@@ -14396,6 +15236,41 @@
         }
       }
     },
+    "Today" : {
+      "comment" : "Activity section: events from today",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
     "Today · Day %lld" : {
       "comment" : "Day header on the event day itself",
       "localizations" : {
@@ -15266,6 +16141,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "是，%lld 件"
+          }
+        }
+      }
+    },
+    "Yesterday" : {
+      "comment" : "Activity section: events from yesterday",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어제"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨天"
           }
         }
       }
