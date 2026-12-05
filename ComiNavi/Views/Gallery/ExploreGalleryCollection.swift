@@ -513,16 +513,36 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 for: indexPath
             ) as! ExploreGalleryCardCell
             madeCells.insert(ObjectIdentifier(cell))
-            guard let layout, let arrangements = layout.arrangements,
-                  circles.indices.contains(indexPath.item)
+            guard let arrangements = layout?.arrangements, circles.indices.contains(indexPath.item)
             else { return cell }
-            let columns = ExploreGalleryLayout.columns(forSection: indexPath.section)
+            let content = cardContent(
+                item: indexPath.item,
+                columns: ExploreGalleryLayout.columns(forSection: indexPath.section),
+                arrangements: arrangements,
+                traits: collectionView.traitCollection
+            )
+            cell.configure(with: content)
+            let circle = content.circle
+            let onSelect = parent.onSelect
+            let onLongPress = parent.onLongPress
+            cell.onOpen = { onSelect(circle.id) }
+            cell.onViewArtwork = { onLongPress(circle.id) }
+            return cell
+        }
+
+        /// What the card of `item` shows in the arrangement with `columns`.
+        private func cardContent(
+            item: Int,
+            columns: Int,
+            arrangements: ExploreGalleryArrangements,
+            traits: UITraitCollection
+        ) -> ExploreGalleryCardContent {
             let arrangement = arrangements[columns]
-            let circle = circles[indexPath.item]
+            let circle = circles[item]
             let sizes = pixelSizes(for: arrangements)
             let model = parent.model
             let bookmark = model.bookmark(for: circle)
-            cell.configure(with: ExploreGalleryCardContent(
+            return ExploreGalleryCardContent(
                 circle: circle,
                 model: model,
                 detail: arrangement.detail,
@@ -533,14 +553,24 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 artworkAspectRatio: artworkAspectRatio,
                 bookmark: bookmark,
                 favoriteColorLabel: bookmark.flatMap { favoriteColorLabels[$0.color] },
-                fonts: fonts(for: collectionView.traitCollection),
-                traits: collectionView.traitCollection
-            ))
-            let onSelect = parent.onSelect
-            let onLongPress = parent.onLongPress
-            cell.onOpen = { onSelect(circle.id) }
-            cell.onViewArtwork = { onLongPress(circle.id) }
-            return cell
+                fonts: fonts(for: traits),
+                traits: traits
+            )
+        }
+
+        /// Starts drawing, off the main thread, the text of the cards the
+        /// layout builds next (see `ExploreGalleryLayout.upcomingItems`), so
+        /// the frame that builds one finds its text drawn.
+        private func prefetchCardTexts(_ items: [(columns: Int, item: Int)]) {
+            guard let collectionView, let arrangements = layout?.arrangements, !items.isEmpty else { return }
+            let traits = collectionView.traitCollection
+            for entry in items where circles.indices.contains(entry.item) {
+                let content = cardContent(
+                    item: entry.item, columns: entry.columns, arrangements: arrangements, traits: traits
+                )
+                guard let spec = ExploreGalleryCardTextImage.Spec(content: content) else { continue }
+                guard ExploreGalleryCardTextImage.prefetch(spec) else { return }
+            }
         }
 
         #if DEBUG
@@ -949,7 +979,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 probeTime("zoomLayout") { collectionView.layoutIfNeeded() }
             }
             clipZoom(to: frame, arrangements: arrangements)
-            probeTime("coverPrefetch") { prefetchCovers(for: frame, arrangements: arrangements) }
+            probeTime("coverPrefetch") {
+                prefetchCovers(for: frame, arrangements: arrangements)
+                prefetchCardTexts(layout.upcomingItems)
+            }
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
             #endif
@@ -1322,8 +1355,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 let builds = scrolling
                     ? (self.scrollSpeed < Self.warmingScrollSpeed ? 1 : 0)
                     : ExploreGalleryLayout.warmingBudget
-                guard self.layout?.buildRestWarmItems(builds: builds, retires: ExploreGalleryLayout.retireBudget) == true
-                else {
+                let more = self.layout?.buildRestWarmItems(builds: builds, retires: ExploreGalleryLayout.retireBudget)
+                self.prefetchCardTexts(self.layout?.upcomingItems ?? [])
+                guard more == true else {
                     link.invalidate()
                     self.restWarmLink = nil
                     return

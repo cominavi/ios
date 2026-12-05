@@ -72,6 +72,11 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// for the grid where it rests now. `buildRestWarmItems(builds:retires:)` moves
     /// `aheadItems` toward it.
     private var restWarmTarget: [Int: [Int]] = [:]
+    /// The cards the next frames build ahead, by arrangement, first wanted
+    /// first: the gallery draws their text off the main thread meanwhile.
+    private(set) var upcomingItems: [(columns: Int, item: Int)] = []
+    /// How many cards of each arrangement `upcomingItems` names.
+    static let upcomingCount = 12
     /// Cells built ahead per frame, shared by every arrangement in the frame.
     static let warmingBudget = 4
     /// Cells built ahead per frame at most, when the zoom moves so fast toward
@@ -161,6 +166,7 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         // Built cells no longer wanted, with how far off they are.
         var retiring: [(columns: Int, item: Int, distance: CGFloat)] = []
         var framed: Set<Int> = []
+        var upcoming: [(columns: Int, item: Int)] = []
         for layer in zoomFrame.layers.sorted(by: { urgency($0) < urgency($1) }) {
             framed.insert(layer.columns)
             let arrangement = arrangements[layer.columns]
@@ -195,6 +201,7 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             }
             let count = max(min(allowance, limit, missing.count), 0)
             items.formUnion(missing.prefix(count))
+            upcoming += missing.dropFirst(count).prefix(Self.upcomingCount).map { (layer.columns, $0) }
             budget = max(budget - count, 0)
             limit -= count
             ahead[layer.columns] = items
@@ -239,6 +246,7 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         aheadItems = ahead.filter { !$0.value.isEmpty }
         shownItems = shown
         warmLeads = leads
+        upcomingItems = upcoming
     }
 
     // MARK: Building ahead at rest
@@ -268,6 +276,9 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
                 aheadItems[queues[index].columns, default: []].insert(item)
                 added += 1
             }
+        }
+        upcomingItems = queues.flatMap { queue in
+            queue.items.prefix(Self.upcomingCount).map { (queue.columns, $0) }
         }
         let unwanted = unwantedRestItems()
         for (columns, item) in unwanted.prefix(retires) {

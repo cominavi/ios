@@ -269,7 +269,7 @@ final class ExploreGalleryCardView: UIView {
 /// card's labels were. The bitmaps are kept by content, width and
 /// appearance, so a card built again for a circle it showed before (a zoom
 /// builds and retires cells all the time) draws no text at all.
-final class ExploreGalleryCardTextImage {
+final class ExploreGalleryCardTextImage: @unchecked Sendable {
     let image: CGImage
     /// In points.
     let size: CGSize
@@ -287,8 +287,9 @@ final class ExploreGalleryCardTextImage {
         let text: String?
     }
 
-    /// Everything the bitmap depends on.
-    struct Spec {
+    /// Everything the bitmap depends on. Its fonts and colors are only
+    /// read, so it can be drawn on any thread.
+    struct Spec: @unchecked Sendable {
         let key: String
         let width: CGFloat
         let scale: CGFloat
@@ -355,8 +356,44 @@ final class ExploreGalleryCardTextImage {
             ExploreGalleryZoomProbe.shared?.count(.textDrawn)
         #endif
         let image = render(spec)
-        cache.setObject(image, forKey: key, cost: image.image.bytesPerRow * image.image.height)
+        keep(image, forKey: key)
         return image
+    }
+
+    @MainActor
+    private static func keep(_ image: ExploreGalleryCardTextImage, forKey key: NSString) {
+        cache.setObject(image, forKey: key, cost: image.image.bytesPerRow * image.image.height)
+    }
+
+    /// Bitmaps being drawn off the main thread, by key.
+    @MainActor private static var drawing: Set<String> = []
+    /// At most this many drawn off the main thread at once.
+    static let maximumDrawing = 48
+    private static let queue = DispatchQueue(
+        label: "ExploreGalleryCardTextImage", qos: .userInitiated, attributes: .concurrent
+    )
+
+    /// Starts drawing `spec`'s bitmap off the main thread, unless it is kept
+    /// or being drawn. Returns false when it is busy and started nothing.
+    @MainActor
+    @discardableResult
+    static func prefetch(_ spec: Spec) -> Bool {
+        let key = spec.key
+        guard cache.object(forKey: key as NSString) == nil, !drawing.contains(key) else { return true }
+        guard drawing.count < maximumDrawing else { return false }
+        drawing.insert(key)
+        queue.async {
+            let image = render(spec)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    drawing.remove(key)
+                    if cache.object(forKey: key as NSString) == nil {
+                        keep(image, forKey: key as NSString)
+                    }
+                }
+            }
+        }
+        return true
     }
 
     /// Draws the block as the card's labels showed it: each line centered
