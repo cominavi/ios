@@ -101,19 +101,29 @@ file change is needed.
 
 ## Aerial photo terms
 
-The underlay is the GSI tile set 全国最新写真（シームレス）,
-`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg`, zoom 14 to
-18. The [tile list](https://maps.gsi.go.jp/development/ichiran.html) puts it in
-"基本測量成果以外で出典の記載のみで利用可能なもの": it needs no application
-under the Survey Act, only the source. Tiles read in real time by software
-need only the source, written as 「国土地理院」 or 「地理院タイル」 with a link to
-the tile list; the page shows that attribution while the photo is visible.
-The [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)
-(PDL 1.0) also ask that a work made by editing the content says so, for example
-「地理院タイル（全国最新写真（シームレス））を加工して作成」, and that it does not
-look as if GSI made it. The base map (#78) records `aerial` sources, and the
-app's attributions must carry that line. Do not bulk-download tiles: the tool
-loads only the tiles in view.
+Checked on 2026-12-06 against the GSI [tile list](https://maps.gsi.go.jp/development/ichiran.html)
+and the [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html).
+
+- **Tiles.** 全国最新写真（シームレス）,
+  `https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg`, zoom 14
+  to 18. The page requests no zoom above 18 and scales the zoom 18 tiles beyond it.
+- **Use.** The tile list puts this set in
+  "基本測量成果以外で出典の記載のみで利用可能なもの". A local tool that loads the
+  tiles in real time needs no application under the Survey Act, only the
+  attribution.
+- **Attribution.** 「地理院タイル」 (or 「国土地理院」) with a link to
+  <https://maps.gsi.go.jp/development/ichiran.html>. In English, for example,
+  "Aerial photo: GSI 地理院タイル". The page shows
+  「地理院タイル（全国最新写真（シームレス））」 with that link while the photo is
+  visible.
+- **No copies.** Do not bulk-download the tiles, and do not cache or commit
+  them into this repository or the app. The tool loads only the tiles in view,
+  from GSI, each time.
+- **Edited works.** The content terms (PDL 1.0) ask that a work made by editing
+  the content says so, for example
+  「地理院タイル（全国最新写真（シームレス））を加工して作成」, and that it does not
+  look as if GSI made it. The base map (#78) records `aerial` sources, and the
+  app's attributions must carry that line.
 
 ## Files
 
