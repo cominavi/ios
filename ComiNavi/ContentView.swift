@@ -125,6 +125,11 @@ struct ContentView: View {
         // of a text-only floating bar over the map; iPhone keeps the tab bar.
         .tabViewStyle(.sidebarAdaptable)
         .accessibilityIdentifier("app-shell")
+        .modifier(SharedPlanEventDaySyncHold(
+            store: AppData.sharedPlanStore,
+            comiket: readyDataSource?.comiket,
+            userID: AppData.profileStore.profile?.id
+        ))
         .task {
             if catalogLibrary.phase == .idle {
                 catalogLibrary.start()

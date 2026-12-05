@@ -145,6 +145,14 @@ struct SharedPlansScreen: View {
             await store.refresh()
             reconcilePrimaryPlan()
         }
+        // The selected plan syncs while this tab is visible, so friends'
+        // changes arrive before a screen opens, and a pushed screen that
+        // closes never ends the session (design §9.5).
+        .task(id: syncedPlanID) {
+            guard let syncedPlanID else { return }
+            await store.loadBoard(planID: syncedPlanID)
+            await store.holdSync(planID: syncedPlanID)
+        }
         .onChange(of: activePlanSignature) {
             reconcilePrimaryPlan()
         }
@@ -261,6 +269,12 @@ struct SharedPlansScreen: View {
     private var primaryPlan: SharedPlan? {
         guard let primaryPlanID else { return nil }
         return activePlans.first { $0.id == primaryPlanID }
+    }
+
+    /// The selected plan, when this member can sync it.
+    private var syncedPlanID: String? {
+        guard let primaryPlan, primaryPlan.role != .viewer else { return nil }
+        return primaryPlan.id
     }
 
     private var primaryPreferenceKey: String {
