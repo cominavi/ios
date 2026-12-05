@@ -3547,6 +3547,41 @@
         }
       }
     },
+    "Join my Comiket plan “%@” on ComiNavi" : {
+      "comment" : "Text shared with an invite link; the argument is the plan name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join my Comiket plan “%@” on ComiNavi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNaviの共有プラン「%@」に参加してね"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi에서 내 Comiket 플랜 “%@”에 참여해 줘"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来 ComiNavi 加入我的 Comiket 计划“%@”吧"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來 ComiNavi 加入我的 Comiket 計畫「%@」吧"
+          }
+        }
+      }
+    },
     "Join with a Link" : {
       "comment" : "Intro secondary button",
       "localizations" : {
