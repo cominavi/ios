@@ -213,7 +213,7 @@ INSET_4F_WALKWAYS = [
      [(425.0, 247.0), (440.0, 247.0), (440.0, 248.5), (451.0, 251.0), (451.0, 343.0), (420.0, 343.0),
       (413.0, 335.0), (405.0, 335.0), (405.0, 285.0), (425.0, 285.0)], [],
      "屋上展示場", "Rooftop Exhibition Area", "4F, open-air, east of W3/W4"),
-    ("walkway.s34-corridor", "corridor", [4], "south",
+    ("walkway.s34-corridor", "corridor", [4], "west",
      [(405.0, 224.0), (448.0, 224.0), (440.0, 233.0), (440.0, 250.0), (405.0, 250.0)], [],
      "南3・4ホール連絡通路", "Corridor to S3/S4", "4F, from the Rooftop Exhibition Area north to the South building"),
     ("walkway.west-atrium-4f", "atrium", [4], "west",
@@ -304,10 +304,30 @@ AERIAL_WALKWAYS = [
 ]
 
 # --- Walkways: official plan --------------------------------------------------
+# The East halls' walls on the Galleria (E1-E3 north, E4-E6 south).
+_EAST_NORTH_WALL, _EAST_SOUTH_WALL = 460.0, 493.75
+
+
+def galleria_1f():
+    """The 1F Galleria, rect(258.0, 465.3, 466.0, 487.5), with the foyer that
+    reaches each hall's wall at the middle of the hall (20 points wide)."""
+    north, south = [(319.2, _EAST_NORTH_WALL), (377.2, _EAST_NORTH_WALL), (435.2, _EAST_NORTH_WALL)], \
+        [(405.7, _EAST_SOUTH_WALL), (347.7, _EAST_SOUTH_WALL), (289.7, _EAST_SOUTH_WALL)]
+    ring = [(258.0, 465.3)]
+    for cx, wall in north:
+        ring += [(cx - 10, 465.3), (cx - 10, wall), (cx + 10, wall), (cx + 10, 465.3)]
+    ring += [(466.0, 465.3), (466.0, 487.5)]
+    for cx, wall in south:
+        ring += [(cx + 10, 487.5), (cx + 10, wall), (cx - 10, wall), (cx - 10, 487.5)]
+    ring += [(258.0, 487.5)]
+    return ring
+
+
 # (id, kind, levels, page, building transform, ring, ja, en, note)
 WALKWAYS = [
     ("walkway.east-galleria-1f", "galleria", [1], 1, "east",
-     rect(258.0, 465.3, 466.0, 487.5), "ガレリア", "Galleria", "East Galleria, 1F concourse between the hall rows"),
+     galleria_1f(), "ガレリア", "Galleria",
+     "East Galleria, 1F concourse between the hall rows, with the foyer in front of each hall's doors"),
     ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
      [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
      "ガレリア", "Galleria", "East Galleria, 2F walkway"),
@@ -333,6 +353,43 @@ WALKWAYS = [
      "2F, from the Entrance Plaza south-east to the U11 gates"),
     ("walkway.west-atrium-1f", "atrium", [1], 1, "west",
      rect(587.25, 371.5, 650.75, 430.5), "アトリウム", "Atrium", "West Atrium, 1F"),
+    ("walkway.link-space", "plaza", [1], 1, "east-new",
+     [(210.0, 467.0), (244.0, 467.0), (244.0, 469.0), (260.0, 469.0), (260.0, 484.0), (244.0, 484.0),
+      (244.0, 484.5), (210.0, 484.5)],
+     "リンクスペース", "Link Space", "1F, between E7 and E8, with the passage east to the Galleria"),
+]
+
+# --- Doorways: official plan ---------------------------------------------------
+# One point per hall wall that opens on a walkway, at the middle of the shared
+# wall; it stands for the doors along that wall. Points are on the hall's
+# outline. (id, kind, connects, levels, building transform, inset4f, point, note)
+PLAN_DOORWAYS = [
+    ("doorway.e1-galleria", "door", ("hall.e1", "walkway.east-galleria-1f"), [1], "east", False,
+     (435.2, _EAST_NORTH_WALL), "E1's wall on the Galleria"),
+    ("doorway.e2-galleria", "door", ("hall.e2", "walkway.east-galleria-1f"), [1], "east", False,
+     (377.2, _EAST_NORTH_WALL), "E2's wall on the Galleria"),
+    ("doorway.e3-galleria", "door", ("hall.e3", "walkway.east-galleria-1f"), [1], "east", False,
+     (319.2, _EAST_NORTH_WALL), "E3's wall on the Galleria"),
+    ("doorway.e4-galleria", "door", ("hall.e4", "walkway.east-galleria-1f"), [1], "east", False,
+     (405.7, _EAST_SOUTH_WALL), "E4's wall on the Galleria"),
+    ("doorway.e5-galleria", "door", ("hall.e5", "walkway.east-galleria-1f"), [1], "east", False,
+     (347.7, _EAST_SOUTH_WALL), "E5's wall on the Galleria"),
+    ("doorway.e6-galleria", "door", ("hall.e6", "walkway.east-galleria-1f"), [1], "east", False,
+     (289.7, _EAST_SOUTH_WALL), "E6's wall on the Galleria"),
+    ("doorway.e7-link-space", "opening", ("hall.e7", "walkway.link-space"), [1], "east-new", False,
+     (225.0, 484.5), "E7's wall on the Link Space"),
+    ("doorway.e8-link-space", "opening", ("hall.e8", "walkway.link-space"), [1], "east-new", False,
+     (230.0, 467.0), "E8's wall on the Link Space"),
+    ("doorway.w1-atrium", "door", ("hall.w1", "walkway.west-atrium-1f"), [1], "west", False,
+     (587.25, 401.0), "W1's wall on the Atrium"),
+    ("doorway.w2-atrium", "door", ("hall.w2", "walkway.west-atrium-1f"), [1], "west", False,
+     (650.75, 401.0), "W2's wall on the Atrium"),
+    ("doorway.w3-atrium-4f", "door", ("hall.w3", "walkway.west-atrium-4f"), [4], "west", True,
+     (363.5, 309.0), "W3's wall on the 4F Atrium gallery"),
+    ("doorway.w4-atrium-4f", "door", ("hall.w4", "walkway.west-atrium-4f"), [4], "west", True,
+     (385.0, 285.0), "W4's wall on the 4F Atrium gallery"),
+    ("doorway.w4-rooftop", "shutter", ("hall.w4", "walkway.rooftop-exhibition-area"), [4], "west", True,
+     (425.25, 268.0), "W4's wall on the Rooftop Exhibition Area"),
 ]
 
 
@@ -398,6 +455,12 @@ def build(osm_path):
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source={"kind": "aerial", "url": AERIAL_URL, "note": note},
             checkedOn=CHECKED_ON))
+
+    for fid, kind, connects, levels, building, inset4f, (x, y), note in PLAN_DOORWAYS:
+        page_note = f"{note}; 4F inset of page 1" if inset4f else note
+        features.append(feature(
+            point(*plan_to_lnglat(x, y, building, inset4f=inset4f)), id=fid, **{"class": "doorway"}, kind=kind,
+            connects=list(connects), levels=levels, source=plan_source(1, page_note), checkedOn=CHECKED_ON))
 
     for fid, kind, levels, building, outer, holes, ja, en, note in INSET_4F_WALKWAYS:
         to_ll = lambda ring: [plan_to_lnglat(x, y, building, inset4f=True) for x, y in ring]  # noqa: E731
