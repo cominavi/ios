@@ -689,7 +689,7 @@ final class UnifiedMapHostView: UIView {
         dataAttributionButton.layer.cornerCurve = .continuous
         dataAttributionButton.accessibilityLabel = String(localized: "Map data attribution")
         dataAttributionButton.accessibilityValue =
-            usesVectorBaseMap
+            self.usesVectorBaseMap
             ? "OpenStreetMap, OpenStreetMap US, OpenMapTiles, MapLibre, and \(VectorVenueAttribution.accessibilityName)"
             : "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
         dataAttributionButton.accessibilityIdentifier = "map-data-attribution-button"
@@ -707,7 +707,7 @@ final class UnifiedMapHostView: UIView {
                 ),
                 attributionAction(title: "OpenMapTiles", url: "https://www.openmaptiles.org"),
                 attributionAction(title: "MapLibre", url: "https://maplibre.org"),
-            ] + (usesVectorBaseMap
+            ] + (self.usesVectorBaseMap
                 ? [attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL)]
                 : [])
         )
@@ -999,7 +999,10 @@ final class UnifiedMapHostView: UIView {
         do {
             return try VectorVenueStyle.styleJSON(for: appearance, level: level)
         } catch {
-            assertionFailure("Unable to compose the vector venue style: \(error)")
+            // Logged, not asserted, so Debug builds reach the fallback too.
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "ComiNavi", category: "VectorVenueMap").error(
+                "Unable to compose the vector venue style: \(String(describing: error), privacy: .public)"
+            )
             return nil
         }
     }
