@@ -364,6 +364,16 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             self.onLocate = onLocate
         }
 
+        /// A finger that lands on a coasting map stops it at once, before
+        /// any gesture is recognized, as in Apple Maps.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldReceive touch: UITouch
+        ) -> Bool {
+            renderer?.stopPanInertia()
+            return true
+        }
+
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
@@ -386,6 +396,8 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             guard let mapView = host?.mapView, let renderer else { return }
             let now = CACurrentMediaTime()
             if gesture.state == .began { renderer.beginGesture() }
+            // Read before `setTranslation`, which resets the velocity.
+            let velocity = gesture.velocity(in: mapView)
             let translation = gesture.translation(in: mapView)
             if translation != .zero {
                 renderer.pan(by: translation, in: mapView)
@@ -396,10 +408,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 // A finger that rested before lifting is not a flick, even
                 // if UIKit still reports the speed of its last movement.
                 let rested = now - lastPanMovementTime > Self.flickRestInterval
-                renderer.endPan(
-                    velocity: rested ? .zero : gesture.velocity(in: mapView),
-                    in: mapView
-                )
+                renderer.endPan(velocity: rested ? .zero : velocity, in: mapView)
             }
         }
 
@@ -2012,6 +2021,13 @@ final class UnifiedBigSightScene: SKScene {
             return
         }
         panInertia = (start, nil)
+    }
+
+    /// Stops a coast where the map is now.
+    func stopPanInertia() {
+        guard panInertia != nil else { return }
+        panInertia = nil
+        endGesture()
     }
 
     private func advancePanInertia(at time: TimeInterval) {

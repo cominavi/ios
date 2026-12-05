@@ -131,6 +131,10 @@ final class UnifiedBigSightCameraPublicationTests: XCTestCase {
         XCTAssertTrue(renderer.hasActiveCameraAnimation)
         renderer.beginGesture()
         XCTAssertFalse(renderer.hasActiveCameraAnimation)
+
+        renderer.endPan(velocity: CGPoint(x: 0, y: 900), in: host.mapView)
+        renderer.stopPanInertia()
+        XCTAssertFalse(renderer.hasActiveCameraAnimation)
     }
 
     private func makeGridAlignedCampus() -> BigSightCampusScene {
