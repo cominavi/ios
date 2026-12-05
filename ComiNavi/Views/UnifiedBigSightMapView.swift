@@ -331,6 +331,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 rotation: compassInput.rotation,
                 gridAlignedRotation: compassInput.gridAlignedRotation
             )
+            host.onActivateFacility = { [weak self] facility in
+                self?.onSelectFacility(facility)
+            }
             host.onActivateVenue = { [weak self, weak renderer] mapID in
                 guard let self else { return }
                 renderer?.requestVenue(mapID)
@@ -521,6 +524,10 @@ final class UnifiedMapHostView: UIView {
     private var basemapTimeoutWorkItem: DispatchWorkItem?
     /// Opens a hall from its VoiceOver button, matching a tap on the badge.
     var onActivateVenue: ((Int) -> Void)?
+    /// Shows a facility's callout from its VoiceOver button, matching a tap
+    /// on its icon.
+    var onActivateFacility: ((BigSightFacilityLocation) -> Void)?
+    private var facilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private static let campusHintSeenKey = "map.campusHallHint.seen"
     /// Cached because accessibility refreshes on every camera frame.
     private var hasSeenCampusHint = UserDefaults.standard.bool(
@@ -994,7 +1001,8 @@ final class UnifiedMapHostView: UIView {
     }
 
     /// Exposes each visible hall badge as a button so VoiceOver users can open
-    /// a hall from the campus overview without the venue menu.
+    /// a hall from the campus overview without the venue menu, and each
+    /// visible facility icon as a button that shows its callout.
     private func updateVenueAccessibilityElements(
         renderer: UnifiedBigSightScene,
         scope: MapScreenModel.Scope
@@ -1021,6 +1029,25 @@ final class UnifiedMapHostView: UIView {
             let venueID = target.venueID
             element.onActivate = { [weak self] in
                 self?.onActivateVenue?(venueID)
+            }
+            elements.append(element)
+        }
+        for target in renderer.facilityTargets() {
+            let facility = target.facility
+            let element =
+                facilityAccessibilityElements[facility.id]
+                ?? MapVenueAccessibilityElement(accessibilityContainer: venueAccessibilityContainer)
+            facilityAccessibilityElements[facility.id] = element
+            element.accessibilityLabel = facility.name
+            element.accessibilityValue = facility.summary
+            element.accessibilityTraits = .button
+            element.accessibilityIdentifier = "map-facility-\(facility.id)"
+            element.accessibilityFrameInContainerSpace = target.frame.insetBy(
+                dx: min(0, (target.frame.width - minimumSide) / 2),
+                dy: min(0, (target.frame.height - minimumSide) / 2)
+            )
+            element.onActivate = { [weak self] in
+                self?.onActivateFacility?(facility)
             }
             elements.append(element)
         }
@@ -1569,6 +1596,7 @@ final class UnifiedBigSightScene: SKScene {
     private let userRoot = SKNode()
     private var venueMarkers: [ScreenSpaceMarker] = []
     private var facilityMarkers: [ScreenSpaceMarker] = []
+    private var facilitiesByID: [String: BigSightFacilityLocation] = [:]
     private var blockLabels: [SKLabelNode] = []
     private var minimumCameraScale: CGFloat = 1
     private var maximumCameraScale: CGFloat = 0.01
@@ -2096,7 +2124,7 @@ final class UnifiedBigSightScene: SKScene {
             }
         }
         guard let nearest else { return nil }
-        return campus.facilities.first { $0.id == nearest.id }
+        return facilitiesByID[nearest.id]
     }
 
     func facilityMarkerViewPoint(id: String) -> CGPoint? {
@@ -2178,6 +2206,7 @@ final class UnifiedBigSightScene: SKScene {
         tableLabelRoot.removeAllChildren()
         venueMarkers = []
         facilityMarkers = []
+        facilitiesByID = [:]
         blockLabels = []
         staticRoot.addChild(pedestrianRoot)
         // Markers sit outside `staticRoot`, whose alpha dims the floor plans
@@ -2360,6 +2389,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func buildFacility(_ facility: BigSightFacilityLocation) {
+        facilitiesByID[facility.id] = facility
         let presentation = facilityMarkerPresentation(facility)
         let isInsideVenue = campus.venues.contains {
             $0.contains(campusPoint: facility.center)
@@ -2964,6 +2994,21 @@ final class UnifiedBigSightScene: SKScene {
 
     /// Hall badges that are currently drawn, with frames that cover the badge
     /// and its visible title. The host exposes each one as a VoiceOver button.
+    /// Each visible facility icon and its frame in the SKView, for
+    /// VoiceOver.
+    func facilityTargets() -> [(facility: BigSightFacilityLocation, frame: CGRect)] {
+        guard let view else { return [] }
+        return facilityMarkers.compactMap { marker in
+            guard !marker.node.isHidden, marker.node.alpha > 0.05,
+                let facility = facilitiesByID[marker.id]
+            else { return nil }
+            let frame = badgeViewRect(marker)
+            // Icons off screen are not drawn, so VoiceOver skips them too.
+            guard view.bounds.intersects(frame) else { return nil }
+            return (facility, frame)
+        }
+    }
+
     func venueBadgeTargets() -> [VenueBadgeTarget] {
         guard view != nil else { return [] }
         return venueMarkers.compactMap { marker in
