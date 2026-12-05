@@ -172,10 +172,13 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             let arrangement = arrangements[layer.columns]
             let drawn = layer.weight > 0
             let inView = Set(arrangement.items(in: layer.pose.restRect(viewport)))
+            // Where a settle into it would bring it to rest.
+            let atRest = layer.restPose.map { Set(arrangement.items(in: $0.restRect(viewport))) } ?? []
             // An arrangement on screen draws its cells there itself.
             let onScreen = drawn ? inView : []
-            let candidates = arrangement.items(in: layer.pose.restRect(reach))
-                .filter { !onScreen.contains($0) }
+            let candidates = Set(arrangement.items(in: layer.pose.restRect(reach)))
+                .union(atRest)
+                .subtracting(onScreen)
             let built = (aheadItems[layer.columns] ?? []).union(shownItems[layer.columns] ?? [])
             #if DEBUG
                 let unbuilt = onScreen.subtracting(built).count
@@ -185,10 +188,11 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
                 }
             #endif
             var items = built.intersection(candidates)
-            // The cards it shows when it fades in first, then those past the
-            // edges; nearest the middle first.
+            // The cards it shows when it fades in, or when a settle brings it
+            // to rest, first, then those past the edges; nearest the middle
+            // first.
             let center = layer.pose.restPoint(middle)
-            let showsFirst = drawn ? [] : inView
+            let showsFirst = (drawn ? atRest : inView.union(atRest)).subtracting(onScreen)
             let missing = candidates.filter { !items.contains($0) }.map { item in
                 (item: item, later: showsFirst.contains(item) ? 0 : 1,
                  distance: Self.distance(arrangement.center(ofItem: item), center))

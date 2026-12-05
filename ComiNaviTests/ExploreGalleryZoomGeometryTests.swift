@@ -1560,7 +1560,7 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertNotNil(start.state.placements[1])
         XCTAssertNotNil(start.state.placements[3])
         for spread: CGFloat in [0.9, 1.1] {
-            let moved = pinch(from: 2, offsetY: 1_000, center: center, spread: spread, steps: 4)
+            let moved = pinch(from: 2, offsetY: 1_000, center: center, spread: spread)
             XCTAssertEqual(moved.tracker.warming, [1, 3], "spread \(spread)")
             let frame = arrangements.frame(for: moved.tracker.state, warming: moved.tracker.warming)
             for columns in [1, 3] {
@@ -1569,12 +1569,38 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
                 XCTAssertEqual(frame.layers.first { $0.columns == columns }?.opacity, 0)
             }
         }
-        // Past the middle of the next crossfade, the ones either side of it.
-        let further = pinch(from: 2, offsetY: 1_000, center: center, spread: 0.62, steps: 8)
+        // Past the middle of the next crossfade, slowly: the ones either side
+        // of it.
+        let further = pinch(from: 2, offsetY: 1_000, center: center, spread: 0.62, steps: 160)
         XCTAssertEqual(arrangements.nearestColumns(toLogWidth: arrangements.effectiveLogWidth(further.tracker.state)), 3)
         XCTAssertEqual(further.tracker.warming, [2, 4])
         let edge = pinch(from: 5, offsetY: 1_000, center: center, spread: 0.9, steps: 4)
         XCTAssertEqual(edge.tracker.warming, [4], "nothing past five columns")
+    }
+
+    /// A pinch fast enough to settle past the next arrangement builds ahead
+    /// the one it would settle in and every one before it, each placed from
+    /// its neighbour, so every crossfade on the way shares the card under
+    /// the fingers.
+    func testAFastPinchBuildsAheadEveryArrangementUpToTheOneItWouldSettleIn() {
+        let center = CGPoint(x: 200, y: 500)
+        let steps = 6
+        let fast = pinch(from: 2, offsetY: 1_000, center: center, spread: 0.75, steps: steps)
+        let x = arrangements.effectiveLogWidth(fast.tracker.state)
+        let nearest = arrangements.nearestColumns(toLogWidth: x)
+        let velocity = fast.tracker.releaseVelocity(at: Double(steps) / 120)
+        let target = arrangements.settleColumns(
+            logWidth: x + ExploreGalleryArrangements.releaseProjection * velocity.logWidth,
+            velocity: velocity.logWidth
+        )
+        XCTAssertGreaterThan(target, nearest + 1, "fast enough to reach past the next arrangement")
+        XCTAssertTrue(Set((nearest + 1)...target).isSubset(of: fast.tracker.warming), "\(fast.tracker.warming)")
+        let state = fast.tracker.state
+        for columns in (nearest + 2)...target {
+            XCTAssertEqual(state.links[columns]?.partner, columns - 1, "\(columns) joins from its neighbour")
+        }
+        let slow = pinch(from: 2, offsetY: 1_000, center: center, spread: 0.75)
+        XCTAssertEqual(slow.tracker.warming, arrangements.neighbours(of: 3), "a slow pinch builds only the neighbours")
     }
 
     @MainActor

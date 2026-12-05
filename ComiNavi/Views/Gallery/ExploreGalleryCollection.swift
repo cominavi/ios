@@ -706,7 +706,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     #endif
                 }
                 phase = .pinching(tracker)
-                draw(tracker.state, arrangements: arrangements, warming: tracker.warming)
+                draw(
+                    tracker.state, arrangements: arrangements, warming: tracker.warming,
+                    restPoses: restPoses(of: tracker, arrangements: arrangements)
+                )
                 pinchPictures = []
                 notePinchPicture(touchTime: now)
                 #if DEBUG
@@ -776,7 +779,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // A touch event that moves nothing draws nothing.
             guard touches != previousTouches || replaced || warmingChanged else { return }
             let moved = drawnState.map { !Self.samePicture($0, state) } ?? true
-            draw(state, arrangements: arrangements, warming: tracker.warming)
+            draw(
+                state, arrangements: arrangements, warming: tracker.warming,
+                restPoses: restPoses(of: tracker, arrangements: arrangements)
+            )
             if moved {
                 notePinchPicture(touchTime: touchTime)
             }
@@ -946,6 +952,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             _ state: ExploreGalleryZoomState,
             arrangements: ExploreGalleryArrangements,
             warming: Set<Int> = [],
+            restPoses: [Int: ExploreGalleryPose] = [:],
             changes: ExploreGalleryLayout.CellChanges = .pinch
         ) {
             guard let collectionView, let layout else { return }
@@ -961,6 +968,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             drawnState = state
             drawnWarming = warming
             var frame = arrangements.frame(for: state, warming: warming)
+            for index in frame.layers.indices {
+                frame.layers[index].restPose = restPoses[frame.layers[index].columns]
+            }
             let insets = collectionView.adjustedContentInset
             let currentY = collectionView.contentOffset.y
             // The offset a scroll would have to show this picture: the bars,
@@ -986,6 +996,32 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             #if DEBUG
                 probeWorkMilliseconds = (CACurrentMediaTime() - start) * 1_000
             #endif
+        }
+
+        /// Where each arrangement the pinch builds ahead comes to rest if the
+        /// fingers lift now and the settle takes the zoom into it: the card
+        /// under the fingers stays under them, at rest size, and the offset
+        /// comes back into the scrollable range. A pinch fast enough to carry
+        /// its settle into the next arrangement finds that arrangement's
+        /// resting screenful built (see `ExploreGalleryZoomLayer.restPose`).
+        private func restPoses(
+            of tracker: ExploreGalleryPinchTracker,
+            arrangements: ExploreGalleryArrangements
+        ) -> [Int: ExploreGalleryPose] {
+            guard let collectionView else { return [:] }
+            let viewport = viewport(of: collectionView)
+            let reference = tracker.referencePoint
+            var poses: [Int: ExploreGalleryPose] = [:]
+            for columns in tracker.warming {
+                let anchor = arrangements.pose(of: columns, in: tracker.state).restPoint(reference)
+                let offset = viewport.restOffset(
+                    y: anchor.y - reference.y,
+                    contentHeight: arrangements[columns].contentHeight,
+                    displayScale: arrangements.metrics.displayScale
+                )
+                poses[columns] = .rest(boundsOrigin: offset)
+            }
+            return poses
         }
 
         /// Runs `body`, and with the zoom probe on adds its main-thread time
@@ -1517,7 +1553,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     handOff(stopped, arrangements: arrangements)
                 } else {
                     phase = .settling(stopped, startTime: origin + time)
-                    draw(stopped.state(at: 0), arrangements: arrangements, warming: [stopped.columns], changes: .settle)
+                    draw(
+                        stopped.state(at: 0), arrangements: arrangements, warming: [stopped.columns],
+                        restPoses: [stopped.columns: stopped.restState.pose], changes: .settle
+                    )
                 }
             } else {
                 // The arrangement it settles in stays built ahead (its cells
@@ -1528,6 +1567,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     settle.state(at: time),
                     arrangements: arrangements,
                     warming: [settle.columns],
+                    restPoses: [settle.columns: settle.restState.pose],
                     changes: .settle
                 )
             }

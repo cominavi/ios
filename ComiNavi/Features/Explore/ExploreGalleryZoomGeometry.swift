@@ -311,13 +311,18 @@ struct ExploreGalleryZoomLayer: Equatable, Sendable {
     /// For a layer with zero weight: how far, in log item width, the zoom
     /// is from giving it weight. Its cells are built ahead by then.
     var lead: CGFloat = 0
+    /// Where the arrangement comes to rest if the zoom settles in it from
+    /// this frame, when it may: the cards it shows there are built ahead
+    /// with the ones it shows as it fades in, so a settle into it builds
+    /// none on screen.
+    var restPose: ExploreGalleryPose?
 }
 
 /// Everything the layout needs for one frame.
 struct ExploreGalleryZoomFrame: Equatable, Sendable {
     /// Ascending column counts. A layer with zero weight is a pre-warmed
     /// arrangement whose cells exist at zero opacity.
-    let layers: [ExploreGalleryZoomLayer]
+    var layers: [ExploreGalleryZoomLayer]
     /// The header's top edge in viewport coordinates. It follows the grid's
     /// top edge and keeps its rest size.
     let headerViewportY: CGFloat
@@ -1254,7 +1259,8 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         } else {
             rebase(on: current, arrangements: arrangements, time: time)
         }
-        warming = arrangements.neighbours(ofLogWidth: arrangements.effectiveLogWidth(state))
+        warming = Self.warming(for: arrangements.effectiveLogWidth(state), velocity: releaseVelocity(at: time),
+                               arrangements: arrangements)
         let base = state.columns
         state = arrangements.aligned(state, reference: referencePoint, warming: warming)
         if state.columns != base {
@@ -1263,6 +1269,30 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
             anchor = state.pose.restPoint(referencePoint)
         }
         return state
+    }
+
+    /// The arrangements to build ahead at log width `x`: the ones either
+    /// side of the nearest, and every one up to the arrangement a release
+    /// would settle in if the fingers went on at `velocity` for another
+    /// `releaseProjection`. A fast pinch reaches that one, or releases into
+    /// it, a few frames after it becomes a neighbour, too soon to build a
+    /// screenful of cells in. The ones in between are built too, so each
+    /// joins from its neighbour and every crossfade on the way shares the
+    /// card under the fingers.
+    static func warming(
+        for x: CGFloat,
+        velocity: ExploreGalleryVelocity,
+        arrangements: ExploreGalleryArrangements
+    ) -> Set<Int> {
+        var warming = arrangements.neighbours(ofLogWidth: x)
+        let nearest = arrangements.nearestColumns(toLogWidth: x)
+        let ahead = x + ExploreGalleryArrangements.releaseProjection * velocity.logWidth
+        let target = arrangements.settleColumns(logWidth: ahead, velocity: velocity.logWidth)
+        if target != nearest {
+            warming.formUnion(min(nearest, target)...max(nearest, target))
+            warming.remove(nearest)
+        }
+        return warming
     }
 
     /// The velocity over the last `velocityIntervals` touch intervals
