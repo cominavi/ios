@@ -232,7 +232,11 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
         } else {
             ToolbarItem(placement: .topBarLeading) { peopleButton }
         }
-        if let addCircles = navigation.addCircles, model.disabledReason == nil {
+        // Always in place, so the bar never changes between states. When
+        // editing is off it is disabled, which the toolbar draws dimmed; the
+        // subtitle beside it says why (§8.1). A toolbar button ignores a
+        // dimmed style of its own, so it cannot stay tappable to explain.
+        if let addCircles = navigation.addCircles {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     addCircles(.plus)
@@ -243,6 +247,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                         Image(systemName: "plus")
                     }
                 }
+                .disabled(model.disabledReason != nil)
                 .accessibilityIdentifier("shared-plan-add-circles-button")
             }
         }
