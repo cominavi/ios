@@ -68,15 +68,16 @@ Connecting Bridge and its walkway to the Entrance Hall, the Entrance Hall and
 Entrance Plaza, the Event Plaza, the South Concourse, the South Halls 2F
 passage and the deck to U11 (2F), the Yagura Bridge (2F) and its north
 stairs, the West Atrium (1F), on 4F the Atrium gallery, the Rooftop
-Exhibition Area, the corridor to S3/S4 and the South Halls 4F passage, 25 more
-stairs, escalators and elevators from the plans (3 of them from the 2F passage
-down into S1 and S2), the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
-33 doorways (21 between a hall and a walkway, 12 between an anteroom and the
-Galleria), and a label for each hall. On 2F every walkway joins
+Exhibition Area, the corridor to S3/S4, the South Halls 4F passage and the
+lobbies from it into S3 and S4, the 2F entrance lobbies of S1 and S2, 26 more
+stairs, escalators and elevators from the plans (4 of them from the S1 and S2
+entrance lobbies down into the halls), the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
+37 doorways (21 between a hall and a walkway, 12 between an anteroom and the
+Galleria, 4 between a South Halls lobby and its passage), and a label for each hall. On 2F every walkway joins
 the others: the Galleria, the Connecting Bridge, the Entrance Hall, the
 Entrance Plaza and everything around it. On 4F the Atrium
 gallery, the Rooftop and the corridor join W3 and W4, and the South Halls 4F
-passage joins S3 and S4. `check.py` finds every hall in one network.
+passage joins S3 and S4 through their lobbies. `check.py` finds every hall in one network.
 
 Not yet:
 

@@ -10,12 +10,8 @@
     "coordinates": [
      [
       [
-       139.7937709,
-       35.6283915
-      ],
-      [
-       139.7944013,
-       35.6276148
+       139.793149,
+       35.6291577
       ],
       [
        139.7944013,
@@ -58,18 +54,6 @@
        35.629485
       ],
       [
-       139.7958388,
-       35.629485
-      ],
-      [
-       139.7958388,
-       35.629485
-      ],
-      [
-       139.7958158,
-       35.6295142
-      ],
-      [
        139.7958005,
        35.6295337
       ],
@@ -78,8 +62,8 @@
        35.6295261
       ],
       [
-       139.7955738,
-       35.6297609
+       139.7954658,
+       35.6298803
       ],
       [
        139.7953,
@@ -90,40 +74,28 @@
        35.6301972
       ],
       [
-       139.7955684,
-       35.6301972
-      ],
-      [
-       139.7954512,
-       35.6303396
+       139.7952385,
+       35.6305981
       ],
       [
        139.7951699,
        35.6306816
       ],
       [
-       139.7951839,
-       35.6307672
-      ],
-      [
        139.7952232,
        35.6310069
       ],
       [
-       139.7961114,
-       35.6310104
+       139.795642,
+       35.6310086
       ],
       [
        139.7961122,
        35.6310104
       ],
       [
-       139.7967031,
-       35.6302825
-      ],
-      [
-       139.7968533,
-       35.6300975
+       139.7963209,
+       35.6307533
       ],
       [
        139.7968533,
@@ -146,8 +118,8 @@
        35.6300372
       ],
       [
-       139.7994881,
-       35.6312606
+       139.7982477,
+       35.6306489
       ],
       [
        139.7994881,
@@ -170,20 +142,8 @@
        35.6314089
       ],
       [
-       139.799364,
-       35.6315578
-      ],
-      [
        139.7992586,
        35.6316877
-      ],
-      [
-       139.7998895,
-       35.6320285
-      ],
-      [
-       139.7998895,
-       35.6320285
       ],
       [
        139.7998895,
@@ -210,10 +170,6 @@
        35.6327397
       ],
       [
-       139.7999263,
-       35.6327397
-      ],
-      [
        139.7998645,
        35.632819
       ],
@@ -226,20 +182,12 @@
        35.6343336
       ],
       [
-       139.79979,
-       35.6343659
+       139.7998165,
+       35.6343336
       ],
       [
        139.7997768,
        35.6343821
-      ],
-      [
-       139.7996303,
-       35.6343029
-      ],
-      [
-       139.7996303,
-       35.6343029
       ],
       [
        139.7996303,
@@ -262,28 +210,8 @@
        35.6336272
       ],
       [
-       139.79851,
-       35.6336272
-      ],
-      [
-       139.79851,
-       35.6336272
-      ],
-      [
        139.7985807,
        35.6335408
-      ],
-      [
-       139.7978326,
-       35.6331719
-      ],
-      [
-       139.7958743,
-       35.6322062
-      ],
-      [
-       139.7958743,
-       35.6322062
       ],
       [
        139.7958743,
@@ -292,14 +220,6 @@
       [
        139.7959382,
        35.6321275
-      ],
-      [
-       139.7958604,
-       35.6320891
-      ],
-      [
-       139.7958604,
-       35.6320891
       ],
       [
        139.7958604,
@@ -326,12 +246,12 @@
        35.6312419
       ],
       [
-       139.7952612,
-       35.6312381
+       139.7956182,
+       35.6312395
       ],
       [
-       139.7952694,
-       35.6312881
+       139.7952612,
+       35.6312381
       ],
       [
        139.7952694,
@@ -342,12 +262,12 @@
        35.6312881
       ],
       [
-       139.7950466,
-       35.6305027
+       139.7950467,
+       35.6305033
       ],
       [
-       139.7943994,
-       35.6301812
+       139.7950466,
+       35.6305027
       ],
       [
        139.7943994,
@@ -364,10 +284,6 @@
       [
        139.7942261,
        35.6303901
-      ],
-      [
-       139.7938034,
-       35.6309012
       ],
       [
        139.7938034,
@@ -402,18 +318,6 @@
        35.6314892
       ],
       [
-       139.7925507,
-       35.6314892
-      ],
-      [
-       139.7925507,
-       35.6314892
-      ],
-      [
-       139.7925507,
-       35.6314892
-      ],
-      [
        139.7927833,
        35.6312025
       ],
@@ -438,10 +342,6 @@
        35.630321
       ],
       [
-       139.7918685,
-       35.630321
-      ],
-      [
        139.7919243,
        35.6302531
       ],
@@ -458,20 +358,12 @@
        35.6302177
       ],
       [
-       139.7931638,
-       35.6301132
-      ],
-      [
        139.7933294,
        35.629912
       ],
       [
        139.7933222,
        35.6299081
-      ],
-      [
-       139.7934662,
-       35.6297287
       ],
       [
        139.7934662,
@@ -498,16 +390,8 @@
        35.629316
       ],
       [
-       139.7930936,
-       35.6292851
-      ],
-      [
        139.793149,
        35.6291577
-      ],
-      [
-       139.7937709,
-       35.6283915
       ]
      ]
     ]
@@ -2269,6 +2153,112 @@
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 2,
      "note": "2F, from the Entrance Hall north-east to the West Atrium's south side"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.795255,
+       35.6268828
+      ],
+      [
+       139.795178,
+       35.6269767
+      ],
+      [
+       139.7951476,
+       35.6269615
+      ],
+      [
+       139.7951546,
+       35.6269529
+      ],
+      [
+       139.7950893,
+       35.6269205
+      ],
+      [
+       139.7951592,
+       35.6268353
+      ],
+      [
+       139.795255,
+       35.6268828
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.s1-entrance-lobby-2f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "南1ホール入口ロビー（2階）",
+     "en": "S1 entrance lobby, 2F"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "Between the South Halls 2F passage and the top of the S1 entrance escalators and stairs"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7957358,
+       35.6263169
+      ],
+      [
+       139.7956709,
+       35.6263959
+      ],
+      [
+       139.7955649,
+       35.6263433
+      ],
+      [
+       139.7956298,
+       35.6262643
+      ],
+      [
+       139.7957358,
+       35.6263169
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.s2-entrance-lobby-2f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     2
+    ],
+    "name": {
+     "ja": "南2ホール入口ロビー（2階）",
+     "en": "S2 entrance lobby, 2F"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "Between the South Halls 2F passage and the top of the S2 entrance escalators and stairs"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4076,26 +4066,26 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7950283,
-     35.6271609
+     139.7951491,
+     35.6268476
     ]
    },
    "properties": {
-    "id": "doorway.s3-passage-4f",
+    "id": "doorway.s1-entrance-2f",
     "class": "doorway",
     "kind": "door",
     "connects": [
-     "hall.s3",
-     "walkway.south-4f-passage"
+     "walkway.s1-entrance-lobby-2f",
+     "walkway.south-2f-passage"
     ],
     "levels": [
-     4
+     2
     ],
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
-     "page": 1,
-     "note": "S3's entrance on the 4F passage (the venue's wheelchair guide, South 4F); 4F inset of page 1"
+     "page": 2,
+     "note": "The door from the 2F passage into the S1 entrance lobby"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4105,16 +4095,74 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7954781,
-     35.6266127
+     139.7956207,
+     35.6262754
     ]
    },
    "properties": {
-    "id": "doorway.s4-passage-4f",
+    "id": "doorway.s2-entrance-2f",
     "class": "doorway",
     "kind": "door",
     "connects": [
-     "hall.s4",
+     "walkway.s2-entrance-lobby-2f",
+     "walkway.south-2f-passage"
+    ],
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "The door from the 2F passage into the S2 entrance lobby"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7950378,
+     35.6271344
+    ]
+   },
+   "properties": {
+    "id": "doorway.s3-lobby-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.s3",
+     "walkway.s3-lobby-4f"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "S3's entrance from its 4F lobby (the wheelchair guide, South 4F, marks it); 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.794942,
+     35.6270868
+    ]
+   },
+   "properties": {
+    "id": "doorway.s3-lobby-passage-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "walkway.s3-lobby-4f",
      "walkway.south-4f-passage"
     ],
     "levels": [
@@ -4124,7 +4172,65 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "S4's entrance on the 4F passage (the venue's wheelchair guide, South 4F); 4F inset of page 1"
+     "note": "The door between the S3 lobby and the 4F passage; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7955191,
+     35.6265478
+    ]
+   },
+   "properties": {
+    "id": "doorway.s4-lobby-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.s4",
+     "walkway.s4-lobby-4f"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "S4's entrance from its 4F lobby (the wheelchair guide, South 4F, marks it); 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7954233,
+     35.6265003
+    ]
+   },
+   "properties": {
+    "id": "doorway.s4-lobby-passage-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "walkway.s4-lobby-4f",
+     "walkway.south-4f-passage"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The door between the S4 lobby and the 4F passage; 4F inset of page 1"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4291,12 +4397,12 @@
     "coordinates": [
      [
       [
-       139.7957851,
-       35.6262385
+       139.7956806,
+       35.6261867
       ],
       [
-       139.7947314,
-       35.6275227
+       139.7946269,
+       35.6274708
       ],
       [
        139.7947895,
@@ -4307,16 +4413,16 @@
        35.6276009
       ],
       [
-       139.7945312,
-       35.6274928
+       139.7945269,
+       35.6274907
       ],
       [
-       139.7956255,
-       35.6261593
+       139.7956211,
+       35.6261571
       ],
       [
-       139.7957851,
-       35.6262385
+       139.7956806,
+       35.6261867
       ]
      ]
     ]
@@ -4336,7 +4442,149 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "4F, along the east side of S3 and S4, from the corridor to the Rooftop Exhibition Area; 4F inset of page 1, placed by the south transform"
+     "note": "4F, outside the rooms and stair cores along the east side of S3 and S4, from the corridor to the Rooftop Exhibition Area; 4F inset of page 1, placed by the south transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.795539,
+       35.6265161
+      ],
+      [
+       139.7954874,
+       35.626579
+      ],
+      [
+       139.7953959,
+       35.6265336
+      ],
+      [
+       139.7954476,
+       35.6264707
+      ],
+      [
+       139.795539,
+       35.6265161
+      ]
+     ],
+     [
+      [
+       139.7955038,
+       35.6265142
+      ],
+      [
+       139.7954617,
+       35.6264933
+      ],
+      [
+       139.7954262,
+       35.6265365
+      ],
+      [
+       139.7954683,
+       35.6265574
+      ],
+      [
+       139.7955038,
+       35.6265142
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.s4-lobby-4f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南4ホール入口ロビー（4階）",
+     "en": "S4 entrance lobby, 4F"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The lobby around the stair core between the 4F passage and S4; doors on both sides; 4F inset of page 1, placed by the south transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7950568,
+       35.6271038
+      ],
+      [
+       139.7950122,
+       35.6271581
+      ],
+      [
+       139.7949207,
+       35.6271127
+      ],
+      [
+       139.7949653,
+       35.6270584
+      ],
+      [
+       139.7950568,
+       35.6271038
+      ]
+     ],
+     [
+      [
+       139.7950225,
+       35.6271007
+      ],
+      [
+       139.7949804,
+       35.6270798
+      ],
+      [
+       139.79495,
+       35.6271169
+      ],
+      [
+       139.7949921,
+       35.6271378
+      ],
+      [
+       139.7950225,
+       35.6271007
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.s3-lobby-4f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南3ホール入口ロビー（4階）",
+     "en": "S3 entrance lobby, 4F"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The lobby around the stair core between the 4F passage and S3; doors on both sides; 4F inset of page 1, placed by the south transform"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4858,8 +5106,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7952371,
-     35.6268374
+     139.7951524,
+     35.6270004
     ]
    },
    "properties": {
@@ -4878,7 +5126,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 2,
-     "note": "From the South Halls 2F passage down into S1, at its corner by S2 (S1's plan: 出入口（2階）)"
+     "note": "From the South Halls 2F passage down into S1, near its corner by S2: an up and a down lane (S1's plan: 出入口（2階）, ES)"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4888,8 +5136,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7951206,
-     35.6269794
+     139.7951122,
+     35.6269822
     ]
    },
    "properties": {
@@ -4908,7 +5156,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 2,
-     "note": "Beside the S1 entrance escalators"
+     "note": "Beside the S1 entrance escalators (S1's plan: DN)"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4918,8 +5166,38 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7956019,
-     35.6263929
+     139.7956222,
+     35.6264204
+    ]
+   },
+   "properties": {
+    "id": "vertical.s2-entrance-escalators",
+    "class": "vertical",
+    "kind": "escalator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "南2ホール入口エスカレーター",
+     "en": "S2 entrance escalators"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "From the South Halls 2F passage down into S2, at its far corner: an up and a down lane (S2's plan: 出入口（2階）, ES)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7955924,
+     35.6263969
     ]
    },
    "properties": {
@@ -4938,7 +5216,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 2,
-     "note": "From the South Halls 2F passage down into S2, at its far corner (S2's plan: 出入口（2階）)"
+     "note": "Beside the S2 entrance escalators (S2's plan: DN)"
     },
     "checkedOn": "2026-12-06"
    }
