@@ -247,81 +247,112 @@ INSET_4F_WALKWAYS = [
 # apart are one point. The venue's wheelchair guide marks the toilet blocks
 # that have a wheelchair-accessible restroom; each has an "A" point at the
 # block. Ids are fixed: a new toilet takes the next free number.
-# (id, level, building transform, inset4f, point, M/W/MW or A, plan)
+# The building plans do not cover 2F or the Conference Tower. There, the
+# venue's floor guide ("guide", an axonometric drawing) and the wheelchair
+# guide show which toilet blocks have restrooms; the guide's marks were placed
+# by an affine transform fitted on the OpenStreetMap shops of the same floor
+# (residuals 5-13 m), and each point is in the toilet block that the campus
+# plan draws nearest to that place (page 2 for 2F).
+# (id, level, building transform, plane, point, M/W/MW or A, plan)
+# plane: 1 or 2 (the page of the campus plan), or "4F" (the 4F inset of page 1)
 BUILDING_PLANS = {
     "E_E_all": "https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf",
     "E_W_all": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
     "E_S_all": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
     "wheelchair": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+    "guide": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
 }
 TOILETS = [
-    ("facility.toilet-east-1f-01", 1, "east", False, (300.7, 399.8), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-02", 1, "east", False, (334.4, 467.4), "M", "E_E_all"),
-    ("facility.toilet-east-1f-03", 1, "east", False, (272.3, 486.9), "M", "E_E_all"),
-    ("facility.toilet-east-1f-04", 1, "east", False, (342.7, 467.1), "W", "E_E_all"),
-    ("facility.toilet-east-1f-05", 1, "east", False, (397.7, 466.7), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-06", 1, "east", False, (452.3, 466.7), "M", "E_E_all"),
-    ("facility.toilet-east-1f-07", 1, "east", False, (437.3, 481.8), "A", "E_E_all"),
-    ("facility.toilet-east-1f-08", 1, "east", False, (460.6, 466.2), "W", "E_E_all"),
-    ("facility.toilet-east-1f-09", 1, "east", False, (359.6, 399.8), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-10", 1, "east", False, (418.6, 399.8), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-11", 1, "east", False, (320.8, 551.8), "M", "E_E_all"),
-    ("facility.toilet-east-1f-12", 1, "east", False, (290.7, 555.2), "W", "E_E_all"),
-    ("facility.toilet-east-1f-13", 1, "east", False, (379.8, 551.8), "M", "E_E_all"),
-    ("facility.toilet-east-1f-14", 1, "east", False, (349.7, 555.2), "W", "E_E_all"),
-    ("facility.toilet-east-1f-15", 1, "east", False, (408.6, 555.3), "W", "E_E_all"),
-    ("facility.toilet-east-1f-16", 1, "east", False, (265.2, 485.7), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-17", 1, "east", False, (474.6, 463.4), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-18", 1, "east", False, (384.7, 485.7), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-19", 1, "east", False, (325.7, 484.9), "MW", "E_E_all"),
-    ("facility.toilet-east-1f-20", 1, "east", False, (331.3, 486.2), "M", "E_E_all"),
-    ("facility.toilet-east-1f-21", 1, "east", False, (390.2, 485.9), "M", "E_E_all"),
-    ("facility.toilet-east-1f-22", 1, "east-new", False, (211.5, 470.5), "W", "E_E_all"),
-    ("facility.toilet-east-1f-23", 1, "east-new", False, (241.1, 470.0), "M", "E_E_all"),
-    ("facility.toilet-east-1f-24", 1, "east-new", False, (241.7, 541.0), "M", "E_E_all"),
-    ("facility.toilet-east-1f-25", 1, "east-new", False, (241.7, 552.4), "W", "E_E_all"),
-    ("facility.toilet-east-1f-26", 1, "east-new", False, (219.0, 460.2), "MW", "E_E_all"),
-    ("facility.toilet-west-1f-01", 1, "west", False, (584.8, 340.8), "W", "E_W_all"),
-    ("facility.toilet-west-1f-02", 1, "west", False, (593.5, 340.8), "M", "E_W_all"),
-    ("facility.toilet-west-1f-03", 1, "west", False, (652.8, 340.8), "W", "E_W_all"),
-    ("facility.toilet-west-1f-04", 1, "west", False, (644.0, 340.8), "M", "E_W_all"),
-    ("facility.toilet-west-1f-05", 1, "west", False, (679.3, 400.2), "M", "E_W_all"),
-    ("facility.toilet-west-1f-06", 1, "west", False, (679.5, 406.6), "W", "E_W_all"),
-    ("facility.toilet-west-1f-07", 1, "west", False, (557.9, 400.2), "M", "E_W_all"),
-    ("facility.toilet-west-1f-08", 1, "west", False, (558.4, 406.5), "W", "E_W_all"),
-    ("facility.toilet-west-1f-09", 1, "west", False, (598.0, 378.4), "M", "E_W_all"),
-    ("facility.toilet-west-1f-10", 1, "west", False, (594.3, 383.3), "W", "E_W_all"),
-    ("facility.toilet-west-1f-11", 1, "west", False, (639.9, 378.5), "M", "E_W_all"),
-    ("facility.toilet-west-1f-12", 1, "west", False, (643.6, 383.6), "W", "E_W_all"),
-    ("facility.toilet-west-1f-13", 1, "west", False, (604.0, 428.6), "MW", "E_W_all"),
-    ("facility.toilet-west-4f-01", 4, "west", True, (329.9, 308.5), "M", "E_W_all"),
-    ("facility.toilet-west-4f-02", 4, "west", True, (329.6, 316.3), "W", "E_W_all"),
-    ("facility.toilet-west-4f-03", 4, "west", True, (361.2, 249.9), "W", "E_W_all"),
-    ("facility.toilet-west-4f-04", 4, "west", True, (390.7, 249.9), "M", "E_W_all"),
-    ("facility.toilet-south-1f-01", 1, "south", False, (631.7, 222.8), "MW", "E_S_all"),
-    ("facility.toilet-south-1f-02", 1, "south", False, (631.7, 270.2), "MW", "E_S_all"),
-    ("facility.toilet-south-4f-01", 4, "south", True, (404.5, 130.2), "M", "E_S_all"),
-    ("facility.toilet-south-4f-02", 4, "south", True, (404.5, 155.9), "W", "E_S_all"),
-    ("facility.toilet-south-4f-03", 4, "south", True, (454.9, 176.5), "MW", "E_S_all"),
-    ("facility.toilet-south-4f-04", 4, "south", True, (454.9, 129.0), "MW", "E_S_all"),
-    ("facility.toilet-south-4f-05", 4, "south", True, (404.4, 176.2), "M", "E_S_all"),
-    ("facility.toilet-south-4f-06", 4, "south", True, (404.4, 203.1), "W", "E_S_all"),
-    ("facility.toilet-west-4f-05", 4, "west", True, (368.0, 286.8), "M", "E_W_all"),
-    ("facility.toilet-west-4f-06", 4, "west", True, (365.3, 292.4), "W", "E_W_all"),
+    ("facility.toilet-east-1f-01", 1, "east", 1, (300.7, 399.8), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-02", 1, "east", 1, (334.4, 467.4), "M", "E_E_all"),
+    ("facility.toilet-east-1f-03", 1, "east", 1, (272.3, 486.9), "M", "E_E_all"),
+    ("facility.toilet-east-1f-04", 1, "east", 1, (342.7, 467.1), "W", "E_E_all"),
+    ("facility.toilet-east-1f-05", 1, "east", 1, (397.7, 466.7), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-06", 1, "east", 1, (452.3, 466.7), "M", "E_E_all"),
+    ("facility.toilet-east-1f-07", 1, "east", 1, (437.3, 481.8), "A", "E_E_all"),
+    ("facility.toilet-east-1f-08", 1, "east", 1, (460.6, 466.2), "W", "E_E_all"),
+    ("facility.toilet-east-1f-09", 1, "east", 1, (359.6, 399.8), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-10", 1, "east", 1, (418.6, 399.8), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-11", 1, "east", 1, (320.8, 551.8), "M", "E_E_all"),
+    ("facility.toilet-east-1f-12", 1, "east", 1, (290.7, 555.2), "W", "E_E_all"),
+    ("facility.toilet-east-1f-13", 1, "east", 1, (379.8, 551.8), "M", "E_E_all"),
+    ("facility.toilet-east-1f-14", 1, "east", 1, (349.7, 555.2), "W", "E_E_all"),
+    ("facility.toilet-east-1f-15", 1, "east", 1, (408.6, 555.3), "W", "E_E_all"),
+    ("facility.toilet-east-1f-16", 1, "east", 1, (265.2, 485.7), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-17", 1, "east", 1, (474.6, 463.4), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-18", 1, "east", 1, (384.7, 485.7), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-19", 1, "east", 1, (325.7, 484.9), "MW", "E_E_all"),
+    ("facility.toilet-east-1f-20", 1, "east", 1, (331.3, 486.2), "M", "E_E_all"),
+    ("facility.toilet-east-1f-21", 1, "east", 1, (390.2, 485.9), "M", "E_E_all"),
+    ("facility.toilet-east-1f-22", 1, "east-new", 1, (211.5, 470.5), "W", "E_E_all"),
+    ("facility.toilet-east-1f-23", 1, "east-new", 1, (241.1, 470.0), "M", "E_E_all"),
+    ("facility.toilet-east-1f-24", 1, "east-new", 1, (241.7, 541.0), "M", "E_E_all"),
+    ("facility.toilet-east-1f-25", 1, "east-new", 1, (241.7, 552.4), "W", "E_E_all"),
+    ("facility.toilet-east-1f-26", 1, "east-new", 1, (219.0, 460.2), "MW", "E_E_all"),
+    ("facility.toilet-west-1f-01", 1, "west", 1, (584.8, 340.8), "W", "E_W_all"),
+    ("facility.toilet-west-1f-02", 1, "west", 1, (593.5, 340.8), "M", "E_W_all"),
+    ("facility.toilet-west-1f-03", 1, "west", 1, (652.8, 340.8), "W", "E_W_all"),
+    ("facility.toilet-west-1f-04", 1, "west", 1, (644.0, 340.8), "M", "E_W_all"),
+    ("facility.toilet-west-1f-05", 1, "west", 1, (679.3, 400.2), "M", "E_W_all"),
+    ("facility.toilet-west-1f-06", 1, "west", 1, (679.5, 406.6), "W", "E_W_all"),
+    ("facility.toilet-west-1f-07", 1, "west", 1, (557.9, 400.2), "M", "E_W_all"),
+    ("facility.toilet-west-1f-08", 1, "west", 1, (558.4, 406.5), "W", "E_W_all"),
+    ("facility.toilet-west-1f-09", 1, "west", 1, (598.0, 378.4), "M", "E_W_all"),
+    ("facility.toilet-west-1f-10", 1, "west", 1, (594.3, 383.3), "W", "E_W_all"),
+    ("facility.toilet-west-1f-11", 1, "west", 1, (639.9, 378.5), "M", "E_W_all"),
+    ("facility.toilet-west-1f-12", 1, "west", 1, (643.6, 383.6), "W", "E_W_all"),
+    ("facility.toilet-west-1f-13", 1, "west", 1, (604.0, 428.6), "MW", "E_W_all"),
+    ("facility.toilet-west-4f-01", 4, "west", "4F", (329.9, 308.5), "M", "E_W_all"),
+    ("facility.toilet-west-4f-02", 4, "west", "4F", (329.6, 316.3), "W", "E_W_all"),
+    ("facility.toilet-west-4f-03", 4, "west", "4F", (361.2, 249.9), "W", "E_W_all"),
+    ("facility.toilet-west-4f-04", 4, "west", "4F", (390.7, 249.9), "M", "E_W_all"),
+    ("facility.toilet-south-1f-01", 1, "south", 1, (631.7, 222.8), "MW", "E_S_all"),
+    ("facility.toilet-south-1f-02", 1, "south", 1, (631.7, 270.2), "MW", "E_S_all"),
+    ("facility.toilet-south-4f-01", 4, "south", "4F", (404.5, 130.2), "M", "E_S_all"),
+    ("facility.toilet-south-4f-02", 4, "south", "4F", (404.5, 155.9), "W", "E_S_all"),
+    ("facility.toilet-south-4f-03", 4, "south", "4F", (454.9, 176.5), "MW", "E_S_all"),
+    ("facility.toilet-south-4f-04", 4, "south", "4F", (454.9, 129.0), "MW", "E_S_all"),
+    ("facility.toilet-south-4f-05", 4, "south", "4F", (404.4, 176.2), "M", "E_S_all"),
+    ("facility.toilet-south-4f-06", 4, "south", "4F", (404.4, 203.1), "W", "E_S_all"),
+    ("facility.toilet-west-4f-05", 4, "west", "4F", (368.0, 286.8), "M", "E_W_all"),
+    ("facility.toilet-west-4f-06", 4, "west", "4F", (365.3, 292.4), "W", "E_W_all"),
     # East 1F: the wheelchair guide's East page marks an accessible restroom at
     # these toilet blocks too. Each point is about 2 pt (3-5 m) from the block's
     # standard toilet point. The block at the Galleria's end by E4 is -07.
-    ("facility.toilet-east-1f-27", 1, "east-new", False, (213.5, 470.5), "A", "wheelchair"),
-    ("facility.toilet-east-1f-28", 1, "east-new", False, (243.1, 470.0), "A", "wheelchair"),
-    ("facility.toilet-east-1f-29", 1, "east", False, (274.3, 486.9), "A", "wheelchair"),
-    ("facility.toilet-east-1f-30", 1, "east", False, (328.5, 485.6), "A", "wheelchair"),
-    ("facility.toilet-east-1f-31", 1, "east", False, (336.9, 467.3), "A", "wheelchair"),
-    ("facility.toilet-east-1f-32", 1, "east", False, (399.7, 466.7), "A", "wheelchair"),
-    ("facility.toilet-west-1f-14", 1, "west", False, (596.2, 380.9), "A", "wheelchair"),
-    ("facility.toilet-west-4f-07", 4, "west", True, (366.7, 289.6), "A", "wheelchair"),
-    ("facility.toilet-south-4f-07", 4, "south", True, (454.2, 136.0), "A", "wheelchair"),
-    ("facility.toilet-south-4f-08", 4, "south", True, (454.2, 183.2), "A", "wheelchair"),
-    ("facility.toilet-south-4f-09", 4, "south", True, (444.3, 220.8), "A", "wheelchair"),
+    ("facility.toilet-east-1f-27", 1, "east-new", 1, (213.5, 470.5), "A", "wheelchair"),
+    ("facility.toilet-east-1f-28", 1, "east-new", 1, (243.1, 470.0), "A", "wheelchair"),
+    ("facility.toilet-east-1f-29", 1, "east", 1, (274.3, 486.9), "A", "wheelchair"),
+    ("facility.toilet-east-1f-30", 1, "east", 1, (328.5, 485.6), "A", "wheelchair"),
+    ("facility.toilet-east-1f-31", 1, "east", 1, (336.9, 467.3), "A", "wheelchair"),
+    ("facility.toilet-east-1f-32", 1, "east", 1, (399.7, 466.7), "A", "wheelchair"),
+    ("facility.toilet-west-1f-14", 1, "west", 1, (596.2, 380.9), "A", "wheelchair"),
+    ("facility.toilet-west-4f-07", 4, "west", "4F", (366.7, 289.6), "A", "wheelchair"),
+    ("facility.toilet-south-4f-07", 4, "south", "4F", (454.2, 136.0), "A", "wheelchair"),
+    ("facility.toilet-south-4f-08", 4, "south", "4F", (454.2, 183.2), "A", "wheelchair"),
+    ("facility.toilet-south-4f-09", 4, "south", "4F", (444.3, 220.8), "A", "wheelchair"),
+
+    # 2F: the East Galleria. The wheelchair guide marks the blocks at both ends.
+    ("facility.toilet-east-2f-01", 2, "east", 2, (267.0, 422.0), "MW", "guide"),
+    ("facility.toilet-east-2f-02", 2, "east", 2, (263.5, 422.0), "A", "wheelchair"),
+    ("facility.toilet-east-2f-03", 2, "east", 2, (334.0, 394.0), "MW", "guide"),
+    ("facility.toilet-east-2f-04", 2, "east", 2, (326.5, 422.5), "MW", "guide"),
+    ("facility.toilet-east-2f-05", 2, "east", 2, (393.0, 394.0), "MW", "guide"),
+    ("facility.toilet-east-2f-06", 2, "east", 2, (386.5, 422.5), "MW", "guide"),
+    ("facility.toilet-east-2f-07", 2, "east", 2, (455.5, 395.5), "MW", "guide"),
+    ("facility.toilet-east-2f-08", 2, "east", 2, (449.5, 395.5), "A", "wheelchair"),
+    # 2F: the Entrance Hall (north side) and the Event Plaza (by the 7-Eleven).
+    ("facility.toilet-entrance-hall-2f-01", 2, "conference-2f", 2, (549.0, 394.0), "MW", "guide"),
+    ("facility.toilet-entrance-hall-2f-02", 2, "conference-2f", 2, (545.0, 393.5), "A", "wheelchair"),
+    ("facility.toilet-event-plaza-2f-01", 2, "conference-2f", 2, (668.5, 422.0), "MW", "guide"),
+    ("facility.toilet-event-plaza-2f-02", 2, "conference-2f", 2, (665.5, 423.0), "A", "guide"),
+    # 2F: the South Halls concourse, behind the Lawson.
+    ("facility.toilet-south-2f-01", 2, "south", 2, (658.5, 236.5), "MW", "guide"),
+    ("facility.toilet-south-2f-02", 2, "south", 2, (662.5, 236.5), "A", "guide"),
+    # 1F: the Conference Tower, west of rooms 101-102 and by rooms 103-104.
+    ("facility.toilet-conference-1f-01", 1, "conference", 1, (559.5, 482.0), "MW", "guide"),
+    ("facility.toilet-conference-1f-02", 1, "conference", 1, (561.5, 485.5), "A", "wheelchair"),
+    ("facility.toilet-conference-1f-03", 1, "conference", 1, (605.5, 475.5), "MW", "guide"),
+    ("facility.toilet-conference-1f-04", 1, "conference", 1, (605.5, 479.5), "A", "wheelchair"),
 ]
 TOILET_NAMES = {
     "M": ("トイレ（男性用）", "Toilets (men)"), "W": ("トイレ（女性用）", "Toilets (women)"),
@@ -499,6 +530,13 @@ OSM_FACILITIES = [
      "Elevated; the deck from the Entrance Plaza (2F) leads to it"),
     ("facility.station-kokusai-tenjijo", "station", 1, "node/6214783969",
      "国際展示場駅（りんかい線）", "Kokusai-tenjijo Station (Rinkai Line)", "Underground; entrances at street level"),
+    # The garden south of the Reception Hall: the floor guide's and the wheelchair
+    # guide's outdoor restroom. OpenStreetMap has two toilets there.
+    ("facility.toilet-garden", "toilet", 1, "node/3850712996",
+     "トイレ（庭園）", "Toilets (garden)", "The floor guide's outdoor restroom in the garden (1F)"),
+    ("facility.toilet-garden-accessible", "accessibleToilet", 1, "node/3850713024",
+     "多目的トイレ（庭園）", "Accessible toilet (garden)",
+     "The wheelchair guide's accessible restroom in the garden (1F); OpenStreetMap tags it wheelchair=yes"),
 ]
 
 # Places that OpenStreetMap does not have: a point on the campus plan, read
@@ -732,12 +770,16 @@ def build(osm_path):
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
 
-    for fid, level, building, inset4f, (x, y), who, plan in TOILETS:
-        note = ("The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. "
-                "The point is in the block; the campus plan does not label the room"
-                if plan == "wheelchair" else "Leader end of the toilet label, registered to the campus plan")
+    for fid, level, building, plane, (x, y), who, plan in TOILETS:
+        inset4f, page = plane == "4F", 1 if plane == "4F" else plane
+        note = {
+            "wheelchair": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. "
+                          "The point is in the block; the campus plan does not label the room",
+            "guide": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet "
+                     f"block that the campus plan draws there (page {page}); the plan does not label the room",
+        }.get(plan, "Leader end of the toilet label, registered to the campus plan")
         features.append(feature(
-            point(*plan_to_lnglat(x, y, building, inset4f=inset4f)), id=fid, **{"class": "facility"},
+            point(*plan_to_lnglat(x, y, building, page=page, inset4f=inset4f)), id=fid, **{"class": "facility"},
             kind="accessibleToilet" if who == "A" else "toilet",
             name=dict(zip(("ja", "en"), TOILET_NAMES[who])), levels=[level],
             source={"kind": "official", "url": BUILDING_PLANS[plan], "note": note}, checkedOn=CHECKED_ON))
