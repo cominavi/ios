@@ -48,6 +48,19 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
+    /// cominavi/cominavi#91: the vector map draws only a Comiket that the
+    /// app bundles a registration for.
+    func testVectorMapNeedsTheComiketsRegistration() {
+        let registered: Set = [104, 108]
+        for (comiket, switchIsOn, expected) in [(108, true, true), (109, true, false), (108, false, false)] {
+            XCTAssertEqual(
+                VectorBaseMapSwitch.isEnabled(forComiket: comiket, switchIsOn: switchIsOn) { registered.contains($0) },
+                expected,
+                "C\(comiket) switch \(switchIsOn)"
+            )
+        }
+    }
+
     func testLaunchArgumentStringsTurnTheSwitchOnAndOff() throws {
         let defaults = try makeDefaults()
         defaults.set("YES", forKey: VectorBaseMapSwitch.defaultsKey)

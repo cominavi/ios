@@ -684,9 +684,10 @@ enum VenuePlacementSource: Equatable, Sendable {
     /// venue can be placed.
     case registration(TableRegistration?)
 
-    /// The source for the map as `VectorBaseMapSwitch` sets it.
+    /// The source for the map as `VectorBaseMapSwitch` sets it for this
+    /// Comiket.
     static func current(eventNumber: Int) -> Self {
-        VectorBaseMapSwitch.isEnabled ? .registration(.bundled(comiketNo: eventNumber)) : .handCalibration
+        VectorBaseMapSwitch.isEnabled(forComiket: eventNumber) ? .registration(.bundled(comiketNo: eventNumber)) : .handCalibration
     }
 }
 

@@ -1446,6 +1446,69 @@ final class UnifiedBigSightMapTests: XCTestCase {
         withExtendedLifetime(coordinator) {}
     }
 
+    /// With the vector map switch on, a catalog whose Comiket has no
+    /// bundled registration keeps the raster map, as if the switch were off,
+    /// instead of "Map unavailable" (cominavi/cominavi#91). The C104 demo
+    /// catalog stands in for a Comiket without one (C105).
+    @MainActor
+    func testVectorMapSwitchFallsBackToRasterWithoutARegistration() async throws {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: VectorBaseMapSwitch.defaultsKey)
+        defer {
+            if let saved {
+                defaults.set(saved, forKey: VectorBaseMapSwitch.defaultsKey)
+            } else {
+                defaults.removeObject(forKey: VectorBaseMapSwitch.defaultsKey)
+            }
+        }
+        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
+        XCTAssertNotNil(TableRegistration.bundled(comiketNo: 104))
+        XCTAssertNil(TableRegistration.bundled(comiketNo: 105))
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(forComiket: 104))
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(forComiket: 105))
+
+        let mainURL = try XCTUnwrap(CatalogResourceLocator.url(named: "demo-c104-main.sqlite"))
+        let configuration = try await DemoCatalogSource(
+            resourceDirectory: mainURL.deletingLastPathComponent()
+        ).configuration(for: DemoCatalogSource.c104)
+        let dataSource = CirclemsDataSource(configuration: configuration)
+        for _ in 0..<300 where dataSource.readiness != .ready {
+            if case .error(let message) = dataSource.readiness {
+                return XCTFail("C104 demo catalog failed to open: \(message)")
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(dataSource.readiness, .ready)
+
+        let raster = MapScreenModel(
+            days: dataSource.comiket.days,
+            eventNumber: 105,
+            catalog: dataSource.mapCatalog,
+            userPlanStore: dataSource.userPlanStore
+        )
+        raster.load()
+        try await waitUntilReady(raster)
+        XCTAssertNil(raster.levelResolver, "the raster map has no levels")
+        let rasterCampus = try XCTUnwrap(raster.campusScene)
+        XCTAssertFalse(rasterCampus.venues.isEmpty)
+        for venue in rasterCampus.venues {
+            XCTAssertNotNil(venue.scene.artwork, "\(venue.kind) keeps the official raster")
+        }
+
+        let vector = MapScreenModel(
+            days: dataSource.comiket.days,
+            eventNumber: 104,
+            catalog: dataSource.mapCatalog,
+            userPlanStore: dataSource.userPlanStore
+        )
+        vector.load()
+        try await waitUntilReady(vector)
+        XCTAssertNotNil(vector.levelResolver)
+        let vectorCampus = try XCTUnwrap(vector.campusScene)
+        XCTAssertFalse(vectorCampus.venues.isEmpty)
+        XCTAssertTrue(vectorCampus.venues.allSatisfy { $0.scene.artwork == nil })
+    }
+
     @MainActor
     func testC104VenueAndDaySelectionRetainUnifiedCampusScene() async throws {
         let mainURL = try XCTUnwrap(

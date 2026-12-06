@@ -172,7 +172,7 @@ struct MapView: View {
                 // network: `ContentView` refreshes it at launch and on each
                 // return to the foreground.
                 .task(id: eventLayerComiketNo) {
-                    guard VectorBaseMapSwitch.isEnabled else { return }
+                    guard usesVectorMap else { return }
                     EventLayerStore.shared.load(comiketNo: eventLayerComiketNo)
                 }
                 .onChange(of: eventLayer?.publishedAt) {
@@ -497,10 +497,16 @@ struct MapView: View {
         EventLayerComiket.number(forCatalog: model.eventNumber)
     }
 
+    /// Whether the map draws this catalog's venue from the vector map; a
+    /// catalog without a bundled registration keeps the raster map.
+    private var usesVectorMap: Bool {
+        VectorBaseMapSwitch.isEnabled(forComiket: model.eventNumber)
+    }
+
     /// The event layer, only on the vector map: the shipping map stays as
     /// it is until acceptance round 1 (cominavi/cominavi#70 decision 12).
     private var eventLayer: EventLayer? {
-        guard VectorBaseMapSwitch.isEnabled else { return nil }
+        guard usesVectorMap else { return nil }
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
     }
 
@@ -528,6 +534,7 @@ struct MapView: View {
         ZStack {
             if let campus = model.campusScene {
                 UnifiedBigSightMapView(
+                    usesVectorBaseMap: usesVectorMap,
                     campus: campus,
                     scope: model.scope,
                     selectedMapID: model.selectedMapID,
@@ -584,6 +591,9 @@ struct MapView: View {
                     overviewChromeInsets: chromeFrames.viewportInsets,
                     chromeObstacles: chromeFrames.obstacles
                 )
+                // The map reads the mode when it is created, so a catalog
+                // with the other mode gets a new map.
+                .id(usesVectorMap)
                 .allowsHitTesting(model.phase == .ready)
             } else if let scene = model.scene {
                 InteractiveMapCanvas(

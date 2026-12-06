@@ -30,6 +30,19 @@ enum VectorBaseMapSwitch {
         isEnabled(build: AppEnvironment.current.build, distribution: AppDistribution.atLaunch, defaults: .standard)
     }
 
+    /// Whether the map draws the vector venue for this Comiket's catalog:
+    /// the switch is on and the app bundles a registration for that
+    /// Comiket. A catalog without one keeps the raster map, as if the switch
+    /// were off, instead of a map that cannot place any venue
+    /// (cominavi/cominavi#91). Fixed for a launch, like `isEnabled`.
+    static func isEnabled(forComiket comiketNo: Int) -> Bool {
+        isEnabled(forComiket: comiketNo, switchIsOn: isEnabled) { TableRegistration.bundled(comiketNo: $0) != nil }
+    }
+
+    static func isEnabled(forComiket comiketNo: Int, switchIsOn: Bool, hasRegistration: (Int) -> Bool) -> Bool {
+        switchIsOn && hasRegistration(comiketNo)
+    }
+
     /// Whether this installation may turn the switch on, and so whether
     /// Settings shows it. Unlike `isEnabled`, this follows the channel as
     /// soon as StoreKit reports it.

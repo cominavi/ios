@@ -126,6 +126,9 @@ extension UnifiedMapAppearance {
 /// A single retained-mode surface for both the Big Sight campus and every hall map.
 /// Gestures mutate `SKCameraNode` directly, so dragging does not invalidate SwiftUI.
 struct UnifiedBigSightMapView: UIViewRepresentable {
+    /// Whether the map draws the venue from the vector map, read when the
+    /// map is created. A change needs a new map (`.id`).
+    var usesVectorBaseMap = VectorBaseMapSwitch.isEnabled
     let campus: BigSightCampusScene
     let scope: MapScreenModel.Scope
     let selectedMapID: Int
@@ -179,7 +182,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UnifiedMapHostView {
         let appearance = UnifiedMapAppearance(colorScheme)
-        let host = UnifiedMapHostView(appearance: appearance)
+        let host = UnifiedMapHostView(appearance: appearance, usesVectorBaseMap: usesVectorBaseMap)
         let renderer = UnifiedBigSightScene(campus: campus, appearance: appearance)
         context.coordinator.connect(host: host, renderer: renderer)
         context.coordinator.updateCallbacks(
