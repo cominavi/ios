@@ -182,8 +182,10 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
                     problems.append(
                         Problem(file, where, f"connects {target!r}, a {_props(other).get('class')}; expected a hall or walkway")
                     )
-                elif not set(levels) & set(_props(other).get("levels") or []):
-                    problems.append(Problem(file, where, f"is on levels {levels}, but {target!r} is not"))
+                else:
+                    missing = sorted(set(levels) - set(_props(other).get("levels") or []))
+                    if missing:
+                        problems.append(Problem(file, where, f"is on level {missing}, but {target!r} is not"))
             if len(connects) == 2 and connects[0] == connects[1]:
                 problems.append(Problem(file, where, "connects a feature to itself"))
         if cls == "label":
@@ -258,7 +260,7 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
 
     On a level, two walkways join where they overlap or touch, and a doorway
     joins the two features it connects. A way up joins the walkway or hall it
-    stands on at each of its levels. A doorway away from a feature it connects
+    stands on at each of its levels (the nearest; a walkway before a hall). A doorway away from a feature it connects
     is an error. A hall or walkway that the largest network does not reach, and
     a way up with nothing to stand on at one of its levels, are warnings: the
     map is still being drawn.
@@ -311,14 +313,20 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
                         set(_props(spaces[targets[1]]).get("levels") or []):
                     union((targets[0], level), (targets[1], level))
         elif props.get("class") == "vertical":
+            # One landing per level: the nearest walkway (or else hall) within
+            # reach. A way up joins floors, never two spaces on one floor.
             ends = []
             for level in levels:
-                near = [fid for fid, f in spaces.items() if level in (_props(f).get("levels") or [])
-                        and _point_to_space(point, f["geometry"]) <= VERTICAL_TOLERANCE_METERS]
-                if not near:
+                near = sorted(
+                    (_point_to_space(point, f["geometry"]), _props(f).get("class") != "walkway", fid)
+                    for fid, f in spaces.items() if level in (_props(f).get("levels") or [])
+                )
+                near = [n for n in near if n[0] <= VERTICAL_TOLERANCE_METERS]
+                if near:
+                    ends.append((near[0][2], level))
+                else:
                     problems.append(Problem(file, where, f"has no walkway or hall within "
                                             f"{VERTICAL_TOLERANCE_METERS:g} m on level {level}", "warning"))
-                ends += [(fid, level) for fid in near]
             for a, b in zip(ends, ends[1:]):
                 union(a, b)
 
