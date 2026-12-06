@@ -56,6 +56,8 @@ covered by `ComiNaviTests/CominaviServiceOriginTests.swift`.
   Debug reads the demo catalog from the app bundle and downloads nothing; see
   [demo-catalog.md](demo-catalog.md).
 - The Google and Apple special-entry web pages (`/auth/google`, `/auth/apple`).
+- The event layer of the vector map (`/api/v2/event-layers/{comiketNo}`), and
+  its cache.
 
 Catalog artifacts must otherwise be downloaded over `https`. A plain-`http`
 download is accepted only from a loopback service origin selected with the

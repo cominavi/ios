@@ -1130,7 +1130,11 @@ final class UnifiedMapHostView: UIView {
             height: HitArea.minimum
         )
         let groups: [(layers: Set<String>, rect: CGRect?)] = [
-            (["venue-event-entrance", "venue-event-entrance-label"], target),
+            // A placed label first: two entrances at one point, one until
+            // and one from the same time, both draw outside an event day,
+            // and the label on screen names the one to open.
+            ([VectorVenueStyle.entranceLabelLayerID], target),
+            (["venue-event-entrance"], target),
             ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
             (["venue-event-queue-fill", "venue-event-area-fill"], nil),
             ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
