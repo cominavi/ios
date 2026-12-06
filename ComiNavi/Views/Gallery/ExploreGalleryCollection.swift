@@ -1,5 +1,7 @@
+import MachO
 import Observation
 import SwiftUI
+import Synchronization
 import UIKit
 
 /// The Explore gallery: a collection view whose pinch zoom keeps the content
@@ -315,6 +317,12 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 },
             ]
             observeBookmarks()
+            ExploreGalleryTraitWarmer.observeLoadedCode()
+            // Posted on the main queue; a selector observer goes with the
+            // coordinator.
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(codeDidLoad), name: ExploreGalleryTraitWarmer.didLoadCode, object: nil
+            )
             #if DEBUG
                 ExploreGalleryZoomProbe.attachIfRequested(to: collectionView, source: self)
             #endif
@@ -1325,6 +1333,19 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
         }
 
+        @objc private func codeDidLoad() {
+            warmTraitsIfResting()
+        }
+
+        /// See `ExploreGalleryTraitWarmer`: at rest only, between frames that
+        /// move nothing.
+        private func warmTraitsIfResting() {
+            guard case .rest = phase, let collectionView, !collectionView.isTracking,
+                  !collectionView.isDragging, !collectionView.isDecelerating
+            else { return }
+            ExploreGalleryTraitWarmer.warmIfNeeded(in: collectionView)
+        }
+
         private func cancelNeighbourPrefetch() {
             neighbourPrefetch?.cancel()
             neighbourPrefetch = nil
@@ -1356,6 +1377,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         }
 
         private func prefetchNeighbourCovers() {
+            warmTraitsIfResting()
             guard case .rest = phase, let collectionView, let layout, let arrangements = layout.arrangements,
                   !collectionView.isDragging, !collectionView.isDecelerating,
                   let plan = neighbourPlan(withCovers: true)
@@ -2129,6 +2151,63 @@ private final class ExploreGalleryBookmarkObserver {
                 self.observe()
             }
         }
+    }
+}
+
+/// Pays, while the gallery rests, a cost UIKit otherwise puts on the next
+/// cell a zoom builds: after new code loads into the app (ImageIO loads its
+/// camera RAW and EXR decoders the first time the covers need them, several
+/// seconds after launch), the first view that enters the window has UIKit
+/// cast its trait tokens again, and the Swift runtime scans the app's
+/// protocol conformances for each cast it has not cached since. In the first
+/// pinch at the end of the catalog that scan landed in the frame that built
+/// the first two cells of the arrangement fading in: 2.6 to 6.5 ms instead
+/// of 0.4 to 0.9.
+@MainActor
+enum ExploreGalleryTraitWarmer {
+    /// Set when new code loaded since the last warm-up.
+    private static var isCold = true
+    private static var isObserving = false
+    static let didLoadCode = Notification.Name("ExploreGalleryTraitWarmer.didLoadCode")
+
+    /// Starts watching for code that loads into the app.
+    static func observeLoadedCode() {
+        guard !isObserving else { return }
+        isObserving = true
+        _dyld_register_func_for_add_image(exploreGalleryImageDidLoad)
+    }
+
+    fileprivate static func codeDidLoad() {
+        isCold = true
+        NotificationCenter.default.post(name: didLoadCode, object: nil)
+    }
+
+    /// Moves a hidden view into `view`'s window and out again, which pays
+    /// the scan if it is due. Does nothing otherwise, or off screen.
+    static func warmIfNeeded(in view: UIView) {
+        guard isCold, view.window != nil else { return }
+        isCold = false
+        let probe = UIView(frame: .zero)
+        probe.isHidden = true
+        view.addSubview(probe)
+        probe.removeFromSuperview()
+    }
+}
+
+/// `ExploreGalleryTraitWarmer`'s flag for the dyld callback, which runs on
+/// any thread.
+private enum ExploreGalleryTraitWarmerFlag {
+    static let scheduled = Atomic<Bool>(false)
+}
+
+/// Called for every image already loaded, then for each new one, on the
+/// thread that loads it and under dyld's lock: it only marks the warm-up
+/// due, once per burst of loads.
+private func exploreGalleryImageDidLoad(_: UnsafePointer<mach_header>?, _: Int) {
+    guard !ExploreGalleryTraitWarmerFlag.scheduled.exchange(true, ordering: .relaxed) else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+        ExploreGalleryTraitWarmerFlag.scheduled.store(false, ordering: .relaxed)
+        MainActor.assumeIsolated { ExploreGalleryTraitWarmer.codeDidLoad() }
     }
 }
 
