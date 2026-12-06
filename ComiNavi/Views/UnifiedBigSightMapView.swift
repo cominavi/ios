@@ -233,6 +233,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         // MapLocationControls shows the destination pin beside "Where am I?"
         // only while a destination exists.
         host.updateLocationControlCount(destination == nil ? 1 : 2)
+        host.updateVenueTables(campus: campus)
         host.updateBasemap(camera: renderer.basemapCamera)
         host.updateAccessibility(renderer: renderer, scope: scope)
     }
@@ -538,6 +539,11 @@ final class UnifiedMapHostView: UIView {
             VectorVenueStyle.apply(level: venueLevel, to: style)
         }
     }
+    /// The run-time venue sources made from the campus's tables
+    /// (`VenueTableFeatures`), kept to fill a style that loads again.
+    private(set) var venueTables: VenueTableFeatures.Output?
+    private var venueTablesCampusID: BigSightCampusScene.ID?
+    private var venueTablesTask: Task<Void, Never>?
     let mapView = SKView(frame: .zero)
     let compassButton = MapCompassButton(type: .system)
     private let dataAttributionButton = MapAttributionButton(type: .system)
@@ -589,6 +595,8 @@ final class UnifiedMapHostView: UIView {
         // A style that cannot be composed falls back to the current map as a
         // whole, so the scene keeps drawing the raster venue.
         if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: VenueStyleFilter.defaultLevel) {
+            // Venue labels draw offline from the first launch.
+            BundledMapGlyphs.install()
             self.usesVectorBaseMap = true
             basemapView = MLNMapView(frame: .zero, styleJSON: json)
         } else {
@@ -863,6 +871,41 @@ final class UnifiedMapHostView: UIView {
         beginBasemapLoad()
         lastBasemapCamera = nil
         applyRequestedBasemapCamera()
+    }
+
+    /// Places the campus's tables, block letters and hall codes on the
+    /// vector map. The work (free spots for the labels) runs off the main
+    /// thread once per campus.
+    func updateVenueTables(campus: BigSightCampusScene) {
+        guard usesVectorBaseMap, campus.id != venueTablesCampusID else { return }
+        venueTablesCampusID = campus.id
+        venueTablesTask?.cancel()
+        let venues = campus.venues
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        venueTablesTask = Task { [weak self] in
+            let output = await Task.detached(priority: .userInitiated) {
+                VenueTableFeatures.make(venues: venues, baseMap: (try? VenueBaseMap.load()) ?? [:], language: language)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.venueTables = output
+            self.applyVenueTables()
+        }
+    }
+
+    private func applyVenueTables() {
+        guard usesVectorBaseMap, let style = basemapView.style, let venueTables else { return }
+        for (id, collection) in [
+            (VectorVenueStyle.tablesSourceID, venueTables.tables),
+            (VectorVenueStyle.blockLabelsSourceID, venueTables.labels),
+        ] {
+            guard let source = style.source(withIdentifier: id) as? MLNShapeSource,
+                let shape = try? MLNShape(
+                    data: VenueTableFeatures.data(collection),
+                    encoding: String.Encoding.utf8.rawValue
+                )
+            else { continue }
+            source.shape = shape
+        }
     }
 
     private func beginBasemapLoad() {
@@ -1206,11 +1249,12 @@ final class MapVenueAccessibilityElement: UIAccessibilityElement {
 extension UnifiedMapHostView: MLNMapViewDelegate {
     nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         Task { @MainActor [weak self] in
+            guard let self, self.usesVectorBaseMap else { return }
+            // A new style starts with empty table sources.
+            self.applyVenueTables()
             // The style was composed for the level at the time; the level
             // may have changed while it loaded.
-            guard let self, self.usesVectorBaseMap, self.venueLevel != VenueStyleFilter.defaultLevel,
-                let style = self.basemapView.style
-            else { return }
+            guard self.venueLevel != VenueStyleFilter.defaultLevel, let style = self.basemapView.style else { return }
             VectorVenueStyle.apply(level: self.venueLevel, to: style)
         }
     }
@@ -1354,8 +1398,11 @@ enum UnifiedMapProjection {
     }
 
     static func sceneTransform(for venue: BigSightVenuePlacement) -> CGAffineTransform {
-        let transform = venue.transform
-        return CGAffineTransform(
+        sceneTransform(fromCampus: venue.transform)
+    }
+
+    static func sceneTransform(fromCampus transform: CGAffineTransform) -> CGAffineTransform {
+        CGAffineTransform(
             a: transform.a,
             b: -transform.b,
             c: transform.c,
@@ -2241,14 +2288,14 @@ final class UnifiedBigSightScene: SKScene {
         if !prefersTable, let facility = facility(at: viewPoint) {
             return .facility(facility)
         }
-        for (venue, local) in venueHits(at: viewPoint, in: view) {
+        for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
             let isSelectedVenue = scope == .venue && venue.id == selectedMapID
+            // With the vector map each table is placed by its own hall's
+            // registration, so the table is found in campus coordinates.
             if prefersTable || (isSelectedVenue && zoomFactor >= 12),
-                let table = venue.scene.tables.first(where: {
-                    CGRect(origin: $0.origin, size: venue.scene.tableSize).contains(local)
-                })
+                let hit = venue.table(atCampus: campusPoint)
             {
-                return .table(table, subspace(at: local, table: table, scene: venue.scene))
+                return .table(hit.table, subspace(at: hit.localPoint, table: hit.table, scene: venue.scene))
             }
             // Once a venue is open, empty-space taps should not unexpectedly
             // zoom all the way back out to its fitted bounds.
@@ -2292,7 +2339,8 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func locationHit(at viewPoint: CGPoint, in view: SKView) -> LocationHit? {
-        for (venue, localPoint) in venueHits(at: viewPoint, in: view) {
+        for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
+            let localPoint = venue.localPoint(forCampus: campusPoint)
             guard
                 let table = WhereAmIResolver.nearestTable(
                     to: localPoint,
@@ -2317,7 +2365,7 @@ final class UnifiedBigSightScene: SKScene {
     private func venueHits(
         at viewPoint: CGPoint,
         in view: SKView
-    ) -> [(venue: BigSightVenuePlacement, localPoint: CGPoint)] {
+    ) -> [(venue: BigSightVenuePlacement, campusPoint: CGPoint)] {
         let scenePoint = convertPoint(fromView: viewPoint)
         let campusPoint = UnifiedMapProjection.campusPoint(fromScene: scenePoint)
         return campus.venues
@@ -2325,11 +2373,8 @@ final class UnifiedBigSightScene: SKScene {
                 lhs.id == selectedMapID && rhs.id != selectedMapID
             }
             .compactMap { venue in
-                let localPoint = campusPoint.applying(venue.transform.inverted())
-                guard CGRect(origin: .zero, size: venue.scene.size).contains(localPoint) else {
-                    return nil
-                }
-                return (venue, localPoint)
+                guard venue.contains(campusPoint: campusPoint) else { return nil }
+                return (venue, campusPoint)
             }
     }
 
@@ -2465,11 +2510,12 @@ final class UnifiedBigSightScene: SKScene {
                 let path = CGMutablePath()
                 let dividerPath = CGMutablePath()
                 for table in tables {
+                    guard let campusTransform = venue.transform(for: table.id) else { continue }
                     let rect = CGRect(origin: table.origin, size: venue.scene.tableSize)
-                    var tableTransform = transform
+                    var tableTransform = UnifiedMapProjection.sceneTransform(fromCampus: campusTransform)
                     path.addPath(CGPath(rect: rect, transform: &tableTransform))
                     let divider = dividerSegment(for: rect, orientation: table.orientation)
-                    let dividerTransform = transform
+                    let dividerTransform = tableTransform
                     dividerPath.move(to: divider.start, transform: dividerTransform)
                     dividerPath.addLine(to: divider.end, transform: dividerTransform)
                 }
@@ -2720,10 +2766,11 @@ final class UnifiedBigSightScene: SKScene {
             var matchedVenues: [Int: BigSightVenuePlacement] = [:]
             for match in searchMatches {
                 guard let venue = venuesByMapID[match.mapID],
-                    let table = venue.scene.tableByID[match.tableID]
+                    let table = venue.scene.tableByID[match.tableID],
+                    let tableTransform = venue.transform(for: table.id)
                 else { continue }
                 let local = subspaceRect(table: table, subspace: match.subspace, scene: venue.scene)
-                rect = rect.union(local.applying(venue.transform))
+                rect = rect.union(local.applying(tableTransform))
                 matchedVenues[venue.id] = venue
             }
             // Matches in one hall read best in that hall's own orientation.
@@ -2786,7 +2833,7 @@ final class UnifiedBigSightScene: SKScene {
         guard let venue = campus.venues.first(where: { $0.id == user.sceneID.mapID }) else {
             return
         }
-        let campusPoint = user.point.applying(venue.transform)
+        let campusPoint = user.point.applying(venue.transform(for: user.tableID) ?? venue.transform)
         let userPosition = UnifiedMapProjection.scenePoint(fromCampus: campusPoint)
         let viewportSize = view?.bounds.size ?? size
         let effectiveBottomInset =
@@ -2836,7 +2883,7 @@ final class UnifiedBigSightScene: SKScene {
             return
         }
         let destinationPoint = UnifiedMapProjection.scenePoint(
-            fromCampus: destination.point.applying(venue.transform)
+            fromCampus: destination.point.applying(venue.transform(for: destination.tableID) ?? venue.transform)
         )
         let targetScale = max(maximumCameraScale, minimumCameraScale / 45)
         animateCamera(
@@ -3221,8 +3268,9 @@ final class UnifiedBigSightScene: SKScene {
         for table in venue.scene.tables.lazy.filter({
             CGRect(origin: $0.origin, size: venue.scene.tableSize).intersects(visibleRect)
         }).prefix(180) {
+            guard let tableTransform = venue.transform(for: table.id) else { continue }
             let rect = CGRect(origin: table.origin, size: venue.scene.tableSize)
-            let campusPoint = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+            let campusPoint = CGPoint(x: rect.midX, y: rect.midY).applying(tableTransform)
             let label = labelNode(
                 text: "\(table.blockName)\(table.id.spaceNumber)",
                 at: UnifiedMapProjection.scenePoint(fromCampus: campusPoint),
@@ -3260,11 +3308,12 @@ final class UnifiedBigSightScene: SKScene {
         let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
         for match in searchMatches {
             guard let venue = venuesByMapID[match.mapID],
-                  let table = venue.scene.tableByID[match.tableID]
+                  let table = venue.scene.tableByID[match.tableID],
+                  let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
                 subspaceRect(table: table, subspace: match.subspace, scene: venue.scene),
-                venue: venue,
+                transform: tableTransform,
                 fill: UIColor.systemYellow.withAlphaComponent(searchActive ? 0.82 : 0.45),
                 stroke: .systemOrange,
                 zPosition: 44
@@ -3273,7 +3322,8 @@ final class UnifiedBigSightScene: SKScene {
 
         for circle in primarySharedPlanCircles {
             guard let venue = venuesByMapID[circle.mapID],
-                  let table = venue.scene.tableByID[circle.tableID]
+                  let table = venue.scene.tableByID[circle.tableID],
+                  let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
                 subspaceRect(
@@ -3281,7 +3331,7 @@ final class UnifiedBigSightScene: SKScene {
                     subspace: circle.subspace,
                     scene: venue.scene
                 ),
-                venue: venue,
+                transform: tableTransform,
                 fill: UIColor.systemGreen.withAlphaComponent(0.48),
                 stroke: .systemGreen,
                 zPosition: 42
@@ -3290,14 +3340,15 @@ final class UnifiedBigSightScene: SKScene {
                 addPlanMarker(
                     marker,
                     in: subspaceRect(table: table, subspace: circle.subspace, scene: venue.scene),
-                    venue: venue
+                    transform: tableTransform
                 )
             }
         }
 
         for bookmark in bookmarks {
             guard let venue = venuesByMapID[bookmark.mapID],
-                  let table = venue.scene.tableByID[bookmark.tableID]
+                  let table = venue.scene.tableByID[bookmark.tableID],
+                  let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
                 subspaceRect(
@@ -3305,7 +3356,7 @@ final class UnifiedBigSightScene: SKScene {
                     subspace: bookmark.subspace,
                     scene: venue.scene
                 ),
-                venue: venue,
+                transform: tableTransform,
                 fill: bookmark.color.uiColor.withAlphaComponent(0.62),
                 stroke: bookmark.color.uiColor,
                 zPosition: 43
@@ -3315,10 +3366,12 @@ final class UnifiedBigSightScene: SKScene {
         guard let venue = selectedVenue else { return }
         let scene = venue.scene
 
-        if let selectedTableID, let table = scene.tableByID[selectedTableID] {
+        if let selectedTableID, let table = scene.tableByID[selectedTableID],
+            let tableTransform = venue.transform(for: table.id)
+        {
             addRectOverlay(
                 CGRect(origin: table.origin, size: scene.tableSize),
-                venue: venue,
+                transform: tableTransform,
                 fill: UIColor.systemGreen.withAlphaComponent(0.24),
                 stroke: .systemGreen,
                 zPosition: 40
@@ -3330,10 +3383,12 @@ final class UnifiedBigSightScene: SKScene {
         if zoomFactor >= 32, !searchActive {
             for placement in circlePlacements {
                 guard let table = scene.tableByID[placement.tableID],
-                    let image = circleArtwork[placement.circleID]
+                    let image = circleArtwork[placement.circleID],
+                    let tableTransform = venue.transform(for: table.id)
                 else { continue }
+                let frame = TablePlacementFrame(tableTransform)
                 let rect = subspaceRect(table: table, subspace: placement.subspace, scene: scene)
-                let center = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+                let center = CGPoint(x: rect.midX, y: rect.midY).applying(tableTransform)
                 let geometry = CatalogCircleArtworkGeometry.fitting(
                     pixelSize: CGSize(width: image.width, height: image.height),
                     in: rect.size,
@@ -3345,10 +3400,10 @@ final class UnifiedBigSightScene: SKScene {
                 sprite.name = "circle-artwork-\(placement.circleID)"
                 sprite.position = UnifiedMapProjection.scenePoint(fromCampus: center)
                 sprite.size = CGSize(
-                    width: geometry.imageSize.width * venue.metersPerMapPoint,
-                    height: geometry.imageSize.height * venue.verticalMetersPerMapPoint
+                    width: geometry.imageSize.width * frame.metersPerMapPoint,
+                    height: geometry.imageSize.height * frame.verticalMetersPerMapPoint
                 )
-                sprite.zRotation = -venue.rotation - geometry.rotation
+                sprite.zRotation = -frame.rotation - geometry.rotation
                 sprite.zPosition = 46
                 let favoriteColor = bookmarks.first(where: {
                     $0.catalogCircleID == placement.circleID
@@ -3379,7 +3434,7 @@ final class UnifiedBigSightScene: SKScene {
 
     /// A plan circle's state glyph centred in its space (§5.20), so the
     /// state is never told by the green fill alone.
-    private func addPlanMarker(_ marker: SharedPlanMapMarker, in rect: CGRect, venue: BigSightVenuePlacement) {
+    private func addPlanMarker(_ marker: SharedPlanMapMarker, in rect: CGRect, transform: CGAffineTransform) {
         let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .bold)
         guard let image = UIImage(systemName: marker.symbolName, withConfiguration: configuration)?
             .withTintColor(.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), renderingMode: .alwaysOriginal)
@@ -3387,15 +3442,16 @@ final class UnifiedBigSightScene: SKScene {
         let texture = SKTexture(image: image)
         let sprite = SKSpriteNode(texture: texture)
         sprite.name = "plan-marker-\(marker.rawValue)"
-        let center = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+        let frame = TablePlacementFrame(transform)
+        let center = CGPoint(x: rect.midX, y: rect.midY).applying(transform)
         sprite.position = UnifiedMapProjection.scenePoint(fromCampus: center)
         let side = min(rect.width, rect.height) * 0.7
         let aspect = image.size.width / max(image.size.height, 1)
         sprite.size = CGSize(
-            width: side * min(aspect, 1) * venue.metersPerMapPoint,
-            height: side / max(aspect, 1) * venue.verticalMetersPerMapPoint
+            width: side * min(aspect, 1) * frame.metersPerMapPoint,
+            height: side / max(aspect, 1) * frame.verticalMetersPerMapPoint
         )
-        sprite.zRotation = -venue.rotation
+        sprite.zRotation = -frame.rotation
         sprite.zPosition = 43.5
         dynamicRoot.addChild(sprite)
     }
@@ -3404,7 +3460,7 @@ final class UnifiedBigSightScene: SKScene {
         guard let venue = campus.venues.first(where: { $0.id == destination.sceneID.mapID }) else {
             return
         }
-        let campusPoint = destination.point.applying(venue.transform)
+        let campusPoint = destination.point.applying(venue.transform(for: destination.tableID) ?? venue.transform)
         let marker = SKNode()
         marker.name = "map-destination-marker"
         marker.position = UnifiedMapProjection.scenePoint(fromCampus: campusPoint)
@@ -3433,7 +3489,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func addUser(_ user: LocatedMapUser, venue: BigSightVenuePlacement) {
-        let campusPoint = user.point.applying(venue.transform)
+        let campusPoint = user.point.applying(venue.transform(for: user.tableID) ?? venue.transform)
         let center = UnifiedMapProjection.scenePoint(fromCampus: campusPoint)
         let marker = SKNode()
         marker.name = "located-user-marker"
@@ -3472,14 +3528,16 @@ final class UnifiedBigSightScene: SKScene {
         userRoot.addChild(marker)
     }
 
+    /// A filled rect in a table's map units; `transform` is the table's
+    /// campus transform (`BigSightVenuePlacement.transform(for:)`).
     private func addRectOverlay(
         _ rect: CGRect,
-        venue: BigSightVenuePlacement,
+        transform campusTransform: CGAffineTransform,
         fill: UIColor,
         stroke: UIColor = .clear,
         zPosition: CGFloat
     ) {
-        var transform = UnifiedMapProjection.sceneTransform(for: venue)
+        var transform = UnifiedMapProjection.sceneTransform(fromCampus: campusTransform)
         let path = CGPath(rect: rect, transform: &transform)
         let node = SKShapeNode(path: path)
         node.fillColor = fill
@@ -3495,14 +3553,15 @@ final class UnifiedBigSightScene: SKScene {
         venue: BigSightVenuePlacement
     ) {
         var pathsByGenre: [Int: CGMutablePath] = [:]
-        let transform = UnifiedMapProjection.sceneTransform(for: venue)
 
         for placement in placements {
-            guard let table = scene.tableByID[placement.tableID] else { continue }
+            guard let table = scene.tableByID[placement.tableID],
+                let campusTransform = venue.transform(for: table.id)
+            else { continue }
             let path = pathsByGenre[placement.genreID] ?? CGMutablePath()
             path.addRect(
                 subspaceRect(table: table, subspace: placement.subspace, scene: scene),
-                transform: transform
+                transform: UnifiedMapProjection.sceneTransform(fromCampus: campusTransform)
             )
             pathsByGenre[placement.genreID] = path
         }

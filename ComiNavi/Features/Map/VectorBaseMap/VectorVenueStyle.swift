@@ -24,9 +24,12 @@ enum VectorVenueStyle {
     }
 
     /// Sources the venue style names (`docs/design/map-vector.md`, "Style").
-    /// Only `venue-base` has data yet: tables and block labels come with
-    /// #80, the event layer and hall use with #83.
+    /// `venue-base` is composed into the style; the map fills the tables
+    /// and block labels at run time (`VenueTableFeatures`). The event layer
+    /// and hall use come with #83.
     static let baseSourceID = "venue-base"
+    static let tablesSourceID = "venue-tables"
+    static let blockLabelsSourceID = "venue-block-labels"
     static let venueLayerPrefix = "venue-"
 
     // MARK: Composition (pure; tested)
