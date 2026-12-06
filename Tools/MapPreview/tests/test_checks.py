@@ -144,6 +144,37 @@ class EventLayerTests(unittest.TestCase):
     def test_fixture_is_valid(self) -> None:
         self.assertEqual(self.check(), [])
 
+    def test_entrance_inside_a_hall_fails(self) -> None:
+        entrance = feature(self.layer, "entrance.west-main")
+        entrance["properties"]["levels"] = [1]
+        entrance["geometry"]["coordinates"] = [139.7946, 35.6288]
+        self.assertTrue(any("entrance.west-main: is inside 'hall.w1' on level 1" in m for m in self.check()), self.check())
+
+    def test_entrance_in_open_ground_warns(self) -> None:
+        feature(self.layer, "entrance.west-main")["geometry"]["coordinates"] = [139.7990, 35.6330]
+        layer_problems = checks.check_event_layer(self.layer, "event layer", self.base)
+        self.assertEqual(messages(layer_problems), [])
+        self.assertTrue(any("is in open ground on level 2" in m for m in messages(layer_problems, "warning")))
+
+    def test_queue_area_in_a_hall_fails(self) -> None:
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.7944, 35.6285], [139.7948, 35.6285], [139.7948, 35.6290], [139.7944, 35.6290], [139.7944, 35.6285]]
+        ]
+        self.assertTrue(any(m.startswith("queue.am-day1: reaches") and "'hall.w1' on level 1" in m for m in self.check()),
+                        self.check())
+
+    def test_queue_area_one_metre_over_a_hall_wall_passes(self) -> None:
+        # Hall W1's east wall is at 139.795; 0.000005 degrees is about 0.45 m.
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.794995, 35.6286], [139.7953, 35.6286], [139.7953, 35.6290], [139.794995, 35.6290], [139.794995, 35.6286]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_route_vertex_in_a_hall_fails(self) -> None:
+        feature(self.layer, "route.am-queue-to-west.1f")["geometry"]["coordinates"][1] = [139.7946, 35.6288]
+        self.assertTrue(any("route.am-queue-to-west.1f: vertex 1 is" in m and "'hall.w1' on level 1" in m
+                            for m in self.check()), self.check())
+
     def test_feature_without_source_fails(self) -> None:
         del feature(self.layer, "entrance.west-main")["properties"]["source"]
         self.assertIn("entrance.west-main: has no source", self.check())
