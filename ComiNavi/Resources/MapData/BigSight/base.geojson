@@ -7049,35 +7049,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7939653,
-     35.6291328
-    ]
-   },
-   "properties": {
-    "id": "facility.smoking-west-atrium",
-    "class": "facility",
-    "kind": "smoking",
-    "name": {
-     "ja": "喫煙所",
-     "en": "Smoking area"
-    },
-    "levels": [
-     1
-    ],
-    "source": {
-     "kind": "osm",
-     "url": "https://www.openstreetmap.org/node/4359537867",
-     "osm": "node/4359537867",
-     "note": "The floor guide's smoking mark, outside the West Atrium's south side (1F)"
-    },
-    "checkedOn": "2026-12-06"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      139.7913707,
      35.6302189
     ]
@@ -7136,95 +7107,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7917309,
-     35.634295
-    ]
-   },
-   "properties": {
-    "id": "facility.station-exit-kokusai-tenjijo-2",
-    "class": "facility",
-    "kind": "stationExit",
-    "name": {
-     "ja": "国際展示場駅 出入口2",
-     "en": "Kokusai-tenjijo Station, entrance 2"
-    },
-    "levels": [
-     1
-    ],
-    "source": {
-     "kind": "osm",
-     "url": "https://www.openstreetmap.org/node/3848447088",
-     "osm": "node/3848447088",
-     "note": "OpenStreetMap ref 2"
-    },
-    "checkedOn": "2026-12-06"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     139.7914288,
-     35.6341301
-    ]
-   },
-   "properties": {
-    "id": "facility.station-exit-kokusai-tenjijo-3a",
-    "class": "facility",
-    "kind": "stationExit",
-    "name": {
-     "ja": "国際展示場駅 出入口3",
-     "en": "Kokusai-tenjijo Station, entrance 3"
-    },
-    "levels": [
-     1
-    ],
-    "source": {
-     "kind": "osm",
-     "url": "https://www.openstreetmap.org/node/1915336815",
-     "osm": "node/1915336815",
-     "note": "OpenStreetMap ref 3"
-    },
-    "checkedOn": "2026-12-06"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     139.7920972,
-     35.6345049
-    ]
-   },
-   "properties": {
-    "id": "facility.station-exit-kokusai-tenjijo-3b",
-    "class": "facility",
-    "kind": "stationExit",
-    "name": {
-     "ja": "国際展示場駅 出入口3",
-     "en": "Kokusai-tenjijo Station, entrance 3"
-    },
-    "levels": [
-     1
-    ],
-    "source": {
-     "kind": "osm",
-     "url": "https://www.openstreetmap.org/node/3851094723",
-     "osm": "node/3851094723",
-     "note": "OpenStreetMap ref 3 (a second node)"
-    },
-    "checkedOn": "2026-12-06"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     139.796568,
-     35.6313318
+     139.7963539,
+     35.6313468
     ]
    },
    "properties": {
@@ -7241,7 +7125,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
-     "note": "The floor guide's first-aid mark: East Galleria 1F at E4's end, between a lift and the toilet block; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+     "note": "The floor guide's first-aid mark: East Galleria 1F at E4's end; the room beside the stair at the end of E4 on the venue's East 4 plan (E_E4_c.pdf); the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
     },
     "checkedOn": "2026-12-06"
    }
@@ -7288,8 +7172,8 @@
     "class": "facility",
     "kind": "information",
     "name": {
-     "ja": "東展示棟 案内所",
-     "en": "Information (East Halls)"
+     "ja": "東展示棟 案内所（催事により開設）",
+     "en": "Information (East Halls; open for some events)"
     },
     "levels": [
      2
@@ -7298,6 +7182,202 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
      "note": "The floor guide's information mark and the wheelchair guide's East Information Desk: the Galleria's end by the bridge to the Entrance Hall (2F); the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7991241,
+     35.6322339
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-galleria-west",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (Galleria, west end)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 2F: the Galleria's west end; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7963558,
+     35.6309118
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-galleria-east",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (Galleria, east end)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 2F: the Galleria's end beside the Connecting Bridge; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952074,
+     35.6314214
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-bridge",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (walkway to the Entrance Hall)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 2F: beside the covered walkway from the Connecting Bridge to the Entrance Hall; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7992252,
+     35.632251
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-east-link-space",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (East, by E8)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 1F: outside, between E8 and E3 at the Galleria's west end; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7937722,
+     35.629226
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-west-atrium",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (West Atrium)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 1F: outside, south-east of the Atrium; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7941097,
+     35.6303653
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-conference",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (Conference Tower)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 1F: by the Conference Tower; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7943051,
+     35.6287621
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-rooftop",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area (Rooftop)"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
+     "note": "Diagram 13, page 19, 4F: on the Rooftop Exhibition Area, east of the Atrium void; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), the 4F inset of page 1"
     },
     "checkedOn": "2026-12-06"
    }
@@ -7316,8 +7396,8 @@
     "class": "facility",
     "kind": "luggage",
     "name": {
-     "ja": "ビジター&ビジネスセンター（荷物一時預かり）",
-     "en": "Visitor & Business Center (luggage storage)"
+     "ja": "ビジター&ビジネスセンター（荷物一時預かり・宅配便）",
+     "en": "Visitor & Business Center (luggage storage, parcel delivery)"
     },
     "levels": [
      2
@@ -7382,34 +7462,6 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
      "note": "The floor guide's 13, East Galleria 2F; fitted on its shops C, 10, 11 and 12"
-    },
-    "checkedOn": "2026-12-06"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     139.7960316,
-     35.6306596
-    ]
-   },
-   "properties": {
-    "id": "facility.smoking-galleria",
-    "class": "facility",
-    "kind": "smoking",
-    "name": {
-     "ja": "喫煙所",
-     "en": "Smoking area"
-    },
-    "levels": [
-     2
-    ],
-    "source": {
-     "kind": "official",
-     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
-     "note": "The floor guide's smoking mark by the Galleria's end (2F); fitted on its shops C, 10, 11 and 12"
     },
     "checkedOn": "2026-12-06"
    }
