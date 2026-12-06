@@ -2191,6 +2191,19 @@ final class ExploreTouchCancellingCollectionView: UICollectionView {
         true
     }
 
+    #if DEBUG
+        /// The probe counts the accessibility clients that read the
+        /// gallery's value: XCUITest reads every element's when it takes a
+        /// snapshot of the app, on the app's main thread.
+        override var accessibilityValue: String? {
+            get {
+                ExploreGalleryZoomProbe.shared?.count(.accessibilityRead)
+                return super.accessibilityValue
+            }
+            set { super.accessibilityValue = newValue }
+        }
+    #endif
+
     /// True during a zoom: only `setZoomContentOffset(_:)` moves the
     /// content offset. When the bars change the top inset (the search field
     /// collapsing or opening with the offset), UIKit moves the offset by

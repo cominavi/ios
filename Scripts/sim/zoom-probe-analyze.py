@@ -1840,7 +1840,10 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
         heights = (a.get("searchBar") or [0, 0])[1], (b.get("searchBar") or [0, 0])[1]
         field_end = any(height < 0.01 or height > opened - 0.01 for height in heights)
         if (one_finger or field_end) and moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
-            scroll_bars.append({"frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2)})
+            scroll_bars.append({
+                "frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2),
+                "accessibilityReads": counter_delta(a, b, "accessibilityRead"),
+            })
             continue
         over.append({
             "frame": b["frame"],
@@ -1852,6 +1855,9 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
             "other": round(max(cpu - zoom, 0), 2),
             "events": b.get("events") or [],
             "shownBuilds": counter_delta(a, b, "shownBuild"),
+            # An accessibility client (XCUITest's snapshots) read the
+            # gallery in this frame: its main-thread time is in the frame.
+            "accessibilityReads": counter_delta(a, b, "accessibilityRead"),
             **cell_changes(a, b),
         })
     building = [entry for entry in over if entry["cells"] > 0]

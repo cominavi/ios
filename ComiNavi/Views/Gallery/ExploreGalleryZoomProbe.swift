@@ -109,6 +109,9 @@ final class ExploreGalleryZoomProbe {
         /// A card built ahead that came on screen before its text, drawn
         /// off the main thread, had arrived, and drew it on the main thread.
         case textDrawnLate
+        /// An accessibility client read the gallery's value (XCUITest does
+        /// for every element of a snapshot of the app).
+        case accessibilityRead
     }
 
     static private(set) var shared: ExploreGalleryZoomProbe?
