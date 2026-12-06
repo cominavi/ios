@@ -123,6 +123,22 @@ def asc_credentials
   }
 end
 
+# Whether a lane's build has the Profile "Test Build" tools
+# (ComiNavi/Configuration/TestBuildTools.swift). App Review runs in the
+# StoreKit sandbox, which the app cannot tell from TestFlight, so only an
+# internal TestFlight build may have them; see docs/testflight.md.
+def test_build_tools?(options)
+  value = options[:test_build_tools]
+  value == true || value.to_s.strip.downcase == "true"
+end
+
+# The build setting that the TestFlight configuration adds to its Swift
+# conditions. It is always set, so an environment variable of the same name
+# cannot add the tools to a build that must not have them.
+def test_build_tools_xcarg(enabled)
+  "COMINAVI_EXTRA_SWIFT_CONDITIONS=#{enabled ? 'COMINAVI_TEST_BUILD_TOOLS' : ''}"
+end
+
 def xcodebuild_authentication_args
   credentials = asc_credentials
   [
@@ -258,19 +274,27 @@ platform :ios do
     end
   end
 
-  desc "Build a signed TestFlight archive and IPA without uploading it"
+  desc "Build a signed TestFlight archive and IPA without uploading it (test_build_tools:true adds the Profile Test Build tools)"
   lane :build_testflight do |options|
+    tools = test_build_tools?(options)
     begin_testflight_operation(
       stage: "building",
-      message: "Building the signed TestFlight archive and IPA."
+      message: "Building the signed TestFlight archive and IPA" \
+        "#{tools ? ' with the test build tools' : ' without the test build tools'}."
     )
+    if tools
+      UI.important("This build has the Profile Test Build tools. Do not submit it to App Review.")
+    else
+      UI.message("This build has no Profile Test Build tools; it can go to App Review.")
+    end
     # A release builds a fresh worktree, so Xcode has no stored trust for the
     # OpenAPIGenerator plug-in or the package macros; Scripts/test and
     # cominavi-sim skip the same validation for the same reason.
     xcargs = [
       xcodebuild_authentication_args,
       "-skipPackagePluginValidation",
-      "-skipMacroValidation"
+      "-skipMacroValidation",
+      test_build_tools_xcarg(tools)
     ].join(" ")
     ipa_path = build_app(
       project: PROJECT_PATH,
@@ -324,10 +348,11 @@ platform :ios do
     )
   end
 
-  desc "Build and upload the current version to TestFlight"
+  desc "Build with the Profile Test Build tools and upload to internal TestFlight testing"
   lane :beta do |options|
     begin_testflight_operation(stage: "preparing", message: "Preparing an internal TestFlight release.")
-    ipa_path = build_testflight(part_of_release: true)
+    # Internal testers only: this binary must never go to App Review.
+    ipa_path = build_testflight(part_of_release: true, test_build_tools: true)
     upload_ipa(ipa: ipa_path, changelog: options[:changelog])
   end
 
@@ -365,10 +390,10 @@ platform :ios do
     )
   end
 
-  desc "Build, upload, submit, and verify an external TestFlight beta"
+  desc "Build, upload, submit, and verify an external TestFlight beta (without the Profile Test Build tools unless test_build_tools:true)"
   lane :external_beta do |options|
     begin_testflight_operation(stage: "preparing", message: "Preparing an external TestFlight release.")
-    ipa_path = build_testflight(part_of_release: true)
+    ipa_path = build_testflight(part_of_release: true, test_build_tools: test_build_tools?(options))
     upload_external_ipa(
       ipa: ipa_path,
       group: options[:group],
@@ -423,10 +448,13 @@ platform :ios do
     )
   end
 
-  desc "Build a new binary, replace the current App Review submission, and verify it"
+  desc "Build a new binary without the Profile Test Build tools, replace the current App Review submission, and verify it"
   lane :replace_app_review do |options|
     begin_testflight_operation(stage: "preparing", message: "Preparing a replacement App Review submission.")
-    ipa_path = build_testflight(part_of_release: true)
+    if test_build_tools?(options)
+      UI.user_error!("An App Review build cannot have the Profile Test Build tools; drop test_build_tools")
+    end
+    ipa_path = build_testflight(part_of_release: true, test_build_tools: false)
     app_version = FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa_path)
     build_number = FastlaneCore::IpaFileAnalyser.fetch_app_build(ipa_path)
 

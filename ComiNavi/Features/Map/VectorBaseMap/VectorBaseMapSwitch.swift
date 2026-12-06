@@ -5,9 +5,10 @@ import Foundation
 ///
 /// Off by default, so `main` keeps shipping the current map until acceptance
 /// round 1 (#85) passes (#70 decision 12). Debug and Staging builds can turn
-/// it on, and so can a TestFlight build installed from TestFlight. The same
-/// TestFlight binary installed from the App Store cannot: there the switch is
-/// always off and Settings does not show it.
+/// it on, and so can a TestFlight build that has the test build tools
+/// (`TestBuildTools`) and that TestFlight installed. The same binary installed
+/// from the App Store cannot, and a build without the tools never can: there
+/// the switch is always off and Settings does not show it.
 ///
 /// Turn it on with "Vector Map (Preview)" in Profile; it takes effect the
 /// next time the app opens (`applyRequest`). In Debug and Staging builds,
@@ -53,9 +54,10 @@ enum VectorBaseMapSwitch {
     static func isEnabled(
         build: AppBuildEnvironment,
         distribution: AppDistributionChannel?,
-        defaults: UserDefaults
+        defaults: UserDefaults,
+        testBuildTools: Bool = TestBuildTools.isCompiledIn
     ) -> Bool {
-        guard isChangeable(in: build, distribution: distribution),
+        guard isChangeable(in: build, distribution: distribution, testBuildTools: testBuildTools),
               defaults.object(forKey: defaultsKey) != nil
         else {
             return defaultValue
@@ -66,27 +68,33 @@ enum VectorBaseMapSwitch {
     }
 
     /// Debug and Staging builds can always change the switch. A TestFlight
-    /// build can only when StoreKit says TestFlight (or Xcode) installed it;
-    /// an App Store install, or one whose channel is not known yet, cannot.
-    static func isChangeable(in build: AppBuildEnvironment, distribution: AppDistributionChannel?) -> Bool {
+    /// build can only when it has the test build tools and StoreKit says
+    /// TestFlight (or Xcode) installed it; an App Store install, one whose
+    /// channel is not known yet, and any build without the tools cannot.
+    static func isChangeable(
+        in build: AppBuildEnvironment,
+        distribution: AppDistributionChannel?,
+        testBuildTools: Bool = TestBuildTools.isCompiledIn
+    ) -> Bool {
         switch build {
         case .debug, .staging:
             true
         case .testFlight:
-            distribution == .testFlight || distribution == .xcode
+            testBuildTools && (distribution == .testFlight || distribution == .xcode)
         }
     }
 
     /// Copies the Settings choices (this switch and the event layer preview)
     /// to the keys the app reads. Runs once at launch, before any view reads
-    /// them. An App Store install forgets them all, so a choice made under
-    /// TestFlight never reaches it.
+    /// them. An App Store install, and a build without the test build tools,
+    /// forget them all, so a choice made under TestFlight never reaches them.
     static func applyRequest(
         build: AppBuildEnvironment,
         distribution: AppDistributionChannel?,
-        defaults: UserDefaults
+        defaults: UserDefaults,
+        testBuildTools: Bool = TestBuildTools.isCompiledIn
     ) {
-        if build == .testFlight, distribution == .appStore {
+        if build == .testFlight, distribution == .appStore || !testBuildTools {
             for key in [
                 requestKey, defaultsKey,
                 EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey,

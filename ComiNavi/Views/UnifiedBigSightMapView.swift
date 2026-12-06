@@ -809,6 +809,9 @@ final class UnifiedMapHostView: UIView {
         statusChipStack.alignment = .leading
         statusChipStack.spacing = MapChromeLayout.controlSpacing
         statusChipStack.isUserInteractionEnabled = false
+        // The chips stack up from the bottom of the map; past AX1 the
+        // information line alone reaches under the top panel.
+        statusChipStack.maximumContentSizeCategory = .accessibilityMedium
         statusChipStack.translatesAutoresizingMaskIntoConstraints = false
         eventInformationChip.accessibilityIdentifier = "map-event-layer-information"
         eventInformationChip.isHidden = true

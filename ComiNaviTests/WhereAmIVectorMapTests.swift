@@ -83,6 +83,49 @@ final class WhereAmIVectorMapTests: XCTestCase {
         }
     }
 
+    /// C108 and C104 register no tables on 4F. With 4F shown, a fix in a 4F
+    /// hall stays on 4F with no hall, instead of taking a table of the 1F
+    /// hall under it; with 1F shown it takes that hall.
+    func testAFixInAFourFHallWithoutTablesKeepsTheLevel() async throws {
+        let (halls, scenes) = VenueTablePlacementTests.c108Scenes()
+        let c108 = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
+        let c108Campus = try XCTUnwrap(
+            BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(c108))
+        )
+        var cases = [(name: "C108", campus: c108Campus, registration: c108)]
+        if DemoCatalogSource.bundledResourceDirectory != nil {
+            let c104Campus = try await VenueTablePlacementTests.c104Campuses().vector
+            cases.append(("C104", c104Campus, try XCTUnwrap(TableRegistration.bundled(comiketNo: 104))))
+        }
+        let footprints = VenueHallFootprints.bundled
+        for (name, campus, registration) in cases {
+            let venues = campus.venues.map { WhereAmIVenueOption(displayName: $0.scene.name, placement: $0) }
+            let registered = Set(registration.halls.map(\.baseMapHallID))
+            var checked = 0
+            for upper in footprints.halls where upper.levels == [4] && !registered.contains(upper.id) {
+                let point = try XCTUnwrap(Fixture.interiorPoint(of: upper))
+                guard let lower = footprints.halls(containing: point).first(where: { registered.contains($0.id) }) else {
+                    continue
+                }
+                let label = "\(name) \(upper.id) over \(lower.id)"
+                let onFourF = try XCTUnwrap(
+                    WhereAmIResolver.gpsLocatedUser(
+                        from: Fixture.reading(at: point), headingDegrees: nil, venues: venues, shownLevel: 4),
+                    label
+                )
+                XCTAssertNil(onFourF.hallOfFix, label)
+                let onOneF = try XCTUnwrap(
+                    WhereAmIResolver.gpsLocatedUser(
+                        from: Fixture.reading(at: point), headingDegrees: nil, venues: venues, shownLevel: 1),
+                    label
+                )
+                XCTAssertEqual(onOneF.hallOfFix, lower.id, label)
+                checked += 1
+            }
+            XCTAssertGreaterThan(checked, 0, name)
+        }
+    }
+
     /// The raster map has no registered tables, so the base map halls play no
     /// part and the fix resolves as before.
     func testTheRasterMapIgnoresTheHalls() {

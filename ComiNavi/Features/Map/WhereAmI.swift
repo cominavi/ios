@@ -581,6 +581,11 @@ enum WhereAmIResolver {
     /// The nearest table of the base map hall that holds the fix, trying the
     /// halls there in `VenueHallFootprints` order; nil on the raster map,
     /// outside every hall, or when no venue places a table in those halls.
+    ///
+    /// A hall on `shownLevel` that has no tables ends the search: West 3 on
+    /// 4F holds corporate booths in C109, and an attendee there with 4F on
+    /// screen is in it, not in West 1 under it. The fix then resolves like
+    /// one outside every hall and keeps the level.
     private static func tableInHall(
         at campusPoint: CGPoint,
         venues: [WhereAmIVenueOption],
@@ -594,6 +599,7 @@ enum WhereAmIResolver {
                     return (venue, hit.table, hit.localPoint, hall.id)
                 }
             }
+            if let shownLevel, hall.levels.contains(shownLevel) { return nil }
         }
         return nil
     }

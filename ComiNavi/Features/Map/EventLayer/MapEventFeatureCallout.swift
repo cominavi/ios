@@ -6,17 +6,21 @@ import SwiftUI
 /// cosplay area in the garden), so the callout lists each.
 struct MapEventFeatureCallout: View {
     let details: [EventLayerFeatureDetail]
+    /// The space between the top panel and the controls under the callout.
+    /// Longer details scroll inside it, so the close button stays in view
+    /// at the accessibility text sizes.
+    var maxHeight: CGFloat?
     let onClose: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.medium) {
-            VStack(alignment: .leading, spacing: Spacing.small) {
-                ForEach(Array(details.enumerated()), id: \.element.id) { index, detail in
-                    if index > 0 { Divider() }
-                    FeatureDetail(detail: detail)
+            ViewThatFits(in: .vertical) {
+                detailList
+                ScrollView {
+                    detailList
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("map-event-feature-callout")
 
             Button(action: onClose) {
@@ -31,9 +35,20 @@ struct MapEventFeatureCallout: View {
         }
         .padding(.leading, Spacing.large)
         .padding(.vertical, Spacing.small)
-        .frame(maxWidth: ReadableWidth.floatingCard)
+        .frame(maxWidth: ReadableWidth.floatingCard, maxHeight: maxHeight)
+        .fixedSize(horizontal: false, vertical: maxHeight == nil)
         .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
         .mapChromeSurface(.panel)
+    }
+
+    private var detailList: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            ForEach(Array(details.enumerated()), id: \.element.id) { index, detail in
+                if index > 0 { Divider() }
+                FeatureDetail(detail: detail)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -74,6 +89,9 @@ private struct FeatureDetail: View {
                     Text("Source: \(detail.source)", comment: "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18")
                         .font(.meta)
                         .underline()
+                        // A Link centres wrapped lines; the callout reads
+                        // from the leading edge.
+                        .multilineTextAlignment(.leading)
                 }
                 .accessibilityIdentifier("map-event-feature-source")
             } else {
@@ -87,7 +105,7 @@ private struct FeatureDetail: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             }
-            Text("Checked \(detail.checkedOn)", comment: "On the event map: the date a person last checked a feature against its source, e.g. Checked 2026-12-06")
+            Text("Checked \(detail.checkedOnText)", comment: "On the event map: the date a person last checked a feature against its source, e.g. Checked Dec 6, 2026")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

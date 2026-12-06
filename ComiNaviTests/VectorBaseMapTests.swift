@@ -31,21 +31,61 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
-    /// The TestFlight binary is the one the App Store ships (#87): only an
-    /// install from TestFlight (or Xcode) shows and honours the switch.
-    func testTestFlightBuildHonoursTheSwitchOnlyWhenTestFlightInstalledIt() throws {
+    /// The TestFlight binary is the one the App Store ships (#87): only a
+    /// build with the test build tools, installed from TestFlight (or Xcode),
+    /// shows and honours the switch. App Review runs in the sandbox, which
+    /// StoreKit reports as TestFlight, so a build without the tools must stay
+    /// off there too.
+    func testTestFlightBuildHonoursTheSwitchOnlyWithTheToolsAndFromTestFlight() throws {
         let defaults = try makeDefaults()
         defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
         let expected: [AppDistributionChannel?: Bool] = [.testFlight: true, .xcode: true, .appStore: false, nil: false]
-        for (distribution, isOn) in expected {
-            let name = String(describing: distribution)
-            XCTAssertEqual(VectorBaseMapSwitch.isChangeable(in: .testFlight, distribution: distribution), isOn, name)
-            XCTAssertEqual(
-                VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: distribution, defaults: defaults),
-                isOn,
-                name
-            )
+        for tools in [true, false] {
+            for (distribution, isOn) in expected {
+                let name = "tools \(tools) \(String(describing: distribution))"
+                XCTAssertEqual(
+                    VectorBaseMapSwitch.isChangeable(in: .testFlight, distribution: distribution, testBuildTools: tools),
+                    isOn && tools,
+                    name
+                )
+                XCTAssertEqual(
+                    VectorBaseMapSwitch.isEnabled(
+                        build: .testFlight, distribution: distribution, defaults: defaults, testBuildTools: tools),
+                    isOn && tools,
+                    name
+                )
+            }
         }
+        // Debug and Staging keep the tools without the condition.
+        for build in [AppBuildEnvironment.debug, .staging] {
+            XCTAssertTrue(VectorBaseMapSwitch.isChangeable(in: build, distribution: nil, testBuildTools: false))
+        }
+    }
+
+    /// A build without the tools forgets every choice a TestFlight build
+    /// with them stored, even where StoreKit says TestFlight (App Review).
+    func testABuildWithoutTheToolsForgetsTheTestBuildChoices() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
+        defaults.set(2, forKey: EventLayerComiket.previewRequestKey)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
+        XCTAssertTrue(defaults.bool(forKey: VectorBaseMapSwitch.defaultsKey))
+        XCTAssertEqual(defaults.integer(forKey: EventLayerComiket.defaultsKey), EventLayerComiket.previewComiket)
+
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: false)
+        for key in [
+            VectorBaseMapSwitch.requestKey, VectorBaseMapSwitch.defaultsKey,
+            EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey,
+        ] {
+            XCTAssertNil(defaults.object(forKey: key), key)
+        }
+        XCTAssertFalse(
+            VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: false))
+    }
+
+    /// The unit tests run the Debug build, which never sets the condition.
+    func testTheDebugBuildDoesNotCompileInTheTools() {
+        XCTAssertFalse(TestBuildTools.isCompiledIn)
     }
 
     /// cominavi/cominavi#91: the vector map draws only a Comiket that the
@@ -73,20 +113,20 @@ final class VectorBaseMapTests: XCTestCase {
     /// and an App Store install forgets both.
     func testSettingsRequestTakesEffectAtLaunch() throws {
         let defaults = try makeDefaults()
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
         XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey), "no request leaves the switch alone")
 
         defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults))
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults))
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true))
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true))
 
         defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults))
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true))
 
         defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
         VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .appStore, defaults: defaults)
         XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.requestKey))
         XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey))
@@ -116,7 +156,7 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2)
 
         defaults.set(1, forKey: EventLayerComiket.previewRequestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
         VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .appStore, defaults: defaults)
         for key in [EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey] {
             XCTAssertNil(defaults.object(forKey: key), key)

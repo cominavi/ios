@@ -16,9 +16,18 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
     let source: String
     let sourceNote: String?
     let sourceURL: URL?
+    /// `YYYY-MM-DD`, as the file has it.
     let checkedOn: String
+    /// `checkedOn` for people, e.g. "Dec 6, 2026" or "2026/12/06".
+    let checkedOnText: String
 
-    init?(featureID: String, layer: EventLayer, hallNames: [String: [String: String]] = [:], language: String) {
+    init?(
+        featureID: String,
+        layer: EventLayer,
+        hallNames: [String: [String: String]] = [:],
+        language: String,
+        locale: Locale = .current
+    ) {
         guard let feature = layer.feature(id: featureID) else { return nil }
         id = feature.id
         kind = Self.kindText(feature, language: language)
@@ -32,6 +41,7 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         sourceNote = feature.source.note.flatMap { $0.isEmpty ? nil : $0 }
         sourceURL = feature.source.link
         checkedOn = feature.checkedOn
+        checkedOnText = EventLayerFeatures.dateText(feature.checkedOn, locale: locale)
     }
 
     static func kindText(_ feature: EventLayer.Feature, language: String) -> String {

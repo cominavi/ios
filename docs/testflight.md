@@ -15,6 +15,35 @@ from the public ComiNavi service. The optional C108 crawl enrichment remains
 available to the live Circle.ms catalog; there is no standalone crawl catalog
 mode.
 
+## Test build tools
+
+The Profile **Test Build** section (the vector map preview and the event
+layer preview) is for internal testers only. App Review installs a build in
+the StoreKit sandbox, which the app cannot tell from TestFlight, so a build
+for App Review must not contain the section at all (App Review Guideline 2.2).
+
+The Swift condition `COMINAVI_TEST_BUILD_TOOLS` compiles the tools in. The
+TestFlight configuration adds the build setting `COMINAVI_EXTRA_SWIFT_CONDITIONS`
+to its Swift conditions, and the Fastlane lanes set that setting:
+
+| Lane | Test build tools |
+|---|---|
+| `fastlane ios beta` (internal TestFlight) | Yes |
+| `fastlane ios build_testflight` | Only with `test_build_tools:true` |
+| `fastlane ios external_beta`, `Scripts/publish-external-testflight.sh` | Only with `test_build_tools:true` |
+| `fastlane ios replace_app_review` | Never; the lane stops if you pass `test_build_tools:true` |
+| Xcode **Product > Archive**, the `xcodebuild` commands below, Xcode Cloud | No |
+
+Without the condition, the vector map and the event layer preview are always
+off in a TestFlight build, whatever StoreKit reports. Debug and Staging builds
+always have the tools.
+
+Every build that goes to App Review must come from a lane without the tools.
+Do not promote an internal `beta` build, or an external build made with
+`test_build_tools:true`, to App Review. To check a build, install it from
+TestFlight and open Profile: a build without the tools has no **Test Build**
+section.
+
 ## Fastlane
 
 Fastlane is configured for App Store Connect API-key authentication, automatic
@@ -67,11 +96,16 @@ existing `Configuration/TestFlightExportOptions.plist` retains Xcode's newer
 `app-store-connect` spelling and its `upload` destination for the manual
 `xcodebuild -exportArchive` workflow below.
 
-Build and upload the current version to internal TestFlight testing:
+Build and upload the current version to internal TestFlight testing, with the
+[test build tools](#test-build-tools):
 
 ```sh
 FASTLANE_SKIP_UPDATE_CHECK=1 bundle exec fastlane ios beta
 ```
+
+Add `test_build_tools:true` to `build_testflight` or `external_beta` (or after
+`Scripts/publish-external-testflight.sh`) for an acceptance build with the
+tools. Such a build must not go to App Review.
 
 To upload an existing IPA instead, set `IPA_PATH` and run `bundle exec fastlane
 ios upload_ipa`. Set `CHANGELOG` to populate TestFlight's **What to Test** text.
