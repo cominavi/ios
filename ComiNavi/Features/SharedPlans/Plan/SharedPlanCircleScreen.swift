@@ -476,7 +476,7 @@ struct SharedPlanCircleHeader: View {
         }
         // On the card the header keeps the card's insets, and the chevron
         // follows it; as a clear row it lines up with the section headers.
-        .padding(.leading, hasPage ? 12 : 4)
+        .padding(.leading, hasPage ? Self.cardLeading(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize) : 4)
         .padding(.trailing, hasPage ? 0 : 4)
         .padding(.top, hasPage ? 12 : 8)
         .padding(.bottom, hasPage ? 12 : 4)
@@ -502,6 +502,15 @@ struct SharedPlanCircleHeader: View {
         )]).joined(separator: ", ")
     }
 
+    /// Where the header starts on its card. The cut sits 12 pt in, close
+    /// to the card's corner as Settings' account photo does. At
+    /// accessibility sizes there is no cut, and the text starts at the
+    /// card's text inset, with the sold-out line, Available Again and the
+    /// separator under it, so the card has one left edge (§5.4).
+    static func cardLeading(isAccessibilitySize: Bool) -> CGFloat {
+        isAccessibilitySize ? SharedPlanCircleSoldOutRow.cardTextInset : 12
+    }
+
     private func dayLine(_ catalog: SharedPlanCatalogCircle?) -> String? {
         guard let catalog, catalog.day > 0 else { return nil }
         var parts = [String(localized: "Day \(catalog.day)", table: "SharedPlans", comment: "An event day")]
@@ -516,8 +525,9 @@ struct SharedPlanCircleHeader: View {
 /// "Everything here sold out · Hina, 10:58" with Available Again: a row of
 /// its own under the header, so the button is never part of the header's
 /// tap (§5.4). At accessibility sizes the row drops its glyph, as the
-/// header drops its cut, and Available Again sits under the line, both at
-/// the row's inset, so neither breaks inside a word.
+/// header drops its cut, and Available Again sits under the line, so
+/// neither breaks inside a word. Both start at the card's text inset,
+/// where the header's text starts too.
 struct SharedPlanCircleSoldOutRow: View {
     let model: SharedPlanPlanModel
     let wcID: Int
@@ -528,14 +538,16 @@ struct SharedPlanCircleSoldOutRow: View {
     @ScaledMetric(relativeTo: .body) private var glyphWidth = Self.baseGlyphWidth
 
     private static let baseGlyphWidth: CGFloat = 24
-    private static let leading: CGFloat = 16
+    /// The row's inset on the card: the glyph column's start, and at
+    /// accessibility sizes the text's, where the header's text starts too.
+    static let cardTextInset: CGFloat = 16
     private static let glyphSpacing: CGFloat = 12
 
     /// Where the line's text starts in the card, so the separator above
     /// the row starts there too.
     static func textInset(compatibleWith traits: UITraitCollection) -> CGFloat {
-        if traits.preferredContentSizeCategory.isAccessibilityCategory { return leading }
-        return leading
+        if traits.preferredContentSizeCategory.isAccessibilityCategory { return cardTextInset }
+        return cardTextInset
             + UIFontMetrics(forTextStyle: .body).scaledValue(for: baseGlyphWidth, compatibleWith: traits)
             + glyphSpacing
     }
@@ -566,7 +578,7 @@ struct SharedPlanCircleSoldOutRow: View {
                     }
                 }
             }
-            .padding(.horizontal, isInCard ? Self.leading : 4)
+            .padding(.horizontal, isInCard ? Self.cardTextInset : 4)
             .frame(minHeight: 44)
             .accessibilityElement(children: .contain)
         }
