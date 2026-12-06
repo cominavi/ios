@@ -660,9 +660,10 @@ OSM_FACILITIES = [
 # lifts, stairs, hall corners). About +-10 m.
 # (id, kind, level, building transform, plane, (x, y), ja, en, url of the source, note)
 PLAN_FACILITIES = [
-    ("facility.first-aid-east", "firstAid", 1, "east", 1, (443.0, 492.0), "救護室", "First aid room (East)",
-     FLOOR_GUIDE_URL, "The floor guide's first-aid mark: East Galleria 1F at E4's end; the room beside the stair "
-     "at the end of E4 on the venue's East 4 plan (E_E4_c.pdf)"),
+    ("facility.first-aid-east", "firstAid", 1, "east", 1, (425.0, 489.3), "救護室", "First aid room (East)",
+     FLOOR_GUIDE_URL, "The floor guide's first-aid mark: East Galleria 1F at E4's end. The Comiket 107 catalog "
+     "notes' East Halls map (p13) draws it in the row of rooms between the Galleria and E4, about four fifths of "
+     "E4's width from E5: the plan's room at x 418-432 beside the Galleria stair"),
     ("facility.first-aid-west", "firstAid", 1, "west", 1, (592.0, 386.0), "救護室", "First aid room (West)",
      FLOOR_GUIDE_URL, "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1"),
     ("facility.information-galleria", "information", 2, "east", 2, (450.0, 408.0),
