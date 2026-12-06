@@ -493,6 +493,11 @@ struct MapView: View {
     }
 
     /// The Comiket whose event layer the map draws (`EventLayerComiket`).
+    /// The event day the event layer draws (`EventLayerComiket.day`).
+    private var eventLayerDay: Int {
+        EventLayerComiket.day(forCatalogDay: model.selectedDay)
+    }
+
     private var eventLayerComiketNo: Int {
         EventLayerComiket.number(forCatalog: model.eventNumber)
     }
@@ -515,10 +520,10 @@ struct MapView: View {
     private func selectedEventFeatures(at date: Date) -> [EventLayerFeatureDetail] {
         guard let eventLayer else { return [] }
         let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
-        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: model.selectedDay, now: date)
+        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: eventLayerDay, now: date)
         return selectedEventFeatureIDs.compactMap { id in
             guard let feature = eventLayer.feature(id: id),
-                EventLayerFeatures.isShown(feature, level: model.venueLevel, day: model.selectedDay, time: time)
+                EventLayerFeatures.isShown(feature, level: model.venueLevel, day: eventLayerDay, time: time)
             else { return nil }
             return EventLayerFeatureDetail(
                 featureID: id,
@@ -551,7 +556,7 @@ struct MapView: View {
                     locationFocusBottomInset: currentLocationMapBottomInset,
                     venueLevel: model.venueLevel,
                     eventLayer: eventLayer,
-                    eventDay: model.selectedDay,
+                    eventDay: eventLayerDay,
                     onSelectEventFeature: { ids in
                         selectedEventFeatureIDs = ids
                         if !ids.isEmpty { selectedFacility = nil }
