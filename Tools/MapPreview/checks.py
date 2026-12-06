@@ -124,7 +124,9 @@ def geometry_problems(document: Any, file: str) -> list[Problem]:
     for feature in _features(document):
         where = str(_props(feature).get("id", "?"))
         geometry = feature.get("geometry")
-        for position in _positions(geometry):
+        landings = _props(feature).get("landings")
+        extra = list(landings.values()) if isinstance(landings, dict) else []
+        for position in _positions(geometry) + extra:
             if isinstance(position, list) and any(
                 isinstance(v, (int, float)) and _decimals(v) > MAX_DECIMALS for v in position
             ):
@@ -175,6 +177,10 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
         where = str(props.get("id", "?"))
         cls = props.get("class")
         levels = props.get("levels") if isinstance(props.get("levels"), list) else []
+        if cls == "vertical" and isinstance(props.get("landings"), dict):
+            extra = sorted(set(props["landings"]) - {str(level) for level in levels})
+            if extra:
+                problems.append(Problem(file, where, f"has landings on level {extra}, which are not in its levels"))
         if cls == "doorway":
             connects = props.get("connects") or []
             for target in connects:
@@ -265,7 +271,8 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
 
     On a level, two walkways join where they overlap or touch, and a doorway
     joins the two features it connects. A way up joins the walkway or hall it
-    stands on at each of its levels (the nearest; a walkway wins a tie). A doorway away from a feature it connects
+    stands on at each of its levels (the nearest to its landing on that level,
+    or to its point; a walkway wins a tie). A doorway away from a feature it connects
     is an error. A hall or walkway that the main network (the one with the most
     spaces other than street paths) does not reach, and a way up with nothing to stand on at one of its
     levels, are warnings: the map is still being drawn.
@@ -321,9 +328,12 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
             # One landing per level: the nearest walkway or hall within reach (a
             # walkway wins a tie). A way up joins floors, never two spaces on one floor.
             ends = []
+            landings = props.get("landings") if isinstance(props.get("landings"), dict) else {}
             for level in levels:
+                # A landing, where the feature has one for this level, stands in for the point.
+                at = landings.get(str(level), point)
                 near = sorted(
-                    (_point_to_space(point, f["geometry"]), _props(f).get("class") != "walkway", fid)
+                    (_point_to_space(at, f["geometry"]), _props(f).get("class") != "walkway", fid)
                     for fid, f in spaces.items() if level in (_props(f).get("levels") or [])
                 )
                 near = [n for n in near if n[0] <= VERTICAL_TOLERANCE_METERS]

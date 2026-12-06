@@ -272,6 +272,22 @@
                   },
                   "levels": {
                     "minItems": 2
+                  },
+                  "landings": {
+                    "description": "Optional. Where the way up meets each floor, keyed by level. The keys are a subset of levels (check.py checks this). The Point geometry stays the icon and label position; connectivity uses a landing instead of the point on its level.",
+                    "type": "object",
+                    "properties": {
+                      "1": {
+                        "$ref": "common.v1.schema.json#/$defs/position"
+                      },
+                      "2": {
+                        "$ref": "common.v1.schema.json#/$defs/position"
+                      },
+                      "4": {
+                        "$ref": "common.v1.schema.json#/$defs/position"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 }
               }

@@ -518,12 +518,11 @@ PLAN_VERTICALS = [
      "エントランスホールエレベーター", "Entrance Hall elevator", "Beside the Entrance Hall stairs"),
 ]
 
-# (id, kind, levels, way, ja, en, note): the point is the middle of the way.
-# The Yagura Bridge north stairs are 31 m long, so the middle is 15 m from the
-# East Promenade at their foot: check.py does not join the street paths to the
-# venue there. One point cannot mark both ends of a long flight.
+# (id, kind, levels, way, landings, ja, en, note): the point is the middle of
+# the way. `landings` maps a level to the way's node at that floor: the Yagura
+# Bridge north stairs are 31 m long, so the middle is 15 m from either end.
 OSM_VERTICALS = [
-    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292,
+    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292, {1: 4359605797, 2: 4359605810},
      "やぐら橋北側階段", "Yagura Bridge north stairs",
      "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F); "
      "the escalator beside them is way 181086815"),
@@ -920,11 +919,14 @@ def build(osm_path, paths_path):
             point(*plan_to_lnglat(x, y, building, page)), id=fid, **{"class": "vertical"}, kind=kind,
             levels=levels, name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
 
-    for fid, kind, levels, way_id, ja, en, note in OSM_VERTICALS:
+    for fid, kind, levels, way_id, landings, ja, en, note in OSM_VERTICALS:
         ends = [nodes[n] for n in ways[way_id]["nodes"]]
         mid = (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
+        assert set(landings) <= set(levels) and set(landings.values()) <= set(ways[way_id]["nodes"]), fid
+        extra = {"landings": {str(level): point(*nodes[n])["coordinates"] for level, n in sorted(landings.items())}} \
+            if landings else {}
         features.append(feature(
-            point(*mid), id=fid, **{"class": "vertical"}, kind=kind, levels=levels,
+            point(*mid), id=fid, **{"class": "vertical"}, kind=kind, levels=levels, **extra,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
 
     features.insert(0, feature(
