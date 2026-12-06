@@ -196,7 +196,7 @@ Feature classes (all with the common properties; `source.kind` must be
 | `class` | Geometry | Extra properties |
 |---|---|---|
 | `hallUse` | null | `hall`: base map `id`; `purpose`: `circles`, `corporate`, `cosplay`, `changingRoom`, `closed`, `other`; `days` |
-| `area` | Polygon | `kind`: `cosplay`, `changingRoom`, `ticketExchange`, `corporate`, `other`; `days` |
+| `area` | Polygon | `kind`: `cosplay`, `changingRoom`, `ticketExchange`, `corporate`, `closed`, `other`; `days`. A `closed` area is a part of the venue that the organizer or the venue closes for the event (for example, for construction); the app hides the base map's facilities inside it on its levels and days |
 | `entrance` | Point | `tickets`: ticket `id`s; `days` |
 | `queueArea` | Polygon | `tickets`; `days` |
 | `route` | LineString | `kind`: `arrival`, `exit`, `transfer`; `tickets` optional; `days`; exactly one level; `continuesTo` and `via` optional (see below). The coordinate order is the direction of travel. |

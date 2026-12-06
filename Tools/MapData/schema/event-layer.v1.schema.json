@@ -261,6 +261,7 @@
                       "changingRoom",
                       "ticketExchange",
                       "corporate",
+                      "closed",
                       "other"
                     ]
                   }

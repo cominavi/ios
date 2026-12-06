@@ -201,7 +201,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         "text-ignore-placement": False,
     }
     purposes = ["circles", "corporate", "cosplay", "changingRoom", "closed", "other"]
-    area_kinds = ["cosplay", "changingRoom", "ticketExchange", "corporate", "other"]
+    area_kinds = ["cosplay", "changingRoom", "ticketExchange", "corporate", "closed", "other"]
     kind_letter = ["match", ["get", "kind"], "stairs", "S", "escalator", "ES", "elevator", "EV", "?"]
 
     def layer(layer_id: str, kind: str, source: str, minzoom: float, cls_filter: Any, *, level: str = "on", **rest: Any) -> dict[str, Any]:
