@@ -67,6 +67,16 @@ class BaseMapTests(unittest.TestCase):
         warnings = messages(checks.check_basemap(self.base), "warning")
         self.assertFalse(any("walkway.entrance-plaza (2F)" in w for w in warnings), warnings)
 
+    def test_way_up_with_one_landing_does_not_join_its_floor(self) -> None:
+        self.base["features"] = [f for f in self.base["features"] if f["properties"]["id"] != "doorway.w1-atrium-1"]
+        feature(self.base, "vertical.plaza-stairs-1")["geometry"]["coordinates"] = [139.795, 35.6288]
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertTrue(any("not reached from the main network" in w and "hall.w1 (1F)" in w for w in warnings), warnings)
+
+    def test_doorway_on_a_level_its_target_lacks_fails(self) -> None:
+        feature(self.base, "doorway.w1-atrium-1")["properties"]["levels"] = [1, 2]
+        self.assertIn("doorway.w1-atrium-1: is on level [2], but 'hall.w1' is not", messages(checks.check_basemap(self.base)))
+
     def test_unknown_class_fails(self) -> None:
         feature(self.base, "facility.west-2f-toilet-1")["properties"]["class"] = "pharmacy"
         self.assertTrue(any("pharmacy" in m for m in messages(checks.check_basemap(self.base))))
