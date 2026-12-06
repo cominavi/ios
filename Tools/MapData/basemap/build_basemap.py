@@ -164,14 +164,22 @@ OSM_BUILDINGS = [
 # The OpenStreetMap footprint of the East halls follows the hall roofs and
 # leaves out the annexes along both long sides and at the ends, so the East
 # building is traced on the plan (page 1, 1F): the outer walls of the annexes,
-# without the loading-bay canopies and gas-meter boxes outside them.
+# without the loading-bay canopies and gas-meter boxes outside them. The
+# OpenStreetMap footprint of the Conference Tower is the tower above the
+# terminal; its low wing on 1F (rooms 101-104, the foyer, the Reception Hall)
+# is traced on the plan too.
+# (id, building, transform, levels, name, ring)
 PLAN_BUILDINGS = [
-    ("building.east", "east", {"ja": "東展示棟", "en": "East Exhibition Halls"},
+    ("building.east", "east", "east", [1, 2, 4], {"ja": "東展示棟", "en": "East Exhibition Halls"},
      [(291.2, 397.3), (463.3, 397.3), (463.3, 401.3), (467.6, 401.3), (467.6, 405.2), (468.5, 405.2),
       (468.5, 458.5), (466.3, 458.5), (466.3, 480.3), (461.5, 480.3), (461.5, 489.0), (437.6, 489.0),
       (437.6, 549.2), (432.2, 549.2), (432.2, 555.6), (261.0, 555.6), (261.0, 548.7), (258.3, 548.7),
       (258.3, 465.3), (262.0, 465.3), (262.0, 459.7), (285.4, 459.7), (285.4, 406.0), (288.0, 406.0),
       (288.0, 401.0), (291.2, 401.0)]),
+    ("building.conference-low-wing", "conference", "conference-2f", [1],
+     {"ja": "会議棟 低層部（レセプションホール）", "en": "Conference Tower low wing (Reception Hall)"},
+     [(555.0, 465.0), (612.0, 465.0), (612.0, 494.0), (591.0, 494.0), (591.0, 523.0), (557.0, 523.0),
+      (557.0, 494.0), (555.0, 494.0)]),
 ]
 
 # --- Halls: inner walls on the official plan --------------------------------
@@ -799,12 +807,12 @@ def build(osm_path, paths_path):
             source=osm_source(way_id, "Footprint checked against the GSI aerial photo"),
             checkedOn=CHECKED_ON))
 
-    for fid, kind, name, ring in PLAN_BUILDINGS:
-        lnglat = [plan_to_lnglat(x, y, kind) for x, y in ring]
+    for fid, kind, transform, levels, name, ring in PLAN_BUILDINGS:
+        lnglat = [plan_to_lnglat(x, y, transform) for x, y in ring]
         building_rings.append(lnglat)
         features.append(feature(
-            polygon(lnglat), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
-            source=plan_source(1, f"Outer walls of the halls and their annexes; placed on the aerial photo by the {kind} transform"),
+            polygon(lnglat), id=fid, **{"class": "building"}, building=kind, levels=levels, name=name,
+            source=plan_source(1, f"Outer walls on 1F; placed on the aerial photo by the {transform} transform"),
             checkedOn=CHECKED_ON))
 
     labels = []

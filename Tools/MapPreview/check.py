@@ -15,8 +15,12 @@ What it checks:
   schema, a source with a url or a document and page and a `checkedOn` on every
   feature and ticket, references (`hall`, `via`, `continuesTo`, tickets, days),
   and that it sits on the base map: an entrance on a walkway or within 3 m of a
-  doorway or a walkway's edge, a queue area or any point of a route not more
-  than 1 m into a hall or into a building off its walkways.
+  doorway or a walkway's edge; a queue area, an outdoor area (cosplay, ticket
+  exchange, other) or any point of a route not more than 1 m into a hall or
+  into a building off its walkways; an indoor area (changing room, closed,
+  corporate) inside the halls, buildings and walkways to within 1 m (a
+  warning when it is more than 100 m from all of them: a building that the
+  base map does not draw).
 - Every registration: the schema, halls that exist in the base map, and stored
   residuals and transforms that agree with a refit of the control points.
 - Tables: with a catalog, every table of a registered hall lies inside that
