@@ -1046,7 +1046,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             warming: Set<Int> = [],
             restPoses: [Int: ExploreGalleryPose] = [:],
             barsOffset barsY: CGFloat,
-            changes: ExploreGalleryLayout.CellChanges = .pinch
+            changes: ExploreGalleryLayout.CellChanges = .pinch,
+            viewport frameViewport: ExploreGalleryViewport? = nil
         ) {
             guard let collectionView, let layout else { return }
             let start = CACurrentMediaTime()
@@ -1062,7 +1063,13 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // UIKit lays the navigation bar out again in a frame that opens
             // or closes the search field, as in a scroll; such a frame builds
             // and retires no cell ahead, so the two costs do not add up.
-            if changes != .hold, movesSearchField(from: drawnBars.offsetY, to: barsY, in: collectionView) {
+            // (Reading the viewport converts the search field's frame and
+            // asks for the adjusted insets: skipped when the bars hold.)
+            if changes != .hold, barsY != drawnBars.offsetY,
+               movesSearchField(
+                   from: drawnBars.offsetY, to: barsY, in: frameViewport ?? viewport(of: collectionView)
+               )
+            {
                 changes = .hold
             }
             if changes != .hold, let clock = frameClock?.timestamp {
@@ -1225,8 +1232,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// True when the search field shows a different height at content
         /// offset `b` than at `a`: the frame that moves the offset from one
         /// to the other opens or closes it some way.
-        private func movesSearchField(from a: CGFloat, to b: CGFloat, in collectionView: UICollectionView) -> Bool {
-            let viewport = viewport(of: collectionView)
+        private func movesSearchField(from a: CGFloat, to b: CGFloat, in viewport: ExploreGalleryViewport) -> Bool {
             guard let collapsed = viewport.collapsedTopInset else { return false }
             func height(_ offset: CGFloat) -> CGFloat {
                 min(max(-offset, collapsed), viewport.topInset) - collapsed
@@ -1746,9 +1752,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // grabbed settle had started to collapse finishes). The settle
             // then continues from where it is toward the rest offset the new
             // insets allow, and so do the bars.
-            if let collectionView,
-               let retargeted = settle.retargeted(to: viewport(of: collectionView), at: time)
-            {
+            // One reading of the viewport per frame: it converts the search
+            // field's frame and asks for the adjusted insets, which UIKit
+            // works out again after each change of the bars.
+            let frameViewport = collectionView.map { viewport(of: $0) }
+            if let frameViewport, let retargeted = settle.retargeted(to: frameViewport, at: time) {
                 settle = retargeted
                 phase = .settling(retargeted, startTime: origin + time)
                 time = 0
@@ -1761,10 +1769,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             #endif
             if settle.isSettled(at: time), barsAreSettled(at: barsTime) {
                 handOff(settle, arrangements: arrangements)
-            } else if settle.glideHasStopped(at: time), let collectionView {
+            } else if settle.glideHasStopped(at: time), let frameViewport {
                 // A glide that has slowed to a crawl stops where it is, or
                 // springs on to where the search field is open or closed.
-                let stopped = settle.stopped(at: time, viewport: viewport(of: collectionView))
+                let stopped = settle.stopped(at: time, viewport: frameViewport)
                 if stopped.restOffset != settle.restOffset {
                     bars = (bars.motion.retargeted(to: stopped.restOffset.y, at: barsTime), presented)
                     barsTime = 0
@@ -1776,7 +1784,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     draw(
                         stopped.state(at: 0), arrangements: arrangements, warming: [stopped.columns],
                         restPoses: [stopped.columns: stopped.restState.pose],
-                        barsOffset: bars.motion.offset(at: barsTime), changes: .settle
+                        barsOffset: bars.motion.offset(at: barsTime), changes: .settle, viewport: frameViewport
                     )
                 }
             } else {
@@ -1790,7 +1798,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     warming: [settle.columns],
                     restPoses: [settle.columns: settle.restState.pose],
                     barsOffset: bars.motion.offset(at: barsTime),
-                    changes: .settle
+                    changes: .settle,
+                    viewport: frameViewport
                 )
             }
         }
