@@ -20,6 +20,34 @@ final class VenueTablePlacementTests: XCTestCase {
         XCTAssertNil(TableRegistration.bundled(comiketNo: 1))
     }
 
+    /// Every `registration-c<N>.json` in the app, including one that
+    /// `register_event.py` has just written, loads with all its halls and regions.
+    func testEveryBundledRegistrationLoadsEveryHallAndRegion() throws {
+        let resources = try XCTUnwrap(Bundle.main.resourceURL)
+        let enumerator = try XCTUnwrap(FileManager.default.enumerator(at: resources, includingPropertiesForKeys: nil))
+        var found: [Int] = []
+        for case let url as URL in enumerator where url.pathExtension == "json" {
+            let name = url.deletingPathExtension().lastPathComponent
+            guard name.hasPrefix("registration-c"), let comiketNo = Int(name.dropFirst("registration-c".count)) else {
+                continue
+            }
+            found.append(comiketNo)
+            let json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any], name
+            )
+            let halls = try XCTUnwrap(json["halls"] as? [[String: Any]], name)
+            let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: comiketNo), name)
+            XCTAssertEqual(registration.comiketNo, comiketNo, name)
+            XCTAssertEqual(registration.halls.map(\.areaID).sorted(), halls.compactMap { $0["areaId"] as? Int }.sorted(), name)
+            XCTAssertEqual(
+                registration.halls.map(\.regions.count).reduce(0, +),
+                halls.map { ($0["regions"] as? [Any])?.count ?? 0 }.reduce(0, +),
+                name
+            )
+        }
+        XCTAssertTrue(Set(found).isSuperset(of: [104, 108]), "\(found)")
+    }
+
     func testMalformedRegistrationIsRejected() {
         XCTAssertThrowsError(try TableRegistration.load(from: Data(#"{"schema": "other"}"#.utf8)))
         let badTransform = #"""

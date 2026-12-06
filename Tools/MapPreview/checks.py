@@ -719,6 +719,30 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
     return _dedupe(problems)
 
 
+def hall_use_problems(registration: Any, event_layer: Any, file: str = "registration") -> list[Problem]:
+    """A registration registers exactly the halls that its Comiket's event layer gives to circles."""
+    if not isinstance(registration, dict) or not isinstance(event_layer, dict):
+        return []
+    if registration.get("comiketNo") != event_layer.get("comiketNo"):
+        return []
+    uses: dict[str, set[str]] = {}
+    for feature in _features(event_layer):
+        props = _props(feature)
+        if props.get("class") == "hallUse" and isinstance(props.get("hall"), str):
+            uses.setdefault(props["hall"], set()).add(str(props.get("purpose")))
+    circles = {hall for hall, purposes in uses.items() if "circles" in purposes}
+    registered = {h.get("hall") for h in registration.get("halls") or [] if isinstance(h, dict)}
+    problems = [
+        Problem(file, hall, "has circles in the event layer, and the registration does not register it")
+        for hall in sorted(circles - registered)
+    ]
+    problems += [
+        Problem(file, str(hall), f"is registered, and the event layer gives it to {', '.join(sorted(uses.get(hall, set()))) or 'no use'}, not circles")
+        for hall in sorted(registered - circles, key=str)
+    ]
+    return problems
+
+
 def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:
     """Every table of a registered hall lies inside that hall's polygon, and
     no two tables of a hall overlap."""
