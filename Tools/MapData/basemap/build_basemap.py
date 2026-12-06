@@ -511,6 +511,16 @@ PLAN_VERTICALS = [
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
     ("vertical.east-galleria-escalator-07", "escalator", [1, 2], 1, "east", (444.4, 472.8),
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
+    # The plan's elevator symbol (a car in a shaft, its door marked) at the same
+    # place on page 1 and page 2, at the room fronts: by E3's stair core and by
+    # E5. A third shaft, deep in the room row near E3's west end, opens on no
+    # walkway that the plan shows, so the map leaves it out.
+    ("vertical.east-galleria-elevator-e3", "elevator", [1, 2], 1, "east", (330.7, 468.1),
+     "ガレリアエレベーター（東3）", "Galleria elevator (by E3)",
+     "In the room row on E3's side of the Galleria, east of E3's stair core; page 2 draws the shaft at the same place"),
+    ("vertical.east-galleria-elevator-e5", "elevator", [1, 2], 1, "east", (394.1, 485.6),
+     "ガレリアエレベーター（東5）", "Galleria elevator (by E5)",
+     "In the room row on E4-E6's side of the Galleria, by E5's east end; page 2 draws the shaft at the same place"),
     ("vertical.s1-entrance-escalators", "escalator", [1, 2], 2, "south", (674.6, 202.3),
      "南1ホール入口エスカレーター", "S1 entrance escalators",
      "From the South Halls 2F passage down into S1, near its corner by S2: an up and a down lane "
@@ -525,6 +535,9 @@ PLAN_VERTICALS = [
      "南2ホール入口階段", "S2 entrance stairs", "Beside the S2 entrance escalators (S2's plan: DN)"),
     ("vertical.atrium-escalator", "escalator", [1, 4], 1, "west", (630.6, 406.8),
      "アトリウムエスカレーター", "Atrium escalator", "In the Atrium void, 1F to 4F"),
+    ("vertical.atrium-elevator", "elevator", [1, 2, 4], 1, "west", (595.2, 422.8),
+     "アトリウムエレベーター", "Atrium elevator",
+     "Southwest of the Atrium, beside the Atrium south stairs; page 2 and the 4F inset draw the shaft at the same place"),
     ("vertical.atrium-south-stairs", "stairs", [1, 2], 1, "west", (603.9, 421.7),
      "アトリウム南階段", "Atrium south stairs", "Southwest corner of the Atrium, up to the South Concourse"),
     ("vertical.atrium-south-escalator", "escalator", [1, 2], 1, "west", (608.5, 421.0),
@@ -740,6 +753,20 @@ GUIDE_FACILITIES = [
      "The floor guide's 13, East Galleria 2F; fitted on its shops C, 10, 11 and 12"),
 ]
 
+# The Galleria's 2F voids over the 1F concourse, from the crossed boxes on page 2
+# (each box's diagonals span the void): five pairs, one each side of the 2F
+# walk along the middle, and one void of the pair at E2's stair core. The
+# stairs and escalators go down through a void's end. Not walkable.
+GALLERIA_2F_VOIDS = [
+    rect(273.9, 400.8, 297.3, 406.0), rect(273.9, 410.6, 297.3, 418.4),
+    rect(303.3, 398.1, 326.7, 406.1), rect(303.3, 410.5, 326.7, 414.7),
+    rect(332.7, 410.5, 356.2, 418.4),
+    rect(362.2, 398.1, 385.6, 406.1), rect(362.2, 410.5, 385.6, 414.7),
+    rect(391.7, 401.8, 415.1, 406.1), rect(391.7, 410.4, 415.1, 418.4),
+    rect(421.1, 398.2, 444.4, 406.1), rect(421.1, 410.4, 434.2, 418.3),
+]
+WALKWAY_HOLES = {"walkway.east-galleria-2f": GALLERIA_2F_VOIDS}
+
 # (id, kind, levels, page, building transform, ring, ja, en, note)
 WALKWAYS = [
     ("walkway.east-galleria-1f", "galleria", [1], 1, "east",
@@ -747,7 +774,7 @@ WALKWAYS = [
      "East Galleria, 1F concourse between the room rows, with a bay to each bank of hall doors"),
     ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
      [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
-     "ガレリア", "Galleria", "East Galleria, 2F walkway"),
+     "ガレリア", "Galleria", "East Galleria, 2F walkway, without the voids over the 1F concourse"),
     ("walkway.entrance-hall", "corridor", [2], 2, "conference-2f",
      rect(526.0, 392.0, 597.0, 424.5), "エントランスホール", "Entrance Hall", "2F"),
     ("walkway.entrance-plaza", "plaza", [2], 2, "conference-2f",
@@ -915,8 +942,9 @@ def build(osm_path, paths_path):
     for fid, kind, levels, page, building, ring, ja, en, note in WALKWAYS:
         lnglat = [plan_to_lnglat(x, y, building, page=page) for x, y in ring]
         walkway_rings.append(lnglat)
+        holes = [[plan_to_lnglat(x, y, building, page=page) for x, y in hole] for hole in WALKWAY_HOLES.get(fid, [])]
         features.append(feature(
-            polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
+            polygon_with_holes(lnglat, holes), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
 
     for fid, kind, levels, ring, ja, en, note in AERIAL_WALKWAYS:

@@ -2243,6 +2243,248 @@
        139.7991484,
        35.6323226
       ]
+     ],
+     [
+      [
+       139.7989379,
+       35.6322857
+      ],
+      [
+       139.7986086,
+       35.6321091
+      ],
+      [
+       139.7985567,
+       35.6321731
+      ],
+      [
+       139.798886,
+       35.6323497
+      ],
+      [
+       139.7989379,
+       35.6322857
+      ]
+     ],
+     [
+      [
+       139.79884,
+       35.6324063
+      ],
+      [
+       139.7985107,
+       35.6322297
+      ],
+      [
+       139.7984328,
+       35.6323256
+      ],
+      [
+       139.7987621,
+       35.6325022
+      ],
+      [
+       139.79884,
+       35.6324063
+      ]
+     ],
+     [
+      [
+       139.7985511,
+       35.6320306
+      ],
+      [
+       139.7982218,
+       35.631854
+      ],
+      [
+       139.7981419,
+       35.6319524
+      ],
+      [
+       139.7984712,
+       35.632129
+      ],
+      [
+       139.7985511,
+       35.6320306
+      ]
+     ],
+     [
+      [
+       139.7984273,
+       35.6321831
+      ],
+      [
+       139.7980979,
+       35.6320065
+      ],
+      [
+       139.798056,
+       35.6320582
+      ],
+      [
+       139.7983853,
+       35.6322348
+      ],
+      [
+       139.7984273,
+       35.6321831
+      ]
+     ],
+     [
+      [
+       139.7980135,
+       35.6319613
+      ],
+      [
+       139.7976827,
+       35.6317839
+      ],
+      [
+       139.7976038,
+       35.6318811
+      ],
+      [
+       139.7979346,
+       35.6320585
+      ],
+      [
+       139.7980135,
+       35.6319613
+      ]
+     ],
+     [
+      [
+       139.7977222,
+       35.631586
+      ],
+      [
+       139.7973928,
+       35.6314094
+      ],
+      [
+       139.7973129,
+       35.6315079
+      ],
+      [
+       139.7976422,
+       35.6316845
+      ],
+      [
+       139.7977222,
+       35.631586
+      ]
+     ],
+     [
+      [
+       139.7975983,
+       35.6317386
+      ],
+      [
+       139.797269,
+       35.631562
+      ],
+      [
+       139.797227,
+       35.6316137
+      ],
+      [
+       139.7975563,
+       35.6317903
+      ],
+      [
+       139.7975983,
+       35.6317386
+      ]
+     ],
+     [
+      [
+       139.79727,
+       35.6314089
+      ],
+      [
+       139.7969407,
+       35.6312323
+      ],
+      [
+       139.7968977,
+       35.6312852
+      ],
+      [
+       139.7972271,
+       35.6314618
+      ],
+      [
+       139.79727,
+       35.6314089
+      ]
+     ],
+     [
+      [
+       139.7971841,
+       35.6315147
+      ],
+      [
+       139.7968548,
+       35.6313381
+      ],
+      [
+       139.7967749,
+       35.6314366
+      ],
+      [
+       139.7971042,
+       35.6316132
+      ],
+      [
+       139.7971841,
+       35.6315147
+      ]
+     ],
+     [
+      [
+       139.7968922,
+       35.6311427
+      ],
+      [
+       139.7965643,
+       35.6309669
+      ],
+      [
+       139.7964853,
+       35.6310641
+      ],
+      [
+       139.7968133,
+       35.6312399
+      ],
+      [
+       139.7968922,
+       35.6311427
+      ]
+     ],
+     [
+      [
+       139.7967703,
+       35.6312929
+      ],
+      [
+       139.7965859,
+       35.631194
+      ],
+      [
+       139.796507,
+       35.6312912
+      ],
+      [
+       139.7966914,
+       35.6313901
+      ],
+      [
+       139.7967703,
+       35.6312929
+      ]
      ]
     ]
    },
@@ -2261,7 +2503,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 2,
-     "note": "East Galleria, 2F walkway"
+     "note": "East Galleria, 2F walkway, without the voids over the 1F concourse"
     },
     "checkedOn": "2026-12-06"
    }
@@ -11752,6 +11994,66 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7981994,
+     35.6318667
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-elevator-e3",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリアエレベーター（東3）",
+     "en": "Galleria elevator (by E3)"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "In the room row on E3's side of the Galleria, east of E3's stair core; page 2 draws the shaft at the same place"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7971322,
+     35.6316035
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-elevator-e5",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリアエレベーター（東5）",
+     "en": "Galleria elevator (by E5)"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "In the room row on E4-E6's side of the Galleria, by E5's east end; page 2 draws the shaft at the same place"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7951588,
      35.6269923
     ]
@@ -11893,6 +12195,37 @@
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
      "note": "In the Atrium void, 1F to 4F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7948492,
+     35.6294299
+    ]
+   },
+   "properties": {
+    "id": "vertical.atrium-elevator",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2,
+     4
+    ],
+    "name": {
+     "ja": "アトリウムエレベーター",
+     "en": "Atrium elevator"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Southwest of the Atrium, beside the Atrium south stairs; page 2 and the 4F inset draw the shaft at the same place"
     },
     "checkedOn": "2026-12-06"
    }

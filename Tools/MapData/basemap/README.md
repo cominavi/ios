@@ -10,7 +10,7 @@
 |---|---|---|
 | Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`); the East halls and the Conference Tower's 1F low wing from the campus plan (`PLAN_BUILDINGS`), because their OpenStreetMap footprints leave out the annexes and the low wing | As mapped, or by the building transform; checked against the GSI aerial photo with `measure_outlines.py` |
 | Hall inner walls, galleria, atrium (1F, 4F), the Conference Tower 1F foyer, its east forecourt (1F) and the Entrance Hall bridge 1F lobby and corridor, the 1F waterside walk by the West Halls, Rooftop Exhibition Area, the corridor to S3/S4 and the South Halls 4F passage (4F), Entrance Hall, Entrance Plaza, Event Plaza, South Concourse, South Halls 2F passage, U11 deck | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`): a turn and one scale per plan axis, with the axes at right angles, so a rectangle on the plan is a rectangle on the ground (see the comment at `_orthogonal`); the 2F decks around the Conference Tower use `conference-2f`, fitted to the deck itself, because the tower's roof (the `conference` fit) leans about 20 m in the photo |
-| Stairs, escalators, elevators (`PLAN_VERTICALS`) | The campus plan, page 1 and page 2 | The plan's own labels: "UP" (page 1) at the foot of a flight, "DWON" (page 2) at its head, "EV" at an elevator; a Galleria point is the midpoint of the two labels. Placed by the building transforms. At each Galleria void the plan draws broad treaded stairs at one end and narrow escalator lanes at the other |
+| Stairs, escalators, elevators (`PLAN_VERTICALS`) | The campus plan, page 1 and page 2 | The plan's own labels: "UP" (page 1) at the foot of a flight, "DWON" (page 2) at its head, "EV" at an elevator, or the elevator symbol (a car in a shaft, its door marked) where page 1 has no label; a Galleria point is the midpoint of the two labels. Placed by the building transforms. At each Galleria void the plan draws broad treaded stairs at one end and narrow escalator lanes at the other |
 | Doorways (`PLAN_DOORWAYS`) | The campus plan, page 1 and the 4F inset | A point on a hall wall that opens on a walkway. On E1–E6 it is each of the two banks of doors, one on each side of the stair core in the middle of the wall. The doors are on the Galleria's edge. Behind each bank an anteroom (`walkway.eN-anteroom-K`, 8.7–10.2 m deep, as wide as the plan's gap between the stair core and the rooms) leads to the hall outline, which is the exhibition floor; an `opening` joins the anteroom and the hall. Elsewhere it is the middle of the shared wall, and it stands for the doors along that wall |
 | Toilets (`TOILETS`) | The venue's per-building plans [`E_E_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf), [`E_W_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf), [`E_S_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf) | Each toilet label has a leader line to its room. Each drawing (1F; 4F for West and South) is registered to the campus plan by an affine transform fitted on the two line drawings (OpenCV ECC); the leader ends are stored in campus plan coordinates. Men's and women's rooms less than 6 points apart are one point; the name tells men's, women's or both. The venue's [wheelchair guide](https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf) marks the toilet blocks with a wheelchair-accessible restroom; each gets an `accessibleToilet` point. The building plans do not cover 2F or the Conference Tower: there the floor guide and the wheelchair guide show the restrooms, their marks are placed by an affine transform fitted on the OpenStreetMap shops of the same floor (residuals 5–13 m), and each point is in the toilet block that the campus plan draws nearest (about ±10 m). Ids are fixed in the table |
 | Other facilities (`OSM_FACILITIES`, `PLAN_FACILITIES`, `GUIDE_FACILITIES`) | The venue's floor guide, [`bigsight_map_color_j.pdf`](https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf) (an axonometric drawing, not to scale), says what is where. OpenStreetMap (`osm-facilities.json`) gives the position where it has the place. The smoking areas come from Diagram 13 of the venue's [facilities manual](https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf), page 19 | 19 points from OpenStreetMap: shops, food, the Entrance Hall ATM and information desk, the two stations, the garden toilets. 10 points on the campus plan: the two first-aid rooms and the East information desk, read from where the venue's documents draw them among plan features (about ±10 m); 7 smoking areas, from Diagram 13 registered to the plan floor by floor (OpenCV ECC). 3 points from an affine transform of the floor guide fitted on the OpenStreetMap shops of the same floor (residuals 1–17 m) |
@@ -75,15 +75,16 @@ needs `numpy`,
 ## Status
 
 First draft, 2026-12-06. Contains the site, five buildings, the 16 halls on
-their levels (W3, W4, S3, S4 on 4F), the East Galleria (1F and 2F), the
+their levels (W3, W4, S3, S4 on 4F), the East Galleria (1F, and 2F without its voids), the
 Connecting Bridge and its walkway to the Entrance Hall, the Entrance Hall and
 Entrance Plaza, the Event Plaza, the South Concourse, the South Halls 2F
 passage and the deck to U11 (2F), the Yagura Bridge (2F) and its north
 stairs, the West Atrium (1F), on 4F the Atrium gallery, the Rooftop
 Exhibition Area, the corridor to S3/S4, the South Halls 4F passage and the
-lobbies from it into S3 and S4, the 2F entrance lobbies of S1 and S2, 26 more
+lobbies from it into S3 and S4, the 2F entrance lobbies of S1 and S2, 29 more
 stairs, escalators and elevators from the plans (4 of them from the S1 and S2
-entrance lobbies down into the halls), the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
+entrance lobbies down into the halls; 2 Galleria elevators and the Atrium
+elevator from the plan's elevator symbol, which has no "EV" label on page 1), the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
 37 doorways (21 between a hall and a walkway, 12 between an anteroom and the
 Galleria, 4 between a South Halls lobby and its passage), 86 toilet points (1F, 2F and 4F, 21 of them accessible; the 2 in the garden are from OpenStreetMap), 30 other facilities (shops, food, an ATM, information, first aid, smoking, luggage and parcel delivery, stations), and a label for each hall. On 2F every walkway joins
 the others: the Galleria, the Connecting Bridge, the Entrance Hall, the
@@ -98,8 +99,13 @@ Not yet:
 
 - the other stairs and elevators of the South Halls (only the hall entrances
   are drawn), and those of the Conference Tower above
-  2F, inside E7/E8, north of the Atrium and along the walkway from the
-  Connecting Bridge.
+  2F and along the walkway from the Connecting Bridge.
+- the stair and elevator cores in the walls of W1-W4 and E7/E8. The plan
+  labels none of them "UP", "DWON" or "EV" and draws them as fire-escape and
+  service cores; the public ways between W1/W2 and W3/W4 are the Atrium
+  escalator and elevator. The three flights marked "UP" north and southeast
+  of the Atrium have no "DWON" on page 2, so the plan does not show the floor
+  they reach.
 - most on-site outdoor walkways on 1F. Only the waterside walk by the West
   Halls and the Conference Tower's east forecourt are drawn. The ground around
   the halls (the East halls' outdoor doors, the parking aprons, the garden)
