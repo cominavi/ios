@@ -147,11 +147,11 @@ C109 gives circles the same eight halls as C108: 東１–３, 東７, 西１–
 cosplay in 東８, 東４–６ closed). `register_event.py` stops at the first
 step that fails:
 
-1. It writes `ComiNavi/Resources/MapData/BigSight/registration-c109.json`
-   with C108's control points and regions (`build_registration.py --like
-   108`). First it checks that the C109 catalog draws every map and hall at
-   the same size and place as C108 (`MAP_LAYOUTS`), and that every block and
-   space a region names is in the catalog. If not, read the corners
+1. It builds `registration-c109.json` in a scratch folder with C108's
+   control points and regions (`build_registration.py --like 108`). First
+   it checks that the C109 catalog draws every map and hall at the same size
+   and place as C108 (`MAP_LAYOUTS`), and that every block and space a
+   region names is in that region's hall. If not, read the corners
    (`OFFICIAL_CORNERS[109]`) and regions (`REGIONS[109]`) from the C109 maps,
    as for C104 and C108 below.
 2. The registered halls (the catalog's halls with tables) must be the halls
@@ -159,7 +159,13 @@ step that fails:
    for every registration with an event layer of its Comiket.
 3. `check.py --event 109 --catalog`: every table inside its hall's walls,
    and no two tables overlapping.
-4. `Scripts/test`: the app's tests load every bundled registration.
+4. `Scripts/test`, with the file in
+   `ComiNavi/Resources/MapData/BigSight/`: the app's tests load every bundled
+   registration.
+
+Only a run that passes all four steps leaves the file in the app; a failed
+run keeps the earlier file as it was, or none. The event layer must be
+C109's.
 
 Then open every hall in the preview tool and in the app, and compare the
 tables with the official hall maps, before the commit.
