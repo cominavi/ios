@@ -6324,7 +6324,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
-     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is the block's separate single room on the campus plan, which does not label it"
     },
     "checkedOn": "2026-12-06"
    }
@@ -6352,7 +6352,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
-     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is the block's separate single room on the campus plan, which does not label it"
     },
     "checkedOn": "2026-12-06"
    }
@@ -6362,8 +6362,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7956026,
-     35.6263391
+     139.7955418,
+     35.6264305
     ]
    },
    "properties": {
@@ -6380,7 +6380,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
-     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is the block's separate single room on the campus plan, which does not label it"
     },
     "checkedOn": "2026-12-06"
    }
@@ -6390,8 +6390,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7951213,
-     35.6269256
+     139.7950636,
+     35.6270133
     ]
    },
    "properties": {
@@ -6408,7 +6408,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
-     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is the block's separate single room on the campus plan, which does not label it"
     },
     "checkedOn": "2026-12-06"
    }
@@ -6418,8 +6418,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7955849,
-     35.6276178
+     139.7956032,
+     35.6275904
     ]
    },
    "properties": {
@@ -6436,7 +6436,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
-     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is the block's separate single room on the campus plan, which does not label it"
     },
     "checkedOn": "2026-12-06"
    }
