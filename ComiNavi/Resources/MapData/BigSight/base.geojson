@@ -7196,12 +7196,12 @@
     ]
    },
    "properties": {
-    "id": "facility.smoking-galleria-west",
+    "id": "facility.smoking-galleria-e3-end",
     "class": "facility",
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (Galleria, west end)"
+     "en": "Smoking area (Galleria, E3 end)"
     },
     "levels": [
      2
@@ -7209,7 +7209,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
-     "note": "Diagram 13, page 19, 2F: the Galleria's west end; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+     "note": "Diagram 13, page 19, 2F: the Galleria's end by E3 and E6; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
     },
     "checkedOn": "2026-12-06"
    }
@@ -7224,12 +7224,12 @@
     ]
    },
    "properties": {
-    "id": "facility.smoking-galleria-east",
+    "id": "facility.smoking-galleria-bridge-end",
     "class": "facility",
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (Galleria, east end)"
+     "en": "Smoking area (Galleria, Connecting Bridge end)"
     },
     "levels": [
      2
@@ -7237,7 +7237,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
-     "note": "Diagram 13, page 19, 2F: the Galleria's end beside the Connecting Bridge; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+     "note": "Diagram 13, page 19, 2F: the Galleria's end by E1 and E4, beside the Connecting Bridge; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
     },
     "checkedOn": "2026-12-06"
    }
@@ -7293,7 +7293,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf",
-     "note": "Diagram 13, page 19, 1F: outside, between E8 and E3 at the Galleria's west end; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+     "note": "Diagram 13, page 19, 1F: outside, between E8 and E3, at the Galleria's end by E3; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
     },
     "checkedOn": "2026-12-06"
    }
