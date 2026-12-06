@@ -61,6 +61,12 @@ EXTRAS = [
         "The brand icons remain trademarks of their owners.",
     },
     {
+        "name": "Noto Sans (map labels)",
+        "url": "https://github.com/osm-americana/fontstack66",
+        "license": "OFL 1.1",
+        "file": "ComiNavi/Resources/MapGlyphs/NOTO_SANS_LICENSE.txt",
+    },
+    {
         "name": "OpenStreetMap",
         "url": "https://www.openstreetmap.org/copyright",
         "license": "ODbL 1.0",

@@ -317,9 +317,13 @@ final class MapScreenModel {
         let halls = halls
         let cachedScenes = sceneCache
         let eventNumber = eventNumber
+        // The vector map draws an open hall inside the campus too, so a hall
+        // opened on another day (a day change from an open hall) still needs
+        // the whole campus; its scenes carry no raster to fall back on.
+        let loadsCampus = scope == .campus || VectorBaseMapSwitch.isEnabled
         sceneTask = Task { [weak self, catalog] in
             do {
-                if scope == .campus {
+                if loadsCampus {
                     var scenes: [Int: CatalogMapScene] = [:]
                     var firstError: Error?
                     for hall in halls {
@@ -330,7 +334,7 @@ final class MapScreenModel {
                             continue
                         }
                         do {
-                            let loaded = try await catalog.scene(
+                            let loaded = try await catalog.mapScene(
                                 day: day,
                                 mapID: hall.externalMapId
                             )
@@ -351,7 +355,8 @@ final class MapScreenModel {
                             eventNumber: eventNumber,
                             day: day,
                             halls: halls,
-                            scenes: scenes
+                            scenes: scenes,
+                            placement: .current(eventNumber: eventNumber)
                         )
                     else {
                         throw MapScreenError.missingCampusVenues
@@ -364,6 +369,15 @@ final class MapScreenModel {
                         self.scene = nil
                     }
                     self.campusScene = campus
+                    if scope == .venue {
+                        guard self.selectedMapID == mapID, let venueScene = scenes[mapID] else {
+                            throw MapScreenError.missingCampusVenues
+                        }
+                        self.scene = venueScene
+                        if self.showsGenreOverlay {
+                            self.loadGenrePlacements()
+                        }
+                    }
                     self.phase = .ready
                     if !self.searchQuery.isEmpty {
                         self.updateSearchQuery(self.searchQuery)
@@ -371,7 +385,7 @@ final class MapScreenModel {
                     return
                 }
 
-                let scene = try await catalog.scene(day: day, mapID: mapID)
+                let scene = try await catalog.mapScene(day: day, mapID: mapID)
                 try Task.checkCancellation()
                 guard let self,
                     self.selectedDay == day,
@@ -485,7 +499,7 @@ final class MapScreenModel {
                 continue
             }
             do {
-                let loaded = try await catalog.scene(day: day, mapID: hall.externalMapId)
+                let loaded = try await catalog.mapScene(day: day, mapID: hall.externalMapId)
                 try Task.checkCancellation()
                 if selectedDay == day {
                     // Only the selected day's scenes enter the map's cache.
@@ -512,7 +526,8 @@ final class MapScreenModel {
                 eventNumber: eventNumber,
                 day: day,
                 halls: halls,
-                scenes: scenes
+                scenes: scenes,
+                placement: .current(eventNumber: eventNumber)
             )
         else {
             throw MapScreenError.missingCampusVenues
@@ -633,7 +648,8 @@ final class MapScreenModel {
                 eventNumber: eventNumber,
                 day: selectedDay,
                 halls: halls,
-                scenes: [mapID: scene]
+                scenes: [mapID: scene],
+                placement: .current(eventNumber: eventNumber)
             )
         else { return nil }
         return campus.venues.first
@@ -980,7 +996,7 @@ final class MapScreenModel {
         if let cached = sceneCache[sceneID] {
             return cached
         }
-        let loaded = try await catalog.scene(day: day, mapID: mapID)
+        let loaded = try await catalog.mapScene(day: day, mapID: mapID)
         sceneCache[loaded.id] = loaded
         return loaded
     }
