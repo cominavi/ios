@@ -20,7 +20,10 @@ What it checks:
 - Every registration: the schema, halls that exist in the base map, and stored
   residuals and transforms that agree with a refit of the control points.
 - Tables: with a catalog, every table of a registered hall lies inside that
-  hall's polygon. Without a catalog (as in CI) this check is skipped.
+  hall's polygon, and no two tables of a hall overlap. The catalog is
+  `--catalog` when it is for the registration's Comiket, else the bundled demo
+  catalog (C104, when Git LFS has pulled it), else the collector's catalog
+  seed. Without a catalog (as in CI) this check is skipped.
 - The venue styles: `VenueLight.json` and `VenueDark.json` are what
   `make_styles.py` writes, so both have the same layer ids.
 
@@ -108,6 +111,12 @@ def main(argv: list[str] | None = None) -> int:
         name = checks.display(path)
         run(name, checks.check_event_layer(mapdata.load_json(path), name, basemap))
 
+    given_catalog = None
+    if args.catalog is not None:
+        if not mapdata.is_sqlite(args.catalog):
+            parser.error(f"--catalog {args.catalog} is not a SQLite database (a Git LFS pointer? run `git lfs pull`)")
+        given_catalog = mapdata.open_catalog(args.catalog)
+
     registrations = list(args.registration)
     if not registrations:
         registrations = sorted(
@@ -121,12 +130,21 @@ def main(argv: list[str] | None = None) -> int:
             notes.append(f"tables for {name}: skipped, no base map")
             continue
         comiket_no = registration.get("comiketNo") if isinstance(registration, dict) else None
-        catalog_path = args.catalog or (mapdata.default_catalog_path(comiket_no) if isinstance(comiket_no, int) else None)
-        if catalog_path is None or not catalog_path.exists():
-            notes.append(f"tables for {name}: skipped, no catalog (pass --catalog)")
-            continue
-        catalog = mapdata.open_catalog(catalog_path)
-        run(f"tables for {name} from {checks.display(catalog_path)}", checks.check_tables(registration, basemap, catalog, name))
+        # A given catalog is for one Comiket; with the bundled registrations the
+        # others use their own. A registration given by name always uses it, so
+        # a wrong pair fails.
+        if given_catalog is not None and (args.registration or given_catalog.comiket_no == comiket_no):
+            catalog = given_catalog
+        else:
+            catalog_path = mapdata.default_catalog_path(comiket_no) if isinstance(comiket_no, int) else None
+            if catalog_path is None or not catalog_path.exists():
+                notes.append(f"tables for {name}: skipped, no catalog (pass --catalog)")
+                continue
+            if not mapdata.is_sqlite(catalog_path):
+                notes.append(f"tables for {name}: skipped, {checks.display(catalog_path)} is not a SQLite database (run `git lfs pull`)")
+                continue
+            catalog = mapdata.open_catalog(catalog_path)
+        run(f"tables for {name} from {checks.display(catalog.path)}", checks.check_tables(registration, basemap, catalog, name))
 
     run("venue styles", make_styles.check_committed())
 

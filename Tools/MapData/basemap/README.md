@@ -136,8 +136,7 @@ atrium's edge at map x 976 and 2624, where the halls' common fit puts it at
 their neighbours, so every table between the outer wall and the atrium takes
 a region that keeps the map's layout and scales it across to the plan's
 width (up to 8 m). 西１ め54–57, just north of the atrium, are scaled down to
-fit north of its side. No two tables overlap (`check.py` checks walls; the
-overlap was checked separately).
+fit north of its side. No two tables overlap.
 
 ```sh
 python3 Tools/MapData/basemap/build_registration.py --event 104 \
@@ -147,10 +146,12 @@ python3 Tools/MapPreview/check.py --event 104 \
   --catalog ComiNavi/Resources/DemoCatalogs/C104/demo-c104-main.sqlite
 ```
 
-C108, 2026-12-06: all eight halls are registered, and all 5,759 tables lie
-inside their hall's walls. The official map is not to scale along the E7
-diagonal wall and the West Atrium side of W1 and W2. There the tables against
-that wall use a region (`REGIONS`): 東７ Ａ01–18, 西１ め58–73 and 西２ あ58–73,
-each fitted to the corners of that wall alone. The regions move those tables
-9–11 m from where the hall transform puts them; they stay 1.4–4.3 m from the
-wall.
+C108, 2026-12-06: all eight halls are registered, all 5,759 tables lie
+inside their hall's walls, and no two tables overlap. The official map is not
+to scale along the E7 diagonal wall, so 東７ Ａ01–18 take a region
+(`REGIONS`) fitted to the corners of that wall alone; it moves them 9–11 m.
+West 1 and 2 take the C104 regions: the atrium's edge is at map x 975 and
+2625 and its north side at y 945. Every table between the outer wall and the
+atrium is scaled across to the plan's width, and the tables north of the
+atrium (西１ ぬ–つ and め40–61, 西２ ち–し and あ40–61) are scaled down to fit
+north of its side. These regions move the tables up to 8 m.

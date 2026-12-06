@@ -25,6 +25,9 @@ SCHEMA_IDS = {
 # A table edge may touch the hall wall: the fit and the drawing round to the
 # centimetre, so allow that much before a corner counts as outside.
 INSIDE_TOLERANCE_METERS = 0.05
+# Tables in a row share an edge. Two tables overlap when one reaches more
+# than this far into the other, measured on the map in metres.
+OVERLAP_TOLERANCE_METERS = 0.05
 # The stored residuals and RMS must agree with a refit of the stored points.
 RESIDUAL_TOLERANCE_METERS = 0.05
 MAX_DECIMALS = 7
@@ -620,7 +623,8 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
 
 
 def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:
-    """Every table of a registered hall lies inside that hall's polygon."""
+    """Every table of a registered hall lies inside that hall's polygon, and
+    no two tables of a hall overlap."""
     problems: list[Problem] = []
     if schema_problems("registration", registration, file) or schema_problems("basemap", basemap, file):
         return [Problem(file, "tables", "skipped: fix the registration and base map first")]
@@ -655,15 +659,20 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
         if not tables:
             problems.append(Problem(file, where, f"the catalog has no tables with hallId {area_id}", "warning"))
         outside = []
+        placed = []
         for table in tables:
             worst = 0.0
             transform = mapdata.table_transform(hall, table.block_name, table.space_no)
-            for corner in mapdata.table_corners(table, catalog.table_width, catalog.table_height):
-                lng_lat = mapdata.apply_transform(transform, *corner)
+            corners = [
+                mapdata.apply_transform(transform, *corner)
+                for corner in mapdata.table_corners(table, catalog.table_width, catalog.table_height)
+            ]
+            for lng_lat in corners:
                 if not mapdata.point_in_polygon(lng_lat, rings):
                     worst = max(worst, mapdata.distance_to_rings_meters(lng_lat, rings))
             if worst > INSIDE_TOLERANCE_METERS:
                 outside.append((worst, table))
+            placed.append((table, corners))
         for index, region in enumerate(hall.get("regions") or []):
             if not any(mapdata.region_for(hall, t.block_name, t.space_no) is region for t in tables):
                 problems.append(Problem(file, where, f"region {index + 1} holds none of the hall's tables", "warning"))
@@ -671,12 +680,67 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
             problems.append(Problem(file, where, f"table {table.label} lies {worst:.2f} m outside the hall"))
         if len(outside) > 10:
             problems.append(Problem(file, where, f"{len(outside) - 10} more tables lie outside the hall"))
+        overlaps = overlapping_tables(placed)
+        for depth, first, second in overlaps[:10]:
+            problems.append(Problem(file, where, f"tables {first.label} and {second.label} overlap by {depth:.2f} m"))
+        if len(overlaps) > 10:
+            problems.append(Problem(file, where, f"{len(overlaps) - 10} more pairs of tables overlap"))
     for hall in catalog.halls:
         if hall["id"] not in registered and catalog.tables_in_hall(hall["id"]):
             problems.append(
                 Problem(file, f"{hall['name']} (areaId {hall['id']})", "has tables but no registration; the map does not draw them", "warning")
             )
     return problems
+
+
+def overlap_depth(first: Sequence[Sequence[float]], second: Sequence[Sequence[float]]) -> float:
+    """How far two convex polygons reach into each other, in their units.
+
+    The separating axis test: project both onto the normal of every edge. The
+    smallest overlap of the projections is the depth; zero or less means an
+    axis separates them, so they at most touch.
+    """
+    depth = math.inf
+    for polygon in (first, second):
+        for (x1, y1), (x2, y2) in zip(polygon, [*polygon[1:], polygon[0]]):
+            nx, ny = y2 - y1, x1 - x2
+            length = math.hypot(nx, ny)
+            if length == 0:
+                continue
+            nx, ny = nx / length, ny / length
+            a = [x * nx + y * ny for x, y in first]
+            b = [x * nx + y * ny for x, y in second]
+            depth = min(depth, min(max(a), max(b)) - max(min(a), min(b)))
+            if depth <= 0:
+                return depth
+    return depth
+
+
+def overlapping_tables(placed: Sequence[tuple[Any, Sequence[Sequence[float]]]]) -> list[tuple[float, Any, Any]]:
+    """Pairs of tables whose quads (corners in lng/lat) overlap by more than
+    `OVERLAP_TOLERANCE_METERS`, deepest first, as (depth in metres, table, table)."""
+    if not placed:
+        return []
+    frame = mapdata.LocalFrame(*placed[0][1][0])
+    quads = [(table, [frame.to_meters(*corner) for corner in corners]) for table, corners in placed]
+    # Only tables in the same or a neighbouring grid cell can touch.
+    cell = max(max(math.dist(q[0], q[2]) for _, q in quads), 1.0)
+    grid: dict[tuple[int, int], list[int]] = {}
+    for index, (_, quad) in enumerate(quads):
+        key = (math.floor(quad[0][0] / cell), math.floor(quad[0][1] / cell))
+        grid.setdefault(key, []).append(index)
+    found = []
+    for (gx, gy), members in grid.items():
+        neighbours = [j for dx in (-1, 0, 1) for dy in (-1, 0, 1) for j in grid.get((gx + dx, gy + dy), [])]
+        for i in members:
+            for j in neighbours:
+                if j <= i:
+                    continue
+                depth = overlap_depth(quads[i][1], quads[j][1])
+                if depth > OVERLAP_TOLERANCE_METERS:
+                    first, second = sorted((quads[i][0], quads[j][0]), key=lambda table: table.label)
+                    found.append((depth, first, second))
+    return sorted(found, key=lambda item: (-item[0], item[1].label, item[2].label))
 
 
 def _dedupe(problems: list[Problem]) -> list[Problem]:

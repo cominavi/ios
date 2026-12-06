@@ -135,6 +135,22 @@ _W2_SIDE = [
     ("atrium edge at the outer wall", (2624, 0), (650.75, 346.25)),
     ("W2 outer end", (3600, 2560), (675.75, 430.5)),
 ]
+
+def _west_regions(side_blocks, north_blocks, wall_block, side, north):
+    """C108 West 1 or 2. The wall block runs along the south wall and the outer
+    wall (spaces 1-39), the north wall (40-57), the atrium's north side (58-61)
+    and the atrium's side (66-73)."""
+    side_note = "Tables between the outer wall and the West Atrium, scaled across to the plan's width"
+    north_note = "Tables north of the West Atrium, scaled down to fit north of its side"
+    return [
+        {"note": side_note, "blocks": side_blocks, "points": side},
+        {"note": side_note, "blocks": [wall_block], "spaces": [1, 39], "points": side},
+        {"note": side_note, "blocks": [wall_block], "spaces": [66, 73], "points": side},
+        {"note": north_note, "blocks": north_blocks, "points": north},
+        {"note": north_note, "blocks": [wall_block], "spaces": [40, 61], "points": north},
+    ]
+
+
 REGIONS = {104: {
     "E7": [{
         "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
@@ -181,24 +197,36 @@ REGIONS = {104: {
         "blocks": ["Ａ"], "spaces": [1, 18],
         "points": _E7_DIAGONAL,
     }],
-    "W1": [{
-        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
-        "blocks": ["め"], "spaces": [58, 73],
-        "points": [
-            ("atrium corner", (975, 945), (587.25, 371.5)),
-            ("atrium-side end", (975, 2680), (587.25, 430.5)),
-            ("W2 partition at the atrium", (1782, 983), (617.0, 371.5)),
+    # West 1 and 2 as in C104: the atrium's edge is at x 975 and 2625 on the
+    # map and its north side at y 945. Every table between the outer wall and
+    # the atrium is scaled across to fit; the tables north of the atrium are
+    # scaled down to fit north of its side.
+    "W1": _west_regions(
+        ["ふ", "ひ", "は", "の", "ね", "む", "み", "ま", "ほ", "へ"], ["ぬ", "に", "な", "と", "て", "つ"], "め",
+        side=[
+            ("W1 outer corner", (0, 0), (562.25, 346.25)),
+            ("atrium edge at the outer wall", (975, 0), (587.25, 346.25)),
+            ("W1 outer end", (0, 2680), (562.25, 430.5)),
         ],
-    }],
-    "W2": [{
-        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
-        "blocks": ["あ"], "spaces": [58, 73],
-        "points": [
-            ("atrium corner", (2625, 945), (650.75, 371.5)),
-            ("atrium-side end", (2625, 2680), (650.75, 430.5)),
-            ("W1 partition at the atrium", (1818, 983), (621.0, 371.5)),
+        north=[
+            ("W1 outer corner", (0, 0), (562.25, 346.25)),
+            ("W2 partition, outer wall", (1782, 0), (617.0, 346.25)),
+            ("atrium's north side at the outer wall", (0, 945), (562.25, 371.5)),
         ],
-    }],
+    ),
+    "W2": _west_regions(
+        ["さ", "こ", "け", "く", "き", "か", "お", "え", "う", "い"], ["ち", "た", "そ", "せ", "す", "し"], "あ",
+        side=[
+            ("W2 outer corner", (3600, 0), (675.75, 346.25)),
+            ("atrium edge at the outer wall", (2625, 0), (650.75, 346.25)),
+            ("W2 outer end", (3600, 2680), (675.75, 430.5)),
+        ],
+        north=[
+            ("W2 outer corner", (3600, 0), (675.75, 346.25)),
+            ("W1 partition, outer wall", (1818, 0), (621.0, 346.25)),
+            ("atrium's north side at the outer wall", (3600, 945), (675.75, 371.5)),
+        ],
+    ),
 }}
 
 HALL_BUILDING = {code: (building, inset4f) for code, _, building, inset4f, _ in build_basemap.HALLS}
