@@ -503,21 +503,23 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             // Under a tap that opens no table or user: a base map facility
             // icon of the vector map shows its group's detail, an event
             // layer feature its own. A hall's purpose gives way to opening
-            // the hall. In order: an event mark right under the finger
-            // (drawn over the icons); an icon right under it; an entrance,
+            // the hall. In order: a first-aid room or a closed area's label
+            // right under the finger (drawn over the icons); an icon right
+            // under it; an entrance,
             // route or first-aid room in reach of it; an icon in reach of
             // it; then the event areas, which the icons cover.
             var venueFacilities: [String] = []
             var eventFeature: EventLayerHit?
             switch hit {
             case nil, .venue:
-                if host?.hasEventMark(at: point) != true {
+                let eventOnTop = host?.hasEventFeatureOverFacilities(at: point) == true
+                if !eventOnTop {
                     venueFacilities = host?.venueFacilities(at: point, side: 0) ?? []
                 }
                 if venueFacilities.isEmpty {
                     eventFeature = host?.eventFeature(at: point)
                     if case .venue = hit, eventFeature?.isHallUse == true { eventFeature = nil }
-                    if eventFeature?.isMark != true, let reach = host?.venueFacilities(at: point), !reach.isEmpty {
+                    if !eventOnTop, eventFeature?.isMark != true, let reach = host?.venueFacilities(at: point), !reach.isEmpty {
                         venueFacilities = reach
                         eventFeature = nil
                     }
@@ -1324,12 +1326,18 @@ final class UnifiedMapHostView: UIView {
         "venue-event-route-line", "venue-event-route-arrow", VectorVenueStyle.firstAidLayerID,
     ]
 
-    /// Whether an event entrance, route or first-aid room is drawn right
-    /// under `point`. They are drawn over the facility icons.
-    func hasEventMark(at point: CGPoint) -> Bool {
+    /// Whether a first-aid room or a closed area's label is drawn right
+    /// under `point`: of the event layer, only these are drawn over the
+    /// facility icons. The entrances and routes are drawn under them.
+    func hasEventFeatureOverFacilities(at point: CGPoint) -> Bool {
         guard usesVectorBaseMap, eventLayer != nil else { return false }
-        return !basemapView.visibleFeatures(at: point, styleLayerIdentifiers: Self.eventMarkLayerIDs).isEmpty
+        return !basemapView.visibleFeatures(at: point, styleLayerIdentifiers: Self.eventLayerIDsOverFacilities).isEmpty
     }
+
+    /// The event layers drawn over the facility icons.
+    nonisolated static let eventLayerIDsOverFacilities: Set<String> = [
+        VectorVenueStyle.firstAidLayerID, VectorVenueStyle.closedLabelLayerID,
+    ]
 
     /// The group of the base map facility icon under a tap, in a target of
     /// `side` points around the finger (44 by default; 0 is the icon right
