@@ -293,6 +293,27 @@ function blockLabelFeatures() {
   return out;
 }
 
+// Hall labels for the zooms where the base map's hall names give way to the
+// tables: a hall code at each registered hall's label point and, for a hall
+// without tables, its name. The app moves the code to a spot free of tables
+// (VenueTableFeatures); the preview keeps the label point.
+function hallLabelFeatures() {
+  const registered = new Set(registeredHalls().map((h) => h.hall));
+  const out = [];
+  for (const f of state.baseMap.features) {
+    if (f.properties.class !== "label" || !f.properties.labelFor) continue;
+    const hall = baseHall(f.properties.labelFor);
+    if (!hall) continue;
+    const levels = hall.properties.levels || [1];
+    if (registered.has(hall.properties.id)) {
+      out.push({ type: "Feature", geometry: f.geometry, properties: { levels, kind: "hallCode", size: 6, label: hall.properties.hall } });
+    } else {
+      out.push({ type: "Feature", geometry: f.geometry, properties: { levels, kind: "hallName", label: displayName(hall.properties.name) } });
+    }
+  }
+  return out;
+}
+
 function collection(features) {
   return { type: "FeatureCollection", features };
 }
@@ -318,7 +339,7 @@ function venueData() {
     "venue-base": collection(baseFeatures()),
     "venue-event": collection(eventFeatures()),
     "venue-tables": collection(tableFeatures()),
-    "venue-block-labels": collection(blockLabelFeatures()),
+    "venue-block-labels": collection([...hallLabelFeatures(), ...blockLabelFeatures()]),
     "venue-hall-use": collection(hallUseFeatures()),
   };
 }

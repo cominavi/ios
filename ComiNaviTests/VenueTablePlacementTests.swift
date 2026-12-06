@@ -176,6 +176,65 @@ final class VenueTablePlacementTests: XCTestCase {
         return table.id
     }
 
+    /// A GPS fix on a table of a block region resolves to that table, with
+    /// its point in the region's frame, so the pin lands where the reading
+    /// was (cominavi/ios#119 review).
+    func testAGPSFixInARegionKeepsItsTablesFrame() throws {
+        let (halls, scenes) = Self.c108Scenes()
+        let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
+        let vector = try XCTUnwrap(
+            BigSightCampusLayout.make(
+                eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(registration)
+            )
+        )
+        let regional = Self.c108.filter { sample in
+            guard sample.isSample, let hall = registration.hall(areaID: sample.hallID) else { return false }
+            return hall.transform(blockName: sample.block, spaceNumber: sample.space) != hall.transform
+        }
+        XCTAssertGreaterThanOrEqual(regional.count, 3)
+        for sample in regional {
+            let venue = try XCTUnwrap(vector.venues.first { $0.id == sample.mapID })
+            let reading = WhereAmILocationReading(
+                coordinate: GeographicCoordinate(latitude: sample.latitude, longitude: sample.longitude),
+                horizontalAccuracy: 5,
+                timestamp: .now
+            )
+            let user = try XCTUnwrap(
+                WhereAmIResolver.gpsLocatedUser(
+                    from: reading,
+                    headingDegrees: nil,
+                    venues: [WhereAmIVenueOption(displayName: venue.scene.name, placement: venue)]
+                )
+            )
+            XCTAssertEqual(user.tableID, sample.table.id, "\(sample.block)\(sample.space)")
+            let pin = user.point.applying(try XCTUnwrap(venue.transform(for: user.tableID)))
+            let fix = BigSightCampusLayout.project(reading.coordinate)
+            XCTAssertLessThan(hypot(pin.x - fix.x, pin.y - fix.y), 0.01, "\(sample.block)\(sample.space)")
+        }
+    }
+
+    /// The map-unit rectangle of a close viewport on a region's table holds
+    /// that table's origin, so its circle artwork is fetched.
+    func testAViewportOnARegionTableCoversItsOrigin() throws {
+        let (halls, scenes) = Self.c108Scenes()
+        let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
+        let vector = try XCTUnwrap(
+            BigSightCampusLayout.make(
+                eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(registration)
+            )
+        )
+        let east7 = try XCTUnwrap(vector.venues.first { $0.id == 2 })
+        let sample = try XCTUnwrap(Self.c108.first { $0.hallID == 6 && $0.block == "\u{FF21}" && $0.space == 9 })
+        let center = BigSightCampusLayout.project(GeographicCoordinate(latitude: sample.latitude, longitude: sample.longitude))
+        // 375 x 667 points at 0.019 m per point.
+        let half = CGSize(width: 375 * 0.019 / 2, height: 667 * 0.019 / 2)
+        let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map {
+            CGPoint(x: center.x + $0.0 * half.width, y: center.y + $0.1 * half.height)
+        }
+        let rect = east7.localBounds(ofCampus: corners)
+        XCTAssertTrue(rect.contains(CGPoint(x: sample.x, y: sample.y)))
+    }
+
     // MARK: Labels
 
     func testBlockNamesDrawFullWidthLatinAsASCII() {
