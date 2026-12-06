@@ -407,7 +407,7 @@ def check_event_layer(document: Any, file: str = "event layer", basemap: Any = N
                         needed |= set(_props(by_id[target]).get("levels") or [])
                     if not needed <= joined:
                         problems.append(Problem(file, where, f"via {via!r} does not join levels {sorted(needed)}"))
-    if basemap is not None:
+    if basemap is not None and not schema_problems("basemap", basemap, file):
         problems += event_fit_problems(document, basemap, file)
     return _dedupe(problems)
 
@@ -419,23 +419,36 @@ ENTRANCE_TOLERANCE_METERS = 3.0
 # into a building, before it counts: the two files are traced separately.
 OVERLAP_TOLERANCE_METERS = 1.0
 SAMPLE_STEP_METERS = 2.0
+EDGE_STEP_METERS = 1.0
+
+
+def _along(a: Sequence[float], b: Sequence[float], step: float) -> list[Sequence[float]]:
+    """a, then points every `step` metres towards b (b itself not included)."""
+    n = max(1, math.ceil(mapdata.distance_meters(a, b) / step))
+    return [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
 
 
 def _polygons(basemap: Any, cls: str, level: int) -> list[tuple[str, Any]]:
+    """(id, rings) of the polygons of a class on a level; for walkways (id,
+    geometry), lines too."""
     return [
-        (_props(f).get("id", "?"), f["geometry"]["coordinates"]) for f in _features(basemap)
+        (_props(f).get("id", "?"), f["geometry"] if cls == "walkway" else f["geometry"]["coordinates"])
+        for f in _features(basemap)
         if _props(f).get("class") == cls and level in (_props(f).get("levels") or [])
-        and isinstance(f.get("geometry"), dict) and f["geometry"].get("type") == "Polygon"
+        and isinstance(f.get("geometry"), dict)
+        and f["geometry"].get("type") in (("Polygon", "LineString") if cls == "walkway" else ("Polygon",))
     ]
 
 
 def _interior_samples(rings: Any) -> list[Sequence[float]]:
-    """The vertices of a polygon and a grid of points inside it."""
+    """Points every metre along a polygon's outline and a grid inside it."""
     outer = rings[0]
     frame = mapdata.LocalFrame(*outer[0])
     meters = [frame.to_meters(*p) for p in outer]
     xs, ys = [m[0] for m in meters], [m[1] for m in meters]
-    points = list(outer)
+    points = []
+    for a, b in zip(outer, outer[1:]):
+        points += _along(a, b, EDGE_STEP_METERS)
     y = min(ys) + SAMPLE_STEP_METERS / 2
     while y < max(ys):
         x = min(xs) + SAMPLE_STEP_METERS / 2
@@ -458,8 +471,9 @@ def _blocked(point: Sequence[float], level: int, spaces: dict[str, list[tuple[st
                 return hid, depth
     for bid, rings in spaces["building"]:
         if mapdata.point_in_polygon(point, rings):
-            off = min((0.0 if mapdata.point_in_polygon(point, w) else mapdata.distance_to_rings_meters(point, w)
-                       for _, w in spaces["walkway"]), default=math.inf)
+            # How far in: to the building's wall or to the nearest walkway.
+            off = min([mapdata.distance_to_rings_meters(point, rings)]
+                      + [_point_to_space(point, w) for _, w in spaces["walkway"]])
             if off > OVERLAP_TOLERANCE_METERS:
                 return bid, off
     return None
@@ -473,7 +487,9 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
       map does not draw the ground outside the buildings yet.
     - A queue area does not reach into a hall, or into a building off its
       walkways, by more than 1 m.
-    - Each vertex of a route is on a walkway or in open ground, in the same way.
+    - A route, every metre along it, is on a walkway or in open ground, in the
+      same way; one problem per vertex and the segment after it, at its
+      deepest point.
     (A route's `via` is checked with the other references.)
     """
     problems: list[Problem] = []
@@ -495,12 +511,10 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
             here = spaces(level)
             if props.get("class") == "entrance" and geometry.get("type") == "Point":
                 point = geometry["coordinates"]
-                if any(mapdata.point_in_polygon(point, w) for _, w in here["walkway"]):
-                    continue
                 near = min(
                     [mapdata.distance_meters(point, d["geometry"]["coordinates"]) for d in doorways
                      if level in (_props(d).get("levels") or [])]
-                    + [mapdata.distance_to_rings_meters(point, w) for _, w in here["walkway"]],
+                    + [_point_to_space(point, w) for _, w in here["walkway"]],
                     default=math.inf)
                 if near <= ENTRANCE_TOLERANCE_METERS:
                     continue
@@ -520,10 +534,17 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
                 for target, depth in sorted(worst.items()):
                     problems.append(Problem(file, where, f"reaches {depth:.1f} m into {target!r} on level {level}"))
             elif props.get("class") == "route" and geometry.get("type") == "LineString":
-                for index, point in enumerate(geometry["coordinates"]):
-                    hit = _blocked(point, level, here)
-                    if hit:
-                        problems.append(Problem(file, where, f"vertex {index} is {hit[1]:.1f} m inside {hit[0]!r} "
+                line = geometry["coordinates"]
+                for index, (a, b) in enumerate(zip(line, line[1:] + [None])):
+                    # The deepest point of the vertex and the segment after it.
+                    worst = None
+                    for step, point in enumerate([a] if b is None else _along(a, b, EDGE_STEP_METERS)):
+                        hit = _blocked(point, level, here)
+                        if hit and (worst is None or hit[1] > worst[1][1]):
+                            worst = (step, hit)
+                    if worst:
+                        at = f"vertex {index}" if worst[0] == 0 else f"the segment after vertex {index}"
+                        problems.append(Problem(file, where, f"{at} is {worst[1][1]:.1f} m inside {worst[1][0]!r} "
                                                 f"on level {level}, off the walkways"))
     return problems
 
