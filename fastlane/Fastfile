@@ -121,6 +121,9 @@ def set_testflight_changelog(app_version:, build_number:, changelog:, attempts: 
         build_number: build_number,
         changelog: changelog,
         distribute_external: false,
+        # The loop below waits for the build to be listed; Fastlane's own
+        # wait would be for full processing, with no limit.
+        skip_waiting_for_build_processing: true,
         skip_submission: true
       )
       return
