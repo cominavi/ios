@@ -38,9 +38,15 @@ enum SharedPlanDurableMutation: Equatable, Sendable {
 }
 
 enum SharedPlanAcknowledgedHeadProof: Equatable, Sendable {
+    /// Every required head is an ancestor of (or one of) the acked heads.
     case contained
+    /// Every acked head is known locally, and the required heads are not
+    /// all among their ancestors: the server has not committed them yet.
     case missing
+    /// An acked head, or one of its ancestors, is not known locally yet.
     case unknown
+    /// A head string is not a change hash.
+    case malformed
 }
 
 struct SharedPlanDocumentSnapshot: Equatable, Sendable {
@@ -301,8 +307,8 @@ actor SharedPlanAutomergeDocument {
         document.heads().map(\.debugDescription).sorted()
     }
 
-    /// Returns true only when every required local head is known to be an
-    /// ancestor of the heads reported by the server. Unknown heads fail
+    /// Returns `.contained` only when every required local head is known to
+    /// be an ancestor of the heads reported by the server. Unknown heads fail
     /// closed; a following reconnect/sync can make them provable.
     func acknowledgedHeadProof(
         _ acknowledgedHeadStrings: [String],
@@ -310,7 +316,7 @@ actor SharedPlanAutomergeDocument {
     ) -> SharedPlanAcknowledgedHeadProof {
         guard let acknowledgedHeads = Self.changeHashes(acknowledgedHeadStrings),
               let requiredHeads = Self.changeHashes(requiredHeadStrings)
-        else { return .missing }
+        else { return .malformed }
         if requiredHeads.isEmpty { return .contained }
 
         var reachable: Set<ChangeHash> = []
@@ -2058,6 +2064,22 @@ actor SharedPlanAutomergeDocument {
 
     func endSyncSession(id: UUID) {
         syncStates[id] = nil
+    }
+
+    /// Forgets what this session's Automerge peer state assumes the server
+    /// holds, keeping only the heads both sides share. The next message
+    /// then sends again any change the server asks for, including one it
+    /// was sent before.
+    ///
+    /// The server keeps a change whose parent is missing only for the frame
+    /// that brought it, then forgets it. The peer state still lists that
+    /// change as sent and would never send it again, so the session calls
+    /// this after an ack that does not prove its edits.
+    func resetSyncPeerState(sessionID: UUID) throws {
+        guard !isPersistingDurableMutation, let state = syncStates[sessionID] else {
+            throw SharedPlanError.syncProtocolViolation
+        }
+        state.reset()
     }
 
     func generateSyncMessage(sessionID: UUID) throws -> Data? {
