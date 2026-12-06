@@ -407,7 +407,125 @@ def check_event_layer(document: Any, file: str = "event layer", basemap: Any = N
                         needed |= set(_props(by_id[target]).get("levels") or [])
                     if not needed <= joined:
                         problems.append(Problem(file, where, f"via {via!r} does not join levels {sorted(needed)}"))
+    if basemap is not None:
+        problems += event_fit_problems(document, basemap, file)
     return _dedupe(problems)
+
+
+# Event layer on the base map ---------------------------------------------------
+# An entrance sits on a walkway, or this close to a doorway or a walkway's edge.
+ENTRANCE_TOLERANCE_METERS = 3.0
+# A queue area or a route may reach this far into a hall, or past the walkways
+# into a building, before it counts: the two files are traced separately.
+OVERLAP_TOLERANCE_METERS = 1.0
+SAMPLE_STEP_METERS = 2.0
+
+
+def _polygons(basemap: Any, cls: str, level: int) -> list[tuple[str, Any]]:
+    return [
+        (_props(f).get("id", "?"), f["geometry"]["coordinates"]) for f in _features(basemap)
+        if _props(f).get("class") == cls and level in (_props(f).get("levels") or [])
+        and isinstance(f.get("geometry"), dict) and f["geometry"].get("type") == "Polygon"
+    ]
+
+
+def _interior_samples(rings: Any) -> list[Sequence[float]]:
+    """The vertices of a polygon and a grid of points inside it."""
+    outer = rings[0]
+    frame = mapdata.LocalFrame(*outer[0])
+    meters = [frame.to_meters(*p) for p in outer]
+    xs, ys = [m[0] for m in meters], [m[1] for m in meters]
+    points = list(outer)
+    y = min(ys) + SAMPLE_STEP_METERS / 2
+    while y < max(ys):
+        x = min(xs) + SAMPLE_STEP_METERS / 2
+        while x < max(xs):
+            point = frame.to_degrees(x, y)
+            if mapdata.point_in_polygon(point, rings):
+                points.append(point)
+            x += SAMPLE_STEP_METERS
+        y += SAMPLE_STEP_METERS
+    return points
+
+
+def _blocked(point: Sequence[float], level: int, spaces: dict[str, list[tuple[str, Any]]]) -> tuple[str, float] | None:
+    """(hall or building id, metres) when a point is inside a hall, or inside a
+    building and off its walkways, by more than OVERLAP_TOLERANCE_METERS."""
+    for hid, rings in spaces["hall"]:
+        if mapdata.point_in_polygon(point, rings):
+            depth = mapdata.distance_to_rings_meters(point, rings)
+            if depth > OVERLAP_TOLERANCE_METERS:
+                return hid, depth
+    for bid, rings in spaces["building"]:
+        if mapdata.point_in_polygon(point, rings):
+            off = min((0.0 if mapdata.point_in_polygon(point, w) else mapdata.distance_to_rings_meters(point, w)
+                       for _, w in spaces["walkway"]), default=math.inf)
+            if off > OVERLAP_TOLERANCE_METERS:
+                return bid, off
+    return None
+
+
+def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -> list[Problem]:
+    """Whether the event layer sits on the base map, level by level.
+
+    - An entrance is on a walkway, or within 3 m of a doorway or a walkway's
+      edge. In open ground (outside every building) it is a warning: the base
+      map does not draw the ground outside the buildings yet.
+    - A queue area does not reach into a hall, or into a building off its
+      walkways, by more than 1 m.
+    - Each vertex of a route is on a walkway or in open ground, in the same way.
+    (A route's `via` is checked with the other references.)
+    """
+    problems: list[Problem] = []
+    doorways = [f for f in _features(basemap) if _props(f).get("class") == "doorway"]
+    cache: dict[int, dict[str, list[tuple[str, Any]]]] = {}
+
+    def spaces(level: int) -> dict[str, list[tuple[str, Any]]]:
+        if level not in cache:
+            cache[level] = {cls: _polygons(basemap, cls, level) for cls in ("hall", "building", "walkway")}
+        return cache[level]
+
+    for feature in _features(document):
+        props = _props(feature)
+        where = str(props.get("id", "?"))
+        geometry = feature.get("geometry")
+        if not isinstance(geometry, dict):
+            continue
+        for level in props.get("levels") or []:
+            here = spaces(level)
+            if props.get("class") == "entrance" and geometry.get("type") == "Point":
+                point = geometry["coordinates"]
+                if any(mapdata.point_in_polygon(point, w) for _, w in here["walkway"]):
+                    continue
+                near = min(
+                    [mapdata.distance_meters(point, d["geometry"]["coordinates"]) for d in doorways
+                     if level in (_props(d).get("levels") or [])]
+                    + [mapdata.distance_to_rings_meters(point, w) for _, w in here["walkway"]],
+                    default=math.inf)
+                if near <= ENTRANCE_TOLERANCE_METERS:
+                    continue
+                inside = [i for i, rings in here["hall"] + here["building"] if mapdata.point_in_polygon(point, rings)]
+                if inside:
+                    problems.append(Problem(file, where, f"is inside {inside[0]!r} on level {level}, {near:.1f} m from "
+                                            "the nearest doorway or walkway"))
+                else:
+                    problems.append(Problem(file, where, f"is in open ground on level {level}, {near:.1f} m from the "
+                                            "nearest doorway or walkway", "warning"))
+            elif props.get("class") == "queueArea" and geometry.get("type") == "Polygon":
+                worst: dict[str, float] = {}
+                for point in _interior_samples(geometry["coordinates"]):
+                    hit = _blocked(point, level, here)
+                    if hit:
+                        worst[hit[0]] = max(worst.get(hit[0], 0.0), hit[1])
+                for target, depth in sorted(worst.items()):
+                    problems.append(Problem(file, where, f"reaches {depth:.1f} m into {target!r} on level {level}"))
+            elif props.get("class") == "route" and geometry.get("type") == "LineString":
+                for index, point in enumerate(geometry["coordinates"]):
+                    hit = _blocked(point, level, here)
+                    if hit:
+                        problems.append(Problem(file, where, f"vertex {index} is {hit[1]:.1f} m inside {hit[0]!r} "
+                                                f"on level {level}, off the walkways"))
+    return problems
 
 
 def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Problem]:

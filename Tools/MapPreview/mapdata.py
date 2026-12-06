@@ -24,6 +24,8 @@ FIXTURES_DIR = MAP_DATA_ROOT / "fixtures"
 BUNDLED_MAP_DATA = PROJECT_ROOT / "ComiNavi" / "Resources" / "MapData"
 BASE_MAP_PATH = BUNDLED_MAP_DATA / "BigSight" / "base.geojson"
 BUNDLED_EVENT_LAYERS = BUNDLED_MAP_DATA / "EventLayers"
+# The server repository checked out next to this one (#81 edits the event layers there).
+SERVER_EVENT_LAYERS = PROJECT_ROOT.parent / "server" / "src" / "lib" / "event-layer" / "data"
 STYLE_DIR = PROJECT_ROOT / "ComiNavi" / "Resources" / "MapStyles"
 STYLE_FILES = {"light": STYLE_DIR / "VenueLight.json", "dark": STYLE_DIR / "VenueDark.json"}
 

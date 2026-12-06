@@ -3,16 +3,20 @@
 
     python3 Tools/MapPreview/check.py                       # everything in the repository
     python3 Tools/MapPreview/check.py --event 109 --catalog webcatalog109.db
-    python3 Tools/MapPreview/check.py --event-layer ../server/src/lib/event-layer/data/comiket-109.json
+    python3 Tools/MapPreview/check.py --event 109     # with ../server/src/lib/event-layer/data/comiket-109.json
 
 What it checks:
 
 - The base map (`ComiNavi/Resources/MapData/BigSight/base.geojson`) and the
   fixtures: the schema, unique ids, closed counter-clockwise rings, at most
   7 decimals, and references (doorway `connects`, label `labelFor`).
-- Every event layer (bundled snapshots, fixtures, `--event-layer`): the schema,
-  a source with a url or a document and page and a `checkedOn` on every feature
-  and ticket, and references (`hall`, `via`, `continuesTo`, tickets, days).
+- Every event layer (bundled snapshots, fixtures, `--event-layer`; with
+  `--event N` alone, the server's `comiket-N.json` next to this checkout): the
+  schema, a source with a url or a document and page and a `checkedOn` on every
+  feature and ticket, references (`hall`, `via`, `continuesTo`, tickets, days),
+  and that it sits on the base map: an entrance on a walkway or within 3 m of a
+  doorway or a walkway's edge, a queue area or a route vertex not more than
+  1 m into a hall or into a building off its walkways.
 - Every registration: the schema, halls that exist in the base map, and stored
   residuals and transforms that agree with a refit of the control points.
 - Tables: with a catalog, every table of a registered hall lies inside that
@@ -43,7 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", type=int, help="Only this Comiket's registration and event layer.")
     parser.add_argument("--base-map", type=Path, default=mapdata.BASE_MAP_PATH)
     parser.add_argument("--registration", type=Path, action="append", default=[], help="A registration file (repeatable).")
-    parser.add_argument("--event-layer", type=Path, action="append", default=[], help="An event layer file (repeatable).")
+    parser.add_argument("--event-layer", type=Path, action="append", default=[],
+                        help="An event layer file (repeatable). With --event N and no --event-layer: "
+                        "../server/src/lib/event-layer/data/comiket-N.json, when that checkout exists.")
     parser.add_argument("--catalog", type=Path, help="The Circle.ms main database for the table check.")
     parser.add_argument("--no-fixtures", action="store_true", help="Skip the fixtures in Tools/MapData/fixtures.")
     parser.add_argument("--strict", action="store_true", help="Fail on warnings too.")
@@ -90,6 +96,12 @@ def main(argv: list[str] | None = None) -> int:
         return match is None or int(match.group(1)) == args.event
 
     event_layers = list(args.event_layer)
+    if not event_layers and args.event is not None:
+        server_layer = mapdata.SERVER_EVENT_LAYERS / f"comiket-{args.event}.json"
+        if server_layer.exists():
+            event_layers.append(server_layer)
+        else:
+            notes.append(f"{checks.display(server_layer)}: skipped, no server checkout next to this one")
     if mapdata.BUNDLED_EVENT_LAYERS.is_dir():
         event_layers += sorted(p for p in mapdata.BUNDLED_EVENT_LAYERS.glob("comiket-*.json") if wanted(p))
     for path in event_layers:

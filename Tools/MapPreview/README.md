@@ -73,14 +73,14 @@ low-resolution box scaled up.
 ```sh
 python3 Tools/MapPreview/check.py                                  # what Scripts/check runs
 python3 Tools/MapPreview/check.py --event 109 --catalog path/to/webcatalog109.db
-python3 Tools/MapPreview/check.py --event-layer ../server/src/lib/event-layer/data/comiket-109.json
+python3 Tools/MapPreview/check.py --event 109                       # and ../server/src/lib/event-layer/data/comiket-109.json
 python3 -m unittest discover -s Tools/MapPreview/tests             # the checks' own tests
 ```
 
 | Check | Fails when |
 |---|---|
 | Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a doorway's `connects` or a label's `labelFor` does not resolve; a doorway is more than 1 m from a feature it connects, or lists a level that one of them lacks. Warns when a hall or walkway is not reached from the largest network, and when a way up has no walkway or hall within 5 m on one of its levels (the point is the middle of a flight up to about 10 m long). In the network, walkways on a level join where they overlap or come within 0.5 m, a doorway joins the two features it connects, and a way up joins the floors it stands on (one landing per floor: the nearest walkway or hall within 5 m; a walkway wins a tie); it never joins two spaces on one floor. |
-| Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. |
+| Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. With the base map: an entrance is inside a hall or building, off the walkways and more than 3 m from a doorway or a walkway's edge; a queue area reaches more than 1 m into a hall, or into a building off its walkways; a route vertex does the same. Warns when an entrance is in open ground more than 3 m from a doorway or walkway (the base map does not draw the outdoor ground yet). With `--event N` and no `--event-layer`, the check reads `../server/src/lib/event-layer/data/comiket-N.json` when that checkout exists. |
 | Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform, of a hall or of a region, disagrees with a refit of the points by more than 5 cm. |
 | Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon. Skipped without a catalog, as in CI. Warns when the catalog is not the one the points were taken from, a hall with tables has no registration, or a region holds none of its hall's tables. |
 | Styles | `VenueLight.json` or `VenueDark.json` differs from what `make_styles.py` writes. |
