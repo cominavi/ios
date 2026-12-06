@@ -69,6 +69,9 @@ final class EventLayerTests: XCTestCase {
             ("source kind", { Self.editFirstFeature(&$0) { $0["source"] = ["kind": "osm", "url": "https://osm.org"] } }),
             ("levels", { Self.editFirstFeature(&$0) { $0["levels"] = [3] } }),
             ("time", { Self.editFirstFeature(&$0) { $0["from"] = "25:00" } }),
+            ("coordinates", { Self.editGeometry(&$0, at: 1) { $0["coordinates"] = nil } }),
+            ("open ring", { Self.editGeometry(&$0, at: 1) { $0["coordinates"] = [[[139.79, 35.63], [139.80, 35.63], [139.80, 35.64], [139.79, 35.64]]] } }),
+            ("short line", { Self.editGeometry(&$0, at: 4) { $0["coordinates"] = [[139.79, 35.63]] } }),
         ]
         for (name, edit) in cases {
             XCTAssertThrowsError(try EventLayer.decode(fixture(edit), comiketNo: 109), name)
@@ -192,6 +195,10 @@ final class EventLayerTests: XCTestCase {
             .response(200, good, etag: "\"good\""),
             .response(200, newerSchema, etag: "\"v2\""),
             .response(200, Data("{\"type\":".utf8), etag: "\"broken\""),
+            .response(200, try snapshot {
+                $0["publishedAt"] = "2026-12-22T09:00:00+09:00"
+                Self.editGeometry(&$0, at: 16) { $0["coordinates"] = nil }  // entrance.east
+            }, etag: "\"no-coordinates\""),
         ])
         let store = makeStore(transport)
         _ = await store.refresh(comiketNo: 109)
@@ -200,6 +207,8 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(rejectedSchema, .rejected(.newerSchema(2)))
         let rejectedJSON = await store.refresh(comiketNo: 109)
         XCTAssertEqual(rejectedJSON, .rejected(.notJSON))
+        let rejectedGeometry = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(rejectedGeometry, .rejected(.malformed("entrance.east: geometry")))
 
         XCTAssertEqual(store.layer(comiketNo: 109)?.data, good)
         XCTAssertEqual(files().cachedData(comiketNo: 109), good)
@@ -246,6 +255,10 @@ final class EventLayerTests: XCTestCase {
         XCTAssertFalse(EventLayerFeatures.isDrawn(plaza, day: 1, time: "12:29"))
         XCTAssertFalse(EventLayerFeatures.isDrawn(station, day: 1, time: "12:30"))
         XCTAssertTrue(EventLayerFeatures.isDrawn(plaza, day: 1, time: "12:30"))
+        // The open detail follows the same filters, and the level.
+        XCTAssertTrue(EventLayerFeatures.isShown(station, level: 1, day: 1, time: "12:29"))
+        XCTAssertFalse(EventLayerFeatures.isShown(station, level: 2, day: 1, time: "12:29"))
+        XCTAssertFalse(EventLayerFeatures.isShown(station, level: 1, day: 1, time: "12:30"))
         // Outside an event day every window draws.
         XCTAssertTrue(EventLayerFeatures.isDrawn(station, day: 1, time: nil))
         XCTAssertTrue(EventLayerFeatures.isDrawn(plaza, day: 1, time: nil))
@@ -411,6 +424,14 @@ final class EventLayerTests: XCTestCase {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         edit(&object)
         return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    private static func editGeometry(_ object: inout [String: Any], at index: Int, _ edit: (inout [String: Any]) -> Void) {
+        guard var features = object["features"] as? [[String: Any]], var geometry = features[index]["geometry"] as? [String: Any]
+        else { return }
+        edit(&geometry)
+        features[index]["geometry"] = geometry
+        object["features"] = features
     }
 
     private static func editFirstFeature(_ object: inout [String: Any], _ edit: (inout [String: Any]) -> Void) {
