@@ -240,8 +240,8 @@ enum EventLayerFeatures {
     /// `day` at `time`:
     /// - each facility whose point lies in a closed area that the map shows
     ///   on `level`: a toilet in a closed upper floor cannot be used;
-    /// - the venue's own first-aid rooms, while the layer draws first-aid
-    ///   rooms: the organizer staffs only its own rooms (C109: not the room
+    /// - the venue's own first-aid rooms on a day with first-aid rooms in
+    ///   the layer: the organizer staffs only its own rooms (C109: not the room
     ///   by East Hall 4), and two first-aid marks would send people to the
     ///   wrong one.
     static func closedFacilityIDs(
@@ -256,7 +256,9 @@ enum EventLayerFeatures {
         let areas = layer.features
             .filter { $0.isClosedArea && isShown($0, level: level, day: day, time: time) }
             .compactMap { polygons[$0.id] }
-        let replacesFirstAid = layer.features.contains { $0.isFirstAid && isDrawn($0, day: day, time: time) }
+        // On the room's days, all day: the venue's room is not staffed
+        // before or after the organizer's hours either.
+        let replacesFirstAid = layer.features.contains { $0.isFirstAid && isDrawn($0, day: day, time: nil) }
         guard !areas.isEmpty || replacesFirstAid else { return [] }
         var ids: [String] = []
         for item in (baseMap["features"] as? [[String: Any]]) ?? [] {
