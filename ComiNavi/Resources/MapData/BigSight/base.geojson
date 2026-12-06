@@ -6614,6 +6614,510 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.798856,
+     35.6325566
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7989065,
+     35.6325815
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-02",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7981699,
+     35.6317358
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-03",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7979933,
+     35.6321398
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-04",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7973193,
+     35.6313163
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-05",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7971284,
+     35.6317132
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-06",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7964034,
+     35.6308905
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-07",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7964899,
+     35.6309331
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-2f-08",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952145,
+     35.6300559
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-entrance-hall-2f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952776,
+     35.6300786
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-entrance-hall-2f-02",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7931969,
+     35.6295388
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-event-plaza-2f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7932303,
+     35.6295728
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-event-plaza-2f-02",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7950396,
+     35.6275387
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-2f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7949815,
+     35.6275099
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-2f-02",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 2); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7947847,
+     35.6304058
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-conference-1f-01",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 1); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7947202,
+     35.6304347
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-conference-1f-02",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7941821,
+     35.6299949
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-conference-1f-03",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The venue's floor guide shows a restroom here (about +-10 m). The point is in the toilet block that the campus plan draws there (page 1); the plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7941417,
+     35.6300443
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-conference-1f-04",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.79525,
      35.630274
     ]
@@ -7098,6 +7602,64 @@
      "url": "https://www.openstreetmap.org/node/6214783969",
      "osm": "node/6214783969",
      "note": "Underground; entrances at street level"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.793582,
+     35.6311241
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-garden",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（庭園）",
+     "en": "Toilets (garden)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850712996",
+     "osm": "node/3850712996",
+     "note": "The floor guide's outdoor restroom in the garden (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7937983,
+     35.6307891
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-garden-accessible",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ（庭園）",
+     "en": "Accessible toilet (garden)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850713024",
+     "osm": "node/3850713024",
+     "note": "The wheelchair guide's accessible restroom in the garden (1F); OpenStreetMap tags it wheelchair=yes"
     },
     "checkedOn": "2026-12-06"
    }

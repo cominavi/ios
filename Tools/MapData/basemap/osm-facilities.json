@@ -1,5 +1,5 @@
 {
- "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk and the two stations. Selected from one Overpass query of the Big Sight area. (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk, the two stations and the garden toilets. Selected from Overpass queries of the Big Sight area (the toilets: 2026-12-06T01:57:21Z). (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
  "timestamp_osm_base": "2026-12-06T01:06:19Z",
  "elements": [
   {
@@ -321,6 +321,26 @@
     "wheelchair": "yes",
     "wikidata": "Q841567",
     "wikipedia": "ja:国際展示場駅"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850712996,
+   "lat": 35.6311241,
+   "lon": 139.793582,
+   "tags": {
+    "amenity": "toilets",
+    "wheelchair": "no"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850713024,
+   "lat": 35.6307891,
+   "lon": 139.7937983,
+   "tags": {
+    "amenity": "toilets",
+    "wheelchair": "yes"
    }
   }
  ]
