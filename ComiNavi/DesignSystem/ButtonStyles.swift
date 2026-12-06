@@ -4,6 +4,9 @@ import SwiftUI
 ///
 /// - `primary`: the lime fill behind dark text. One per screen or card.
 /// - `secondary`: a grouped surface with a hairline stroke and primary text.
+///   On the plain background of a focused state
+///   (`.environment(\.actionButtonBackdrop, .plain)`), a grey system fill
+///   instead, because the grouped surface is white on white in light mode.
 /// - `tertiary`: accent text with no fill, for "Show on map"-style links.
 /// - `destructive`: red text on a pale red fill, for "Delete plan"-style
 ///   actions. Pair it with `Button(role: .destructive)` so VoiceOver and
@@ -31,6 +34,7 @@ struct ActionButtonStyle: ButtonStyle {
     var size: Size = .regular
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.actionButtonBackdrop) private var backdrop
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -66,13 +70,48 @@ struct ActionButtonStyle: ButtonStyle {
             shape.fill(Color.accentFill)
         case .secondary:
             shape
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                .overlay { shape.strokeBorder(Color.hairline, lineWidth: 0.5) }
+                .fill(Color(uiColor: Self.secondaryFill(on: backdrop)))
+                .overlay {
+                    // The grey fill stands out by itself; the hairline only
+                    // outlines a white card on a white sheet.
+                    if backdrop == .grouped {
+                        shape.strokeBorder(Color.hairline, lineWidth: 0.5)
+                    }
+                }
         case .tertiary:
             Color.clear
         case .destructive:
             // 0.12: inside the 0.08–0.14 status-fill range of the Color rules.
             shape.fill(Color.red.opacity(0.12))
+        }
+    }
+}
+
+/// The background that action buttons sit on. A secondary button picks
+/// the fill that shows on it in light and dark mode alike.
+enum ActionButtonBackdrop {
+    /// A grouped background (`systemGroupedBackground`), a sheet, or a card.
+    case grouped
+    /// The plain `systemBackground`, as behind a `FocusedActionSurface`.
+    case plain
+}
+
+extension EnvironmentValues {
+    /// Set by a container whose background is not grouped, such as
+    /// `FocusedActionSurface`. Every secondary action inside follows it.
+    @Entry var actionButtonBackdrop: ActionButtonBackdrop = .grouped
+}
+
+extension ActionButtonStyle {
+    /// The fill of a secondary button. On a grouped background it is the
+    /// raised grouped surface, a white card in light mode. On the plain
+    /// background that card would be white on white, so it is the
+    /// tertiary system fill, a soft grey in both modes, as on a first-party
+    /// bordered button.
+    static func secondaryFill(on backdrop: ActionButtonBackdrop) -> UIColor {
+        switch backdrop {
+        case .grouped: .secondarySystemGroupedBackground
+        case .plain: .tertiarySystemFill
         }
     }
 }

@@ -54,6 +54,9 @@ struct FocusedActionSurface<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Secondary actions take the grey fill that shows on this plain
+        // background in light mode too.
+        .environment(\.actionButtonBackdrop, .plain)
         .background {
             Color(uiColor: .systemBackground)
                 .ignoresSafeArea()
@@ -153,7 +156,7 @@ struct CatalogStatusSurface<Content: View>: View {
                 .font(.rowTitle)
                 .foregroundStyle(Color.accentColor)
 
-            Text(title)
+            PhraseText(title)
                 .font(.focusedSurfaceTitle)
                 .foregroundStyle(.primary)
                 .wrapsFully()
@@ -223,7 +226,7 @@ struct CatalogErrorSurface<Actions: View>: View {
 
     var body: some View {
         FocusedActionSurface(symbolName: symbolName, tint: .red) {
-            Text(title)
+            PhraseText(title)
                 .font(.focusedSurfaceTitle)
                 .foregroundStyle(.primary)
                 .wrapsFully()

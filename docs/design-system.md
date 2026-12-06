@@ -115,7 +115,7 @@ Rules:
 | Component | API | Rule |
 | --- | --- | --- |
 | Primary button | `.buttonStyle(.primaryAction)` | Lime fill, dark text. One per screen or card. |
-| Secondary button | `.buttonStyle(.secondaryAction)` | Grouped fill, hairline, primary text. |
+| Secondary button | `.buttonStyle(.secondaryAction)` | Grouped fill, hairline, primary text. On a plain `systemBackground` (`.environment(\.actionButtonBackdrop, .plain)`, set by `FocusedActionSurface`): the tertiary system fill, no hairline. |
 | Tertiary button | `.buttonStyle(.tertiaryAction)` | Accent text, no fill ("Show on map"). |
 | Destructive button | `.buttonStyle(.destructiveAction)` | Red text on a 0.12 red fill. Use with `Button(role: .destructive)`. |
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
@@ -128,6 +128,7 @@ Rules:
 | Banner | `InlineBanner("…", icon: "info.circle")` | A notice, not a button. |
 | Row | `List` row or `Label` | Icon `IconSize.row`, 12 pt to text, title `rowTitle`. |
 | Icon row | `IconRow(icon:textStyle:) { … }` | Icon centered on the first text line; the text column starts at one x in every row. Use when the text can wrap. |
+| Phrase title | `PhraseText(title)` | A large title that breaks only at the phrase marks (U+200B) of its translation. See CJK. |
 | Title with glyph | `TrailingGlyphText(Text(title), glyph: "external-link")` | A glyph inside the text run, joined to the last word. |
 | Progress bar | `CapsuleProgressBar(segments:)` | The one custom progress track, 8 pt (scaled), capsule. |
 | Color swatch | `ColorSwatch(color:size:)` | A favorite label color: filled circle, hairline. `IconSize.row` in rows. |
@@ -155,7 +156,21 @@ invitations. Its layout is fixed:
   the reason does not already say it.
 - `FocusedActionButton` actions under the message, at full width
   (`ActionButtonStyle` large). A destructive primary action uses the
-  destructive role. Do not put white text on a red fill.
+  destructive role. Do not put white text on a red fill. Other buttons in
+  the block, such as "Choose another Comiket", use the large size too, so
+  the stack has one height.
+- A secondary action takes the tertiary system fill, a soft grey in light
+  and dark mode alike. The grouped fill of `.secondaryAction` is white, so
+  on this white background it showed only its hairline in light mode, while
+  dark mode drew a grey button. The surface sets
+  `.environment(\.actionButtonBackdrop, .plain)`, so every secondary
+  action inside follows it.
+- The title is a `PhraseText`, so a Japanese, Chinese or Korean title
+  breaks between phrases ("カタログを / 開いています…").
+- A menu that picks one of several values, such as the Comiket menu, is an
+  inline `Picker` inside the `Menu`, so the system draws the checkmark next
+  to the current value. A custom glyph in a menu `Button` label did not
+  show.
 - The content stays in `ReadableWidth.form` on iPad.
 
 Do not use the hero style for a notice inside a screen. Use `InlineBanner` or
@@ -279,8 +294,11 @@ Rules:
   the word before it down too ("…to set / your position."). The text box is
   then narrower than its column. This is not a layout fault: check the frame
   of the container, not the measured width of the text.
-- Japanese text breaks at phrase boundaries ("…現在地を設定 / できます。").
-  Do not fight either rule with manual breaks or a smaller font.
+- Japanese body text breaks near phrase boundaries, but not always at them:
+  it splits a verb from its auxiliary ("…現在地を設定 / できます。",
+  "カタログを開いて / います…"). In a paragraph that is acceptable. Do not
+  fight either rule with manual breaks or a smaller font. A large title is
+  the exception: see CJK.
 
 ### CJK
 
@@ -288,6 +306,17 @@ Rules:
   fragment ("ありません。" alone on a line) is normal. A fragment that splits a
   word or a code is not. Protect codes and names with `NonBreaking.unit(_:)`.
 - Do not insert manual line breaks in translations.
+- A large title, such as the title of a focused state, is drawn with
+  `PhraseText`, and its Japanese, Chinese and Korean translations mark the
+  places where it may break with U+200B, written `\u200B` in the string
+  catalog: "カタログを\u200B開いています…", "正在下载\u200B目录…",
+  "카탈로그를 \u200B이용할 수 없습니다" (the Korean mark goes after the
+  space). `PhraseText` lays the phrases out like words, so the title reads
+  "カタログを / 開いています…" and never "カタログを開いて / います…" or
+  "ダウンロード中 / …". Only a phrase wider than the whole line wraps inside
+  itself, at the largest text sizes. Word joiners (U+2060) do not do this:
+  the text system ignored them in a large title and broke it mid-phrase.
+  `PhraseBreakingTests` checks that each catalog title has its marks.
 - Check every new screen in Japanese at the default size and at XXXL.
 
 ### Scaling

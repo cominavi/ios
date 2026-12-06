@@ -5261,25 +5261,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを利用できません"
+            "value" : "カタログを\u200B利用できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 이용할 수 없습니다"
+            "value" : "카탈로그를 \u200B이용할 수 없습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不能使用目录"
+            "value" : "目录\u200B不可用"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目錄無法使用"
+            "value" : "目錄\u200B無法使用"
           }
         }
       }
@@ -9802,25 +9802,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントを削除しています"
+            "value" : "アカウントを\u200B削除しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정을 삭제하고 있습니다"
+            "value" : "계정을 \u200B삭제하고 있습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在删除账户"
+            "value" : "正在删除\u200B账户"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在刪除帳號"
+            "value" : "正在刪除\u200B帳號"
           }
         }
       }
@@ -10642,25 +10642,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログをダウンロード中…"
+            "value" : "カタログを\u200Bダウンロード中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 다운로드 중..."
+            "value" : "카탈로그를 \u200B다운로드하는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下载目录…"
+            "value" : "正在下载\u200B目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下載目錄…"
+            "value" : "正在下載\u200B目錄…"
           }
         }
       }
@@ -13294,25 +13294,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "利用できるカタログを検索中…"
+            "value" : "利用できる\u200Bカタログを\u200B検索中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 가능한 카탈로그를 검색 중..."
+            "value" : "사용 가능한 \u200B카탈로그를 \u200B찾는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜索可用的目录…"
+            "value" : "正在搜索\u200B可用的目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜尋可用的目錄…"
+            "value" : "正在搜尋\u200B可用的目錄…"
           }
         }
       }
@@ -19679,25 +19679,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを開いています…"
+            "value" : "カタログを\u200B開いています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 열고 있습니다..."
+            "value" : "카탈로그를 \u200B열고 있습니다…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在打开目录…"
+            "value" : "正在打开\u200B目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在開啟目錄…"
+            "value" : "正在開啟\u200B目錄…"
           }
         }
       }
@@ -26888,7 +26888,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "새로 다운로드하고 다시 다운로드하겠습니다. 미완료 데이터를 삭제하고, 새로운 카탈로그를 검증한 후에 엽니다."
+            "value" : "처음부터 다시 다운로드합니다. 완료되지 않은 데이터를 삭제하고, 새 카탈로그를 확인한 후에 엽니다."
           }
         },
         "zh-Hans" : {
