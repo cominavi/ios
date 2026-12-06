@@ -120,21 +120,36 @@ enum SharedPlanItemHandlers {
         return menu
     }
 
+    /// A circle row's context menu (§5.2.6): the circle page and the map
+    /// when the circle is in the open catalog, then the circle's actions.
     static func circleMenu(
         wcID: Int,
         model: SharedPlanPlanModel,
-        actions: SharedPlanActionCenter
+        actions: SharedPlanActionCenter,
+        openCirclePage: @escaping (Int) -> Void
     ) -> [SharedPlanRowAction] {
         guard let board = model.board, let circle = board.circle(wcID) else { return [] }
         let canEdit = model.disabledReason == nil && !circle.isCombining
         let name = model.circleName(wcID)
-        var menu: [SharedPlanRowAction] = [SharedPlanRowAction(
+        var menu: [SharedPlanRowAction] = []
+        if model.hasCirclePage(wcID) {
+            menu.append(SharedPlanRowAction(
+                title: String(localized: "Circle Page", table: "SharedPlans", comment: "The circle's catalog page: the Circle screen header's label and a circle row's menu item"),
+                systemImage: "doc.text"
+            ) { openCirclePage(wcID) })
+            menu.append(SharedPlanRowAction(
+                title: String(localized: "Show on Map", table: "SharedPlans", comment: "Circle screen menu item: switch to the Map tab at this circle's space"),
+                systemImage: "map"
+            ) { model.showOnMap(wcID) })
+        }
+        menu.append(SharedPlanRowAction(
             title: circle.soldOut == nil
                 ? String(localized: "Everything Here Sold Out", table: "SharedPlans", comment: "Circle action")
                 : String(localized: "Available Again", table: "SharedPlans", comment: "Action: clear sold out"),
             systemImage: circle.soldOut == nil ? "xmark.circle" : "arrow.uturn.backward",
-            isEnabled: canEdit
-        ) { actions.setEverythingSoldOut(circle, circleName: name, circle.soldOut == nil) }]
+            isEnabled: canEdit,
+            startsGroup: !menu.isEmpty
+        ) { actions.setEverythingSoldOut(circle, circleName: name, circle.soldOut == nil) })
         if let me = board.me,
            circle.items.contains(where: { $0.wants.contains { ($0.buyer(me)?.unbought ?? 0) > 0 } })
         {

@@ -40,6 +40,19 @@ private struct MapChromeFrames: Equatable {
     var locationControls: CGRect = .zero
     /// The location buttons plus the genre legend above them.
     var trailingColumn: CGRect = .zero
+    /// The genre legend at the top of the trailing column.
+    var legend: CGRect = .zero
+    /// The level switcher and the location buttons, under the callouts.
+    var belowCallouts: CGRect = .zero
+
+    /// The tallest a callout in the trailing column can be: the space
+    /// between the top panel and the controls under it, less the legend.
+    /// Nil until the frames are known.
+    func calloutMaxHeight(showsLegend: Bool) -> CGFloat? {
+        guard !panel.isEmpty, !belowCallouts.isEmpty else { return nil }
+        let legendHeight = showsLegend && !legend.isEmpty ? legend.height + Spacing.small : 0
+        return max(HitArea.minimum * 2, belowCallouts.minY - Spacing.small - panel.maxY - Spacing.small - legendHeight)
+    }
 
     private var hasMap: Bool { map.width > 1 && map.height > 1 }
 
@@ -96,11 +109,9 @@ struct MapView: View {
     @State private var gpsSession: GPSLocationSession?
     @State private var locationBeforeManualPicker: LocatedMapUser?
     @State private var isMapLegendExpanded = true
+    @State private var selectedFacility: BigSightFacilityLocation?
+    @State private var selectedEventFeatureIDs: [String] = []
     @State private var chromeFrames = MapChromeFrames()
-    /// Layer choices persist across launches; an empty value means every
-    /// layer is hidden, so the default applies only before the first choice.
-    @AppStorage("map.visibleLayers") private var storedVisibleMapLayers =
-        BigSightMapLayer.storageValue(for: BigSightMapLayer.defaultVisible)
     @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
     @Binding private var selectedDay: Int
     private let dataSource: CirclemsDataSource?
@@ -108,17 +119,6 @@ struct MapView: View {
     private let sharedLocationInbox: SharedLocationInbox?
     private let sharedPlanStore: SharedPlanStore?
     private let onboardingStore: FeatureOnboardingStore
-
-    private var visibleMapLayers: Set<BigSightMapLayer> {
-        BigSightMapLayer.layers(fromStorageValue: storedVisibleMapLayers)
-    }
-
-    private var visibleMapLayersBinding: Binding<Set<BigSightMapLayer>> {
-        Binding(
-            get: { BigSightMapLayer.layers(fromStorageValue: storedVisibleMapLayers) },
-            set: { storedVisibleMapLayers = BigSightMapLayer.storageValue(for: $0) }
-        )
-    }
 
     /// On iPhone the location sheet covers the bottom of the map, so the
     /// map keeps the user above it. On iPad the sheet is a centered form
@@ -181,6 +181,17 @@ struct MapView: View {
 
         ZStack(alignment: .topLeading) {
             mapContent
+                // The cached file or the bundled snapshot, before any
+                // network: `ContentView` refreshes it at launch and on each
+                // return to the foreground.
+                .task(id: eventLayerComiketNo) {
+                    guard usesVectorMap else { return }
+                    EventLayerStore.shared.load(comiketNo: eventLayerComiketNo)
+                }
+                .onChange(of: eventLayer?.publishedAt) {
+                    // A new file may no longer hold the open features.
+                    selectedEventFeatureIDs.removeAll { eventLayer?.feature(id: $0) == nil }
+                }
                 .ignoresSafeArea()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                     chromeFrames.map = $0
@@ -198,7 +209,6 @@ struct MapView: View {
             MapControlPanel(
                 model: model,
                 eventDaySelector: eventDaySelector,
-                visibleMapLayers: visibleMapLayersBinding,
                 onGoToSpace: {
                     showsDestinationPicker = true
                 },
@@ -216,30 +226,71 @@ struct MapView: View {
                         genrePlacements: model.genrePlacements,
                         isExpanded: $isMapLegendExpanded
                     )
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        chromeFrames.legend = $0
+                    }
                 }
 
-                MapLocationControls(
-                    location: model.locatedUser,
-                    destination: model.destination,
-                    eventNumber: model.eventNumber,
-                    mode: locationMode,
-                    isManualCompassEnabled: isManualCompassEnabled,
-                    onLocate: locateOrRecenter,
-                    onSetLocation: presentManualLocationPicker,
-                    onSelectManualMode: selectManualLocationMode,
-                    onSelectGPSMode: requestGPSLocationMode,
-                    onToggleManualCompass: {
-                        isManualCompassEnabled.toggle()
-                    },
-                    onFindTable: {
-                        showsDestinationPicker = true
-                    },
-                    onClearDestination: {
-                        model.clearDestination()
+                if let selectedFacility, model.phase == .ready {
+                    MapFacilityCallout(facility: selectedFacility) {
+                        self.selectedFacility = nil
                     }
-                )
+                }
+
+                if !selectedEventFeatureIDs.isEmpty, model.phase == .ready {
+                    // Rechecked as the clock passes a time window, like the
+                    // map: a detail shows only while its feature draws.
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        let details = selectedEventFeatures(at: context.date)
+                        if !details.isEmpty {
+                            MapEventFeatureCallout(
+                                details: details,
+                                maxHeight: chromeFrames.calloutMaxHeight(
+                                    showsLegend: model.scope == .venue && model.showsGenreOverlay
+                                )
+                            ) {
+                                selectedEventFeatureIDs = []
+                            }
+                        }
+                    }
+                }
+
+                VStack(alignment: .trailing, spacing: Spacing.small) {
+                    // Every level, whatever part of the venue is on screen, so
+                    // no hall is ever out of reach (cominavi/cominavi#70
+                    // decision 7). Only the vector map has levels.
+                    if model.showsLevelControl, model.campusScene != nil {
+                        MapLevelSwitcher(selectedLevel: model.venueLevel) { level in
+                            model.select(level: level)
+                        }
+                    }
+
+                    MapLocationControls(
+                        location: model.locatedUser,
+                        destination: model.destination,
+                        eventNumber: model.eventNumber,
+                        mode: locationMode,
+                        isManualCompassEnabled: isManualCompassEnabled,
+                        onLocate: locateOrRecenter,
+                        onSetLocation: presentManualLocationPicker,
+                        onSelectManualMode: selectManualLocationMode,
+                        onSelectGPSMode: requestGPSLocationMode,
+                        onToggleManualCompass: {
+                            isManualCompassEnabled.toggle()
+                        },
+                        onFindTable: {
+                            showsDestinationPicker = true
+                        },
+                        onClearDestination: {
+                            model.clearDestination()
+                        }
+                    )
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        chromeFrames.locationControls = $0
+                    }
+                }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    chromeFrames.locationControls = $0
+                    chromeFrames.belowCallouts = $0
                 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -303,6 +354,11 @@ struct MapView: View {
             updateGPSLocation()
         }
         .onChange(of: locationService.headingDegrees, initial: true) {
+            updateGPSLocation()
+        }
+        // Where a hall on 4F lies above one on 1F, the shown level says which
+        // hall the fix is in, so a level change places the marker again.
+        .onChange(of: model.venueLevel) {
             updateGPSLocation()
         }
         .task(id: sharedPlanCircleSignature) {
@@ -450,24 +506,10 @@ struct MapView: View {
         }
 
         do {
-            let venues = try await model.whereAmIVenues()
-            try Task.checkCancellation()
-            guard
-                let venue = venues.first(where: {
-                    $0.placement.scene.id == location.sceneID
-                }),
-                let table = venue.placement.scene.tableByID[location.tableID]
-            else {
+            guard try await model.showSharedLocation(location) else {
                 sharedLocationInbox.fail(request.id, with: .locationUnavailable)
                 return
             }
-
-            model.show(
-                WhereAmIResolver.destination(
-                    at: table,
-                    in: venue,
-                    subspace: location.subspace
-                ))
             sharedLocationInbox.acknowledge(request.id)
         } catch is CancellationError {
             return
@@ -476,11 +518,54 @@ struct MapView: View {
         }
     }
 
+    /// The Comiket whose event layer the map draws (`EventLayerComiket`).
+    /// The event day the event layer draws (`EventLayerComiket.day`).
+    private var eventLayerDay: Int {
+        EventLayerComiket.day(forCatalogDay: model.selectedDay)
+    }
+
+    private var eventLayerComiketNo: Int {
+        EventLayerComiket.number(forCatalog: model.eventNumber)
+    }
+
+    /// Whether the map draws this catalog's venue from the vector map; a
+    /// catalog without a bundled registration keeps the raster map.
+    private var usesVectorMap: Bool {
+        VectorBaseMapSwitch.isEnabled(forComiket: model.eventNumber)
+    }
+
+    /// The event layer, only on the vector map: the shipping map stays as
+    /// it is until acceptance round 1 (cominavi/cominavi#70 decision 12).
+    private var eventLayer: EventLayer? {
+        guard usesVectorMap else { return nil }
+        return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
+    }
+
+    /// The details of the open features that the map draws at `date` on
+    /// the selected day and level; a feature that the filters hide closes.
+    private func selectedEventFeatures(at date: Date) -> [EventLayerFeatureDetail] {
+        guard let eventLayer else { return [] }
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: eventLayerDay, now: date)
+        return selectedEventFeatureIDs.compactMap { id in
+            guard let feature = eventLayer.feature(id: id),
+                EventLayerFeatures.isShown(feature, level: model.venueLevel, day: eventLayerDay, time: time)
+            else { return nil }
+            return EventLayerFeatureDetail(
+                featureID: id,
+                layer: eventLayer,
+                hallNames: VenueBaseMap.bundledHallNames,
+                language: language
+            )
+        }
+    }
+
     @ViewBuilder
     private var mapContent: some View {
         ZStack {
             if let campus = model.campusScene {
                 UnifiedBigSightMapView(
+                    usesVectorBaseMap: usesVectorMap,
                     campus: campus,
                     scope: model.scope,
                     selectedMapID: model.selectedMapID,
@@ -494,8 +579,14 @@ struct MapView: View {
                     primarySharedPlanCircles: model.primarySharedPlanCircles,
                     locatedUser: model.locatedUser,
                     destination: model.destination,
-                    visibleMapLayers: visibleMapLayers,
                     locationFocusBottomInset: currentLocationMapBottomInset,
+                    venueLevel: model.venueLevel,
+                    eventLayer: eventLayer,
+                    eventDay: eventLayerDay,
+                    onSelectEventFeature: { ids in
+                        selectedEventFeatureIDs = ids
+                        if !ids.isEmpty { selectedFacility = nil }
+                    },
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
                         mapRotation = rotation
@@ -505,6 +596,17 @@ struct MapView: View {
                     onSelectTable: model.select(table:preferredSubspace:),
                     onSelectLocatedUser: {
                         showsCurrentLocation = true
+                    },
+                    onSelectFacility: { facility in
+                        selectedFacility = facility
+                        if facility != nil {
+                            // The callout sits where the keyboard would
+                            // cover it, so close the search keyboard.
+                            UIApplication.shared.sendAction(
+                                #selector(UIResponder.resignFirstResponder),
+                                to: nil, from: nil, for: nil
+                            )
+                        }
                     },
                     onLocate: { mapID, point, table, subspace in
                         activateManualLocationModeForMapPress()
@@ -520,6 +622,9 @@ struct MapView: View {
                     overviewChromeInsets: chromeFrames.viewportInsets,
                     chromeObstacles: chromeFrames.obstacles
                 )
+                // The map reads the mode when it is created, so a catalog
+                // with the other mode gets a new map.
+                .id(usesVectorMap)
                 .allowsHitTesting(model.phase == .ready)
             } else if let scene = model.scene {
                 InteractiveMapCanvas(
@@ -709,6 +814,7 @@ struct MapView: View {
                 from: reading,
                 headingDegrees: locationService.headingDegrees,
                 venues: session.venues,
+                shownLevel: model.venueLevel,
                 placedAt: session.startedAt
             )
         else { return }
@@ -731,7 +837,6 @@ private struct MapControlPanel: View {
 
     let model: MapScreenModel
     let eventDaySelector: CatalogEventDayBanner?
-    @Binding var visibleMapLayers: Set<BigSightMapLayer>
     let onGoToSpace: () -> Void
     /// Reports the global frame of the banner and selector rows, without the
     /// search panel below them.
@@ -783,7 +888,7 @@ private struct MapControlPanel: View {
                     .style(.inline(statusLimit: 2))
                     .fixedSize(horizontal: true, vertical: false)
             }
-            MapSelectorBar(model: model, visibleMapLayers: $visibleMapLayers)
+            MapSelectorBar(model: model)
         }
     }
 
@@ -795,8 +900,55 @@ private struct MapControlPanel: View {
                 eventDaySelector
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            MapSelectorBar(model: model, visibleMapLayers: $visibleMapLayers)
+            MapSelectorBar(model: model)
         }
+    }
+}
+
+/// The name and one line about a facility the user tapped on the map.
+private struct MapFacilityCallout: View {
+    let facility: BigSightFacilityLocation
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Spacing.medium) {
+            if let assetName = facility.kind.icon.assetName {
+                Image(assetName)
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: IconSize.row, height: IconSize.row)
+                    .foregroundStyle(.primary)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(verbatim: facility.name)
+                    .font(.control)
+                    .foregroundStyle(.primary)
+                Text(verbatim: facility.summary)
+                    .font(.meta)
+                    .foregroundStyle(.secondary)
+            }
+            .wrapsFully()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("map-facility-callout")
+
+            Button(action: onClose) {
+                LucideIcon("xmark", size: IconSize.caption)
+                    .foregroundStyle(.secondary)
+                    .minimumHitArea()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("map-facility-callout-close")
+        }
+        .padding(.leading, Spacing.large)
+        .padding(.vertical, Spacing.small)
+        .frame(maxWidth: ReadableWidth.floatingCard)
+        .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
+        .mapChromeSurface(.panel)
     }
 }
 
@@ -1072,13 +1224,12 @@ private struct MapLocationControlIcon: View {
 
 private struct MapSelectorBar: View {
     let model: MapScreenModel
-    @Binding var visibleMapLayers: Set<BigSightMapLayer>
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // The hall selector and the tools share a row up to XXXL; hall names
-        // are short ("West 1–2", "東7ホール"), so they fit beside three 44 pt
+        // are short ("West 1–2", "東7ホール"), so they fit beside two 44 pt
         // tools. At accessibility sizes, the selector takes its own
         // full-width row and the tools move to the row below, so the hall
         // name does not truncate. This is a fixed choice, not a
@@ -1127,18 +1278,12 @@ private struct MapSelectorBar: View {
         .accessibilityIdentifier("map-venue-selector")
     }
 
-    /// Layers and search in every scope. The genre overlay exists only
-    /// inside a hall, so its button shows only there. A disabled glass
+    /// Search in every scope. The genre overlay exists only inside a hall,
+    /// so its button shows only there. A disabled glass
     /// circle on the campus read as a faint gap in the row. The HStack keeps
     /// one `Spacing.small` gap between the buttons that show.
     private var tools: some View {
         HStack(spacing: Spacing.small) {
-            MapLayerMenu(
-                eventNumber: model.eventNumber,
-                availableLayers: model.availableMapLayers,
-                visibleMapLayers: $visibleMapLayers
-            )
-
             if isGenreOverlayAvailable {
                 Button {
                     model.toggleGenreOverlay()
@@ -1191,132 +1336,6 @@ private struct MapSelectorBar: View {
         )
     }
 
-}
-
-private struct MapLayerMenu: View {
-    let eventNumber: Int
-    let availableLayers: Set<BigSightMapLayer>
-    @Binding var visibleMapLayers: Set<BigSightMapLayer>
-
-    private var shownLayers: Set<BigSightMapLayer> {
-        visibleMapLayers.intersection(availableLayers)
-    }
-
-    private var activeQuickView: MapQuickView? {
-        MapQuickView.matching(visibleMapLayers, available: availableLayers)
-    }
-
-    private var showsEveryLayer: Bool {
-        shownLayers == availableLayers
-    }
-
-    var body: some View {
-        Menu {
-            // Toggles give the active preset a system checkmark, and a menu
-            // shows the second text of a toggle label as its caption. A custom
-            // layer mix checks no preset.
-            Section {
-                ForEach(availableQuickViews) { quickView in
-                    Toggle(isOn: quickViewBinding(quickView)) {
-                        Text(verbatim: quickView.title)
-                        Text(verbatim: quickView.subtitle)
-                    }
-                    .accessibilityLabel(Text(verbatim: quickView.title))
-                }
-            }
-
-            Section("Layers") {
-                ForEach(BigSightMapLayer.allCases) { layer in
-                    if availableLayers.contains(layer) {
-                        Toggle(isOn: binding(for: layer)) {
-                            Label {
-                                Text(verbatim: layer.title)
-                            } icon: {
-                                LucideIcon(layer.systemImage)
-                            }
-                        }
-                    } else {
-                        // A disabled button, not a toggle: a layer with no
-                        // data must never show a checkmark. The title, the
-                        // caption, and the image are direct children of the
-                        // label, which is the form in which a menu keeps the
-                        // second text as a caption.
-                        Button {} label: {
-                            Text(verbatim: layer.title)
-                            Text("No data for C\(eventNumber)")
-                            Image(LucideIcon.assetName(for: layer.systemImage))
-                                .renderingMode(.template)
-                        }
-                        .disabled(true)
-                        // A menu item does not export its value, so the
-                        // caption is part of the label.
-                        .accessibilityLabel(
-                            Text(verbatim: layer.title) + Text(verbatim: ", ")
-                                + Text("No data for C\(eventNumber)")
-                        )
-                    }
-                }
-            }
-
-            Section {
-                if showsEveryLayer {
-                    Button {
-                        visibleMapLayers = []
-                    } label: {
-                        LucideLabel("Hide All Layers", icon: "eye.slash")
-                    }
-                } else {
-                    Button {
-                        visibleMapLayers = BigSightMapLayer.defaultVisible
-                    } label: {
-                        LucideLabel("Show All Layers", icon: "eye")
-                    }
-                }
-            }
-        } label: {
-            MapChromeIconLabel(icon: "square.3.layers.3d", isActive: !showsEveryLayer)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Map layers")
-        .accessibilityValue(accessibilityValue)
-        .accessibilityIdentifier("map-layer-button")
-    }
-
-    private var availableQuickViews: [MapQuickView] {
-        MapQuickView.allCases.filter { quickView in
-            quickView.requiredLayer.map { availableLayers.contains($0) } ?? true
-        }
-    }
-
-    private var accessibilityValue: String {
-        if let activeQuickView {
-            return activeQuickView.title
-        }
-        return String(localized: "\(shownLayers.count) of \(availableLayers.count) shown")
-    }
-
-    private func quickViewBinding(_ quickView: MapQuickView) -> Binding<Bool> {
-        Binding(
-            get: { activeQuickView == quickView },
-            set: { isOn in
-                guard isOn else { return }
-                visibleMapLayers = quickView.layers
-            }
-        )
-    }
-
-    private func binding(for layer: BigSightMapLayer) -> Binding<Bool> {
-        Binding(
-            get: { visibleMapLayers.contains(layer) },
-            set: { isVisible in
-                if isVisible {
-                    visibleMapLayers.insert(layer)
-                } else {
-                    visibleMapLayers.remove(layer)
-                }
-            }
-        )
-    }
 }
 
 private struct MapSearchField: View {
@@ -1456,7 +1475,7 @@ private struct MapSearchResultsList: View {
                 ForEach(model.searchResultGroups) { group in
                     Section {
                         ForEach(group.results) { result in
-                            MapSearchResultRow(result: result) {
+                            MapSearchResultRow(result: result, otherLevel: model.otherLevel(of: result)) {
                                 onSelect(result)
                             }
                             if result.id != group.results.last?.id {
@@ -1504,6 +1523,9 @@ private struct MapSearchResultsList: View {
 
 private struct MapSearchResultRow: View {
     let result: MapScreenModel.SearchResult
+    /// The result's level when the map shows another one. A tap changes to
+    /// it; until then the row says where the circle is.
+    var otherLevel: Int? = nil
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1559,21 +1581,78 @@ private struct MapSearchResultRow: View {
     }
 
     private var address: some View {
-        Text(verbatim: result.address.displayText(.short))
-            .font(.spaceCode)
-            .foregroundStyle(.secondary)
-            .singleLineToken()
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.xSmall) {
+            Text(verbatim: result.address.displayText(.short))
+                .font(.spaceCode)
+                .foregroundStyle(.secondary)
+                .singleLineToken()
+            if let otherLevel {
+                StatusBadge(Text(verbatim: VenueLevels.name(otherLevel)))
+                    .accessibilityIdentifier("map-search-result-level-\(otherLevel)")
+            }
+        }
     }
 
     private var displayName: String {
         result.circleName.isEmpty ? String(localized: "No circle assigned") : result.circleName
     }
 
-    /// The same short address as the visible text.
+    /// The same short address as the visible text, and the level when the
+    /// map shows another one.
     private var accessibilityLabel: String {
-        [displayName, result.penName, result.address.formatted(.short)]
+        [displayName, result.penName, result.address.formatted(.short), otherLevel.map(VenueLevels.accessibilityName) ?? ""]
             .filter { !$0.isEmpty }
             .joined(separator: ", ")
+    }
+}
+
+/// The level switcher of the vector map: 4F, 2F and 1F stacked as the
+/// floors are, the shown level filled. A custom control in the map chrome's
+/// own surface, one VoiceOver button per level.
+private struct MapLevelSwitcher: View {
+    let selectedLevel: Int
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(VenueLevels.switcherOrder, id: \.self) { level in
+                let isSelected = level == selectedLevel
+                Button {
+                    onSelect(level)
+                } label: {
+                    Text(verbatim: VenueLevels.name(level))
+                        .font(.control.monospacedDigit())
+                        // The capsule keeps the map controls' fixed 44 pt
+                        // width, so the text stops growing at XXXL.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(isSelected ? Color.onAccentFill : Color.primary)
+                        .frame(width: HitArea.minimum, height: HitArea.minimum)
+                        .background {
+                            if isSelected {
+                                // Inset by 4 pt, concentric with the 44 pt capsule.
+                                Circle()
+                                    .fill(Color.accentFill)
+                                    .padding(Spacing.xSmall)
+                            }
+                        }
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                // The text stops growing at XXXL: a long press shows it
+                // large at the accessibility sizes.
+                .accessibilityShowsLargeContentViewer {
+                    Text(verbatim: VenueLevels.name(level))
+                }
+                .accessibilityLabel(VenueLevels.accessibilityName(level))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("map-level-\(level)")
+            }
+        }
+        .mapChromeSurface(.capsule)
+        .sensoryFeedback(.selection, trigger: selectedLevel)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Floor", comment: "VoiceOver name of the map's level switcher"))
+        .accessibilityIdentifier("map-level-switcher")
     }
 }
 
@@ -1983,11 +2062,16 @@ private struct InteractiveMapCanvas: View {
                 let target = MapCameraMath.projectedPan(
                     from: camera,
                     translation: value.translation,
-                    predictedEndTranslation: value.predictedEndTranslation,
+                    velocity: value.velocity,
                     geometry: cameraGeometry(viewportSize: viewportSize),
                     tuning: .venue
                 )
-                withAnimation(.interpolatingSpring(duration: 0.32, bounce: 0.02)) {
+                // An ease-out as long as the coast; the canvas has no frame
+                // loop to run the exponential slowdown itself.
+                let coast = MapPanInertia.coast(
+                    release: CGVector(dx: value.velocity.width, dy: value.velocity.height)
+                )
+                withAnimation(.timingCurve(0.15, 0.75, 0.3, 1, duration: max(0.2, coast.duration))) {
                     camera = target
                 }
             }
@@ -2572,7 +2656,7 @@ private struct CircleMapDetailSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    MapSheetCloseButton {
+                    SheetCloseButton {
                         dismiss()
                     }
                     .accessibilityIdentifier("map-circle-sheet-close")

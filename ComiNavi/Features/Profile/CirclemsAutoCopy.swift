@@ -1,6 +1,6 @@
 import Foundation
 
-/// Copies favorites to Circle.ms on its own while "Copy to Circle.ms" is on:
+/// Copies favorites to Circle.ms on its own while "Copy Automatically" is on:
 /// after this device's favorite changes reach ComiNavi, and when the app
 /// opens. The copy runs through the service, which holds the Circle.ms
 /// connection, whichever tab is open.

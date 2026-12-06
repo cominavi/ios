@@ -1,0 +1,1074 @@
+{
+ "schema": "cominavi.registration",
+ "schemaVersion": 1,
+ "comiketNo": 104,
+ "catalogSha256": "b30db58d09de7095fbeba0e6132565928327388975c4c0940e6f3ed63219f146",
+ "halls": [
+  {
+   "area": "東１",
+   "areaId": 2,
+   "mapId": 1,
+   "hall": "hall.e1",
+   "controlPoints": [
+    {
+     "label": "outer-side corner toward E3",
+     "map": [
+      3100,
+      25
+     ],
+     "lngLat": [
+      139.7977578,
+      35.6305198
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "outer-side corner toward E1",
+     "map": [
+      4680,
+      25
+     ],
+     "lngLat": [
+      139.7969546,
+      35.6300891
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "galleria-side corner toward E1",
+     "map": [
+      4680,
+      1609
+     ],
+     "lngLat": [
+      139.7964077,
+      35.6307628
+     ],
+     "residualMeters": 0.002
+    },
+    {
+     "label": "galleria-side corner toward E3",
+     "map": [
+      3100,
+      1609
+     ],
+     "lngLat": [
+      139.7972109,
+      35.6311935
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    -5.083459732493947e-07,
+    -3.452527621360699e-07,
+    139.7993422873426,
+    -2.726053551877389e-07,
+    4.2532230048422516e-07,
+    35.63135424651219
+   ],
+   "rmsMeters": 0.002,
+   "checkedOn": "2026-12-06"
+  },
+  {
+   "area": "東２",
+   "areaId": 3,
+   "mapId": 1,
+   "hall": "hall.e2",
+   "controlPoints": [
+    {
+     "label": "outer-side corner toward E3",
+     "map": [
+      1540,
+      25
+     ],
+     "lngLat": [
+      139.7985879,
+      35.630965
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "outer-side corner toward E1",
+     "map": [
+      3100,
+      25
+     ],
+     "lngLat": [
+      139.7977578,
+      35.6305198
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "galleria-side corner toward E1",
+     "map": [
+      3100,
+      1609
+     ],
+     "lngLat": [
+      139.7972109,
+      35.6311935
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "galleria-side corner toward E3",
+     "map": [
+      1540,
+      1609
+     ],
+     "lngLat": [
+      139.798041,
+      35.6316387
+     ],
+     "residualMeters": 0.001
+    }
+   ],
+   "transform": [
+    -5.321213473688705e-07,
+    -3.452740646814039e-07,
+    139.79941601043674,
+    -2.853772704277417e-07,
+    4.253108764210737e-07,
+    35.63139384628136
+   ],
+   "rmsMeters": 0.001,
+   "checkedOn": "2026-12-06"
+  },
+  {
+   "area": "東３",
+   "areaId": 4,
+   "mapId": 1,
+   "hall": "hall.e3",
+   "controlPoints": [
+    {
+     "label": "outer-side corner toward E3",
+     "map": [
+      0,
+      25
+     ],
+     "lngLat": [
+      139.7993894,
+      35.6313948
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "outer-side corner toward E1",
+     "map": [
+      1540,
+      25
+     ],
+     "lngLat": [
+      139.7985879,
+      35.630965
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "galleria-side corner toward E1",
+     "map": [
+      1540,
+      1609
+     ],
+     "lngLat": [
+      139.798041,
+      35.6316387
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "galleria-side corner toward E3",
+     "map": [
+      0,
+      1609
+     ],
+     "lngLat": [
+      139.7988425,
+      35.6320685
+     ],
+     "residualMeters": 0.001
+    }
+   ],
+   "transform": [
+    -5.20449855818247e-07,
+    -3.452584695392172e-07,
+    139.7993980225586,
+    -2.7909668618537475e-07,
+    4.253192398416278e-07,
+    35.63138416862942
+   ],
+   "rmsMeters": 0.001,
+   "checkedOn": "2026-12-06"
+  },
+  {
+   "area": "東６",
+   "areaId": 6,
+   "mapId": 2,
+   "hall": "hall.e6",
+   "controlPoints": [
+    {
+     "label": "outer-side corner toward E4",
+     "map": [
+      3100,
+      25
+     ],
+     "lngLat": [
+      139.7975722,
+      35.6329503
+     ],
+     "residualMeters": 0.0
+    },
+    {
+     "label": "outer-side corner toward E6",
+     "map": [
+      4680,
+      25
+     ],
+     "lngLat": [
+      139.7983737,
+      35.6333801
+     ],
+     "residualMeters": 0.0
+    },
+    {
+     "label": "galleria-side corner toward E6",
+     "map": [
+      4680,
+      1609
+     ],
+     "lngLat": [
+      139.7989206,
+      35.6327064
+     ],
+     "residualMeters": 0.0
+    },
+    {
+     "label": "galleria-side corner toward E4",
+     "map": [
+      3100,
+      1609
+     ],
+     "lngLat": [
+      139.7981191,
+      35.6322766
+     ],
+     "residualMeters": 0.0
+    }
+   ],
+   "transform": [
+    5.072765193382551e-07,
+    3.452622838578809e-07,
+    139.79599101505386,
+    2.7202773298368124e-07,
+    -4.253171943520252e-07,
+    35.63211764626648
+   ],
+   "rmsMeters": 0.0,
+   "checkedOn": "2026-12-06"
+  },
+  {
+   "area": "東５",
+   "areaId": 7,
+   "mapId": 2,
+   "hall": "hall.e5",
+   "controlPoints": [
+    {
+     "label": "outer-side corner toward E4",
+     "map": [
+      1540,
+      25
+     ],
+     "lngLat": [
+      139.7967418,
+      35.6325051
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "outer-side corner toward E6",
+     "map": [
+      3100,
+      25
+     ],
+     "lngLat": [
+      139.7975722,
+      35.6329503
+     ],
+     "residualMeters": 0.004
+    },
+    {
+     "label": "galleria-side corner toward E6",
+     "map": [
+      3100,
+      1609
+     ],
+     "lngLat": [
+      139.7981191,
+      35.6322766
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "galleria-side corner toward E4",
+     "map": [
+      1540,
+      1609
+     ],
+     "lngLat": [
+      139.7972887,
+      35.6318313
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    5.323022128642008e-07,
+    3.452569576102425e-07,
+    139.7959134339318,
+    2.8542341725767804e-07,
+    -4.2535161584133545e-07,
+    35.632076154942105
+   ],
+   "rmsMeters": 0.003,
+   "checkedOn": "2026-12-06"
+  },
+  {
+   "area": "東４",
+   "areaId": 8,
+   "mapId": 2,
+   "hall": "hall.e4",
+   "controlPoints": [
+    {
+     "label": "outer-side corner toward E4",
+     "map": [
+      0,
+      25
+     ],
+     "lngLat": [
+      139.7959389,
+      35.6320745
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "outer-side corner toward E6",
+     "map": [
+      1540,
+      25
+     ],
+     "lngLat": [
+      139.7967418,
+      35.6325051
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "galleria-side corner toward E6",
+     "map": [
+      1540,
+      1609
+     ],
+     "lngLat": [
+      139.7972887,
+      35.6318313
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "galleria-side corner toward E4",
+     "map": [
+      0,
+      1609
+     ],
+     "lngLat": [
+      139.7964858,
+      35.6314008
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    5.213657505007634e-07,
+    3.452681690318126e-07,
+    139.795930264278,
+    2.795753176104372e-07,
+    -4.253456041165702e-07,
+    35.632085159364
+   ],
+   "rmsMeters": 0.003,
+   "checkedOn": "2026-12-06"
+  },
+  {
+   "area": "東７",
+   "areaId": 10,
+   "mapId": 3,
+   "hall": "hall.e7",
+   "controlPoints": [
+    {
+     "label": "square corner by the Link Space",
+     "map": [
+      80,
+      39
+     ],
+     "lngLat": [
+      139.7985449,
+      35.633703
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "corner by the cut",
+     "map": [
+      2415.5,
+      39
+     ],
+     "lngLat": [
+      139.7996611,
+      35.6343063
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "corner at the Link Space",
+     "map": [
+      80,
+      2595.5
+     ],
+     "lngLat": [
+      139.7993383,
+      35.6327333
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "where the outer walls would meet beyond the cut",
+     "map": [
+      2415.5,
+      2595.5
+     ],
+     "lngLat": [
+      139.8004545,
+      35.6333366
+     ],
+     "residualMeters": 0.001
+    }
+   ],
+   "transform": [
+    4.779297613867206e-07,
+    3.1034890465206043e-07,
+    139.79849455604557,
+    2.5831468239324593e-07,
+    -3.7930617259483546e-07,
+    35.633697128910896
+   ],
+   "rmsMeters": 0.001,
+   "checkedOn": "2026-12-06",
+   "regions": [
+    {
+     "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan and 1.74° off it",
+     "blocks": [
+      "ａ"
+     ],
+     "spaces": [
+      1,
+      20
+     ],
+     "controlPoints": [
+      {
+       "label": "diagonal wall at the Link Space",
+       "map": [
+        1399,
+        2595.5
+       ],
+       "lngLat": [
+        139.799857,
+        35.6330136
+       ],
+       "residualMeters": 0.006
+      },
+      {
+       "label": "400 units in from the diagonal wall's cut end, square to it",
+       "map": [
+        2061.8,
+        485.1
+       ],
+       "lngLat": [
+        139.7995554,
+        35.6339925
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "400 units in from the diagonal wall at the Link Space, square to it",
+       "map": [
+        1045.3,
+        2408.6
+       ],
+       "lngLat": [
+        139.7996295,
+        35.6329986
+       ],
+       "residualMeters": 0.007
+      }
+     ],
+     "transform": [
+      4.871539267945024e-07,
+      2.9594143131751246e-07,
+      139.79840741799524,
+      2.464302014317878e-07,
+      -3.8646019114711944e-07,
+      35.63367187271685
+     ],
+     "rmsMeters": 0.005
+    }
+   ]
+  },
+  {
+   "area": "西２",
+   "areaId": 12,
+   "mapId": 4,
+   "hall": "hall.w2",
+   "controlPoints": [
+    {
+     "label": "W1 outer corner",
+     "map": [
+      0,
+      0
+     ],
+     "lngLat": [
+      139.7960908,
+      35.6287371
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "W2 outer corner",
+     "map": [
+      3600,
+      0
+     ],
+     "lngLat": [
+      139.7944844,
+      35.6278669
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "W2 outer end",
+     "map": [
+      3600,
+      2560
+     ],
+     "lngLat": [
+      139.7936313,
+      35.6289074
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "W1 outer end",
+     "map": [
+      0,
+      2560
+     ],
+     "lngLat": [
+      139.7952376,
+      35.6297776
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    -4.4621076829322735e-07,
+    -3.3326816581698e-07,
+    139.79609078763517,
+    -2.4171925263828444e-07,
+    4.0644182002328866e-07,
+    35.62873709912512
+   ],
+   "rmsMeters": 0.003,
+   "checkedOn": "2026-12-06",
+   "regions": [
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "さ",
+      "こ",
+      "け",
+      "く",
+      "き",
+      "か",
+      "お",
+      "え",
+      "う",
+      "い"
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2624,
+        0
+       ],
+       "lngLat": [
+        139.7948383,
+        35.6280586
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2560
+       ],
+       "lngLat": [
+        139.7936313,
+        35.6289074
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.626028416106405e-07,
+      -3.3324217182858957e-07,
+      139.79578977009194,
+      -1.9641329147093155e-07,
+      4.064451589227225e-07,
+      35.62857398818952
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      1,
+      37
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2624,
+        0
+       ],
+       "lngLat": [
+        139.7948383,
+        35.6280586
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2560
+       ],
+       "lngLat": [
+        139.7936313,
+        35.6289074
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.626028416106405e-07,
+      -3.3324217182858957e-07,
+      139.79578977009194,
+      -1.9641329147093155e-07,
+      4.064451589227225e-07,
+      35.62857398818952
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      62,
+      69
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2624,
+        0
+       ],
+       "lngLat": [
+        139.7948383,
+        35.6280586
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2560
+       ],
+       "lngLat": [
+        139.7936313,
+        35.6289074
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.626028416106405e-07,
+      -3.3324217182858957e-07,
+      139.79578977009194,
+      -1.9641329147093155e-07,
+      4.064451589227225e-07,
+      35.62857398818952
+     ],
+     "rmsMeters": 0.0
+    }
+   ]
+  },
+  {
+   "area": "西１",
+   "areaId": 13,
+   "mapId": 4,
+   "hall": "hall.w1",
+   "controlPoints": [
+    {
+     "label": "W1 outer corner",
+     "map": [
+      0,
+      0
+     ],
+     "lngLat": [
+      139.7960908,
+      35.6287371
+     ],
+     "residualMeters": 0.001
+    },
+    {
+     "label": "W2 outer corner",
+     "map": [
+      3600,
+      0
+     ],
+     "lngLat": [
+      139.7944844,
+      35.6278669
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "W2 outer end",
+     "map": [
+      3600,
+      2560
+     ],
+     "lngLat": [
+      139.7936313,
+      35.6289074
+     ],
+     "residualMeters": 0.003
+    },
+    {
+     "label": "W1 outer end",
+     "map": [
+      0,
+      2560
+     ],
+     "lngLat": [
+      139.7952376,
+      35.6297776
+     ],
+     "residualMeters": 0.002
+    }
+   ],
+   "transform": [
+    -4.4621076829322735e-07,
+    -3.3326816581698e-07,
+    139.79609078763517,
+    -2.4171925263828444e-07,
+    4.0644182002328866e-07,
+    35.62873709912512
+   ],
+   "rmsMeters": 0.003,
+   "checkedOn": "2026-12-06",
+   "regions": [
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "ふ",
+      "ひ",
+      "は",
+      "の",
+      "ね",
+      "む",
+      "み",
+      "ま",
+      "ほ",
+      "へ"
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        976,
+        0
+       ],
+       "lngLat": [
+        139.7957369,
+        35.6285454
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2560
+       ],
+       "lngLat": [
+        139.7952376,
+        35.6297776
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.6259070269787513e-07,
+      -3.332778541309601e-07,
+      139.79609079327747,
+      -1.9642471504320505e-07,
+      4.0644388303901e-07,
+      35.6287371047271
+     ],
+     "rmsMeters": 0.001
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      1,
+      37
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        976,
+        0
+       ],
+       "lngLat": [
+        139.7957369,
+        35.6285454
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2560
+       ],
+       "lngLat": [
+        139.7952376,
+        35.6297776
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.6259070269787513e-07,
+      -3.332778541309601e-07,
+      139.79609079327747,
+      -1.9642471504320505e-07,
+      4.0644388303901e-07,
+      35.6287371047271
+     ],
+     "rmsMeters": 0.001
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      58,
+      69
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        976,
+        0
+       ],
+       "lngLat": [
+        139.7957369,
+        35.6285454
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2560
+       ],
+       "lngLat": [
+        139.7952376,
+        35.6297776
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.6259070269787513e-07,
+      -3.332778541309601e-07,
+      139.79609079327747,
+      -1.9642471504320505e-07,
+      4.0644388303901e-07,
+      35.6287371047271
+     ],
+     "rmsMeters": 0.001
+    },
+    {
+     "note": "Tables north of the West Atrium, scaled down to fit north of its side",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      54,
+      57
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.003
+      },
+      {
+       "label": "W2 partition, outer wall",
+       "map": [
+        1782,
+        0
+       ],
+       "lngLat": [
+        139.7953159,
+        35.6283174
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium's north side at the outer wall",
+       "map": [
+        0,
+        865
+       ],
+       "lngLat": [
+        139.7958351,
+        35.6290489
+       ],
+       "residualMeters": 0.002
+      }
+     ],
+     "transform": [
+      -4.348273849979418e-07,
+      -2.9554592039379477e-07,
+      139.79609076987373,
+      -2.3552523098259692e-07,
+      3.6048025888219264e-07,
+      35.628737096845896
+     ],
+     "rmsMeters": 0.002
+    }
+   ]
+  }
+ ]
+}

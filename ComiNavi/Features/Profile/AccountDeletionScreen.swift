@@ -55,7 +55,7 @@ struct AccountDeletionScreen: View {
             .toolbar {
                 // A task sheet's Cancel place: closing is deciding not to
                 // delete, and the decision itself is the hold at the bottom,
-                // never in the bar (profile-v2 decision 64).
+                // never in the bar (profile-v2 decision 80).
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton(fallback: .cancel) { dismiss() }
                         .disabled(isDeleting)

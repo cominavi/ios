@@ -193,6 +193,15 @@ final class MapScreenModel {
     private(set) var locatedUser: LocatedMapUser?
     private(set) var destination: MapDestination?
     var selection: Selection?
+    /// The level the vector map shows (`VenueStyleFilter.levels`), 1F by
+    /// default. It is kept in `levelDefaults`, so it survives leaving the
+    /// Map tab and a relaunch.
+    private(set) var venueLevel: Int {
+        didSet {
+            guard venueLevel != oldValue else { return }
+            levelDefaults.set(venueLevel, forKey: Self.venueLevelDefaultsKey)
+        }
+    }
 
     @ObservationIgnored private let catalog: any MapCatalog
     @ObservationIgnored private let detailArtworkLoader: (any CircleDetailArtworkLoading)?
@@ -201,6 +210,18 @@ final class MapScreenModel {
     @ObservationIgnored private let primarySharedPlanProvider:
         (any PrimarySharedPlanCircleProviding)?
     @ObservationIgnored let eventNumber: Int
+    /// Which level shows a table; nil on the raster map, which has no
+    /// levels and no level switcher.
+    @ObservationIgnored let levelResolver: VenueLevelResolver?
+    @ObservationIgnored private let levelDefaults: UserDefaults
+    /// How venues and tables are placed; nil reads
+    /// `VectorBaseMapSwitch.isEnabled(forComiket:)` on
+    /// each load. Tests set a registration of their own.
+    @ObservationIgnored private let placementOverride: VenuePlacementSource?
+    private var placementSource: VenuePlacementSource {
+        placementOverride ?? .current(eventNumber: eventNumber)
+    }
+    static let venueLevelDefaultsKey = "cominavi.map.venueLevel"
     @ObservationIgnored private let artworkCache = NSCache<NSNumber, CGImage>()
     @ObservationIgnored private var sceneCache: [CatalogMapScene.ID: CatalogMapScene] = [:]
     @ObservationIgnored private var sceneTask: Task<Void, Never>?
@@ -235,13 +256,6 @@ final class MapScreenModel {
         days.first(where: { $0.dayIndex == selectedDay })?.halls ?? []
     }
 
-    /// Map layers that have facilities for this event and day. Before the
-    /// campus loads every layer is assumed to be available.
-    var availableMapLayers: Set<BigSightMapLayer> {
-        guard let campusScene else { return BigSightMapLayer.defaultVisible }
-        return BigSightMapLayer.available(in: campusScene.facilities)
-    }
-
     var searchResultCount: Int {
         searchResultGroups.reduce(0) { $0 + $1.results.count }
     }
@@ -260,10 +274,18 @@ final class MapScreenModel {
         detailArtworkLoader: (any CircleDetailArtworkLoading)? = nil,
         userPlanStore: any UserPlanStoring,
         bookmarkSyncCoordinator: BookmarkSyncCoordinator? = nil,
-        primarySharedPlanProvider: (any PrimarySharedPlanCircleProviding)? = nil
+        primarySharedPlanProvider: (any PrimarySharedPlanCircleProviding)? = nil,
+        levelResolver: VenueLevelResolver? = nil,
+        levelDefaults: UserDefaults = .standard,
+        placementSource: VenuePlacementSource? = nil
     ) {
         self.days = days
         self.eventNumber = eventNumber
+        self.levelResolver = levelResolver ?? .current(eventNumber: eventNumber)
+        self.levelDefaults = levelDefaults
+        placementOverride = placementSource
+        let storedLevel = levelDefaults.integer(forKey: Self.venueLevelDefaultsKey)
+        venueLevel = VenueStyleFilter.levels.contains(storedLevel) ? storedLevel : VenueStyleFilter.defaultLevel
         let initialDay = selectedDay ?? days.first?.dayIndex ?? 1
         self.selectedDay = initialDay
         self.selectedMapID =
@@ -324,9 +346,14 @@ final class MapScreenModel {
         let halls = halls
         let cachedScenes = sceneCache
         let eventNumber = eventNumber
+        let placementSource = placementSource
+        // The vector map draws an open hall inside the campus too, so a hall
+        // opened on another day (a day change from an open hall) still needs
+        // the whole campus; its scenes carry no raster to fall back on.
+        let loadsCampus = scope == .campus || VectorBaseMapSwitch.isEnabled(forComiket: eventNumber)
         sceneTask = Task { [weak self, catalog] in
             do {
-                if scope == .campus {
+                if loadsCampus {
                     var scenes: [Int: CatalogMapScene] = [:]
                     var firstError: Error?
                     for hall in halls {
@@ -337,9 +364,10 @@ final class MapScreenModel {
                             continue
                         }
                         do {
-                            let loaded = try await catalog.scene(
+                            let loaded = try await catalog.mapScene(
                                 day: day,
-                                mapID: hall.externalMapId
+                                mapID: hall.externalMapId,
+                                comiketNo: eventNumber
                             )
                             try Task.checkCancellation()
                             scenes[hall.externalMapId] = loaded
@@ -358,7 +386,8 @@ final class MapScreenModel {
                             eventNumber: eventNumber,
                             day: day,
                             halls: halls,
-                            scenes: scenes
+                            scenes: scenes,
+                            placement: placementSource
                         )
                     else {
                         throw MapScreenError.missingCampusVenues
@@ -371,6 +400,15 @@ final class MapScreenModel {
                         self.scene = nil
                     }
                     self.campusScene = campus
+                    if scope == .venue {
+                        guard self.selectedMapID == mapID, let venueScene = scenes[mapID] else {
+                            throw MapScreenError.missingCampusVenues
+                        }
+                        self.scene = venueScene
+                        if self.showsGenreOverlay {
+                            self.loadGenrePlacements()
+                        }
+                    }
                     self.phase = .ready
                     if !self.searchQuery.isEmpty {
                         self.updateSearchQuery(self.searchQuery)
@@ -378,7 +416,7 @@ final class MapScreenModel {
                     return
                 }
 
-                let scene = try await catalog.scene(day: day, mapID: mapID)
+                let scene = try await catalog.mapScene(day: day, mapID: mapID, comiketNo: eventNumber)
                 try Task.checkCancellation()
                 guard let self,
                     self.selectedDay == day,
@@ -492,7 +530,7 @@ final class MapScreenModel {
                 continue
             }
             do {
-                let loaded = try await catalog.scene(day: day, mapID: hall.externalMapId)
+                let loaded = try await catalog.mapScene(day: day, mapID: hall.externalMapId, comiketNo: eventNumber)
                 try Task.checkCancellation()
                 if selectedDay == day {
                     // Only the selected day's scenes enter the map's cache.
@@ -519,7 +557,8 @@ final class MapScreenModel {
                 eventNumber: eventNumber,
                 day: day,
                 halls: halls,
-                scenes: scenes
+                scenes: scenes,
+                placement: placementSource
             )
         else {
             throw MapScreenError.missingCampusVenues
@@ -539,10 +578,16 @@ final class MapScreenModel {
         }
     }
 
+    /// Shows the attendee's position. With the vector map the map changes to
+    /// the level of the space they are at, as it does for a selected circle
+    /// (cominavi/cominavi#84).
     func locateUser(_ user: LocatedMapUser) {
         locatedUser = user
         selection = nil
         setSearchPresented(false)
+        if changesLevel(user) {
+            showLevel(of: user)
+        }
 
         guard scope != .venue || selectedMapID != user.sceneID.mapID else { return }
         select(mapID: user.sceneID.mapID)
@@ -560,13 +605,90 @@ final class MapScreenModel {
             locateUser(user)
             return
         }
+        let previousLevels = current.hallOfFix == nil ? nil : levels(of: current)
         locatedUser = user
+        // The level follows the attendee into a hall on another level. While
+        // they stay on the same level, a level they chose themselves stays.
+        if changesLevel(user), levels(of: user) != previousLevels {
+            showLevel(of: user)
+        }
     }
 
     func show(_ destination: MapDestination) {
         self.destination = destination
         selection = nil
         setSearchPresented(false)
+        if let table = loadedTable(destination.tableID, in: destination.sceneID) {
+            showLevel(of: table, mapID: destination.sceneID.mapID)
+        }
+    }
+
+    /// Shows a shared location (a friend's link, or "Show on map" in a
+    /// circle's details or Shared Plans) as the destination, on the level of
+    /// its hall. False when the catalog has no such space. The caller selects
+    /// the location's day first.
+    func showSharedLocation(_ location: SharedComiketLocation) async throws -> Bool {
+        let venues = try await whereAmIVenues()
+        try Task.checkCancellation()
+        guard let venue = venues.first(where: { $0.placement.scene.id == location.sceneID }),
+            let table = venue.placement.scene.tableByID[location.tableID]
+        else {
+            return false
+        }
+        show(WhereAmIResolver.destination(at: table, in: venue, subspace: location.subspace))
+        return true
+    }
+
+    // MARK: Levels
+
+    /// Whether the map shows the level switcher: only the vector map has
+    /// levels. The shipping raster map keeps its look until acceptance
+    /// round 1 (cominavi/cominavi#70 decision 12).
+    var showsLevelControl: Bool { levelResolver != nil }
+
+    func select(level: Int) {
+        guard VenueStyleFilter.levels.contains(level) else { return }
+        venueLevel = level
+    }
+
+    /// The level of a search result when the map does not show it now, so
+    /// the result can say where it is; nil when it is on the current level.
+    func otherLevel(of result: SearchResult) -> Int? {
+        guard let levels = levelResolver?.levels(of: result.table, mapID: result.mapID),
+            !levels.contains(venueLevel)
+        else { return nil }
+        return VenueLevels.level(showing: levels, current: venueLevel)
+    }
+
+    /// Changes to the level of the table's hall when the map does not show
+    /// it: a selected circle, a search result, a destination.
+    private func showLevel(of table: CatalogMapTable, mapID: Int) {
+        guard let levelResolver else { return }
+        venueLevel = levelResolver.level(showing: table, mapID: mapID, current: venueLevel)
+    }
+
+    /// Whether placing the user may change the level: a space the attendee
+    /// chose does, a GPS fix only inside a hall. Outside every hall (a 2F
+    /// bridge, a plaza) the fix's table only names the nearest space.
+    private func changesLevel(_ user: LocatedMapUser) -> Bool {
+        user.source != .gps || user.hallOfFix != nil
+    }
+
+    private func showLevel(of user: LocatedMapUser) {
+        guard let table = loadedTable(user.tableID, in: user.sceneID) else { return }
+        showLevel(of: table, mapID: user.sceneID.mapID)
+    }
+
+    private func levels(of user: LocatedMapUser) -> [Int]? {
+        guard let table = loadedTable(user.tableID, in: user.sceneID) else { return nil }
+        return levelResolver?.levels(of: table, mapID: user.sceneID.mapID)
+    }
+
+    private func loadedTable(_ tableID: CatalogMapTable.ID, in sceneID: CatalogMapScene.ID) -> CatalogMapTable? {
+        if let venue = campusScene?.venues.first(where: { $0.scene.id == sceneID }) {
+            return venue.scene.tableByID[tableID]
+        }
+        return (sceneCache[sceneID] ?? (scene?.id == sceneID ? scene : nil))?.tableByID[tableID]
     }
 
     func clearDestination() {
@@ -640,7 +762,8 @@ final class MapScreenModel {
                 eventNumber: eventNumber,
                 day: selectedDay,
                 halls: halls,
-                scenes: [mapID: scene]
+                scenes: [mapID: scene],
+                placement: placementSource
             )
         else { return nil }
         return campus.venues.first
@@ -653,6 +776,7 @@ final class MapScreenModel {
 
     func select(table: CatalogMapTable, preferredSubspace: Int) {
         selectionTask?.cancel()
+        showLevel(of: table, mapID: selectedMapID)
         selection = Selection(
             table: table,
             preferredSubspace: preferredSubspace,
@@ -987,7 +1111,7 @@ final class MapScreenModel {
         if let cached = sceneCache[sceneID] {
             return cached
         }
-        let loaded = try await catalog.scene(day: day, mapID: mapID)
+        let loaded = try await catalog.mapScene(day: day, mapID: mapID, comiketNo: eventNumber)
         sceneCache[loaded.id] = loaded
         return loaded
     }

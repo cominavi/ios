@@ -7,24 +7,24 @@
 
 import SwiftUI
 
-/// A focused full-screen state with one persistent orientation cue and a
-/// bottom-anchored message. The scroll view keeps the layout usable at large
+/// A focused full-screen state: one bottom-anchored block of a small glyph,
+/// the message and its actions, read top to bottom as a unit, as in
+/// `ContentUnavailableView`. The scroll view keeps the layout usable at large
 /// Dynamic Type sizes without giving short content an arbitrary vertical center.
+/// The background is the plain system background: nothing is drawn behind
+/// the text, so the title and subtitle keep their full contrast.
 struct FocusedActionSurface<Content: View>: View {
     let symbolName: String
     let tint: Color
-    let animatesBackdrop: Bool
     @ViewBuilder private let content: () -> Content
 
     init(
         symbolName: String,
         tint: Color = .accentColor,
-        animatesBackdrop: Bool = false,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.symbolName = symbolName
         self.tint = tint
-        self.animatesBackdrop = animatesBackdrop
         self.content = content
     }
 
@@ -35,16 +35,16 @@ struct FocusedActionSurface<Content: View>: View {
                     LucideIcon(symbolName, size: IconSize.hero)
                         .foregroundStyle(tint)
                         .accessibilityHidden(true)
-
-                    Spacer(minLength: Spacing.xxxLarge)
+                        .padding(.bottom, Spacing.large)
 
                     content()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                // Fill the visible height, so the message sits at the bottom.
+                // Fill the visible height, so the block sits at the bottom.
                 .frame(
+                    maxWidth: .infinity,
                     minHeight: max(0, geometry.size.height - Spacing.xxxLarge * 2),
-                    alignment: .topLeading
+                    alignment: .bottomLeading
                 )
                 .readableWidth(ReadableWidth.form)
                 .padding(.horizontal, Spacing.screenGutter)
@@ -54,15 +54,12 @@ struct FocusedActionSurface<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Secondary actions take the grey fill that shows on this plain
+        // background in light mode too.
+        .environment(\.actionButtonBackdrop, .plain)
         .background {
             Color(uiColor: .systemBackground)
                 .ignoresSafeArea()
-
-            CatalogAmbientBackdrop(
-                symbolName: symbolName,
-                tint: tint,
-                animates: animatesBackdrop
-            )
         }
     }
 }
@@ -154,15 +151,12 @@ struct CatalogStatusSurface<Content: View>: View {
     }
 
     var body: some View {
-        FocusedActionSurface(
-            symbolName: symbolName,
-            animatesBackdrop: true
-        ) {
+        FocusedActionSurface(symbolName: symbolName) {
             Text(eyebrow)
                 .font(.rowTitle)
                 .foregroundStyle(Color.accentColor)
 
-            Text(title)
+            PhraseText(title)
                 .font(.focusedSurfaceTitle)
                 .foregroundStyle(.primary)
                 .wrapsFully()
@@ -204,7 +198,11 @@ struct CatalogActivityIndicator: View {
         ProgressView()
             .controlSize(.large)
             .tint(Color.accentColor)
-            .frame(width: 44, height: 44)
+            // A row at least 44 pt tall, and as wide as the spinner, which
+            // grows with Dynamic Type to about 90 pt. A fixed 44 × 44 frame
+            // centered the grown spinner over the screen's leading edge;
+            // now it starts at the text's gutter at every size.
+            .frame(minHeight: 44)
             .accessibilityLabel(accessibilityLabel)
     }
 }
@@ -231,126 +229,39 @@ struct CatalogErrorSurface<Actions: View>: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: Spacing.xxLarge) {
-                        LucideIcon(symbolName, size: IconSize.hero)
-                            .foregroundStyle(.red)
-                            .accessibilityHidden(true)
+        FocusedActionSurface(symbolName: symbolName, tint: .red) {
+            PhraseText(title)
+                .font(.focusedSurfaceTitle)
+                .foregroundStyle(.primary)
+                .wrapsFully()
 
-                        Text(message)
-                            .font(.body)
-                            .foregroundStyle(.primary)
-                            .wrapsFully()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, Spacing.large)
-                            .overlay(alignment: .top) {
-                                Rectangle()
-                                    .fill(Color.red.opacity(0.28))
-                                    .frame(height: 0.5)
-                            }
-                            .overlay(alignment: .bottom) {
-                                Rectangle()
-                                    .fill(Color.red.opacity(0.16))
-                                    .frame(height: 0.5)
-                            }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // What went wrong, then what to do.
+            Text(message)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .wrapsFully()
+                .padding(.top, Spacing.medium)
 
-                    Spacer(minLength: Spacing.xxxLarge)
-
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title)
-                            .font(.focusedSurfaceTitle)
-                            .foregroundStyle(.primary)
-                            .wrapsFully()
-
-                        Text(advice)
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .wrapsFully()
-                            .padding(.top, Spacing.medium)
-
-                        VStack(alignment: .leading, spacing: Spacing.medium) {
-                            actions()
-                        }
-                        .padding(.top, Spacing.xxxLarge)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // Fill the visible height, so the title and actions sit at the bottom.
-                .frame(
-                    minHeight: max(0, geometry.size.height - Spacing.xLarge - Spacing.xxxLarge),
-                    alignment: .topLeading
-                )
-                .readableWidth(ReadableWidth.form)
-                .padding(.horizontal, Spacing.screenGutter)
-                .padding(.top, Spacing.xLarge)
-                .padding(.bottom, Spacing.xxxLarge)
+            if Self.showsAdvice(advice, after: message) {
+                Text(advice)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .wrapsFully()
+                    .padding(.top, Spacing.small)
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            Color(uiColor: .systemBackground)
-                .ignoresSafeArea()
 
-            CatalogAmbientBackdrop(
-                symbolName: symbolName,
-                tint: .red,
-                animates: false
-            )
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                actions()
+            }
+            .padding(.top, Spacing.xxxLarge)
         }
         .accessibilityIdentifier("catalog-error-surface")
     }
-}
 
-private struct CatalogAmbientBackdrop: View {
-    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
-    let symbolName: String
-    let tint: Color
-    let animates: Bool
-    @State private var isFloating = false
-
-    var body: some View {
-        // A Canvas, not an Image: an accessibility identifier on the parent
-        // surface exposed the hidden image again as "lucide-…", 1.5 screens
-        // wide. A Canvas draws no accessibility element.
-        Canvas { context, size in
-            var glyph = context.resolve(
-                Image(LucideIcon.assetName(for: symbolName)).renderingMode(.template)
-            )
-            glyph.shading = .color(tint.opacity(0.045))
-            let side = min(size.width, size.height)
-            context.draw(
-                glyph,
-                in: CGRect(
-                    x: (size.width - side) / 2,
-                    y: (size.height - side) / 2,
-                    width: side,
-                    height: side
-                )
-            )
-        }
-            .aspectRatio(1, contentMode: .fit)
-            .containerRelativeFrame(.horizontal) { width, _ in
-                width * 1.5
-            }
-            .rotationEffect(.degrees(isFloating ? -5 : -9))
-            .scaleEffect(isFloating ? 1.035 : 0.97)
-            .offset(x: isFloating ? 18 : -14, y: isFloating ? -12 : 18)
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
-            .onAppear {
-                guard animates, !accessibilityReduceMotion else { return }
-                withAnimation(.easeInOut(duration: 7).repeatForever(autoreverses: true)) {
-                    isFloating = true
-                }
-            }
-            .ignoresSafeArea()
+    /// A reason that already says the advice ("… Please try again.") does
+    /// not repeat it on the next line.
+    static func showsAdvice(_ advice: String, after message: String) -> Bool {
+        !advice.isEmpty && !message.contains(advice)
     }
 }
 

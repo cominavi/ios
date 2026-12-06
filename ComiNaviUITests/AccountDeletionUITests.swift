@@ -54,7 +54,7 @@ final class AccountDeletionUITests: XCTestCase {
 
     /// Closing is deciding not to delete, so the round "x" sits where a task
     /// sheet's Cancel sits, at the leading edge, and leaves the account as
-    /// it was (profile-v2 decision 64).
+    /// it was (profile-v2 decision 80).
     @MainActor
     func testTheRoundCloseAtTheLeadingEdgeLeavesTheAccount() throws {
         let app = XCUIApplication.cominavi(

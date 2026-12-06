@@ -159,8 +159,26 @@ struct ProfileMonogram: View {
 /// is still uploading shows at once, and a removed photo turns into the
 /// monogram before the service answers.
 struct ProfileAvatar: View {
+    /// What the picture is drawn from, read from the store or held.
+    struct Snapshot: Equatable {
+        var profile: CominaviUserProfile?
+        var pendingPhotoChange: PendingProfileChange?
+        var displayName: String?
+
+        @MainActor
+        init(_ profileStore: CominaviProfileStore) {
+            profile = profileStore.profile
+            pendingPhotoChange = profileStore.pendingPhotoChange
+            displayName = profileStore.displayName
+        }
+    }
+
     let profileStore: CominaviProfileStore
     let size: CGFloat
+    /// When set, the picture is drawn from these values and not from the
+    /// store, so it stays as it was while the store changes under it; Sign
+    /// Out holds it while its sheet slides away after the session ends.
+    var held: Snapshot?
     @Environment(\.displayScale) private var displayScale
     /// The photo picked on this device, kept after the upload is
     /// acknowledged so the picture does not flash while the cache loads.
@@ -169,14 +187,15 @@ struct ProfileAvatar: View {
     @State private var localAvatarVersion: Int?
 
     var body: some View {
-        let profile = profileStore.profile
-        let pending = profileStore.pendingPhotoChange
+        let source = held ?? Snapshot(profileStore)
+        let profile = source.profile
+        let pending = source.pendingPhotoChange
         Group {
             if pending?.kind == .avatarUpload, let localImage, localRequestID == pending?.requestID {
                 local(localImage)
             } else if pending?.kind == .avatarDelete || (pending == nil && profile?.avatarURL == nil) {
                 ProfileMonogram(
-                    name: profileStore.displayName ?? "",
+                    name: source.displayName ?? "",
                     seed: profile?.id ?? "",
                     size: size
                 )
@@ -189,7 +208,7 @@ struct ProfileAvatar: View {
                     url: profile?.avatarURL,
                     size: size,
                     revision: profile?.avatarVersion ?? profile?.revision,
-                    monogramName: profileStore.displayName ?? "",
+                    monogramName: source.displayName ?? "",
                     monogramSeed: profile?.id
                 )
             }
@@ -210,7 +229,7 @@ struct ProfileAvatar: View {
         .onChange(of: profileStore.pendingPhotoChange?.requestID) { old, new in
             // The upload this device made was acknowledged: its picture is
             // the photo of the new avatar version.
-            guard old != nil, new == nil, old == localRequestID,
+            guard held == nil, old != nil, new == nil, old == localRequestID,
                   profileStore.rejection(for: .photo) == nil
             else { return }
             localAvatarVersion = profileStore.profile?.avatarURL == nil

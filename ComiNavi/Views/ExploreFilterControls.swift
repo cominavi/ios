@@ -25,10 +25,11 @@ struct ExploreFilterSheet: View {
                         .accessibilityIdentifier("explore-filter-clear")
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
+                // Filters apply as they are chosen, so the sheet has
+                // nothing to confirm.
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("explore-filter-close")
                 }
             }
         }

@@ -65,9 +65,22 @@ final class AppScenario: Sendable {
     /// `-cominavi-scenario-profile offline`: name and photo changes fail as
     /// if the iPhone were offline, so they wait in the outbox.
     static let profileLaunchArgument = "-cominavi-scenario-profile"
-    /// `-cominavi-scenario-circlems refused`: copying to Circle.ms fails
-    /// as the service answers when Circle.ms refuses the connection it keeps.
+    /// `-cominavi-scenario-circlems refused|sign-in|offline`: copying to
+    /// Circle.ms fails, so each state of the Circle.ms page can be seen.
     static let circlemsLaunchArgument = "-cominavi-scenario-circlems"
+
+    /// How the scenario's copies to Circle.ms answer.
+    enum CirclemsMode: String, Equatable {
+        /// Copies succeed: 3 added, 1 updated.
+        case copies
+        /// `refused`: as the service answers when Circle.ms refuses the
+        /// connection it keeps (`provider_credential_unavailable`).
+        case refused
+        /// `sign-in`: Circle.ms asks the person to sign in again.
+        case signIn = "sign-in"
+        /// `offline`: the request never reaches the service.
+        case offline
+    }
     /// `-cominavi-scenario-plans slow`: every Shared Plans request takes
     /// 3 s, so loading states stay on screen long enough to see.
     /// `-cominavi-scenario-plans offline`: every Shared Plans request fails
@@ -75,6 +88,9 @@ final class AppScenario: Sendable {
     /// the plan list can't be fetched.
     static let plansLaunchArgument = "-cominavi-scenario-plans"
     static let slowPlansLatency = Duration.seconds(3)
+    /// `-cominavi-scenario-catalog opening|downloading|failed|failed-download`: the catalog
+    /// tabs stay on that loading or failure surface (`ScenarioCatalogHold`).
+    static let catalogLaunchArgument = "-cominavi-scenario-catalog"
     static let serviceOrigin = URL(string: "https://scenario.cominavi.test")!
     static let stepNotificationName = "net.cominavi.scenario.step"
     static let log = Logger(
@@ -88,6 +104,8 @@ final class AppScenario: Sendable {
 
     let name: Name
     let peerMode: PeerMode
+    /// The catalog state the Map and Explore tabs stay on, if any.
+    let catalogHold: ScenarioCatalogHold?
     let avatars: ScenarioAvatarStore
     let profileService: ScenarioProfileService
     let accountService: ScenarioAccountService
@@ -99,13 +117,15 @@ final class AppScenario: Sendable {
         name: Name,
         peerMode: PeerMode? = nil,
         profileOffline: Bool = false,
-        circlemsRefused: Bool = false,
+        circlemsMode: CirclemsMode = .copies,
         plansSlow: Bool = false,
+        catalogHold: ScenarioCatalogHold? = nil,
         plansOffline: Bool = false,
         now: Date = Date()
     ) {
         self.name = name
         self.peerMode = peerMode ?? name.defaultPeerMode
+        self.catalogHold = catalogHold
         avatars = ScenarioAvatarStore(members: ScenarioCast.all + ScenarioCast.former)
         profileService = ScenarioProfileService(
             avatars: avatars,
@@ -113,7 +133,7 @@ final class AppScenario: Sendable {
             isSignedIn: name.isSignedIn,
             isOffline: profileOffline
         )
-        accountService = ScenarioAccountService(profileService: profileService, circlemsRefused: circlemsRefused)
+        accountService = ScenarioAccountService(profileService: profileService, circlemsMode: circlemsMode)
         sharedPlanServer = ScenarioSharedPlanServer(
             scenario: name,
             now: now,
@@ -160,13 +180,13 @@ final class AppScenario: Sendable {
             }
             profileOffline = true
         }
-        var circlemsRefused = false
+        var circlemsMode = CirclemsMode.copies
         if let circlemsIndex = arguments.lastIndex(of: circlemsLaunchArgument) {
             let rawMode = arguments.indices.contains(circlemsIndex + 1) ? arguments[circlemsIndex + 1] : ""
-            guard rawMode == "refused" else {
-                fatalError("Unknown scenario Circle.ms mode '\(rawMode)'. Use refused.")
+            guard let mode = CirclemsMode(rawValue: rawMode), mode != .copies else {
+                fatalError("Unknown scenario Circle.ms mode '\(rawMode)'. Use refused, sign-in or offline.")
             }
-            circlemsRefused = true
+            circlemsMode = mode
         }
         var plansSlow = false
         var plansOffline = false
@@ -178,12 +198,24 @@ final class AppScenario: Sendable {
             default: fatalError("Unknown scenario plans mode '\(rawMode)'. Use slow or offline.")
             }
         }
+        var catalogHold: ScenarioCatalogHold?
+        if let catalogIndex = arguments.lastIndex(of: catalogLaunchArgument) {
+            let rawMode = arguments.indices.contains(catalogIndex + 1) ? arguments[catalogIndex + 1] : ""
+            guard let hold = ScenarioCatalogHold(rawValue: rawMode) else {
+                fatalError(
+                    "Unknown scenario catalog hold '\(rawMode)'. Use one of: "
+                        + ScenarioCatalogHold.allCases.map(\.rawValue).joined(separator: ", ")
+                )
+            }
+            catalogHold = hold
+        }
         return AppScenario(
             name: name,
             peerMode: peerMode,
             profileOffline: profileOffline,
-            circlemsRefused: circlemsRefused,
+            circlemsMode: circlemsMode,
             plansSlow: plansSlow,
+            catalogHold: catalogHold,
             plansOffline: plansOffline
         )
     }
