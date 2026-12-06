@@ -264,6 +264,14 @@ class EventLayerTests(unittest.TestCase):
         self.assertTrue(any(m.startswith("area.closed-plaza-corner: reaches") and "outside the halls, buildings and "
                             "walkways on level 2" in m for m in self.check()), self.check())
 
+    def test_first_aid_area_outside_the_buildings_fails(self) -> None:
+        # A first-aid room is an indoor kind: open ground west of Building West (139.7941) fails.
+        feature(self.layer, "area.first-aid-west-2f")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6286], [139.7934, 35.6286], [139.7934, 35.6290], [139.7930, 35.6290], [139.7930, 35.6286]]
+        ]
+        self.assertTrue(any(m.startswith("area.first-aid-west-2f: reaches") and "outside the halls, buildings and "
+                            "walkways on level 2" in m for m in self.check()), self.check())
+
     def test_closed_area_just_past_a_building_wall_passes(self) -> None:
         # Building West's west wall is at 139.7941; 0.000008 degrees is about 0.7 m.
         feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
