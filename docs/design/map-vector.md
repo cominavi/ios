@@ -288,6 +288,17 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   of them. They sit above those labels in the layer order, which MapLibre
   places first. A facility label tries below, above, left and right of its
   dot (`text-variable-anchor`), and drops out when no place is free.
+- Facilities draw as icons (`venue-facility`): the app's marker glyphs
+  (`ComiNavi/Assets.xcassets`) in the raster map's marker colours on a light
+  plate, one image per kind (`facility-<kind>`, else `facility-other`). The
+  styles carry the table of kinds, glyphs and colours as
+  `cominavi:facilityIcons` (`make_styles.py`); the app (`FacilityIcons`) and
+  the web preview draw the images from it. A toilet block's men's, women's and
+  accessible toilets are one place: facilities of one group on the same levels
+  within 15 m of another of them draw one icon, the accessible toilet's, and
+  one label with every name from z18 (`groupLabel`; the others are
+  `facilityGroup: "member"`). The icon layer is the top venue layer and always
+  draws, so MapLibre places it first and the labels keep off the icons.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,

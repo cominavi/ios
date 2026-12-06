@@ -198,6 +198,59 @@ def geo_text_size(zoom_from: float = 15, cap_points: float | None = None) -> lis
     return ["interpolate", ["exponential", 2], ["zoom"], *stops, 24, at(GEO_TEXT_CAP_ZOOM)]
 
 
+# The base map's facility kinds and their icons: the app's marker glyphs
+# (`ComiNavi/Assets.xcassets/<image>.imageset`) in the colour of the raster
+# map's markers (`BigSightMapIcon.accent`) on a light plate. The style names
+# each image `facility-<kind>`; a kind without an icon gets `facility-other`.
+# The app (`FacilityIcons`) and the web preview draw the images from this
+# table, which the styles carry as `cominavi:facilityIcons`.
+FACILITY_ICON_SIZE = 22
+INK = "#211714"
+FACILITY_ICONS: dict[str, dict[str, str]] = {
+    "toilet": {"image": "BigSightRestroom", "color": INK},
+    "accessibleToilet": {"image": "BigSightAccessibleFacilities", "color": "#0057A1"},
+    "food": {"image": "BigSightFood", "color": INK},
+    "convenienceStore": {"image": "BigSightConvenienceStore", "color": INK},
+    "smoking": {"image": "BigSightSmokingArea", "color": INK},
+    "information": {"image": "BigSightInformation", "color": "#0057A1"},
+    "firstAid": {"image": "BigSightFirstAidRoom", "color": "#00993D"},
+    "atm": {"image": "BigSightATM", "color": INK},
+    "luggage": {"image": "BigSightCoinLockers", "color": INK},
+}
+# A toilet block's men's, women's and accessible toilets are one place for
+# the attendee: facilities of one group (`FACILITY_GROUPS`, else the kind)
+# on the same levels within `FACILITY_GROUP_METERS` of another of them draw
+# one icon and one label. The app (`VenueBaseMap.withFacilityGroups`) and the
+# web preview mark the others `facilityGroup: "member"`, and the leader's
+# `groupLabel` lists the group's names. The leader is the facility with the
+# lowest `FACILITY_PRIORITY` (then the lowest id): the accessible toilet of a
+# toilet block. The icons are drawn in this order too.
+FACILITY_GROUP_METERS = 15
+FACILITY_GROUPS = {"accessibleToilet": "toilet"}
+FACILITY_PRIORITY = {"accessibleToilet": 0, "firstAid": 1, "information": 1, "toilet": 2}
+FACILITY_PRIORITY_OTHER = 3
+
+
+def facility_icon_layout() -> dict[str, Any]:
+    """Every group's icon, always drawn: a group is one icon already, and
+    an icon that gave way would leave its label without it."""
+    image: list[Any] = ["match", ["get", "kind"]]
+    for kind in FACILITY_ICONS:
+        image += [kind, f"facility-{kind}"]
+    priority: list[Any] = ["match", ["get", "kind"]]
+    for kind, key in FACILITY_PRIORITY.items():
+        priority += [kind, key]
+    return {
+        "icon-image": [*image, "facility-other"],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 16.5, 0.75, 18, 1],
+        "icon-allow-overlap": True,
+        "icon-ignore-placement": False,
+        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "viewport",
+        "symbol-sort-key": [*priority, FACILITY_PRIORITY_OTHER],
+    }
+
+
 def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[str, Any]]:
     def box(size: Any) -> dict[str, Any]:
         return {
@@ -215,16 +268,15 @@ def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[
     # A text box is 1.2 em high (the line height) and about 0.8 em wide, so
     # an em of the dot's outer diameter (radius and stroke, doubled) over 1.2
     # covers the dot from top to bottom and its middle across. The box must
-    # stay inside the dot's own labels: a facility label below or above its
-    # dot starts 8.9 points from it (1.1 em of 11 points, less MapLibre's 7/24
-    # em), less 2 points of padding; a way up's "to 2F" starts 11 points below
-    # it, less the padding. So the way up's box is 16.8 points high, not 18.
-    dot_size = ["match", ["get", "class"], "doorway", 6.5, "vertical", 14, 10]
+    # stay inside the dot's own labels: a way up's "to 2F" starts 11 points
+    # below it, less 2 points of padding, so the way up's box is 16.8 points
+    # high, not 18. Facility icons are symbols and hold their own boxes.
+    dot_size = ["match", ["get", "class"], "doorway", 6.5, 14]
     return [
         layer("venue-table-blocker", "symbol", "venue-tables", TABLE_ZOOM, ["==", ["get", "kind"], "table"],
               layout=box(table_size), paint=hidden),
         layer("venue-dot-blocker", "symbol", "venue-base", 16.5,
-              ["all", ["match", ["get", "class"], ["doorway", "vertical", "facility"], True, False], ["!", facility_station]],
+              ["match", ["get", "class"], ["doorway", "vertical"], True, False],
               layout=box(dot_size), paint=hidden),
         layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(12), paint=hidden),
         layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(12), paint=hidden),
@@ -261,6 +313,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
     walkway_polygon = ["all", is_class("walkway"), is_geometry("Polygon")]
     facility_station = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], True, False]]
     facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
+    facility_icon_filter = [*facility_other, ["!=", ["get", "facilityGroup"], "member"]]
     return [
         # 14: the venue boundary covers OpenStreetMap; buildings and halls.
         layer("venue-site-fill", "fill", "venue-base", 14, is_class("site"), paint={"fill-color": c["site"]}),
@@ -397,14 +450,6 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             paint={"text-color": c["symbolText"]},
         ),
         layer(
-            "venue-facility",
-            "circle",
-            "venue-base",
-            16.5,
-            facility_other,
-            paint={"circle-color": c["facility"], "circle-radius": 5, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
-        ),
-        layer(
             "venue-station",
             "circle",
             "venue-base",
@@ -427,12 +472,13 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             "symbol",
             "venue-base",
             18,
-            facility_other,
-            # Below its dot, else beside or above it: the first anchor whose
-            # box is free of tables, dots and other labels.
+            facility_icon_filter,
+            # The group's names below its icon, else beside or above it: the
+            # first anchor whose box is free of icons, tables, dots and other
+            # labels.
             layout={
-                "text-field": ["get", "label"], "text-font": REGULAR, "text-size": 11,
-                "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.1, **upright,
+                "text-field": ["coalesce", ["get", "groupLabel"], ["get", "label"]], "text-font": REGULAR, "text-size": 11,
+                "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.2, **upright,
             },
             paint={"text-color": c["facility"], **halo},
         ),
@@ -521,6 +567,10 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0, **upright},
             paint={"text-color": c["text"], **halo},
         ),
+        # Facility icons, one per group (`FACILITY_GROUPS`), placed before
+        # every other symbol (the top layer) and always drawn: a toilet, a
+        # shop or first aid always shows, and its box keeps the labels off.
+        layer("venue-facility", "symbol", "venue-base", 16.5, facility_icon_filter, layout=facility_icon_layout()),
     ]
 
 
@@ -533,6 +583,14 @@ def style(theme: str) -> dict[str, Any]:
             "cominavi:design": "docs/design/map-vector.md",
             "cominavi:levels": list(mapdata.LEVELS),
             "cominavi:defaultLevel": 1,
+            "cominavi:facilityIcons": {
+                "size": FACILITY_ICON_SIZE,
+                "kinds": FACILITY_ICONS,
+                "groupMeters": FACILITY_GROUP_METERS,
+                "groups": FACILITY_GROUPS,
+                "priority": FACILITY_PRIORITY,
+                "priorityOther": FACILITY_PRIORITY_OTHER,
+            },
         },
         "glyphs": GLYPHS,
         "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}} for name in SOURCES},

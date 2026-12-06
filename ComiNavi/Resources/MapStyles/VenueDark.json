@@ -9,7 +9,59 @@
       2,
       4
     ],
-    "cominavi:defaultLevel": 1
+    "cominavi:defaultLevel": 1,
+    "cominavi:facilityIcons": {
+      "size": 22,
+      "kinds": {
+        "toilet": {
+          "image": "BigSightRestroom",
+          "color": "#211714"
+        },
+        "accessibleToilet": {
+          "image": "BigSightAccessibleFacilities",
+          "color": "#0057A1"
+        },
+        "food": {
+          "image": "BigSightFood",
+          "color": "#211714"
+        },
+        "convenienceStore": {
+          "image": "BigSightConvenienceStore",
+          "color": "#211714"
+        },
+        "smoking": {
+          "image": "BigSightSmokingArea",
+          "color": "#211714"
+        },
+        "information": {
+          "image": "BigSightInformation",
+          "color": "#0057A1"
+        },
+        "firstAid": {
+          "image": "BigSightFirstAidRoom",
+          "color": "#00993D"
+        },
+        "atm": {
+          "image": "BigSightATM",
+          "color": "#211714"
+        },
+        "luggage": {
+          "image": "BigSightCoinLockers",
+          "color": "#211714"
+        }
+      },
+      "groupMeters": 15,
+      "groups": {
+        "accessibleToilet": "toilet"
+      },
+      "priority": {
+        "accessibleToilet": 0,
+        "firstAid": 1,
+        "information": 1,
+        "toilet": 2
+      },
+      "priorityOther": 3
+    }
   },
   "glyphs": "https://font.americanamap.org/{fontstack}/{range}.pbf",
   "sources": {
@@ -1170,80 +1222,6 @@
       }
     },
     {
-      "id": "venue-facility",
-      "type": "circle",
-      "source": "venue-base",
-      "minzoom": 16.5,
-      "metadata": {
-        "cominavi:filter": [
-          "all",
-          [
-            "==",
-            [
-              "get",
-              "class"
-            ],
-            "facility"
-          ],
-          [
-            "match",
-            [
-              "get",
-              "kind"
-            ],
-            [
-              "station",
-              "stationExit"
-            ],
-            false,
-            true
-          ]
-        ],
-        "cominavi:level": "on"
-      },
-      "filter": [
-        "all",
-        [
-          "all",
-          [
-            "==",
-            [
-              "get",
-              "class"
-            ],
-            "facility"
-          ],
-          [
-            "match",
-            [
-              "get",
-              "kind"
-            ],
-            [
-              "station",
-              "stationExit"
-            ],
-            false,
-            true
-          ]
-        ],
-        [
-          "in",
-          1,
-          [
-            "get",
-            "levels"
-          ]
-        ]
-      ],
-      "paint": {
-        "circle-color": "hsl(200, 65%, 55%)",
-        "circle-radius": 5,
-        "circle-stroke-color": "hsl(30, 20%, 10%)",
-        "circle-stroke-width": 1
-      }
-    },
-    {
       "id": "venue-station",
       "type": "circle",
       "source": "venue-base",
@@ -1388,6 +1366,14 @@
             ],
             false,
             true
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "facilityGroup"
+            ],
+            "member"
           ]
         ],
         "cominavi:level": "on"
@@ -1416,6 +1402,14 @@
             ],
             false,
             true
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "facilityGroup"
+            ],
+            "member"
           ]
         ],
         [
@@ -1429,8 +1423,15 @@
       ],
       "layout": {
         "text-field": [
-          "get",
-          "label"
+          "coalesce",
+          [
+            "get",
+            "groupLabel"
+          ],
+          [
+            "get",
+            "label"
+          ]
         ],
         "text-font": [
           "Americana-Regular"
@@ -1442,7 +1443,7 @@
           "left",
           "right"
         ],
-        "text-radial-offset": 1.1,
+        "text-radial-offset": 1.2,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
         "text-allow-overlap": false,
@@ -1805,96 +1806,34 @@
       "minzoom": 16.5,
       "metadata": {
         "cominavi:filter": [
-          "all",
+          "match",
           [
-            "match",
-            [
-              "get",
-              "class"
-            ],
-            [
-              "doorway",
-              "vertical",
-              "facility"
-            ],
-            true,
-            false
+            "get",
+            "class"
           ],
           [
-            "!",
-            [
-              "all",
-              [
-                "==",
-                [
-                  "get",
-                  "class"
-                ],
-                "facility"
-              ],
-              [
-                "match",
-                [
-                  "get",
-                  "kind"
-                ],
-                [
-                  "station",
-                  "stationExit"
-                ],
-                true,
-                false
-              ]
-            ]
-          ]
+            "doorway",
+            "vertical"
+          ],
+          true,
+          false
         ],
         "cominavi:level": "on"
       },
       "filter": [
         "all",
         [
-          "all",
+          "match",
           [
-            "match",
-            [
-              "get",
-              "class"
-            ],
-            [
-              "doorway",
-              "vertical",
-              "facility"
-            ],
-            true,
-            false
+            "get",
+            "class"
           ],
           [
-            "!",
-            [
-              "all",
-              [
-                "==",
-                [
-                  "get",
-                  "class"
-                ],
-                "facility"
-              ],
-              [
-                "match",
-                [
-                  "get",
-                  "kind"
-                ],
-                [
-                  "station",
-                  "stationExit"
-                ],
-                true,
-                false
-              ]
-            ]
-          ]
+            "doorway",
+            "vertical"
+          ],
+          true,
+          false
         ],
         [
           "in",
@@ -1918,9 +1857,7 @@
           ],
           "doorway",
           6.5,
-          "vertical",
-          14,
-          10
+          14
         ],
         "text-padding": 0,
         "text-rotation-alignment": "viewport",
@@ -2432,6 +2369,151 @@
         "text-color": "hsl(30, 12%, 90%)",
         "text-halo-color": "hsl(30, 20%, 10%)",
         "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-facility",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            false,
+            true
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "facilityGroup"
+            ],
+            "member"
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            false,
+            true
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "facilityGroup"
+            ],
+            "member"
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "icon-image": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "toilet",
+          "facility-toilet",
+          "accessibleToilet",
+          "facility-accessibleToilet",
+          "food",
+          "facility-food",
+          "convenienceStore",
+          "facility-convenienceStore",
+          "smoking",
+          "facility-smoking",
+          "information",
+          "facility-information",
+          "firstAid",
+          "facility-firstAid",
+          "atm",
+          "facility-atm",
+          "luggage",
+          "facility-luggage",
+          "facility-other"
+        ],
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          16.5,
+          0.75,
+          18,
+          1
+        ],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": false,
+        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "viewport",
+        "symbol-sort-key": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "accessibleToilet",
+          0,
+          "firstAid",
+          1,
+          "information",
+          1,
+          "toilet",
+          2,
+          3
+        ]
       }
     }
   ]

@@ -170,7 +170,49 @@ function flatten(feature, extra = {}) {
 }
 
 function baseFeatures() {
-  return state.baseMap.features.map((f) => flatten(f));
+  return withFacilityGroups(state.baseMap.features.map((f) => flatten(f)));
+}
+
+// One icon and one label per facility group, as the app does
+// (`FacilityIcons.withGroups`): facilities of one group on the same levels
+// within `groupMeters` of another of them. The leader (lowest priority, then
+// id) gets `groupLabel`; the others `facilityGroup: "member"`.
+function withFacilityGroups(features) {
+  const table = state.venueStyles.light.metadata["cominavi:facilityIcons"];
+  const group = (kind) => table.groups[kind] ?? kind;
+  const priority = (kind) => table.priority[kind] ?? table.priorityOther;
+  const points = features.flatMap((f, index) => {
+    const p = f.properties;
+    if (p.class !== "facility" || p.kind === "station" || p.kind === "stationExit" || f.geometry?.type !== "Point") return [];
+    const [lon, lat] = f.geometry.coordinates;
+    const metres = 111320;
+    return [{ index, p, x: lon * metres * Math.cos((lat * Math.PI) / 180), y: lat * metres, levels: JSON.stringify(p.levels ?? []) }];
+  });
+  const parent = points.map((_, i) => i);
+  const root = (i) => (parent[i] === i ? i : root(parent[i]));
+  for (let i = 0; i < points.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const [a, b] = [points[i], points[j]];
+      if (group(a.p.kind) === group(b.p.kind) && a.levels === b.levels && Math.hypot(a.x - b.x, a.y - b.y) <= table.groupMeters) {
+        parent[root(i)] = root(j);
+      }
+    }
+  }
+  const groups = new Map();
+  points.forEach((point, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), point]));
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    members.sort((a, b) => priority(a.p.kind) - priority(b.p.kind) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
+    const labels = [...new Set(members.map((m) => m.p.label).filter(Boolean))];
+    members.forEach((m, position) => {
+      if (position === 0) {
+        if (labels.length) m.p.groupLabel = labels.join("\n");
+      } else {
+        m.p.facilityGroup = "member";
+      }
+    });
+  }
+  return features;
 }
 
 function eventFeatures() {
@@ -380,6 +422,53 @@ function composeStyle() {
     { id: "tool-measure-point", type: "circle", source: "tool-measure", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-color": "#ff2d7a", "circle-radius": 4, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
   );
   return style;
+}
+
+// The facility icons (`facility-<kind>`) as the app draws them: the app's
+// marker glyph in its colour on a light plate (`FacilityIcons`), from the
+// style's `cominavi:facilityIcons`. Drawn once, added after every setStyle.
+const facilityIcons = new Map();
+
+async function prepareFacilityIcons() {
+  const { size, kinds } = state.venueStyles.light.metadata["cominavi:facilityIcons"];
+  const ratio = 2;
+  const draw = async (name, image, color) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size * ratio;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(ratio, ratio);
+    ctx.beginPath();
+    ctx.roundRect(0.5, 0.5, size - 1, size - 1, size * 0.2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const inset = size * 0.16;
+    if (image) {
+      const svg = (await (await fetch(`/icons/${image}.svg`)).text()).replace(/fill="#[0-9a-fA-F]{6}"/g, `fill="${color}"`);
+      const glyph = new Image();
+      glyph.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      await glyph.decode();
+      ctx.drawImage(glyph, inset, inset, size - 2 * inset, size - 2 * inset);
+    } else {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - inset - size * 0.18, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    facilityIcons.set(name, ctx.getImageData(0, 0, canvas.width, canvas.height));
+  };
+  await Promise.all([
+    ...Object.entries(kinds).map(([kind, icon]) => draw(`facility-${kind}`, icon.image, icon.color)),
+    draw("facility-other", null, "#211714"),
+  ]);
+}
+
+function addFacilityIcons() {
+  for (const [name, data] of facilityIcons) {
+    if (!map.hasImage(name)) map.addImage(name, data, { pixelRatio: 2 });
+  }
 }
 
 function applyStyle() {
@@ -1139,7 +1228,7 @@ async function main() {
     ? "The official map is placed per hall through the registration; a hall without one has no official map underlay."
     : "No official map images: pass --image-database to draw them.";
 
-  await prepareRasters();
+  await Promise.all([prepareRasters(), prepareFacilityIcons()]);
   map = new maplibregl.Map({
     container: "map",
     style: composeStyle(),
@@ -1152,6 +1241,9 @@ async function main() {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: "metric" }), "bottom-left");
   map.on("click", onMapClick);
+  map.on("styleimagemissing", (event) => {
+    if (facilityIcons.has(event.id)) addFacilityIcons();
+  });
   window.previewMap = map; // for the browser console and automated checks
 
   renderFiles();
