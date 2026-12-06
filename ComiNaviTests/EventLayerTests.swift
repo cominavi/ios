@@ -399,7 +399,7 @@ final class EventLayerTests: XCTestCase {
         let layer = try EventLayer.decode(data)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let baseMap = try VenueBaseMap.load()
-        let closed = try XCTUnwrap(layer.feature(id: "area.closed-east-4-6-2f"))
+        let closed = try XCTUnwrap(layer.feature(id: "area.closed-test-strip"))
         XCTAssertTrue(closed.isClosedArea)
 
         func hidden(level: Int, day: Int?, time: String? = nil) -> [String] {
@@ -443,7 +443,7 @@ final class EventLayerTests: XCTestCase {
         let properties = try XCTUnwrap(labels.first?["properties"] as? [String: Any])
         XCTAssertEqual(properties[EventLayerFeatures.closedTextProperty] as? String, "Closed")
         XCTAssertEqual(properties["label"] as? String, "East Halls 4-6, 2F")
-        XCTAssertEqual(properties[EventLayerFeatures.featureIDProperty] as? String, "area.closed-east-4-6-2f")
+        XCTAssertEqual(properties[EventLayerFeatures.featureIDProperty] as? String, "area.closed-test-strip")
         XCTAssertEqual(properties["levels"] as? [Int], [2])
         let point = try XCTUnwrap((labels.first?["geometry"] as? [String: Any])?["coordinates"] as? [Double])
         let polygon = try XCTUnwrap(
@@ -461,8 +461,23 @@ final class EventLayerTests: XCTestCase {
         ]
         XCTAssertTrue(
             EventLayerFeatures.polygon(courtyard, contains: try XCTUnwrap(EventLayerFeatures.labelPoint(courtyard))))
-        let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.closed-east-4-6-2f", layer: layer, language: "en"))
+        let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.closed-test-strip", layer: layer, language: "en"))
         XCTAssertEqual(detail.kind, "Closed Area")
+    }
+
+    func testBundledSnapshotClosesTheEastUpperFloorFacilities() throws {
+        let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        let layer = try EventLayer.decode(data)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let hidden = EventLayerFeatures.closedFacilityIDs(
+            layer: layer, data: object, baseMap: try VenueBaseMap.load(), level: 2, day: 1, time: nil)
+        for id in [
+            "facility.toilet-east-2f-01", "facility.toilet-east-2f-02", "facility.toilet-east-2f-04",
+            "facility.toilet-east-2f-06", "facility.food-royal-cafeteria", "facility.food-cc-curry",
+        ] {
+            XCTAssertTrue(hidden.contains(id), id)
+        }
+        XCTAssertFalse(hidden.contains("facility.toilet-east-2f-03"))
     }
 
     func testUnknownKindDecodesAsAPlainAreaOrRoute() throws {
@@ -515,7 +530,7 @@ final class EventLayerTests: XCTestCase {
                 ]],
             ] as [String: Any],
             "properties": [
-                "id": "area.closed-east-4-6-2f",
+                "id": "area.closed-test-strip",
                 "class": "area",
                 "kind": "closed",
                 "levels": [2],
