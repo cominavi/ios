@@ -882,6 +882,20 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
         XCTAssertTrue(up.isSettled(at: 0.5, displayScale: 3))
 
+        // The frame the motion starts in: its time comes from two display
+        // clocks and can come out a hair above 0. It still shows where the
+        // motion starts, and the step over the hidden part waits for the
+        // next frame.
+        for motion in [up, down] {
+            for noise in [1e-9, 1e-6, 1e-4, 1.0 / 480] {
+                XCTAssertEqual(motion.offset(at: noise), motion.from, "\(motion.from) at \(noise) s")
+                XCTAssertEqual(motion.speed(at: noise), motion.velocity, "\(motion.from) at \(noise) s")
+            }
+            XCTAssertNotEqual(motion.offset(at: 1.0 / 120), motion.from)
+            XCTAssertNotEqual(motion.offset(at: 1.0 / 60), motion.from)
+        }
+        XCTAssertFalse(up.isSettled(at: 1e-6, displayScale: 3))
+
         // Both ends past the part that shows: the plain spring.
         let deep = ExploreGalleryBarsMotion(from: 1_000, to: 3_000, hidden: hidden)
         let plain = ExploreGalleryBarsMotion(from: 1_000, to: 3_000)

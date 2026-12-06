@@ -140,7 +140,10 @@ prints:
   more than 1/6 pt, where the bars show the offset (below `barsHidden`),
   fail). `field`: after two fingers lift, the search field opens or
   closes over several frames, by at most FIELD_STEP_LIMIT of its height
-  per 120 Hz display frame.
+  per 120 Hz display frame. `wait`: after two fingers lift, the release
+  frame and the frame after it leave the offset where the pinch held it
+  (`moved`: the most either moved it, limit 1/3 pt); the bars start a
+  frame later. A one-finger glide moves them from its first frame.
 - settle: the same for every later pair of settle frames; settle anchor:
   where the anchor is drawn against where the spring puts it. Limit 0.5 pt.
 - hand-off: how far any cell moves between the last spring frame and the
@@ -627,6 +630,39 @@ def field_steps(gesture: list[dict], fail: list[str]) -> dict:
             f"per 120 Hz frame (frame {worst})"
         )
     return {"frames": frames, "largest": round(largest, 3)}
+
+
+def release_bars(gesture: list[dict], fail: list[str]) -> dict:
+    """After two fingers lift, the release frame and the frame after it
+    leave the content offset where the pinch held it (see "bars"): the
+    bars start one frame later, out of the settle's costliest frames.
+    `frames`: the frames checked; `moved`: the most either moved the
+    offset from the frame before the release."""
+    index = next((i for i, r in enumerate(gesture) if "release" in (r.get("events") or [])), None)
+    if index is None or index == 0:
+        return {"frames": 0, "moved": 0.0}
+    before = gesture[index - 1]
+    if before.get("trackerTouches") == 1 or "offsetY" not in before:
+        # A one-finger glide moves the bars from its first frame.
+        return {"frames": 0, "moved": 0.0}
+    frames = 0
+    moved = 0.0
+    worst = None
+    for row in gesture[index:index + 2]:
+        events = row.get("events") or []
+        if row.get("phase") != "settle" or "offsetY" not in row or "began" in events:
+            break
+        if row.get("viewport") != before.get("viewport"):
+            break  # a rotation ends the settle and sets the offset anew
+        frames += 1
+        step = abs(row["offsetY"] - before["offsetY"])
+        if step > moved:
+            moved, worst = step, row["frame"]
+    if moved > HANDOFF_LIMIT:
+        fail.append(
+            f"the bars moved {moved:.3f} pt in the release frame or the frame after it (frame {worst})"
+        )
+    return {"frames": frames, "moved": round(moved, 4)}
 
 
 def finger_bars(gesture: list[dict], fail: list[str]) -> dict:
@@ -1140,6 +1176,7 @@ def analyze_gesture(
     result["bars"] = bars(pinch, context, fail, "pinch", before)
     result["bars"]["finger"] = finger_bars(gesture, fail)
     result["bars"]["field"] = field_steps(gesture, fail)
+    result["bars"]["wait"] = release_bars(gesture, fail)
     # Nothing scrolls sideways.
     result["sideways"] = sideways(gesture, fail)
 

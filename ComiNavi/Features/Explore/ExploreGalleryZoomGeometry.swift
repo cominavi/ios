@@ -437,6 +437,15 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     /// that shows moves any more.
     static let hiddenStepTolerance: CGFloat = 1.0 / 12
 
+    /// A time this short is the frame the motion starts in: half a 120 Hz
+    /// display frame. The gallery measures a motion's time between two
+    /// readings of the display clock (when its start reaches the screen,
+    /// and when the frame being drawn does), which can differ by a hair in
+    /// the frame it starts in. Read as a later time, that hair took the
+    /// step over the hidden part of the way one frame early, in the frame
+    /// after a release, which must not move the bars.
+    static let startTolerance: Double = 1.0 / 240
+
     let from: CGFloat
     let velocity: CGFloat
     let to: CGFloat
@@ -524,13 +533,13 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     }
 
     func offset(at time: Double) -> CGFloat {
-        guard time > 0 else { return from }
+        guard time >= Self.startTolerance else { return from }
         let state = springState(at: time)
         return hasStepped(state) ? to : state.value
     }
 
     func speed(at time: Double) -> CGFloat {
-        guard time > 0 else { return velocity }
+        guard time >= Self.startTolerance else { return velocity }
         let state = springState(at: time)
         return hasStepped(state) ? 0 : state.velocity
     }
