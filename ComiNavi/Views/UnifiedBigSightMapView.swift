@@ -140,6 +140,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     let locatedUser: LocatedMapUser?
     let destination: MapDestination?
     let locationFocusBottomInset: CGFloat
+    /// The level the vector map shows (`VenueStyleFilter.levels`). The
+    /// raster map has no levels and ignores it.
+    var venueLevel = VenueStyleFilter.defaultLevel
     let onViewportChange: (CatalogMapViewport) -> Void
     let onCameraRotationChange: (CGFloat) -> Void
     let onSelectVenue: (Int) -> Void
@@ -211,9 +214,11 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         renderer.updateAppearance(appearance)
         renderer.onViewportChange = onViewportChange
         renderer.reduceMotion = reduceMotion || powerPolicy.suppressesNonessentialAnimation
+        host.venueLevel = venueLevel
         renderer.update(
             campus: campus,
             scope: scope,
+            venueLevel: venueLevel,
             selectedMapID: selectedMapID,
             selectedTableID: selectedTableID,
             circlePlacements: circlePlacements,
@@ -1696,6 +1701,14 @@ final class UnifiedBigSightScene: SKScene {
 
     private(set) var scope: MapScreenModel.Scope = .campus
     private(set) var selectedMapID: Int?
+    /// The level MapLibre shows. With the vector map the scene draws and
+    /// hit-tests only the tables on it: its overlays (selection, search
+    /// highlights, favourites, plan circles, genres, artwork, the
+    /// destination pin) have no level of their own. The user's position
+    /// shows on every level.
+    private(set) var venueLevel = VenueStyleFilter.defaultLevel
+    /// The level that tables must be on, or nil on the raster map.
+    private var tableLevel: Int? { drawsVenueFromVectorMap ? venueLevel : nil }
     /// With `VectorBaseMapSwitch` on, MapLibre draws the venue from our base
     /// map. The scene then hides what it draws from other sources: the
     /// official raster artwork, its floors, tables, table numbers and block
@@ -1999,6 +2012,7 @@ final class UnifiedBigSightScene: SKScene {
     func update(
         campus: BigSightCampusScene,
         scope: MapScreenModel.Scope,
+        venueLevel: Int = VenueStyleFilter.defaultLevel,
         selectedMapID: Int,
         selectedTableID: CatalogMapTable.ID?,
         circlePlacements: [CatalogMapCirclePlacement],
@@ -2045,6 +2059,7 @@ final class UnifiedBigSightScene: SKScene {
         let shouldFocusDestination = destination?.selectedAt != lastDestinationSelectedAt
         self.scope = scope
         self.selectedMapID = scope == .venue ? selectedMapID : nil
+        self.venueLevel = venueLevel
         isSearchActive = searchActive
         searchMatchedVenueIDs = searchActive ? Set(searchMatches.map(\.mapID)) : []
         let matchCounts =
@@ -2293,7 +2308,7 @@ final class UnifiedBigSightScene: SKScene {
             // With the vector map each table is placed by its own hall's
             // registration, so the table is found in campus coordinates.
             if prefersTable || (isSelectedVenue && zoomFactor >= 12),
-                let hit = venue.table(atCampus: campusPoint)
+                let hit = venue.table(atCampus: campusPoint, level: tableLevel)
             {
                 return .table(hit.table, subspace(at: hit.localPoint, table: hit.table, scene: venue.scene))
             }
@@ -2340,7 +2355,7 @@ final class UnifiedBigSightScene: SKScene {
 
     func locationHit(at viewPoint: CGPoint, in view: SKView) -> LocationHit? {
         for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
-            guard let (table, localPoint) = venue.nearestTable(toCampus: campusPoint) else { continue }
+            guard let (table, localPoint) = venue.nearestTable(toCampus: campusPoint, level: tableLevel) else { continue }
 
             return LocationHit(
                 mapID: venue.id,
@@ -3294,15 +3309,18 @@ final class UnifiedBigSightScene: SKScene {
         dynamicRoot.removeAllChildren()
         destinationRoot.removeAllChildren()
 
-        if let destination {
+        let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
+        if let destination,
+            venuesByMapID[destination.sceneID.mapID].map({ isShown(destination.tableID, in: $0) }) ?? true
+        {
             addDestinationMarker(destination)
         }
         rebuildUserOverlay(locatedUser)
 
-        let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
         for match in searchMatches {
             guard let venue = venuesByMapID[match.mapID],
                   let table = venue.scene.tableByID[match.tableID],
+                  isShown(table.id, in: venue),
                   let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
@@ -3317,6 +3335,7 @@ final class UnifiedBigSightScene: SKScene {
         for circle in primarySharedPlanCircles {
             guard let venue = venuesByMapID[circle.mapID],
                   let table = venue.scene.tableByID[circle.tableID],
+                  isShown(table.id, in: venue),
                   let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
@@ -3342,6 +3361,7 @@ final class UnifiedBigSightScene: SKScene {
         for bookmark in bookmarks {
             guard let venue = venuesByMapID[bookmark.mapID],
                   let table = venue.scene.tableByID[bookmark.tableID],
+                  isShown(table.id, in: venue),
                   let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
@@ -3361,6 +3381,7 @@ final class UnifiedBigSightScene: SKScene {
         let scene = venue.scene
 
         if let selectedTableID, let table = scene.tableByID[selectedTableID],
+            isShown(table.id, in: venue),
             let tableTransform = venue.transform(for: table.id)
         {
             addRectOverlay(
@@ -3377,6 +3398,7 @@ final class UnifiedBigSightScene: SKScene {
         if zoomFactor >= 32, !searchActive {
             for placement in circlePlacements {
                 guard let table = scene.tableByID[placement.tableID],
+                    isShown(table.id, in: venue),
                     let image = circleArtwork[placement.circleID],
                     let tableTransform = venue.transform(for: table.id)
                 else { continue }
@@ -3424,6 +3446,13 @@ final class UnifiedBigSightScene: SKScene {
             }
         }
 
+    }
+
+    /// Whether the table's overlays draw: on the vector map, only on its
+    /// hall's level.
+    private func isShown(_ tableID: CatalogMapTable.ID, in venue: BigSightVenuePlacement) -> Bool {
+        guard let tableLevel else { return true }
+        return venue.shows(tableID, on: tableLevel)
     }
 
     /// A plan circle's state glyph centred in its space (§5.20), so the
@@ -3550,6 +3579,7 @@ final class UnifiedBigSightScene: SKScene {
 
         for placement in placements {
             guard let table = scene.tableByID[placement.tableID],
+                isShown(table.id, in: venue),
                 let campusTransform = venue.transform(for: table.id)
             else { continue }
             let path = pathsByGenre[placement.genreID] ?? CGMutablePath()
@@ -3637,6 +3667,7 @@ final class UnifiedBigSightScene: SKScene {
     ) -> Int {
         var hasher = Hasher()
         hasher.combine(selectedMapID)
+        hasher.combine(tableLevel)
         hasher.combine(selectedTableID)
         hasher.combine(placements.count)
         placements.forEach { hasher.combine($0.circleID) }

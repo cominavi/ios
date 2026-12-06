@@ -2101,6 +2101,64 @@
         }
       }
     },
+    "Floor" : {
+      "comment" : "VoiceOver name of the map's level switcher",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フロア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "층"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "楼层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樓層"
+          }
+        }
+      }
+    },
+    "Floor %lld" : {
+      "comment" : "VoiceOver name of a map level, e.g. Floor 4",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld階"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld층"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld樓"
+          }
+        }
+      }
+    },
     "Has item list" : {
       "localizations" : {
         "ja" : {
@@ -2545,6 +2603,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些是根據公開資訊自動推算的結果。請先確認原始貼文和攤位配置，再據此判斷"
+          }
+        }
+      }
+    },
+    "to %@" : {
+      "comment" : "Beside stairs, an escalator or an elevator on the map: the floors it leads to, e.g. to 4F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通往%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通往%@"
           }
         }
       }

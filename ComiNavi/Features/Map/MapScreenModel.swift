@@ -193,6 +193,15 @@ final class MapScreenModel {
     private(set) var locatedUser: LocatedMapUser?
     private(set) var destination: MapDestination?
     var selection: Selection?
+    /// The level the vector map shows (`VenueStyleFilter.levels`), 1F by
+    /// default. It is kept in `levelDefaults`, so it survives leaving the
+    /// Map tab and a relaunch.
+    private(set) var venueLevel: Int {
+        didSet {
+            guard venueLevel != oldValue else { return }
+            levelDefaults.set(venueLevel, forKey: Self.venueLevelDefaultsKey)
+        }
+    }
 
     @ObservationIgnored private let catalog: any MapCatalog
     @ObservationIgnored private let detailArtworkLoader: (any CircleDetailArtworkLoading)?
@@ -201,6 +210,11 @@ final class MapScreenModel {
     @ObservationIgnored private let primarySharedPlanProvider:
         (any PrimarySharedPlanCircleProviding)?
     @ObservationIgnored let eventNumber: Int
+    /// Which level shows a table; nil on the raster map, which has no
+    /// levels and no level switcher.
+    @ObservationIgnored let levelResolver: VenueLevelResolver?
+    @ObservationIgnored private let levelDefaults: UserDefaults
+    static let venueLevelDefaultsKey = "cominavi.map.venueLevel"
     @ObservationIgnored private let artworkCache = NSCache<NSNumber, CGImage>()
     @ObservationIgnored private var sceneCache: [CatalogMapScene.ID: CatalogMapScene] = [:]
     @ObservationIgnored private var sceneTask: Task<Void, Never>?
@@ -253,10 +267,16 @@ final class MapScreenModel {
         detailArtworkLoader: (any CircleDetailArtworkLoading)? = nil,
         userPlanStore: any UserPlanStoring,
         bookmarkSyncCoordinator: BookmarkSyncCoordinator? = nil,
-        primarySharedPlanProvider: (any PrimarySharedPlanCircleProviding)? = nil
+        primarySharedPlanProvider: (any PrimarySharedPlanCircleProviding)? = nil,
+        levelResolver: VenueLevelResolver? = nil,
+        levelDefaults: UserDefaults = .standard
     ) {
         self.days = days
         self.eventNumber = eventNumber
+        self.levelResolver = levelResolver ?? .current(eventNumber: eventNumber)
+        self.levelDefaults = levelDefaults
+        let storedLevel = levelDefaults.integer(forKey: Self.venueLevelDefaultsKey)
+        venueLevel = VenueStyleFilter.levels.contains(storedLevel) ? storedLevel : VenueStyleFilter.defaultLevel
         let initialDay = selectedDay ?? days.first?.dayIndex ?? 1
         self.selectedDay = initialDay
         self.selectedMapID =
@@ -575,6 +595,44 @@ final class MapScreenModel {
         self.destination = destination
         selection = nil
         setSearchPresented(false)
+        if let table = loadedTable(destination.tableID, in: destination.sceneID) {
+            showLevel(of: table, mapID: destination.sceneID.mapID)
+        }
+    }
+
+    // MARK: Levels
+
+    /// Whether the map shows the level switcher: only the vector map has
+    /// levels. The shipping raster map keeps its look until acceptance
+    /// round 1 (cominavi/cominavi#70 decision 12).
+    var showsLevelControl: Bool { levelResolver != nil }
+
+    func select(level: Int) {
+        guard VenueStyleFilter.levels.contains(level) else { return }
+        venueLevel = level
+    }
+
+    /// The level of a search result when the map does not show it now, so
+    /// the result can say where it is; nil when it is on the current level.
+    func otherLevel(of result: SearchResult) -> Int? {
+        guard let levels = levelResolver?.levels(of: result.table, mapID: result.mapID),
+            !levels.contains(venueLevel)
+        else { return nil }
+        return VenueLevels.level(showing: levels, current: venueLevel)
+    }
+
+    /// Changes to the level of the table's hall when the map does not show
+    /// it: a selected circle, a search result, a destination.
+    private func showLevel(of table: CatalogMapTable, mapID: Int) {
+        guard let levelResolver else { return }
+        venueLevel = levelResolver.level(showing: table, mapID: mapID, current: venueLevel)
+    }
+
+    private func loadedTable(_ tableID: CatalogMapTable.ID, in sceneID: CatalogMapScene.ID) -> CatalogMapTable? {
+        if let venue = campusScene?.venues.first(where: { $0.scene.id == sceneID }) {
+            return venue.scene.tableByID[tableID]
+        }
+        return (sceneCache[sceneID] ?? (scene?.id == sceneID ? scene : nil))?.tableByID[tableID]
     }
 
     func clearDestination() {
@@ -662,6 +720,7 @@ final class MapScreenModel {
 
     func select(table: CatalogMapTable, preferredSubspace: Int) {
         selectionTask?.cancel()
+        showLevel(of: table, mapID: selectedMapID)
         selection = Selection(
             table: table,
             preferredSubspace: preferredSubspace,

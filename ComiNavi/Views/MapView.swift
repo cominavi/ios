@@ -209,6 +209,15 @@ struct MapView: View {
                     }
                 }
 
+                // Every level, whatever part of the venue is on screen, so
+                // no hall is ever out of reach (cominavi/cominavi#70
+                // decision 7). Only the vector map has levels.
+                if model.showsLevelControl, model.campusScene != nil {
+                    MapLevelSwitcher(selectedLevel: model.venueLevel) { level in
+                        model.select(level: level)
+                    }
+                }
+
                 MapLocationControls(
                     location: model.locatedUser,
                     destination: model.destination,
@@ -486,6 +495,7 @@ struct MapView: View {
                     locatedUser: model.locatedUser,
                     destination: model.destination,
                     locationFocusBottomInset: currentLocationMapBottomInset,
+                    venueLevel: model.venueLevel,
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
                         mapRotation = rotation
@@ -1370,7 +1380,7 @@ private struct MapSearchResultsList: View {
                 ForEach(model.searchResultGroups) { group in
                     Section {
                         ForEach(group.results) { result in
-                            MapSearchResultRow(result: result) {
+                            MapSearchResultRow(result: result, otherLevel: model.otherLevel(of: result)) {
                                 onSelect(result)
                             }
                             if result.id != group.results.last?.id {
@@ -1418,6 +1428,9 @@ private struct MapSearchResultsList: View {
 
 private struct MapSearchResultRow: View {
     let result: MapScreenModel.SearchResult
+    /// The result's level when the map shows another one. A tap changes to
+    /// it; until then the row says where the circle is.
+    var otherLevel: Int? = nil
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1473,21 +1486,73 @@ private struct MapSearchResultRow: View {
     }
 
     private var address: some View {
-        Text(verbatim: result.address.displayText(.short))
-            .font(.spaceCode)
-            .foregroundStyle(.secondary)
-            .singleLineToken()
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.xSmall) {
+            Text(verbatim: result.address.displayText(.short))
+                .font(.spaceCode)
+                .foregroundStyle(.secondary)
+                .singleLineToken()
+            if let otherLevel {
+                StatusBadge(Text(verbatim: VenueLevels.name(otherLevel)))
+                    .accessibilityIdentifier("map-search-result-level-\(otherLevel)")
+            }
+        }
     }
 
     private var displayName: String {
         result.circleName.isEmpty ? String(localized: "No circle assigned") : result.circleName
     }
 
-    /// The same short address as the visible text.
+    /// The same short address as the visible text, and the level when the
+    /// map shows another one.
     private var accessibilityLabel: String {
-        [displayName, result.penName, result.address.formatted(.short)]
+        [displayName, result.penName, result.address.formatted(.short), otherLevel.map(VenueLevels.accessibilityName) ?? ""]
             .filter { !$0.isEmpty }
             .joined(separator: ", ")
+    }
+}
+
+/// The level switcher of the vector map: 4F, 2F and 1F stacked as the
+/// floors are, the shown level filled. A custom control in the map chrome's
+/// own surface, one VoiceOver button per level.
+private struct MapLevelSwitcher: View {
+    let selectedLevel: Int
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(VenueLevels.switcherOrder, id: \.self) { level in
+                let isSelected = level == selectedLevel
+                Button {
+                    onSelect(level)
+                } label: {
+                    Text(verbatim: VenueLevels.name(level))
+                        .font(.control.monospacedDigit())
+                        // The capsule keeps the map controls' fixed 44 pt
+                        // width, so the text stops growing at XXXL.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(isSelected ? Color.onAccentFill : Color.primary)
+                        .frame(width: HitArea.minimum, height: HitArea.minimum)
+                        .background {
+                            if isSelected {
+                                // Inset by 4 pt, concentric with the 44 pt capsule.
+                                Circle()
+                                    .fill(Color.accentFill)
+                                    .padding(Spacing.xSmall)
+                            }
+                        }
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(VenueLevels.accessibilityName(level))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("map-level-\(level)")
+            }
+        }
+        .mapChromeSurface(.capsule)
+        .sensoryFeedback(.selection, trigger: selectedLevel)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Floor", comment: "VoiceOver name of the map's level switcher"))
+        .accessibilityIdentifier("map-level-switcher")
     }
 }
 
