@@ -148,7 +148,10 @@ struct ContentView: View {
         // "Copy to Circle.ms" also catches up when the app opens, a catalog
         // opens or the account is verified, not only when Profile is open.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { CirclemsAutoCopy.shared.copyIfDue() }
+            if phase == .active {
+                CirclemsAutoCopy.shared.copyIfDue()
+                refreshEventLayer()
+            }
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
             if verified { CirclemsAutoCopy.shared.copyIfDue() }
@@ -162,6 +165,7 @@ struct ContentView: View {
             catalogLibrary.dismissError()
         }
         .onChange(of: readyDataSourceID, initial: true) {
+            refreshEventLayer()
             restoreRememberedDay()
             handlePendingSharedLocation()
             CirclemsAutoCopy.shared.copyIfDue()
@@ -195,6 +199,15 @@ struct ContentView: View {
 
     /// The open catalog, or nil while the first catalog is still loading. A
     /// catalog that is being replaced stays ready until its successor is.
+    /// Asks the service for a corrected event layer at launch, on opening a
+    /// catalog and on each return to the foreground, so the map shows it
+    /// without an app update. Only the vector map draws it.
+    private func refreshEventLayer() {
+        guard VectorBaseMapSwitch.isEnabled, let circle = readyDataSource else { return }
+        let comiketNo = EventLayerComiket.number(forCatalog: circle.comiket.number)
+        Task { await EventLayerStore.shared.refresh(comiketNo: comiketNo) }
+    }
+
     private var readyDataSource: CirclemsDataSource? {
         guard let dataSource = catalogLibrary.dataSource,
               dataSource.readiness == .ready
