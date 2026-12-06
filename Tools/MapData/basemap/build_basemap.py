@@ -512,15 +512,24 @@ PLAN_VERTICALS = [
     ("vertical.east-galleria-escalator-07", "escalator", [1, 2], 1, "east", (444.4, 472.8),
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
     # The plan's elevator symbol (a car in a shaft, its door marked) at the same
-    # place on page 1 and page 2, at the room fronts: by E3's stair core and by
-    # E5. A third shaft, deep in the room row near E3's west end, opens on no
-    # walkway that the plan shows, so the map leaves it out.
+    # place on page 1 and page 2. The venue's wheelchair guide (WHEELCHAIR_GUIDE_URL,
+    # page 2) marks the same four in the Galleria on both floors: by E3's west
+    # end and the stair core east of it, by E4's west end, and at E4's east end
+    # on the way to the East Hall underground parking.
+    ("vertical.east-galleria-elevator-e3-west", "elevator", [1, 2], 1, "east", (287.8, 462.8),
+     "ガレリアエレベーター（東3西側）", "Galleria elevator (by E3, west)",
+     "In the room row on E3's side of the Galleria, near its west end, off a lobby between the rooms; "
+     "page 2 and the wheelchair guide draw it at the same place"),
     ("vertical.east-galleria-elevator-e3", "elevator", [1, 2], 1, "east", (330.7, 468.1),
      "ガレリアエレベーター（東3）", "Galleria elevator (by E3)",
      "In the room row on E3's side of the Galleria, east of E3's stair core; page 2 draws the shaft at the same place"),
-    ("vertical.east-galleria-elevator-e5", "elevator", [1, 2], 1, "east", (394.1, 485.6),
-     "ガレリアエレベーター（東5）", "Galleria elevator (by E5)",
-     "In the room row on E4-E6's side of the Galleria, by E5's east end; page 2 draws the shaft at the same place"),
+    ("vertical.east-galleria-elevator-e4", "elevator", [1, 2], 1, "east", (394.1, 485.6),
+     "ガレリアエレベーター（東4）", "Galleria elevator (by E4)",
+     "In the room row on E4-E6's side of the Galleria, by E4's west end; page 2 draws the shaft at the same place"),
+    ("vertical.east-parking-elevator", "elevator", [1, 2], 1, "east", (437.1, 490.7),
+     "東駐車場方面エレベーター", "Elevator toward the East Hall underground parking",
+     "South of the Galleria at E4's east end, beside the stairs, off a lobby behind the accessible toilet; "
+     "page 2 and the wheelchair guide draw it at the same place"),
     ("vertical.s1-entrance-escalators", "escalator", [1, 2], 2, "south", (674.6, 202.3),
      "南1ホール入口エスカレーター", "S1 entrance escalators",
      "From the South Halls 2F passage down into S1, near its corner by S2: an up and a down lane "
@@ -766,6 +775,7 @@ GALLERIA_2F_VOIDS = [
     rect(421.1, 398.2, 444.4, 406.1), rect(421.1, 410.4, 434.2, 418.3),
 ]
 WALKWAY_HOLES = {"walkway.east-galleria-2f": GALLERIA_2F_VOIDS}
+WHEELCHAIR_GUIDE_URL = "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf"
 
 # (id, kind, levels, page, building transform, ring, ja, en, note)
 WALKWAYS = [
@@ -773,8 +783,18 @@ WALKWAYS = [
      _galleria_1f(), "ガレリア", "Galleria",
      "East Galleria, 1F concourse between the room rows, with a bay to each bank of hall doors"),
     ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
-     [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
+     # At the east end the walk takes in the lobby west of the doors to the
+     # Entrance Hall, in front of the parking elevator (x 435-441).
+     [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 422.4),
+      (435.0, 422.4), (435.0, 418.5), (262.0, 418.5)],
      "ガレリア", "Galleria", "East Galleria, 2F walkway, without the voids over the 1F concourse"),
+    ("walkway.east-e3-west-lift-lobby-1f", "corridor", [1], 1, "east",
+     rect(283.0, 465.3, 291.3, 470.0), "ガレリアエレベーターホール（東3西側）", "Galleria elevator lobby (by E3, west)",
+     "1F, between the rooms on E3's side of the Galleria, from the concourse to the elevator's door"),
+    ("walkway.east-parking-lift-lobby-1f", "corridor", [1], 1, "east",
+     [(433.0, 483.3), (436.1, 483.3), (436.1, 487.0), (439.0, 487.0), (439.0, 492.5), (433.0, 492.5)],
+     "東駐車場方面エレベーターホール", "Lobby to the East Hall underground parking",
+     "1F, from the Galleria past the accessible toilet to the parking elevator and the stairs beside it"),
     ("walkway.entrance-hall", "corridor", [2], 2, "conference-2f",
      rect(526.0, 392.0, 597.0, 424.5), "エントランスホール", "Entrance Hall", "2F"),
     ("walkway.entrance-plaza", "plaza", [2], 2, "conference-2f",
