@@ -1,5 +1,5 @@
 {
- "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk, a smoking area, stations and station exits. Selected from one Overpass query of the Big Sight area. (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk and the two stations. Selected from one Overpass query of the Big Sight area. (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
  "timestamp_osm_base": "2026-12-06T01:06:19Z",
  "elements": [
   {
@@ -266,17 +266,6 @@
   },
   {
    "type": "node",
-   "id": 4359537867,
-   "lat": 35.6291328,
-   "lon": 139.7939653,
-   "tags": {
-    "amenity": "smoking_area",
-    "level": "0",
-    "smoking": "yes"
-   }
-  },
-  {
-   "type": "node",
    "id": 3349961080,
    "lat": 35.6302189,
    "lon": 139.7913707,
@@ -332,39 +321,6 @@
     "wheelchair": "yes",
     "wikidata": "Q841567",
     "wikipedia": "ja:国際展示場駅"
-   }
-  },
-  {
-   "type": "node",
-   "id": 3848447088,
-   "lat": 35.634295,
-   "lon": 139.7917309,
-   "tags": {
-    "entrance": "yes",
-    "railway": "train_station_entrance",
-    "ref": "2"
-   }
-  },
-  {
-   "type": "node",
-   "id": 1915336815,
-   "lat": 35.6341301,
-   "lon": 139.7914288,
-   "tags": {
-    "entrance": "yes",
-    "railway": "train_station_entrance",
-    "ref": "3"
-   }
-  },
-  {
-   "type": "node",
-   "id": 3851094723,
-   "lat": 35.6345049,
-   "lon": 139.7920972,
-   "tags": {
-    "entrance": "yes",
-    "railway": "train_station_entrance",
-    "ref": "3"
    }
   }
  ]

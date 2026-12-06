@@ -459,6 +459,7 @@ def _east_rows(doors_or_floor):
 # (FLOOR_GUIDE_URL, an axonometric drawing, not to scale) says what is where;
 # a position comes from OpenStreetMap where it has the place, else from a plan.
 FLOOR_GUIDE_URL = "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf"
+SMOKING_PLAN_URL = "https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf"
 
 # (id, kind, level, OpenStreetMap element in osm-facilities.json, ja, en, note)
 OSM_FACILITIES = [
@@ -493,34 +494,46 @@ OSM_FACILITIES = [
      "ATM", "ATM", "The floor guide's G, Entrance Hall 2F"),
     ("facility.information-entrance-hall", "information", 2, "node/5015860104",
      "総合案内所", "Information", "The floor guide's information mark, Entrance Hall 2F"),
-    ("facility.smoking-west-atrium", "smoking", 1, "node/4359537867",
-     "喫煙所", "Smoking area", "The floor guide's smoking mark, outside the West Atrium's south side (1F)"),
     ("facility.station-tokyo-big-sight", "station", 2, "node/3349961080",
      "東京ビッグサイト駅（ゆりかもめ）", "Tokyo Big Sight Station (Yurikamome)",
      "Elevated; the deck from the Entrance Plaza (2F) leads to it"),
     ("facility.station-kokusai-tenjijo", "station", 1, "node/6214783969",
      "国際展示場駅（りんかい線）", "Kokusai-tenjijo Station (Rinkai Line)", "Underground; entrances at street level"),
-    ("facility.station-exit-kokusai-tenjijo-2", "stationExit", 1, "node/3848447088",
-     "国際展示場駅 出入口2", "Kokusai-tenjijo Station, entrance 2", "OpenStreetMap ref 2"),
-    ("facility.station-exit-kokusai-tenjijo-3a", "stationExit", 1, "node/1915336815",
-     "国際展示場駅 出入口3", "Kokusai-tenjijo Station, entrance 3", "OpenStreetMap ref 3"),
-    ("facility.station-exit-kokusai-tenjijo-3b", "stationExit", 1, "node/3851094723",
-     "国際展示場駅 出入口3", "Kokusai-tenjijo Station, entrance 3", "OpenStreetMap ref 3 (a second node)"),
 ]
 
 # Places that OpenStreetMap does not have: a point on the campus plan, read
-# from where the floor guide draws the place among plan features (toilets,
-# lifts, hall corners). About +-15 m.
-# (id, kind, level, building transform, page, (x, y), ja, en, note)
+# from where a venue document draws the place among plan features (toilets,
+# lifts, stairs, hall corners). About +-10 m.
+# (id, kind, level, building transform, plane, (x, y), ja, en, url of the source, note)
 PLAN_FACILITIES = [
-    ("facility.first-aid-east", "firstAid", 1, "east", 1, (433.0, 485.0), "救護室", "First aid room (East)",
-     "The floor guide's first-aid mark: East Galleria 1F at E4's end, between a lift and the toilet block"),
+    ("facility.first-aid-east", "firstAid", 1, "east", 1, (443.0, 492.0), "救護室", "First aid room (East)",
+     FLOOR_GUIDE_URL, "The floor guide's first-aid mark: East Galleria 1F at E4's end; the room beside the stair "
+     "at the end of E4 on the venue's East 4 plan (E_E4_c.pdf)"),
     ("facility.first-aid-west", "firstAid", 1, "west", 1, (592.0, 386.0), "救護室", "First aid room (West)",
-     "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1"),
+     FLOOR_GUIDE_URL, "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1"),
     ("facility.information-galleria", "information", 2, "east", 2, (450.0, 408.0),
-     "東展示棟 案内所", "Information (East Halls)",
-     "The floor guide's information mark and the wheelchair guide's East Information Desk: the Galleria's "
-     "end by the bridge to the Entrance Hall (2F)"),
+     "東展示棟 案内所（催事により開設）", "Information (East Halls; open for some events)",
+     FLOOR_GUIDE_URL, "The floor guide's information mark and the wheelchair guide's East Information Desk: the "
+     "Galleria's end by the bridge to the Entrance Hall (2F)"),
+    # Diagram 13 of the venue's facilities manual (page 19, "Designated Smoking
+    # Areas") is the campus plan at a smaller scale; each floor's panel is
+    # registered to the plan (OpenCV ECC, correlation 0.29-0.48).
+    ("facility.smoking-galleria-west", "smoking", 2, "east", 2, (266.7, 395.6), "喫煙所", "Smoking area (Galleria, west end)",
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: the Galleria's west end"),
+    ("facility.smoking-galleria-east", "smoking", 2, "east", 2, (457.0, 398.1), "喫煙所", "Smoking area (Galleria, east end)",
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: the Galleria's end beside the Connecting Bridge"),
+    ("facility.smoking-bridge", "smoking", 2, (("east", 457.0), ("conference-2f", 526.0)), 2, (494.0, 467.7),
+     "喫煙所", "Smoking area (walkway to the Entrance Hall)",
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: beside the covered walkway from the Connecting Bridge to the "
+     "Entrance Hall"),
+    ("facility.smoking-east-link-space", "smoking", 1, "east", 1, (264.4, 462.3), "喫煙所", "Smoking area (East, by E8)",
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, between E8 and E3 at the Galleria's west end"),
+    ("facility.smoking-west-atrium", "smoking", 1, "west", 1, (656.1, 442.9), "喫煙所", "Smoking area (West Atrium)",
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, south-east of the Atrium"),
+    ("facility.smoking-conference", "smoking", 1, "conference", 1, (594.2, 498.9), "喫煙所",
+     "Smoking area (Conference Tower)", SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: by the Conference Tower"),
+    ("facility.smoking-rooftop", "smoking", 4, "west", "4F", (421.0, 310.0), "喫煙所", "Smoking area (Rooftop)",
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 4F: on the Rooftop Exhibition Area, east of the Atrium void"),
 ]
 
 # Places that neither OpenStreetMap nor a plan shows: the floor guide's mark,
@@ -529,7 +542,7 @@ PLAN_FACILITIES = [
 # (id, kind, level, (lng, lat), ja, en, note)
 GUIDE_FACILITIES = [
     ("facility.luggage-entrance-hall", "luggage", 2, (139.794775, 35.6300391),
-     "ビジター&ビジネスセンター（荷物一時預かり）", "Visitor & Business Center (luggage storage)",
+     "ビジター&ビジネスセンター（荷物一時預かり・宅配便）", "Visitor & Business Center (luggage storage, parcel delivery)",
      "The floor guide's F, Entrance Hall 2F; fitted on its shops B, 4, G and 2"),
     ("facility.food-daikichi", "food", 1, (139.7950138, 35.6310584),
      "うどんとおむすび 大吉", "Udon & Omusubi Daikichi",
@@ -537,8 +550,6 @@ GUIDE_FACILITIES = [
     ("facility.food-cc-curry", "food", 2, (139.7981695, 35.6322301),
      "カレーショップ C&C ダイニング", "C&C Curry Shop Dining",
      "The floor guide's 13, East Galleria 2F; fitted on its shops C, 10, 11 and 12"),
-    ("facility.smoking-galleria", "smoking", 2, (139.7960316, 35.6306596),
-     "喫煙所", "Smoking area", "The floor guide's smoking mark by the Galleria's end (2F); fitted on its shops C, 10, 11 and 12"),
 ]
 
 # (id, kind, levels, page, building transform, ring, ja, en, note)
@@ -738,12 +749,15 @@ def build(osm_path):
             name={"ja": ja, "en": en}, levels=[level],
             source={"kind": "osm", "url": f"https://www.openstreetmap.org/{element}", "osm": element, "note": note},
             checkedOn=CHECKED_ON))
-    for fid, kind, level, building, page, (x, y), ja, en, note in PLAN_FACILITIES:
+    for fid, kind, level, building, plane, (x, y), ja, en, url, note in PLAN_FACILITIES:
+        # plane: 1 or 2 (the page of the campus plan), or "4F" (the 4F inset of page 1)
+        inset4f, page = plane == "4F", 1 if plane == "4F" else plane
+        where = "the 4F inset of page 1" if inset4f else f"page {page}"
         features.append(feature(
-            point(*plan_to_lnglat(x, y, building, page=page)), id=fid, **{"class": "facility"}, kind=kind,
-            name={"ja": ja, "en": en}, levels=[level],
-            source={"kind": "official", "url": FLOOR_GUIDE_URL,
-                    "note": f"{note}; the point is on the campus plan ({PLAN_URL}), page {page}"},
+            point(*plan_to_lnglat(x, y, building, page=page, inset4f=inset4f)), id=fid, **{"class": "facility"},
+            kind=kind, name={"ja": ja, "en": en}, levels=[level],
+            source={"kind": "official", "url": url,
+                    "note": f"{note}; the point is on the campus plan ({PLAN_URL}), {where}"},
             checkedOn=CHECKED_ON))
     for fid, kind, level, (lng, lat), ja, en, note in GUIDE_FACILITIES:
         features.append(feature(
