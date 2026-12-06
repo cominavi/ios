@@ -224,7 +224,7 @@ FACILITY_ICONS: dict[str, dict[str, str]] = {
 # web preview mark the others `facilityGroup: "member"`, and the leader's
 # `groupLabel` lists the group's names. The leader is the facility with the
 # lowest `FACILITY_PRIORITY` (then the lowest id): the accessible toilet of a
-# toilet block. The icons are drawn in this order too.
+# toilet block. The icons draw in this order too, the leader's on top.
 FACILITY_GROUP_METERS = 15
 FACILITY_GROUPS = {"accessibleToilet": "toilet"}
 FACILITY_PRIORITY = {"accessibleToilet": 0, "firstAid": 1, "information": 1, "toilet": 2}
@@ -237,9 +237,11 @@ def facility_icon_layout() -> dict[str, Any]:
     image: list[Any] = ["match", ["get", "kind"]]
     for kind in FACILITY_ICONS:
         image += [kind, f"facility-{kind}"]
+    # MapLibre draws a higher key on top: the leaders' order, reversed, so an
+    # accessible toilet draws over a shop it overlaps.
     priority: list[Any] = ["match", ["get", "kind"]]
     for kind, key in FACILITY_PRIORITY.items():
-        priority += [kind, key]
+        priority += [kind, FACILITY_PRIORITY_OTHER - key]
     return {
         "icon-image": [*image, "facility-other"],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 16.5, 0.75, 18, 1],
@@ -247,7 +249,7 @@ def facility_icon_layout() -> dict[str, Any]:
         "icon-ignore-placement": False,
         "icon-rotation-alignment": "viewport",
         "icon-pitch-alignment": "viewport",
-        "symbol-sort-key": [*priority, FACILITY_PRIORITY_OTHER],
+        "symbol-sort-key": [*priority, 0],
     }
 
 

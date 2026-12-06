@@ -2505,14 +2505,14 @@
             "kind"
           ],
           "accessibleToilet",
-          0,
+          3,
           "firstAid",
-          1,
-          "information",
-          1,
-          "toilet",
           2,
-          3
+          "information",
+          2,
+          "toilet",
+          1,
+          0
         ]
       }
     }

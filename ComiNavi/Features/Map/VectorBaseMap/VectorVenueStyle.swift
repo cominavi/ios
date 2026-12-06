@@ -422,6 +422,8 @@ enum VectorVenueStyle {
             else { return nil }
             var filter = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
             if facilityLayerIDs.contains(id), !hiddenFacilityIDs.isEmpty {
+                // A hidden group leader's open members draw on their own.
+                filter = FacilityIcons.filter(filter, showingMembersOf: hiddenFacilityIDs)
                 filter.append(["!", ["in", ["get", "id"], ["literal", hiddenFacilityIDs]]])
             }
             return (id, filter)

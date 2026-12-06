@@ -54,13 +54,37 @@ enum FacilityIcons {
         return table
     }
 
+    static let metresPerDegree = 111_320.0
+    static let venueLatitude = 35.63
+
+    /// The venue styles' filter clause that leaves the group members out.
+    static var memberClause: [Any] { ["!=", ["get", "facilityGroup"], "member"] }
+
+    /// The facility layers' filter with the members of a hidden leader
+    /// drawn again: a closed area can close a toilet block's leader and not
+    /// all of its members (`VectorVenueStyle.filters`).
+    static func filter(_ filter: [Any], showingMembersOf hiddenLeaders: [String]) -> [Any] {
+        let clause = String(decoding: try! JSONSerialization.data(withJSONObject: memberClause), as: UTF8.self)
+        func rewrite(_ value: Any) -> Any {
+            guard let array = value as? [Any] else { return value }
+            if let data = try? JSONSerialization.data(withJSONObject: array),
+                String(decoding: data, as: UTF8.self) == clause
+            {
+                return ["any", memberClause, ["in", ["get", "groupLeader"], ["literal", hiddenLeaders]]] as [Any]
+            }
+            return array.map(rewrite)
+        }
+        return filter.map(rewrite)
+    }
+
     /// A copy of the base map in which the facilities of each group draw
     /// one icon and one label: a toilet block's men's, women's and
     /// accessible toilets. Facilities of one group (`Table.groups`, else the
     /// kind) on the same levels within `groupMeters` of another of them are
     /// one group. Its leader, the lowest `priority`, then the lowest id, gets
     /// `groupLabel`, the group's labels one per line; the others get
-    /// `facilityGroup: "member"`, which the venue styles do not draw. The web
+    /// `facilityGroup: "member"`, which the venue styles do not draw, and
+    /// `groupLeader`, the leader's id. The web
     /// preview (`Tools/MapPreview/web/app.js`) groups the same way. Run it
     /// after `VenueBaseMap.withLabels`.
     static func withGroups(_ collection: [String: Any], table: Table = table) -> [String: Any] {
@@ -82,11 +106,12 @@ enum FacilityIcons {
                 let geometry = feature["geometry"] as? [String: Any], geometry["type"] as? String == "Point",
                 let coordinates = geometry["coordinates"] as? [Double], coordinates.count >= 2
             else { continue }
-            // Metres on a local plane: the venue is a few hundred metres wide.
-            let metres = 111_320.0
+            // Metres on a local plane at the venue's latitude: the venue is a
+            // few hundred metres wide.
             points.append(Point(
                 index: index, id: id, kind: kind, levels: (properties["levels"] as? [Int]) ?? [],
-                x: coordinates[0] * metres * cos(coordinates[1] * .pi / 180), y: coordinates[1] * metres))
+                x: coordinates[0] * metresPerDegree * cos(venueLatitude * .pi / 180),
+                y: coordinates[1] * metresPerDegree))
         }
         var parent = Array(points.indices)
         func root(_ i: Int) -> Int {
@@ -123,6 +148,7 @@ enum FacilityIcons {
                     if !labels.isEmpty { properties["groupLabel"] = labels.joined(separator: "\n") }
                 } else {
                     properties["facilityGroup"] = "member"
+                    properties["groupLeader"] = ordered[0].id
                 }
                 features[point.index]["properties"] = properties
             }

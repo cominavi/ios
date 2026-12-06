@@ -26,11 +26,12 @@ final class FacilityIconsTests: XCTestCase {
     }
 
     func testAToiletBlockDrawsOneIconWithItsNamesUnderTheAccessibleToilet() throws {
-        func point(_ id: String, _ kind: String, east metres: Double, levels: [Int] = [1]) -> [String: Any] {
-            // 1 m east is about 1.1e-5 degrees at the venue's latitude.
+        func point(_ id: String, _ kind: String, east metres: Double, north: Double = 0, levels: [Int] = [1]) -> [String: Any] {
+            // 1 m east is about 1.1e-5 degrees at the venue's latitude, 1 m
+            // north about 9e-6.
             [
                 "type": "Feature",
-                "geometry": ["type": "Point", "coordinates": [139.79 + metres * 1.1e-5, 35.63]] as [String: Any],
+                "geometry": ["type": "Point", "coordinates": [139.79 + metres * 1.1e-5, 35.63 + north / 111_320]] as [String: Any],
                 "properties": ["id": id, "class": "facility", "kind": kind, "levels": levels, "label": id] as [String: Any],
             ]
         }
@@ -44,6 +45,12 @@ final class FacilityIconsTests: XCTestCase {
                 point("t-far", "toilet", east: 40),
                 point("t-upstairs", "toilet", east: 2, levels: [2]),
                 point("station", "station", east: 1),
+                // 13 m apart north to south: one group.
+                point("n-south", "smoking", east: 100),
+                point("n-north", "smoking", east: 100, north: 13),
+                // 18 m apart across: two.
+                point("f-a", "food", east: 200),
+                point("f-b", "food", east: 210, north: 15),
             ],
         ]
         let grouped = FacilityIcons.withGroups(collection)
@@ -58,6 +65,10 @@ final class FacilityIconsTests: XCTestCase {
         XCTAssertNil(properties["t-accessible"]?["facilityGroup"])
         XCTAssertEqual(properties["t-men"]?["facilityGroup"] as? String, "member")
         XCTAssertEqual(properties["t-women"]?["facilityGroup"] as? String, "member")
+        XCTAssertEqual(properties["t-men"]?["groupLeader"] as? String, "t-accessible")
+        XCTAssertEqual(properties["n-south"]?["facilityGroup"] as? String, "member")
+        XCTAssertNil(properties["n-north"]?["facilityGroup"])
+        for id in ["f-a", "f-b"] { XCTAssertNil(properties[id]?["facilityGroup"], id) }
         // Another kind, another level, a far toilet and a station stay alone.
         for id in ["food", "t-far", "t-upstairs", "station"] {
             XCTAssertNil(properties[id]?["facilityGroup"], id)
@@ -95,12 +106,33 @@ final class FacilityIconsTests: XCTestCase {
             let key = try XCTUnwrap(layout["symbol-sort-key"] as? [Any])
             let accessible = try XCTUnwrap(key.firstIndex { $0 as? String == "accessibleToilet" })
             let toilet = try XCTUnwrap(key.firstIndex { $0 as? String == "toilet" })
-            XCTAssertLessThan(try XCTUnwrap(key[accessible + 1] as? Double), try XCTUnwrap(key[toilet + 1] as? Double))
+            // MapLibre draws the higher key on top: the accessible toilet.
+            XCTAssertGreaterThan(try XCTUnwrap(key[accessible + 1] as? Double), try XCTUnwrap(key[toilet + 1] as? Double))
             // Above every venue symbol layer, so it is placed first.
             let venueSymbols = layers.enumerated().filter {
                 $0.element["type"] as? String == "symbol" && $0.element["source"] as? String == VectorVenueStyle.baseSourceID
             }
             XCTAssertEqual(venueSymbols.last?.offset, index, name)
         }
+    }
+
+    func testAClosedLeaderLetsItsOpenMembersDraw() throws {
+        let style = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let filters = Dictionary(
+            uniqueKeysWithValues: VectorVenueStyle.filters(
+                venue: style, level: 1, day: 1, hiddenFacilityIDs: ["facility.leader"]
+            ).map { ($0.id, String(decoding: try! JSONSerialization.data(withJSONObject: $0.filter), as: UTF8.self)) })
+        for id in ["venue-facility", "venue-facility-label"] {
+            let filter = try XCTUnwrap(filters[id])
+            XCTAssertTrue(
+                filter.contains(#"["any",["!=",["get","facilityGroup"],"member"],["in",["get","groupLeader"],["literal",["facility.leader"]]]]"#),
+                filter)
+            XCTAssertTrue(filter.contains(#"["!",["in",["get","id"],["literal",["facility.leader"]]]]"#), filter)
+        }
+        // Without hidden facilities, the members stay out.
+        let open = try XCTUnwrap(VectorVenueStyle.filters(venue: style, level: 1, day: 1).first { $0.id == "venue-facility" })
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: open.filter), as: UTF8.self)
+        XCTAssertTrue(json.contains(#"["!=",["get","facilityGroup"],"member"]"#), json)
+        XCTAssertFalse(json.contains("groupLeader"), json)
     }
 }
