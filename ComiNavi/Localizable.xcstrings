@@ -7003,13 +7003,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.ms 즐겨찾기를 동기화하지 못했습니다. 다시 시도해 주세요."
+            "value" : "Circle.ms 즐겨찾기를 동기화하지 못했습니다. 다시 한 번 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法同步 Circle.ms 收藏。请重试"
+            "value" : "无法同步 Circle.ms 收藏。请再试一次"
           }
         },
         "zh-Hant" : {
@@ -27818,13 +27818,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그 다운로드를 재개하지 못했습니다. 다시 시도해 주세요."
+            "value" : "카탈로그 다운로드를 재개하지 못했습니다. 다시 한 번 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法恢复目录下载。请重试"
+            "value" : "无法恢复目录下载。请再试一次"
           }
         },
         "zh-Hant" : {
@@ -27846,19 +27846,19 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그 다운로드가 완료되지 않았습니다. 다시 시도해 주세요."
+            "value" : "카탈로그 다운로드가 완료되지 않았습니다. 다시 한 번 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目录下载不完整。请重试"
+            "value" : "目录下载不完整。请再试一次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目錄下載不完整。請重試"
+            "value" : "目錄下載不完整。請再試一次"
           }
         }
       }
@@ -28496,7 +28496,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登录请求已过期，请重试"
+            "value" : "Google 登录请求已过期，请再试一次"
           }
         },
         "zh-Hant" : {
