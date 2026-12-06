@@ -40,6 +40,19 @@ private struct MapChromeFrames: Equatable {
     var locationControls: CGRect = .zero
     /// The location buttons plus the genre legend above them.
     var trailingColumn: CGRect = .zero
+    /// The genre legend at the top of the trailing column.
+    var legend: CGRect = .zero
+    /// The level switcher and the location buttons, under the callouts.
+    var belowCallouts: CGRect = .zero
+
+    /// The tallest a callout in the trailing column can be: the space
+    /// between the top panel and the controls under it, less the legend.
+    /// Nil until the frames are known.
+    func calloutMaxHeight(showsLegend: Bool) -> CGFloat? {
+        guard !panel.isEmpty, !belowCallouts.isEmpty else { return nil }
+        let legendHeight = showsLegend && !legend.isEmpty ? legend.height + Spacing.small : 0
+        return max(HitArea.minimum * 2, belowCallouts.minY - Spacing.small - panel.maxY - Spacing.small - legendHeight)
+    }
 
     private var hasMap: Bool { map.width > 1 && map.height > 1 }
 
@@ -213,6 +226,9 @@ struct MapView: View {
                         genrePlacements: model.genrePlacements,
                         isExpanded: $isMapLegendExpanded
                     )
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        chromeFrames.legend = $0
+                    }
                 }
 
                 if let selectedFacility, model.phase == .ready {
@@ -227,44 +243,54 @@ struct MapView: View {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         let details = selectedEventFeatures(at: context.date)
                         if !details.isEmpty {
-                            MapEventFeatureCallout(details: details) {
+                            MapEventFeatureCallout(
+                                details: details,
+                                maxHeight: chromeFrames.calloutMaxHeight(
+                                    showsLegend: model.scope == .venue && model.showsGenreOverlay
+                                )
+                            ) {
                                 selectedEventFeatureIDs = []
                             }
                         }
                     }
                 }
 
-                // Every level, whatever part of the venue is on screen, so
-                // no hall is ever out of reach (cominavi/cominavi#70
-                // decision 7). Only the vector map has levels.
-                if model.showsLevelControl, model.campusScene != nil {
-                    MapLevelSwitcher(selectedLevel: model.venueLevel) { level in
-                        model.select(level: level)
+                VStack(alignment: .trailing, spacing: Spacing.small) {
+                    // Every level, whatever part of the venue is on screen, so
+                    // no hall is ever out of reach (cominavi/cominavi#70
+                    // decision 7). Only the vector map has levels.
+                    if model.showsLevelControl, model.campusScene != nil {
+                        MapLevelSwitcher(selectedLevel: model.venueLevel) { level in
+                            model.select(level: level)
+                        }
+                    }
+
+                    MapLocationControls(
+                        location: model.locatedUser,
+                        destination: model.destination,
+                        eventNumber: model.eventNumber,
+                        mode: locationMode,
+                        isManualCompassEnabled: isManualCompassEnabled,
+                        onLocate: locateOrRecenter,
+                        onSetLocation: presentManualLocationPicker,
+                        onSelectManualMode: selectManualLocationMode,
+                        onSelectGPSMode: requestGPSLocationMode,
+                        onToggleManualCompass: {
+                            isManualCompassEnabled.toggle()
+                        },
+                        onFindTable: {
+                            showsDestinationPicker = true
+                        },
+                        onClearDestination: {
+                            model.clearDestination()
+                        }
+                    )
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        chromeFrames.locationControls = $0
                     }
                 }
-
-                MapLocationControls(
-                    location: model.locatedUser,
-                    destination: model.destination,
-                    eventNumber: model.eventNumber,
-                    mode: locationMode,
-                    isManualCompassEnabled: isManualCompassEnabled,
-                    onLocate: locateOrRecenter,
-                    onSetLocation: presentManualLocationPicker,
-                    onSelectManualMode: selectManualLocationMode,
-                    onSelectGPSMode: requestGPSLocationMode,
-                    onToggleManualCompass: {
-                        isManualCompassEnabled.toggle()
-                    },
-                    onFindTable: {
-                        showsDestinationPicker = true
-                    },
-                    onClearDestination: {
-                        model.clearDestination()
-                    }
-                )
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    chromeFrames.locationControls = $0
+                    chromeFrames.belowCallouts = $0
                 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -1612,6 +1638,11 @@ private struct MapLevelSwitcher: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                // The text stops growing at XXXL: a long press shows it
+                // large at the accessibility sizes.
+                .accessibilityShowsLargeContentViewer {
+                    Text(verbatim: VenueLevels.name(level))
+                }
                 .accessibilityLabel(VenueLevels.accessibilityName(level))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("map-level-\(level)")

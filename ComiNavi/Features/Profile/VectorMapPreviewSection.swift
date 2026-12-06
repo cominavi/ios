@@ -3,8 +3,9 @@ import SwiftUI
 /// The "Vector Map (Preview)" switch and the "Event Layer: Comiket 109" day for
 /// acceptance testing of the vector base map (cominavi/cominavi#85, #86).
 /// Profile shows them only where `VectorBaseMapSwitch.isChangeable`: in Debug and Staging builds, and in a
-/// TestFlight build that TestFlight installed. An App Store install never
-/// shows it, even though it runs the same binary.
+/// TestFlight build with the test build tools (`TestBuildTools`) that
+/// TestFlight installed. An App Store install never shows it, and a build
+/// for App Review does not contain the tools at all.
 struct VectorMapPreviewSection: View {
     @AppStorage(VectorBaseMapSwitch.requestKey) private var isRequested = VectorBaseMapSwitch.isEnabled
     /// The day of `EventLayerComiket.previewComiket` to draw, 0 for none.
@@ -56,6 +57,7 @@ struct VectorMapPreviewSection: View {
     /// an install the answer arrives after Profile appears.
     static func isShown() async -> Bool {
         if AppEnvironment.current.build == .testFlight {
+            guard TestBuildTools.isCompiledIn else { return false }
             await AppDistribution.resolve()
         }
         return VectorBaseMapSwitch.isChangeable

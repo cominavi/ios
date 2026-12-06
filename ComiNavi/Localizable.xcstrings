@@ -1851,7 +1851,7 @@
       }
     },
     "Checked %@" : {
-      "comment" : "On the event map: the date a person last checked a feature against its source, e.g. Checked 2026-12-06",
+      "comment" : "On the event map: the date a person last checked a feature against its source, e.g. Checked Dec 6, 2026",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

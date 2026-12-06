@@ -360,13 +360,19 @@ enum EventLayerFeatures {
     /// "Official information as of Dec 4, 2026 · Staff directions on the day
     /// take priority".
     static func informationText(asOf date: String, locale: Locale = .current) -> String {
-        let shown = day(date).map {
-            $0.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: japanTimeZone))
-        } ?? date
+        let shown = dateText(date, locale: locale)
         return String(
             localized: "Official information as of \(shown) · Staff directions on the day take priority",
             comment: "A fixed line on the event map: the date of the official information it shows, and that staff on the day override it"
         )
+    }
+
+    /// A `YYYY-MM-DD` date as the locale writes it, abbreviated: "Dec 4,
+    /// 2026", "2026/12/04". The text itself when it is not such a date.
+    static func dateText(_ date: String, locale: Locale = .current) -> String {
+        day(date).map {
+            $0.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: japanTimeZone))
+        } ?? date
     }
 
     /// A `YYYY-MM-DD` date at noon in Japan.

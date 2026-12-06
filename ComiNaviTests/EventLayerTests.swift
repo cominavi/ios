@@ -345,6 +345,13 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(entrance.source, "comiket.co.jp")
         XCTAssertEqual(entrance.sourceURL?.host(), "www.comiket.co.jp")
         XCTAssertEqual(entrance.checkedOn, "2026-12-06")
+        // Written as the locale writes a date, like the information line.
+        let english = try XCTUnwrap(EventLayerFeatureDetail(
+            featureID: "entrance.tft-changing-room", layer: layer, language: "en", locale: Locale(identifier: "en_US")))
+        XCTAssertEqual(english.checkedOnText, "Dec 6, 2026")
+        let japanese = try XCTUnwrap(EventLayerFeatureDetail(
+            featureID: "entrance.tft-changing-room", layer: layer, language: "ja", locale: Locale(identifier: "ja_JP")))
+        XCTAssertEqual(japanese.checkedOnText, "2026年12月6日")
 
         let hall = try XCTUnwrap(EventLayerFeatureDetail(
             featureID: "hall-use.w3", layer: layer, hallNames: VenueBaseMap.bundledHallNames, language: "en"))
