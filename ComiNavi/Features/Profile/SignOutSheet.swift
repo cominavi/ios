@@ -14,6 +14,20 @@ struct SignOutSheet: View {
     @Environment(\.appHapticFeedback) private var hapticFeedback
     @State private var isSigningOut = false
     @State private var issue: String?
+    /// The header and the unsent count as they were when Sign Out was
+    /// tapped. Signing out clears the profile store; the sheet keeps
+    /// showing these while it slides away, and lets go of them if signing
+    /// out fails.
+    @State private var held: Held?
+
+    private struct Held {
+        var avatar: ProfileAvatar.Snapshot
+        var displayName: String?
+        var pendingChangeCount: Int
+    }
+
+    private var displayName: String? { held.map(\.displayName) ?? profileStore.displayName }
+    private var pendingChangeCount: Int { held?.pendingChangeCount ?? profileStore.pendingChangeCount }
     /// The content, the bars around it with the safe areas, and the
     /// bottom safe area alone; measured, because text size and language
     /// change all three.
@@ -69,13 +83,13 @@ struct SignOutSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            ProfileAvatar(profileStore: profileStore, size: 56)
+            ProfileAvatar(profileStore: profileStore, size: 56, held: held?.avatar)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
                 Text("Sign out of ComiNavi?", tableName: "Profile")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                if let name = profileStore.displayName, !name.isEmpty {
+                if let name = displayName, !name.isEmpty {
                     Text("Signed in as \(name)", tableName: "Profile")
                         .font(.body)
                         .foregroundStyle(.secondary)
@@ -100,7 +114,7 @@ struct SignOutSheet: View {
                 tint: .secondary,
                 title: Text("Copies on this iPhone are removed", tableName: "Profile")
             )
-            let unsent = profileStore.pendingChangeCount
+            let unsent = pendingChangeCount
             if unsent > 0 {
                 SignOutDivider()
                 SignOutRow(
@@ -170,16 +184,23 @@ struct SignOutSheet: View {
 
     private func signOut() {
         guard !isSigningOut else { return }
+        held = Held(
+            avatar: ProfileAvatar.Snapshot(profileStore),
+            displayName: profileStore.displayName,
+            pendingChangeCount: profileStore.pendingChangeCount
+        )
         isSigningOut = true
         issue = nil
         Task {
             do {
                 try await ProfileSessionActions.signOut(catalogLibrary: catalogLibrary)
-                isSigningOut = false
+                // The sheet is closing: it keeps saying "Signing Out…" and
+                // the held header until it is off screen.
                 onSignedOut()
             } catch {
                 issue = ProfileFailure.message(for: error, after: .signOut)
                 isSigningOut = false
+                held = nil
                 hapticFeedback?.play(.error)
             }
         }

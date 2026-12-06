@@ -57,6 +57,15 @@ struct NeedsAttentionScreen: View {
         }
     }
 
+    /// One identifier per change, so a test can tell the name's Discard
+    /// from the photo's when both are listed.
+    private static func discardIdentifier(for subject: PendingProfileChange.Subject) -> String {
+        switch subject {
+        case .name: "attention-discard-change-name"
+        case .photo: "attention-discard-change-photo"
+        }
+    }
+
     private func setDiscarding(_ subject: PendingProfileChange.Subject?) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { discardingSubject = subject }
     }
@@ -103,7 +112,7 @@ struct NeedsAttentionScreen: View {
                             : Text("Your photo stays as ComiNavi last saved it.", tableName: "Profile"),
                         cancelTitle: Text("Cancel", tableName: "Profile"),
                         actionTitle: Text("Discard Change", tableName: "Profile"),
-                        accessibilityIdentifier: "attention-discard-change",
+                        accessibilityIdentifier: Self.discardIdentifier(for: subject),
                         onCancel: { setDiscarding(nil) },
                         onConfirm: {
                             do throws(ProfileError) {
@@ -121,7 +130,7 @@ struct NeedsAttentionScreen: View {
                     } label: {
                         Text("Discard Change…", tableName: "Profile")
                     }
-                    .accessibilityIdentifier("attention-discard-change")
+                    .accessibilityIdentifier(Self.discardIdentifier(for: subject))
                 }
             }
         case .favoriteChanges(let count):

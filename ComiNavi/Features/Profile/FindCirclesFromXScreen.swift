@@ -10,6 +10,7 @@ struct FindCirclesFromXScreen: View {
     @State private var openedMatch: XCircleSearch.Match?
     @FocusState private var isFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let colorLabels = AppData.favoriteColorLabelStore
 
@@ -93,12 +94,17 @@ struct FindCirclesFromXScreen: View {
     // MARK: Start
 
     /// After Clear Results: what was cleared, and Undo until the page
-    /// closes or a new search starts.
+    /// closes or a new search starts. Undo sits beside the text, and under
+    /// it at accessibility sizes, where beside it would leave the text a
+    /// word per line.
     @ViewBuilder
     private var clearedSection: some View {
         if let userName = search.clearedUserName {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Spacing.medium))
             Section {
-                HStack(alignment: .center, spacing: Spacing.medium) {
+                layout {
                     VStack(alignment: .leading, spacing: Spacing.xxSmall) {
                         Text("Cleared the results for @\(userName)", tableName: "Profile")
                             .font(.body)
@@ -116,7 +122,7 @@ struct FindCirclesFromXScreen: View {
                             .singleLineToken()
                     }
                     .buttonStyle(.chip(tone: .inset))
-                    // The text beside it wraps first; Undo keeps its word.
+                    // The text wraps first; Undo keeps its word.
                     .fixedSize()
                     .accessibilityIdentifier("x-search-undo-clear")
                 }
