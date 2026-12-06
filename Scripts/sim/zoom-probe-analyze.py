@@ -140,7 +140,9 @@ prints:
   more than 1/6 pt, where the bars show the offset (below `barsHidden`),
   fail). `field`: after two fingers lift, the search field opens or
   closes over several frames, by at most FIELD_STEP_LIMIT of its height
-  per 120 Hz display frame. `wait`: after two fingers lift, the release
+  per 120 Hz display frame, and once a settle frame has left the offset
+  and the field where they were, the field does not move again in that
+  settle (`restarts`, which fail). Both stop at a rotation. `wait`: after two fingers lift, the release
   frame and the frame after it leave the offset where the pinch held it
   (`moved`: the most either moved it, limit 1/3 pt); the bars start a
   frame later. A one-finger glide moves them from its first frame.
@@ -240,6 +242,18 @@ REQUIRE_NO_OVERSHOOT = False
 # True for a log whose pinches arrive whole before their first frame
 # (XCUIElement.pinch, the `xcuitest` scenario): see `input_jump`.
 WHOLE_PINCH_INPUT = False
+# The search field's open height for each viewport size over the whole log
+# (`open_field_height`).
+FIELD_HEIGHTS: dict[tuple, float] = {}
+
+
+def open_field_height(rows: list[dict]) -> float:
+    """The search field's height when open, for the viewport of `rows`: the
+    tallest the log shows it at that size. A gesture that starts with the
+    field collapsed and ends as it starts to open shows only a sliver of it."""
+    heights = [FIELD_HEIGHTS.get(tuple(r["viewport"]), 0.0) for r in rows if "viewport" in r]
+    own = [(r.get("searchBar") or [0, 0])[1] for r in rows]
+    return max(heights + own, default=0.0)
 # Main-thread milliseconds a frame may take: a third of a 120 Hz frame is
 # left for the render server, so a ProMotion device never misses one.
 WORK_BUDGET_MS = 4.0
@@ -599,6 +613,17 @@ def bars(
     return result
 
 
+def same_viewport(rows: list[dict]) -> list[dict]:
+    """`rows` up to the first whose viewport differs from the first's: a
+    rotation or a window resize ends a settle at rest at once and sets the
+    offset and the bars anew, so frame-to-frame checks stop there."""
+    size = next((r["viewport"] for r in rows if "viewport" in r), None)
+    for index, row in enumerate(rows):
+        if size is not None and "viewport" in row and row["viewport"] != size:
+            return rows[:index]
+    return rows
+
+
 def field_steps(gesture: list[dict], fail: list[str]) -> dict:
     """After two fingers lift, the search field opens or closes over several
     frames, as in a scroll, never at once (see "bars"): its height changes
@@ -606,17 +631,40 @@ def field_steps(gesture: list[dict], fail: list[str]) -> dict:
     (between two logged frames, divided by the 120 Hz frames between the
     times they reached the screen). `frames`: the settle frames that moved
     it; `largest`: the largest change per 120 Hz frame, as a share of the
-    full height."""
-    opened = max(((r.get("searchBar") or [0, 0])[1] for r in gesture), default=0.0)
+    full height.
+
+    Once it has moved, a settle frame that leaves both the zoom's offset
+    and the field where they were ends its motion: the field must not move
+    again in that settle (`restarts`). A rest offset a pixel off the one
+    UIKit rests the field at made the field stop a pixel short, hold a
+    frame, and move that pixel later, with a layout of the bars of its
+    own. Checked up to a change of the viewport (a rotation)."""
+    rows = same_viewport(gesture)
+    opened = open_field_height(rows)
     frames = 0
     largest = 0.0
     worst = None
     glides = False
-    for a, b in zip(gesture, gesture[1:]):
+    moved = False
+    held = None
+    restarts = []
+    for a, b in zip(rows, rows[1:]):
         events = b.get("events") or []
         if "release" in events:
             glides = a.get("trackerTouches") == 1
-        if b.get("phase") != "settle" or glides or opened <= 0 or not moves_search_field(a, b):
+            moved = False
+            held = None
+        if b.get("phase") != "settle" or opened <= 0:
+            continue
+        if moves_search_field(a, b):
+            if held is not None:
+                restarts.append((held, b["frame"], round(b["searchBar"][1] - a["searchBar"][1], 3)))
+                held = None
+            moved = True
+        elif moved and held is None and a.get("phase") == "settle" \
+                and "zoomOffsetY" in a and "zoomOffsetY" in b and abs(b["zoomOffsetY"] - a["zoomOffsetY"]) < 1e-6:
+            held = b["frame"]
+        if glides or not moves_search_field(a, b):
             continue
         frames += 1
         elapsed = max(round((b.get("target", 0) - a.get("target", 0)) * 120), 1)
@@ -629,7 +677,11 @@ def field_steps(gesture: list[dict], fail: list[str]) -> dict:
             f"after two fingers lifted the search field moved {largest * 100:.0f} % of its height "
             f"per 120 Hz frame (frame {worst})"
         )
-    return {"frames": frames, "largest": round(largest, 3)}
+    if restarts:
+        fail.append(
+            f"the search field moved again after it held during a settle (held at, moved at, step): {restarts[:4]}"
+        )
+    return {"frames": frames, "largest": round(largest, 3), "restarts": len(restarts)}
 
 
 def release_bars(gesture: list[dict], fail: list[str]) -> dict:
@@ -927,9 +979,12 @@ def analyze(
     """`lead_in`: for the first gesture, the rows logged before it."""
     before = ((previous or lead_in or [])[-1:] or [None])[0]
     result = analyze_gesture(gesture, previous, last, before)
-    # The first frame of a pinch counts too: its cell changes are measured
-    # from the last frame logged before it.
-    frame_budget(result, (previous or lead_in or [])[-1:] + gesture, result.get("longFrames", []))
+    # The first frame of a pinch counts too: its cell changes and its bars
+    # are measured from the last frame logged before it. When a touch
+    # grabbed the zoom in its release frame, the previous gesture ends with
+    # a copy of that frame (`handover`); the frame before it is the real one.
+    lead = [r for r in (previous or lead_in or []) if r.get("phase") != "handover"]
+    frame_budget(result, lead[-1:] + gesture, result.get("longFrames", []))
     return result
 
 
@@ -1309,7 +1364,8 @@ def analyze_gesture(
     end_index = len(gesture) if interrupted else settled_index
 
     release = gesture[release_index]
-    settle_rows = [r for r in gesture[release_index:end_index] if r["phase"] == "settle"]
+    # A rotation ends the settle: frame-to-frame checks stop there.
+    settle_rows = [r for r in same_viewport(gesture[release_index:end_index]) if r["phase"] == "settle"]
     result["settleFrames"] = len(settle_rows)
     result["releaseVelocity"] = release.get("releaseVelocity")
     result["settleColumns"] = release.get("settleColumns")
@@ -1493,7 +1549,7 @@ def analyze_gesture(
     if not interrupted:
         rest_offset = gesture[settled_index].get("offsetY")
         tail = []
-        for row in gesture[release_index:settled_index + 1]:
+        for row in same_viewport(gesture[release_index:settled_index + 1]):
             if "offsetY" not in row or not row.get("searchBar"):
                 continue
             # In a crossfade the header lies between two grids' tops; the
@@ -1817,7 +1873,7 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
     settle_builds = []
     jumps = []
     glides = False
-    opened = max(((r.get("searchBar") or [0, 0])[1] for r in gesture), default=0.0)
+    opened = open_field_height(gesture)
     for a, b in zip(gesture, gesture[1:]):
         events = b.get("events") or []
         if "release" in events:
@@ -2056,6 +2112,11 @@ def main() -> int:
     failed = False
     for path in arguments.logs:
         rows = load(path)
+        FIELD_HEIGHTS.clear()
+        for row in rows:
+            if row.get("searchBar") and "viewport" in row:
+                key = tuple(row["viewport"])
+                FIELD_HEIGHTS[key] = max(FIELD_HEIGHTS.get(key, 0.0), row["searchBar"][1])
         gestures = split_gestures(rows)
         # The first pinch's first frame is measured from the last row
         # logged before it.
