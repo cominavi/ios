@@ -117,9 +117,17 @@ all nine halls are registered, and all 6,093 tables lie inside their hall's
 walls. The E4–E6 map is turned half. The partitions between E1, E2 and E3
 (and E4, E5, E6) are not drawn; they lie in the aisle between the halls'
 tables, as in C108. The E7 map is drawn as in C108, so its diagonal wall
-takes the same region (ａ01–20). The West Atrium regions are 西１ め54–69
-and 西２ あ62–69, fitted to the atrium edge as the C104 map draws it. The
-regions move those tables 9–11 m; they stay 0.3–3.2 m from the wall.
+takes the same region (ａ01–20); it moves those tables 9–11 m, and they stay
+0.3–1.8 m from the wall.
+
+West 1 and 2 are drawn wider beside the West Atrium than the plan (the
+atrium's edge at map x 976 and 2624, where the halls' common fit puts it at
+793 and 2807). Moving only the tables against the atrium would set them on
+their neighbours, so every table between the outer wall and the atrium takes
+a region that keeps the map's layout and scales it across to the plan's
+width (up to 8 m). 西１ め54–57, just north of the atrium, are scaled down to
+fit north of its side. No two tables overlap (`check.py` checks walls; the
+overlap was checked separately).
 
 ```sh
 python3 Tools/MapData/basemap/build_registration.py --event 104 \
