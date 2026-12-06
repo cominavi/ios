@@ -722,12 +722,18 @@ def overlapping_tables(placed: Sequence[tuple[Any, Sequence[Sequence[float]]]]) 
     if not placed:
         return []
     frame = mapdata.LocalFrame(*placed[0][1][0])
-    quads = [(table, [frame.to_meters(*corner) for corner in corners]) for table, corners in placed]
-    # Only tables in the same or a neighbouring grid cell can touch.
-    cell = max(max(math.dist(q[0], q[2]) for _, q in quads), 1.0)
+    quads = []
+    for table, corners in placed:
+        quad = [frame.to_meters(*corner) for corner in corners]
+        center = (sum(x for x, _ in quad) / len(quad), sum(y for _, y in quad) / len(quad))
+        quads.append((table, quad, center))
+    # Two tables that touch have centres at most two radii apart, so with cells
+    # that wide only tables in the same or a neighbouring cell can touch.
+    radius = max(math.dist(center, corner) for _, quad, center in quads for corner in quad)
+    cell = max(2 * radius, 0.01)
     grid: dict[tuple[int, int], list[int]] = {}
-    for index, (_, quad) in enumerate(quads):
-        key = (math.floor(quad[0][0] / cell), math.floor(quad[0][1] / cell))
+    for index, (_, _, center) in enumerate(quads):
+        key = (math.floor(center[0] / cell), math.floor(center[1] / cell))
         grid.setdefault(key, []).append(index)
     found = []
     for (gx, gy), members in grid.items():

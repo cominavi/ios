@@ -627,10 +627,6 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(status, 0, output.getvalue())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class OverlapDepthTests(unittest.TestCase):
     """The separating axis test behind the overlap check."""
 
@@ -650,6 +646,19 @@ class OverlapDepthTests(unittest.TestCase):
         self.assertLess(checks.overlap_depth(self.square, diamond), 0)
 
 
+    def test_sheared_tables_far_apart_by_their_first_corners_are_found(self) -> None:
+        # Thin parallelograms: corner 0 to corner 2 is 0.3 m, the table 5 m long.
+        frame = mapdata.LocalFrame(139.79, 35.63)
+        sliver = [(0.0, 0.0), (5.0, 0.0), (0.1, 0.3), (-4.9, 0.3)]
+
+        def placed(space: int, shift: float) -> tuple[mapdata.CatalogTable, list[tuple[float, float]]]:
+            table = mapdata.CatalogTable(1, "ア", space, 0, 0, 1, 1, 9)
+            return table, [frame.to_degrees(x + shift, y) for x, y in sliver]
+
+        found = checks.overlapping_tables([placed(1, 0.0), placed(2, 3.0)])
+        self.assertEqual([(a.label, b.label) for _, a, b in found], [("ア01", "ア02")])
+
+
 class CatalogPathTests(unittest.TestCase):
     def test_lfs_pointer_is_not_a_catalog(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -660,3 +669,17 @@ class CatalogPathTests(unittest.TestCase):
             make_catalog(catalog, [(100, 100)])
             self.assertTrue(mapdata.is_sqlite(catalog))
             self.assertFalse(mapdata.is_sqlite(Path(directory) / "missing.sqlite"))
+
+    def test_catalog_for_no_checked_event_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            catalog = Path(directory) / "main.sqlite"
+            make_catalog(catalog, [(100, 100)], comiket_no=109)
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = check.main(["--no-fixtures", "--event", "108", "--catalog", str(catalog)])
+            self.assertEqual(status, 1, output.getvalue())
+            self.assertIn("no registration checked is for C109", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
