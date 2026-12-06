@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
             if given_catalog is not None and given_catalog.comiket_no == comiket_no:
                 # A table check asked for by --catalog must run.
                 given_catalog_used = True
-                run(f"tables for {name}", [checks.Problem(name, "tables", f"cannot check the tables: {base_name} does not exist")])
+                run(f"tables for {name}", [checks.Problem(name, "tables", f"cannot check the tables without a base map ({base_name})")])
             else:
                 notes.append(f"tables for {name}: skipped, no base map")
             continue

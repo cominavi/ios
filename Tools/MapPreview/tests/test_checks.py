@@ -681,5 +681,28 @@ class CatalogPathTests(unittest.TestCase):
             self.assertIn("no registration checked is for C109", output.getvalue())
 
 
+    def test_catalog_check_without_a_base_map_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            catalog = Path(directory) / "main.sqlite"
+            make_catalog(catalog, [(100, 100), (120, 100)])
+            registration = Path(directory) / "registration-c108.json"
+            registration.write_text(mapdata.FIXTURE_REGISTRATION.read_text(encoding="utf-8"), encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = check.main(
+                    [
+                        "--no-fixtures",
+                        "--base-map",
+                        str(Path(directory) / "missing.geojson"),
+                        "--registration",
+                        str(registration),
+                        "--catalog",
+                        str(catalog),
+                    ]
+                )
+            self.assertEqual(status, 1, output.getvalue())
+            self.assertIn("cannot check the tables without a base map", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
