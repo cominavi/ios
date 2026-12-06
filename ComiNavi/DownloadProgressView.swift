@@ -198,7 +198,11 @@ struct CatalogActivityIndicator: View {
         ProgressView()
             .controlSize(.large)
             .tint(Color.accentColor)
-            .frame(width: 44, height: 44)
+            // A row at least 44 pt tall, and as wide as the spinner, which
+            // grows with Dynamic Type to about 90 pt. A fixed 44 × 44 frame
+            // centered the grown spinner over the screen's leading edge;
+            // now it starts at the text's gutter at every size.
+            .frame(minHeight: 44)
             .accessibilityLabel(accessibilityLabel)
     }
 }
