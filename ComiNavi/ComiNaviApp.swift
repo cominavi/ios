@@ -34,6 +34,18 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         RemoteImagePipeline.configureCaches()
         // The map's layer filter, removed in 2026-12, stored its choice here.
         UserDefaults.standard.removeObject(forKey: "map.visibleLayers")
+        // The Settings choice for the vector map takes effect here, before
+        // any view reads the switch.
+        VectorBaseMapSwitch.applyRequest()
+        if AppEnvironment.current.build == .testFlight {
+            Task { @MainActor in
+                // Remembers whether TestFlight or the App Store installed
+                // this binary, for Profile and for the next launch.
+                if await AppDistribution.resolve() == .appStore {
+                    VectorBaseMapSwitch.applyRequest()
+                }
+            }
+        }
 
         SentrySDK.start { options in
             options.dsn = "https://36a7d7a2a5e4f350eef0142c1ec297e0@o4508052459225088.ingest.us.sentry.io/4508052462305280"

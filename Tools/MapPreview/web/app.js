@@ -55,24 +55,9 @@ function localFrame(lng0, lat0) {
   };
 }
 
-function solve3(m, v) {
-  const rows = m.map((row, i) => [...row, v[i]]);
-  for (let c = 0; c < 3; c++) {
-    let pivot = c;
-    for (let r = c + 1; r < 3; r++) if (Math.abs(rows[r][c]) > Math.abs(rows[pivot][c])) pivot = r;
-    if (Math.abs(rows[pivot][c]) < 1e-12) throw new Error("The control points are collinear.");
-    [rows[c], rows[pivot]] = [rows[pivot], rows[c]];
-    for (let r = 0; r < 3; r++) {
-      if (r === c) continue;
-      const f = rows[r][c] / rows[c][c];
-      for (let k = 0; k < 4; k++) rows[r][k] -= f * rows[c][k];
-    }
-  }
-  return [0, 1, 2].map((i) => rows[i][3] / rows[i][i]);
-}
-
-// The same least-squares fit as mapdata.fit_affine: in local metres, stored in degrees.
-function fitAffine(mapPoints, lngLats) {
+// The same least-squares fit as mapdata.fit_orthogonal: a rotation and one scale
+// along each map axis (no shear), in local metres, stored in degrees.
+function fitOrthogonal(mapPoints, lngLats) {
   const n = mapPoints.length;
   if (n < 3) throw new Error("A fit needs at least three points.");
   const lng0 = lngLats.reduce((s, p) => s + p[0], 0) / n;
@@ -81,30 +66,32 @@ function fitAffine(mapPoints, lngLats) {
   const metres = lngLats.map(frame.toMeters);
   const x0 = mapPoints.reduce((s, p) => s + p[0], 0) / n;
   const y0 = mapPoints.reduce((s, p) => s + p[1], 0) / n;
+  const e0 = metres.reduce((s, m) => s + m[0], 0) / n;
+  const n0 = metres.reduce((s, m) => s + m[1], 0) / n;
   const xs = mapPoints.map(([x, y]) => [x - x0, y - y0]);
-  const normal = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  const east = [0, 0, 0];
-  const north = [0, 0, 0];
+  const ms = metres.map(([e, m]) => [e - e0, m - n0]);
+  let sxx = 0, syy = 0, sxy = 0, A = 0, B = 0, C = 0, D = 0;
   xs.forEach(([x, y], i) => {
-    const row = [x, y, 1];
-    for (let a = 0; a < 3; a++) {
-      for (let b = 0; b < 3; b++) normal[a][b] += row[a] * row[b];
-      east[a] += row[a] * metres[i][0];
-      north[a] += row[a] * metres[i][1];
-    }
+    sxx += x * x; syy += y * y; sxy += x * y;
+    A += x * ms[i][0]; B += x * ms[i][1]; C += y * ms[i][0]; D += y * ms[i][1];
   });
-  const [am, bm, cm] = solve3(normal, east);
-  const [dm, em, fm] = solve3(normal, north);
-  const residuals = xs.map(([x, y], i) =>
-    Math.hypot(am * x + bm * y + cm - metres[i][0], dm * x + em * y + fm - metres[i][1]));
+  if (sxx < 1e-12 || syy < 1e-12 || sxx * syy - sxy * sxy < 1e-9 * sxx * syy) throw new Error("The control points are collinear.");
+  const P = (A * A - B * B) / (2 * sxx) + (D * D - C * C) / (2 * syy);
+  const Q = (A * B) / sxx - (C * D) / syy;
+  const theta = Math.atan2(Q, P) / 2;
+  const cos = Math.cos(theta), sin = Math.sin(theta);
+  const sx = (cos * A + sin * B) / sxx;
+  const sy = (cos * D - sin * C) / syy;
+  const am = cos * sx, bm = -sin * sy, dm = sin * sx, em = cos * sy;
+  const residuals = xs.map(([x, y], i) => Math.hypot(am * x + bm * y - ms[i][0], dm * x + em * y - ms[i][1]));
   const rms = Math.sqrt(residuals.reduce((s, r) => s + r * r, 0) / n);
   const transform = [
     am / frame.perLng,
     bm / frame.perLng,
-    lng0 + (cm - am * x0 - bm * y0) / frame.perLng,
+    lng0 + (e0 - am * x0 - bm * y0) / frame.perLng,
     dm / frame.perLat,
     em / frame.perLat,
-    lat0 + (fm - dm * x0 - em * y0) / frame.perLat,
+    lat0 + (n0 - dm * x0 - em * y0) / frame.perLat,
   ];
   return { transform, residuals, rms };
 }
@@ -183,7 +170,51 @@ function flatten(feature, extra = {}) {
 }
 
 function baseFeatures() {
-  return state.baseMap.features.map((f) => flatten(f));
+  return withFacilityGroups(state.baseMap.features.map((f) => flatten(f)));
+}
+
+// One icon and one label per facility group, as the app does
+// (`FacilityIcons.withGroups`): facilities of one group on the same levels
+// within `groupMeters` of another of them. The leader (lowest priority, then
+// id) gets `groupLabel`; the others `facilityGroup: "member"`.
+function withFacilityGroups(features) {
+  const table = state.venueStyles.light.metadata["cominavi:facilityIcons"];
+  const group = (kind) => table.groups[kind] ?? kind;
+  const priority = (kind) => table.priority[kind] ?? table.priorityOther;
+  const points = features.flatMap((f, index) => {
+    const p = f.properties;
+    if (p.class !== "facility" || p.kind === "station" || p.kind === "stationExit" || f.geometry?.type !== "Point") return [];
+    const [lon, lat] = f.geometry.coordinates;
+    // Metres on a local plane at the venue's latitude.
+    const metres = 111320;
+    return [{ index, p, x: lon * metres * Math.cos((35.63 * Math.PI) / 180), y: lat * metres, levels: JSON.stringify(p.levels ?? []) }];
+  });
+  const parent = points.map((_, i) => i);
+  const root = (i) => (parent[i] === i ? i : root(parent[i]));
+  for (let i = 0; i < points.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const [a, b] = [points[i], points[j]];
+      if (group(a.p.kind) === group(b.p.kind) && a.levels === b.levels && Math.hypot(a.x - b.x, a.y - b.y) <= table.groupMeters) {
+        parent[root(i)] = root(j);
+      }
+    }
+  }
+  const groups = new Map();
+  points.forEach((point, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), point]));
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    members.sort((a, b) => priority(a.p.kind) - priority(b.p.kind) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
+    const labels = [...new Set(members.map((m) => m.p.label).filter(Boolean))];
+    members.forEach((m, position) => {
+      if (position === 0) {
+        if (labels.length) m.p.groupLabel = labels.join("\n");
+      } else {
+        m.p.facilityGroup = "member";
+        m.p.groupLeader = members[0].p.id;
+      }
+    });
+  }
+  return features;
 }
 
 function eventFeatures() {
@@ -238,7 +269,7 @@ function tableFeatures() {
       out.push({
         type: "Feature",
         geometry: { type: "Polygon", coordinates: [ring] },
-        properties: { levels, block: t.block, space: t.space, hallId: t.hallId, label: `${t.block}${String(t.space).padStart(2, "0")}` },
+        properties: { kind: "table", levels, block: t.block, space: t.space, hallId: t.hallId, label: `${t.block}${String(t.space).padStart(2, "0")}` },
       });
     }
   }
@@ -283,9 +314,34 @@ function blockLabelFeatures() {
         out.push({
           type: "Feature",
           geometry: { type: "Point", coordinates: [lng, lat] },
-          properties: { levels, label: group[0].block, blockId: group[0].blockId },
+          // `kind` and `size` (the em in metres) as the app's runtime source
+          // has them; the app also moves the letter off the tables.
+          properties: { levels, kind: "block", size: 2.4, label: group[0].block, blockId: group[0].blockId },
         });
       }
+    }
+  }
+  return out;
+}
+
+// Hall labels for the zooms where the base map's hall names give way to the
+// tables: a hall code at each registered hall's label point and, for a hall
+// without tables, its name. The app moves the code to a spot free of tables
+// (VenueTableFeatures); the preview keeps the label point.
+function hallLabelFeatures() {
+  // Halls that draw tables: registered, with rows in the loaded catalog.
+  const areas = new Set(state.tables.map((t) => t.hallId));
+  const registered = new Set(registeredHalls().filter((h) => areas.has(h.areaId)).map((h) => h.hall));
+  const out = [];
+  for (const f of state.baseMap.features) {
+    if (f.properties.class !== "label" || !f.properties.labelFor) continue;
+    const hall = baseHall(f.properties.labelFor);
+    if (!hall) continue;
+    const levels = hall.properties.levels || [1];
+    if (registered.has(hall.properties.id)) {
+      out.push({ type: "Feature", geometry: f.geometry, properties: { levels, kind: "hallCode", size: 6, label: hall.properties.hall } });
+    } else {
+      out.push({ type: "Feature", geometry: f.geometry, properties: { levels, kind: "hallName", label: displayName(hall.properties.name) } });
     }
   }
   return out;
@@ -316,7 +372,7 @@ function venueData() {
     "venue-base": collection(baseFeatures()),
     "venue-event": collection(eventFeatures()),
     "venue-tables": collection(tableFeatures()),
-    "venue-block-labels": collection(blockLabelFeatures()),
+    "venue-block-labels": collection([...hallLabelFeatures(), ...blockLabelFeatures()]),
     "venue-hall-use": collection(hallUseFeatures()),
   };
 }
@@ -368,6 +424,53 @@ function composeStyle() {
     { id: "tool-measure-point", type: "circle", source: "tool-measure", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-color": "#ff2d7a", "circle-radius": 4, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
   );
   return style;
+}
+
+// The facility icons (`facility-<kind>`) as the app draws them: the app's
+// marker glyph in its colour on a light plate (`FacilityIcons`), from the
+// style's `cominavi:facilityIcons`. Drawn once, added after every setStyle.
+const facilityIcons = new Map();
+
+async function prepareFacilityIcons() {
+  const { size, kinds } = state.venueStyles.light.metadata["cominavi:facilityIcons"];
+  const ratio = 2;
+  const draw = async (name, image, color) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size * ratio;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(ratio, ratio);
+    ctx.beginPath();
+    ctx.roundRect(0.5, 0.5, size - 1, size - 1, size * 0.2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const inset = size * 0.16;
+    if (image) {
+      const svg = (await (await fetch(`/icons/${image}.svg`)).text()).replace(/fill="#[0-9a-fA-F]{6}"/g, `fill="${color}"`);
+      const glyph = new Image();
+      glyph.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      await glyph.decode();
+      ctx.drawImage(glyph, inset, inset, size - 2 * inset, size - 2 * inset);
+    } else {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - inset - size * 0.18, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    facilityIcons.set(name, ctx.getImageData(0, 0, canvas.width, canvas.height));
+  };
+  await Promise.all([
+    ...Object.entries(kinds).map(([kind, icon]) => draw(`facility-${kind}`, icon.image, icon.color)),
+    draw("facility-other", null, "#211714"),
+  ]);
+}
+
+function addFacilityIcons() {
+  for (const [name, data] of facilityIcons) {
+    if (!map.hasImage(name)) map.addImage(name, data, { pixelRatio: 2 });
+  }
 }
 
 function applyStyle() {
@@ -736,7 +839,7 @@ function fitHall(hall) {
     return;
   }
   try {
-    const fit = fitAffine(complete.map((p) => p.map), complete.map((p) => p.lngLat));
+    const fit = fitOrthogonal(complete.map((p) => p.map), complete.map((p) => p.lngLat));
     hall.transform = fit.transform;
     hall.rmsMeters = fit.rms;
     complete.forEach((p, i) => (p.residualMeters = fit.residuals[i]));
@@ -1127,7 +1230,7 @@ async function main() {
     ? "The official map is placed per hall through the registration; a hall without one has no official map underlay."
     : "No official map images: pass --image-database to draw them.";
 
-  await prepareRasters();
+  await Promise.all([prepareRasters(), prepareFacilityIcons()]);
   map = new maplibregl.Map({
     container: "map",
     style: composeStyle(),
@@ -1140,6 +1243,9 @@ async function main() {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: "metric" }), "bottom-left");
   map.on("click", onMapClick);
+  map.on("styleimagemissing", (event) => {
+    if (facilityIcons.has(event.id)) addFacilityIcons();
+  });
   window.previewMap = map; // for the browser console and automated checks
 
   renderFiles();

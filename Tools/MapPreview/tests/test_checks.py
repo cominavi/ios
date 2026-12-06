@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+import math as mathlib
 import sqlite3
 import sys
 import tempfile
@@ -43,6 +44,34 @@ class BaseMapTests(unittest.TestCase):
     def test_fixture_is_valid(self) -> None:
         self.assertEqual(messages(checks.check_basemap(self.base)), [])
 
+    def test_hall_with_a_sheared_corner_fails(self) -> None:
+        # Move the NE corner 3 m east: the hall becomes a parallelogram-like
+        # quadrilateral, and its corners are about 0.16° and 2.3° off square.
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        frame = mapdata.LocalFrame(*ring[2])
+        ring[2] = list(frame.to_degrees(3.0, 0.0))
+        errors = messages(checks.check_basemap(self.base))
+        self.assertTrue(any(e.startswith("hall.w1: corner") and "not square" in e for e in errors), errors)
+
+    def test_small_corner_error_passes(self) -> None:
+        # 0.1 m over a 122 m wall is about 0.05°, inside the 0.3° tolerance.
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        frame = mapdata.LocalFrame(*ring[2])
+        ring[2] = list(frame.to_degrees(0.1, 0.0))
+        self.assertFalse(any("not square" in e for e in messages(checks.check_basemap(self.base))))
+
+    def test_hall_with_a_diagonal_wall_is_an_exception(self) -> None:
+        hall = feature(self.base, "hall.w1")
+        hall["properties"]["id"] = "hall.e7"
+        ring = hall["geometry"]["coordinates"][0]
+        ring[2] = [ring[2][0] + 0.0002, ring[2][1]]
+        self.assertFalse(any("not square" in e for e in messages(checks.check_basemap(self.base))))
+
+    def test_corner_angles_of_a_rectangle(self) -> None:
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        for angle in checks.corner_angles(ring):
+            self.assertAlmostEqual(min(abs(angle - 90), abs(angle - 270)), 0.0, places=6)
+
     def test_doorway_away_from_its_hall_fails(self) -> None:
         feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"] = [139.7951, 35.6288]
         self.assertIn("doorway.w1-atrium-1: is 9.0 m from 'hall.w1', which it connects",
@@ -72,6 +101,59 @@ class BaseMapTests(unittest.TestCase):
         feature(self.base, "vertical.plaza-stairs-1")["geometry"]["coordinates"] = [139.795, 35.6288]
         warnings = messages(checks.check_basemap(self.base), "warning")
         self.assertTrue(any("not reached from the main network" in w and "hall.w1 (1F)" in w for w in warnings), warnings)
+
+    def test_landings_join_levels_where_the_point_does_not(self) -> None:
+        # The plaza (2F) moves next to the atrium (1F), about 45 m west of it. The
+        # point stays far from both; each floor's landing is on its own floor only.
+        for f in self.base["features"]:
+            if f["properties"]["id"] == "walkway.entrance-plaza":
+                f["geometry"]["coordinates"] = [[[139.794, 35.6286], [139.7945, 35.6286], [139.7945, 35.6292],
+                                                  [139.794, 35.6292], [139.794, 35.6286]]]
+        stairs = feature(self.base, "vertical.plaza-stairs-1")
+        stairs["geometry"]["coordinates"] = [139.7931, 35.6299]
+        stairs["properties"]["landings"] = {"1": [139.7953, 35.6289], "2": [139.7942, 35.6289]}
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertFalse(any("vertical.plaza-stairs-1" in w for w in warnings), warnings)
+        self.assertFalse(any("walkway.entrance-plaza (2F)" in w for w in warnings), warnings)
+        # Swapped, neither landing stands on its floor.
+        stairs["properties"]["landings"] = {"1": [139.7942, 35.6289], "2": [139.7953, 35.6289]}
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertIn("vertical.plaza-stairs-1: has no walkway or hall within 5 m on level 1", warnings)
+        self.assertIn("vertical.plaza-stairs-1: has no walkway or hall within 5 m on level 2", warnings)
+
+    def test_landing_key_matches_a_decimal_level(self) -> None:
+        stairs = feature(self.base, "vertical.plaza-stairs-1")
+        stairs["properties"]["levels"] = [1.0, 2.0]
+        stairs["properties"]["landings"] = {"1": [139.7952, 35.6289]}
+        problems = checks.check_basemap(self.base)
+        self.assertFalse(any("plaza-stairs-1" in e for e in messages(problems)))
+        # The landing in the atrium is used on level 1.0: no warning for level 1.
+        self.assertFalse(any("plaza-stairs-1" in w and "level 1" in w for w in messages(problems, "warning")),
+                         messages(problems, "warning"))
+
+    def test_landing_on_a_level_the_way_up_lacks_fails(self) -> None:
+        feature(self.base, "vertical.plaza-stairs-1")["properties"]["landings"] = {"4": [139.7952, 35.6289]}
+        self.assertIn("vertical.plaza-stairs-1: has landings on level ['4'], which are not in its levels",
+                      messages(checks.check_basemap(self.base)))
+
+    def test_landing_with_too_many_decimals_fails(self) -> None:
+        feature(self.base, "vertical.plaza-stairs-1")["properties"]["landings"] = {"1": [139.79521234, 35.6289]}
+        self.assertTrue(any("vertical.plaza-stairs-1: position" in e and "decimals" in e
+                            for e in messages(checks.check_basemap(self.base))))
+
+    def test_main_network_is_the_halls_not_the_largest(self) -> None:
+        # A chain of street paths, more spaces than the halls' network, that joins nothing.
+        template = feature(self.base, "walkway.entrance-plaza")
+        for n in range(12):
+            path = copy.deepcopy(template)
+            path["geometry"] = {"type": "LineString",
+                                "coordinates": [[139.80 + n * 0.0001, 35.64], [139.80 + (n + 1) * 0.0001, 35.64]]}
+            path["properties"].update(id=f"walkway.path-{n}", kind="path", levels=[1])
+            self.base["features"].append(path)
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertTrue(any("not reached from the main network" in w and "walkway.path-0 (1F)" in w for w in warnings),
+                        warnings)
+        self.assertFalse(any("hall.w1 (1F)" in w for w in warnings), warnings)
 
     def test_doorway_on_a_level_its_target_lacks_fails(self) -> None:
         feature(self.base, "doorway.w1-atrium-1")["properties"]["levels"] = [1, 2]
@@ -144,6 +226,114 @@ class EventLayerTests(unittest.TestCase):
     def test_fixture_is_valid(self) -> None:
         self.assertEqual(self.check(), [])
 
+    def test_entrance_inside_a_hall_fails(self) -> None:
+        entrance = feature(self.layer, "entrance.west-main")
+        entrance["properties"]["levels"] = [1]
+        entrance["geometry"]["coordinates"] = [139.7946, 35.6288]
+        self.assertTrue(any("entrance.west-main: is inside 'hall.w1' on level 1" in m for m in self.check()), self.check())
+
+    def test_entrance_in_open_ground_warns(self) -> None:
+        feature(self.layer, "entrance.west-main")["geometry"]["coordinates"] = [139.7990, 35.6330]
+        layer_problems = checks.check_event_layer(self.layer, "event layer", self.base)
+        self.assertEqual(messages(layer_problems), [])
+        self.assertTrue(any("is in open ground on level 2" in m for m in messages(layer_problems, "warning")))
+
+    def test_queue_area_in_a_hall_fails(self) -> None:
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.7944, 35.6285], [139.7948, 35.6285], [139.7948, 35.6290], [139.7944, 35.6290], [139.7944, 35.6285]]
+        ]
+        self.assertTrue(any(m.startswith("queue.am-day1: reaches") and "'hall.w1' on level 1" in m for m in self.check()),
+                        self.check())
+
+    def test_queue_area_one_metre_over_a_hall_wall_passes(self) -> None:
+        # Hall W1's east wall is at 139.795; 0.000005 degrees is about 0.45 m.
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.794995, 35.6286], [139.7953, 35.6286], [139.7953, 35.6290], [139.794995, 35.6290], [139.794995, 35.6286]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_route_vertex_in_a_hall_fails(self) -> None:
+        feature(self.layer, "route.am-queue-to-west.1f")["geometry"]["coordinates"][1] = [139.7946, 35.6288]
+        self.assertTrue(any("route.am-queue-to-west.1f: vertex 1 is" in m and "'hall.w1' on level 1" in m
+                            for m in self.check()), self.check())
+
+    def test_route_segment_through_a_hall_fails(self) -> None:
+        # Both vertices are allowed (open ground, then the Atrium); the segment crosses W1.
+        feature(self.layer, "route.am-queue-to-west.1f")["geometry"]["coordinates"] = [
+            [139.7935, 35.6288], [139.7952, 35.6288]]
+        self.assertTrue(any("route.am-queue-to-west.1f: the segment after vertex 0 is" in m and "'hall.w1'" in m
+                            for m in self.check()), self.check())
+
+    def test_queue_area_edge_into_a_hall_fails(self) -> None:
+        # Corners outside W1; the east edge runs 1.45 m inside its west wall (139.7943).
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6280], [139.794316, 35.6280], [139.794316, 35.6297], [139.7930, 35.6297], [139.7930, 35.6280]]
+        ]
+        self.assertTrue(any(m.startswith("queue.am-day1: reaches") and "'hall.w1'" in m for m in self.check()), self.check())
+
+    def test_queue_area_just_past_a_building_wall_passes(self) -> None:
+        # Building West's west wall is at 139.7941; 0.000008 degrees is about 0.7 m.
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6285], [139.794108, 35.6285], [139.794108, 35.6290], [139.7930, 35.6290], [139.7930, 35.6285]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_cosplay_area_in_a_hall_fails(self) -> None:
+        feature(self.layer, "area.cosplay-plaza")["geometry"]["coordinates"] = [
+            [[139.7944, 35.6285], [139.7948, 35.6285], [139.7948, 35.6290], [139.7944, 35.6290], [139.7944, 35.6285]]
+        ]
+        self.assertTrue(any(m.startswith("area.cosplay-plaza: reaches") and "'hall.w1' on level 1" in m
+                            for m in self.check()), self.check())
+
+    def test_closed_area_outside_the_buildings_fails(self) -> None:
+        # Open ground west of Building West (139.7941), in the site: an indoor kind must be in a building.
+        feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6286], [139.7934, 35.6286], [139.7934, 35.6290], [139.7930, 35.6290], [139.7930, 35.6286]]
+        ]
+        self.assertTrue(any(m.startswith("area.closed-plaza-corner: reaches") and "outside the halls, buildings and "
+                            "walkways on level 2" in m for m in self.check()), self.check())
+
+    def test_first_aid_area_outside_the_buildings_fails(self) -> None:
+        # A first-aid room is an indoor kind: open ground west of Building West (139.7941) fails.
+        feature(self.layer, "area.first-aid-west-2f")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6286], [139.7934, 35.6286], [139.7934, 35.6290], [139.7930, 35.6290], [139.7930, 35.6286]]
+        ]
+        self.assertTrue(any(m.startswith("area.first-aid-west-2f: reaches") and "outside the halls, buildings and "
+                            "walkways on level 2" in m for m in self.check()), self.check())
+
+    def test_closed_area_just_past_a_building_wall_passes(self) -> None:
+        # Building West's west wall is at 139.7941; 0.000008 degrees is about 0.7 m.
+        feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
+            [[139.794092, 35.6286], [139.7945, 35.6286], [139.7945, 35.629], [139.794092, 35.629], [139.794092, 35.6286]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_closed_area_on_a_walkway_passes(self) -> None:
+        # The Entrance Plaza is a walkway outside Building West.
+        feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
+            [[139.7936, 35.6296], [139.7939, 35.6296], [139.7939, 35.6298], [139.7936, 35.6298], [139.7936, 35.6296]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_changing_room_far_from_every_building_warns(self) -> None:
+        area = feature(self.layer, "area.closed-plaza-corner")
+        area["properties"]["kind"] = "changingRoom"
+        area["geometry"]["coordinates"] = [
+            [[139.8030, 35.6286], [139.8034, 35.6286], [139.8034, 35.6290], [139.8030, 35.6290], [139.8030, 35.6286]]
+        ]
+        layer_problems = checks.check_event_layer(self.layer, "event layer", self.base)
+        self.assertEqual(messages(layer_problems), [])
+        self.assertTrue(any(m.startswith("area.closed-plaza-corner: is") and "a building that the base map does not "
+                            "draw" in m for m in messages(layer_problems, "warning")), messages(layer_problems, "warning"))
+
+    def test_broken_base_map_skips_the_fit(self) -> None:
+        del feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"]
+        self.assertEqual(self.check(), [])
+
+    def test_entrance_on_a_line_walkway_passes(self) -> None:
+        feature(self.layer, "entrance.west-main")["geometry"]["coordinates"] = [139.793, 35.63]
+        self.assertEqual(messages(checks.check_event_layer(self.layer, "event layer", self.base), "warning"), [])
+
     def test_feature_without_source_fails(self) -> None:
         del feature(self.layer, "entrance.west-main")["properties"]["source"]
         self.assertIn("entrance.west-main: has no source", self.check())
@@ -209,7 +399,7 @@ class FitTests(unittest.TestCase):
     def test_fit_reproduces_the_fixture(self) -> None:
         hall = load(mapdata.FIXTURE_REGISTRATION)["halls"][0]
         points = hall["controlPoints"]
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
         for point in points:
             stored = mapdata.apply_transform(hall["transform"], *point["map"])
             fitted = mapdata.apply_transform(fit["transform"], *point["map"])
@@ -237,6 +427,37 @@ class FitTests(unittest.TestCase):
             self.assertAlmostEqual(residual, 0.5, places=3)
         self.assertAlmostEqual(fit["rmsMeters"], 0.5, places=3)
 
+    def test_orthogonal_fit_recovers_a_transform_without_shear(self) -> None:
+        # Turn 30°, 0.035 m per unit across and 0.038 m per unit down: the
+        # fit returns it exactly, with the map's axes still square.
+        frame = mapdata.LocalFrame(139.794, 35.629)
+        t = mathlib.radians(30)
+        def ground(x: float, y: float) -> tuple[float, float]:
+            return frame.to_degrees(0.035 * x * mathlib.cos(t) + 0.038 * y * mathlib.sin(t),
+                                    0.035 * x * mathlib.sin(t) - 0.038 * y * mathlib.cos(t))
+        corners = [(0, 0), (1800, 0), (1800, 2680), (0, 2680)]
+        fit = mapdata.fit_orthogonal(corners, [ground(*c) for c in corners])
+        # LocalFrame is flat; two frames 50 m apart differ by well under 1 mm.
+        self.assertLess(max(fit["residualsMeters"]), 1e-3)
+        self.assertLess(mapdata.shear_degrees(fit["transform"]), 1e-3)
+        self.assertLess(mapdata.distance_meters(mapdata.apply_transform(fit["transform"], 900, 1340), ground(900, 1340)), 1e-3)
+
+    def test_orthogonal_fit_does_not_take_up_a_shear(self) -> None:
+        # Corners read off a drawing with a 2° shear: the affine fit copies the
+        # shear; the orthogonal fit keeps a right angle and reports residuals.
+        frame = mapdata.LocalFrame(139.794, 35.629)
+        k = mathlib.tan(mathlib.radians(2))
+        corners = [(0, 0), (1800, 0), (1800, 2680), (0, 2680)]
+        lng_lats = [frame.to_degrees(0.035 * x + k * 0.038 * y, -0.038 * y) for x, y in corners]
+        self.assertAlmostEqual(mapdata.shear_degrees(mapdata.fit_affine(corners, lng_lats)["transform"]), 2.0, places=2)
+        fit = mapdata.fit_orthogonal(corners, lng_lats)
+        self.assertLess(mapdata.shear_degrees(fit["transform"]), 1e-3)
+        self.assertGreater(fit["rmsMeters"], 0.5)
+
+    def test_orthogonal_fit_refuses_collinear_points(self) -> None:
+        with self.assertRaises(ValueError):
+            mapdata.fit_orthogonal([(0, 0), (1, 1), (2, 2)], [(139.79, 35.63), (139.791, 35.631), (139.792, 35.632)])
+
     def test_collinear_points_are_refused(self) -> None:
         with self.assertRaises(ValueError):
             mapdata.fit_affine([(0, 0), (1, 1), (2, 2)], [(139.79, 35.63), (139.791, 35.631), (139.792, 35.632)])
@@ -260,6 +481,13 @@ class RegistrationTests(unittest.TestCase):
     def test_transform_that_is_not_the_fit_fails(self) -> None:
         self.registration["halls"][0]["transform"][2] += 0.00001
         self.assertTrue(any("not the least-squares fit" in m for m in self.check()))
+
+    def test_sheared_transform_fails(self) -> None:
+        # Shear the stored matrix by about 1°: x stays, y leans east.
+        transform = self.registration["halls"][0]["transform"]
+        transform[1] += 0.0175 * transform[4] / mathlib.cos(mathlib.radians(transform[5]))
+        errors = self.check()
+        self.assertTrue(any("shears the map by 1.0" in m for m in errors), errors)
 
     def test_unknown_hall_fails(self) -> None:
         self.registration["halls"][0]["hall"] = "hall.w2"
@@ -348,6 +576,45 @@ def make_catalog(path: Path, tables: list[tuple[int, int]], comiket_no: int = 10
     connection.close()
 
 
+class ReuseTests(unittest.TestCase):
+    """`build_registration.py --like`: an earlier event's points apply only to the same layout."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "MapData" / "basemap"))
+        import build_registration
+
+        self.build = build_registration
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "main.sqlite"
+        make_catalog(self.path, [(100, 100)], comiket_no=109)
+
+    def add(self, sql: str, *rows: tuple) -> None:
+        connection = sqlite3.connect(self.path)
+        connection.executemany(sql, rows or [()])
+        connection.commit()
+        connection.close()
+
+    def test_the_same_layout_matches(self) -> None:
+        self.assertEqual(self.build.layout_differences(mapdata.open_catalog(self.path), 108), [])
+
+    def test_a_map_drawn_at_another_size_differs(self) -> None:
+        self.add("UPDATE ComiketMapWC SET h2 = 2560")
+        differences = self.build.layout_differences(mapdata.open_catalog(self.path), 108)
+        self.assertTrue(any(d.startswith("map W12 is (3600, 2560, 0)") for d in differences), differences)
+
+    def test_a_region_block_in_another_hall_does_not_count(self) -> None:
+        # Block ふ has tables in 西２ only; a 西１ region that names it is missing them.
+        self.add("INSERT INTO ComiketAreaWC VALUES (?, ?, 3, 900, 0, 900, 1340, 1800, 0, 1800, 2680, 'W2')", (8, "西２"))
+        self.add("INSERT INTO ComiketBlockWC VALUES (?, ?, 8)", (2, "ふ"))
+        self.add("INSERT INTO ComiketLayoutWC VALUES (2, ?, ?, 100, 1, 3, 8)", (1, 2000), (2, 2100))
+        catalog = mapdata.open_catalog(self.path)
+        self.assertEqual(self.build.missing_region_tables(catalog, "W1", [{"blocks": ["ふ"]}]), ["W1: block ふ"])
+        self.assertEqual(self.build.missing_region_tables(catalog, "W2", [{"blocks": ["ふ"], "spaces": [1, 2]}]), [])
+        self.assertEqual(self.build.missing_region_tables(catalog, "W2", [{"blocks": ["ふ"], "spaces": [1, 3]}]),
+                         ["W2: ふ01-03"])
+
+
 class TableTests(unittest.TestCase):
     """The acceptance criterion: the check fails when a table lies outside its hall."""
 
@@ -377,7 +644,7 @@ class TableTests(unittest.TestCase):
         # Table ア02's region halves its map units, so x = 2000 lands at 1000.
         hall = self.registration["halls"][0]
         points = [dict(p, map=[p["map"][0] * 2, p["map"][1] * 2]) for p in hall["controlPoints"][:3]]
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
         hall["regions"] = [
             {"blocks": ["ア"], "spaces": [2, 2], "controlPoints": points, "transform": fit["transform"], "rmsMeters": 0.0}
         ]
@@ -400,6 +667,22 @@ class TableTests(unittest.TestCase):
     def test_table_past_the_wall_by_a_few_units_fails(self) -> None:
         # The table's east edge at 1810 is 10 units (about 35 cm) past the wall.
         self.assertEqual(len(messages(self.run_check([(1770, 100)]))), 1)
+
+    def test_overlapping_tables_fail(self) -> None:
+        # ア02 starts halfway across ア01 (20 of its 40 units, about 70 cm).
+        errors = messages(self.run_check([(100, 100), (120, 100)]))
+        self.assertEqual(len(errors), 1)
+        self.assertRegex(errors[0], r"^西１ \(hall\.w1\): tables ア01 and ア02 overlap by 0\.\d\d m$")
+
+    def test_tables_that_share_an_edge_pass(self) -> None:
+        self.assertEqual(messages(self.run_check([(100, 100), (140, 100), (100, 140)])), [])
+
+    def test_region_that_moves_a_table_onto_another_fails(self) -> None:
+        # The region halves ア02's units: (2000, 100) lands at (1000, 50), onto ア03.
+        self._region_for_table_two()
+        errors = messages(self.run_check([(100, 100), (2000, 100), (1005, 50)]))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("tables ア02 and ア03 overlap", errors[0])
 
     def test_other_catalog_warns(self) -> None:
         make_catalog(self.path, [(100, 100)])
@@ -438,6 +721,36 @@ class TableTests(unittest.TestCase):
             )
         self.assertEqual(status, 1, output.getvalue())
         self.assertIn("table ア01 lies", output.getvalue())
+
+
+class HallUseTests(unittest.TestCase):
+    """A registration registers exactly the halls that the event layer gives to circles."""
+
+    def setUp(self) -> None:
+        self.registration = {"comiketNo": 109, "halls": [{"hall": "hall.e1"}, {"hall": "hall.w1"}]}
+        self.layer = {"comiketNo": 109, "features": [
+            {"properties": {"class": "hallUse", "hall": "hall.e1", "purpose": "circles"}},
+            {"properties": {"class": "hallUse", "hall": "hall.w1", "purpose": "circles"}},
+            {"properties": {"class": "hallUse", "hall": "hall.w3", "purpose": "corporate"}},
+        ]}
+
+    def test_the_same_halls_pass(self) -> None:
+        self.assertEqual(checks.hall_use_problems(self.registration, self.layer), [])
+
+    def test_a_circle_hall_without_registration_fails(self) -> None:
+        self.registration["halls"].pop()
+        self.assertEqual(messages(checks.hall_use_problems(self.registration, self.layer)),
+                         ["hall.w1: has circles in the event layer, and the registration does not register it"])
+
+    def test_a_registered_hall_for_other_use_fails(self) -> None:
+        self.registration["halls"].append({"hall": "hall.w3"})
+        self.assertEqual(messages(checks.hall_use_problems(self.registration, self.layer)),
+                         ["hall.w3: is registered, and the event layer gives it to corporate, not circles"])
+
+    def test_another_comiket_is_not_compared(self) -> None:
+        self.layer["comiketNo"] = 108
+        self.registration["halls"].pop()
+        self.assertEqual(checks.hall_use_problems(self.registration, self.layer), [])
 
 
 class HallBoxTests(unittest.TestCase):
@@ -493,8 +806,22 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(minzoom["venue-hall-label"], 15)
         self.assertEqual(minzoom["venue-event-route-line"], 15.5)
         self.assertEqual(minzoom["venue-doorway"], 16.5)
-        self.assertEqual(minzoom["venue-table-fill"], 17)
+        self.assertEqual(minzoom["venue-table-fill"], 16)
+        self.assertEqual(minzoom["venue-hall-code"], 16)
         self.assertEqual(minzoom["venue-block-label"], 17)
+        maxzoom = {l["id"]: l.get("maxzoom") for l in self.light["layers"]}
+        self.assertEqual(maxzoom["venue-hall-label"], 16)
+
+    def test_geographic_label_sizes_follow_the_map_scale(self) -> None:
+        layers = {l["id"]: l for l in self.light["layers"]}
+        block = layers["venue-block-label"]["layout"]["text-size"]
+        # ["interpolate", ["exponential", 2], ["zoom"], z0, v0, z1, v1, ...]
+        self.assertEqual(block[1], ["exponential", 2])
+        z0, v0, z1, v1 = block[3], block[4][2], block[5], block[6][2]
+        self.assertAlmostEqual(v1 / v0, 2 ** (z1 - z0), places=3)
+        code = layers["venue-hall-code"]["layout"]["text-size"]
+        caps = [stop[2] for stop in code[4::2]]
+        self.assertEqual(set(caps), {make_styles.HALL_CODE_CAP_POINTS})
 
     def test_labels_pass_the_contrast_check_in_both_themes(self) -> None:
         self.assertEqual(make_styles.contrast_problems(), [])
@@ -535,6 +862,83 @@ class RepositoryTests(unittest.TestCase):
         with redirect_stdout(output):
             status = check.main([])
         self.assertEqual(status, 0, output.getvalue())
+
+
+class OverlapDepthTests(unittest.TestCase):
+    """The separating axis test behind the overlap check."""
+
+    square = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]
+
+    def test_overlap_reports_its_depth(self) -> None:
+        moved = [(x + 1.5, y) for x, y in self.square]
+        self.assertAlmostEqual(checks.overlap_depth(self.square, moved), 0.5)
+
+    def test_shared_edge_is_not_an_overlap(self) -> None:
+        moved = [(x + 2.0, y) for x, y in self.square]
+        self.assertAlmostEqual(checks.overlap_depth(self.square, moved), 0.0)
+
+    def test_turned_table_past_the_corner_is_separate(self) -> None:
+        # The boxes around the two overlap; the diagonal axis separates them.
+        diamond = [(3.0, 2.5), (4.0, 3.5), (3.0, 4.5), (2.0, 3.5)]
+        self.assertLess(checks.overlap_depth(self.square, diamond), 0)
+
+
+    def test_sheared_tables_far_apart_by_their_first_corners_are_found(self) -> None:
+        # Thin parallelograms: corner 0 to corner 2 is 0.3 m, the table 5 m long.
+        frame = mapdata.LocalFrame(139.79, 35.63)
+        sliver = [(0.0, 0.0), (5.0, 0.0), (0.1, 0.3), (-4.9, 0.3)]
+
+        def placed(space: int, shift: float) -> tuple[mapdata.CatalogTable, list[tuple[float, float]]]:
+            table = mapdata.CatalogTable(1, "ア", space, 0, 0, 1, 1, 9)
+            return table, [frame.to_degrees(x + shift, y) for x, y in sliver]
+
+        found = checks.overlapping_tables([placed(1, 0.0), placed(2, 3.0)])
+        self.assertEqual([(a.label, b.label) for _, a, b in found], [("ア01", "ア02")])
+
+
+class CatalogPathTests(unittest.TestCase):
+    def test_lfs_pointer_is_not_a_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            pointer = Path(directory) / "main.sqlite"
+            pointer.write_text("version https://git-lfs.github.com/spec/v1\n")
+            self.assertFalse(mapdata.is_sqlite(pointer))
+            catalog = Path(directory) / "real.sqlite"
+            make_catalog(catalog, [(100, 100)])
+            self.assertTrue(mapdata.is_sqlite(catalog))
+            self.assertFalse(mapdata.is_sqlite(Path(directory) / "missing.sqlite"))
+
+    def test_catalog_for_no_checked_event_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            catalog = Path(directory) / "main.sqlite"
+            make_catalog(catalog, [(100, 100)], comiket_no=109)
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = check.main(["--no-fixtures", "--event", "108", "--catalog", str(catalog)])
+            self.assertEqual(status, 1, output.getvalue())
+            self.assertIn("no registration checked is for C109", output.getvalue())
+
+
+    def test_catalog_check_without_a_base_map_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            catalog = Path(directory) / "main.sqlite"
+            make_catalog(catalog, [(100, 100), (120, 100)])
+            registration = Path(directory) / "registration-c108.json"
+            registration.write_text(mapdata.FIXTURE_REGISTRATION.read_text(encoding="utf-8"), encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = check.main(
+                    [
+                        "--no-fixtures",
+                        "--base-map",
+                        str(Path(directory) / "missing.geojson"),
+                        "--registration",
+                        str(registration),
+                        "--catalog",
+                        str(catalog),
+                    ]
+                )
+            self.assertEqual(status, 1, output.getvalue())
+            self.assertIn("cannot check the tables without a base map", output.getvalue())
 
 
 if __name__ == "__main__":

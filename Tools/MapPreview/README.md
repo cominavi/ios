@@ -51,7 +51,8 @@ review never mistakes it for real data.
   click it on the official map (the pane on the right; scroll to zoom, drag to
   pan) and then on the aerial photo. You can type map units instead, and drag a
   numbered marker on the map to adjust a photo point. With three or more points
-  the page fits the least-squares affine in local metres and shows each point's
+  the page fits a least-squares transform with no shear (a turn and one scale
+  per map axis, `fitOrthogonal`) in local metres and shows each point's
   residual and the RMS in metres; the tables, block letters and official map
   move at once. A residual above 1 m is red. *Save registration* needs four or
   more points per hall; the server refits from the points, checks the result
@@ -73,16 +74,16 @@ low-resolution box scaled up.
 ```sh
 python3 Tools/MapPreview/check.py                                  # what Scripts/check runs
 python3 Tools/MapPreview/check.py --event 109 --catalog path/to/webcatalog109.db
-python3 Tools/MapPreview/check.py --event-layer ../server/src/lib/event-layer/data/comiket-109.json
+python3 Tools/MapPreview/check.py --event 109                       # and ../server/src/lib/event-layer/data/comiket-109.json
 python3 -m unittest discover -s Tools/MapPreview/tests             # the checks' own tests
 ```
 
 | Check | Fails when |
 |---|---|
-| Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a doorway's `connects` or a label's `labelFor` does not resolve; a doorway is more than 1 m from a feature it connects, or lists a level that one of them lacks. Warns when a hall or walkway is not reached from the largest network, and when a way up has no walkway or hall within 2 m on one of its levels. In the network, walkways on a level join where they overlap or come within 0.5 m, a doorway joins the two features it connects, and a way up joins the floors it stands on (one landing per floor: the nearest walkway or hall within 2 m; a walkway wins a tie); it never joins two spaces on one floor. |
-| Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. |
-| Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform, of a hall or of a region, disagrees with a refit of the points by more than 5 cm. |
-| Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon. Skipped without a catalog, as in CI. Warns when the catalog is not the one the points were taken from, a hall with tables has no registration, or a region holds none of its hall's tables. |
+| Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a corner of a hall is more than 0.3° from a right angle (except the halls in `HALL_CORNER_EXCEPTIONS`, E7 and E8, which have diagonal walls); a doorway's `connects` or a label's `labelFor` does not resolve; a doorway is more than 1 m from a feature it connects, or lists a level that one of them lacks. Warns when a hall or walkway is not reached from the main network (the one with the most spaces other than street paths of kind `path`), and when a way up has no walkway or hall within 5 m on one of its levels (of its landing on that level, if it has one; else of its point, the middle of a flight up to about 10 m long). A landing on a level that the way up does not list is an error. In the network, walkways on a level join where they overlap or come within 0.5 m, a doorway joins the two features it connects, and a way up joins the floors it stands on (one landing per floor: the nearest walkway or hall within 5 m; a walkway wins a tie); it never joins two spaces on one floor. |
+| Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. With the base map: an entrance is inside a hall or building, off the walkways and more than 3 m from a doorway or a walkway's edge; a queue area (its outline every 0.5 m and a 2 m grid inside it) reaches more than 1 m into a hall, or more than 1 m into a building past its wall and off its walkways; a route does the same at any point, every 0.5 m along it; an area of an outdoor kind (`cosplay`, `ticketExchange`, `other`) is checked as a queue area; an area of an indoor kind (`changingRoom`, `closed`, `corporate`, `firstAid`) has a sample point more than 1 m outside every hall, building and walkway of its level (the site does not count: it is all the grounds). Warns, and does not fail, when all of an indoor area is more than 100 m from them: it is in a building that the base map does not draw, such as the TFT building. A line walkway counts as a walkway. The fit is skipped when the base map breaks its schema. Warns when an entrance is in open ground more than 3 m from a doorway or walkway (the base map does not draw the outdoor ground yet). With `--event N` and no `--event-layer`, the check reads `../server/src/lib/event-layer/data/comiket-N.json` when that checkout exists. |
+| Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform, of a hall or of a region, disagrees with a refit of the points (`mapdata.fit_orthogonal`) by more than 5 cm; a stored transform shears the map's axes by more than 0.2°. |
+| Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon, or two tables of a hall overlap by more than 5 cm (a separating axis test on the placed tables, in metres). The catalog is `--catalog` when it is for the registration's Comiket, else the bundled demo catalog (C104, after `git lfs pull`), else the collector's `webcatalog<N>.db`. Skipped without a catalog, as in CI, which does not pull Git LFS files. Warns when the catalog is not the one the points were taken from, a hall with tables has no registration, or a region holds none of its hall's tables. |
 | Styles | `VenueLight.json` or `VenueDark.json` differs from what `make_styles.py` writes. |
 
 Warnings do not fail the check unless you pass `--strict`.
@@ -136,7 +137,7 @@ and the [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei401
 |---|---|
 | `serve.py` | The local server: data, official map images, saving the registration. |
 | `web/` | The page: `index.html`, `app.js`, `app.css`. |
-| `mapdata.py` | Paths, the catalog reader, the affine fit, polygon helpers. |
+| `mapdata.py` | Paths, the catalog reader, the fit with no shear (and the affine fit it replaced), polygon helpers. |
 | `checks.py` | The checks, shared by `check.py` and the page. |
 | `schema_lite.py` | A small JSON Schema validator for the keywords the schemas use. |
 | `check.py` | The command-line checks. |

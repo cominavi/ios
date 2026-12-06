@@ -32,10 +32,8 @@ struct CurrentLocationSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    MapSheetCloseButton {
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("current-location-close")
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("current-location-close")
                 }
             }
         }

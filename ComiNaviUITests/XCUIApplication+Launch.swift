@@ -45,7 +45,17 @@ extension XCUIApplication {
     ) -> XCUIApplication {
         let app = XCUIApplication()
         let tab = initialTab.map { ["-cominavi-ui-testing-initial-tab", $0.rawValue] } ?? []
-        app.launchArguments = language.launchArguments + tab + arguments
+        app.launchArguments = language.launchArguments + tab + runArguments + arguments
         return app
+    }
+
+    /// Launch arguments for every app of this test run, from
+    /// `COMINAVI_UI_APP_ARGUMENTS` (space-separated). `Scripts/test
+    /// --vector-map` sets it to run the UI tests with the vector map switch
+    /// on. A test's own `arguments` come after them.
+    private static var runArguments: [String] {
+        (ProcessInfo.processInfo.environment["COMINAVI_UI_APP_ARGUMENTS"] ?? "")
+            .split(separator: " ")
+            .map(String.init)
     }
 }

@@ -15,7 +15,9 @@
 #     another translation;
 #   - a localized InfoPlist.strings is missing, lacks a key that the English
 #     one has, or has an empty value, or the English permission copy differs
-#     from Info.plist.
+#     from Info.plist;
+#   - a value whose English source ends with "Please try again." does not
+#     contain that language's "Please try again." word for word.
 #
 # Legitimate exceptions (Japanese data that the app parses or matches, such as
 # hall names and space codes) go in scripts/xcstrings-allowlist.txt, or on a
@@ -168,6 +170,26 @@ for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings")
             for _, value in values(localizations[language]):
                 if value != want:
                     errors.append(f"{name}: {language} value of the fixed term {key!r} must be {want!r}, not {value!r}")
+
+# Retry advice. The catalog error shows "Please try again." under its reason
+# unless the reason already says it (CatalogErrorSurface.showsAdvice), so a
+# reason that ends with the advice repeats that language's advice word for word.
+advice_key = "Please try again."
+for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings"), recursive=True)):
+    name = os.path.relpath(path, root)
+    strings = json.load(open(path, encoding="utf-8")).get("strings", {})
+    if advice_key not in strings:
+        continue
+    advice = strings[advice_key].get("localizations", {})
+    for key, entry in strings.items():
+        if key == advice_key or not key.endswith(advice_key):
+            continue
+        localizations = entry.get("localizations", {})
+        for language in languages:
+            wanted = [value for _, value in values(advice.get(language, {}))]
+            for _, value in values(localizations.get(language, {})):
+                if wanted and wanted[0] not in value:
+                    errors.append(f"{name}: {language} value must contain the {language} {advice_key!r} ({wanted[0]!r}) word for word: {key!r}")
 
 # InfoPlist.strings. Every language has one with every key of the English
 # file, and the English permission copy matches Info.plist.

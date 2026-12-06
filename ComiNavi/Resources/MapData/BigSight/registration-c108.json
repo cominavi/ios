@@ -17,10 +17,10 @@
       24
      ],
      "lngLat": [
-      139.797744,
-      35.6305375
+      139.7977578,
+      35.6305198
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.002
     },
     {
      "label": "outer-side corner toward E1",
@@ -29,10 +29,10 @@
       24
      ],
      "lngLat": [
-      139.7969213,
-      35.6301318
+      139.7969546,
+      35.6300891
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.002
     },
     {
      "label": "galleria-side corner toward E1",
@@ -41,10 +41,10 @@
       1712
      ],
      "lngLat": [
-      139.7963744,
-      35.6308056
+      139.7964077,
+      35.6307628
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.002
     },
     {
      "label": "galleria-side corner toward E3",
@@ -53,21 +53,21 @@
       1712
      ],
      "lngLat": [
-      139.7971971,
-      35.6312113
+      139.7972109,
+      35.6311935
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.002
     }
    ],
    "transform": [
-    -5.206962025319679e-07,
-    -3.2399289099724374e-07,
-    139.79936593405722,
-    -2.567721518975804e-07,
-    3.9917061611239704e-07,
-    35.6313239135761
+    -5.083459732493947e-07,
+    -3.239812649428523e-07,
+    139.7993414315739,
+    -2.726053551877389e-07,
+    3.9911760898519693e-07,
+    35.63135530074708
    ],
-   "rmsMeters": 0.0,
+   "rmsMeters": 0.002,
    "checkedOn": "2026-12-06"
   },
   {
@@ -83,10 +83,10 @@
       24
      ],
      "lngLat": [
-      139.7985942,
-      35.6309568
+      139.7985879,
+      35.630965
      ],
-     "residualMeters": 0.004
+     "residualMeters": 0.001
     },
     {
      "label": "outer-side corner toward E1",
@@ -95,10 +95,10 @@
       24
      ],
      "lngLat": [
-      139.797744,
-      35.6305375
+      139.7977578,
+      35.6305198
      ],
-     "residualMeters": 0.004
+     "residualMeters": 0.001
     },
     {
      "label": "galleria-side corner toward E1",
@@ -107,10 +107,10 @@
       1712
      ],
      "lngLat": [
-      139.7971971,
-      35.6312113
+      139.7972109,
+      35.6311935
      ],
-     "residualMeters": 0.004
+     "residualMeters": 0.001
     },
     {
      "label": "galleria-side corner toward E3",
@@ -119,21 +119,21 @@
       1712
      ],
      "lngLat": [
-      139.7980474,
-      35.6316305
+      139.798041,
+      35.6316387
      ],
-     "residualMeters": 0.004
+     "residualMeters": 0.001
     }
    ],
    "transform": [
-    -5.450320512815155e-07,
-    -3.23963270137503e-07,
-    139.79944134947746,
-    -2.6875000000013083e-07,
-    3.991409952589703e-07,
-    35.631361070616116
+    -5.321213473688705e-07,
+    -3.2400125500909e-07,
+    139.79941515461525,
+    -2.853772704277417e-07,
+    3.991068887742777e-07,
+    35.63139490048794
    ],
-   "rmsMeters": 0.004,
+   "rmsMeters": 0.001,
    "checkedOn": "2026-12-06"
   },
   {
@@ -149,10 +149,10 @@
       24
      ],
      "lngLat": [
-      139.7994152,
-      35.6313617
+      139.7993894,
+      35.6313948
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.001
     },
     {
      "label": "outer-side corner toward E1",
@@ -161,10 +161,10 @@
       24
      ],
      "lngLat": [
-      139.7985942,
-      35.6309568
+      139.7985879,
+      35.630965
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.001
     },
     {
      "label": "galleria-side corner toward E1",
@@ -173,10 +173,10 @@
       1712
      ],
      "lngLat": [
-      139.7980474,
-      35.6316305
+      139.798041,
+      35.6316387
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.001
     },
     {
      "label": "galleria-side corner toward E3",
@@ -185,21 +185,21 @@
       1712
      ],
      "lngLat": [
-      139.7988683,
-      35.6320354
+      139.7988425,
+      35.6320685
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.001
     }
    ],
    "transform": [
-    -5.330844155876153e-07,
-    -3.2396327013750304e-07,
-    139.7994229501185,
-    -2.629220779217443e-07,
-    3.991113744076483e-07,
-    35.63135212132701
+    -5.20449855818247e-07,
+    -3.239866207050475e-07,
+    139.79939716677575,
+    -2.7909668618537475e-07,
+    3.991147369129968e-07,
+    35.63138522285673
    ],
-   "rmsMeters": 0.002,
+   "rmsMeters": 0.001,
    "checkedOn": "2026-12-06"
   },
   {
@@ -215,10 +215,10 @@
       39
      ],
      "lngLat": [
-      139.7985526,
-      35.6337349
+      139.7985449,
+      35.633703
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.001
     },
     {
      "label": "corner by the cut",
@@ -227,10 +227,10 @@
       39
      ],
      "lngLat": [
-      139.7997114,
-      35.6342825
+      139.7996611,
+      35.6343063
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.001
     },
     {
      "label": "corner at the Link Space",
@@ -239,10 +239,10 @@
       2595.5
      ],
      "lngLat": [
-      139.7993192,
-      35.632751
+      139.7993383,
+      35.6327333
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.001
     },
     {
      "label": "where the outer walls would meet beyond the cut",
@@ -251,25 +251,25 @@
       2595.5
      ],
      "lngLat": [
-      139.800478,
-      35.6332986
+      139.8004545,
+      35.6333366
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.001
     }
    ],
    "transform": [
-    4.961678441442539e-07,
-    2.998630940761681e-07,
-    139.7985012119118,
-    2.3446799400593866e-07,
-    -3.848621161736034e-07,
-    35.63373115218301
+    4.779297613867206e-07,
+    3.1034890465206043e-07,
+    139.79849455604557,
+    2.5831468239324593e-07,
+    -3.7930617259483546e-07,
+    35.633697128910896
    ],
-   "rmsMeters": 0.0,
+   "rmsMeters": 0.001,
    "checkedOn": "2026-12-06",
    "regions": [
     {
-     "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+     "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan and 1.74° off it",
      "blocks": [
       "Ａ"
      ],
@@ -279,51 +279,51 @@
      ],
      "controlPoints": [
       {
-       "label": "cut end of the diagonal wall",
-       "map": [
-        2415.5,
-        672
-       ],
-       "lngLat": [
-        139.7998172,
-        35.6341468
-       ],
-       "residualMeters": 0.0
-      },
-      {
        "label": "diagonal wall at the Link Space",
        "map": [
         1399,
         2595.5
        ],
        "lngLat": [
-        139.7998576,
-        35.6330054
+        139.799857,
+        35.6330136
        ],
-       "residualMeters": 0.0
+       "residualMeters": 0.006
       },
       {
-       "label": "corner at the Link Space",
+       "label": "400 units in from the diagonal wall's cut end, square to it",
        "map": [
-        80,
-        2595.5
+        2061.8,
+        485.1
        ],
        "lngLat": [
-        139.7993192,
-        35.632751
+        139.7995554,
+        35.6339925
        ],
-       "residualMeters": 0.0
+       "residualMeters": 0.001
+      },
+      {
+       "label": "400 units in from the diagonal wall at the Link Space, square to it",
+       "map": [
+        1045.3,
+        2408.6
+       ],
+       "lngLat": [
+        139.7996295,
+        35.6329986
+       ],
+       "residualMeters": 0.007
       }
      ],
      "transform": [
-      4.0818802121468963e-07,
-      2.3671594673963155e-07,
-      139.79867214871857,
-      1.9287338893318783e-07,
-      -4.914708604892326e-07,
-      35.63401118274729
+      4.871539267945024e-07,
+      2.9594143131751246e-07,
+      139.79840741799524,
+      2.464302014317878e-07,
+      -3.8646019114711944e-07,
+      35.63367187271685
      ],
-     "rmsMeters": 0.0
+     "rmsMeters": 0.005
     }
    ]
   },
@@ -340,10 +340,10 @@
       0
      ],
      "lngLat": [
-      139.7961135,
-      35.6287081
+      139.7960908,
+      35.6287371
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.001
     },
     {
      "label": "W2 outer corner",
@@ -352,10 +352,10 @@
       0
      ],
      "lngLat": [
-      139.7944656,
-      35.6278909
+      139.7944844,
+      35.6278669
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.003
     },
     {
      "label": "W2 outer end",
@@ -364,10 +364,10 @@
       2680
      ],
      "lngLat": [
-      139.7936124,
-      35.6289314
+      139.7936313,
+      35.6289074
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.003
     },
     {
      "label": "W1 outer end",
@@ -376,79 +376,313 @@
       2680
      ],
      "lngLat": [
-      139.7952604,
-      35.6297486
+      139.7952376,
+      35.6297776
      ],
      "residualMeters": 0.002
     }
    ],
    "transform": [
-    -4.577638888865939e-07,
-    -3.1833955223788306e-07,
-    139.79611352499998,
-    -2.2700000000005123e-07,
-    3.8824626865746196e-07,
-    35.6287081
+    -4.4621076829322735e-07,
+    -3.18345710631145e-07,
+    139.79609078763517,
+    -2.4171925263828444e-07,
+    3.8824293255955927e-07,
+    35.62873709912512
    ],
-   "rmsMeters": 0.002,
+   "rmsMeters": 0.003,
    "checkedOn": "2026-12-06",
    "regions": [
     {
-     "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
      "blocks": [
-      "あ"
-     ],
-     "spaces": [
-      58,
-      73
+      "さ",
+      "こ",
+      "け",
+      "く",
+      "き",
+      "か",
+      "お",
+      "え",
+      "う",
+      "い"
      ],
      "controlPoints": [
       {
-       "label": "atrium corner",
+       "label": "W2 outer corner",
        "map": [
-        2625,
-        945
+        3600,
+        0
        ],
        "lngLat": [
-        139.7945729,
-        35.6283828
+        139.7944844,
+        35.6278669
        ],
        "residualMeters": 0.0
       },
       {
-       "label": "atrium-side end",
+       "label": "atrium edge at the outer wall",
        "map": [
         2625,
+        0
+       ],
+       "lngLat": [
+        139.7948383,
+        35.6280586
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
         2680
        ],
        "lngLat": [
-        139.7939754,
-        35.6291114
-       ],
-       "residualMeters": 0.0
-      },
-      {
-       "label": "W1 partition at the atrium",
-       "map": [
-        1818,
-        983
-       ],
-       "lngLat": [
-        139.7950048,
-        35.6285969
+        139.7936313,
+        35.6289074
        ],
        "residualMeters": 0.0
       }
      ],
      "transform": [
-      -5.514082469970644e-07,
-      -3.443804034569499e-07,
-      139.79634578612962,
-      -2.455293558891746e-07,
-      4.199423631136533e-07,
-      35.628630469026064
+      -3.629747419610104e-07,
+      -3.1832088055268246e-07,
+      139.7957911089332,
+      -1.9661474100064526e-07,
+      3.882461219560334e-07,
+      35.62857471340783
      ],
      "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      1,
+      39
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2625,
+        0
+       ],
+       "lngLat": [
+        139.7948383,
+        35.6280586
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2680
+       ],
+       "lngLat": [
+        139.7936313,
+        35.6289074
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.629747419610104e-07,
+      -3.1832088055268246e-07,
+      139.7957911089332,
+      -1.9661474100064526e-07,
+      3.882461219560334e-07,
+      35.62857471340783
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      66,
+      73
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2625,
+        0
+       ],
+       "lngLat": [
+        139.7948383,
+        35.6280586
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2680
+       ],
+       "lngLat": [
+        139.7936313,
+        35.6289074
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.629747419610104e-07,
+      -3.1832088055268246e-07,
+      139.7957911089332,
+      -1.9661474100064526e-07,
+      3.882461219560334e-07,
+      35.62857471340783
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables north of the West Atrium, scaled down to fit north of its side",
+     "blocks": [
+      "ち",
+      "た",
+      "そ",
+      "せ",
+      "す",
+      "し"
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.002
+      },
+      {
+       "label": "W1 partition, outer wall",
+       "map": [
+        1818,
+        0
+       ],
+       "lngLat": [
+        139.7952593,
+        35.6282867
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium's north side at the outer wall",
+       "map": [
+        3600,
+        945
+       ],
+       "lngLat": [
+        139.7942287,
+        35.6281788
+       ],
+       "residualMeters": 0.002
+      }
+     ],
+     "transform": [
+      -4.3484542581259214e-07,
+      -2.7061034622489815e-07,
+      139.7960498542757,
+      -2.355658849024259e-07,
+      3.3002769751278655e-07,
+      35.628714952325296
+     ],
+     "rmsMeters": 0.002
+    },
+    {
+     "note": "Tables north of the West Atrium, scaled down to fit north of its side",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      40,
+      61
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944844,
+        35.6278669
+       ],
+       "residualMeters": 0.002
+      },
+      {
+       "label": "W1 partition, outer wall",
+       "map": [
+        1818,
+        0
+       ],
+       "lngLat": [
+        139.7952593,
+        35.6282867
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium's north side at the outer wall",
+       "map": [
+        3600,
+        945
+       ],
+       "lngLat": [
+        139.7942287,
+        35.6281788
+       ],
+       "residualMeters": 0.002
+      }
+     ],
+     "transform": [
+      -4.3484542581259214e-07,
+      -2.7061034622489815e-07,
+      139.7960498542757,
+      -2.355658849024259e-07,
+      3.3002769751278655e-07,
+      35.628714952325296
+     ],
+     "rmsMeters": 0.002
     }
    ]
   },
@@ -465,10 +699,10 @@
       0
      ],
      "lngLat": [
-      139.7961135,
-      35.6287081
+      139.7960908,
+      35.6287371
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.001
     },
     {
      "label": "W2 outer corner",
@@ -477,10 +711,10 @@
       0
      ],
      "lngLat": [
-      139.7944656,
-      35.6278909
+      139.7944844,
+      35.6278669
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.003
     },
     {
      "label": "W2 outer end",
@@ -489,10 +723,10 @@
       2680
      ],
      "lngLat": [
-      139.7936124,
-      35.6289314
+      139.7936313,
+      35.6289074
      ],
-     "residualMeters": 0.002
+     "residualMeters": 0.003
     },
     {
      "label": "W1 outer end",
@@ -501,79 +735,313 @@
       2680
      ],
      "lngLat": [
-      139.7952604,
-      35.6297486
+      139.7952376,
+      35.6297776
      ],
      "residualMeters": 0.002
     }
    ],
    "transform": [
-    -4.577638888865939e-07,
-    -3.1833955223788306e-07,
-    139.79611352499998,
-    -2.2700000000005123e-07,
-    3.8824626865746196e-07,
-    35.6287081
+    -4.4621076829322735e-07,
+    -3.18345710631145e-07,
+    139.79609078763517,
+    -2.4171925263828444e-07,
+    3.8824293255955927e-07,
+    35.62873709912512
    ],
-   "rmsMeters": 0.002,
+   "rmsMeters": 0.003,
    "checkedOn": "2026-12-06",
    "regions": [
     {
-     "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
      "blocks": [
-      "め"
-     ],
-     "spaces": [
-      58,
-      73
+      "ふ",
+      "ひ",
+      "は",
+      "の",
+      "ね",
+      "む",
+      "み",
+      "ま",
+      "ほ",
+      "へ"
      ],
      "controlPoints": [
       {
-       "label": "atrium corner",
+       "label": "W1 outer corner",
        "map": [
-        975,
-        945
+        0,
+        0
        ],
        "lngLat": [
-        139.7954948,
-        35.6288399
+        139.7960908,
+        35.6287371
        ],
-       "residualMeters": 0.0
+       "residualMeters": 0.001
       },
       {
-       "label": "atrium-side end",
+       "label": "atrium edge at the outer wall",
        "map": [
         975,
+        0
+       ],
+       "lngLat": [
+        139.7957369,
+        35.6285454
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
         2680
        ],
        "lngLat": [
-        139.7948974,
-        35.6295686
-       ],
-       "residualMeters": 0.0
-      },
-      {
-       "label": "W2 partition at the atrium",
-       "map": [
-        1782,
-        983
-       ],
-       "lngLat": [
-        139.7950629,
-        35.6286257
+        139.7952376,
+        35.6297776
        ],
        "residualMeters": 0.0
       }
      ],
      "transform": [
-      -5.189786057812903e-07,
-      -3.4432276657276355e-07,
-      139.79632618915505,
-      -2.8520446096898353e-07,
-      4.199999999978396e-07,
-      35.62872107434945
+      -3.6296259059807804e-07,
+      -3.1835496514002153e-07,
+      139.79609079327747,
+      -1.966261762894032e-07,
+      3.882449032014423e-07,
+      35.6287371047271
      ],
-     "rmsMeters": 0.0
+     "rmsMeters": 0.001
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      1,
+      39
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        975,
+        0
+       ],
+       "lngLat": [
+        139.7957369,
+        35.6285454
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2680
+       ],
+       "lngLat": [
+        139.7952376,
+        35.6297776
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.6296259059807804e-07,
+      -3.1835496514002153e-07,
+      139.79609079327747,
+      -1.966261762894032e-07,
+      3.882449032014423e-07,
+      35.6287371047271
+     ],
+     "rmsMeters": 0.001
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      66,
+      73
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        975,
+        0
+       ],
+       "lngLat": [
+        139.7957369,
+        35.6285454
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2680
+       ],
+       "lngLat": [
+        139.7952376,
+        35.6297776
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.6296259059807804e-07,
+      -3.1835496514002153e-07,
+      139.79609079327747,
+      -1.966261762894032e-07,
+      3.882449032014423e-07,
+      35.6287371047271
+     ],
+     "rmsMeters": 0.001
+    },
+    {
+     "note": "Tables north of the West Atrium, scaled down to fit north of its side",
+     "blocks": [
+      "ぬ",
+      "に",
+      "な",
+      "と",
+      "て",
+      "つ"
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.003
+      },
+      {
+       "label": "W2 partition, outer wall",
+       "map": [
+        1782,
+        0
+       ],
+       "lngLat": [
+        139.7953159,
+        35.6283174
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium's north side at the outer wall",
+       "map": [
+        0,
+        945
+       ],
+       "lngLat": [
+        139.7958351,
+        35.6290489
+       ],
+       "residualMeters": 0.002
+      }
+     ],
+     "transform": [
+      -4.348273849979418e-07,
+      -2.705261599371773e-07,
+      139.79609076987373,
+      -2.3552523098259692e-07,
+      3.299634115694144e-07,
+      35.628737096845896
+     ],
+     "rmsMeters": 0.002
+    },
+    {
+     "note": "Tables north of the West Atrium, scaled down to fit north of its side",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      40,
+      61
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7960908,
+        35.6287371
+       ],
+       "residualMeters": 0.003
+      },
+      {
+       "label": "W2 partition, outer wall",
+       "map": [
+        1782,
+        0
+       ],
+       "lngLat": [
+        139.7953159,
+        35.6283174
+       ],
+       "residualMeters": 0.001
+      },
+      {
+       "label": "atrium's north side at the outer wall",
+       "map": [
+        0,
+        945
+       ],
+       "lngLat": [
+        139.7958351,
+        35.6290489
+       ],
+       "residualMeters": 0.002
+      }
+     ],
+     "transform": [
+      -4.348273849979418e-07,
+      -2.705261599371773e-07,
+      139.79609076987373,
+      -2.3552523098259692e-07,
+      3.299634115694144e-07,
+      35.628737096845896
+     ],
+     "rmsMeters": 0.002
     }
    ]
   },
@@ -590,8 +1058,8 @@
       17
      ],
      "lngLat": [
-      139.7958732,
-      35.6271427
+      139.7958645,
+      35.6271537
      ],
      "residualMeters": 0.003
     },
@@ -602,8 +1070,8 @@
       17
      ],
      "lngLat": [
-      139.7963266,
-      35.6265901
+      139.7963179,
+      35.6266011
      ],
      "residualMeters": 0.003
     },
@@ -614,8 +1082,8 @@
       1342
      ],
      "lngLat": [
-      139.7957387,
-      35.6262984
+      139.7957449,
+      35.6262905
      ],
      "residualMeters": 0.003
     },
@@ -626,19 +1094,19 @@
       1342
      ],
      "lngLat": [
-      139.7952853,
-      35.6268509
+      139.7952915,
+      35.626843
      ],
      "residualMeters": 0.003
     }
    ],
    "transform": [
-    3.7103109656123383e-07,
-    -4.436981132070252e-07,
-    139.79541398574844,
-    -4.521685761033712e-07,
-    -2.2018867924438779e-07,
-    35.62771524627629
+    3.7103311893998125e-07,
+    -4.3245430605229347e-07,
+    139.79540509180165,
+    -4.5216747968976865e-07,
+    -2.3445103159793786e-07,
+    35.627726485495515
    ],
    "rmsMeters": 0.003,
    "checkedOn": "2026-12-06"
@@ -656,10 +1124,10 @@
       17
      ],
      "lngLat": [
-      139.7954213,
-      35.6276934
+      139.7954127,
+      35.6277044
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.003
     },
     {
      "label": "partition, west wall",
@@ -668,10 +1136,10 @@
       17
      ],
      "lngLat": [
-      139.7958732,
-      35.6271427
+      139.7958645,
+      35.6271537
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.004
     },
     {
      "label": "partition, east wall",
@@ -680,10 +1148,10 @@
       1342
      ],
      "lngLat": [
-      139.7952853,
-      35.6268509
+      139.7952915,
+      35.626843
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.003
     },
     {
      "label": "corner away from S2, east wall",
@@ -692,21 +1160,21 @@
       1342
      ],
      "lngLat": [
-      139.7948334,
-      35.6274016
+      139.7948396,
+      35.6273937
      ],
-     "residualMeters": 0.0
+     "residualMeters": 0.001
     }
    ],
    "transform": [
-    3.592209856928577e-07,
-    -4.436981132070252e-07,
-    139.79542884286792,
-    -4.3775834658029947e-07,
-    -2.2022641509388534e-07,
-    35.627697143849055
+    3.591996117282094e-07,
+    -4.3250431987746466e-07,
+    139.79542002512957,
+    -4.377483867355182e-07,
+    -2.344738045594083e-07,
+    35.627708368685454
    ],
-   "rmsMeters": 0.0,
+   "rmsMeters": 0.003,
    "checkedOn": "2026-12-06"
   }
  ]

@@ -25,6 +25,9 @@ SCHEMA_IDS = {
 # A table edge may touch the hall wall: the fit and the drawing round to the
 # centimetre, so allow that much before a corner counts as outside.
 INSIDE_TOLERANCE_METERS = 0.05
+# Tables in a row share an edge. Two tables overlap when one reaches more
+# than this far into the other, measured on the map in metres.
+TABLE_OVERLAP_TOLERANCE_METERS = 0.05
 # The stored residuals and RMS must agree with a refit of the stored points.
 RESIDUAL_TOLERANCE_METERS = 0.05
 MAX_DECIMALS = 7
@@ -121,7 +124,9 @@ def geometry_problems(document: Any, file: str) -> list[Problem]:
     for feature in _features(document):
         where = str(_props(feature).get("id", "?"))
         geometry = feature.get("geometry")
-        for position in _positions(geometry):
+        landings = _props(feature).get("landings")
+        extra = list(landings.values()) if isinstance(landings, dict) else []
+        for position in _positions(geometry) + extra:
             if isinstance(position, list) and any(
                 isinstance(v, (int, float)) and _decimals(v) > MAX_DECIMALS for v in position
             ):
@@ -157,6 +162,52 @@ def _unique_ids(document: Any, file: str) -> tuple[dict[str, dict[str, Any]], li
     return _ids(document), problems
 
 
+# A hall's walls meet at right angles, to this many degrees (7 decimals of a
+# coordinate move a corner by about 1 cm, about 0.01° over a hall's wall).
+HALL_CORNER_TOLERANCE_DEGREES = 0.3
+# Halls that are not drawn with right angles only, and why.
+HALL_CORNER_EXCEPTIONS = {
+    "hall.e7": "its outer side has a diagonal wall along the cut at the road",
+    "hall.e8": "a trapezoid: two of its walls are diagonal",
+}
+# A registration transform keeps the official map's axes at right angles.
+SHEAR_TOLERANCE_DEGREES = 0.2
+
+
+def corner_angles(ring: Sequence[Sequence[float]]) -> list[float]:
+    """The angle at each corner of a closed lng/lat ring, in degrees, measured
+    in local metres (so a degree of longitude counts cos(latitude) of a degree
+    of latitude)."""
+    points = list(ring[:-1]) if len(ring) > 1 and list(ring[0]) == list(ring[-1]) else list(ring)
+    frame = mapdata.LocalFrame(points[0][0], points[0][1])
+    metres = [frame.to_meters(p[0], p[1]) for p in points]
+    angles = []
+    for i, here in enumerate(metres):
+        before, after = metres[i - 1], metres[(i + 1) % len(metres)]
+        u = (before[0] - here[0], before[1] - here[1])
+        v = (after[0] - here[0], after[1] - here[1])
+        angles.append(math.degrees(math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) % 360)
+    return angles
+
+
+def _hall_corner_problems(document: Any, file: str) -> list[Problem]:
+    problems = []
+    for feature in _features(document):
+        props = _props(feature)
+        geometry = feature.get("geometry")
+        if props.get("class") != "hall" or props.get("id") in HALL_CORNER_EXCEPTIONS:
+            continue
+        if not isinstance(geometry, dict) or geometry.get("type") != "Polygon":
+            continue
+        for index, angle in enumerate(corner_angles(geometry["coordinates"][0])):
+            off = min(abs(angle - 90), abs(angle - 270))
+            if off > HALL_CORNER_TOLERANCE_DEGREES:
+                problems.append(Problem(file, str(props.get("id")), f"corner {index} is {angle:.2f}°, {off:.2f}° from a right "
+                                        f"angle: the walls are not square (more than {HALL_CORNER_TOLERANCE_DEGREES}°)"))
+                break
+    return problems
+
+
 def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     """Schema, unique ids, closed rings, and references that resolve."""
     problems = schema_problems("basemap", document, file)
@@ -166,12 +217,17 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     by_id, id_problems = _unique_ids(document, file)
     problems += id_problems
     problems += geometry_problems(document, file)
+    problems += _hall_corner_problems(document, file)
 
     for feature in _features(document):
         props = _props(feature)
         where = str(props.get("id", "?"))
         cls = props.get("class")
         levels = props.get("levels") if isinstance(props.get("levels"), list) else []
+        if cls == "vertical" and isinstance(props.get("landings"), dict):
+            extra = sorted(set(props["landings"]) - {_level_key(level) for level in levels})
+            if extra:
+                problems.append(Problem(file, where, f"has landings on level {extra}, which are not in its levels"))
         if cls == "doorway":
             connects = props.get("connects") or []
             for target in connects:
@@ -210,7 +266,9 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
 # hall on each level it lists.
 JOIN_TOLERANCE_METERS = 0.5
 DOORWAY_TOLERANCE_METERS = 1.0
-VERTICAL_TOLERANCE_METERS = 2.0
+# A way up is a point at the middle of its flight, and a flight runs up to
+# about 10 m, so each landing can be 5 m from the point.
+VERTICAL_TOLERANCE_METERS = 5.0
 
 
 def _space_lines(geometry: dict[str, Any]) -> tuple[list[Any], list[Any]]:
@@ -255,15 +313,21 @@ def _space_distance(a: dict[str, Any], b: dict[str, Any]) -> float:
     return best
 
 
+def _level_key(level: Any) -> str:
+    """The `landings` key for a level: 2 and 2.0 are both "2"."""
+    return str(int(level)) if isinstance(level, (int, float)) and float(level).is_integer() else str(level)
+
+
 def connectivity_problems(document: Any, file: str = "base map") -> list[Problem]:
     """Join the walkways and halls of each level into one network.
 
     On a level, two walkways join where they overlap or touch, and a doorway
     joins the two features it connects. A way up joins the walkway or hall it
-    stands on at each of its levels (the nearest; a walkway wins a tie). A doorway away from a feature it connects
-    is an error. A hall or walkway that the largest network does not reach, and
-    a way up with nothing to stand on at one of its levels, are warnings: the
-    map is still being drawn.
+    stands on at each of its levels (the nearest to its landing on that level,
+    or to its point; a walkway wins a tie). A doorway away from a feature it connects
+    is an error. A hall or walkway that the main network (the one with the most
+    spaces other than street paths) does not reach, and a way up with nothing to stand on at one of its
+    levels, are warnings: the map is still being drawn.
     """
     spaces = {
         _props(f)["id"]: f for f in _features(document)
@@ -316,9 +380,12 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
             # One landing per level: the nearest walkway or hall within reach (a
             # walkway wins a tie). A way up joins floors, never two spaces on one floor.
             ends = []
+            landings = props.get("landings") if isinstance(props.get("landings"), dict) else {}
             for level in levels:
+                # A landing, where the feature has one for this level, stands in for the point.
+                at = landings.get(_level_key(level), point)
                 near = sorted(
-                    (_point_to_space(point, f["geometry"]), _props(f).get("class") != "walkway", fid)
+                    (_point_to_space(at, f["geometry"]), _props(f).get("class") != "walkway", fid)
                     for fid, f in spaces.items() if level in (_props(f).get("levels") or [])
                 )
                 near = [n for n in near if n[0] <= VERTICAL_TOLERANCE_METERS]
@@ -334,7 +401,9 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
     for node in list(parent):
         groups.setdefault(find(node), []).append(node)
     if len(groups) > 1:
-        main = max(groups.values(), key=len)
+        # Street paths (kind "path") do not count: they can outnumber the venue's spaces.
+        main = max(groups.values(), key=lambda members: (
+            sum(_props(spaces[fid]).get("kind") != "path" for fid, _ in members), len(members)))
         for members in sorted(groups.values(), key=lambda m: sorted(m)):
             if members is main:
                 continue
@@ -405,7 +474,173 @@ def check_event_layer(document: Any, file: str = "event layer", basemap: Any = N
                         needed |= set(_props(by_id[target]).get("levels") or [])
                     if not needed <= joined:
                         problems.append(Problem(file, where, f"via {via!r} does not join levels {sorted(needed)}"))
+    if basemap is not None and not schema_problems("basemap", basemap, file):
+        problems += event_fit_problems(document, basemap, file)
     return _dedupe(problems)
+
+
+# Event layer on the base map ---------------------------------------------------
+# An entrance sits on a walkway, or this close to a doorway or a walkway's edge.
+ENTRANCE_TOLERANCE_METERS = 3.0
+# A queue area or a route may reach this far into a hall, or past the walkways
+# into a building, before it counts: the two files are traced separately.
+OVERLAP_TOLERANCE_METERS = 1.0
+SAMPLE_STEP_METERS = 2.0
+EDGE_STEP_METERS = 0.5
+# Area kinds that are rooms or parts of the venue's buildings: they lie inside
+# the base map's halls, buildings and walkways. The other kinds may be outdoors.
+INDOOR_AREA_KINDS = ("changingRoom", "closed", "corporate", "firstAid")
+# An indoor area farther than this from every building of the base map is in a
+# building that the base map does not draw (the TFT building): a warning.
+OTHER_BUILDING_METERS = 100.0
+
+
+def _along(a: Sequence[float], b: Sequence[float], step: float) -> list[Sequence[float]]:
+    """a, then points every `step` metres towards b (b itself not included)."""
+    n = max(1, math.ceil(mapdata.distance_meters(a, b) / step))
+    return [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+
+
+def _polygons(basemap: Any, cls: str, level: int) -> list[tuple[str, Any]]:
+    """(id, rings) of the polygons of a class on a level; for walkways (id,
+    geometry), lines too."""
+    return [
+        (_props(f).get("id", "?"), f["geometry"] if cls == "walkway" else f["geometry"]["coordinates"])
+        for f in _features(basemap)
+        if _props(f).get("class") == cls and level in (_props(f).get("levels") or [])
+        and isinstance(f.get("geometry"), dict)
+        and f["geometry"].get("type") in (("Polygon", "LineString") if cls == "walkway" else ("Polygon",))
+    ]
+
+
+def _interior_samples(rings: Any) -> list[Sequence[float]]:
+    """Points every 0.5 m along a polygon's outline and a grid inside it."""
+    outer = rings[0]
+    frame = mapdata.LocalFrame(*outer[0])
+    meters = [frame.to_meters(*p) for p in outer]
+    xs, ys = [m[0] for m in meters], [m[1] for m in meters]
+    points = []
+    for a, b in zip(outer, outer[1:]):
+        points += _along(a, b, EDGE_STEP_METERS)
+    y = min(ys) + SAMPLE_STEP_METERS / 2
+    while y < max(ys):
+        x = min(xs) + SAMPLE_STEP_METERS / 2
+        while x < max(xs):
+            point = frame.to_degrees(x, y)
+            if mapdata.point_in_polygon(point, rings):
+                points.append(point)
+            x += SAMPLE_STEP_METERS
+        y += SAMPLE_STEP_METERS
+    return points
+
+
+def _outside(point: Sequence[float], spaces: dict[str, list[tuple[str, Any]]]) -> float:
+    """Metres from a point to the nearest hall, building or walkway; 0 inside one."""
+    return min([0.0 if mapdata.point_in_polygon(point, rings) else mapdata.distance_to_rings_meters(point, rings)
+                for _, rings in spaces["hall"] + spaces["building"]]
+               + [_point_to_space(point, w) for _, w in spaces["walkway"]], default=math.inf)
+
+
+def _blocked(point: Sequence[float], level: int, spaces: dict[str, list[tuple[str, Any]]]) -> tuple[str, float] | None:
+    """(hall or building id, metres) when a point is inside a hall, or inside a
+    building and off its walkways, by more than OVERLAP_TOLERANCE_METERS."""
+    for hid, rings in spaces["hall"]:
+        if mapdata.point_in_polygon(point, rings):
+            depth = mapdata.distance_to_rings_meters(point, rings)
+            if depth > OVERLAP_TOLERANCE_METERS:
+                return hid, depth
+    for bid, rings in spaces["building"]:
+        if mapdata.point_in_polygon(point, rings):
+            # How far in: to the building's wall or to the nearest walkway.
+            off = min([mapdata.distance_to_rings_meters(point, rings)]
+                      + [_point_to_space(point, w) for _, w in spaces["walkway"]])
+            if off > OVERLAP_TOLERANCE_METERS:
+                return bid, off
+    return None
+
+
+def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -> list[Problem]:
+    """Whether the event layer sits on the base map, level by level.
+
+    - An entrance is on a walkway, or within 3 m of a doorway or a walkway's
+      edge. In open ground (outside every building) it is a warning: the base
+      map does not draw the ground outside the buildings yet.
+    - A queue area, and an area of an outdoor kind (cosplay, ticket exchange,
+      other), does not reach into a hall, or into a building off its walkways,
+      by more than 1 m.
+    - An area of an indoor kind (changing room, closed, corporate, first aid)
+      lies inside the halls, buildings and walkways, to within 1 m. When all of it is more
+      than 100 m from them, it is in a building that the base map does not
+      draw: a warning.
+    - A route, every 0.5 m along it, is on a walkway or in open ground, in the
+      same way; one problem per vertex and the segment after it, at its
+      deepest point.
+    (A route's `via` is checked with the other references.)
+    """
+    problems: list[Problem] = []
+    doorways = [f for f in _features(basemap) if _props(f).get("class") == "doorway"]
+    cache: dict[int, dict[str, list[tuple[str, Any]]]] = {}
+
+    def spaces(level: int) -> dict[str, list[tuple[str, Any]]]:
+        if level not in cache:
+            cache[level] = {cls: _polygons(basemap, cls, level) for cls in ("hall", "building", "walkway")}
+        return cache[level]
+
+    for feature in _features(document):
+        props = _props(feature)
+        where = str(props.get("id", "?"))
+        geometry = feature.get("geometry")
+        if not isinstance(geometry, dict):
+            continue
+        for level in props.get("levels") or []:
+            here = spaces(level)
+            if props.get("class") == "entrance" and geometry.get("type") == "Point":
+                point = geometry["coordinates"]
+                near = min(
+                    [mapdata.distance_meters(point, d["geometry"]["coordinates"]) for d in doorways
+                     if level in (_props(d).get("levels") or [])]
+                    + [_point_to_space(point, w) for _, w in here["walkway"]],
+                    default=math.inf)
+                if near <= ENTRANCE_TOLERANCE_METERS:
+                    continue
+                inside = [i for i, rings in here["hall"] + here["building"] if mapdata.point_in_polygon(point, rings)]
+                if inside:
+                    problems.append(Problem(file, where, f"is inside {inside[0]!r} on level {level}, {near:.1f} m from "
+                                            "the nearest doorway or walkway"))
+                else:
+                    problems.append(Problem(file, where, f"is in open ground on level {level}, {near:.1f} m from the "
+                                            "nearest doorway or walkway", "warning"))
+            elif (props.get("class") == "area" and props.get("kind") in INDOOR_AREA_KINDS
+                  and geometry.get("type") == "Polygon"):
+                distances = [_outside(point, here) for point in _interior_samples(geometry["coordinates"])]
+                if distances and min(distances) > OTHER_BUILDING_METERS:
+                    problems.append(Problem(file, where, f"is {min(distances):.0f} m from the base map's buildings on "
+                                            f"level {level}: a building that the base map does not draw?", "warning"))
+                elif distances and max(distances) > OVERLAP_TOLERANCE_METERS:
+                    problems.append(Problem(file, where, f"reaches {max(distances):.1f} m outside the halls, "
+                                            f"buildings and walkways on level {level}"))
+            elif props.get("class") in ("queueArea", "area") and geometry.get("type") == "Polygon":
+                worst: dict[str, float] = {}
+                for point in _interior_samples(geometry["coordinates"]):
+                    hit = _blocked(point, level, here)
+                    if hit:
+                        worst[hit[0]] = max(worst.get(hit[0], 0.0), hit[1])
+                for target, depth in sorted(worst.items()):
+                    problems.append(Problem(file, where, f"reaches {depth:.1f} m into {target!r} on level {level}"))
+            elif props.get("class") == "route" and geometry.get("type") == "LineString":
+                line = geometry["coordinates"]
+                for index, (a, b) in enumerate(zip(line, line[1:] + [None])):
+                    # The deepest point of the vertex and the segment after it.
+                    worst = None
+                    for step, point in enumerate([a] if b is None else _along(a, b, EDGE_STEP_METERS)):
+                        hit = _blocked(point, level, here)
+                        if hit and (worst is None or hit[1] > worst[1][1]):
+                            worst = (step, hit)
+                    if worst:
+                        at = f"vertex {index}" if worst[0] == 0 else f"the segment after vertex {index}"
+                        problems.append(Problem(file, where, f"{at} is {worst[1][1]:.1f} m inside {worst[1][0]!r} "
+                                                f"on level {level}, off the walkways"))
+    return problems
 
 
 def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Problem]:
@@ -422,11 +657,12 @@ def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Proble
 
 
 def _check_fit(part: dict[str, Any], file: str, where: str) -> list[Problem]:
-    """Stored residuals, RMS and matrix agree with a refit of the control points."""
+    """Stored residuals, RMS and matrix agree with a refit of the control points
+    (`mapdata.fit_orthogonal`), and the matrix has no shear."""
     problems: list[Problem] = []
     points = part.get("controlPoints") or []
     try:
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
     except (KeyError, TypeError, ValueError) as error:
         problems.append(Problem(file, where, f"cannot refit the control points: {error}"))
         return problems
@@ -440,6 +676,11 @@ def _check_fit(part: dict[str, Any], file: str, where: str) -> list[Problem]:
     if isinstance(stored_rms, (int, float)) and abs(stored_rms - fit["rmsMeters"]) > RESIDUAL_TOLERANCE_METERS:
         problems.append(Problem(file, where, f"rmsMeters is {stored_rms}; the refit gives {fit['rmsMeters']:.2f}"))
     transform = part.get("transform")
+    if isinstance(transform, list) and len(transform) == 6 and all(isinstance(v, (int, float)) for v in transform):
+        shear = mapdata.shear_degrees(transform)
+        if shear > SHEAR_TOLERANCE_DEGREES:
+            problems.append(Problem(file, where, f"transform shears the map by {shear:.2f}° (more than "
+                                    f"{SHEAR_TOLERANCE_DEGREES}°): the map's axes must stay at right angles"))
     if isinstance(transform, list) and len(transform) == 6:
         # The stored matrix must place every point where the refit does.
         for point in points:
@@ -478,8 +719,33 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
     return _dedupe(problems)
 
 
+def hall_use_problems(registration: Any, event_layer: Any, file: str = "registration") -> list[Problem]:
+    """A registration registers exactly the halls that its Comiket's event layer gives to circles."""
+    if not isinstance(registration, dict) or not isinstance(event_layer, dict):
+        return []
+    if registration.get("comiketNo") != event_layer.get("comiketNo"):
+        return []
+    uses: dict[str, set[str]] = {}
+    for feature in _features(event_layer):
+        props = _props(feature)
+        if props.get("class") == "hallUse" and isinstance(props.get("hall"), str):
+            uses.setdefault(props["hall"], set()).add(str(props.get("purpose")))
+    circles = {hall for hall, purposes in uses.items() if "circles" in purposes}
+    registered = {h.get("hall") for h in registration.get("halls") or [] if isinstance(h, dict)}
+    problems = [
+        Problem(file, hall, "has circles in the event layer, and the registration does not register it")
+        for hall in sorted(circles - registered)
+    ]
+    problems += [
+        Problem(file, str(hall), f"is registered, and the event layer gives it to {', '.join(sorted(uses.get(hall, set()))) or 'no use'}, not circles")
+        for hall in sorted(registered - circles, key=str)
+    ]
+    return problems
+
+
 def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:
-    """Every table of a registered hall lies inside that hall's polygon."""
+    """Every table of a registered hall lies inside that hall's polygon, and
+    no two tables of a hall overlap."""
     problems: list[Problem] = []
     if schema_problems("registration", registration, file) or schema_problems("basemap", basemap, file):
         return [Problem(file, "tables", "skipped: fix the registration and base map first")]
@@ -514,15 +780,20 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
         if not tables:
             problems.append(Problem(file, where, f"the catalog has no tables with hallId {area_id}", "warning"))
         outside = []
+        placed = []
         for table in tables:
             worst = 0.0
             transform = mapdata.table_transform(hall, table.block_name, table.space_no)
-            for corner in mapdata.table_corners(table, catalog.table_width, catalog.table_height):
-                lng_lat = mapdata.apply_transform(transform, *corner)
+            corners = [
+                mapdata.apply_transform(transform, *corner)
+                for corner in mapdata.table_corners(table, catalog.table_width, catalog.table_height)
+            ]
+            for lng_lat in corners:
                 if not mapdata.point_in_polygon(lng_lat, rings):
                     worst = max(worst, mapdata.distance_to_rings_meters(lng_lat, rings))
             if worst > INSIDE_TOLERANCE_METERS:
                 outside.append((worst, table))
+            placed.append((table, corners))
         for index, region in enumerate(hall.get("regions") or []):
             if not any(mapdata.region_for(hall, t.block_name, t.space_no) is region for t in tables):
                 problems.append(Problem(file, where, f"region {index + 1} holds none of the hall's tables", "warning"))
@@ -530,12 +801,73 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
             problems.append(Problem(file, where, f"table {table.label} lies {worst:.2f} m outside the hall"))
         if len(outside) > 10:
             problems.append(Problem(file, where, f"{len(outside) - 10} more tables lie outside the hall"))
+        overlaps = overlapping_tables(placed)
+        for depth, first, second in overlaps[:10]:
+            problems.append(Problem(file, where, f"tables {first.label} and {second.label} overlap by {depth:.2f} m"))
+        if len(overlaps) > 10:
+            problems.append(Problem(file, where, f"{len(overlaps) - 10} more pairs of tables overlap"))
     for hall in catalog.halls:
         if hall["id"] not in registered and catalog.tables_in_hall(hall["id"]):
             problems.append(
                 Problem(file, f"{hall['name']} (areaId {hall['id']})", "has tables but no registration; the map does not draw them", "warning")
             )
     return problems
+
+
+def overlap_depth(first: Sequence[Sequence[float]], second: Sequence[Sequence[float]]) -> float:
+    """How far two convex polygons reach into each other, in their units.
+
+    The separating axis test: project both onto the normal of every edge. The
+    smallest overlap of the projections is the depth; zero or less means an
+    axis separates them, so they at most touch.
+    """
+    depth = math.inf
+    for polygon in (first, second):
+        for (x1, y1), (x2, y2) in zip(polygon, [*polygon[1:], polygon[0]]):
+            nx, ny = y2 - y1, x1 - x2
+            length = math.hypot(nx, ny)
+            if length == 0:
+                continue
+            nx, ny = nx / length, ny / length
+            a = [x * nx + y * ny for x, y in first]
+            b = [x * nx + y * ny for x, y in second]
+            depth = min(depth, min(max(a), max(b)) - max(min(a), min(b)))
+            if depth <= 0:
+                return depth
+    return depth
+
+
+def overlapping_tables(placed: Sequence[tuple[Any, Sequence[Sequence[float]]]]) -> list[tuple[float, Any, Any]]:
+    """Pairs of tables whose quads (corners in lng/lat) overlap by more than
+    `TABLE_OVERLAP_TOLERANCE_METERS`, deepest first, as (depth in metres, table, table)."""
+    if not placed:
+        return []
+    frame = mapdata.LocalFrame(*placed[0][1][0])
+    quads = []
+    for table, corners in placed:
+        quad = [frame.to_meters(*corner) for corner in corners]
+        center = (sum(x for x, _ in quad) / len(quad), sum(y for _, y in quad) / len(quad))
+        quads.append((table, quad, center))
+    # Two tables that touch have centres at most two radii apart, so with cells
+    # that wide only tables in the same or a neighbouring cell can touch.
+    radius = max(math.dist(center, corner) for _, quad, center in quads for corner in quad)
+    cell = max(2 * radius, 0.01)
+    grid: dict[tuple[int, int], list[int]] = {}
+    for index, (_, _, center) in enumerate(quads):
+        key = (math.floor(center[0] / cell), math.floor(center[1] / cell))
+        grid.setdefault(key, []).append(index)
+    found = []
+    for (gx, gy), members in grid.items():
+        neighbours = [j for dx in (-1, 0, 1) for dy in (-1, 0, 1) for j in grid.get((gx + dx, gy + dy), [])]
+        for i in members:
+            for j in neighbours:
+                if j <= i:
+                    continue
+                depth = overlap_depth(quads[i][1], quads[j][1])
+                if depth > TABLE_OVERLAP_TOLERANCE_METERS:
+                    first, second = sorted((quads[i][0], quads[j][0]), key=lambda table: table.label)
+                    found.append((depth, first, second))
+    return sorted(found, key=lambda item: (-item[0], item[1].label, item[2].label))
 
 
 def _dedupe(problems: list[Problem]) -> list[Problem]:

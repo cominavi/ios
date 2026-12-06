@@ -363,6 +363,16 @@
           2,
           4
         ],
+        "landings": {
+          "2": [
+            139.7952,
+            35.629
+          ],
+          "4": [
+            139.7953,
+            35.629
+          ]
+        },
         "source": {
           "kind": "official",
           "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
