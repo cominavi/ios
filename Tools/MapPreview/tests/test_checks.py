@@ -684,6 +684,36 @@ class TableTests(unittest.TestCase):
         self.assertIn("table ア01 lies", output.getvalue())
 
 
+class HallUseTests(unittest.TestCase):
+    """A registration registers exactly the halls that the event layer gives to circles."""
+
+    def setUp(self) -> None:
+        self.registration = {"comiketNo": 109, "halls": [{"hall": "hall.e1"}, {"hall": "hall.w1"}]}
+        self.layer = {"comiketNo": 109, "features": [
+            {"properties": {"class": "hallUse", "hall": "hall.e1", "purpose": "circles"}},
+            {"properties": {"class": "hallUse", "hall": "hall.w1", "purpose": "circles"}},
+            {"properties": {"class": "hallUse", "hall": "hall.w3", "purpose": "corporate"}},
+        ]}
+
+    def test_the_same_halls_pass(self) -> None:
+        self.assertEqual(checks.hall_use_problems(self.registration, self.layer), [])
+
+    def test_a_circle_hall_without_registration_fails(self) -> None:
+        self.registration["halls"].pop()
+        self.assertEqual(messages(checks.hall_use_problems(self.registration, self.layer)),
+                         ["hall.w1: has circles in the event layer, and the registration does not register it"])
+
+    def test_a_registered_hall_for_other_use_fails(self) -> None:
+        self.registration["halls"].append({"hall": "hall.w3"})
+        self.assertEqual(messages(checks.hall_use_problems(self.registration, self.layer)),
+                         ["hall.w3: is registered, and the event layer gives it to corporate, not circles"])
+
+    def test_another_comiket_is_not_compared(self) -> None:
+        self.layer["comiketNo"] = 108
+        self.registration["halls"].pop()
+        self.assertEqual(checks.hall_use_problems(self.registration, self.layer), [])
+
+
 class HallBoxTests(unittest.TestCase):
     def test_wrong_high_resolution_box_falls_back_to_the_scaled_box(self) -> None:
         # C108 西２: x2 = 900 is the low-resolution value; its tables start at 1980.

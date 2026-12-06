@@ -136,6 +136,40 @@ large offset there needs a look at the photo before a correction.
 
 ## Table registration
 
+### C109: one command when the catalog arrives (#89)
+
+```sh
+python3 Tools/MapData/basemap/register_event.py --event 109 --catalog webcatalog109.db --like 108
+```
+
+C109 gives circles the same eight halls as C108: 東１–３, 東７, 西１–２ and
+南１–２ (the bundled event layer: corporate on 4F in 西３–４ and 南３–４,
+cosplay in 東８, 東４–６ closed). `register_event.py` stops at the first
+step that fails:
+
+1. It writes `ComiNavi/Resources/MapData/BigSight/registration-c109.json`
+   with C108's control points and regions (`build_registration.py --like
+   108`). First it checks that the C109 catalog draws every map and hall at
+   the same size and place as C108 (`MAP_LAYOUTS`), and that every block and
+   space a region names is in the catalog. If not, read the corners
+   (`OFFICIAL_CORNERS[109]`) and regions (`REGIONS[109]`) from the C109 maps,
+   as for C104 and C108 below.
+2. The registered halls (the catalog's halls with tables) must be the halls
+   that the C109 event layer gives to circles. `check.py` checks this too,
+   for every registration with an event layer of its Comiket.
+3. `check.py --event 109 --catalog`: every table inside its hall's walls,
+   and no two tables overlapping.
+4. `Scripts/test`: the app's tests load every bundled registration.
+
+Then open every hall in the preview tool and in the app, and compare the
+tables with the official hall maps, before the commit.
+
+Dry run, 2026-12-06: a copy of the C108 catalog with `comiketNo` set to 109
+passed all four steps (8 halls, 5,759 tables); the C104 points stop at step
+1, because C104's maps are 1680 high and C108's 1760.
+
+### How the points are read
+
 ```sh
 python3 Tools/MapData/basemap/build_registration.py --event 108 --catalog webcatalog108.db \
   --out ComiNavi/Resources/MapData/BigSight/registration-c108.json
