@@ -15,7 +15,8 @@
 | Toilets (`TOILETS`) | The venue's per-building plans [`E_E_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf), [`E_W_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf), [`E_S_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf) | Each toilet label has a leader line to its room. Each drawing (1F; 4F for West and South) is registered to the campus plan by an affine transform fitted on the two line drawings (OpenCV ECC); the leader ends are stored in campus plan coordinates. Men's and women's rooms less than 6 points apart are one point; the name tells men's, women's or both. The venue's [wheelchair guide](https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf) marks the toilet blocks with a wheelchair-accessible restroom; each gets an `accessibleToilet` point. The building plans do not cover 2F or the Conference Tower: there the floor guide and the wheelchair guide show the restrooms, their marks are placed by an affine transform fitted on the OpenStreetMap shops of the same floor (residuals 5–13 m), and each point is in the toilet block that the campus plan draws nearest (about ±10 m). Ids are fixed in the table |
 | Other facilities (`OSM_FACILITIES`, `PLAN_FACILITIES`, `GUIDE_FACILITIES`) | The venue's floor guide, [`bigsight_map_color_j.pdf`](https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf) (an axonometric drawing, not to scale), says what is where. OpenStreetMap (`osm-facilities.json`) gives the position where it has the place. The smoking areas come from Diagram 13 of the venue's [facilities manual](https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf), page 19 | 19 points from OpenStreetMap: shops, food, the Entrance Hall ATM and information desk, the two stations, the garden toilets. 10 points on the campus plan: the two first-aid rooms and the East information desk, read from where the venue's documents draw them among plan features (about ±10 m); 7 smoking areas, from Diagram 13 registered to the plan floor by floor (OpenCV ECC). 3 points from an affine transform of the floor guide fitted on the OpenStreetMap shops of the same floor (residuals 1–17 m) |
 | Connecting Bridge and the covered walkway to the Entrance Hall | GSI aerial photo (`seamlessphoto`, zoom 18); both appear on the campus plan, 2F | Traced on the photo, because the plan draws them several metres off |
-| Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight |
+| Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at their foot, where they meet the East Promenade (the bridge's area covers the flight, so the point stands on both floors) |
+| Street-level paths (1F, `OSM_PATHS`) | OpenStreetMap footways (`osm-paths.json`): sidewalks, crossings and promenades at street level | Line walkways of kind `path`, as mapped. The parts follow the C109 event layer's 1F routes between the stations, the parking and the halls: the segments within 8 m of a route, the shortest footway path between a route's vertices where it is at most 1.3 times the route, and the shortest links that join the rest into one network. They are not in the site boundary |
 | Site boundary | Union of the buildings, halls and walkways, closed over gaps under 50 m | Computed |
 
 ## Attribution
@@ -45,6 +46,11 @@ python3 Tools/MapData/basemap/measure_outlines.py ComiNavi/Resources/MapData/Big
 `osm-facilities.json` is a snapshot of the OpenStreetMap nodes (and one way's
 centre) of the facilities, from two Overpass queries of the Big Sight area on
 2026-12-06. © OpenStreetMap contributors, ODbL 1.0.
+
+`osm-paths.json` is a snapshot of the street-level OpenStreetMap footways and
+their nodes, from one Overpass query of the Big Sight area on 2026-12-06.
+`OSM_PATHS` names the part of each way that the map uses. © OpenStreetMap
+contributors, ODbL 1.0.
 
 `osm-ways.json` is the input for the OpenStreetMap ways and their nodes: the
 four buildings (577366022, 154080995, 740163677, 154080988), the
@@ -83,7 +89,10 @@ Galleria, 4 between a South Halls lobby and its passage), 86 toilet points (1F, 
 the others: the Galleria, the Connecting Bridge, the Entrance Hall, the
 Entrance Plaza and everything around it. On 4F the Atrium
 gallery, the Rooftop and the corridor join W3 and W4, and the South Halls 4F
-passage joins S3 and S4 through their lobbies. `check.py` finds every hall in one network.
+passage joins S3 and S4 through their lobbies. On 1F, 63 street-level paths
+(about 3.3 km) lead from the stations, the parking and the TFT building to the
+Yagura Bridge north stairs. `check.py` finds every hall and every path in one
+network.
 
 Not yet:
 
@@ -91,7 +100,11 @@ Not yet:
   are drawn), and those of the Conference Tower above
   2F, inside E7/E8, north of the Atrium and along the walkway from the
   Connecting Bridge.
-- the station walkways; a building outline for the Conference Tower's low
+- on-site outdoor walkways on 1F: the paths reach the venue only by the Yagura
+  Bridge north stairs. The ground around the halls (the East halls' outdoor
+  doors, the parking aprons, the garden) has no walkway, so the C109 East
+  entrance is 96 m from the nearest path; a building outline for the
+  Conference Tower's low
   wing (the Reception Hall and rooms 101-104), which the OpenStreetMap
   footprint leaves out (two of its toilet points are outside every outline).
 - the outdoor toilet by the Rinkai Line exit and the North Concourse

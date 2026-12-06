@@ -4820,6 +4820,2715 @@
   {
    "type": "Feature",
    "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7914288,
+      35.6341301
+     ],
+     [
+      139.7914328,
+      35.6341255
+     ],
+     [
+      139.7914778,
+      35.6340736
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-181086814",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/181086814",
+     "osm": "way/181086814",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7925395,
+      35.6318301
+     ],
+     [
+      139.7924609,
+      35.6317888
+     ],
+     [
+      139.7923643,
+      35.6317367
+     ],
+     [
+      139.792567,
+      35.6314979
+     ],
+     [
+      139.792668,
+      35.6313635
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-181086819",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/181086819",
+     "osm": "way/181086819",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7938705,
+      35.634278
+     ],
+     [
+      139.7938694,
+      35.6342774
+     ],
+     [
+      139.7938349,
+      35.6342577
+     ],
+     [
+      139.7937152,
+      35.6341814
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-350217583",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/350217583",
+     "osm": "way/350217583",
+     "note": "Street-level pedestrian, from node 12886280103 to node 1823552149"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.793741,
+      35.634372
+     ],
+     [
+      139.7937778,
+      35.634392
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-350217584",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/350217584",
+     "osm": "way/350217584",
+     "note": "Street-level footway, from node 4681396350 to node 12886280102"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7917309,
+      35.634295
+     ],
+     [
+      139.7917014,
+      35.634337
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381682016",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381682016",
+     "osm": "way/381682016",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.795002,
+      35.632091
+     ],
+     [
+      139.7950594,
+      35.6320184
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863117",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863117",
+     "osm": "way/381863117",
+     "note": "Street-level crossing, from node 3850485925 to node 3850485873"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7917794,
+      35.6331669
+     ],
+     [
+      139.7918472,
+      35.6332057
+     ],
+     [
+      139.7919704,
+      35.6332723
+     ],
+     [
+      139.7922029,
+      35.633444
+     ],
+     [
+      139.7922583,
+      35.633443
+     ],
+     [
+      139.7925255,
+      35.6336244
+     ],
+     [
+      139.7928955,
+      35.633705
+     ],
+     [
+      139.7930494,
+      35.6337345
+     ],
+     [
+      139.793374,
+      35.6338782
+     ],
+     [
+      139.793463,
+      35.6339158
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863118",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863118",
+     "osm": "way/381863118",
+     "note": "Street-level footway, from node 3850485907 to node 3850485899"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7952267,
+      35.6325616
+     ],
+     [
+      139.7951062,
+      35.6324964
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863123",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863123",
+     "osm": "way/381863123",
+     "note": "Street-level crossing, from node 3850485931 to node 3850485910"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7934363,
+      35.6339565
+     ],
+     [
+      139.793463,
+      35.6339158
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863124",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863124",
+     "osm": "way/381863124",
+     "note": "Street-level crossing, from node 10233155615 to node 3850485899"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.79549,
+      35.6322233
+     ],
+     [
+      139.7955905,
+      35.6321626
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863127",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863127",
+     "osm": "way/381863127",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7952711,
+      35.6325331
+     ],
+     [
+      139.7952267,
+      35.6325616
+     ],
+     [
+      139.7947489,
+      35.6331508
+     ],
+     [
+      139.7945281,
+      35.6334181
+     ],
+     [
+      139.7942196,
+      35.6337917
+     ],
+     [
+      139.7939351,
+      35.6341363
+     ],
+     [
+      139.7938349,
+      35.6342577
+     ],
+     [
+      139.793741,
+      35.634372
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863135",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863135",
+     "osm": "way/381863135",
+     "note": "Street-level sidewalk, from node 3850485904 to node 4681396350"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7951403,
+      35.6320062
+     ],
+     [
+      139.7950594,
+      35.6320184
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863136",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863136",
+     "osm": "way/381863136",
+     "note": "Street-level sidewalk, from node 3850485896 to node 3850485873"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7927789,
+      35.631189
+     ],
+     [
+      139.7922763,
+      35.6309105
+     ],
+     [
+      139.7920133,
+      35.630762
+     ],
+     [
+      139.7918848,
+      35.6307679
+     ],
+     [
+      139.791005,
+      35.6318682
+     ],
+     [
+      139.7909235,
+      35.6319652
+     ],
+     [
+      139.7905986,
+      35.632371
+     ],
+     [
+      139.7905207,
+      35.6324667
+     ],
+     [
+      139.790365,
+      35.6326348
+     ],
+     [
+      139.7903274,
+      35.6326746
+     ],
+     [
+      139.7902838,
+      35.6327095
+     ],
+     [
+      139.7902302,
+      35.6327394
+     ],
+     [
+      139.7901691,
+      35.6327667
+     ],
+     [
+      139.7901108,
+      35.6327836
+     ],
+     [
+      139.7900458,
+      35.6327929
+     ],
+     [
+      139.7899847,
+      35.6327972
+     ],
+     [
+      139.789917,
+      35.6327945
+     ],
+     [
+      139.7898654,
+      35.6327852
+     ],
+     [
+      139.7898084,
+      35.6327716
+     ],
+     [
+      139.7897487,
+      35.6327454
+     ],
+     [
+      139.7896709,
+      35.6327024
+     ],
+     [
+      139.7895657,
+      35.6326419
+     ],
+     [
+      139.7887206,
+      35.6321851
+     ],
+     [
+      139.7884651,
+      35.6320427
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863138",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863138",
+     "osm": "way/381863138",
+     "note": "Street-level sidewalk, from node 10244568104 to node 10298621116"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7917309,
+      35.634295
+     ],
+     [
+      139.7917342,
+      35.6342912
+     ],
+     [
+      139.791769,
+      35.6342511
+     ],
+     [
+      139.7918008,
+      35.6342145
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863140",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863140",
+     "osm": "way/381863140",
+     "note": "Street-level footway, from node 3848447088 to node 3850485917"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7922104,
+      35.6303647
+     ],
+     [
+      139.7922986,
+      35.6302567
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863142",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863142",
+     "osm": "way/381863142",
+     "note": "Street-level sidewalk, from node 3850485932 to node 6050490713"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7955033,
+      35.6322449
+     ],
+     [
+      139.7954372,
+      35.632327
+     ],
+     [
+      139.7953376,
+      35.6324505
+     ],
+     [
+      139.7952711,
+      35.6325331
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863145",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863145",
+     "osm": "way/381863145",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7951403,
+      35.6320062
+     ],
+     [
+      139.7952305,
+      35.6320555
+     ],
+     [
+      139.7953913,
+      35.632145
+     ],
+     [
+      139.7954862,
+      35.6321978
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381863151",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381863151",
+     "osm": "way/381863151",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7916846,
+      35.6342034
+     ],
+     [
+      139.7917181,
+      35.634159
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908099",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908099",
+     "osm": "way/381908099",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7913268,
+      35.6339022
+     ],
+     [
+      139.7912267,
+      35.633851
+     ],
+     [
+      139.7917794,
+      35.6331669
+     ],
+     [
+      139.7919947,
+      35.6329039
+     ],
+     [
+      139.7920601,
+      35.632824
+     ],
+     [
+      139.7922893,
+      35.632544
+     ],
+     [
+      139.7922981,
+      35.6325326
+     ],
+     [
+      139.7922568,
+      35.6323281
+     ],
+     [
+      139.7925204,
+      35.6320035
+     ],
+     [
+      139.7924911,
+      35.6318874
+     ],
+     [
+      139.7925395,
+      35.6318301
+     ],
+     [
+      139.7927345,
+      35.6315869
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908104",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908104",
+     "osm": "way/381908104",
+     "note": "Street-level footway, from node 1915336786 to node 1915336623"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7916474,
+      35.6341837
+     ],
+     [
+      139.7916152,
+      35.6342258
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908108",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908108",
+     "osm": "way/381908108",
+     "note": "Street-level footway, from node 3851094748 to node 10223708498"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7915206,
+      35.6336082
+     ],
+     [
+      139.7913996,
+      35.6337562
+     ],
+     [
+      139.7913226,
+      35.6338553
+     ],
+     [
+      139.7913268,
+      35.6339022
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908110",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908110",
+     "osm": "way/381908110",
+     "note": "Street-level footway, from node 3851094722 to node 1915336786"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7914778,
+      35.6340736
+     ],
+     [
+      139.7913581,
+      35.6340083
+     ],
+     [
+      139.7913268,
+      35.6339022
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908114",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908114",
+     "osm": "way/381908114",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.791769,
+      35.6342511
+     ],
+     [
+      139.7916846,
+      35.6342034
+     ],
+     [
+      139.7916474,
+      35.6341837
+     ],
+     [
+      139.7915021,
+      35.6341064
+     ],
+     [
+      139.7915165,
+      35.6340917
+     ],
+     [
+      139.7914778,
+      35.6340736
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908115",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908115",
+     "osm": "way/381908115",
+     "note": "Street-level footway, from node 3851094729 to node 1915336809"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7917606,
+      35.630197
+     ],
+     [
+      139.7917118,
+      35.6302104
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-381908117",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/381908117",
+     "osm": "way/381908117",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7922763,
+      35.6309105
+     ],
+     [
+      139.7922622,
+      35.6309294
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-382148698",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/382148698",
+     "osm": "way/382148698",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.791749,
+      35.630692
+     ],
+     [
+      139.7918197,
+      35.6307331
+     ],
+     [
+      139.7918848,
+      35.6307679
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-382148699",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/382148699",
+     "osm": "way/382148699",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7915183,
+      35.6304992
+     ],
+     [
+      139.7914949,
+      35.6305221
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-382148702",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/382148702",
+     "osm": "way/382148702",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7909235,
+      35.6319652
+     ],
+     [
+      139.7908506,
+      35.6319236
+     ],
+     [
+      139.7907753,
+      35.6318787
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-438228289",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/438228289",
+     "osm": "way/438228289",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7922893,
+      35.632544
+     ],
+     [
+      139.7919669,
+      35.6323757
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-438228290",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/438228290",
+     "osm": "way/438228290",
+     "note": "Street-level footway, from node 4359605804 to node 4359605803"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7918702,
+      35.6324998
+     ],
+     [
+      139.7915245,
+      35.6322986
+     ],
+     [
+      139.7910829,
+      35.6320536
+     ],
+     [
+      139.7909235,
+      35.6319652
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-438228295",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "センタープロムナード",
+     "en": "Center Promenade"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/438228295",
+     "osm": "way/438228295",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7933693,
+      35.6341698
+     ],
+     [
+      139.7934643,
+      35.6342226
+     ],
+     [
+      139.7936133,
+      35.6343054
+     ],
+     [
+      139.793741,
+      35.634372
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-474126924",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/474126924",
+     "osm": "way/474126924",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7935323,
+      35.6339067
+     ],
+     [
+      139.7935786,
+      35.6339312
+     ],
+     [
+      139.7936632,
+      35.6339759
+     ],
+     [
+      139.7938095,
+      35.6340671
+     ],
+     [
+      139.7939351,
+      35.6341363
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-474126925",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/474126925",
+     "osm": "way/474126925",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7946177,
+      35.6330815
+     ],
+     [
+      139.7947489,
+      35.6331508
+     ],
+     [
+      139.7947773,
+      35.6331657
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-474126942",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/474126942",
+     "osm": "way/474126942",
+     "note": "Street-level pedestrian, from node 1823552015 to node 4513586906"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7997459,
+      35.6349221
+     ],
+     [
+      139.799736,
+      35.6348787
+     ],
+     [
+      139.7997239,
+      35.6348395
+     ],
+     [
+      139.7997097,
+      35.6347946
+     ],
+     [
+      139.7996882,
+      35.6347444
+     ],
+     [
+      139.7996649,
+      35.6346977
+     ],
+     [
+      139.7996381,
+      35.634653
+     ],
+     [
+      139.7995985,
+      35.6346006
+     ],
+     [
+      139.7995616,
+      35.634555
+     ],
+     [
+      139.7995254,
+      35.6345168
+     ],
+     [
+      139.799475,
+      35.6344708
+     ],
+     [
+      139.79942,
+      35.6344272
+     ],
+     [
+      139.7993778,
+      35.6343969
+     ],
+     [
+      139.7993088,
+      35.6343554
+     ],
+     [
+      139.7989589,
+      35.6341524
+     ],
+     [
+      139.7989537,
+      35.6341345
+     ],
+     [
+      139.7988731,
+      35.6340872
+     ],
+     [
+      139.7988511,
+      35.6340882
+     ],
+     [
+      139.798767,
+      35.634042
+     ],
+     [
+      139.7975517,
+      35.6333757
+     ],
+     [
+      139.7963124,
+      35.6326974
+     ],
+     [
+      139.795555,
+      35.6322895
+     ],
+     [
+      139.7955376,
+      35.6322746
+     ],
+     [
+      139.7955033,
+      35.6322449
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-577567023",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/577567023",
+     "osm": "way/577567023",
+     "note": "Street-level sidewalk, from node 5536580320 to node 3850485897"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7955033,
+      35.6322449
+     ],
+     [
+      139.79549,
+      35.6322233
+     ],
+     [
+      139.7954862,
+      35.6321978
+     ],
+     [
+      139.7954958,
+      35.632165
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-577567032",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/577567032",
+     "osm": "way/577567032",
+     "note": "Street-level sidewalk, from node 3850485897 to node 5536580199"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7902969,
+      35.6298472
+     ],
+     [
+      139.7903965,
+      35.6298999
+     ],
+     [
+      139.7904889,
+      35.6299469
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-671297896",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/671297896",
+     "osm": "way/671297896",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7894578,
+      35.6311743
+     ],
+     [
+      139.7893897,
+      35.6311355
+     ],
+     [
+      139.7893163,
+      35.6310937
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-682459908",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/682459908",
+     "osm": "way/682459908",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7894578,
+      35.6311743
+     ],
+     [
+      139.7894839,
+      35.6311885
+     ],
+     [
+      139.7907502,
+      35.6318676
+     ],
+     [
+      139.7907753,
+      35.6318787
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-682459909",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "センタープロムナード",
+     "en": "Center Promenade"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/682459909",
+     "osm": "way/682459909",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7906861,
+      35.6301748
+     ],
+     [
+      139.7907724,
+      35.6300709
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-682459924",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/682459924",
+     "osm": "way/682459924",
+     "note": "Street-level footway, from node 13009129333 to node 3179749248"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7900463,
+      35.6296864
+     ],
+     [
+      139.7902225,
+      35.629779
+     ],
+     [
+      139.7902743,
+      35.6298127
+     ],
+     [
+      139.7902969,
+      35.6298472
+     ],
+     [
+      139.7902879,
+      35.6298877
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-682459936",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/682459936",
+     "osm": "way/682459936",
+     "note": "Street-level sidewalk, from node 3179749235 to node 3179749239"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7930494,
+      35.6337345
+     ],
+     [
+      139.7930341,
+      35.6335965
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1119628994",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1119628994",
+     "osm": "way/1119628994",
+     "note": "Street-level footway, from node 3850485902 to node 10240390874"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7919669,
+      35.6323757
+     ],
+     [
+      139.7924609,
+      35.6317888
+     ],
+     [
+      139.7926576,
+      35.6315466
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1119892566",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "イーストプロムナード",
+     "en": "East Promenade"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1119892566",
+     "osm": "way/1119892566",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7918702,
+      35.6324998
+     ],
+     [
+      139.7919669,
+      35.6323757
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1120352628",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1120352628",
+     "osm": "way/1120352628",
+     "note": "Street-level footway, from node 4359605802 to node 4359605803"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7910556,
+      35.6321384
+     ],
+     [
+      139.7910829,
+      35.6320536
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1120579604",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1120579604",
+     "osm": "way/1120579604",
+     "note": "Street-level footway, from node 10249036326 to node 10249036321"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7919253,
+      35.6303282
+     ],
+     [
+      139.7917118,
+      35.6302104
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1120579619",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1120579619",
+     "osm": "way/1120579619",
+     "note": "Street-level sidewalk, from node 10301958194 to node 3851094724"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.793463,
+      35.6339158
+     ],
+     [
+      139.7935323,
+      35.6339067
+     ],
+     [
+      139.7935791,
+      35.633848
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1123373664",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1123373664",
+     "osm": "way/1123373664",
+     "note": "Street-level sidewalk, from node 3850485899 to node 10233155616"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7921739,
+      35.6305525
+     ],
+     [
+      139.7922215,
+      35.6304933
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234412",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234412",
+     "osm": "way/1126234412",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.792963,
+      35.6308896
+     ],
+     [
+      139.7928964,
+      35.6308539
+     ],
+     [
+      139.7928331,
+      35.6308201
+     ],
+     [
+      139.7925088,
+      35.6306467
+     ],
+     [
+      139.79243,
+      35.6306035
+     ],
+     [
+      139.7922215,
+      35.6304933
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234413",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234413",
+     "osm": "way/1126234413",
+     "note": "Street-level sidewalk"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7922104,
+      35.6303647
+     ],
+     [
+      139.7921451,
+      35.6303321
+     ],
+     [
+      139.7920819,
+      35.6302973
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234414",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234414",
+     "osm": "way/1126234414",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7920133,
+      35.630762
+     ],
+     [
+      139.7920694,
+      35.6306885
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234415",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234415",
+     "osm": "way/1126234415",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7920694,
+      35.6306885
+     ],
+     [
+      139.7921739,
+      35.6305525
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234416",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234416",
+     "osm": "way/1126234416",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7893163,
+      35.6310937
+     ],
+     [
+      139.789302,
+      35.6310855
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234417",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234417",
+     "osm": "way/1126234417",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7885619,
+      35.631917
+     ],
+     [
+      139.7886349,
+      35.6319152
+     ],
+     [
+      139.7893163,
+      35.6310937
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234418",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234418",
+     "osm": "way/1126234418",
+     "note": "Street-level sidewalk, from node 10298621112 to node 3179749250"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7886349,
+      35.6319152
+     ],
+     [
+      139.7887186,
+      35.6319589
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234419",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234419",
+     "osm": "way/1126234419",
+     "note": "Street-level crossing, from node 10298621113 to node 10298621117"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7887691,
+      35.6321225
+     ],
+     [
+      139.7887206,
+      35.6321851
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234420",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234420",
+     "osm": "way/1126234420",
+     "note": "Street-level crossing, from node 10298621119 to node 10298621115"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7885619,
+      35.631917
+     ],
+     [
+      139.7885127,
+      35.6319822
+     ],
+     [
+      139.7884651,
+      35.6320427
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126234421",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126234421",
+     "osm": "way/1126234421",
+     "note": "Street-level crossing"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.79243,
+      35.6306035
+     ],
+     [
+      139.7923879,
+      35.6304589
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126633885",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126633885",
+     "osm": "way/1126633885",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7922215,
+      35.6304933
+     ],
+     [
+      139.79221,
+      35.6304311
+     ],
+     [
+      139.7922104,
+      35.6303647
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126633891",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126633891",
+     "osm": "way/1126633891",
+     "note": "Street-level sidewalk"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7920819,
+      35.6302973
+     ],
+     [
+      139.7919974,
+      35.630314
+     ],
+     [
+      139.7919253,
+      35.6303282
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126633892",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126633892",
+     "osm": "way/1126633892",
+     "note": "Street-level sidewalk"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7904225,
+      35.6299912
+     ],
+     [
+      139.7904536,
+      35.6299632
+     ],
+     [
+      139.7904889,
+      35.6299469
+     ],
+     [
+      139.7905314,
+      35.6299476
+     ],
+     [
+      139.7905663,
+      35.6299576
+     ],
+     [
+      139.7907724,
+      35.6300709
+     ],
+     [
+      139.7911696,
+      35.6303016
+     ],
+     [
+      139.791356,
+      35.6304204
+     ],
+     [
+      139.7915183,
+      35.6304992
+     ],
+     [
+      139.7917065,
+      35.6305979
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126633894",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126633894",
+     "osm": "way/1126633894",
+     "note": "Street-level sidewalk, from node 3179749246 to node 3179749256"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7917065,
+      35.6305979
+     ],
+     [
+      139.7917267,
+      35.6306425
+     ],
+     [
+      139.791749,
+      35.630692
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126633895",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩道",
+     "en": "Sidewalk"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126633895",
+     "osm": "way/1126633895",
+     "note": "Street-level sidewalk"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.79221,
+      35.6304311
+     ],
+     [
+      139.792244,
+      35.6303883
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1126701009",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "歩行者通路",
+     "en": "Footway"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1126701009",
+     "osm": "way/1126701009",
+     "note": "Street-level footway"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7987096,
+      35.6341138
+     ],
+     [
+      139.798767,
+      35.634042
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-1265766812",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "横断歩道",
+     "en": "Pedestrian crossing"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/1265766812",
+     "osm": "way/1265766812",
+     "note": "Street-level crossing, from node 11757702249 to node 11757702247"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
     "type": "Point",
     "coordinates": [
      139.7993262,
@@ -8869,8 +11578,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7927482,
-     35.6314287
+     139.7926576,
+     35.6315466
     ]
    },
    "properties": {
@@ -8889,7 +11598,7 @@
      "kind": "osm",
      "url": "https://www.openstreetmap.org/way/438228292",
      "osm": "way/438228292",
-     "note": "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F); the escalator beside them is way 181086815"
+     "note": "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F), at their foot; the escalator beside them is way 181086815"
     },
     "checkedOn": "2026-12-06"
    }
