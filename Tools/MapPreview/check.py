@@ -129,9 +129,12 @@ def main(argv: list[str] | None = None) -> int:
         run(name, checks.check_registration(registration, name, basemap))
         comiket_no = registration.get("comiketNo") if isinstance(registration, dict) else None
         if basemap is None:
-            notes.append(f"tables for {name}: skipped, no base map")
-            # The catalog fits; the missing base map is the reason, noted above.
-            given_catalog_used |= given_catalog is not None and given_catalog.comiket_no == comiket_no
+            if given_catalog is not None and given_catalog.comiket_no == comiket_no:
+                # A table check asked for by --catalog must run.
+                given_catalog_used = True
+                run(f"tables for {name}", [checks.Problem(name, "tables", f"cannot check the tables: {base_name} does not exist")])
+            else:
+                notes.append(f"tables for {name}: skipped, no base map")
             continue
         # A given catalog is for one Comiket; with the bundled registrations the
         # others use their own. A registration given by name always uses it, so
