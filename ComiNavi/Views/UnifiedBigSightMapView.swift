@@ -643,6 +643,7 @@ final class UnifiedMapHostView: UIView {
     private var eventAccessibilityPending = false
     /// How many more partial frames may still show that change.
     private var eventAccessibilityFramesLeft = 0
+    private var eventAccessibilitySettle: DispatchWorkItem?
     private var facilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private static let campusHintSeenKey = "map.campusHallHint.seen"
     /// Cached because accessibility refreshes on every camera frame.
@@ -1127,6 +1128,14 @@ final class UnifiedMapHostView: UIView {
     private func markEventAccessibilityStale() {
         eventAccessibilityPending = true
         eventAccessibilityFramesLeft = 30
+        // A last pass once the tiles had time to finish: a fade can use up
+        // the frame passes before a slow tile shows the change.
+        eventAccessibilitySettle?.cancel()
+        let settle = DispatchWorkItem { [weak self] in
+            self?.refreshEventAccessibilityIfPending(force: true)
+        }
+        eventAccessibilitySettle = settle
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: settle)
     }
 
     fileprivate func refreshEventAccessibilityAfterFrame(fullyRendered: Bool) {
