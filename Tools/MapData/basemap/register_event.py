@@ -55,6 +55,18 @@ def run(command):
         raise SystemExit(f"failed ({status}): {' '.join(command)}")
 
 
+def install(source, destination):
+    """Copy beside the destination, then rename over it: the destination is
+    the old file or the new one, never part of one."""
+    staged = destination + ".partial"
+    try:
+        shutil.copyfile(source, staged)
+        os.replace(staged, destination)
+    finally:
+        if os.path.exists(staged):
+            os.remove(staged)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--event", type=int, required=True)
@@ -106,7 +118,7 @@ def main():
         if os.path.exists(out):
             previous = os.path.join(scratch, "previous.json")
             shutil.copyfile(out, previous)
-        shutil.copyfile(candidate, out)
+        install(candidate, out)
         try:
             if args.no_app_tests:
                 step("4. App tests: skipped (--no-app-tests)")
@@ -115,7 +127,7 @@ def main():
                 run(["Scripts/test"])
         except BaseException:
             if previous:
-                shutil.copyfile(previous, out)
+                install(previous, out)
             else:
                 os.remove(out)
             raise
