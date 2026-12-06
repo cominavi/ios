@@ -35,8 +35,8 @@ struct MapEventFeatureCallout: View {
         }
         .padding(.leading, Spacing.large)
         .padding(.vertical, Spacing.small)
-        .frame(maxWidth: ReadableWidth.floatingCard, maxHeight: maxHeight)
-        .fixedSize(horizontal: false, vertical: maxHeight == nil)
+        .frame(maxWidth: ReadableWidth.floatingCard)
+        .modifier(HeightCap(maxHeight: maxHeight))
         .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
         .mapChromeSurface(.panel)
     }
@@ -109,5 +109,35 @@ private struct FeatureDetail: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// As tall as the content, and no taller than `maxHeight`: the content gets
+/// at most `maxHeight` to fit in, so a short detail keeps its own height and
+/// a long one scrolls. `.frame(maxHeight:)` would take all of `maxHeight`.
+private struct HeightCap: ViewModifier {
+    let maxHeight: CGFloat?
+
+    func body(content: Content) -> some View {
+        CappedHeightLayout(maxHeight: maxHeight) { content }
+    }
+}
+
+private struct CappedHeightLayout: Layout {
+    let maxHeight: CGFloat?
+
+    private func capped(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        guard let maxHeight else { return ProposedViewSize(width: proposal.width, height: nil) }
+        return ProposedViewSize(width: proposal.width, height: min(proposal.height ?? maxHeight, maxHeight))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let size = child.sizeThatFits(capped(proposal))
+        return CGSize(width: size.width, height: min(size.height, maxHeight ?? size.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

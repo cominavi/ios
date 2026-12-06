@@ -81,6 +81,9 @@ struct EventLayer: Sendable, Equatable {
         /// An area that the venue closes for the event. Its facilities are
         /// hidden.
         var isClosedArea: Bool { featureClass == .area && kind == EventLayerFeatures.closedKind }
+
+        /// A first-aid room that the organizer opens for the event.
+        var isFirstAid: Bool { featureClass == .area && kind == EventLayerFeatures.firstAidKind }
     }
 
     let comiketNo: Int
