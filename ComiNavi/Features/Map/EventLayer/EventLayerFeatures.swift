@@ -48,6 +48,9 @@ enum EventLayerFeatures {
             if feature.featureClass == .entrance, !tickets.isEmpty {
                 properties[ticketTextProperty] = tickets.joined(separator: "\n")
             }
+            if feature.isClosedArea {
+                properties[closedTextProperty] = closedText
+            }
             var copy = item
             copy["properties"] = properties
             features.append(copy)
@@ -202,6 +205,69 @@ enum EventLayerFeatures {
 
     /// Whether a feature draws on `day` at `time`, as the style filter
     /// decides for `venue-event` (`VenueStyleFilter`).
+    // MARK: Closed areas
+
+    /// The `kind` of an area that the venue closes for the event.
+    static let closedKind = "closed"
+    /// "Closed" over a closed area's name (`venue-event-closed-label`).
+    static let closedTextProperty = "closedText"
+    static var closedText: String {
+        String(localized: "Closed", comment: "On the event map: over the name of a part of the venue that is closed for the event")
+    }
+
+    /// The ids of the base map facilities on `level` whose point lies in a
+    /// closed area that the map shows on `level` on `day` at `time`. The map
+    /// hides them: a toilet in a closed upper floor cannot be used.
+    static func closedFacilityIDs(
+        layer: EventLayer,
+        data: [String: Any],
+        baseMap: [String: Any],
+        level: Int,
+        day: Int?,
+        time: String?
+    ) -> [String] {
+        let polygons = polygonCoordinates(in: data)
+        let areas = layer.features
+            .filter { $0.isClosedArea && isShown($0, level: level, day: day, time: time) }
+            .compactMap { polygons[$0.id] }
+        guard !areas.isEmpty else { return [] }
+        var ids: [String] = []
+        for item in (baseMap["features"] as? [[String: Any]]) ?? [] {
+            guard let properties = item["properties"] as? [String: Any],
+                properties["class"] as? String == "facility",
+                let id = properties["id"] as? String,
+                (properties["levels"] as? [Int])?.contains(level) == true,
+                let geometry = item["geometry"] as? [String: Any],
+                geometry["type"] as? String == "Point",
+                let point = geometry["coordinates"] as? [Double], point.count >= 2
+            else { continue }
+            if areas.contains(where: { polygon($0, contains: point) }) { ids.append(id) }
+        }
+        return ids
+    }
+
+    /// Whether `point` lies in the polygon: inside its outer ring and outside
+    /// its holes. Longitude and latitude as plane coordinates, which is
+    /// exact enough at the scale of a hall.
+    static func polygon(_ rings: [[[Double]]], contains point: [Double]) -> Bool {
+        guard let outer = rings.first, ring(outer, contains: point) else { return false }
+        return !rings.dropFirst().contains { ring($0, contains: point) }
+    }
+
+    private static func ring(_ ring: [[Double]], contains point: [Double]) -> Bool {
+        let (x, y) = (point[0], point[1])
+        var inside = false
+        var j = ring.count - 1
+        for i in ring.indices {
+            let (xi, yi, xj, yj) = (ring[i][0], ring[i][1], ring[j][0], ring[j][1])
+            if (yi > y) != (yj > y), x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+                inside.toggle()
+            }
+            j = i
+        }
+        return inside
+    }
+
     static func isDrawn(_ feature: EventLayer.Feature, day: Int?, time: String?) -> Bool {
         if let day, !feature.days.contains(day) { return false }
         guard let time else { return true }
@@ -290,6 +356,19 @@ enum EventLayerFeatures {
                 let geometry = item["geometry"] as? [String: Any],
                 geometry["type"] as? String == "LineString",
                 let coordinates = geometry["coordinates"] as? [[Double]]
+            else { continue }
+            result[id] = coordinates
+        }
+        return result
+    }
+
+    private static func polygonCoordinates(in data: [String: Any]) -> [String: [[[Double]]]] {
+        var result: [String: [[[Double]]]] = [:]
+        for item in (data["features"] as? [[String: Any]]) ?? [] {
+            guard let id = (item["properties"] as? [String: Any])?["id"] as? String,
+                let geometry = item["geometry"] as? [String: Any],
+                geometry["type"] as? String == "Polygon",
+                let coordinates = geometry["coordinates"] as? [[[Double]]]
             else { continue }
             result[id] = coordinates
         }

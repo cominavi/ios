@@ -44,6 +44,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
                 return EventLayerFeatures.purposeText(feature.kind ?? "other", name: nil, language: language)
             case "ticketExchange":
                 return String(localized: "Ticket Exchange", comment: "Kind of an area on the event map")
+            case EventLayerFeatures.closedKind:
+                return String(localized: "Closed Area", comment: "Kind of an area on the event map: a part of the venue that is closed for the event")
             default:
                 return String(localized: "Event Area", comment: "Kind of an area on the event map")
             }

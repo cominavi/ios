@@ -392,6 +392,123 @@ final class EventLayerTests: XCTestCase {
         XCTAssertTrue(field.contains(EventLayerFeatures.ticketTextProperty), field)
     }
 
+    // MARK: Closed areas
+
+    func testClosedAreaHidesItsFacilitiesOnItsLevelAndDays() throws {
+        let data = try snapshot { Self.appendClosedArea(&$0, days: [1, 2, 3]) }
+        let layer = try EventLayer.decode(data)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let baseMap = try VenueBaseMap.load()
+        let closed = try XCTUnwrap(layer.feature(id: "area.closed-east-4-6-2f"))
+        XCTAssertTrue(closed.isClosedArea)
+
+        func hidden(level: Int, day: Int?, time: String? = nil) -> [String] {
+            EventLayerFeatures.closedFacilityIDs(
+                layer: layer, data: object, baseMap: baseMap, level: level, day: day, time: time)
+        }
+        // The toilets along the closed upper floor, not the ones further
+        // out on 2F, nor the 1F toilets under it.
+        XCTAssertEqual(
+            Set(hidden(level: 2, day: 1).filter { $0.hasPrefix("facility.toilet") }),
+            ["facility.toilet-east-2f-01", "facility.toilet-east-2f-02", "facility.toilet-east-2f-04", "facility.toilet-east-2f-06"]
+        )
+        XCTAssertEqual(hidden(level: 2, day: nil), hidden(level: 2, day: 1))
+        XCTAssertEqual(hidden(level: 1, day: 1), [])
+        XCTAssertEqual(hidden(level: 4, day: 1), [])
+
+        let dayThree = try EventLayer.decode(snapshot { Self.appendClosedArea(&$0, days: [3]) })
+        XCTAssertEqual(
+            EventLayerFeatures.closedFacilityIDs(layer: dayThree, data: object, baseMap: baseMap, level: 2, day: 1, time: nil),
+            []
+        )
+
+        // The facility layers leave them out; no other layer changes.
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let filters = Dictionary(
+            uniqueKeysWithValues: VectorVenueStyle.filters(
+                venue: venue, level: 2, day: 1, hiddenFacilityIDs: hidden(level: 2, day: 1)
+            ).map { ($0.id, String(decoding: try! JSONSerialization.data(withJSONObject: $0.filter), as: UTF8.self)) }
+        )
+        XCTAssertTrue(try XCTUnwrap(filters["venue-facility"]).contains("facility.toilet-east-2f-04"))
+        XCTAssertTrue(try XCTUnwrap(filters["venue-facility-label"]).contains("facility.toilet-east-2f-04"))
+        XCTAssertFalse(try XCTUnwrap(filters["venue-hall-fill"]).contains("facility.toilet"))
+
+        // Drawn with "Closed" over its name, and named as closed in its detail.
+        let collection = EventLayerFeatures.eventCollection(layer: layer, data: object, baseMap: baseMap, language: "en")
+        let properties = try XCTUnwrap(
+            (collection["features"] as? [[String: Any]])?
+                .compactMap { $0["properties"] as? [String: Any] }
+                .first { $0["id"] as? String == "area.closed-east-4-6-2f" }
+        )
+        XCTAssertEqual(properties[EventLayerFeatures.closedTextProperty] as? String, "Closed")
+        XCTAssertEqual(properties["label"] as? String, "East Halls 4-6, 2F")
+        let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.closed-east-4-6-2f", layer: layer, language: "en"))
+        XCTAssertEqual(detail.kind, "Closed Area")
+    }
+
+    func testUnknownKindDecodesAsAPlainAreaOrRoute() throws {
+        let layer = try EventLayer.decode(snapshot { object in
+            guard var features = object["features"] as? [[String: Any]] else { return }
+            for index in features.indices {
+                guard var properties = features[index]["properties"] as? [String: Any] else { continue }
+                switch properties["id"] as? String {
+                case "area.cosplay-garden-d3": properties["kind"] = "stage"
+                case "route.station-u11-to-east": properties["kind"] = "shuttle"
+                default: continue
+                }
+                features[index]["properties"] = properties
+            }
+            object["features"] = features
+        })
+        let area = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.cosplay-garden-d3", layer: layer, language: "en"))
+        XCTAssertEqual(area.kind, "Event Area")
+        XCTAssertFalse(try XCTUnwrap(layer.feature(id: "area.cosplay-garden-d3")).isClosedArea)
+        XCTAssertNotNil(EventLayerFeatureDetail(featureID: "route.station-u11-to-east", layer: layer, language: "en"))
+    }
+
+    func testStyleHatchesAndLabelsClosedAreas() throws {
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let layers = VectorVenueStyle.withRuntimeLayers(try XCTUnwrap(venue["layers"] as? [[String: Any]]))
+        let ids = layers.compactMap { $0["id"] as? String }
+        let outline = try XCTUnwrap(ids.firstIndex(of: "venue-event-area-outline"))
+        XCTAssertEqual(ids[outline + 1], VectorVenueStyle.closedFillLayerID)
+        XCTAssertEqual(ids.last, VectorVenueStyle.closedLabelLayerID)
+        let fill = layers[outline + 1]
+        XCTAssertEqual((fill["paint"] as? [String: Any])?["fill-pattern"] as? String, VectorVenueStyle.closedHatchImageName)
+        XCTAssertEqual(fill["minzoom"] as? Double, 15.5)
+        let filter = VectorVenueStyle.layer(layer: fill, level: 2, day: 1)["filter"]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(filter)), as: UTF8.self)
+        XCTAssertTrue(json.contains(#"["==",["get","kind"],"closed"]"#), json)
+        XCTAssertTrue(json.contains(#"["in",2,["get","levels"]]"#), json)
+    }
+
+    /// A closed area along the E4 to E6 upper floor, levels [2], like the
+    /// C109 area that the service adds.
+    private static func appendClosedArea(_ object: inout [String: Any], days: [Int]) {
+        var features = (object["features"] as? [[String: Any]]) ?? []
+        features.append([
+            "type": "Feature",
+            "geometry": [
+                "type": "Polygon",
+                "coordinates": [[
+                    [139.7970218, 35.6317947], [139.7989078, 35.6327157], [139.7990131, 35.6325],
+                    [139.7971271, 35.631579], [139.7970218, 35.6317947],
+                ]],
+            ] as [String: Any],
+            "properties": [
+                "id": "area.closed-east-4-6-2f",
+                "class": "area",
+                "kind": "closed",
+                "levels": [2],
+                "days": days,
+                "name": ["ja": "東4〜6ホール 2階", "en": "East Halls 4-6, 2F"],
+                "source": ["kind": "official", "url": "https://www.bigsight.jp/"],
+                "checkedOn": "2026-12-06",
+            ] as [String: Any],
+        ])
+        object["features"] = features
+    }
+
     // MARK: Helpers
 
     private func files() -> EventLayerFiles {

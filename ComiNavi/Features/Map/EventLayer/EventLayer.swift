@@ -50,6 +50,8 @@ struct EventLayer: Sendable, Equatable {
         let checkedOn: String
     }
 
+    /// A `kind` that this app does not know (a newer file can add one in the
+    /// same `schemaVersion`) decodes, and draws as a plain area or route.
     struct Feature: Sendable, Equatable, Identifiable {
         enum Class: String, Sendable, CaseIterable {
             case hallUse, area, entrance, queueArea, route
@@ -75,6 +77,10 @@ struct EventLayer: Sendable, Equatable {
         /// elevator between them.
         let continuesTo: String?
         let via: String?
+
+        /// An area that the venue closes for the event. Its facilities are
+        /// hidden.
+        var isClosedArea: Bool { featureClass == .area && kind == EventLayerFeatures.closedKind }
     }
 
     let comiketNo: Int
