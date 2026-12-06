@@ -528,7 +528,7 @@ PLAN_VERTICALS = [
      "In the room row on E4-E6's side of the Galleria, by E4's west end; page 2 draws the shaft at the same place"),
     ("vertical.east-parking-elevator", "elevator", [1, 2], 1, "east", (437.1, 490.7),
      "東駐車場方面エレベーター", "Elevator toward the East Hall underground parking",
-     "South of the Galleria at E4's east end, beside the stairs, off a lobby behind the accessible toilet; "
+     "South of the Galleria at E4's east end, beside the stairs, off a lobby behind the toilet block; "
      "page 2 and the wheelchair guide draw it at the same place"),
     ("vertical.s1-entrance-escalators", "escalator", [1, 2], 2, "south", (674.6, 202.3),
      "南1ホール入口エスカレーター", "S1 entrance escalators",
@@ -792,9 +792,13 @@ WALKWAYS = [
      rect(283.0, 465.3, 291.3, 470.0), "ガレリアエレベーターホール（東3西側）", "Galleria elevator lobby (by E3, west)",
      "1F, between the rooms on E3's side of the Galleria, from the concourse to the elevator's door"),
     ("walkway.east-parking-lift-lobby-1f", "corridor", [1], 1, "east",
-     [(433.0, 483.3), (436.1, 483.3), (436.1, 487.0), (439.0, 487.0), (439.0, 492.5), (433.0, 492.5)],
+     # The corridor between the toilet block and E4's wall, then the lobby in
+     # front of the elevator's door; the room west of the toilets (the refuse
+     # room) and the escalators stay out.
+     [(439.4, 483.3), (441.1, 483.3), (441.1, 489.6), (434.7, 489.6), (434.7, 487.0), (439.4, 487.0)],
      "東駐車場方面エレベーターホール", "Lobby to the East Hall underground parking",
-     "1F, from the Galleria past the accessible toilet to the parking elevator and the stairs beside it"),
+     "1F, from the Galleria along the east side of the toilet block to the parking elevator and the stairs "
+     "beside it"),
     ("walkway.entrance-hall", "corridor", [2], 2, "conference-2f",
      rect(526.0, 392.0, 597.0, 424.5), "エントランスホール", "Entrance Hall", "2F"),
     ("walkway.entrance-plaza", "plaza", [2], 2, "conference-2f",
