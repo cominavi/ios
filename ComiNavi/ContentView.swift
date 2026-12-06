@@ -145,7 +145,7 @@ struct ContentView: View {
             }
             CirclemsAutoCopy.shared.start(catalogLibrary: catalogLibrary)
         }
-        // "Copy to Circle.ms" also catches up when the app opens, a catalog
+        // "Copy Automatically" also catches up when the app opens, a catalog
         // opens or the account is verified, not only when Profile is open.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
