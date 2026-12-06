@@ -1355,6 +1355,11 @@ final class UnifiedMapHostView: UIView {
             .compactMap { feature -> (id: String, distance: CGFloat)? in
                 guard let id = Self.venueFeatureID(feature) else { return nil }
                 let center = basemapView.convert(feature.coordinate, toPointTo: self)
+                // Right under the finger: on the icon itself, not on the
+                // padding that MapLibre adds around it.
+                if side == 0, max(abs(center.x - point.x), abs(center.y - point.y)) > FacilityIcons.table.size / 2 {
+                    return nil
+                }
                 return (id, hypot(center.x - point.x, center.y - point.y))
             }
             .min { $0.distance < $1.distance }
