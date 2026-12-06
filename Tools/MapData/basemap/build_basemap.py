@@ -216,6 +216,22 @@ INSET_4F_WALKWAYS = [
     ("walkway.s34-corridor", "corridor", [4], "west",
      [(405.0, 224.0), (448.0, 224.0), (440.0, 233.0), (440.0, 250.0), (405.0, 250.0)], [],
      "南3・4ホール連絡通路", "Corridor to S3/S4", "4F, from the Rooftop Exhibition Area north to the South building"),
+    ("walkway.south-4f-passage", "corridor", [4], "south",
+     # The foot runs west above the core at the rooftop turn (its top corner is at
+     # (450.5, 222.3)) and steps down to the corridor west of it.
+     [(457.2, 118.0), (461.3, 118.0), (461.3, 222.0), (448.0, 222.0), (448.0, 224.5), (446.0, 224.5),
+      (446.0, 220.5), (457.2, 220.5)], [],
+     "南展示棟4階通路", "South Halls 4F passage",
+     "4F, outside the rooms and stair cores along the east side of S3 and S4, from the corridor to the "
+     "Rooftop Exhibition Area"),
+    ("walkway.s4-lobby-4f", "corridor", [4], "south",
+     [(450.9, 141.0), (457.2, 141.0), (457.2, 146.1), (450.9, 146.1)], [rect(452.7, 141.9, 455.6, 145.4)],
+     "南4ホール入口ロビー（4階）", "S4 entrance lobby, 4F",
+     "The lobby around the stair core between the 4F passage and S4; doors on both sides"),
+    ("walkway.s3-lobby-4f", "corridor", [4], "south",
+     [(450.9, 188.6), (457.2, 188.6), (457.2, 193.0), (450.9, 193.0)], [rect(452.7, 189.4, 455.6, 192.4)],
+     "南3ホール入口ロビー（4階）", "S3 entrance lobby, 4F",
+     "The lobby around the stair core between the 4F passage and S3; doors on both sides"),
     ("walkway.west-atrium-4f", "atrium", [4], "west",
      [(363.5, 285.0), (407.0, 285.0), (407.0, 333.0), (363.5, 333.0)], [rect(377.5, 299.0, 404.0, 325.5)],
      "アトリウム（4階）", "Atrium, 4F", "4F gallery around the Atrium void, between W3, W4 and the Rooftop"),
@@ -260,6 +276,18 @@ PLAN_VERTICALS = [
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
     ("vertical.east-galleria-escalator-07", "escalator", [1, 2], 1, "east", (444.4, 472.8),
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
+    ("vertical.s1-entrance-escalators", "escalator", [1, 2], 2, "south", (674.6, 202.3),
+     "南1ホール入口エスカレーター", "S1 entrance escalators",
+     "From the South Halls 2F passage down into S1, near its corner by S2: an up and a down lane "
+     "(S1's plan: 出入口（2階）, ES)"),
+    ("vertical.s1-entrance-stairs", "stairs", [1, 2], 2, "south", (677.3, 202.4),
+     "南1ホール入口階段", "S1 entrance stairs", "Beside the S1 entrance escalators (S1's plan: DN)"),
+    ("vertical.s2-entrance-escalators", "escalator", [1, 2], 2, "south", (674.9, 155.5),
+     "南2ホール入口エスカレーター", "S2 entrance escalators",
+     "From the South Halls 2F passage down into S2, at its far corner: an up and a down lane "
+     "(S2's plan: 出入口（2階）, ES)"),
+    ("vertical.s2-entrance-stairs", "stairs", [1, 2], 2, "south", (677.3, 155.0),
+     "南2ホール入口階段", "S2 entrance stairs", "Beside the S2 entrance escalators (S2's plan: DN)"),
     ("vertical.atrium-escalator", "escalator", [1, 4], 1, "west", (630.6, 406.8),
      "アトリウムエスカレーター", "Atrium escalator", "In the Atrium void, 1F to 4F"),
     ("vertical.atrium-south-stairs", "stairs", [1, 2], 1, "west", (603.9, 421.7),
@@ -353,9 +381,18 @@ WALKWAYS = [
     ("walkway.south-concourse", "corridor", [2], 2, "conference-2f",
      [(564.0, 394.0), (600.0, 357.0), (612.0, 357.0), (586.0, 394.0)], "南コンコース", "South Concourse",
      "2F, from the Entrance Hall north-east to the West Atrium's south side"),
+    ("walkway.s1-entrance-lobby-2f", "corridor", [2], 2, "south",
+     [(674.3, 192.6), (680.9, 192.6), (680.9, 199.5), (676.4, 199.5), (676.4, 200.2), (674.3, 200.2)],
+     "南1ホール入口ロビー（2階）", "S1 entrance lobby, 2F",
+     "Between the South Halls 2F passage and the top of the S1 entrance escalators and stairs"),
+    ("walkway.s2-entrance-lobby-2f", "corridor", [2], 2, "south",
+     [(673.5, 146.3), (680.8, 146.3), (680.8, 152.7), (673.5, 152.7)],
+     "南2ホール入口ロビー（2階）", "S2 entrance lobby, 2F",
+     "Between the South Halls 2F passage and the top of the S2 entrance escalators and stairs"),
     ("walkway.south-2f-passage", "corridor", [2], 2, "south",
-     [(678.0, 137.0), (686.0, 137.0), (686.0, 255.0), (683.5, 262.0), (683.0, 402.0), (669.0, 402.0),
-      (669.0, 396.5), (675.5, 396.5), (675.5, 262.0), (678.0, 255.0)],
+     # West edge: the wall of the South building (x 681) as far as its corner (y 246.5).
+     [(681.0, 137.0), (686.0, 137.0), (686.0, 255.0), (683.5, 262.0), (683.0, 402.0), (669.0, 402.0),
+      (669.0, 396.5), (675.5, 396.5), (675.5, 262.0), (678.0, 255.0), (678.0, 246.5), (681.0, 246.5)],
      "南展示棟2階連絡通路", "South Halls 2F passage",
      "2F, from the Event Plaza north along the east side of the South building to its far end"),
     ("walkway.u11-deck", "deck", [2], 2, "conference-2f",
@@ -380,27 +417,39 @@ WALKWAYS = [
 # --- Doorways: official plan ---------------------------------------------------
 # A point where a hall opens on a walkway. On E1-E6 it is each bank of doors,
 # on the Galleria's edge; elsewhere the middle of the shared wall, which stands
-# for the doors along it. (id, kind, connects, levels, building transform, inset4f, point, note)
+# for the doors along it. (id, kind, connects, levels, building transform, plane: 1 or 2 for the page or "4F" for the 4F inset, point, note)
 PLAN_DOORWAYS = [
     *[(f"doorway.{hall}-galleria-{n}", "door", (f"walkway.{hall}-anteroom-{n}", "walkway.east-galleria-1f"), [1],
-       "east", False, (door, y), f"{hall.upper()}'s doors on the Galleria, bank {n} of 2")
+       "east", 1, (door, y), f"{hall.upper()}'s doors on the Galleria, bank {n} of 2")
       for hall, n, _, _, door, y in _east_rows("doors")],
     *[(f"doorway.{hall}-anteroom-{n}", "opening", (f"hall.{hall}", f"walkway.{hall}-anteroom-{n}"), [1],
-       "east", False, ((x0 + x1) / 2, y), f"From {hall.upper()}'s anteroom {n} onto its floor")
+       "east", 1, ((x0 + x1) / 2, y), f"From {hall.upper()}'s anteroom {n} onto its floor")
       for hall, n, x0, x1, _, y in _east_rows("floor")],
-    ("doorway.e7-link-space", "opening", ("hall.e7", "walkway.link-space"), [1], "east-new", False,
+    ("doorway.e7-link-space", "opening", ("hall.e7", "walkway.link-space"), [1], "east-new", 1,
      (225.0, 484.5), "E7's wall on the Link Space"),
-    ("doorway.e8-link-space", "opening", ("hall.e8", "walkway.link-space"), [1], "east-new", False,
+    ("doorway.e8-link-space", "opening", ("hall.e8", "walkway.link-space"), [1], "east-new", 1,
      (230.0, 467.0), "E8's wall on the Link Space"),
-    ("doorway.w1-atrium", "door", ("hall.w1", "walkway.west-atrium-1f"), [1], "west", False,
+    ("doorway.w1-atrium", "door", ("hall.w1", "walkway.west-atrium-1f"), [1], "west", 1,
      (587.25, 401.0), "W1's wall on the Atrium"),
-    ("doorway.w2-atrium", "door", ("hall.w2", "walkway.west-atrium-1f"), [1], "west", False,
+    ("doorway.w2-atrium", "door", ("hall.w2", "walkway.west-atrium-1f"), [1], "west", 1,
      (650.75, 401.0), "W2's wall on the Atrium"),
-    ("doorway.w3-atrium-4f", "door", ("hall.w3", "walkway.west-atrium-4f"), [4], "west", True,
+    ("doorway.w3-atrium-4f", "door", ("hall.w3", "walkway.west-atrium-4f"), [4], "west", "4F",
      (363.5, 309.0), "W3's wall on the 4F Atrium gallery"),
-    ("doorway.w4-atrium-4f", "door", ("hall.w4", "walkway.west-atrium-4f"), [4], "west", True,
+    ("doorway.w4-atrium-4f", "door", ("hall.w4", "walkway.west-atrium-4f"), [4], "west", "4F",
      (385.0, 285.0), "W4's wall on the 4F Atrium gallery"),
-    ("doorway.w4-rooftop", "shutter", ("hall.w4", "walkway.rooftop-exhibition-area"), [4], "west", True,
+    ("doorway.s1-entrance-2f", "door", ("walkway.s1-entrance-lobby-2f", "walkway.south-2f-passage"), [2], "south", 2,
+     (680.9, 193.6), "The door from the 2F passage into the S1 entrance lobby"),
+    ("doorway.s2-entrance-2f", "door", ("walkway.s2-entrance-lobby-2f", "walkway.south-2f-passage"), [2], "south", 2,
+     (680.8, 147.2), "The door from the 2F passage into the S2 entrance lobby"),
+    ("doorway.s3-lobby-4f", "door", ("hall.s3", "walkway.s3-lobby-4f"), [4], "south", "4F",
+     (450.6, 190.9), "S3's entrance from its 4F lobby (the wheelchair guide, South 4F, marks it)"),
+    ("doorway.s3-lobby-passage-4f", "door", ("walkway.s3-lobby-4f", "walkway.south-4f-passage"), [4], "south", "4F",
+     (457.2, 190.9), "The door between the S3 lobby and the 4F passage"),
+    ("doorway.s4-lobby-4f", "door", ("hall.s4", "walkway.s4-lobby-4f"), [4], "south", "4F",
+     (450.6, 143.4), "S4's entrance from its 4F lobby (the wheelchair guide, South 4F, marks it)"),
+    ("doorway.s4-lobby-passage-4f", "door", ("walkway.s4-lobby-4f", "walkway.south-4f-passage"), [4], "south", "4F",
+     (457.2, 143.4), "The door between the S4 lobby and the 4F passage"),
+    ("doorway.w4-rooftop", "shutter", ("hall.w4", "walkway.rooftop-exhibition-area"), [4], "west", "4F",
      (425.25, 268.0), "W4's wall on the Rooftop Exhibition Area"),
 ]
 
@@ -468,11 +517,14 @@ def build(osm_path):
             name={"ja": ja, "en": en}, source={"kind": "aerial", "url": AERIAL_URL, "note": note},
             checkedOn=CHECKED_ON))
 
-    for fid, kind, connects, levels, building, inset4f, (x, y), note in PLAN_DOORWAYS:
+    for fid, kind, connects, levels, building, plane, (x, y), note in PLAN_DOORWAYS:
+        # plane: 1 or 2 (the page), or "4F" (the 4F inset of page 1)
+        inset4f, page = plane == "4F", 1 if plane == "4F" else plane
         page_note = f"{note}; 4F inset of page 1" if inset4f else note
         features.append(feature(
-            point(*plan_to_lnglat(x, y, building, inset4f=inset4f)), id=fid, **{"class": "doorway"}, kind=kind,
-            connects=list(connects), levels=levels, source=plan_source(1, page_note), checkedOn=CHECKED_ON))
+            point(*plan_to_lnglat(x, y, building, page=page, inset4f=inset4f)), id=fid, **{"class": "doorway"},
+            kind=kind, connects=list(connects), levels=levels, source=plan_source(page, page_note),
+            checkedOn=CHECKED_ON))
 
     for fid, kind, levels, building, outer, holes, ja, en, note in INSET_4F_WALKWAYS:
         to_ll = lambda ring: [plan_to_lnglat(x, y, building, inset4f=True) for x, y in ring]  # noqa: E731

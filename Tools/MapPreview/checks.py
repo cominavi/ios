@@ -210,7 +210,9 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
 # hall on each level it lists.
 JOIN_TOLERANCE_METERS = 0.5
 DOORWAY_TOLERANCE_METERS = 1.0
-VERTICAL_TOLERANCE_METERS = 2.0
+# A way up is a point at the middle of its flight, and a flight runs up to
+# about 10 m, so each landing can be 5 m from the point.
+VERTICAL_TOLERANCE_METERS = 5.0
 
 
 def _space_lines(geometry: dict[str, Any]) -> tuple[list[Any], list[Any]]:
