@@ -557,20 +557,29 @@ final class EventLayerTests: XCTestCase {
 
         // While the layer draws a first-aid room, the venue's own first-aid
         // rooms are hidden on every level, and nothing else is.
-        func hidden(_ layer: EventLayer, _ object: [String: Any], level: Int, day: Int?) -> Set<String> {
+        func hidden(_ layer: EventLayer, _ object: [String: Any], level: Int, day: Int?, time: String? = nil) -> Set<String> {
             Set(EventLayerFeatures.closedFacilityIDs(
-                layer: layer, data: object, baseMap: baseMap, level: level, day: day, time: nil))
+                layer: layer, data: object, baseMap: baseMap, level: level, day: day, time: time))
         }
         let venueRooms: Set = ["facility.first-aid-east", "facility.first-aid-west"]
         XCTAssertEqual(hidden(layer, object, level: 1, day: 1), venueRooms)
         XCTAssertEqual(hidden(layer, object, level: 1, day: 3), venueRooms)
         XCTAssertEqual(hidden(layer, object, level: 1, day: nil), venueRooms)
+        // Before and after the rooms' hours (07:30-18:00) too.
+        XCTAssertEqual(hidden(layer, object, level: 1, day: 1, time: "06:00"), venueRooms)
+        XCTAssertEqual(hidden(layer, object, level: 1, day: 1, time: "18:00"), venueRooms)
         // The south room is for day 3 only, the east room for days 1 and 2.
         let eastOnly = try snapshot { Self.appendFirstAidRooms(&$0, southDays: []) }
         let eastOnlyObject = try XCTUnwrap(JSONSerialization.jsonObject(with: eastOnly) as? [String: Any])
         XCTAssertEqual(hidden(try EventLayer.decode(eastOnly), eastOnlyObject, level: 1, day: 3), [])
-        // Without first-aid rooms, the venue's rooms stay.
-        let plain = try snapshot { _ in }
+        // Without first-aid rooms, the venue's rooms stay. The layer has
+        // no closed areas either, so nothing is hidden.
+        let plain = try snapshot { object in
+            object["features"] = ((object["features"] as? [[String: Any]]) ?? []).filter {
+                let kind = ($0["properties"] as? [String: Any])?["kind"] as? String
+                return kind != EventLayerFeatures.firstAidKind && kind != EventLayerFeatures.closedKind
+            }
+        }
         let plainObject = try XCTUnwrap(JSONSerialization.jsonObject(with: plain) as? [String: Any])
         XCTAssertEqual(hidden(try EventLayer.decode(plain), plainObject, level: 1, day: 1), [])
 
