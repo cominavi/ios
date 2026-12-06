@@ -25,8 +25,8 @@ enum VectorVenueStyle {
 
     /// Sources the venue style names (`docs/design/map-vector.md`, "Style").
     /// `venue-base` is composed into the style; the map fills the tables
-    /// and block labels at run time (`VenueTableFeatures`). The event layer
-    /// and hall use come with #83.
+    /// and block labels at run time (`VenueTableFeatures`), and the event
+    /// layer and hall use from the event layer (`EventLayerFeatures`).
     static let baseSourceID = "venue-base"
     static let tablesSourceID = "venue-tables"
     static let blockLabelsSourceID = "venue-block-labels"
@@ -37,6 +37,17 @@ enum VectorVenueStyle {
     /// which a style file cannot hold.
     static let verticalDestinationLayerID = "venue-vertical-destination"
     static let verticalLetterLayerID = "venue-vertical-letter"
+    /// The "to 2F" / "from 1F" text where a route changes level, after the
+    /// route arrows (`EventLayerFeatures.routeLinks`).
+    static let routeLinkLayerID = "venue-event-route-link"
+    static let routeArrowLayerID = "venue-event-route-arrow"
+    static let entranceLabelLayerID = "venue-event-entrance-label"
+    /// The arrowhead image of the route arrows (`RouteArrowImage`), which
+    /// the app adds to the style.
+    static let routeArrowImageName = "cominavi-route-arrow"
+    /// The purpose of a hall not used by circles, under its name.
+    static let hallUseLabelLayerID = "venue-hall-use-label"
+    static let hallUseFillLayerID = "venue-hall-use-fill"
 
     // MARK: Composition (pure; tested)
 
@@ -46,7 +57,8 @@ enum VectorVenueStyle {
         venue: [String: Any],
         baseMap: [String: Any],
         level: Int,
-        day: Int? = nil
+        day: Int? = nil,
+        time: String? = nil
     ) throws -> [String: Any] {
         guard var sources = americana["sources"] as? [String: Any],
             let americanaLayers = americana["layers"] as? [[String: Any]]
@@ -70,8 +82,132 @@ enum VectorVenueStyle {
         style["sources"] = sources
         style["layers"] =
             maskingOpenStreetMapSymbols(americanaLayers, site: site)
-            + withVerticalDestinationLayer(venueLayers).map { layer(layer: $0, level: level, day: day) }
+            + withRuntimeLayers(venueLayers).map { layer(layer: $0, level: level, day: day, time: time) }
         return style
+    }
+
+    /// The venue layers with the layers whose content the style files cannot
+    /// hold: the level-dependent "to 4F" text and the event layer's route
+    /// links and hall purposes.
+    static func withRuntimeLayers(_ layers: [[String: Any]]) -> [[String: Any]] {
+        withEventLayers(withVerticalDestinationLayer(layers))
+    }
+
+    /// The venue layers with the route arrows drawn as arrowheads, and with
+    /// `venue-event-route-link` after them, in their colour, and
+    /// `venue-hall-use-label` after it, in the colour of the hall's purpose.
+    static func withEventLayers(_ layers: [[String: Any]]) -> [[String: Any]] {
+        guard let arrowIndex = layers.firstIndex(where: { $0["id"] as? String == routeArrowLayerID }) else {
+            return layers
+        }
+        let arrowPaint = layers[arrowIndex]["paint"] as? [String: Any]
+        var result = layers
+        result[arrowIndex] = withArrowheads(layers[arrowIndex])
+        if let entranceIndex = result.firstIndex(where: { $0["id"] as? String == entranceLabelLayerID }) {
+            result[entranceIndex] = withTickets(result[entranceIndex])
+        }
+        let labelPaint = layers.first { $0["id"] as? String == "venue-facility-label" }?["paint"] as? [String: Any]
+        let fillPaint = layers.first { $0["id"] as? String == hallUseFillLayerID }?["paint"] as? [String: Any]
+        let halo = labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)"
+        let upright: [String: Any] = [
+            "text-font": ["Americana-Bold"],
+            "text-rotation-alignment": "viewport",
+            "text-pitch-alignment": "viewport",
+        ]
+        let link: [String: Any] = [
+            "id": routeLinkLayerID,
+            "type": "symbol",
+            "source": EventLayerFeatures.eventSourceID,
+            "minzoom": 15.5,
+            "metadata": [
+                "cominavi:filter": ["==", ["get", "class"], EventLayerFeatures.routeLinkClass],
+                "cominavi:level": "on",
+                "cominavi:day": true,
+            ] as [String: Any],
+            "layout": upright.merging([
+                "text-field": ["get", "label"],
+                "text-size": 12,
+                "text-anchor": "bottom",
+                "text-offset": [0, -0.6],
+                "text-allow-overlap": true,
+            ]) { $1 },
+            "paint": [
+                "text-color": arrowPaint?["text-color"] ?? "hsl(145, 63%, 32%)",
+                "text-halo-color": halo,
+                "text-halo-width": 1.6,
+            ] as [String: Any],
+        ]
+        let purpose: [String: Any] = [
+            "id": hallUseLabelLayerID,
+            "type": "symbol",
+            "source": EventLayerFeatures.hallUseSourceID,
+            "minzoom": 15.5,
+            "metadata": [
+                "cominavi:filter": ["==", ["get", "class"], EventLayerFeatures.hallUseLabelClass],
+                "cominavi:level": "on",
+            ] as [String: Any],
+            "layout": upright.merging([
+                "text-field": ["get", "label"],
+                "text-size": 11,
+                "text-anchor": "top",
+                // Clear of the hall name centred on the same point.
+                "text-offset": [0, 1.5],
+            ]) { $1 },
+            "paint": [
+                // The fill's purpose colours, which it draws at 16 % opacity.
+                "text-color": fillPaint?["fill-color"] ?? "hsl(220, 18%, 30%)",
+                "text-halo-color": halo,
+                "text-halo-width": 1.4,
+            ] as [String: Any],
+        ]
+        result.insert(contentsOf: [link, purpose], at: arrowIndex + 1)
+        return result
+    }
+
+    /// The entrance label with the entrance's tickets and entry times under
+    /// its name, smaller (`EventLayerFeatures.ticketTextProperty`).
+    static func withTickets(_ layer: [String: Any]) -> [String: Any] {
+        var result = layer
+        var layout = (layer["layout"] as? [String: Any]) ?? [:]
+        let name = layout["text-field"] ?? ["get", "label"]
+        let tickets = EventLayerFeatures.ticketTextProperty
+        layout["text-field"] = [
+            "case", ["has", tickets],
+            ["format", name, [:] as [String: Any], "\n", [:] as [String: Any], ["get", tickets], ["font-scale": 0.85]],
+            name,
+        ] as [Any]
+        layout["text-max-width"] = 12
+        result["layout"] = layout
+        return result
+    }
+
+    /// The route arrow layer with a filled arrowhead image in place of the
+    /// `>` text of the style files. The text, 11 points at zoom 15.5, reads
+    /// as a tick at the zoom where routes appear and looks like
+    /// OpenStreetMap's one-way arrows beside it; the arrowhead is larger,
+    /// filled, and haloed.
+    static func withArrowheads(_ layer: [String: Any]) -> [String: Any] {
+        var result = layer
+        var layout = (layer["layout"] as? [String: Any]) ?? [:]
+        for key in layout.keys where key.hasPrefix("text-") {
+            layout[key] = nil
+        }
+        layout["symbol-placement"] = "line"
+        layout["symbol-spacing"] = 56
+        layout["icon-image"] = routeArrowImageName
+        layout["icon-size"] = ["interpolate", ["linear"], ["zoom"], 15.5, 0.9, 17, 1.1, 19, 1.4]
+        layout["icon-rotation-alignment"] = "map"
+        layout["icon-keep-upright"] = false
+        layout["icon-allow-overlap"] = true
+        layout["icon-ignore-placement"] = true
+        result["layout"] = layout
+        let paint = (layer["paint"] as? [String: Any]) ?? [:]
+        result["paint"] = [
+            "icon-color": paint["text-color"] ?? "hsl(145, 63%, 32%)",
+            "icon-halo-color": paint["text-halo-color"] ?? "hsl(0, 0%, 100%)",
+            "icon-halo-width": 1.5,
+        ] as [String: Any]
+        return result
     }
 
     /// The venue layers with `venue-vertical-destination` after the
@@ -131,11 +267,11 @@ enum VectorVenueStyle {
         }
     }
 
-    /// A venue layer with its filter for `level` and `day`.
-    static func layer(layer: [String: Any], level: Int, day: Int?) -> [String: Any] {
+    /// A venue layer with its filter for `level`, `day` and `time`.
+    static func layer(layer: [String: Any], level: Int, day: Int?, time: String? = nil) -> [String: Any] {
         guard let metadata = layer["metadata"] as? [String: Any] else { return layer }
         var result = layer
-        result["filter"] = VenueStyleFilter.filter(metadata: metadata, level: level, day: day)
+        result["filter"] = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
         // The "to 4F" text is the level's own property, like the filter.
         if layer["id"] as? String == verticalDestinationLayerID, var layout = layer["layout"] as? [String: Any] {
             layout["text-field"] = verticalDestinationText(level: level)
@@ -144,14 +280,14 @@ enum VectorVenueStyle {
         return result
     }
 
-    /// Every venue layer id with its filter for `level` and `day`, for
-    /// changing the level of a loaded style without reloading it.
-    static func filters(venue: [String: Any], level: Int, day: Int?) -> [(id: String, filter: [Any])] {
+    /// Every venue layer id with its filter for `level`, `day` and `time`,
+    /// for changing the level of a loaded style without reloading it.
+    static func filters(venue: [String: Any], level: Int, day: Int?, time: String? = nil) -> [(id: String, filter: [Any])] {
         ((venue["layers"] as? [[String: Any]]) ?? []).compactMap { layer in
             guard let id = layer["id"] as? String,
                 let metadata = layer["metadata"] as? [String: Any]
             else { return nil }
-            return (id, VenueStyleFilter.filter(metadata: metadata, level: level, day: day))
+            return (id, VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time))
         }
     }
 
@@ -194,14 +330,14 @@ enum VectorVenueStyle {
 
     // MARK: MapLibre
 
-    /// Sets the level (and day) filter of every venue layer in a loaded
+    /// Sets the level, day and time filter of every venue layer in a loaded
     /// style. Light and dark have the same layer ids and metadata, so either
     /// venue style gives the filters.
     @MainActor
-    static func apply(level: Int, day: Int? = nil, to style: MLNStyle, bundle: Bundle = .main) {
+    static func apply(level: Int, day: Int? = nil, time: String? = nil, to style: MLNStyle, bundle: Bundle = .main) {
         guard var venue = try? loadStyle(named: venueStyleName(for: .light), bundle: bundle) else { return }
-        venue["layers"] = withVerticalDestinationLayer((venue["layers"] as? [[String: Any]]) ?? [])
-        for (id, filter) in filters(venue: venue, level: level, day: day) {
+        venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
+        for (id, filter) in filters(venue: venue, level: level, day: day, time: time) {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)
         }

@@ -143,6 +143,13 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// The level the vector map shows (`VenueStyleFilter.levels`). The
     /// raster map has no levels and ignores it.
     var venueLevel = VenueStyleFilter.defaultLevel
+    /// The event layer the vector map draws, and the event day it draws
+    /// (`EventLayerFeatures`). Nil draws none.
+    var eventLayer: EventLayer? = nil
+    var eventDay: Int? = nil
+    /// A tap on an event layer feature opens its detail; a tap elsewhere
+    /// closes it (nil).
+    var onSelectEventFeature: (String?) -> Void = { _ in }
     let onViewportChange: (CatalogMapViewport) -> Void
     let onCameraRotationChange: (CGFloat) -> Void
     let onSelectVenue: (Int) -> Void
@@ -180,6 +187,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
             onSelectFacility: onSelectFacility,
+            onSelectEventFeature: onSelectEventFeature,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -201,6 +209,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
             onSelectFacility: onSelectFacility,
+            onSelectEventFeature: onSelectEventFeature,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -215,6 +224,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         renderer.onViewportChange = onViewportChange
         renderer.reduceMotion = reduceMotion || powerPolicy.suppressesNonessentialAnimation
         host.venueLevel = venueLevel
+        host.updateEventLayer(eventLayer, day: eventDay)
         renderer.update(
             campus: campus,
             scope: scope,
@@ -257,6 +267,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
         private var onSelectLocatedUser: () -> Void = {}
         private var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
+        private var onSelectEventFeature: (String?) -> Void = { _ in }
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
         private var lastPublishedCameraRotation: CGFloat?
@@ -360,6 +371,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: @escaping (CatalogMapTable, Int) -> Void,
             onSelectLocatedUser: @escaping () -> Void,
             onSelectFacility: @escaping (BigSightFacilityLocation?) -> Void = { _ in },
+            onSelectEventFeature: @escaping (String?) -> Void = { _ in },
             onCameraRotationChange: @escaping (CGFloat) -> Void,
             onLocate: @escaping (Int, CGPoint, CatalogMapTable, Int) -> Void
         ) {
@@ -368,6 +380,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             self.onSelectTable = onSelectTable
             self.onSelectLocatedUser = onSelectLocatedUser
             self.onSelectFacility = onSelectFacility
+            self.onSelectEventFeature = onSelectEventFeature
             self.onCameraRotationChange = onCameraRotationChange
             self.onLocate = onLocate
         }
@@ -450,13 +463,27 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         @objc private func tap(_ gesture: UITapGestureRecognizer) {
             guard let mapView = host?.mapView, let renderer else { return }
-            let hit = renderer.hit(at: gesture.location(in: mapView), in: mapView)
+            let point = gesture.location(in: mapView)
+            let hit = renderer.hit(at: point, in: mapView)
             // A tap anywhere but on a facility closes its callout.
             if case .facility(let facility) = hit {
                 onSelectFacility(facility)
             } else {
                 onSelectFacility(nil)
             }
+            // An event layer feature under a tap that opens no table, user
+            // or facility shows its detail. A hall's purpose gives way to
+            // opening the hall.
+            var eventFeature: EventLayerHit?
+            switch hit {
+            case nil, .venue:
+                eventFeature = host?.eventFeature(at: point)
+                if case .venue = hit, eventFeature?.isHallUse == true { eventFeature = nil }
+            default:
+                eventFeature = nil
+            }
+            onSelectEventFeature(eventFeature?.id)
+            if eventFeature != nil { return }
 
             switch hit {
             case nil, .facility:
@@ -500,6 +527,13 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     }
 }
 
+/// An event layer feature under a tap: its `id`, and whether it is a hall's
+/// purpose, which gives way to opening the hall.
+struct EventLayerHit: Equatable {
+    let id: String
+    let isHallUse: Bool
+}
+
 /// Load state of the MapLibre street basemap underneath the venue overlay.
 /// The venue overlay never depends on it, so `.unavailable` only explains
 /// the missing street context.
@@ -540,13 +574,24 @@ final class UnifiedMapHostView: UIView {
     /// "Levels"). The level switcher (#82) sets it.
     var venueLevel = VenueStyleFilter.defaultLevel {
         didSet {
-            guard venueLevel != oldValue, usesVectorBaseMap, let style = basemapView.style else { return }
-            VectorVenueStyle.apply(level: venueLevel, to: style)
+            guard venueLevel != oldValue else { return }
+            applyVenueFilters()
         }
     }
     /// The run-time venue sources made from the campus's tables
     /// (`VenueTableFeatures`), kept to fill a style that loads again.
     private(set) var venueTables: VenueTableFeatures.Output?
+    /// The event layer, its day, and the `"HH:MM"` that filters its time
+    /// windows (`EventLayerFeatures.filterTime`).
+    private var eventLayer: EventLayer?
+    private var eventDay: Int?
+    private var eventTime: String?
+    private var eventLayerObject: [String: Any] = [:]
+    private lazy var eventBaseMap: [String: Any] = (try? VenueBaseMap.load()) ?? [:]
+    private var eventClock: Timer?
+    /// The clock of the time windows; tests replace it.
+    var now: () -> Date = Date.init
+    private let eventInformationChip = MapStatusChip(text: "")
     private var venueTablesCampusID: BigSightCampusScene.ID?
     private var venueTablesTask: Task<Void, Never>?
     let mapView = SKView(frame: .zero)
@@ -736,6 +781,9 @@ final class UnifiedMapHostView: UIView {
         statusChipStack.spacing = MapChromeLayout.controlSpacing
         statusChipStack.isUserInteractionEnabled = false
         statusChipStack.translatesAutoresizingMaskIntoConstraints = false
+        eventInformationChip.accessibilityIdentifier = "map-event-layer-information"
+        eventInformationChip.isHidden = true
+        statusChipStack.addArrangedSubview(eventInformationChip)
         statusChipStack.addArrangedSubview(campusHintChip)
         statusChipStack.addArrangedSubview(basemapStatusChip)
         addSubview(statusChipStack)
@@ -784,9 +832,13 @@ final class UnifiedMapHostView: UIView {
                 equalTo: safeAreaLayoutGuide.leadingAnchor,
                 constant: MapChromeLayout.edgeInset
             ),
+            // On the vector map the level switcher stands at the trailing
+            // edge above the bottom row, so the chips stop before it.
             statusChipStack.trailingAnchor.constraint(
                 lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor,
-                constant: -MapChromeLayout.edgeInset
+                constant: self.usesVectorBaseMap
+                    ? -(MapChromeLayout.edgeInset + MapChromeLayout.controlSize + MapChromeLayout.controlSpacing)
+                    : -MapChromeLayout.edgeInset
             ),
             // Sit above the bottom control row so the chips never cover the
             // compass, location buttons, or attribution.
@@ -950,6 +1002,150 @@ final class UnifiedMapHostView: UIView {
     @objc private func willEnterForeground() {
         mapView.isPaused = false
         basemapView.isHidden = false
+        updateEventTime()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        eventClock?.invalidate()
+        eventClock = nil
+        guard window != nil, usesVectorBaseMap else { return }
+        updateEventTime()
+        // A time window opens or closes on a minute; checking twice a
+        // minute keeps the map at most 30 s behind.
+        let clock = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateEventTime() }
+        }
+        clock.tolerance = 5
+        RunLoop.main.add(clock, forMode: .common)
+        eventClock = clock
+    }
+
+    // MARK: Event layer
+
+    /// Draws `layer` for event day `day`, or nothing for nil.
+    func updateEventLayer(_ layer: EventLayer?, day: Int?) {
+        guard usesVectorBaseMap, layer != eventLayer || day != eventDay else { return }
+        let layerChanged = layer != eventLayer
+        eventLayer = layer
+        eventDay = layer == nil ? nil : day
+        if layerChanged {
+            eventLayerObject =
+                layer.flatMap { try? JSONSerialization.jsonObject(with: $0.data) as? [String: Any] } ?? [:]
+            updateEventInformation()
+        }
+        eventTime = layer.flatMap { EventLayerFeatures.filterTime(layer: $0, day: eventDay, now: now()) }
+        applyEventLayer()
+        applyVenueFilters()
+    }
+
+    /// Follows the clock into and out of the time windows of today's
+    /// features.
+    func updateEventTime() {
+        guard let eventLayer else { return }
+        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: eventDay, now: now())
+        guard time != eventTime else { return }
+        eventTime = time
+        applyEventLayer()
+        applyVenueFilters()
+    }
+
+    /// Fills `venue-event` and `venue-hall-use` from the event layer.
+    private func applyEventLayer() {
+        guard usesVectorBaseMap, let style = basemapView.style else { return }
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        let empty: [String: Any] = ["type": "FeatureCollection", "features": [Any]()]
+        var collections = [(EventLayerFeatures.eventSourceID, empty), (EventLayerFeatures.hallUseSourceID, empty)]
+        if let eventLayer {
+            collections = [
+                (
+                    EventLayerFeatures.eventSourceID,
+                    EventLayerFeatures.eventCollection(
+                        layer: eventLayer,
+                        data: eventLayerObject,
+                        baseMap: eventBaseMap,
+                        language: language
+                    )
+                ),
+                (
+                    EventLayerFeatures.hallUseSourceID,
+                    EventLayerFeatures.hallUseCollection(
+                        layer: eventLayer,
+                        baseMap: eventBaseMap,
+                        day: eventDay,
+                        time: eventTime,
+                        language: language
+                    )
+                ),
+            ]
+        }
+        for (id, collection) in collections {
+            guard let source = style.source(withIdentifier: id) as? MLNShapeSource,
+                let shape = try? MLNShape(
+                    data: EventLayerFeatures.data(collection),
+                    encoding: String.Encoding.utf8.rawValue
+                )
+            else { continue }
+            source.shape = shape
+        }
+    }
+
+    /// Sets every venue layer's filter for the level, and the event layer's
+    /// day and time.
+    private func applyVenueFilters() {
+        guard usesVectorBaseMap, let style = basemapView.style else { return }
+        VectorVenueStyle.apply(level: venueLevel, day: eventDay, time: eventTime, to: style)
+    }
+
+    /// The fixed line under the map's chrome: the date of the official
+    /// information and that staff directions on the day take priority.
+    private func updateEventInformation() {
+        guard let eventLayer else {
+            eventInformationChip.text = ""
+            updateEventInformationVisibility()
+            return
+        }
+        eventInformationChip.text = EventLayerFeatures.informationText(asOf: eventLayer.informationAsOf)
+        updateEventInformationVisibility()
+    }
+
+    /// The line shows with the event layer, from the zoom at which its
+    /// entrances appear (`docs/design/map-vector.md`, "Zoom rules").
+    private func updateEventInformationVisibility() {
+        let zoom = requestedBasemapCamera?.zoomLevel ?? 0
+        let isHidden = eventLayer == nil || zoom < EventLayerFeatures.informationMinimumZoom
+        guard eventInformationChip.isHidden != isHidden else { return }
+        eventInformationChip.isHidden = isHidden
+        setNeedsLayout()
+    }
+
+    /// The event layer feature drawn under `point`: an entrance or a route
+    /// first, then a waiting line or an area, then a hall's purpose.
+    func eventFeature(at point: CGPoint) -> EventLayerHit? {
+        guard usesVectorBaseMap, eventLayer != nil else { return nil }
+        let target = CGRect(
+            x: point.x - HitArea.minimum / 2,
+            y: point.y - HitArea.minimum / 2,
+            width: HitArea.minimum,
+            height: HitArea.minimum
+        )
+        let groups: [(layers: Set<String>, rect: CGRect?)] = [
+            (["venue-event-entrance", "venue-event-entrance-label"], target),
+            ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
+            (["venue-event-queue-fill", "venue-event-area-fill"], nil),
+            ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
+        ]
+        for group in groups {
+            let features =
+                group.rect.map { basemapView.visibleFeatures(in: $0, styleLayerIdentifiers: group.layers) }
+                ?? basemapView.visibleFeatures(at: point, styleLayerIdentifiers: group.layers)
+            for feature in features {
+                if let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String {
+                    return EventLayerHit(id: id, isHallUse: group.layers.contains(VectorVenueStyle.hallUseFillLayerID))
+                }
+            }
+        }
+        return nil
     }
 
     func updateCompass(rotation: CGFloat, gridAlignedRotation: CGFloat) {
@@ -984,6 +1180,7 @@ final class UnifiedMapHostView: UIView {
     func updateBasemap(camera: UnifiedBasemapCamera) {
         requestedBasemapCamera = camera
         applyRequestedBasemapCamera()
+        updateEventInformationVisibility()
     }
 
     private func synchronizeBasemapFromScene() {
@@ -1255,13 +1452,21 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
     nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         Task { @MainActor [weak self] in
             guard let self, self.usesVectorBaseMap else { return }
-            // A new style starts with empty table sources.
+            if let style = self.basemapView.style { RouteArrowImage.install(in: style) }
+            // A new style starts with empty table and event sources.
             self.applyVenueTables()
-            // The style was composed for the level at the time; the level
-            // may have changed while it loaded.
-            guard self.venueLevel != VenueStyleFilter.defaultLevel, let style = self.basemapView.style else { return }
-            VectorVenueStyle.apply(level: self.venueLevel, to: style)
+            self.applyEventLayer()
+            // The style was composed for the default level and no day; the
+            // level and the event layer may have changed while it loaded.
+            self.applyVenueFilters()
         }
+    }
+
+    /// The route arrowhead, whenever MapLibre lacks it: a style that loads
+    /// its sprite sheet again can drop images that the app added.
+    nonisolated func mapView(_ mapView: MLNMapView, didFailToLoadImage imageName: String) -> UIImage? {
+        guard imageName == VectorVenueStyle.routeArrowImageName else { return nil }
+        return MainActor.assumeIsolated { RouteArrowImage.make() }
     }
 
     nonisolated func mapViewDidFinishLoadingMap(_ mapView: MLNMapView) {

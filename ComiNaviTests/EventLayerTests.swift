@@ -1,0 +1,464 @@
+import Foundation
+import XCTest
+
+@testable import ComiNavi
+
+/// The event layer (cominavi/cominavi#83): decoding, the choice between the
+/// cache and the bundled snapshot, refreshes with `ETag`, and what the map
+/// draws from it.
+@MainActor
+final class EventLayerTests: XCTestCase {
+    private var cacheDirectory: URL!
+
+    override func setUp() async throws {
+        cacheDirectory = FileManager.default.temporaryDirectory.appending(
+            path: "EventLayerTests-\(UUID().uuidString)",
+            directoryHint: .isDirectory
+        )
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: cacheDirectory)
+    }
+
+    // MARK: Decoding
+
+    func testFixtureDecodes() throws {
+        let layer = try EventLayer.decode(fixtureData(), comiketNo: 109)
+        XCTAssertEqual(layer.schemaVersion, 1)
+        XCTAssertEqual(layer.informationAsOf, "2026-12-18")
+        XCTAssertEqual(layer.days.map(\.day), [1, 2])
+        XCTAssertEqual(layer.tickets.first?.entryTime, "10:30")
+        XCTAssertEqual(
+            Set(layer.features.map(\.featureClass)),
+            [.hallUse, .area, .entrance, .queueArea, .route]
+        )
+    }
+
+    func testBundledSnapshotDecodes() throws {
+        let data = try XCTUnwrap(files().bundledData(comiketNo: 109), "comiket-109.json is not bundled")
+        let layer = try EventLayer.decode(data, comiketNo: 109)
+        XCTAssertEqual(layer.comiketNo, 109)
+        XCTAssertFalse(layer.features.isEmpty)
+        XCTAssertFalse(layer.tickets.isEmpty)
+        // Every route that continues names a segment in the file.
+        for route in layer.features where route.featureClass == .route {
+            if let next = route.continuesTo {
+                XCTAssertNotNil(layer.feature(id: next), route.id)
+            }
+        }
+    }
+
+    func testNewerSchemaVersionIsRejected() throws {
+        let data = try fixture { $0["schemaVersion"] = 2 }
+        XCTAssertThrowsError(try EventLayer.decode(data, comiketNo: 109)) { error in
+            XCTAssertEqual(error as? EventLayer.DecodeError, .newerSchema(2))
+        }
+    }
+
+    func testMalformedFilesAreRejected() throws {
+        XCTAssertThrowsError(try EventLayer.decode(Data("<html>".utf8))) { error in
+            XCTAssertEqual(error as? EventLayer.DecodeError, .notJSON)
+        }
+        let cases: [(String, (inout [String: Any]) -> Void)] = [
+            ("schema", { $0["schema"] = "cominavi.base-map" }),
+            ("publishedAt", { $0["publishedAt"] = "yesterday" }),
+            ("features", { $0["features"] = "none" }),
+            ("class", { Self.editFirstFeature(&$0) { $0["class"] = "shortcut" } }),
+            ("source", { Self.editFirstFeature(&$0) { $0["source"] = ["kind": "official"] } }),
+            ("source kind", { Self.editFirstFeature(&$0) { $0["source"] = ["kind": "osm", "url": "https://osm.org"] } }),
+            ("levels", { Self.editFirstFeature(&$0) { $0["levels"] = [3] } }),
+            ("time", { Self.editFirstFeature(&$0) { $0["from"] = "25:00" } }),
+        ]
+        for (name, edit) in cases {
+            XCTAssertThrowsError(try EventLayer.decode(fixture(edit), comiketNo: 109), name)
+        }
+        XCTAssertThrowsError(try EventLayer.decode(fixtureData(), comiketNo: 108)) { error in
+            XCTAssertEqual(error as? EventLayer.DecodeError, .wrongComiket(109))
+        }
+    }
+
+    // MARK: Cache and snapshot
+
+    func testOfflineFirstLaunchDrawsTheBundledSnapshot() async throws {
+        let transport = StubTransport([.failure(URLError(.notConnectedToInternet))])
+        let store = makeStore(transport)
+        store.load(comiketNo: 109)
+        let bundled = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        XCTAssertEqual(store.layer(comiketNo: 109)?.data, bundled)
+
+        let outcome = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(store.layer(comiketNo: 109)?.data, bundled)
+        XCTAssertNil(transport.requests.first?.value(forHTTPHeaderField: "If-None-Match"))
+    }
+
+    func testNewerCacheBeatsTheBundledSnapshotAndOlderDoesNot() throws {
+        let bundled = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+
+        let newer = try snapshot { $0["publishedAt"] = "2026-12-28T09:00:00+09:00" }
+        try files().writeCache(newer, etag: "\"newer\"", comiketNo: 109)
+        let first = makeStore(StubTransport([]))
+        first.load(comiketNo: 109)
+        XCTAssertEqual(first.layer(comiketNo: 109)?.data, newer)
+
+        let older = try snapshot { $0["publishedAt"] = "2026-12-01T09:00:00+09:00" }
+        try files().writeCache(older, etag: "\"older\"", comiketNo: 109)
+        let second = makeStore(StubTransport([]))
+        second.load(comiketNo: 109)
+        XCTAssertEqual(second.layer(comiketNo: 109), bundled)
+    }
+
+    func testMalformedOrNewerCacheIsSkipped() throws {
+        let bundled = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        for cached in [
+            Data("{".utf8),
+            try snapshot {
+                $0["schemaVersion"] = 2
+                $0["publishedAt"] = "2027-01-01T00:00:00+09:00"
+            },
+        ] {
+            try files().writeCache(cached, etag: "\"x\"", comiketNo: 109)
+            let store = makeStore(StubTransport([]))
+            store.load(comiketNo: 109)
+            XCTAssertEqual(store.layer(comiketNo: 109)?.data, bundled)
+        }
+    }
+
+    // MARK: Refresh
+
+    func testRefreshSendsTheETagAndKeepsTheLayerOn304() async throws {
+        let served = try snapshot { $0["publishedAt"] = "2026-12-20T09:00:00+09:00" }
+        let transport = StubTransport([
+            .response(200, served, etag: "\"sha256-a\""),
+            .response(304, Data(), etag: "\"sha256-a\""),
+        ])
+        let store = makeStore(transport)
+
+        let first = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(first, .updated)
+        XCTAssertEqual(store.layer(comiketNo: 109)?.data, served)
+        XCTAssertEqual(files().cachedData(comiketNo: 109), served)
+        XCTAssertEqual(files().cachedETag(comiketNo: 109), "\"sha256-a\"")
+
+        let second = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(second, .notModified)
+        XCTAssertEqual(store.layer(comiketNo: 109)?.data, served)
+
+        XCTAssertEqual(transport.requests.count, 2)
+        XCTAssertNil(transport.requests[0].value(forHTTPHeaderField: "If-None-Match"))
+        XCTAssertEqual(transport.requests[1].value(forHTTPHeaderField: "If-None-Match"), "\"sha256-a\"")
+        XCTAssertEqual(transport.requests[1].url?.path(), "/api/v2/event-layers/109")
+        XCTAssertEqual(transport.requests[1].cachePolicy, .reloadIgnoringLocalCacheData)
+    }
+
+    /// A return to the foreground refreshes the store; the map reads the new
+    /// file from it without a relaunch.
+    func testForegroundRefreshPicksUpAChangedFile() async throws {
+        let morning = try snapshot { $0["publishedAt"] = "2026-12-20T09:00:00+09:00" }
+        let corrected = try snapshot {
+            $0["publishedAt"] = "2026-12-20T15:00:00+09:00"
+            $0["informationAsOf"] = "2026-12-20"
+        }
+        let transport = StubTransport([
+            .response(200, morning, etag: "\"a\""),
+            .response(200, corrected, etag: "\"b\""),
+        ])
+        let store = makeStore(transport)
+        store.load(comiketNo: 109)
+        _ = await store.refresh(comiketNo: 109)  // launch
+        XCTAssertEqual(store.layer(comiketNo: 109)?.informationAsOf, "2026-12-04")
+
+        let observed = expectation(description: "the map sees the change")
+        withObservationTracking {
+            _ = store.layer(comiketNo: 109)
+        } onChange: {
+            observed.fulfill()
+        }
+        let outcome = await store.refresh(comiketNo: 109)  // foreground
+        XCTAssertEqual(outcome, .updated)
+        await fulfillment(of: [observed], timeout: 1)
+        XCTAssertEqual(store.layer(comiketNo: 109)?.informationAsOf, "2026-12-20")
+        XCTAssertEqual(transport.requests.last?.value(forHTTPHeaderField: "If-None-Match"), "\"a\"")
+    }
+
+    func testRejectedFileKeepsThePreviousOne() async throws {
+        let good = try snapshot { $0["publishedAt"] = "2026-12-20T09:00:00+09:00" }
+        let newerSchema = try snapshot {
+            $0["schemaVersion"] = 2
+            $0["publishedAt"] = "2026-12-21T09:00:00+09:00"
+        }
+        let transport = StubTransport([
+            .response(200, good, etag: "\"good\""),
+            .response(200, newerSchema, etag: "\"v2\""),
+            .response(200, Data("{\"type\":".utf8), etag: "\"broken\""),
+        ])
+        let store = makeStore(transport)
+        _ = await store.refresh(comiketNo: 109)
+
+        let rejectedSchema = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(rejectedSchema, .rejected(.newerSchema(2)))
+        let rejectedJSON = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(rejectedJSON, .rejected(.notJSON))
+
+        XCTAssertEqual(store.layer(comiketNo: 109)?.data, good)
+        XCTAssertEqual(files().cachedData(comiketNo: 109), good)
+        XCTAssertEqual(files().cachedETag(comiketNo: 109), "\"good\"")
+    }
+
+    func testOlderFileFromTheServiceDoesNotReplaceANewerOne() async throws {
+        let older = try snapshot { $0["publishedAt"] = "2026-12-01T09:00:00+09:00" }
+        let store = makeStore(StubTransport([.response(200, older, etag: "\"old\"")]))
+        store.load(comiketNo: 109)
+        let bundled = store.layer(comiketNo: 109)
+        let outcome = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(outcome, .kept)
+        XCTAssertEqual(store.layer(comiketNo: 109), bundled)
+    }
+
+    func testUnknownComiketKeepsNoLayer() async {
+        let store = makeStore(StubTransport([.response(404, Data(#"{"code":"event_layer_not_found"}"#.utf8), etag: nil)]))
+        let outcome = await store.refresh(comiketNo: 104)
+        XCTAssertEqual(outcome, .notFound)
+        XCTAssertNil(store.layer(comiketNo: 104))
+    }
+
+    // MARK: Time windows
+
+    func testFilterTimeIsJapanTimeOnlyOnTheSelectedEventDay() throws {
+        let layer = try EventLayer.decode(fixtureData())
+        // 2026-12-29 10:45 in Japan is 01:45 UTC.
+        let dayOneMorning = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-29T01:45:00Z"))
+        XCTAssertEqual(EventLayerFeatures.filterTime(layer: layer, day: 1, now: dayOneMorning), "10:45")
+        XCTAssertNil(EventLayerFeatures.filterTime(layer: layer, day: 2, now: dayOneMorning))
+        let beforeTheEvent = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-06T03:00:00Z"))
+        XCTAssertNil(EventLayerFeatures.filterTime(layer: layer, day: 1, now: beforeTheEvent))
+        // 23:30 UTC on the 28th is already the 29th in Japan.
+        let lateUTC = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-28T23:30:00Z"))
+        XCTAssertEqual(EventLayerFeatures.filterTime(layer: layer, day: 1, now: lateUTC), "08:30")
+    }
+
+    func testTimeWindowsDecideWhatDraws() throws {
+        let layer = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+        let plaza = try XCTUnwrap(layer.feature(id: "area.qr-exchange-plaza"))  // from 12:30
+        let station = try XCTUnwrap(layer.feature(id: "area.qr-exchange-station"))  // 08:00 to 12:30
+        XCTAssertTrue(EventLayerFeatures.isDrawn(station, day: 1, time: "12:29"))
+        XCTAssertFalse(EventLayerFeatures.isDrawn(plaza, day: 1, time: "12:29"))
+        XCTAssertFalse(EventLayerFeatures.isDrawn(station, day: 1, time: "12:30"))
+        XCTAssertTrue(EventLayerFeatures.isDrawn(plaza, day: 1, time: "12:30"))
+        // Outside an event day every window draws.
+        XCTAssertTrue(EventLayerFeatures.isDrawn(station, day: 1, time: nil))
+        XCTAssertTrue(EventLayerFeatures.isDrawn(plaza, day: 1, time: nil))
+
+        // The style filter of an event layer holds the same window.
+        let filter = VenueStyleFilter.filter(
+            metadata: ["cominavi:filter": true, "cominavi:level": "on", "cominavi:day": true],
+            level: 1,
+            day: 1,
+            time: "12:29"
+        )
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: filter), as: UTF8.self)
+        XCTAssertTrue(json.contains(#"["<=",["get","from"],"12:29"]"#), json)
+        XCTAssertTrue(json.contains(#"[">",["get","until"],"12:29"]"#), json)
+    }
+
+    // MARK: Map sources
+
+    func testRouteChangingLevelGetsToAndFromMarksAtItsStairs() throws {
+        let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        let layer = try EventLayer.decode(data)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let baseMap = try VenueBaseMap.load()
+        let collection = EventLayerFeatures.eventCollection(layer: layer, data: object, baseMap: baseMap, language: "en")
+        let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
+        let links = features.filter {
+            ($0["properties"] as? [String: Any])?["class"] as? String == EventLayerFeatures.routeLinkClass
+        }
+        let stairs = try XCTUnwrap(
+            (baseMap["features"] as? [[String: Any]])?.first {
+                ($0["properties"] as? [String: Any])?["id"] as? String == "vertical.yagura-bridge-north-stairs"
+            }?["geometry"] as? [String: Any]
+        )
+        let toUpper = try XCTUnwrap(links.first { ($0["properties"] as? [String: Any])?["levels"] as? [Int] == [1] })
+        let fromLower = try XCTUnwrap(links.first { ($0["properties"] as? [String: Any])?["levels"] as? [Int] == [2] })
+        XCTAssertEqual((toUpper["properties"] as? [String: Any])?["label"] as? String, "to 2F")
+        XCTAssertEqual((fromLower["properties"] as? [String: Any])?["label"] as? String, "from 1F")
+        XCTAssertEqual((toUpper["geometry"] as? [String: Any])?["coordinates"] as? [Double], stairs["coordinates"] as? [Double])
+        // Two segments that meet at the same stairs share one mark per level.
+        XCTAssertEqual(links.count, 2)
+
+        let entrance = try XCTUnwrap(features.first {
+            ($0["properties"] as? [String: Any])?["id"] as? String == "entrance.east"
+        }?["properties"] as? [String: Any])
+        XCTAssertEqual(entrance[EventLayerFeatures.ticketTextProperty] as? String, "Early Entry (East) 10:30\nAM Entry 11:00")
+        XCTAssertEqual(entrance[EventLayerFeatures.featureIDProperty] as? String, "entrance.east")
+        // hallUse has no geometry of its own; it is drawn from the halls.
+        XCTAssertFalse(features.contains { ($0["properties"] as? [String: Any])?["class"] as? String == "hallUse" })
+    }
+
+    func testHallUseJoinsTheBaseMapHallsForTheDay() throws {
+        let layer = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+        let collection = EventLayerFeatures.hallUseCollection(
+            layer: layer,
+            baseMap: try VenueBaseMap.load(),
+            day: 1,
+            time: nil,
+            language: "en"
+        )
+        let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
+        let halls = features.compactMap { $0["properties"] as? [String: Any] }.filter { $0["class"] as? String == "hall" }
+        let w3 = try XCTUnwrap(halls.first { $0["id"] as? String == "hall.w3" })
+        XCTAssertEqual(w3["purpose"] as? String, "corporate")
+        XCTAssertEqual(w3["levels"] as? [Int], [4])
+        XCTAssertEqual(w3[EventLayerFeatures.featureIDProperty] as? String, "hall-use.w3")
+        let labels = features.compactMap { $0["properties"] as? [String: Any] }
+            .filter { $0["class"] as? String == EventLayerFeatures.hallUseLabelClass }
+        // Circle halls get no purpose text; E4 to E6 are closed.
+        XCTAssertFalse(labels.contains { $0["purpose"] as? String == "circles" })
+        XCTAssertEqual(labels.first { $0[EventLayerFeatures.featureIDProperty] as? String == "hall-use.e4" }?["label"] as? String, "Not in Use")
+
+        let noDay = EventLayerFeatures.hallUseCollection(
+            layer: layer, baseMap: try VenueBaseMap.load(), day: 9, time: nil, language: "en")
+        XCTAssertEqual((noDay["features"] as? [Any])?.count, 0)
+    }
+
+    func testDetailShowsTicketsWindowAndSource() throws {
+        let layer = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+        let entrance = try XCTUnwrap(EventLayerFeatureDetail(featureID: "entrance.tft-changing-room", layer: layer, language: "en"))
+        XCTAssertEqual(entrance.kind, "Entrance")
+        XCTAssertEqual(entrance.tickets, ["Changing Room Early Entry 11:00"])
+        XCTAssertEqual(entrance.when, "08:00–11:00")
+        XCTAssertEqual(entrance.source, "comiket.co.jp")
+        XCTAssertEqual(entrance.sourceURL?.host(), "www.comiket.co.jp")
+        XCTAssertEqual(entrance.checkedOn, "2026-12-06")
+
+        let hall = try XCTUnwrap(EventLayerFeatureDetail(
+            featureID: "hall-use.w3", layer: layer, hallNames: VenueBaseMap.bundledHallNames, language: "en"))
+        XCTAssertEqual(hall.title, "West Hall 3")
+        XCTAssertEqual(hall.kind, "Corporate Booths")
+        XCTAssertNil(hall.when)
+
+        let cosplay = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.cosplay-garden-d3", layer: layer, language: "en"))
+        XCTAssertEqual(cosplay.when, "Day 3 · 10:30–16:00")
+    }
+
+    func testInformationLineNamesTheDate() {
+        let text = EventLayerFeatures.informationText(asOf: "2026-12-04", locale: Locale(identifier: "en_US"))
+        XCTAssertTrue(text.contains("Dec 4, 2026"), text)
+        XCTAssertTrue(text.contains("Staff directions on the day take priority"), text)
+    }
+
+    // MARK: Style
+
+    func testStyleAddsRouteLinksArrowheadsAndHallPurposes() throws {
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let layers = VectorVenueStyle.withRuntimeLayers(try XCTUnwrap(venue["layers"] as? [[String: Any]]))
+        let ids = layers.compactMap { $0["id"] as? String }
+        let arrow = try XCTUnwrap(ids.firstIndex(of: VectorVenueStyle.routeArrowLayerID))
+        XCTAssertEqual(ids[arrow + 1], VectorVenueStyle.routeLinkLayerID)
+        XCTAssertEqual(ids[arrow + 2], VectorVenueStyle.hallUseLabelLayerID)
+
+        let arrowLayout = try XCTUnwrap(layers[arrow]["layout"] as? [String: Any])
+        XCTAssertEqual(arrowLayout["icon-image"] as? String, VectorVenueStyle.routeArrowImageName)
+        XCTAssertNil(arrowLayout["text-field"])
+        XCTAssertEqual(layers[arrow]["minzoom"] as? Double, 15.5)
+
+        let link = layers[arrow + 1]
+        XCTAssertEqual(link["minzoom"] as? Double, 15.5)
+        let filter = VectorVenueStyle.layer(layer: link, level: 2, day: 1, time: "09:00")["filter"]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(filter)), as: UTF8.self)
+        XCTAssertTrue(json.contains(#""routeLink""#), json)
+        XCTAssertTrue(json.contains(#"["in",1,["get","days"]]"#), json)
+
+        let entrance = try XCTUnwrap(layers.first { $0["id"] as? String == VectorVenueStyle.entranceLabelLayerID })
+        let field = String(
+            decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap((entrance["layout"] as? [String: Any])?["text-field"])),
+            as: UTF8.self
+        )
+        XCTAssertTrue(field.contains(EventLayerFeatures.ticketTextProperty), field)
+    }
+
+    // MARK: Helpers
+
+    private func files() -> EventLayerFiles {
+        EventLayerFiles(cacheDirectory: cacheDirectory, bundle: .main)
+    }
+
+    private func makeStore(_ transport: StubTransport) -> EventLayerStore {
+        EventLayerStore(
+            fetcher: EventLayerFetcher(origin: URL(string: "https://cominavi.test")!, transport: transport.send),
+            files: files()
+        )
+    }
+
+    private func fixtureData() throws -> Data {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appending(path: "Tools/MapData/fixtures/event-layer.fixture.json")
+        return try Data(contentsOf: url)
+    }
+
+    private func fixture(_ edit: (inout [String: Any]) -> Void) throws -> Data {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: fixtureData()) as? [String: Any])
+        edit(&object)
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    /// The bundled C109 snapshot with `edit` applied.
+    private func snapshot(_ edit: (inout [String: Any]) -> Void) throws -> Data {
+        let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        edit(&object)
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    private static func editFirstFeature(_ object: inout [String: Any], _ edit: (inout [String: Any]) -> Void) {
+        guard var features = object["features"] as? [[String: Any]], var properties = features.first?["properties"] as? [String: Any]
+        else { return }
+        edit(&properties)
+        features[0]["properties"] = properties
+        object["features"] = features
+    }
+}
+
+/// Answers requests in order with the given responses and records them.
+private final class StubTransport: @unchecked Sendable {
+    enum Reply {
+        case response(Int, Data, etag: String?)
+        case failure(Error)
+    }
+
+    private let lock = NSLock()
+    private var replies: [Reply]
+    private var recorded: [URLRequest] = []
+
+    init(_ replies: [Reply]) {
+        self.replies = replies
+    }
+
+    var requests: [URLRequest] {
+        lock.withLock { recorded }
+    }
+
+    func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let reply: Reply? = lock.withLock {
+            recorded.append(request)
+            return replies.isEmpty ? nil : replies.removeFirst()
+        }
+        switch reply {
+        case nil:
+            throw URLError(.notConnectedToInternet)
+        case .failure(let error):
+            throw error
+        case .response(let status, let data, let etag):
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: status,
+                httpVersion: "HTTP/1.1",
+                headerFields: etag.map { ["ETag": $0] } ?? [:]
+            )!
+            return (data, response)
+        }
+    }
+}

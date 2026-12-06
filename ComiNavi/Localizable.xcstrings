@@ -4,6 +4,35 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@, p. %lld" : {
+      "comment" : "A source on the event map: a site or document and its page, e.g. comiket.co.jp, p. 18",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lldページ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld쪽"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，第%2$lld页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，第%2$lld頁"
+          }
+        }
+      }
+    },
     "..." : {
       "localizations" : {
         "ja" : {
@@ -1821,6 +1850,35 @@
         }
       }
     },
+    "Checked %@" : {
+      "comment" : "On the event map: the date a person last checked a feature against its source, e.g. Checked 2026-12-06",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 확인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@核对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@核對"
+          }
+        }
+      }
+    },
     "Circle, creator, or space" : {
       "localizations" : {
         "ja" : {
@@ -1845,6 +1903,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "社團、作者或攤位"
+          }
+        }
+      }
+    },
+    "Circles" : {
+      "comment" : "Purpose of a hall at the event: circle tables",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社團"
           }
         }
       }
@@ -1989,6 +2076,35 @@
         }
       }
     },
+    "Corporate Booths" : {
+      "comment" : "Purpose of a hall at the event: companies' booths",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業ブース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기업 부스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企业展位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業攤位"
+          }
+        }
+      }
+    },
     "Cosplay Area" : {
       "localizations" : {
         "ja" : {
@@ -2045,6 +2161,35 @@
         }
       }
     },
+    "Day %@" : {
+      "comment" : "The event days a map feature applies to, e.g. Day 1, 2",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@日目"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@일차"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%@天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%@天"
+          }
+        }
+      }
+    },
     "Elevator" : {
       "localizations" : {
         "ja" : {
@@ -2073,6 +2218,64 @@
         }
       }
     },
+    "Entrance" : {
+      "comment" : "Kind of a point on the event map: where visitors enter",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場口"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장구"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入口"
+          }
+        }
+      }
+    },
+    "Entry Route" : {
+      "comment" : "Kind of a line on the event map: the official way in",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場ルート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入场路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場路線"
+          }
+        }
+      }
+    },
     "Escalator" : {
       "localizations" : {
         "ja" : {
@@ -2097,6 +2300,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手扶梯"
+          }
+        }
+      }
+    },
+    "Event Area" : {
+      "comment" : "Kind of an area on the event map",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イベントエリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트 구역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动区域"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活動區域"
+          }
+        }
+      }
+    },
+    "Exit Route" : {
+      "comment" : "Kind of a line on the event map: the official way out",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退場ルート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "퇴장 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退场路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退場路線"
           }
         }
       }
@@ -2155,6 +2416,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld樓"
+          }
+        }
+      }
+    },
+    "from %@" : {
+      "comment" : "On the map where an entry route arrives from another floor by stairs or an escalator, e.g. from 1F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從%@"
+          }
+        }
+      }
+    },
+    "From %@" : {
+      "comment" : "A time window on the event map that has only a start, e.g. From 12:30",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@부터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
           }
         }
       }
@@ -2271,6 +2590,64 @@
         }
       }
     },
+    "Not in Use" : {
+      "comment" : "Purpose of a hall at the event: the hall is closed",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用なし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미사용"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未使用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未使用"
+          }
+        }
+      }
+    },
+    "Official information as of %@ · Staff directions on the day take priority" : {
+      "comment" : "A fixed line on the event map: the date of the official information it shows, and that staff on the day override it",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@時点の公式情報・当日はスタッフの指示を優先してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 기준 공식 정보 · 당일에는 스태프의 안내를 우선해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至%@的官方信息 · 当天请以工作人员指示为准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至%@的官方資訊 · 當天請以工作人員指示為準"
+          }
+        }
+      }
+    },
     "Open a copied link" : {
       "localizations" : {
         "ja" : {
@@ -2295,6 +2672,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟拷貝的連結"
+          }
+        }
+      }
+    },
+    "Other Use" : {
+      "comment" : "Purpose of a hall at the event that is none of the named ones",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の用途"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기타 용도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他用途"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他用途"
           }
         }
       }
@@ -2463,6 +2869,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "吸菸區"
+          }
+        }
+      }
+    },
+    "Source: %@" : {
+      "comment" : "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出典：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출처: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来源：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源：%@"
           }
         }
       }
@@ -2636,6 +3071,35 @@
         }
       }
     },
+    "Transfer Route" : {
+      "comment" : "Kind of a line on the event map: the official way between two places",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動ルート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이동 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動路線"
+          }
+        }
+      }
+    },
     "Travel team" : {
       "localizations" : {
         "ja" : {
@@ -2660,6 +3124,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "遠征小隊"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "comment" : "A time window on the event map that has only an end, e.g. Until 12:00",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@まで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至%@"
           }
         }
       }

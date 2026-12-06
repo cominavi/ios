@@ -86,6 +86,23 @@ enum VenueBaseMap {
     /// the scene keeps its curated facility icons with the vector map.
     static let bundledHasFacilities: Bool = (try? load()).map(hasFacilities) ?? false
 
+    /// The names of the bundled base map's halls (`hall.w3` → its `name`),
+    /// read once.
+    static let bundledHallNames: [String: [String: String]] = (try? load()).map(hallNames(in:)) ?? [:]
+
+    static func hallNames(in collection: [String: Any]) -> [String: [String: String]] {
+        var names: [String: [String: String]] = [:]
+        for item in (collection["features"] as? [Any]) ?? [] {
+            guard let properties = (item as? [String: Any])?["properties"] as? [String: Any],
+                properties["class"] as? String == "hall",
+                let id = properties["id"] as? String,
+                let name = properties["name"] as? [String: String]
+            else { continue }
+            names[id] = name
+        }
+        return names
+    }
+
     static func hasFacilities(_ collection: [String: Any]) -> Bool {
         ((collection["features"] as? [Any]) ?? []).contains {
             (($0 as? [String: Any])?["properties"] as? [String: Any])?["class"] as? String == "facility"
