@@ -530,8 +530,7 @@ enum WhereAmIResolver {
             ?? nearestVenue(to: reading, venues: venues)
         guard let venue else { return nil }
 
-        let localPoint = campusPoint.applying(venue.placement.transform.inverted())
-        guard let table = nearestTable(to: localPoint, in: venue.placement.scene) else {
+        guard let (table, localPoint) = venue.placement.nearestTable(toCampus: campusPoint) else {
             return nil
         }
         let subspace = subspace(

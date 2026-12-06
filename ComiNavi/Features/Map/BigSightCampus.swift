@@ -464,14 +464,30 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
         return registeredTables.table(atCampus: point, in: scene)
     }
 
-    /// The map-unit point of a campus point, in the frame of the table
-    /// nearest to it. With the raster map, the venue's frame.
-    func localPoint(forCampus point: CGPoint) -> CGPoint {
-        guard let registeredTables,
-            let nearest = registeredTables.nearestTable(toCampus: point, in: scene),
-            let tableTransform = registeredTables.transform(for: nearest.id)
-        else { return point.applying(transform.inverted()) }
-        return point.applying(tableTransform.inverted())
+    /// The table nearest a campus point (by the distance to its rectangle),
+    /// with the point in that table's map units, so a space, a pin and the
+    /// camera agree. With the raster map, every table shares the venue's
+    /// frame.
+    func nearestTable(toCampus point: CGPoint) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        guard let registeredTables else {
+            let local = point.applying(transform.inverted())
+            return WhereAmIResolver.nearestTable(to: local, in: scene).map { ($0, local) }
+        }
+        return registeredTables.nearestTable(toCampus: point, in: scene)
+    }
+
+    /// The map-unit rectangle that covers a campus polygon in the frame of
+    /// every table: what a catalog query for those tables needs.
+    func localBounds(ofCampus points: [CGPoint]) -> CGRect {
+        let frames = registeredTables?.transforms ?? [transform]
+        var bounds = CGRect.null
+        for frame in frames {
+            let inverse = frame.inverted()
+            for point in points {
+                bounds = bounds.union(CGRect(origin: point.applying(inverse), size: .zero))
+            }
+        }
+        return bounds
     }
 }
 
@@ -568,20 +584,24 @@ struct RegisteredVenueTables: Equatable, Sendable {
         return best.map { ($0.table, $0.localPoint) }
     }
 
-    func nearestTable(toCampus point: CGPoint, in scene: CatalogMapScene) -> CatalogMapTable? {
-        var nearest: (table: CatalogMapTable, distance: CGFloat)?
+    /// The table whose rectangle is nearest a campus point, in metres, with
+    /// the point in that table's frame.
+    func nearestTable(toCampus point: CGPoint, in scene: CatalogMapScene) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        let locals = transforms.map { point.applying($0.inverted()) }
+        let scales = transforms.map { TablePlacementFrame($0).metersPerMapPoint }
+        var nearest: (table: CatalogMapTable, localPoint: CGPoint, distance: CGFloat)?
         for table in scene.tables {
             guard let group = groupByTable[table.id] else { continue }
-            let center = CGPoint(
-                x: table.origin.x + scene.tableSize.width / 2,
-                y: table.origin.y + scene.tableSize.height / 2
-            ).applying(transforms[group])
-            let distance = hypot(center.x - point.x, center.y - point.y)
+            let rect = CGRect(origin: table.origin, size: scene.tableSize)
+            let local = locals[group]
+            let dx = max(rect.minX - local.x, 0, local.x - rect.maxX)
+            let dy = max(rect.minY - local.y, 0, local.y - rect.maxY)
+            let distance = hypot(dx, dy) * scales[group]
             if distance < nearest?.distance ?? .infinity {
-                nearest = (table, distance)
+                nearest = (table, local, distance)
             }
         }
-        return nearest?.table
+        return nearest.map { ($0.table, $0.localPoint) }
     }
 }
 

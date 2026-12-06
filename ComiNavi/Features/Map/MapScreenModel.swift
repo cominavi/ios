@@ -317,9 +317,13 @@ final class MapScreenModel {
         let halls = halls
         let cachedScenes = sceneCache
         let eventNumber = eventNumber
+        // The vector map draws an open hall inside the campus too, so a hall
+        // opened on another day (a day change from an open hall) still needs
+        // the whole campus; its scenes carry no raster to fall back on.
+        let loadsCampus = scope == .campus || VectorBaseMapSwitch.isEnabled
         sceneTask = Task { [weak self, catalog] in
             do {
-                if scope == .campus {
+                if loadsCampus {
                     var scenes: [Int: CatalogMapScene] = [:]
                     var firstError: Error?
                     for hall in halls {
@@ -365,6 +369,15 @@ final class MapScreenModel {
                         self.scene = nil
                     }
                     self.campusScene = campus
+                    if scope == .venue {
+                        guard self.selectedMapID == mapID, let venueScene = scenes[mapID] else {
+                            throw MapScreenError.missingCampusVenues
+                        }
+                        self.scene = venueScene
+                        if self.showsGenreOverlay {
+                            self.loadGenrePlacements()
+                        }
+                    }
                     self.phase = .ready
                     if !self.searchQuery.isEmpty {
                         self.updateSearchQuery(self.searchQuery)

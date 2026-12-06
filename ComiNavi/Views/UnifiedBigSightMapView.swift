@@ -2340,13 +2340,7 @@ final class UnifiedBigSightScene: SKScene {
 
     func locationHit(at viewPoint: CGPoint, in view: SKView) -> LocationHit? {
         for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
-            let localPoint = venue.localPoint(forCampus: campusPoint)
-            guard
-                let table = WhereAmIResolver.nearestTable(
-                    to: localPoint,
-                    in: venue.scene
-                )
-            else { continue }
+            guard let (table, localPoint) = venue.nearestTable(toCampus: campusPoint) else { continue }
 
             return LocationHit(
                 mapID: venue.id,
@@ -3592,22 +3586,20 @@ final class UnifiedBigSightScene: SKScene {
         DispatchQueue.main.asyncAfter(deadline: .now() + (immediate ? 0 : 0.12), execute: work)
     }
 
+    /// The viewport in the venue's map units. With the vector map, in the
+    /// frame of every hall and region, so a query by this rectangle finds
+    /// each visible table whatever its registration.
     private func visibleLocalRect(for venue: BigSightVenuePlacement, in view: SKView) -> CGRect {
-        let inverse = venue.transform.inverted()
         let points = [
             CGPoint(x: view.bounds.minX, y: view.bounds.minY),
             CGPoint(x: view.bounds.maxX, y: view.bounds.minY),
             CGPoint(x: view.bounds.minX, y: view.bounds.maxY),
             CGPoint(x: view.bounds.maxX, y: view.bounds.maxY),
         ].map { point -> CGPoint in
-            let scenePoint = convertPoint(fromView: point)
-            return UnifiedMapProjection.campusPoint(fromScene: scenePoint).applying(inverse)
+            UnifiedMapProjection.campusPoint(fromScene: convertPoint(fromView: point))
         }
-        let minX = points.map(\.x).min() ?? 0
-        let maxX = points.map(\.x).max() ?? venue.scene.size.width
-        let minY = points.map(\.y).min() ?? 0
-        let maxY = points.map(\.y).max() ?? venue.scene.size.height
-        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        let bounds = venue.localBounds(ofCampus: points)
+        return bounds.isNull ? CGRect(origin: .zero, size: venue.scene.size) : bounds
     }
 
     private func updateSemanticScope() {
@@ -3623,10 +3615,7 @@ final class UnifiedBigSightScene: SKScene {
         guard zoomFactor >= 2.4, scope == .campus else { return }
         let campusPoint = UnifiedMapProjection.campusPoint(fromScene: mapCamera.position)
         guard
-            let venue = campus.venues.first(where: {
-                CGRect(origin: .zero, size: $0.scene.size)
-                    .contains(campusPoint.applying($0.transform.inverted()))
-            })
+            let venue = campus.venues.first(where: { $0.contains(campusPoint: campusPoint) })
         else { return }
         requestedScopeInternally = true
         scope = .venue
