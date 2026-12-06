@@ -601,6 +601,38 @@ def _east_rows(doors_or_floor):
             yield hall, n, x0, x1, door, y
 
 
+# The Galleria's 1F concourse, from the room fronts on its north side (y 470.0)
+# to those on its south side (y 483.3). The rooms between (toilets, offices,
+# stairs) are not the walkway: the concourse reaches the doors only through a
+# bay in front of each bank of doors, 3 units wide, between the rooms. On the
+# south side, the accessible toilet's room east of the E4 stair stands out to
+# y 480.4.
+_GALLERIA_NORTH, _GALLERIA_SOUTH = 470.0, 483.3
+_GALLERIA_X = (258.0, 466.0)
+_GALLERIA_BAY = 1.5
+_GALLERIA_SOUTH_ROOMS = [(436.1, 439.4, 480.4)]
+
+
+def _galleria_1f():
+    """The 1F Galleria ring: the concourse with its bays, clockwise from its
+    north-west corner (plan y grows south)."""
+    x0, x1 = _GALLERIA_X
+    north = sorted(door for hall, _, _, _, door, _ in _east_rows("doors") if hall in ("e1", "e2", "e3"))
+    south = sorted((door for hall, _, _, _, door, _ in _east_rows("doors") if hall not in ("e1", "e2", "e3")),
+                   reverse=True)
+    ring = [(x0, _GALLERIA_NORTH)]
+    for door in north:
+        a, b = door - _GALLERIA_BAY, door + _GALLERIA_BAY
+        ring += [(a, _GALLERIA_NORTH), (a, _EAST_NORTH_DOORS), (b, _EAST_NORTH_DOORS), (b, _GALLERIA_NORTH)]
+    ring += [(x1, _GALLERIA_NORTH), (x1, _GALLERIA_SOUTH)]
+    notches = [(door + _GALLERIA_BAY, door - _GALLERIA_BAY, _EAST_SOUTH_DOORS) for door in south]
+    notches += [(b, a, y) for a, b, y in _GALLERIA_SOUTH_ROOMS]
+    for b, a, y in sorted(notches, reverse=True):
+        ring += [(b, _GALLERIA_SOUTH), (b, y), (a, y), (a, _GALLERIA_SOUTH)]
+    ring.append((x0, _GALLERIA_SOUTH))
+    return ring
+
+
 # --- Other facilities ----------------------------------------------------------
 # The kinds that visitors look for besides toilets. The venue's floor guide
 # (FLOOR_GUIDE_URL, an axonometric drawing, not to scale) says what is where;
@@ -711,7 +743,8 @@ GUIDE_FACILITIES = [
 # (id, kind, levels, page, building transform, ring, ja, en, note)
 WALKWAYS = [
     ("walkway.east-galleria-1f", "galleria", [1], 1, "east",
-     rect(258.0, 465.3, 466.0, 487.5), "ガレリア", "Galleria", "East Galleria, 1F concourse between the hall rows"),
+     _galleria_1f(), "ガレリア", "Galleria",
+     "East Galleria, 1F concourse between the room rows, with a bay to each bank of hall doors"),
     ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
      [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
      "ガレリア", "Galleria", "East Galleria, 2F walkway"),

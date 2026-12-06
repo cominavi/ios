@@ -280,6 +280,14 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   size for most letters of a hall. A hall code goes in the hall's largest free
   spot, or just outside the hall when that spot is too small to read with the
   whole hall on screen.
+- Other labels (facilities, stations, entrances, hall names) never cover a
+  table, a dot or another label. MapLibre's collision index holds only
+  symbols, and the tables are fills and the dots circles, so invisible
+  blocker symbols (`venue-table-blocker`, `venue-dot-blocker`,
+  `venue-station-blocker`, `venue-event-entrance-blocker`) hold a box on each
+  of them. They sit above those labels in the layer order, which MapLibre
+  places first. A facility label tries below, above, left and right of its
+  dot (`text-variable-anchor`), and drops out when no place is free.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,
