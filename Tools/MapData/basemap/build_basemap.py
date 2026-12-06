@@ -723,6 +723,18 @@ WALKWAYS = [
      "2F, from the Entrance Plaza south-east to the U11 gates"),
     ("walkway.west-atrium-1f", "atrium", [1], 1, "west",
      rect(587.25, 371.5, 650.75, 430.5), "アトリウム", "Atrium", "West Atrium, 1F"),
+    ("walkway.conference-east-forecourt-1f", "plaza", [1], 1, "conference-2f",
+     [(591.5, 493.5), (600.0, 493.5), (600.0, 503.0), (598.0, 503.0), (598.0, 545.0), (592.5, 545.0),
+      (592.5, 523.0), (591.5, 523.0)],
+     "会議棟1階 東側前庭", "Conference Tower 1F east forecourt",
+     "1F, outdoors between the Reception Hall's east wall and the bus loop's curb: the foot of the Entrance "
+     "Plaza escalator; the door in the south wall of the elevator lobby opens on it"),
+    ("walkway.entrance-hall-bridge-lobby-1f", "corridor", [1], 1, "conference-2f",
+     [(539.5, 476.0), (554.5, 476.0), (554.5, 494.0), (532.0, 494.0), (532.0, 484.5), (539.5, 484.5)],
+     "エントランスホール連絡橋 1階ロビー", "Entrance Hall bridge 1F lobby",
+     "1F, the open part of the building west of the Conference Tower's low wing: the lobby where the "
+     "Entrance Hall bridge stairs and elevator come down, and the corridor along the row of columns to "
+     "the low wing's west door"),
     ("walkway.west-halls-waterside-1f", "plaza", [1], 1, "west", rect(680.5, 335.0, 691.5, 468.0),
      "西展示棟 東側歩道（1階）", "Waterside walk by the West Halls, 1F",
      "1F, between the east wall of W1/W2 and the road, under the South Halls 2F passage: the feet of the "
