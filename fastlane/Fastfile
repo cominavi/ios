@@ -106,36 +106,6 @@ def external_testflight_group(options)
   group
 end
 
-# Sets What to Test on an uploaded build, waiting until App Store Connect
-# lists it (usually a minute or two after the upload). Internal only: it
-# submits nothing for review and adds no group.
-def set_testflight_changelog(app_version:, build_number:, changelog:, attempts: 20, interval: 30)
-  attempts.times do |attempt|
-    begin
-      upload_to_testflight(
-        api_key: asc_api_key,
-        app_identifier: APP_IDENTIFIER,
-        app_platform: "ios",
-        distribute_only: true,
-        app_version: app_version,
-        build_number: build_number,
-        changelog: changelog,
-        distribute_external: false,
-        # The loop below waits for the build to be listed; Fastlane's own
-        # wait would be for full processing, with no limit.
-        skip_waiting_for_build_processing: true,
-        skip_submission: true
-      )
-      return
-    rescue FastlaneCore::Interface::FastlaneError => error
-      raise unless error.message.include?("No build to distribute") && attempt < attempts - 1
-
-      UI.message("Build #{app_version} (#{build_number}) is not listed yet; waiting #{interval} s.")
-      sleep(interval)
-    end
-  end
-end
-
 def asc_credentials
   key_id = ENV.fetch("ASC_KEY_ID", ASC_KEY_ID).strip
   issuer_id = ENV.fetch("ASC_ISSUER_ID", ASC_ISSUER_ID).strip
@@ -404,23 +374,17 @@ platform :ios do
     app_version = FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa_path)
     build_number = FastlaneCore::IpaFileAnalyser.fetch_app_build(ipa_path)
 
-    changelog = options[:changelog] || ENV["CHANGELOG"]
-    begin
-      upload_to_testflight(
-        api_key: asc_api_key,
-        app_identifier: APP_IDENTIFIER,
-        ipa: ipa_path,
-        changelog: changelog,
-        distribute_external: false,
-        skip_waiting_for_build_processing: true
-      )
-    rescue FastlaneCore::Interface::FastlaneError => error
-      raise unless AltoolOutput.only_resume_file_noise?(error.message)
-
-      # The upload succeeded; Fastlane stopped before it set What to Test.
-      UI.important("altool uploaded the IPA and logged only its resume-file error; continuing.")
-      set_testflight_changelog(app_version: app_version, build_number: build_number, changelog: changelog) if changelog
-    end
+    # Xcode 27.2's altool logs a harmless resume-file error after every
+    # upload; see Scripts/lib/altool_output.rb.
+    AltoolOutput.ignore_resume_file_noise!
+    upload_to_testflight(
+      api_key: asc_api_key,
+      app_identifier: APP_IDENTIFIER,
+      ipa: ipa_path,
+      changelog: options[:changelog] || ENV["CHANGELOG"],
+      distribute_external: false,
+      skip_waiting_for_build_processing: true
+    )
     testflight_operation_status(
       state: "succeeded",
       stage: "submitted",
