@@ -186,19 +186,17 @@ enum VectorVenueStyle {
             return layers
         }
         let labelPaint = layers.first { $0["id"] as? String == "venue-hall-other-level-label" }?["paint"] as? [String: Any]
-        let metadata: [String: Any] = [
-            "cominavi:filter": [
-                "all", ["==", ["get", "class"], "area"], ["==", ["get", "kind"], EventLayerFeatures.closedKind],
-            ] as [Any],
-            "cominavi:level": "on",
-            "cominavi:day": true,
-        ]
+        func metadata(_ filter: [Any]) -> [String: Any] {
+            ["cominavi:filter": filter, "cominavi:level": "on", "cominavi:day": true]
+        }
         let fill: [String: Any] = [
             "id": closedFillLayerID,
             "type": "fill",
             "source": EventLayerFeatures.eventSourceID,
             "minzoom": 15.5,
-            "metadata": metadata,
+            "metadata": metadata([
+                "all", ["==", ["get", "class"], "area"], ["==", ["get", "kind"], EventLayerFeatures.closedKind],
+            ]),
             "paint": ["fill-pattern": closedHatchImageName] as [String: Any],
         ]
         let label: [String: Any] = [
@@ -206,7 +204,7 @@ enum VectorVenueStyle {
             "type": "symbol",
             "source": EventLayerFeatures.eventSourceID,
             "minzoom": 15.5,
-            "metadata": metadata,
+            "metadata": metadata(["==", ["get", "class"], EventLayerFeatures.closedLabelClass]),
             "layout": [
                 "text-field": [
                     "format",

@@ -435,13 +435,24 @@ final class EventLayerTests: XCTestCase {
 
         // Drawn with "Closed" over its name, and named as closed in its detail.
         let collection = EventLayerFeatures.eventCollection(layer: layer, data: object, baseMap: baseMap, language: "en")
-        let properties = try XCTUnwrap(
-            (collection["features"] as? [[String: Any]])?
-                .compactMap { $0["properties"] as? [String: Any] }
-                .first { $0["id"] as? String == "area.closed-east-4-6-2f" }
-        )
+        // One label point inside the area, which keeps its filters.
+        let labels = try XCTUnwrap(collection["features"] as? [[String: Any]]).filter {
+            ($0["properties"] as? [String: Any])?["class"] as? String == EventLayerFeatures.closedLabelClass
+        }
+        XCTAssertEqual(labels.count, 1)
+        let properties = try XCTUnwrap(labels.first?["properties"] as? [String: Any])
         XCTAssertEqual(properties[EventLayerFeatures.closedTextProperty] as? String, "Closed")
         XCTAssertEqual(properties["label"] as? String, "East Halls 4-6, 2F")
+        XCTAssertEqual(properties[EventLayerFeatures.featureIDProperty] as? String, "area.closed-east-4-6-2f")
+        XCTAssertEqual(properties["levels"] as? [Int], [2])
+        let point = try XCTUnwrap((labels.first?["geometry"] as? [String: Any])?["coordinates"] as? [Double])
+        let polygon = try XCTUnwrap(
+            (object["features"] as? [[String: Any]])?.last.flatMap { ($0["geometry"] as? [String: Any])?["coordinates"] as? [[[Double]]] }
+        )
+        XCTAssertTrue(EventLayerFeatures.polygon(polygon, contains: point))
+        // A U shape, whose centroid is outside it, still gets a point inside.
+        let u: [[[Double]]] = [[[0, 0], [3, 0], [3, 3], [2, 3], [2, 1], [1, 1], [1, 3], [0, 3], [0, 0]]]
+        XCTAssertTrue(EventLayerFeatures.polygon(u, contains: try XCTUnwrap(EventLayerFeatures.labelPoint(u))))
         let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.closed-east-4-6-2f", layer: layer, language: "en"))
         XCTAssertEqual(detail.kind, "Closed Area")
     }
