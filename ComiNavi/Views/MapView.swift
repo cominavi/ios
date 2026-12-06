@@ -113,6 +113,8 @@ struct MapView: View {
     @State private var selectedEventFeatureIDs: [String] = []
     /// The base map facility group that the user tapped on the vector map.
     @State private var selectedVenueFacilityIDs: [String] = []
+    /// The base map facilities that a closed area hides now.
+    @State private var hiddenVenueFacilityIDs: Set<String> = []
     @State private var chromeFrames = MapChromeFrames()
     @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
     @Binding private var selectedDay: Int
@@ -376,6 +378,9 @@ struct MapView: View {
         // hall the fix is in, so a level change places the marker again.
         .onChange(of: model.venueLevel) {
             updateGPSLocation()
+            // A facility group closes with its level and opens again only
+            // with a new tap.
+            selectedVenueFacilityIDs = []
         }
         .task(id: sharedPlanCircleSignature) {
             model.refreshPrimarySharedPlanCircles()
@@ -557,12 +562,13 @@ struct MapView: View {
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
     }
 
-    /// The details of the open base map facility group on the current level;
-    /// on another level it closes.
+    /// The details of the open base map facility group, without the ones
+    /// that a closed area hides.
     private var selectedVenueFacilities: [EventLayerFeatureDetail] {
         VenueFacilityDetails.details(
             ids: selectedVenueFacilityIDs,
             level: model.venueLevel,
+            hidden: hiddenVenueFacilityIDs,
             language: VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
         )
     }
@@ -617,6 +623,7 @@ struct MapView: View {
                         selectedVenueFacilityIDs = ids
                         if !ids.isEmpty { selectedFacility = nil }
                     },
+                    onHiddenVenueFacilitiesChange: { hiddenVenueFacilityIDs = $0 },
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
                         mapRotation = rotation
