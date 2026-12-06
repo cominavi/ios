@@ -136,6 +136,11 @@ enum VectorVenueStyle {
         guard let metadata = layer["metadata"] as? [String: Any] else { return layer }
         var result = layer
         result["filter"] = VenueStyleFilter.filter(metadata: metadata, level: level, day: day)
+        // The "to 4F" text is the level's own property, like the filter.
+        if layer["id"] as? String == verticalDestinationLayerID, var layout = layer["layout"] as? [String: Any] {
+            layout["text-field"] = verticalDestinationText(level: level)
+            result["layout"] = layout
+        }
         return result
     }
 

@@ -159,7 +159,8 @@ final class VenueLevelTests: XCTestCase {
         let composed = VectorVenueStyle.layer(layer: layers[letter + 1], level: 4, day: nil)
         let filter = try JSONSerialization.data(withJSONObject: try XCTUnwrap(composed["filter"]))
         XCTAssertTrue(String(decoding: filter, as: UTF8.self).contains(#"["in",4,["get","levels"]]"#))
-        let text = try JSONSerialization.data(withJSONObject: VectorVenueStyle.verticalDestinationText(level: 4))
+        let layout = try XCTUnwrap(composed["layout"] as? [String: Any])
+        let text = try JSONSerialization.data(withJSONObject: try XCTUnwrap(layout["text-field"]))
         XCTAssertEqual(String(decoding: text, as: UTF8.self), #"["coalesce",["get","toLevel4"],""]"#)
     }
 
