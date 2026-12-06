@@ -262,6 +262,7 @@
                       "ticketExchange",
                       "corporate",
                       "closed",
+                      "firstAid",
                       "other"
                     ]
                   }

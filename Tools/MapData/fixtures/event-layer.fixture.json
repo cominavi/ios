@@ -171,6 +171,60 @@
     {
       "type": "Feature",
       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7946,
+              35.6287
+            ],
+            [
+              139.7948,
+              35.6287
+            ],
+            [
+              139.7948,
+              35.6288
+            ],
+            [
+              139.7946,
+              35.6288
+            ],
+            [
+              139.7946,
+              35.6287
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "area.first-aid-west-2f",
+        "class": "area",
+        "kind": "firstAid",
+        "levels": [
+          2
+        ],
+        "days": [
+          1,
+          2
+        ],
+        "name": {
+          "ja": "救護室",
+          "en": "First aid room"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",
+          "note": "Fixture: not real C109 data"
+        },
+        "from": "07:30",
+        "until": "18:00",
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
         "type": "Point",
         "coordinates": [
           139.7944,

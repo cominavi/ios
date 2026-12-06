@@ -442,7 +442,7 @@ SAMPLE_STEP_METERS = 2.0
 EDGE_STEP_METERS = 0.5
 # Area kinds that are rooms or parts of the venue's buildings: they lie inside
 # the base map's halls, buildings and walkways. The other kinds may be outdoors.
-INDOOR_AREA_KINDS = ("changingRoom", "closed", "corporate")
+INDOOR_AREA_KINDS = ("changingRoom", "closed", "corporate", "firstAid")
 # An indoor area farther than this from every building of the base map is in a
 # building that the base map does not draw (the TFT building): a warning.
 OTHER_BUILDING_METERS = 100.0
@@ -521,8 +521,8 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
     - A queue area, and an area of an outdoor kind (cosplay, ticket exchange,
       other), does not reach into a hall, or into a building off its walkways,
       by more than 1 m.
-    - An area of an indoor kind (changing room, closed, corporate) lies inside
-      the halls, buildings and walkways, to within 1 m. When all of it is more
+    - An area of an indoor kind (changing room, closed, corporate, first aid)
+      lies inside the halls, buildings and walkways, to within 1 m. When all of it is more
       than 100 m from them, it is in a building that the base map does not
       draw: a warning.
     - A route, every 0.5 m along it, is on a walkway or in open ground, in the
