@@ -6306,6 +6306,202 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7998413,
+     35.6327592
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-27",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7994147,
+     35.632549
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-28",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7988368,
+     35.6324833
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-29",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7980684,
+     35.632082
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-30",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7981301,
+     35.6317971
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-31",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7972308,
+     35.6313433
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-32",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7962841,
+     35.631209
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-east-1f-33",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7952697,
      35.6288916
     ]
