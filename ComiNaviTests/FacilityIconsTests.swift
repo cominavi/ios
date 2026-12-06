@@ -113,6 +113,10 @@ final class FacilityIconsTests: XCTestCase {
                 $0.element["type"] as? String == "symbol" && $0.element["source"] as? String == VectorVenueStyle.baseSourceID
             }
             XCTAssertEqual(venueSymbols.last?.offset, index, name)
+            // The tap order (`UnifiedMapHostView.hasEventFeatureOverFacilities`):
+            // which event layers are drawn over the icons.
+            let over = ids[(index + 1)...].filter { $0.hasPrefix("venue-event") && !$0.hasSuffix("-blocker") }
+            XCTAssertEqual(Set(over), UnifiedMapHostView.eventLayerIDsOverFacilities, name)
         }
     }
 
