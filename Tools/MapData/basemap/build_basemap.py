@@ -726,7 +726,7 @@ WALKWAYS = [
     ("walkway.west-halls-waterside-1f", "plaza", [1], 1, "west", rect(680.5, 335.0, 691.5, 468.0),
      "西展示棟 東側歩道（1階）", "Waterside walk by the West Halls, 1F",
      "1F, between the east wall of W1/W2 and the road, under the South Halls 2F passage: the feet of the "
-     "passage stairs and elevator; the sidewalk along the road (OSM 381863142) meets it at its south end"),
+     "passage stairs and elevator; the sidewalk along the road (OSM 381863142) meets it at the Event Plaza end"),
     ("walkway.conference-foyer-1f", "corridor", [1], 1, "conference-2f",
      [(564.0, 477.0), (598.0, 477.0), (598.0, 482.5), (608.0, 482.5), (608.0, 488.0), (601.0, 488.0),
       (601.0, 493.5), (592.5, 493.5), (592.5, 483.5), (586.0, 483.5), (586.0, 489.3), (564.0, 489.3)],
