@@ -503,14 +503,17 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             // Under a tap that opens no table or user: a base map facility
             // icon of the vector map shows its group's detail, an event
             // layer feature its own. A hall's purpose gives way to opening
-            // the hall. In order: an icon right under the finger; an
-            // entrance, route or first-aid room in reach of it; an icon in
-            // reach of it; then the event areas, which the icons cover.
+            // the hall. In order: an event mark right under the finger
+            // (drawn over the icons); an icon right under it; an entrance,
+            // route or first-aid room in reach of it; an icon in reach of
+            // it; then the event areas, which the icons cover.
             var venueFacilities: [String] = []
             var eventFeature: EventLayerHit?
             switch hit {
             case nil, .venue:
-                venueFacilities = host?.venueFacilities(at: point, side: 0) ?? []
+                if host?.hasEventMark(at: point) != true {
+                    venueFacilities = host?.venueFacilities(at: point, side: 0) ?? []
+                }
                 if venueFacilities.isEmpty {
                     eventFeature = host?.eventFeature(at: point)
                     if case .venue = hit, eventFeature?.isHallUse == true { eventFeature = nil }
@@ -1320,6 +1323,13 @@ final class UnifiedMapHostView: UIView {
         VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance", VectorVenueStyle.routeLinkLayerID,
         "venue-event-route-line", "venue-event-route-arrow", VectorVenueStyle.firstAidLayerID,
     ]
+
+    /// Whether an event entrance, route or first-aid room is drawn right
+    /// under `point`. They are drawn over the facility icons.
+    func hasEventMark(at point: CGPoint) -> Bool {
+        guard usesVectorBaseMap, eventLayer != nil else { return false }
+        return !basemapView.visibleFeatures(at: point, styleLayerIdentifiers: Self.eventMarkLayerIDs).isEmpty
+    }
 
     /// The group of the base map facility icon under a tap, in a target of
     /// `side` points around the finger (44 by default; 0 is the icon right
