@@ -48,12 +48,24 @@ enum EventLayerFeatures {
             if feature.featureClass == .entrance, !tickets.isEmpty {
                 properties[ticketTextProperty] = tickets.joined(separator: "\n")
             }
-            if feature.isClosedArea {
-                properties[closedTextProperty] = closedText
-            }
             var copy = item
             copy["properties"] = properties
             features.append(copy)
+            // One label point per closed area: MapLibre labels each
+            // tile-clipped piece of a polygon on its own.
+            if feature.isClosedArea,
+                let rings = (item["geometry"] as? [String: Any])?["coordinates"] as? [[[Double]]],
+                let point = labelPoint(rings)
+            {
+                var label = properties
+                label["class"] = closedLabelClass
+                label[closedTextProperty] = closedText
+                features.append([
+                    "type": "Feature",
+                    "geometry": ["type": "Point", "coordinates": point] as [String: Any],
+                    "properties": label,
+                ])
+            }
         }
         features += routeLinks(layer: layer, data: data, baseMap: baseMap)
         return ["type": "FeatureCollection", "features": features]
@@ -209,8 +221,10 @@ enum EventLayerFeatures {
 
     /// The `kind` of an area that the venue closes for the event.
     static let closedKind = "closed"
-    /// "Closed" over a closed area's name (`venue-event-closed-label`).
+    /// "Closed" over a closed area's name (`venue-event-closed-label`), on
+    /// a point of class `closedLabel` inside the area.
     static let closedTextProperty = "closedText"
+    static let closedLabelClass = "closedLabel"
     static var closedText: String {
         String(localized: "Closed", comment: "On the event map: over the name of a part of the venue that is closed for the event")
     }
@@ -244,6 +258,40 @@ enum EventLayerFeatures {
             if areas.contains(where: { polygon($0, contains: point) }) { ids.append(id) }
         }
         return ids
+    }
+
+    /// A point inside the polygon for its label: the centroid of the outer
+    /// ring when it lies inside, or else the middle of the widest
+    /// horizontal span through the ring's middle latitude.
+    static func labelPoint(_ rings: [[[Double]]]) -> [Double]? {
+        guard let outer = rings.first, outer.count >= 4, outer.allSatisfy({ $0.count >= 2 }) else { return nil }
+        var area = 0.0
+        var cx = 0.0
+        var cy = 0.0
+        for i in 0..<(outer.count - 1) {
+            let (a, b) = (outer[i], outer[i + 1])
+            let cross = a[0] * b[1] - b[0] * a[1]
+            area += cross
+            cx += (a[0] + b[0]) * cross
+            cy += (a[1] + b[1]) * cross
+        }
+        if area != 0 {
+            let centroid = [cx / (3 * area), cy / (3 * area)]
+            if polygon(rings, contains: centroid) { return centroid }
+        }
+        let latitudes = outer.map { $0[1] }
+        let y = (latitudes.min()! + latitudes.max()!) / 2
+        var crossings: [Double] = []
+        for i in 0..<(outer.count - 1) {
+            let (a, b) = (outer[i], outer[i + 1])
+            if (a[1] > y) != (b[1] > y) {
+                crossings.append(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+            }
+        }
+        crossings.sort()
+        let spans = stride(from: 0, to: crossings.count - 1, by: 2).map { (crossings[$0], crossings[$0 + 1]) }
+        guard let widest = spans.max(by: { $0.1 - $0.0 < $1.1 - $1.0 }) else { return outer[0] }
+        return [(widest.0 + widest.1) / 2, y]
     }
 
     /// Whether `point` lies in the polygon: inside its outer ring and outside

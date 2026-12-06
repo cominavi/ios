@@ -1225,6 +1225,8 @@ final class UnifiedMapHostView: UIView {
             ([VectorVenueStyle.entranceLabelLayerID], target),
             (["venue-event-entrance"], target),
             ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
+            // A closed area's label can reach past a narrow area.
+            ([VectorVenueStyle.closedLabelLayerID], target),
             (["venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID], nil),
             ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
         ]
@@ -1257,6 +1259,7 @@ final class UnifiedMapHostView: UIView {
             VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
             VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
             "venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID,
+            VectorVenueStyle.closedLabelLayerID,
             VectorVenueStyle.hallUseFillLayerID,
         ]
         var frames: [String: CGRect] = [:]
