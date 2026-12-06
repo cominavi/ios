@@ -24,12 +24,15 @@ enum VectorBaseMapSwitch {
     static let requestKey = "cominavi.map.vectorBaseMap.requested"
     static let defaultValue = false
 
+    /// Fixed for a launch: the channel is the one remembered at launch, and
+    /// `defaultsKey` changes only at launch (`applyRequest`).
     static var isEnabled: Bool {
-        isEnabled(build: AppEnvironment.current.build, distribution: AppDistribution.current, defaults: .standard)
+        isEnabled(build: AppEnvironment.current.build, distribution: AppDistribution.atLaunch, defaults: .standard)
     }
 
     /// Whether this installation may turn the switch on, and so whether
-    /// Settings shows it.
+    /// Settings shows it. Unlike `isEnabled`, this follows the channel as
+    /// soon as StoreKit reports it.
     static var isChangeable: Bool {
         isChangeable(in: AppEnvironment.current.build, distribution: AppDistribution.current)
     }
@@ -79,6 +82,8 @@ enum VectorBaseMapSwitch {
     }
 
     static func applyRequest() {
+        // Fixes the launch's channel before StoreKit can report a new one.
+        _ = AppDistribution.atLaunch
         applyRequest(build: AppEnvironment.current.build, distribution: AppDistribution.current, defaults: .standard)
     }
 }
