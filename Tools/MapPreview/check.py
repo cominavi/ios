@@ -112,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         run(name, checks.check_event_layer(mapdata.load_json(path), name, basemap))
 
     given_catalog = None
+    given_catalog_used = False
     if args.catalog is not None:
         if not mapdata.is_sqlite(args.catalog):
             parser.error(f"--catalog {args.catalog} is not a SQLite database (a Git LFS pointer? run `git lfs pull`)")
@@ -135,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         # a wrong pair fails.
         if given_catalog is not None and (args.registration or given_catalog.comiket_no == comiket_no):
             catalog = given_catalog
+            given_catalog_used = True
         else:
             catalog_path = mapdata.default_catalog_path(comiket_no) if isinstance(comiket_no, int) else None
             if catalog_path is None or not catalog_path.exists():
@@ -145,6 +147,18 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             catalog = mapdata.open_catalog(catalog_path)
         run(f"tables for {name} from {checks.display(catalog.path)}", checks.check_tables(registration, basemap, catalog, name))
+
+    if given_catalog is not None and not given_catalog_used:
+        run(
+            f"tables from {checks.display(args.catalog)}",
+            [
+                checks.Problem(
+                    checks.display(args.catalog),
+                    "tables",
+                    f"the catalog is C{given_catalog.comiket_no}, and no registration checked is for C{given_catalog.comiket_no}",
+                )
+            ],
+        )
 
     run("venue styles", make_styles.check_committed())
 
