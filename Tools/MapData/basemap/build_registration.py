@@ -125,33 +125,56 @@ _E7_DIAGONAL = [
     ("diagonal wall at the Link Space", (1399, 2595.5), (203.06, 484.5)),
     ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
 ]
+_W1_SIDE = [
+    ("W1 outer corner", (0, 0), (562.25, 346.25)),
+    ("atrium edge at the outer wall", (976, 0), (587.25, 346.25)),
+    ("W1 outer end", (0, 2560), (562.25, 430.5)),
+]
+_W2_SIDE = [
+    ("W2 outer corner", (3600, 0), (675.75, 346.25)),
+    ("atrium edge at the outer wall", (2624, 0), (650.75, 346.25)),
+    ("W2 outer end", (3600, 2560), (675.75, 430.5)),
+]
 REGIONS = {104: {
     "E7": [{
         "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
         "blocks": ["ａ"], "spaces": [1, 20],
         "points": _E7_DIAGONAL,
     }],
-    # The atrium edge as drawn: the toilet core and the walls below it at
-    # x 976 (W1) and 2624 (W2), its north side at y 865, and the line along
-    # the atrium's north side meeting the W1/W2 partition at y 900.
-    "W1": [{
-        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
-        "blocks": ["め"], "spaces": [54, 69],
-        "points": [
-            ("atrium corner", (976, 865), (587.25, 371.5)),
-            ("atrium-side end", (976, 2560), (587.25, 430.5)),
-            ("W2 partition at the atrium", (1782, 900), (617.0, 371.5)),
-        ],
-    }],
-    "W2": [{
-        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
-        "blocks": ["あ"], "spaces": [62, 69],
-        "points": [
-            ("atrium corner", (2624, 865), (650.75, 371.5)),
-            ("atrium-side end", (2624, 2560), (650.75, 430.5)),
-            ("W1 partition at the atrium", (1818, 900), (621.0, 371.5)),
-        ],
-    }],
+    # West 1 and 2: the map draws the halls' sides beside the West Atrium
+    # wider than the plan (the atrium's edge at x 976 and 2624 on the map, where
+    # the halls' common fit puts it at 793 and 2807), and the atrium's north
+    # side lower (y 865 against 767). Moving only the tables against the
+    # atrium would set them on their neighbours, so every table between the
+    # outer wall and the atrium keeps its place on the map and is scaled
+    # across to fit: the outer wall and the atrium edge as drawn, fitted to
+    # the plan's. The tables just north of the atrium are scaled down to fit
+    # north of its side. Blocks that run along the outer wall past the atrium
+    # take the region for those spaces only.
+    "W1": [
+        *[{"note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+           "blocks": blocks, "spaces": spaces, "points": _W1_SIDE}
+          for blocks, spaces in [
+              (["ふ", "ひ", "は", "の", "ね", "む", "み", "ま", "ほ", "へ"], None),
+              (["め"], [1, 37]),
+              (["め"], [58, 69]),
+          ]],
+        {"note": "Tables north of the West Atrium, scaled down to fit north of its side",
+         "blocks": ["め"], "spaces": [54, 57], "points": [
+             ("W1 outer corner", (0, 0), (562.25, 346.25)),
+             ("W2 partition, outer wall", (1782, 0), (617.0, 346.25)),
+             ("atrium's north side at the outer wall", (0, 865), (562.25, 371.5)),
+         ]},
+    ],
+    "W2": [
+        {"note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+         "blocks": blocks, "spaces": spaces, "points": _W2_SIDE}
+        for blocks, spaces in [
+            (["さ", "こ", "け", "く", "き", "か", "お", "え", "う", "い"], None),
+            (["あ"], [1, 37]),
+            (["あ"], [62, 69]),
+        ]
+    ],
 }, 108: {
     "E7": [{
         "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
@@ -228,7 +251,9 @@ def build(event, catalog_path):
         entry = {"area": name, "areaId": area_id, "mapId": map_id, "hall": f"hall.{code.lower()}",
                  **fitted(points, building, inset4f), "checkedOn": CHECKED_ON}
         regions = [
-            {"note": r["note"], "blocks": r["blocks"], "spaces": r["spaces"], **fitted(r["points"], building, inset4f)}
+            {"note": r["note"], "blocks": r["blocks"],
+             **({"spaces": r["spaces"]} if r.get("spaces") else {}),
+             **fitted(r["points"], building, inset4f)}
             for r in REGIONS.get(event, {}).get(code, [])
         ]
         if regions:

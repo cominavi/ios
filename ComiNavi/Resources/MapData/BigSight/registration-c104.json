@@ -592,7 +592,126 @@
    "checkedOn": "2026-12-06",
    "regions": [
     {
-     "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "さ",
+      "こ",
+      "け",
+      "く",
+      "き",
+      "か",
+      "お",
+      "え",
+      "う",
+      "い"
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944656,
+        35.6278909
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2624,
+        0
+       ],
+       "lngLat": [
+        139.7948286,
+        35.6280709
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2560
+       ],
+       "lngLat": [
+        139.7936124,
+        35.6289314
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.7192622950103317e-07,
+      -3.3328124999787433e-07,
+      139.7958045344262,
+      -1.844262295084947e-07,
+      4.064453125007805e-07,
+      35.628554834426225
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "あ"
+     ],
+     "spaces": [
+      1,
+      37
+     ],
+     "controlPoints": [
+      {
+       "label": "W2 outer corner",
+       "map": [
+        3600,
+        0
+       ],
+       "lngLat": [
+        139.7944656,
+        35.6278909
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        2624,
+        0
+       ],
+       "lngLat": [
+        139.7948286,
+        35.6280709
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
+        2560
+       ],
+       "lngLat": [
+        139.7936124,
+        35.6289314
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.7192622950103317e-07,
+      -3.3328124999787433e-07,
+      139.7958045344262,
+      -1.844262295084947e-07,
+      4.064453125007805e-07,
+      35.628554834426225
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
      "blocks": [
       "あ"
      ],
@@ -602,49 +721,49 @@
      ],
      "controlPoints": [
       {
-       "label": "atrium corner",
+       "label": "W2 outer corner",
        "map": [
-        2624,
-        865
+        3600,
+        0
        ],
        "lngLat": [
-        139.7945729,
-        35.6283828
+        139.7944656,
+        35.6278909
        ],
        "residualMeters": 0.0
       },
       {
-       "label": "atrium-side end",
+       "label": "atrium edge at the outer wall",
        "map": [
         2624,
+        0
+       ],
+       "lngLat": [
+        139.7948286,
+        35.6280709
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 outer end",
+       "map": [
+        3600,
         2560
        ],
        "lngLat": [
-        139.7939754,
-        35.6291114
-       ],
-       "residualMeters": 0.0
-      },
-      {
-       "label": "W1 partition at the atrium",
-       "map": [
-        1818,
-        900
-       ],
-       "lngLat": [
-        139.7950048,
-        35.6285969
+        139.7936124,
+        35.6289314
        ],
        "residualMeters": 0.0
       }
      ],
      "transform": [
-      -5.51163471597166e-07,
-      -3.5250737462997533e-07,
-      139.7963240718285,
-      -2.469667025343993e-07,
-      4.298525073759226e-07,
-      35.628659018208566
+      -3.7192622950103317e-07,
+      -3.3328124999787433e-07,
+      139.7958045344262,
+      -1.844262295084947e-07,
+      4.064453125007805e-07,
+      35.628554834426225
      ],
      "rmsMeters": 0.0
     }
@@ -717,59 +836,235 @@
    "checkedOn": "2026-12-06",
    "regions": [
     {
-     "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
      "blocks": [
-      "め"
-     ],
-     "spaces": [
-      54,
-      69
+      "ふ",
+      "ひ",
+      "は",
+      "の",
+      "ね",
+      "む",
+      "み",
+      "ま",
+      "ほ",
+      "へ"
      ],
      "controlPoints": [
       {
-       "label": "atrium corner",
+       "label": "W1 outer corner",
        "map": [
-        976,
-        865
+        0,
+        0
        ],
        "lngLat": [
-        139.7954948,
-        35.6288399
+        139.7961135,
+        35.6287081
        ],
        "residualMeters": 0.0
       },
       {
-       "label": "atrium-side end",
+       "label": "atrium edge at the outer wall",
        "map": [
         976,
+        0
+       ],
+       "lngLat": [
+        139.7957505,
+        35.6285281
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
         2560
        ],
        "lngLat": [
-        139.7948974,
-        35.6295686
-       ],
-       "residualMeters": 0.0
-      },
-      {
-       "label": "W2 partition at the atrium",
-       "map": [
-        1782,
-        900
-       ],
-       "lngLat": [
-        139.7950629,
-        35.6286257
+        139.7952604,
+        35.6297486
        ],
        "residualMeters": 0.0
       }
      ],
      "transform": [
-      -5.205512491065138e-07,
-      -3.5244837758333036e-07,
-      139.79630772586574,
-      -2.8442543753950586e-07,
-      4.299115044225674e-07,
-      35.628745625775714
+      -3.719262295010329e-07,
+      -3.332421875001935e-07,
+      139.7961135,
+      -1.8442622950849468e-07,
+      4.0644531250078063e-07,
+      35.6287081
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      1,
+      37
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7961135,
+        35.6287081
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        976,
+        0
+       ],
+       "lngLat": [
+        139.7957505,
+        35.6285281
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2560
+       ],
+       "lngLat": [
+        139.7952604,
+        35.6297486
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.719262295010329e-07,
+      -3.332421875001935e-07,
+      139.7961135,
+      -1.8442622950849468e-07,
+      4.0644531250078063e-07,
+      35.6287081
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables between the outer wall and the West Atrium, scaled across to the plan's width",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      58,
+      69
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7961135,
+        35.6287081
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium edge at the outer wall",
+       "map": [
+        976,
+        0
+       ],
+       "lngLat": [
+        139.7957505,
+        35.6285281
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W1 outer end",
+       "map": [
+        0,
+        2560
+       ],
+       "lngLat": [
+        139.7952604,
+        35.6297486
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -3.719262295010329e-07,
+      -3.332421875001935e-07,
+      139.7961135,
+      -1.8442622950849468e-07,
+      4.0644531250078063e-07,
+      35.6287081
+     ],
+     "rmsMeters": 0.0
+    },
+    {
+     "note": "Tables north of the West Atrium, scaled down to fit north of its side",
+     "blocks": [
+      "め"
+     ],
+     "spaces": [
+      54,
+      57
+     ],
+     "controlPoints": [
+      {
+       "label": "W1 outer corner",
+       "map": [
+        0,
+        0
+       ],
+       "lngLat": [
+        139.7961135,
+        35.6287081
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "W2 partition, outer wall",
+       "map": [
+        1782,
+        0
+       ],
+       "lngLat": [
+        139.7953186,
+        35.6283139
+       ],
+       "residualMeters": 0.0
+      },
+      {
+       "label": "atrium's north side at the outer wall",
+       "map": [
+        0,
+        865
+       ],
+       "lngLat": [
+        139.7958578,
+        35.6290199
+       ],
+       "residualMeters": 0.0
+      }
+     ],
+     "transform": [
+      -4.4607182939858267e-07,
+      -2.95606936412428e-07,
+      139.7961135,
+      -2.2121212120944853e-07,
+      3.6046242775230777e-07,
+      35.6287081
      ],
      "rmsMeters": 0.0
     }
