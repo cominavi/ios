@@ -330,7 +330,7 @@ final class MapScreenModel {
                             continue
                         }
                         do {
-                            let loaded = try await catalog.scene(
+                            let loaded = try await catalog.mapScene(
                                 day: day,
                                 mapID: hall.externalMapId
                             )
@@ -351,7 +351,8 @@ final class MapScreenModel {
                             eventNumber: eventNumber,
                             day: day,
                             halls: halls,
-                            scenes: scenes
+                            scenes: scenes,
+                            placement: .current(eventNumber: eventNumber)
                         )
                     else {
                         throw MapScreenError.missingCampusVenues
@@ -371,7 +372,7 @@ final class MapScreenModel {
                     return
                 }
 
-                let scene = try await catalog.scene(day: day, mapID: mapID)
+                let scene = try await catalog.mapScene(day: day, mapID: mapID)
                 try Task.checkCancellation()
                 guard let self,
                     self.selectedDay == day,
@@ -485,7 +486,7 @@ final class MapScreenModel {
                 continue
             }
             do {
-                let loaded = try await catalog.scene(day: day, mapID: hall.externalMapId)
+                let loaded = try await catalog.mapScene(day: day, mapID: hall.externalMapId)
                 try Task.checkCancellation()
                 if selectedDay == day {
                     // Only the selected day's scenes enter the map's cache.
@@ -512,7 +513,8 @@ final class MapScreenModel {
                 eventNumber: eventNumber,
                 day: day,
                 halls: halls,
-                scenes: scenes
+                scenes: scenes,
+                placement: .current(eventNumber: eventNumber)
             )
         else {
             throw MapScreenError.missingCampusVenues
@@ -633,7 +635,8 @@ final class MapScreenModel {
                 eventNumber: eventNumber,
                 day: selectedDay,
                 halls: halls,
-                scenes: [mapID: scene]
+                scenes: [mapID: scene],
+                placement: .current(eventNumber: eventNumber)
             )
         else { return nil }
         return campus.venues.first
@@ -980,7 +983,7 @@ final class MapScreenModel {
         if let cached = sceneCache[sceneID] {
             return cached
         }
-        let loaded = try await catalog.scene(day: day, mapID: mapID)
+        let loaded = try await catalog.mapScene(day: day, mapID: mapID)
         sceneCache[loaded.id] = loaded
         return loaded
     }
