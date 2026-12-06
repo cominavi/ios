@@ -160,8 +160,16 @@ struct EventLayer: Sendable, Equatable {
         return ISO8601DateFormatter().date(from: text) ?? withFraction.date(from: text)
     }
 
+    /// A real calendar date written `YYYY-MM-DD`: not `2026-02-31`.
     static func isDate(_ text: String) -> Bool {
-        text.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil
+        guard let match = text.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})/),
+            let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)
+        else { return false }
+        let calendar = Calendar(identifier: .gregorian)
+        let components = DateComponents(year: year, month: month, day: day)
+        guard let date = calendar.date(from: components) else { return false }
+        let parsed = calendar.dateComponents([.year, .month, .day], from: date)
+        return parsed.year == year && parsed.month == month && parsed.day == day
     }
 
     static func isTime(_ text: String) -> Bool {

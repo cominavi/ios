@@ -639,6 +639,8 @@ final class UnifiedMapHostView: UIView {
     private var eventAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private var eventAccessibilityTargets: [(id: String, frame: CGRect)] = []
     private var eventAccessibilityKey: EventAccessibilityKey?
+    /// A source or filter change that MapLibre has yet to draw.
+    private var eventAccessibilityPending = false
     private var facilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private static let campusHintSeenKey = "map.campusHallHint.seen"
     /// Cached because accessibility refreshes on every camera frame.
@@ -1109,6 +1111,7 @@ final class UnifiedMapHostView: UIView {
             else { continue }
             source.shape = shape
         }
+        eventAccessibilityPending = true
     }
 
     /// Sets every venue layer's filter for the level, and the event layer's
@@ -1116,6 +1119,19 @@ final class UnifiedMapHostView: UIView {
     private func applyVenueFilters() {
         guard usesVectorBaseMap, let style = basemapView.style else { return }
         VectorVenueStyle.apply(level: venueLevel, day: eventDay, time: eventTime, to: style)
+        eventAccessibilityPending = true
+    }
+
+    /// Finds the event features on screen again after a render that shows a
+    /// change (`eventAccessibilityPending`), or after any full render.
+    fileprivate func refreshEventAccessibilityIfPending(force: Bool) {
+        guard eventLayer != nil || eventAccessibilityPending,
+            force || eventAccessibilityPending,
+            let renderer = mapView.scene as? UnifiedBigSightScene
+        else { return }
+        eventAccessibilityPending = false
+        eventAccessibilityKey = nil
+        updateAccessibility(renderer: renderer, scope: renderer.scope)
     }
 
     /// The fixed line under the map's chrome: the date of the official
@@ -1595,12 +1611,19 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         Task { @MainActor [weak self] in
             guard let self else { return }
             self.setBasemapState(.ready)
-            // The event features' VoiceOver buttons come from what MapLibre
-            // drew; a source or filter change shows only after this render.
-            if self.eventLayer != nil, let renderer = self.mapView.scene as? UnifiedBigSightScene {
-                self.eventAccessibilityKey = nil
-                self.updateAccessibility(renderer: renderer, scope: renderer.scope)
-            }
+            self.refreshEventAccessibilityIfPending(force: true)
+        }
+    }
+
+    /// A frame after a source or filter change: the event features' VoiceOver
+    /// buttons come from what MapLibre drew, so they are found again only
+    /// once the change is on screen, even with the camera still.
+    nonisolated func mapViewDidFinishRenderingFrame(_ mapView: MLNMapView, fullyRendered: Bool) {
+        guard fullyRendered else { return }
+        // MapLibre calls this on the main thread for every frame; no task
+        // per frame.
+        MainActor.assumeIsolated {
+            refreshEventAccessibilityIfPending(force: false)
         }
     }
 

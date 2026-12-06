@@ -63,6 +63,7 @@ final class EventLayerTests: XCTestCase {
         let cases: [(String, (inout [String: Any]) -> Void)] = [
             ("schema", { $0["schema"] = "cominavi.base-map" }),
             ("publishedAt", { $0["publishedAt"] = "yesterday" }),
+            ("informationAsOf", { $0["informationAsOf"] = "2026-02-31" }),
             ("features", { $0["features"] = "none" }),
             ("class", { Self.editFirstFeature(&$0) { $0["class"] = "shortcut" } }),
             ("source", { Self.editFirstFeature(&$0) { $0["source"] = ["kind": "official"] } }),
