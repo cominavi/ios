@@ -61,7 +61,9 @@ enum VectorVenueStyle {
     /// The base map facility layers, which hide the facilities in a closed
     /// area. The icons hold their own collision boxes, so a hidden facility
     /// does not keep the place of an open one's label.
-    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label"]
+    static let facilityLayerIDs: Set<String> = [facilityIconLayerID, "venue-facility-label"]
+    /// The base map facilities' icons, one per group (`FacilityIcons`).
+    static let facilityIconLayerID = "venue-facility"
 
     // MARK: Composition (pure; tested)
 
