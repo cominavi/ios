@@ -663,7 +663,7 @@ struct CatalogEventDaySheet: View {
         if let event = catalogLibrary.switchTarget ?? catalogLibrary.selectedEvent {
             return String(localized: "Opening \(event.shortName)…")
         }
-        return String(localized: "Opening catalog…")
+        return String(localized: "Opening catalog…").withoutPhraseMarks
     }
 
     /// "Sunday, August 11, 2024", or "Sun, Aug 11, 2024" at accessibility

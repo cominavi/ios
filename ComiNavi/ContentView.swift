@@ -388,7 +388,7 @@ private struct CatalogLibraryLoadingSurface: View {
             title: title,
             subtitle: String(localized: "The map and the circle list open when the catalog is ready.")
         ) {
-            CatalogActivityIndicator(accessibilityLabel: title)
+            CatalogActivityIndicator(accessibilityLabel: title.withoutPhraseMarks)
 
             CatalogLoadingEventPicker(catalogLibrary: catalogLibrary)
                 .padding(.top, Spacing.sectionGap)

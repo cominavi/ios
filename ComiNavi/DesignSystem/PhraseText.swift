@@ -52,6 +52,16 @@ struct PhraseText: View {
     }
 }
 
+extension String {
+    /// The title without its phrase marks, for a use that is not a
+    /// `PhraseText`: an accessibility label, an inline label, a message.
+    /// A mark there does nothing visible, but it is layout markup that does
+    /// not belong in the string.
+    nonisolated var withoutPhraseMarks: String {
+        String(filter { $0 != PhraseText.boundary })
+    }
+}
+
 /// Places phrases left to right, starting a new row when the next phrase
 /// does not fit. The phrases set their own line height, so rows sit with
 /// the spacing of the lines of one paragraph.

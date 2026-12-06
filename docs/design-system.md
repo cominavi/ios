@@ -153,7 +153,14 @@ invitations. Its layout is fixed:
   over it.
 - The catalog error (`CatalogErrorSurface`) uses the same block: the red
   warning glyph, "Catalog unavailable", the reason, and the advice only when
-  the reason does not already say it.
+  the reason does not already say it. The surface compares the translated
+  strings, so a reason that ends with "Please try again." uses that
+  language's "Please try again." word for word (请再试一次, not 请重试).
+  `Scripts/check-xcstrings.sh` checks every such string.
+- A spinner (`CatalogActivityIndicator`) sits at the text's leading gutter.
+  It grows with Dynamic Type to about 90 pt, so its frame has a minimum
+  height, never a fixed size: a fixed 44 pt frame centered the grown spinner
+  over the screen's edge.
 - `FocusedActionButton` actions under the message, at full width
   (`ActionButtonStyle` large). A destructive primary action uses the
   destructive role. Do not put white text on a red fill. Other buttons in
@@ -317,6 +324,8 @@ Rules:
   itself, at the largest text sizes. Word joiners (U+2060) do not do this:
   the text system ignored them in a large title and broke it mid-phrase.
   `PhraseBreakingTests` checks that each catalog title has its marks.
+  Where such a title is used as something else, such as an accessibility
+  label or an inline status, use `title.withoutPhraseMarks`.
 - Check every new screen in Japanese at the default size and at XXXL.
 
 ### Scaling

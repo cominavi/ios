@@ -27,6 +27,14 @@ final class PhraseBreakingTests: XCTestCase {
         )
     }
 
+    /// A title used outside `PhraseText`, as a label or a message, drops its
+    /// marks and keeps everything else.
+    func testATitleOutsidePhraseTextDropsItsMarks() {
+        XCTAssertEqual("カタログを\(boundary)開いています…".withoutPhraseMarks, "カタログを開いています…")
+        XCTAssertEqual("카탈로그를 \(boundary)이용할 수 없습니다".withoutPhraseMarks, "카탈로그를 이용할 수 없습니다")
+        XCTAssertEqual("Opening catalog…".withoutPhraseMarks, "Opening catalog…")
+    }
+
     /// A phrase that does not fit after the one before it starts a row.
     func testAPhraseThatDoesNotFitStartsTheNextRow() {
         // "カタログを" and "開いています…" do not fit on one row together.

@@ -462,7 +462,7 @@ struct EntryView: View {
         case .clipboardDoesNotContainLocation:
             String(localized: "No shared location found")
         case .unsupportedEvent:
-            String(localized: "Catalog unavailable")
+            String(localized: "Catalog unavailable").withoutPhraseMarks
         case .locationUnavailable:
             String(localized: "Location unavailable")
         case nil:
