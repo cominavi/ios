@@ -33,7 +33,8 @@ struct AccountDeletionScreen: View {
                 .readableWidth(ReadableWidth.form)
                 .padding(.horizontal, Spacing.screenGutter)
                 .padding(.top, Spacing.small)
-                .padding(.bottom, Spacing.xxLarge)
+                // The last card scrolls clear of the bar's fade (iOS 26).
+                .padding(.bottom, BottomBarBacking.reach)
             }
             .background(Color(uiColor: .systemGroupedBackground))
             // The page's own title scrolls away; then the bar takes it, as a
@@ -48,8 +49,11 @@ struct AccountDeletionScreen: View {
             .navigationTitle(Text("Delete Account", tableName: "Profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // A task sheet's Cancel place: closing is deciding not to
+                // delete, and the decision itself is the hold at the bottom,
+                // never in the bar (profile-v2 decision 64).
                 ToolbarItem(placement: .cancellationAction) {
-                    closeButton
+                    SheetCloseButton(fallback: .cancel) { dismiss() }
                         .disabled(isDeleting)
                         .accessibilityIdentifier("profile-delete-account-close")
                 }
@@ -243,7 +247,7 @@ struct AccountDeletionScreen: View {
         // At the largest text sizes the bar took 40% of the screen and left
         // half of it for the page it confirms; capped, it stays readable.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .modifier(OpaqueBottomBar())
+        .modifier(BottomBarBacking())
     }
 
     /// One line under the control that changes its words but never its
@@ -272,19 +276,6 @@ struct AccountDeletionScreen: View {
         .wrapsFully()
         .frame(maxWidth: .infinity)
         .animation(.easeOut(duration: 0.2), value: showsHoldHint)
-    }
-
-    @ViewBuilder
-    private var closeButton: some View {
-        if #available(iOS 26, *) {
-            Button(role: .close) { dismiss() }
-        } else {
-            Button(role: .cancel) {
-                dismiss()
-            } label: {
-                Text("Cancel", tableName: "Profile")
-            }
-        }
     }
 
     // MARK: - Actions
@@ -345,7 +336,7 @@ private struct DeletionSection<Content: View>: View {
 /// One thing the deletion removes or keeps: a glyph on the first line, the
 /// title, and an optional line that says what it means. Without a glyph the
 /// text still starts where the other rows' text does.
-private struct DeletionRow: View {
+struct DeletionRow: View {
     let systemImage: String?
     let tint: Color
     let title: Text
@@ -372,57 +363,103 @@ private struct DeletionRow: View {
         self.detail = detail
     }
 
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-            Group {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.body)
-                        .foregroundStyle(tint)
-                } else {
-                    // Keeps the first-line baseline for the empty column.
-                    Text(verbatim: " ")
-                        .font(.body)
-                }
-            }
-            .frame(width: glyphWidth)
-            .accessibilityHidden(true)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                title
-                    .font(titleFont)
-                if let detail {
-                    detail
-                        .font(.rowSubtitle)
-                        .foregroundStyle(.secondary)
+    /// At accessibility sizes the glyph goes on its own line above the
+    /// text, as rows in Settings do: beside it, the scaled column took about
+    /// a third of the card and Japanese wrapped every four or five
+    /// characters.
+    static func placesGlyphAbove(_ size: DynamicTypeSize) -> Bool {
+        size.isAccessibilitySize
+    }
+
+    var body: some View {
+        if Self.placesGlyphAbove(dynamicTypeSize) {
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                if let systemImage {
+                    glyph(systemImage)
                 }
+                text
             }
-            .wrapsFully()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(DeletionRowPadding())
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                Group {
+                    if let systemImage {
+                        glyph(systemImage)
+                    } else {
+                        // Keeps the first-line baseline for the empty column.
+                        Text(verbatim: " ")
+                            .font(.body)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(width: glyphWidth)
+
+                text
+            }
+            .modifier(DeletionRowPadding())
         }
-        .padding(.vertical, Spacing.medium)
-        .padding(.horizontal, Spacing.cardPadding)
-        .accessibilityElement(children: .combine)
+    }
+
+    private func glyph(_ systemImage: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.body)
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+            title
+                .font(titleFont)
+            if let detail {
+                detail
+                    .font(.rowSubtitle)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .wrapsFully()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// A separator that starts under the rows' text, as list separators do.
-private struct DeletionDivider: View {
+private struct DeletionRowPadding: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, Spacing.medium)
+            .padding(.horizontal, Spacing.cardPadding)
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// A separator that starts under the rows' text, as list separators do:
+/// after the glyph column, or at the card's padding once the glyph sits
+/// above the text.
+struct DeletionDivider: View {
     @ScaledMetric(relativeTo: .body) private var glyphWidth = DeletionRow.glyphWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Divider()
-            .padding(.leading, Spacing.cardPadding + glyphWidth + Spacing.medium)
+            .padding(.leading, Self.leadingInset(glyphWidth: glyphWidth, dynamicTypeSize: dynamicTypeSize))
+    }
+
+    static func leadingInset(glyphWidth: CGFloat, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        DeletionRow.placesGlyphAbove(dynamicTypeSize)
+            ? Spacing.cardPadding
+            : Spacing.cardPadding + glyphWidth + Spacing.medium
     }
 }
 
 /// On iOS 26 the bars over a scrolled page fade the content only softly, so
-/// the cards' headings ran under the close button and blurred card text
-/// showed behind the caption under the delete control. Once the page's
-/// title has scrolled away the top edge is hard, which gives the bar a solid
-/// backing; at the top it stays soft, so the sheet shows no bar slab over
-/// nothing. The bottom edge is always hard: the bottom bar is always there.
-/// iOS 18's bars do this by themselves.
+/// the cards' headings ran under the close button. Once the page's title has
+/// scrolled away the top edge is hard, which gives the bar a solid backing;
+/// at the top it stays soft, so the sheet shows no bar slab over nothing.
+/// The bottom edge effect is hidden: its soft style blurred card text behind
+/// the caption under the delete control, and its hard style cut the last
+/// visible row through its glyphs. `BottomBarBacking` ends the page there
+/// instead. iOS 18's bars do this by themselves.
 private struct ScrollEdges: ViewModifier {
     let isTopHard: Bool
 
@@ -430,34 +467,60 @@ private struct ScrollEdges: ViewModifier {
         if #available(iOS 26, *) {
             content
                 .scrollEdgeEffectStyle(isTopHard ? .hard : .soft, for: .top)
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
+                .scrollEdgeEffectHidden(true, for: .bottom)
         } else {
             content
         }
     }
 }
 
-/// On iOS 26 even the hard bottom edge let the cards' text ghost through
-/// around the caption under the delete control. The bar is backed with the
-/// page's own background, from the hard edge's line down to the bottom of
-/// the screen, so the caption sits on a clean surface. iOS 18's bar is
+/// On iOS 26 the delete bar sits on the page's own background, from a short
+/// fade above the capsule down to the bottom of the sheet: the cards
+/// dissolve into the page before the control instead of being cut through a
+/// line of text, and the caption sits on a clean surface. iOS 18's bar is
 /// already opaque.
-private struct OpaqueBottomBar: ViewModifier {
+private struct BottomBarBacking: ViewModifier {
     /// More than the bar's bottom padding and the largest home-indicator
     /// inset together.
     private static let overhang: CGFloat = 120
 
+    /// The fade, then a clear band of page above the capsule, so nothing
+    /// half-faded touches the control.
+    private static let fadeHeight: CGFloat = Spacing.xxLarge
+    private static let clearBand: CGFloat = Spacing.small
+
+    /// How far above the capsule the backing reaches. The page's bottom
+    /// padding is this, so the last card scrolls fully clear of it.
+    static let reach: CGFloat = fadeHeight + clearBand
+
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content.background {
-                Color(uiColor: .systemGroupedBackground)
-                    // `profileBottomBar` insets the bar by `Spacing.large`
-                    // on iOS 26. The bar's area ends above the home
-                    // indicator and ignoring the safe area does not reach
-                    // past it there, so the backing runs on past the bottom
-                    // of the sheet, which clips it.
-                    .padding(.horizontal, -Spacing.large)
-                    .padding(.bottom, -Self.overhang)
+                let page = Color(uiColor: .systemGroupedBackground)
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: page.opacity(0), location: 0),
+                            .init(color: page.opacity(0.5), location: 0.4),
+                            .init(color: page, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: Self.fadeHeight)
+                    page
+                }
+                // `profileBottomBar` insets the bar by `Spacing.large` on
+                // iOS 26. The bar's area ends above the home indicator and
+                // ignoring the safe area does not reach past it there, so
+                // the backing runs on past the bottom of the sheet, which
+                // clips it.
+                .padding(.top, -Self.reach)
+                .padding(.horizontal, -Spacing.large)
+                .padding(.bottom, -Self.overhang)
+                // The fade lies over the page: touches go through to it.
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         } else {
             content
@@ -467,15 +530,20 @@ private struct OpaqueBottomBar: ViewModifier {
 
 /// A row that waits: the spinner in the glyph column, so the text starts
 /// where every other row's text does and the row keeps a one-line row's
-/// height when its result replaces it.
+/// height when its result replaces it. At accessibility sizes the spinner
+/// goes above the text, where the other rows put their glyph.
 private struct DeletionProgressRow: View {
     let title: Text
     @ScaledMetric(relativeTo: .body) private var glyphWidth = DeletionRow.glyphWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: Spacing.medium) {
+        let layout = DeletionRow.placesGlyphAbove(dynamicTypeSize)
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small))
+            : AnyLayout(HStackLayout(spacing: Spacing.medium))
+        layout {
             ProgressView()
-                .frame(width: glyphWidth)
+                .frame(width: DeletionRow.placesGlyphAbove(dynamicTypeSize) ? nil : glyphWidth)
             title
                 .font(.body)
                 .foregroundStyle(.secondary)
