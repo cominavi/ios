@@ -724,17 +724,19 @@ WALKWAYS = [
     ("walkway.west-atrium-1f", "atrium", [1], 1, "west",
      rect(587.25, 371.5, 650.75, 430.5), "アトリウム", "Atrium", "West Atrium, 1F"),
     ("walkway.conference-east-forecourt-1f", "plaza", [1], 1, "conference-2f",
-     [(591.5, 493.5), (600.0, 493.5), (600.0, 503.0), (598.0, 503.0), (598.0, 545.0), (592.5, 545.0),
-      (592.5, 523.0), (591.5, 523.0)],
+     [(591.5, 493.5), (600.0, 493.5), (600.0, 502.0), (597.0, 504.5), (594.5, 507.0), (593.5, 510.0),
+      (593.5, 525.0), (591.5, 525.0)],
      "会議棟1階 東側前庭", "Conference Tower 1F east forecourt",
-     "1F, outdoors between the Reception Hall's east wall and the bus loop's curb: the foot of the Entrance "
+     "1F, outdoors between the Reception Hall's east wall and the curb of the bus lane (x 593.5 south of "
+     "y 510): the foot of the Entrance "
      "Plaza escalator; the door in the south wall of the elevator lobby opens on it"),
     ("walkway.entrance-hall-bridge-lobby-1f", "corridor", [1], 1, "conference-2f",
-     [(539.5, 476.0), (554.5, 476.0), (554.5, 494.0), (532.0, 494.0), (532.0, 484.5), (539.5, 484.5)],
+     [(530.0, 484.5), (536.5, 484.5), (536.5, 487.5), (539.5, 487.5), (539.5, 476.0), (554.5, 476.0),
+      (554.5, 491.7), (533.0, 491.7), (533.0, 488.5), (530.0, 488.5)],
      "エントランスホール連絡橋 1階ロビー", "Entrance Hall bridge 1F lobby",
      "1F, the open part of the building west of the Conference Tower's low wing: the lobby where the "
-     "Entrance Hall bridge stairs and elevator come down, and the corridor along the row of columns to "
-     "the low wing's west door"),
+     "Entrance Hall bridge stairs and elevator come down, and the hall east of it up to the wall at "
+     "y 491.7; the room beside the lobby and the covered walk along the row of columns are left out"),
     ("walkway.west-halls-waterside-1f", "plaza", [1], 1, "west", rect(680.5, 335.0, 691.5, 468.0),
      "西展示棟 東側歩道（1階）", "Waterside walk by the West Halls, 1F",
      "1F, between the east wall of W1/W2 and the road, under the South Halls 2F passage: the feet of the "
