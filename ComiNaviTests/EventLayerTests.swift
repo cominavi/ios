@@ -525,49 +525,56 @@ final class EventLayerTests: XCTestCase {
 
     // MARK: First-aid rooms
 
-    func testBundledSnapshotDrawsTheFirstAidRoomsWithAnIcon() throws {
-        let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
+    func testFirstAidRoomsGetAnIconPointAndReplaceTheVenueFirstAidRooms() throws {
+        let data = try snapshot { Self.appendFirstAidRooms(&$0) }
         let layer = try EventLayer.decode(data)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let baseMap = try VenueBaseMap.load()
         let rooms = layer.features.filter(\.isFirstAid)
-        // Three rooms, each for days 1-2 and for day 3.
-        XCTAssertEqual(rooms.count, 6)
+        XCTAssertEqual(rooms.map(\.id), ["area.first-aid-test-east-1", "area.first-aid-test-south-2f"])
         XCTAssertFalse(rooms.contains(where: \.isClosedArea))
 
         // One icon point inside each room, which keeps its level and days.
-        let collection = EventLayerFeatures.eventCollection(
-            layer: layer, data: object, baseMap: try VenueBaseMap.load(), language: "en")
+        let collection = EventLayerFeatures.eventCollection(layer: layer, data: object, baseMap: baseMap, language: "en")
         let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
         let points = features.filter {
             ($0["properties"] as? [String: Any])?["class"] as? String == EventLayerFeatures.firstAidLabelClass
         }
-        XCTAssertEqual(points.count, 6)
+        XCTAssertEqual(points.count, 2)
         let east = try XCTUnwrap(points.first {
             ($0["properties"] as? [String: Any])?[EventLayerFeatures.featureIDProperty] as? String
-                == "area.first-aid-east-1-d12"
+                == "area.first-aid-test-east-1"
         })
         let properties = try XCTUnwrap(east["properties"] as? [String: Any])
         XCTAssertEqual(properties["levels"] as? [Int], [1])
         XCTAssertEqual(properties["days"] as? [Int], [1, 2])
         XCTAssertNil(properties[EventLayerFeatures.closedTextProperty])
-        XCTAssertFalse(try XCTUnwrap(properties["label"] as? String).isEmpty)
-        let area = try XCTUnwrap(features.first {
-            let p = $0["properties"] as? [String: Any]
-            return p?[EventLayerFeatures.featureIDProperty] as? String == "area.first-aid-east-1-d12"
-                && p?["class"] as? String == "area"
-        })
+        XCTAssertEqual(properties["label"] as? String, "First aid room (East Hall 1 organizer's office)")
         XCTAssertTrue(
             EventLayerFeatures.polygon(
-                try XCTUnwrap((area["geometry"] as? [String: Any])?["coordinates"] as? [[[Double]]]),
+                Self.eastFirstAidRoom,
                 contains: try XCTUnwrap((east["geometry"] as? [String: Any])?["coordinates"] as? [Double])))
 
-        // A first-aid room hides no facilities.
-        XCTAssertTrue(
-            EventLayerFeatures.closedFacilityIDs(
-                layer: layer, data: object, baseMap: try VenueBaseMap.load(), level: 1, day: 1, time: nil
-            ).allSatisfy { !$0.contains("first-aid") })
+        // While the layer draws a first-aid room, the venue's own first-aid
+        // rooms are hidden on every level, and nothing else is.
+        func hidden(_ layer: EventLayer, _ object: [String: Any], level: Int, day: Int?) -> Set<String> {
+            Set(EventLayerFeatures.closedFacilityIDs(
+                layer: layer, data: object, baseMap: baseMap, level: level, day: day, time: nil))
+        }
+        let venueRooms: Set = ["facility.first-aid-east", "facility.first-aid-west"]
+        XCTAssertEqual(hidden(layer, object, level: 1, day: 1), venueRooms)
+        XCTAssertEqual(hidden(layer, object, level: 1, day: 3), venueRooms)
+        XCTAssertEqual(hidden(layer, object, level: 1, day: nil), venueRooms)
+        // The south room is for day 3 only, the east room for days 1 and 2.
+        let eastOnly = try snapshot { Self.appendFirstAidRooms(&$0, southDays: []) }
+        let eastOnlyObject = try XCTUnwrap(JSONSerialization.jsonObject(with: eastOnly) as? [String: Any])
+        XCTAssertEqual(hidden(try EventLayer.decode(eastOnly), eastOnlyObject, level: 1, day: 3), [])
+        // Without first-aid rooms, the venue's rooms stay.
+        let plain = try snapshot { _ in }
+        let plainObject = try XCTUnwrap(JSONSerialization.jsonObject(with: plain) as? [String: Any])
+        XCTAssertEqual(hidden(try EventLayer.decode(plain), plainObject, level: 1, day: 1), [])
 
-        let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.first-aid-east-1-d12", layer: layer, language: "en"))
+        let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.first-aid-test-east-1", layer: layer, language: "en"))
         XCTAssertEqual(detail.kind, "First Aid")
     }
 
@@ -602,6 +609,45 @@ final class EventLayerTests: XCTestCase {
             }
         }
         XCTAssertEqual(FirstAidIcon.make().size, FirstAidIcon.size)
+    }
+
+    /// The East Hall 1 organizer's office.
+    private static let eastFirstAidRoom: [[[Double]]] = [[
+        [139.7970204, 35.6311269], [139.7971908, 35.6312109], [139.7971428, 35.631276],
+        [139.7969724, 35.631192], [139.7970204, 35.6311269],
+    ]]
+
+    /// Two first-aid rooms, in place of the snapshot's own: East Hall 1 on
+    /// 1F for days 1 and 2, and South Hall 1 on 2F for `southDays`.
+    private static func appendFirstAidRooms(_ object: inout [String: Any], southDays: [Int] = [3]) {
+        var features = ((object["features"] as? [[String: Any]]) ?? []).filter {
+            ($0["properties"] as? [String: Any])?["kind"] as? String != EventLayerFeatures.firstAidKind
+        }
+        func room(_ id: String, _ rings: [[[Double]]], level: Int, days: [Int], name: String) -> [String: Any] {
+            [
+                "type": "Feature",
+                "geometry": ["type": "Polygon", "coordinates": rings] as [String: Any],
+                "properties": [
+                    "id": id, "class": "area", "kind": "firstAid", "levels": [level], "days": days,
+                    "name": ["ja": "救護室", "en": name],
+                    "source": ["kind": "official", "url": "https://www.comiket.co.jp/"],
+                    "from": "07:30", "until": "18:00", "checkedOn": "2026-12-06",
+                ] as [String: Any],
+            ]
+        }
+        features.append(room(
+            "area.first-aid-test-east-1", eastFirstAidRoom, level: 1, days: [1, 2],
+            name: "First aid room (East Hall 1 organizer's office)"))
+        if !southDays.isEmpty {
+            features.append(room(
+                "area.first-aid-test-south-2f",
+                [[
+                    [139.7950661, 35.627433], [139.7950168, 35.6274931], [139.7949434, 35.6274527],
+                    [139.7949927, 35.6273927], [139.7950661, 35.627433],
+                ]],
+                level: 2, days: southDays, name: "First aid room (South Hall 1, 2F)"))
+        }
+        object["features"] = features
     }
 
     /// A closed strip along the E4 to E6 upper floor, levels [2], in place
