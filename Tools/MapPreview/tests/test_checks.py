@@ -74,17 +74,29 @@ class BaseMapTests(unittest.TestCase):
         self.assertTrue(any("not reached from the main network" in w and "hall.w1 (1F)" in w for w in warnings), warnings)
 
     def test_landings_join_levels_where_the_point_does_not(self) -> None:
-        # The point stays far from both floors; a landing on each floor joins them.
+        # The plaza (2F) moves next to the atrium (1F), about 45 m west of it. The
+        # point stays far from both; each floor's landing is on its own floor only.
         for f in self.base["features"]:
             if f["properties"]["id"] == "walkway.entrance-plaza":
-                f["geometry"]["coordinates"] = [[[139.7945, 35.6286], [139.7955, 35.6286], [139.7955, 35.6292],
-                                                  [139.7945, 35.6292], [139.7945, 35.6286]]]
+                f["geometry"]["coordinates"] = [[[139.794, 35.6286], [139.7945, 35.6286], [139.7945, 35.6292],
+                                                  [139.794, 35.6292], [139.794, 35.6286]]]
         stairs = feature(self.base, "vertical.plaza-stairs-1")
         stairs["geometry"]["coordinates"] = [139.7931, 35.6299]
-        stairs["properties"]["landings"] = {"1": [139.7952, 35.6289], "2": [139.7952, 35.6289]}
+        stairs["properties"]["landings"] = {"1": [139.7953, 35.6289], "2": [139.7942, 35.6289]}
         warnings = messages(checks.check_basemap(self.base), "warning")
         self.assertFalse(any("vertical.plaza-stairs-1" in w for w in warnings), warnings)
         self.assertFalse(any("walkway.entrance-plaza (2F)" in w for w in warnings), warnings)
+        # Swapped, neither landing stands on its floor.
+        stairs["properties"]["landings"] = {"1": [139.7942, 35.6289], "2": [139.7953, 35.6289]}
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertIn("vertical.plaza-stairs-1: has no walkway or hall within 5 m on level 1", warnings)
+        self.assertIn("vertical.plaza-stairs-1: has no walkway or hall within 5 m on level 2", warnings)
+
+    def test_landing_key_matches_a_decimal_level(self) -> None:
+        stairs = feature(self.base, "vertical.plaza-stairs-1")
+        stairs["properties"]["levels"] = [1.0, 2.0]
+        stairs["properties"]["landings"] = {"1": [139.7952, 35.6289]}
+        self.assertFalse(any("plaza-stairs-1" in e for e in messages(checks.check_basemap(self.base))))
 
     def test_landing_on_a_level_the_way_up_lacks_fails(self) -> None:
         feature(self.base, "vertical.plaza-stairs-1")["properties"]["landings"] = {"4": [139.7952, 35.6289]}

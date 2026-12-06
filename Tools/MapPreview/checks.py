@@ -178,7 +178,7 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
         cls = props.get("class")
         levels = props.get("levels") if isinstance(props.get("levels"), list) else []
         if cls == "vertical" and isinstance(props.get("landings"), dict):
-            extra = sorted(set(props["landings"]) - {str(level) for level in levels})
+            extra = sorted(set(props["landings"]) - {_level_key(level) for level in levels})
             if extra:
                 problems.append(Problem(file, where, f"has landings on level {extra}, which are not in its levels"))
         if cls == "doorway":
@@ -266,6 +266,11 @@ def _space_distance(a: dict[str, Any], b: dict[str, Any]) -> float:
     return best
 
 
+def _level_key(level: Any) -> str:
+    """The `landings` key for a level: 2 and 2.0 are both "2"."""
+    return str(int(level)) if isinstance(level, (int, float)) and float(level).is_integer() else str(level)
+
+
 def connectivity_problems(document: Any, file: str = "base map") -> list[Problem]:
     """Join the walkways and halls of each level into one network.
 
@@ -331,7 +336,7 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
             landings = props.get("landings") if isinstance(props.get("landings"), dict) else {}
             for level in levels:
                 # A landing, where the feature has one for this level, stands in for the point.
-                at = landings.get(str(level), point)
+                at = landings.get(_level_key(level), point)
                 near = sorted(
                     (_point_to_space(at, f["geometry"]), _props(f).get("class") != "walkway", fid)
                     for fid, f in spaces.items() if level in (_props(f).get("levels") or [])
