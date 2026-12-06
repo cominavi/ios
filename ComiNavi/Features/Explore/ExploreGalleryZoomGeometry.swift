@@ -10,12 +10,52 @@ import Foundation
 // grid come from the same functions here, so the last gesture frame and the
 // first settle frame differ only by one step of the spring, and the end of the
 // settle is the rest layout itself.
+//
+// Explore never scrolls sideways, as the Photos grid does not, and a pinch
+// only changes the column count. Only a pinch with two fingers moves the
+// grid across, to keep the content under the fingers; the settle then
+// carries it back to the rest pose, whose content offset is the scroll
+// view's own (x = -left inset), with a content width that never exceeds
+// the viewport. An arrangement that joins a pinch spans the screen as the
+// one it joins does, scaled about the fingers, and shares its row (see
+// `ExploreGalleryArrangements.placement`), so a crossfade reflows the grid
+// in place instead of shifting it by columns.
+//
+// One finger scrolls up and down only: one that lands while a settle or a
+// glide still moves (and takes the grid), and the one left when the other
+// finger of a pinch lifts (`ExploreGalleryFingerScroll`). It takes the
+// grid's height, against a rubber band past the ends of the scroll range,
+// while the scale and the position across go on springing to rest under
+// it, and its flick glides vertically and bounces off an end as a scroll
+// does. (A finger that took the grid used to drag it both ways, and a
+// one-finger flick glided for seconds, during which every new touch took
+// the grid again: after a zoom the whole gallery could be dragged freely in
+// every direction for seconds.)
+//
+// The chrome around the grid does not zoom. While two fingers pinch the
+// content offset holds, so the navigation bar, the search field, the scroll
+// edge effects, the scroll indicator and the gallery's header stay where
+// they were, and the grid passes under the header; after the release they
+// spring to the rest offset (`ExploreGalleryBarsMotion`). One finger
+// scrolls, so while it moves the grid they move as far as the scroll offset
+// it sets, never further (`ExploreGalleryBarsMotion.followingScroll`), and
+// through its glide they follow it.
 
 /// How much text a gallery card shows under its artwork.
 enum ExploreGalleryCardDetail: Equatable, Sendable {
     case full
     case title
     case artworkOnly
+
+    /// A short name for cache keys: a plain string, so building a key costs
+    /// no runtime type lookup (see `ExploreGalleryCardTextImage.Spec`).
+    var keyPart: String {
+        switch self {
+        case .full: "full"
+        case .title: "title"
+        case .artworkOnly: "artwork"
+        }
+    }
 }
 
 /// The heights of the text block under a card's artwork. The UIKit card
@@ -273,9 +313,12 @@ struct ExploreGalleryPose: Equatable, Sendable {
     var isRest: Bool { scale == 1 }
 }
 
-/// How an arrangement joined a zoom: it draws `item`'s artwork exactly where
-/// the arrangement with `partner` columns draws it, so the card under the
-/// fingers is the same card in both while they crossfade.
+/// How an arrangement joined a zoom: it draws `item`'s artwork at the height
+/// at which the arrangement with `partner` columns draws it, so the two
+/// grids share that card's row while they crossfade (see
+/// `ExploreGalleryArrangements.placement`). Across, the grids do not share
+/// a card: each spans the screen as the other does, scaled about the
+/// fingers.
 struct ExploreGalleryZoomLink: Equatable, Sendable {
     let item: Int
     let partner: Int
@@ -295,7 +338,7 @@ struct ExploreGalleryZoomState: Equatable, Sendable {
     /// the arrangement it was placed from.
     var links: [Int: ExploreGalleryZoomLink] = [:]
     /// The arrangements (the base among them) that were on screen when the
-    /// fingers last changed. Their shared cards were under the old fingers;
+    /// fingers last changed. Their shared rows were under the old fingers;
     /// each joins again from the new fingers once it is off screen.
     var placedBeforeFingers: Set<Int> = []
 }
@@ -323,19 +366,190 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
     /// Ascending column counts. A layer with zero weight is a pre-warmed
     /// arrangement whose cells exist at zero opacity.
     var layers: [ExploreGalleryZoomLayer]
-    /// The header's top edge in viewport coordinates. It follows the grid's
-    /// top edge and keeps its rest size.
-    let headerViewportY: CGFloat
+    /// Where the picture itself puts the header's top edge, in viewport
+    /// coordinates: on the grid's top edge (between the arrangements' top
+    /// edges, weighted, in a crossfade), at its rest size.
+    let pictureHeaderViewportY: CGFloat
+    /// Where the frame draws the header's top edge, in viewport
+    /// coordinates: the picture's, unless the gallery holds the header
+    /// with the bars (see `ExploreGalleryBarsMotion`). The header is drawn
+    /// over the cards, opaque, so the grid passes under it.
+    var headerViewportY: CGFloat
     /// The content height of the arrangement with the most weight; the
     /// gallery raises it to keep the content offset it sets valid.
     var contentHeight: CGFloat
 
+    init(layers: [ExploreGalleryZoomLayer], headerViewportY: CGFloat, contentHeight: CGFloat) {
+        self.layers = layers
+        pictureHeaderViewportY = headerViewportY
+        self.headerViewportY = headerViewportY
+        self.contentHeight = contentHeight
+    }
+
     /// The content offset at which the rest layout draws the header where
-    /// this frame draws it: the scroll that shows this picture's top. The
-    /// gallery sets it in every zoom frame, so the bars, their scroll edge
-    /// effects and the scroll indicator follow a zoom as they follow a
-    /// scroll. At a rest pose it is that pose's offset.
+    /// this frame draws it. The gallery sets it in every zoom frame, so the
+    /// bars, their scroll edge effects and the scroll indicator show what a
+    /// scroll at that offset shows.
     var scrollOffsetY: CGFloat { -headerViewportY }
+
+    /// The content offset of the scroll that shows this picture's top: where
+    /// the bars come to rest when the zoom does. At a rest pose it is that
+    /// pose's offset.
+    var pictureOffsetY: CGFloat { -pictureHeaderViewportY }
+}
+
+/// The content offset through a zoom, and with it everything that follows
+/// it: the navigation bar, the search field that collapses into it, the
+/// scroll edge effects, the scroll indicator and the gallery's header.
+///
+/// While two fingers pinch it holds where it was when they landed, as
+/// Photos holds its bars through a pinch: a pinch moves the grid, not the
+/// chrome around it. (Following the picture's offset instead moved the
+/// search field and the whole header by 50 to 134 pt in the first frame of
+/// a pinch near the top, and each frame that moved the bars cost UIKit 5 to
+/// 11 ms of main-thread time on top of the zoom's own 2 to 5 ms.) Once they
+/// lift, it springs from there to the settle's rest offset, critically
+/// damped, so the bars and the header pass no point twice: a search field
+/// that starts to open or close goes on until it is done. The offset ends
+/// at the rest offset, so the rest layout takes over without moving. The
+/// release frame holds them too (the spring's first frame would move them
+/// a few hundredths of the way), so the zoom's heaviest settle frame does
+/// not also pay for the bars' first move.
+///
+/// Only part of the way shows. Past `hidden` (see `hiddenOffset`) the
+/// search field is collapsed and the header is off the screen, so the
+/// offset changes nothing there. A motion with `hidden` springs over the
+/// part that shows, as if it ended (or started) at `hidden`, and takes the
+/// rest of the way in one step where it leaves (or before it reaches) that
+/// part. A zoom at the top of the list can rest 2,000 pt down: one spring
+/// over the whole way closed the search field in a single frame (54 pt,
+/// 10 to 14 ms of UIKit's time, a dropped frame at 120 Hz) and threw the
+/// header off the screen in the next. Over the part that shows, the field
+/// closes a few points per frame over four or more frames, as in a scroll.
+struct ExploreGalleryBarsMotion: Equatable, Sendable {
+    /// Seconds for one undamped oscillation of the follow spring: about a
+    /// quarter of a second to reach the rest offset, as fast as UIKit
+    /// snaps a search field open or closed after a scroll.
+    static let response: Double = 0.25
+
+    /// How close the spring comes to `hidden` before the offset takes the
+    /// rest of the way in one step: a quarter pixel at 3x, where nothing
+    /// that shows moves any more.
+    static let hiddenStepTolerance: CGFloat = 1.0 / 12
+
+    let from: CGFloat
+    let velocity: CGFloat
+    let to: CGFloat
+    let spring: ExploreGallerySpring
+    /// The offset past which nothing on screen follows it; nil when every
+    /// offset shows.
+    let hidden: CGFloat?
+    /// Where the spring starts and ends: `from` and `to`, each brought back
+    /// to `hidden` when past it, unless both are.
+    private let start: CGFloat
+    private let stop: CGFloat
+
+    /// `spring`: one whose pace to take instead of `response` (a glide's),
+    /// always critically damped. `hidden`: see `hiddenOffset`.
+    init(
+        from: CGFloat,
+        velocity: CGFloat = 0,
+        to: CGFloat,
+        spring pace: ExploreGallerySpring? = nil,
+        hidden: CGFloat? = nil
+    ) {
+        let spring = ExploreGallerySpring.critical(
+            omega: pace?.angularFrequency ?? 2 * Double.pi / Self.response
+        )
+        var start = from
+        var stop = to
+        if let hidden, min(from, to) < hidden {
+            start = min(from, hidden)
+            stop = min(to, hidden)
+        }
+        // A critically damped spring still passes its target once when it
+        // starts toward it faster than omega times the distance (a motion
+        // retargeted while it runs): such a start is slowed to that speed.
+        let omega = CGFloat(spring.angularFrequency)
+        var speed = start == stop ? 0 : velocity
+        if (start - stop) * speed < 0, abs(speed) > omega * abs(start - stop) {
+            speed = -omega * (start - stop)
+        }
+        self.from = from
+        self.velocity = speed
+        self.to = to
+        self.spring = spring
+        self.hidden = hidden
+        self.start = start
+        self.stop = stop
+    }
+
+    /// Held where it is: the offset of a pinch.
+    static func held(at offset: CGFloat) -> ExploreGalleryBarsMotion {
+        ExploreGalleryBarsMotion(from: offset, to: offset)
+    }
+
+    /// Where one finger's scroll takes the bars from `bars` when it moves
+    /// the grid's offset from `scrollFrom` to `scrollTo`: as far as the grid
+    /// moves, never further (a scroll's bars move with its offset). The
+    /// bars can be far from the grid (a finger that took a settle); pulled
+    /// toward the top they then stop at `top`, the top of the scroll range
+    /// (the search field open), and pass it only as far as the grid's own
+    /// offset does, in its rubber band.
+    static func followingScroll(
+        bars: CGFloat, scrollFrom: CGFloat, scrollTo: CGFloat, top: CGFloat
+    ) -> CGFloat {
+        let moved = bars + (scrollTo - scrollFrom)
+        guard scrollTo < scrollFrom else { return moved }
+        return max(moved, min(scrollTo, top, bars))
+    }
+
+    /// The offset past which the bars and the header show the same: the
+    /// search field collapsed (with one that collapses), and the gallery's
+    /// header, `headerHeight` tall at the top of the content, above the
+    /// screen (the bars are translucent: content under them shows).
+    static func hiddenOffset(viewport: ExploreGalleryViewport, headerHeight: CGFloat) -> CGFloat {
+        max(-(viewport.collapsedTopInset ?? viewport.topInset), headerHeight)
+    }
+
+    private func springState(at time: Double) -> (value: CGFloat, velocity: CGFloat) {
+        let result = spring.evaluate(x0: Double(start - stop), v0: Double(velocity), time: max(time, 0))
+        return (stop + CGFloat(result.value), CGFloat(result.velocity))
+    }
+
+    /// True when the spring is so close to `stop` that the offset is `to`:
+    /// it has taken the step over the part that does not show.
+    private func hasStepped(_ state: (value: CGFloat, velocity: CGFloat)) -> Bool {
+        stop != to && abs(state.value - stop) < Self.hiddenStepTolerance
+    }
+
+    func offset(at time: Double) -> CGFloat {
+        guard time > 0 else { return from }
+        let state = springState(at: time)
+        return hasStepped(state) ? to : state.value
+    }
+
+    func speed(at time: Double) -> CGFloat {
+        guard time > 0 else { return velocity }
+        let state = springState(at: time)
+        return hasStepped(state) ? 0 : state.velocity
+    }
+
+    /// True once the offset is within a quarter pixel of the rest offset
+    /// and too slow to move another quarter pixel in a frame.
+    func isSettled(at time: Double, displayScale: CGFloat) -> Bool {
+        let tolerance = 1 / max(displayScale, 1) / 4
+        return abs(offset(at: time) - to) < tolerance
+            && abs(speed(at: time)) < tolerance * CGFloat(spring.angularFrequency)
+    }
+
+    /// This motion from `time` on, toward `offset`: it starts where this
+    /// one is then, as fast, so switching to it moves nothing.
+    func retargeted(to offset: CGFloat, at time: Double) -> ExploreGalleryBarsMotion {
+        ExploreGalleryBarsMotion(
+            from: self.offset(at: time), velocity: speed(at: time), to: offset, spring: spring, hidden: hidden
+        )
+    }
 }
 
 /// The five arrangements for one set of metrics, and the zoom math between them.
@@ -427,21 +641,31 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
 
     // MARK: Placement
 
-    /// Where `columns` goes in `state` when it joins the zoom from `source`:
-    /// it draws the artwork of the card under `reference` (the fingers) in
-    /// `source` exactly where `source` draws it, at the same on-screen item
-    /// width. The card under the fingers stays the same card through the
-    /// crossfade; the rest of the incoming grid sits where its own order puts
-    /// it around that card, even past an edge of the screen or of the scroll
-    /// range, and the settle brings it to rest. Fixed from then on, so the
-    /// arrangement follows the fingers like every other.
+    /// Where `columns` goes in `state` when it joins the zoom from `source`,
+    /// drawn at the same on-screen item width. A pinch changes the column
+    /// count, as in the Photos grid; it does not move the grid sideways or
+    /// down:
     ///
-    /// At the top of the list a card further down sits in an earlier row of
-    /// an arrangement with more columns, so the incoming grid starts lower
-    /// than the one it joins, with the header above it, as a scroll pulled
-    /// past its top draws it. The content under the fingers stays the same
-    /// content all the same; the settle rests at the top of the list, and
-    /// its spring carries the grid up the way a scroll view springs back.
+    /// - Across, the incoming grid sits where `source` sits, scaled about
+    ///   the fingers: the point under them is as far across the incoming
+    ///   grid, as a share of its width, as it is across `source`. Both grids
+    ///   end at the screen's edges at rest, so a grid wider than the screen
+    ///   (more columns) reaches past both edges, never leaves one blank, and
+    ///   the settle only shrinks it to fit. (Putting the card under the
+    ///   fingers in the same place instead moved the incoming grid by up to
+    ///   two columns, left most of the screen blank on one side, and the
+    ///   settle then slid it 160 to 190 pt sideways.)
+    /// - Down, the card under the fingers keeps its height: the incoming
+    ///   grid shares its row with `source`, so the screen still shows the
+    ///   same part of the list. Near the top of the list that would start
+    ///   an incoming grid with more columns lower on screen than `source`
+    ///   (the card sits in an earlier row), with a blank band above it; its
+    ///   top is then drawn where `source` draws its own top, and the two
+    ///   grids share their first card's row instead: the grid reflows from
+    ///   the top of the list, as the Photos grid does.
+    ///
+    /// Fixed from then on, so the arrangement follows the fingers like
+    /// every other, and the content under them stays under them.
     func placement(
         of columns: Int,
         in state: ExploreGalleryZoomState,
@@ -449,15 +673,37 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
         reference: CGPoint
     ) -> (placement: CGPoint, link: ExploreGalleryZoomLink)? {
         let sourcePose = pose(of: source, in: state)
-        guard let item = self[source].item(under: sourcePose.restPoint(reference)) else { return nil }
+        let sourceArrangement = self[source]
+        let incoming = self[columns]
+        guard let item = sourceArrangement.item(under: sourcePose.restPoint(reference)) else { return nil }
         let scale = state.pose.scale * restRatio(of: columns, to: state.columns)
-        let shown = sourcePose.viewportPoint(self[source].artworkCenter(ofItem: item))
-        let center = self[columns].artworkCenter(ofItem: item)
+        // Across: the same share of the grid's width under the fingers.
+        let sourceLeft = sourcePose.viewportPoint(sourceArrangement.gridOrigin).x
+        let sourceWidth = sourcePose.scale * sourceArrangement.gridWidth
+        let share = sourceWidth > 0 ? (reference.x - sourceLeft) / sourceWidth : 0
+        let left = reference.x - share * scale * incoming.gridWidth
+        // Down: the card under the fingers keeps the height of its artwork,
+        // unless that starts the grid lower on screen than `source`.
+        let sourceTop = sourcePose.viewportPoint(sourceArrangement.gridOrigin).y
+        var linked = item
+        var top = sourcePose.viewportPoint(sourceArrangement.artworkFrame(ofItem: item).origin).y
+            - scale * (incoming.artworkFrame(ofItem: item).minY - incoming.gridOrigin.y)
+        if top > max(sourceTop, 0) + Self.placementTolerance {
+            top = sourceTop
+            linked = 0
+        }
         // Where the arrangement's rest origin is drawn, as a rest point of
         // the base arrangement.
-        let origin = CGPoint(x: shown.x - scale * center.x, y: shown.y - scale * center.y)
-        return (state.pose.restPoint(origin), ExploreGalleryZoomLink(item: item, partner: source))
+        let origin = CGPoint(
+            x: left - scale * incoming.gridOrigin.x,
+            y: top - scale * incoming.gridOrigin.y
+        )
+        return (state.pose.restPoint(origin), ExploreGalleryZoomLink(item: linked, partner: source))
     }
+
+    /// How far below `source`'s top (or the top of the screen) an incoming
+    /// grid may start before it is drawn from the top instead: rounding.
+    static let placementTolerance: CGFloat = 0.01
 
     /// The arrangements a frame of `state` draws: those with crossfade weight
     /// or in the pre-warm margin, and `warming`.
@@ -471,7 +717,7 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// `state` with a placement for every arrangement its frame draws.
     /// Arrangements no longer drawn lose theirs. A new one is placed from its
     /// neighbour on the side of the arrangement with the most weight, at
-    /// `reference`, so the two arrangements of any crossfade share the card
+    /// `reference`, so the two arrangements of any crossfade share the row
     /// under the fingers.
     ///
     /// The base arrangement is no exception: once it has no weight, the
@@ -479,14 +725,14 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// so the old base loses its placement when it is no longer drawn and,
     /// like any other, joins again from its neighbour. A pinch that goes out
     /// and comes back in the same gesture therefore crossfades back into it
-    /// with the card under the fingers shared. Re-expressing the frame does
+    /// with the row under the fingers shared. Re-expressing the frame does
     /// not move anything on screen.
     ///
     /// An arrangement that was on screen when the fingers changed keeps its
     /// placement while it stays on screen (moving it would move the
-    /// picture), so it shares the card that was under the old fingers. Once
+    /// picture), so it shares the row that was under the old fingers. Once
     /// it has no weight it loses that placement and joins again from the
-    /// fingers, so the next crossfade into it shares the card under them.
+    /// fingers, so the next crossfade into it shares the row under them.
     func aligned(
         _ state: ExploreGalleryZoomState,
         reference: CGPoint,
@@ -544,7 +790,7 @@ struct ExploreGalleryArrangements: Equatable, Sendable {
     /// to the arrangement with the most weight if it has none, and every
     /// arrangement drawn at zero opacity loses its placement, so it joins
     /// again from where the fingers are now. Used when the fingers change
-    /// (a finger lands or lifts, or a touch grabs a settle): the card under
+    /// (a finger lands or lifts, or a touch grabs a settle): the row under
     /// the new fingers is then the one the next crossfade shares, while
     /// nothing visible moves. The ones on screen are marked as placed
     /// before the fingers (see `aligned`).
@@ -906,6 +1152,13 @@ struct ExploreGallerySettle: Equatable, Sendable {
     /// True for the release of a one-finger drag: its vertical speed carries
     /// the grid on as a scroll view's deceleration would.
     private(set) var glides: Bool
+    /// True for a glide that runs into an end of the scroll range: it slows
+    /// down as a scroll view's deceleration does until it reaches the end,
+    /// carries on past it at the speed it has left, and springs back, as a
+    /// scroll view bounces (see `glide(x0:v0:omega:time:)`). Not with Reduce
+    /// Motion, whose settle never overshoots: the glide then slows down
+    /// faster and stops at the end.
+    private(set) var bounces = false
     let displayScale: CGFloat
     /// True when the settle rests near the top of the scroll range (see
     /// `holdsTop(restOffset:viewport:spring:)`). The vertical spring then
@@ -968,6 +1221,12 @@ struct ExploreGallerySettle: Equatable, Sendable {
             Double(velocity.logWidth), Double(velocity.point.dx), Double(velocity.point.dy)
         )
         self.glides = glides
+        // A glide from inside the scroll range whose projection ends past it.
+        let range = viewport.offsetRange(contentHeight: contentHeight)
+        let unprojected = anchor.y - referencePoint.y
+        bounces = glides && spring.dampingRatio < 1
+            && range.contains(unprojected)
+            && !range.contains(releaseOffsetY)
         gridTop = arrangements[columns].gridOrigin.y
         holdsTop = Self.holdsTop(restOffset: restOffset, viewport: viewport, spring: spring)
         self.start = start
@@ -1076,6 +1335,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         settle.restOffset = restOffset
         settle.target = SIMD3(0, Double(anchor.x - restOffset.x), Double(anchor.y - restOffset.y))
         settle.holdsTop = Self.holdsTop(restOffset: restOffset, viewport: viewport, spring: spring)
+        settle.bounces = false
         let vertical = settle.verticalMotion(start: value, velocity: rate)
         settle.verticalSpring = Self.verticalSpring(
             glides: glides,
@@ -1113,6 +1373,40 @@ struct ExploreGallerySettle: Equatable, Sendable {
         return result
     }
 
+    /// The vertical motion's displacement from its target and velocity at
+    /// `time`: the vertical spring's, or a glide that bounces off an end.
+    private func verticalEvaluate(x0: Double, v0: Double, time: Double) -> (value: Double, velocity: Double) {
+        if bounces {
+            return Self.glide(x0: x0, v0: v0, omega: spring.angularFrequency, time: time)
+        }
+        return verticalSpring.evaluate(x0: x0, v0: v0, time: time)
+    }
+
+    /// A scroll view's deceleration that runs into the end of its range: the
+    /// displacement `x0` from the end and the speed `v0` toward it decay
+    /// with `glideTimeConstant` until the end is reached; from there a
+    /// critically damped spring of `omega` carries it past by the speed it
+    /// has left and back, as a scroll view bounces. A glide that does not
+    /// reach the end only slows down.
+    static func glide(x0: Double, v0: Double, omega: Double, time t: Double) -> (value: Double, velocity: Double) {
+        let tau = glideTimeConstant
+        // The share of the speed left when the end is reached.
+        let left = v0 == 0 ? 0 : 1 + x0 / (v0 * tau)
+        guard left > 0, left < 1 else {
+            let decay = exp(-t / tau)
+            return (x0 + v0 * tau * (1 - decay), v0 * decay)
+        }
+        let reach = -tau * log(left)
+        if t <= reach {
+            let decay = exp(-t / tau)
+            return (x0 + v0 * tau * (1 - decay), v0 * decay)
+        }
+        let speed = v0 * left
+        let s = t - reach
+        let decay = exp(-omega * s)
+        return (speed * s * decay, speed * (1 - omega * s) * decay)
+    }
+
     /// (log scale, anchor viewport x, anchor viewport y) and their velocities.
     func components(at time: Double) -> (value: SIMD3<Double>, velocity: SIMD3<Double>) {
         var value = SIMD3<Double>()
@@ -1128,7 +1422,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
             rate[index] = result.velocity
         }
         let vertical = verticalMotion(start: start, velocity: velocity)
-        let result = springs[2].evaluate(x0: vertical.displacement, v0: vertical.velocity, time: max(time, 0))
+        let result = verticalEvaluate(x0: vertical.displacement, v0: vertical.velocity, time: max(time, 0))
         if holdsTop {
             // The top edge rests `topReach(0)` below the anchor's target;
             // the anchor is drawn `topReach(log scale)` above the edge.
@@ -1193,9 +1487,10 @@ struct ExploreGallerySettle: Equatable, Sendable {
 
     /// True for a glide that has slowed below `glideStopSpeed` once the
     /// scale and the sideways motion have settled: it then ends where it is
-    /// (`stopped(at:)`).
+    /// (`stopped(at:)`). Never for one that bounces: it comes to rest at
+    /// the end of the range.
     func glideHasStopped(at time: Double) -> Bool {
-        guard glides else { return false }
+        guard glides, !bounces else { return false }
         let (value, rate) = components(at: time)
         let pixel = 1 / Double(max(displayScale, 1))
         let pointTolerance = pixel / 4
@@ -1227,6 +1522,7 @@ struct ExploreGallerySettle: Equatable, Sendable {
         settle.velocity = .zero
         settle.target = SIMD3(0, Double(anchor.x - settle.restOffset.x), Double(anchor.y - settle.restOffset.y))
         settle.glides = false
+        settle.bounces = false
         settle.holdsTop = Self.holdsTop(restOffset: settle.restOffset, viewport: viewport, spring: spring)
         settle.verticalSpring = Self.verticalSpring(
             glides: false, displacement: 0, velocity: 0, spring: spring, holdsTop: settle.holdsTop
@@ -1263,16 +1559,189 @@ struct ExploreGalleryVelocity: Equatable, Sendable {
     static let zero = ExploreGalleryVelocity(logWidth: 0, point: .zero)
 }
 
+/// One finger on a zoom that has not come to rest: one that landed while a
+/// settle or a glide still moved the grid, or the one left when the other
+/// finger of a pinch lifted. One finger scrolls, as in the Photos grid: it
+/// takes only the grid's height. The scale and the position across go on
+/// springing to the rest pose of `settle`'s arrangement, as the settle
+/// moves them, so the finger always ends up scrolling a grid at rest and
+/// nothing slides across when it lifts. (A finger that took the grid used
+/// to stop the zoom where it was: it then scrolled a magnified grid, off
+/// centre and cut off at both sides, which shrank and slid sideways once it
+/// lifted.)
+///
+/// Up and down the finger moves the grid as a scroll view does: one to one
+/// inside the scroll range of the arrangement it rests in, and past either
+/// end against `UIScrollView`'s rubber band.
+struct ExploreGalleryFingerScroll: Equatable, Sendable {
+    /// Carries the scale (its first component) and the position across (its
+    /// second) to rest; its time 0 is `origin` on the gallery's clock. Its
+    /// height is the finger's.
+    let settle: ExploreGallerySettle
+    let origin: Double
+    /// The rest point of `settle.columns` the finger holds.
+    let held: CGPoint
+    /// The finger's height when it took the grid.
+    let fingerStart: CGFloat
+    /// The content offset at rest scale that draws `held` where it was when
+    /// the finger took the grid (`held.y` less its height on screen), before
+    /// the rubber band: the finger's travel moves it.
+    let rawOffsetStart: CGFloat
+    /// The rest offsets of `settle.columns`; nil without a viewport to rest
+    /// in (no rubber band).
+    let range: ClosedRange<CGFloat>?
+    /// The viewport's height: the rubber band's dimension.
+    let dimension: CGFloat
+
+    /// `drawn`: the state on screen when the finger takes the grid; the
+    /// finger holds the content under `finger` there.
+    init(
+        settle: ExploreGallerySettle,
+        origin: Double,
+        drawn: ExploreGalleryZoomState,
+        finger: CGPoint,
+        arrangements: ExploreGalleryArrangements,
+        viewport: ExploreGalleryViewport?
+    ) {
+        self.settle = settle
+        self.origin = origin
+        let pose = arrangements.pose(of: settle.columns, in: drawn)
+        held = pose.restPoint(finger)
+        fingerStart = finger.y
+        if let viewport, viewport.size.height > 0 {
+            range = viewport.offsetRange(contentHeight: settle.contentHeight)
+            dimension = viewport.size.height
+        } else {
+            range = nil
+            dimension = 0
+        }
+        // The rubber band's own position for the offset on screen, so taking
+        // the grid while it is past an end moves nothing.
+        rawOffsetStart = Self.unbanded(held.y - finger.y, range: range, dimension: dimension)
+    }
+
+    /// The same settle, taken over by another finger at `finger`: it holds
+    /// the content under that finger in `drawn`.
+    func retaken(
+        by finger: CGPoint,
+        drawn: ExploreGalleryZoomState,
+        arrangements: ExploreGalleryArrangements,
+        viewport: ExploreGalleryViewport?
+    ) -> ExploreGalleryFingerScroll {
+        ExploreGalleryFingerScroll(
+            settle: settle, origin: origin, drawn: drawn, finger: finger,
+            arrangements: arrangements, viewport: viewport
+        )
+    }
+
+    /// The content offset at rest scale that draws `held` at the height it
+    /// is drawn for a finger at `fingerY`: the finger's travel, with the
+    /// rubber band past the ends of the scroll range. Where the bars go.
+    func offset(fingerY: CGFloat) -> CGFloat {
+        Self.banded(rawOffsetStart - (fingerY - fingerStart), range: range, dimension: dimension)
+    }
+
+    /// The scale (log) and the position across of `settle`'s anchor at
+    /// `clock`, with their rates. Within a quarter pixel of rest they are
+    /// rest exactly, so the scroll ends on the rest pose.
+    func lateral(at clock: Double) -> (value: SIMD2<Double>, velocity: SIMD2<Double>) {
+        let time = clock - origin
+        if isLateralSettled(at: clock) {
+            return (SIMD2(settle.target.x, settle.target.y), .zero)
+        }
+        let (value, rate) = settle.components(at: max(time, 0))
+        return (SIMD2(value.x, value.y), SIMD2(rate.x, rate.y))
+    }
+
+    /// True once the scale and the position across are within a quarter
+    /// pixel of rest and too slow to leave it.
+    func isLateralSettled(at clock: Double) -> Bool {
+        let (value, rate) = settle.components(at: max(clock - origin, 0))
+        let pointTolerance = 1 / Double(max(settle.displayScale, 1)) / 4
+        let scaleTolerance = pointTolerance / 1_000
+        let omega = settle.spring.angularFrequency
+        return abs(value.x - settle.target.x) < scaleTolerance
+            && abs(value.y - settle.target.y) < pointTolerance
+            && abs(rate.x) < scaleTolerance * omega
+            && abs(rate.y) < pointTolerance * omega
+    }
+
+    /// The state for a finger at `fingerY` at `clock`.
+    func state(fingerY: CGFloat, clock: Double) -> ExploreGalleryZoomState {
+        let lateral = lateral(at: clock).value
+        let scale = CGFloat(exp(lateral.x))
+        let heldY = held.y - offset(fingerY: fingerY)
+        return ExploreGalleryZoomState(
+            columns: settle.columns,
+            pose: ExploreGalleryPose(
+                scale: scale,
+                translation: CGPoint(x: CGFloat(lateral.y) - scale * settle.anchor.x, y: heldY - scale * held.y)
+            ),
+            placements: settle.placements,
+            links: settle.links
+        )
+    }
+
+    /// Where `held` is drawn for a finger at `fingerY`: under it, less the
+    /// rubber band.
+    func heldViewportY(fingerY: CGFloat) -> CGFloat {
+        held.y - offset(fingerY: fingerY)
+    }
+
+    /// `UIScrollView`'s rubber band: past the end of the scroll range an
+    /// offset moves `(1 - 1 / (x * 0.55 / d + 1)) * d` for the finger's `x`.
+    static let rubberBandStiffness: CGFloat = 0.55
+
+    static func banded(_ raw: CGFloat, range: ClosedRange<CGFloat>?, dimension d: CGFloat) -> CGFloat {
+        guard let range, d > 0 else { return raw }
+        func band(_ x: CGFloat) -> CGFloat { (1 - 1 / (x * rubberBandStiffness / d + 1)) * d }
+        if raw < range.lowerBound {
+            return range.lowerBound - band(range.lowerBound - raw)
+        }
+        if raw > range.upperBound {
+            return range.upperBound + band(raw - range.upperBound)
+        }
+        return raw
+    }
+
+    static func unbanded(_ offset: CGFloat, range: ClosedRange<CGFloat>?, dimension d: CGFloat) -> CGFloat {
+        guard let range, d > 0 else { return offset }
+        func inverse(_ y: CGFloat) -> CGFloat {
+            let y = min(y, d * 0.999)
+            return d / rubberBandStiffness * y / (d - y)
+        }
+        if offset < range.lowerBound {
+            return range.lowerBound - inverse(range.lowerBound - offset)
+        }
+        if offset > range.upperBound {
+            return range.upperBound + inverse(offset - range.upperBound)
+        }
+        return offset
+    }
+}
+
 /// Turns touch positions into zoom states. Two touches set the scale from
-/// their distance and the position from their centroid; one touch pans at a
-/// fixed scale. A change in the number of touches re-anchors without moving
-/// anything on screen.
+/// their distance and the position from their centroid. One touch scrolls
+/// (`ExploreGalleryFingerScroll`): it moves the grid up and down with it and
+/// never across, while the zoom settles to rest under it (see "Explore never
+/// scrolls sideways" at the top of this file). A change in the number of
+/// touches re-anchors without moving anything on screen.
 struct ExploreGalleryPinchTracker: Equatable, Sendable {
     private(set) var state: ExploreGalleryZoomState
     /// The rest point (in `state.columns`) held under `referencePoint`.
     private(set) var anchor: CGPoint
-    /// The centroid of two touches, or the single touch.
+    /// The centroid of two touches. With one touch, where the content the
+    /// finger holds is drawn: at the finger's height (less the rubber band),
+    /// and across where the settle under it has carried that content.
     private(set) var referencePoint: CGPoint
+    /// While one finger is down.
+    private(set) var scroll: ExploreGalleryFingerScroll?
+    /// Where a settle under one finger rests, and how it springs.
+    let viewport: ExploreGalleryViewport?
+    let spring: ExploreGallerySpring
+    /// The gallery's clock at the last update: when its picture reaches the
+    /// screen. One finger's settle runs on it.
+    private(set) var clock: Double
     private(set) var touches: [CGPoint]
     /// The log item width the fingers ask for, before the rubber band.
     private(set) var rawLogWidth: CGFloat
@@ -1299,14 +1768,25 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     /// not lurch ahead of their last step.
     static let velocityIntervals: Double = 2.5
 
+    /// `settle`: the settle the touches grab and its time 0 on the clock,
+    /// which one finger lets run on under it. `clock`: the gallery's clock
+    /// now (`time` when nil). `viewport`: where a settle rests, for the
+    /// rubber band under one finger (none without it).
     init(
         state: ExploreGalleryZoomState,
         touches: [CGPoint],
         time: Double,
-        arrangements: ExploreGalleryArrangements
+        arrangements: ExploreGalleryArrangements,
+        viewport: ExploreGalleryViewport? = nil,
+        spring: ExploreGallerySpring = .standard,
+        settle: (settle: ExploreGallerySettle, origin: Double)? = nil,
+        clock: Double? = nil
     ) {
         let touches = Array(touches.prefix(2))
         self.touches = touches
+        self.viewport = viewport
+        self.spring = spring
+        self.clock = clock ?? time
         let referencePoint = Self.reference(of: touches)
         self.referencePoint = referencePoint
         rawLogWidth = arrangements.unrubberBanded(arrangements.effectiveLogWidth(state))
@@ -1322,6 +1802,20 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
             logWidth: arrangements.effectiveLogWidth(state),
             point: referencePoint
         )]
+        if touches.count == 1 {
+            // One finger: the settle it grabbed runs on under it, or one
+            // from here to rest.
+            let grabbed = settle ?? (
+                Self.settle(from: state, reference: referencePoint, velocity: .zero, arrangements: arrangements,
+                            viewport: viewport, spring: spring),
+                self.clock
+            )
+            // The picture on screen is the settle's at `clock`.
+            let drawn = grabbed.settle.state(at: max(self.clock - grabbed.origin, 0))
+            startScroll(grabbed, drawn: drawn, finger: touches[0], arrangements: arrangements)
+            self.warming = [grabbed.settle.columns]
+            samples = [Sample(time: time, logWidth: arrangements.effectiveLogWidth(self.state), point: self.referencePoint)]
+        }
     }
 
     /// The state for new touch positions. `replacingTouches` says the
@@ -1333,26 +1827,49 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         touches newTouches: [CGPoint],
         time: Double,
         arrangements: ExploreGalleryArrangements,
-        replacingTouches: Bool = false
+        replacingTouches: Bool = false,
+        clock: Double? = nil
     ) -> ExploreGalleryZoomState {
         let current = Array(newTouches.prefix(2))
         guard !current.isEmpty else { return state }
+        self.clock = clock ?? time
         if current.count == touches.count, !replacingTouches {
             move(to: current, time: time, arrangements: arrangements)
         } else if touches.count == 2, current.count == 1 {
-            // A finger lifted: hold the content under the remaining finger's
-            // last position, then follow it.
+            // A finger lifted: the pinch is released under the remaining
+            // finger, which holds the content under its last position, then
+            // scrolls.
             let remaining = Self.nearest(of: touches, to: current[0])
+            let settle = Self.settle(
+                from: state, reference: referencePoint, velocity: releaseVelocity(at: time),
+                arrangements: arrangements, viewport: viewport, spring: spring
+            )
             rebase(on: [remaining], arrangements: arrangements, time: time)
+            // The settle's first picture is the pinch's last, expressed on
+            // the arrangement it rests in.
+            startScroll((settle, self.clock), drawn: settle.state(at: 0), finger: remaining, arrangements: arrangements)
             move(to: current, time: time, arrangements: arrangements)
         } else if touches.count == 1, current.count == 2 {
             // A finger landed: first follow the finger that stayed down, then
             // measure the new pair from here.
             let staying = Self.nearest(of: current, to: touches[0])
             move(to: [staying], time: time, arrangements: arrangements)
+            scroll = nil
             rebase(on: current, arrangements: arrangements, time: time)
+        } else if current.count == 1, let scroll {
+            // Another finger took over from the one that lifted: the settle
+            // runs on under it, from the picture on screen.
+            let drawn = state
+            rebase(on: current, arrangements: arrangements, time: time)
+            startScroll((scroll.settle, scroll.origin), drawn: drawn, finger: current[0], arrangements: arrangements)
         } else {
             rebase(on: current, arrangements: arrangements, time: time)
+        }
+        if let scroll {
+            // Under one finger the zoom settles: its own arrangement is the
+            // one to have built, as in a settle.
+            warming = [scroll.settle.columns]
+            return state
         }
         warming = Self.warming(for: arrangements.effectiveLogWidth(state), velocity: releaseVelocity(at: time),
                                arrangements: arrangements)
@@ -1373,7 +1890,7 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
     /// it, a few frames after it becomes a neighbour, too soon to build a
     /// screenful of cells in. The ones in between are built too, so each
     /// joins from its neighbour and every crossfade on the way shares the
-    /// card under the fingers.
+    /// row under the fingers.
     static func warming(
         for x: CGFloat,
         velocity: ExploreGalleryVelocity,
@@ -1388,6 +1905,129 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
             warming.remove(nearest)
         }
         return warming
+    }
+
+    /// The state under one finger at `clock` with the finger where it last
+    /// was: the settle under it moves on between touches. Takes no velocity
+    /// sample (no touch moved).
+    @discardableResult
+    mutating func advance(clock: Double, arrangements: ExploreGalleryArrangements) -> ExploreGalleryZoomState {
+        guard let scroll, let finger = touches.first else { return state }
+        self.clock = clock
+        apply(scroll, fingerY: finger.y, arrangements: arrangements)
+        return state
+    }
+
+    /// The content offset at rest scale for the finger's height (with the
+    /// rubber band): where the bars go under one finger. Nil with two.
+    var scrollOffset: CGFloat? {
+        guard let scroll, let finger = touches.first else { return nil }
+        return scroll.offset(fingerY: finger.y)
+    }
+
+    /// How far the content the finger holds lags it, in points: the rubber
+    /// band past an end of the scroll range. Zero with two fingers.
+    var scrollBand: CGFloat {
+        guard let scroll, let finger = touches.first else { return 0 }
+        return finger.y - scroll.heldViewportY(fingerY: finger.y)
+    }
+
+    /// Under one finger past an end of the scroll range: how far the finger
+    /// pulls past it (the offset it asks for less the end, negative past
+    /// the top), how far the offset moves past it (the rubber band), and
+    /// the band's dimension. Nil with two fingers or no scroll range.
+    var scrollPull: (raw: CGFloat, banded: CGFloat, dimension: CGFloat)? {
+        guard let scroll, let finger = touches.first, let range = scroll.range else { return nil }
+        let raw = scroll.rawOffsetStart - (finger.y - scroll.fingerStart)
+        let end = min(max(raw, range.lowerBound), range.upperBound)
+        return (raw - end, scroll.offset(fingerY: finger.y) - end, scroll.dimension)
+    }
+
+    /// True while one finger is down and the settle under it is not yet at
+    /// rest at `clock`: its frames move without a touch.
+    func scrollSettles(at clock: Double) -> Bool {
+        guard let scroll else { return false }
+        return !scroll.isLateralSettled(at: clock)
+    }
+
+    /// What a release at `time` (the touches' clock) hands the settle, its
+    /// picture at `clock` (the gallery's): with two fingers the pinch as it
+    /// is; with one, the settle under it carried on to `clock`, the finger's
+    /// vertical speed for its glide, and the arrangement it rests in.
+    func release(
+        at time: Double,
+        clock: Double,
+        arrangements: ExploreGalleryArrangements
+    ) -> (state: ExploreGalleryZoomState, referencePoint: CGPoint, velocity: ExploreGalleryVelocity, columns: Int?) {
+        let velocity = releaseVelocity(at: time)
+        guard let scroll, let finger = touches.first else {
+            return (state, referencePoint, velocity, nil)
+        }
+        let lateral = scroll.lateral(at: clock)
+        let state = scroll.state(fingerY: finger.y, clock: clock)
+        let reference = CGPoint(x: CGFloat(lateral.value.y), y: scroll.heldViewportY(fingerY: finger.y))
+        return (
+            state,
+            reference,
+            ExploreGalleryVelocity(
+                logWidth: CGFloat(lateral.velocity.x),
+                point: CGVector(dx: CGFloat(lateral.velocity.y), dy: velocity.point.dy)
+            ),
+            scroll.settle.columns
+        )
+    }
+
+    /// A settle released from `state` with the touches at `reference`.
+    static func settle(
+        from state: ExploreGalleryZoomState,
+        reference: CGPoint,
+        velocity: ExploreGalleryVelocity,
+        arrangements: ExploreGalleryArrangements,
+        viewport: ExploreGalleryViewport?,
+        spring: ExploreGallerySpring
+    ) -> ExploreGallerySettle {
+        ExploreGallerySettle(
+            releasing: state,
+            referencePoint: reference,
+            velocity: velocity,
+            arrangements: arrangements,
+            viewport: viewport ?? ExploreGalleryViewport(
+                size: CGSize(width: arrangements.metrics.contentWidth, height: 0),
+                topInset: 0, leftInset: 0, bottomInset: 0
+            ),
+            spring: spring
+        )
+    }
+
+    private mutating func startScroll(
+        _ grabbed: (settle: ExploreGallerySettle, origin: Double),
+        drawn: ExploreGalleryZoomState,
+        finger: CGPoint,
+        arrangements: ExploreGalleryArrangements
+    ) {
+        let scroll = ExploreGalleryFingerScroll(
+            settle: grabbed.settle, origin: grabbed.origin, drawn: drawn, finger: finger,
+            arrangements: arrangements, viewport: viewport
+        )
+        self.scroll = scroll
+        touches = [finger]
+        apply(scroll, fingerY: finger.y, arrangements: arrangements)
+    }
+
+    /// Draws the state of `scroll` for a finger at `fingerY` at `clock`.
+    private mutating func apply(
+        _ scroll: ExploreGalleryFingerScroll,
+        fingerY: CGFloat,
+        arrangements: ExploreGalleryArrangements
+    ) {
+        state = scroll.state(fingerY: fingerY, clock: clock)
+        anchor = scroll.held
+        referencePoint = CGPoint(
+            x: state.pose.viewportPoint(scroll.held).x,
+            y: scroll.heldViewportY(fingerY: fingerY)
+        )
+        rawLogWidth = arrangements.unrubberBanded(arrangements.effectiveLogWidth(state))
+        startRawLogWidth = rawLogWidth
     }
 
     /// The velocity over the last `velocityIntervals` touch intervals
@@ -1453,6 +2093,16 @@ struct ExploreGalleryPinchTracker: Equatable, Sendable {
         arrangements: ExploreGalleryArrangements
     ) {
         touches = current
+        if current.count == 1, let scroll {
+            // One finger scrolls: it moves the grid up and down only, and the
+            // settle under it carries the scale and the position across.
+            apply(scroll, fingerY: current[0].y, arrangements: arrangements)
+            samples.append(Sample(time: time, logWidth: arrangements.effectiveLogWidth(state), point: referencePoint))
+            if samples.count > 32 {
+                samples.removeFirst(samples.count - 32)
+            }
+            return
+        }
         referencePoint = Self.reference(of: current)
         if current.count == 2, startDistance > 0 {
             let distance = max(Self.distance(of: current), 1)

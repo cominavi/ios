@@ -40,6 +40,8 @@ final class ExploreGalleryLayoutInvalidationContext: UICollectionViewLayoutInval
 @MainActor
 final class ExploreGalleryLayout: UICollectionViewLayout {
     static let headerKind = UICollectionView.elementKindSectionHeader
+    /// Above the cards of every arrangement (their z index is their column count).
+    static let headerZIndex = ExploreGalleryZoomGeometry.columnLevels.upperBound + 1
 
     /// How a zoom frame may change which cells exist.
     enum CellChanges {
@@ -80,7 +82,8 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// Cells built ahead per frame, shared by every arrangement in the frame.
     static let warmingBudget = 4
     /// Cells built ahead per frame at most, when the zoom moves so fast toward
-    /// an arrangement that the budget would not finish it before it fades in.
+    /// an arrangement that the budget would not finish it before it fades in,
+    /// and fewer when they cost more (`buildTimeBudget`).
     /// A cell built ahead in a pinch or settle frame costs about 0.11 ms of
     /// main-thread time when the collection view reuses one (median of 790
     /// frames, 0.2 ms at the 90th percentile; its card's layers configured
@@ -90,6 +93,16 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
     /// pinch's first frame, where a cell costs about twice as much, builds
     /// none ahead.
     static let warmingLimit = 10
+    /// The main-thread time the cells one zoom frame builds ahead may take
+    /// together, in seconds. A cell's cost is measured as the gallery builds
+    /// them (`noteCellBuild(seconds:)`), because it differs by device and
+    /// state: about 0.11 ms in portrait on an iPhone 17 Pro simulator, but
+    /// 0.8 to 1.2 ms for the first cells built after a rotation, so ten of
+    /// those would take a whole 120 Hz frame by themselves.
+    static let buildTimeBudget: CFTimeInterval = 0.003
+    /// What building one cell costs now, in seconds: an average of the
+    /// recent builds that rises fast and falls slowly. Nil before the first.
+    private(set) var cellBuildCost: CFTimeInterval?
     /// Cells retired per frame during a pinch, at rest and in a scroll.
     static let retireBudget = 4
     /// Cells retired per frame during a settle.
@@ -101,6 +114,31 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
 
     override class var invalidationContextClass: AnyClass {
         ExploreGalleryLayoutInvalidationContext.self
+    }
+
+    /// Takes the main-thread time of one cell build into `cellBuildCost`.
+    func noteCellBuild(seconds: CFTimeInterval) {
+        guard seconds.isFinite, seconds >= 0 else { return }
+        cellBuildCost = Self.updatedCellBuildCost(cellBuildCost, adding: seconds)
+    }
+
+    /// The average cost after one more build: half way toward a build that
+    /// cost more, a fifth of the way toward one that cost less, so a slow
+    /// spell caps the next frames at once and a fast one lifts the cap over
+    /// a few builds.
+    static func updatedCellBuildCost(_ cost: CFTimeInterval?, adding seconds: CFTimeInterval) -> CFTimeInterval {
+        guard let cost else { return seconds }
+        return cost + (seconds - cost) * (seconds > cost ? 0.5 : 0.2)
+    }
+
+    /// How many cells one zoom frame may build ahead at most, when one
+    /// costs `cellCost` seconds: as many as fit `buildTimeBudget`, at least
+    /// one, and no more than `warmingLimit`.
+    static func buildLimit(cellCost: CFTimeInterval?) -> Int {
+        guard let cellCost, cellCost > 0 else { return warmingLimit }
+        // A whole number of cells exactly fits: 0.003 / 0.001 is a hair
+        // under 3 in floating point.
+        return min(warmingLimit, max(1, Int(buildTimeBudget / cellCost + 1e-9)))
     }
 
     static func section(forColumns columns: Int) -> Int { columns - 1 }
@@ -163,8 +201,8 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
             layer.weight > 0 ? edgeLead : layer.lead
         }
         let holds = changes == .hold
-        var budget = holds ? 0 : Self.warmingBudget
-        var limit = holds ? 0 : Self.warmingLimit
+        var limit = holds ? 0 : Self.buildLimit(cellCost: cellBuildCost)
+        var budget = min(Self.warmingBudget, limit)
         var ahead: [Int: Set<Int>] = [:]
         var shown: [Int: Set<Int>] = [:]
         var leads: [Int: CGFloat] = [:]
@@ -586,7 +624,10 @@ final class ExploreGalleryLayout: UICollectionViewLayout {
         let height = arrangements.metrics.headerHeight
         let y = zoomFrame.map { collectionView.bounds.origin.y + $0.headerViewportY } ?? 0
         attributes.frame = CGRect(x: 0, y: y, width: arrangements.metrics.contentWidth, height: height)
-        attributes.zIndex = 0
+        // Over every card: a zoom near the top of the list holds the header
+        // with the bars (see `ExploreGalleryBarsMotion`), and the grid then
+        // passes under it, as it passes under the bars.
+        attributes.zIndex = Self.headerZIndex
         return attributes
     }
 }

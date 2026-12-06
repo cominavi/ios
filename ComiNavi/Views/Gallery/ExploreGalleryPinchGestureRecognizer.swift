@@ -10,8 +10,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// included. While the zoom still moves after a release
 /// (`beginsAtTouchDown` returns true) it begins as soon as a finger lands,
 /// the way a scroll view stops under a finger while it decelerates: that
-/// finger holds the grid, drags it, or pinches it with a second finger, and
-/// its touch never reaches a card as a tap.
+/// finger holds the grid, drags it up or down (never across), or pinches it
+/// with a second finger, and its touch never reaches a card as a tap.
 ///
 /// It follows the touches that are down by identity. UIKit's
 /// `location(ofTouch:)` goes by index: a finger that is lifting still counts
@@ -22,6 +22,11 @@ import UIKit.UIGestureRecognizerSubclass
 /// landed, takes a lifting touch's last position, drops the touch, and tells
 /// its owner at once, so the zoom re-anchors on the touches that remain in
 /// the same event.
+///
+/// It also measures each touch sequence (`sequenceTravel`,
+/// `sequenceTouchCount`), so a drag across the grid, which the scroll view
+/// does not take (it scrolls up and down only), or two fingers, never open
+/// the card under them as a tap would.
 @MainActor
 final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
     /// How far the distance between two fingers changes before they pinch.
@@ -49,6 +54,17 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
     /// The time of the last touch event, in `CACurrentMediaTime()` seconds.
     private(set) var eventTime: TimeInterval = 0
 
+    /// How far, in points, a touch of the current (or last) touch sequence
+    /// has moved from where it landed, at most. Kept after the sequence
+    /// ends, until the next one begins, so the collection view can still
+    /// read it when it selects a card on the last lift.
+    private(set) var sequenceTravel: CGFloat = 0
+    /// The most touches down at once in the current (or last) sequence.
+    private(set) var sequenceTouchCount = 0
+    /// Where each touch of the sequence landed, in window coordinates (a
+    /// scroll under it does not count as travel).
+    private var landings: [ObjectIdentifier: CGPoint] = [:]
+
     /// The touches the zoom follows: the first two that are still down.
     var trackedTouches: [UITouch] {
         Array(activeTouches.prefix(2))
@@ -61,7 +77,16 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         eventTime = event.timestamp
         let sequenceBegins = activeTouches.isEmpty
+        if sequenceBegins {
+            sequenceTravel = 0
+            sequenceTouchCount = 0
+            landings = [:]
+        }
         activeTouches.append(contentsOf: touches.sorted { $0.timestamp < $1.timestamp })
+        for touch in touches {
+            landings[ObjectIdentifier(touch)] = touch.location(in: nil)
+        }
+        sequenceTouchCount = max(sequenceTouchCount, activeTouches.count)
         if sequenceBegins {
             onSequenceBegan?()
         }
@@ -82,6 +107,7 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         eventTime = event.timestamp
+        noteTravel(of: touches)
         switch state {
         case .possible:
             guard activeTouches.count >= 2 else { return }
@@ -101,6 +127,7 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         eventTime = event.timestamp
+        noteTravel(of: touches)
         lift(touches)
     }
 
@@ -114,6 +141,14 @@ final class ExploreGalleryPinchGestureRecognizer: UIGestureRecognizer {
         activeTouches = []
         pairStartDistance = nil
         pairStart = nil
+    }
+
+    private func noteTravel(of touches: Set<UITouch>) {
+        for touch in touches {
+            guard let landing = landings[ObjectIdentifier(touch)] else { continue }
+            let point = touch.location(in: nil)
+            sequenceTravel = max(sequenceTravel, hypot(point.x - landing.x, point.y - landing.y))
+        }
     }
 
     private func startPair() {

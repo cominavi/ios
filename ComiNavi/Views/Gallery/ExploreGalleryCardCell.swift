@@ -359,9 +359,14 @@ final class ExploreGalleryCardTextImage: @unchecked Sendable {
                 let trimmed = content.favoriteColorLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
                 return Badge(color: $0.color, text: trimmed?.isEmpty == false ? trimmed : nil)
             }
-            let badgeKey = badge.map { "\($0.color)|\($0.text ?? "")" } ?? ""
+            // Only numbers and strings: interpolating an enum (`"\(detail)"`)
+            // asks the Swift runtime how to describe it, and once new images
+            // have loaded (as after a rotation) that lookup scans every
+            // protocol conformance in the app again. It cost the first card
+            // built after a rotation 2 to 6 ms.
+            let badgeKey = badge.map { "\($0.color.rawValue)|\($0.text ?? "")" } ?? ""
             key = [
-                "\(circle.id)", "\(width)", "\(scale)", "\(detail)",
+                "\(circle.id)", "\(width)", "\(scale)", detail.keyPart,
                 "\(traits.userInterfaceStyle.rawValue)", "\(traits.accessibilityContrast.rawValue)",
                 "\(traits.legibilityWeight.rawValue)",
                 "\(fonts.title.pointSize)", "\(fonts.penName.pointSize)",
