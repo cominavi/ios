@@ -7,6 +7,7 @@ preview page.
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -197,7 +198,142 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     for code, count in halls.items():
         if count > 1:
             problems.append(Problem(file, f"hall {code}", f"{count} hall features have this code"))
+    problems += connectivity_problems(document, file)
     return _dedupe(problems)
+
+
+# Connectivity ---------------------------------------------------------------
+# Walkways join where their outlines come this close. A doorway must lie this
+# close to each feature it connects, and a way up this close to a walkway or
+# hall on each level it lists.
+JOIN_TOLERANCE_METERS = 0.5
+DOORWAY_TOLERANCE_METERS = 1.0
+VERTICAL_TOLERANCE_METERS = 2.0
+
+
+def _space_lines(geometry: dict[str, Any]) -> tuple[list[Any], list[Any]]:
+    """(polygon rings, open lines) of a walkway or hall geometry."""
+    if geometry.get("type") == "Polygon":
+        return geometry["coordinates"], []
+    if geometry.get("type") == "LineString":
+        return [], [geometry["coordinates"]]
+    return [], []
+
+
+def _point_to_space(point: Sequence[float], geometry: dict[str, Any]) -> float:
+    rings, lines = _space_lines(geometry)
+    if rings and mapdata.point_in_polygon(point, rings):
+        return 0.0
+    return mapdata.distance_to_rings_meters(point, rings + lines)
+
+
+def _cross(p: Sequence[float], q: Sequence[float], r: Sequence[float]) -> float:
+    return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+
+def _edges(rings_and_lines: list[Any]) -> list[tuple[Sequence[float], Sequence[float]]]:
+    return [(a, b) for line in rings_and_lines for a, b in zip(line, line[1:])]
+
+
+def _space_distance(a: dict[str, Any], b: dict[str, Any]) -> float:
+    """Shortest distance in metres between two walkway or hall geometries: 0 when
+    they overlap or their edges cross."""
+    a_rings, a_lines = _space_lines(a)
+    b_rings, b_lines = _space_lines(b)
+    for e1, e2 in _edges(a_rings + a_lines):
+        for f1, f2 in _edges(b_rings + b_lines):
+            if (_cross(e1, e2, f1) > 0) != (_cross(e1, e2, f2) > 0) and \
+                    (_cross(f1, f2, e1) > 0) != (_cross(f1, f2, e2) > 0):
+                return 0.0
+    best = math.inf
+    for point in (p for line in a_rings + a_lines for p in line):
+        best = min(best, _point_to_space(point, b))
+    for point in (p for line in b_rings + b_lines for p in line):
+        best = min(best, _point_to_space(point, a))
+    return best
+
+
+def connectivity_problems(document: Any, file: str = "base map") -> list[Problem]:
+    """Join the walkways and halls of each level into one network.
+
+    On a level, two walkways join where they overlap or touch, and a doorway
+    joins the two features it connects. A way up joins the walkway or hall it
+    stands on at each of its levels. A doorway away from a feature it connects
+    is an error. A hall or walkway that the largest network does not reach, and
+    a way up with nothing to stand on at one of its levels, are warnings: the
+    map is still being drawn.
+    """
+    spaces = {
+        _props(f)["id"]: f for f in _features(document)
+        if _props(f).get("class") in ("walkway", "hall") and isinstance(f.get("geometry"), dict)
+    }
+    parent: dict[tuple[str, int], tuple[str, int]] = {}
+
+    def find(node: tuple[str, int]) -> tuple[str, int]:
+        parent.setdefault(node, node)
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    def union(a: tuple[str, int], b: tuple[str, int]) -> None:
+        parent[find(a)] = find(b)
+
+    for fid, feature in spaces.items():
+        for level in _props(feature).get("levels") or []:
+            find((fid, level))
+    problems: list[Problem] = []
+
+    walkways = [fid for fid, f in spaces.items() if _props(f).get("class") == "walkway"]
+    for i, a in enumerate(walkways):
+        for b in walkways[i + 1:]:
+            shared = set(_props(spaces[a]).get("levels") or []) & set(_props(spaces[b]).get("levels") or [])
+            if shared and _space_distance(spaces[a]["geometry"], spaces[b]["geometry"]) <= JOIN_TOLERANCE_METERS:
+                for level in shared:
+                    union((a, level), (b, level))
+
+    for feature in _features(document):
+        props = _props(feature)
+        where = str(props.get("id", "?"))
+        geometry = feature.get("geometry") or {}
+        if geometry.get("type") != "Point":
+            continue
+        point = geometry["coordinates"]
+        levels = props.get("levels") or []
+        if props.get("class") == "doorway":
+            targets = [t for t in props.get("connects") or [] if t in spaces]
+            for target in targets:
+                distance = _point_to_space(point, spaces[target]["geometry"])
+                if distance > DOORWAY_TOLERANCE_METERS:
+                    problems.append(Problem(file, where, f"is {distance:.1f} m from {target!r}, which it connects"))
+            if len(targets) == 2:
+                for level in set(levels) & set(_props(spaces[targets[0]]).get("levels") or []) & \
+                        set(_props(spaces[targets[1]]).get("levels") or []):
+                    union((targets[0], level), (targets[1], level))
+        elif props.get("class") == "vertical":
+            ends = []
+            for level in levels:
+                near = [fid for fid, f in spaces.items() if level in (_props(f).get("levels") or [])
+                        and _point_to_space(point, f["geometry"]) <= VERTICAL_TOLERANCE_METERS]
+                if not near:
+                    problems.append(Problem(file, where, f"has no walkway or hall within "
+                                            f"{VERTICAL_TOLERANCE_METERS:g} m on level {level}", "warning"))
+                ends += [(fid, level) for fid in near]
+            for a, b in zip(ends, ends[1:]):
+                union(a, b)
+
+    groups: dict[tuple[str, int], list[tuple[str, int]]] = {}
+    for node in list(parent):
+        groups.setdefault(find(node), []).append(node)
+    if len(groups) > 1:
+        main = max(groups.values(), key=len)
+        for members in sorted(groups.values(), key=lambda m: sorted(m)):
+            if members is main:
+                continue
+            names = ", ".join(f"{fid} ({level}F)" for fid, level in sorted(members))
+            problems.append(Problem(file, f"level {sorted({level for _, level in members})}",
+                                    f"not reached from the main network ({len(main)} spaces): {names}", "warning"))
+    return problems
 
 
 def check_event_layer(document: Any, file: str = "event layer", basemap: Any = None) -> list[Problem]:

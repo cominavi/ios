@@ -79,7 +79,7 @@ python3 -m unittest discover -s Tools/MapPreview/tests             # the checks'
 
 | Check | Fails when |
 |---|---|
-| Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a doorway's `connects` or a label's `labelFor` does not resolve. |
+| Base map | The schema is broken; an id repeats; a ring is open or clockwise; a position has more than 7 decimals; a doorway's `connects` or a label's `labelFor` does not resolve; a doorway is more than 1 m from a feature it connects. Warns when a hall or walkway is not reached from the largest network, and when a way up has no walkway or hall within 2 m on one of its levels. In the network, walkways on a level join where they overlap or come within 0.5 m, a doorway joins the two features it connects, and a way up joins the floors it stands on. |
 | Event layer | The schema is broken; a feature or ticket has no `source` with a `url` or a `document` and `page`, or no `checkedOn`; a `hall`, `via`, `continuesTo`, ticket or day does not resolve. |
 | Registration | The schema is broken; a hall is not in the base map; a stored residual, RMS or transform, of a hall or of a region, disagrees with a refit of the points by more than 5 cm. |
 | Tables | With a catalog: a table of a registered hall lies more than 5 cm outside its hall polygon. Skipped without a catalog, as in CI. Warns when the catalog is not the one the points were taken from, a hall with tables has no registration, or a region holds none of its hall's tables. |

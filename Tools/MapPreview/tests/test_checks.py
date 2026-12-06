@@ -43,6 +43,30 @@ class BaseMapTests(unittest.TestCase):
     def test_fixture_is_valid(self) -> None:
         self.assertEqual(messages(checks.check_basemap(self.base)), [])
 
+    def test_doorway_away_from_its_hall_fails(self) -> None:
+        feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"] = [139.7951, 35.6288]
+        self.assertIn("doorway.w1-atrium-1: is 9.0 m from 'hall.w1', which it connects",
+                      messages(checks.check_basemap(self.base)))
+
+    def test_hall_without_doorway_is_not_reached(self) -> None:
+        self.base["features"] = [f for f in self.base["features"] if f["properties"]["id"] != "doorway.w1-atrium-1"]
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertTrue(any("not reached from the main network" in w and "hall.w1 (1F)" in w for w in warnings), warnings)
+
+    def test_doorway_joins_hall_and_walkway(self) -> None:
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertFalse(any("hall.w1 (1F)" in w for w in warnings), warnings)
+
+    def test_way_up_joins_levels(self) -> None:
+        # The plaza stairs stand on nothing; put them on the plaza (2F) and the atrium (1F).
+        for f in self.base["features"]:
+            if f["properties"]["id"] == "walkway.entrance-plaza":
+                f["geometry"]["coordinates"] = [[[139.7945, 35.6286], [139.7955, 35.6286], [139.7955, 35.6292],
+                                                  [139.7945, 35.6292], [139.7945, 35.6286]]]
+        feature(self.base, "vertical.plaza-stairs-1")["geometry"]["coordinates"] = [139.7952, 35.6289]
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertFalse(any("walkway.entrance-plaza (2F)" in w for w in warnings), warnings)
+
     def test_unknown_class_fails(self) -> None:
         feature(self.base, "facility.west-2f-toilet-1")["properties"]["class"] = "pharmacy"
         self.assertTrue(any("pharmacy" in m for m in messages(checks.check_basemap(self.base))))
