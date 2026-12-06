@@ -461,6 +461,22 @@ class TableTests(unittest.TestCase):
         # The table's east edge at 1810 is 10 units (about 35 cm) past the wall.
         self.assertEqual(len(messages(self.run_check([(1770, 100)]))), 1)
 
+    def test_overlapping_tables_fail(self) -> None:
+        # ア02 starts halfway across ア01 (20 of its 40 units, about 70 cm).
+        errors = messages(self.run_check([(100, 100), (120, 100)]))
+        self.assertEqual(len(errors), 1)
+        self.assertRegex(errors[0], r"^西１ \(hall\.w1\): tables ア01 and ア02 overlap by 0\.\d\d m$")
+
+    def test_tables_that_share_an_edge_pass(self) -> None:
+        self.assertEqual(messages(self.run_check([(100, 100), (140, 100), (100, 140)])), [])
+
+    def test_region_that_moves_a_table_onto_another_fails(self) -> None:
+        # The region halves ア02's units: (2000, 100) lands at (1000, 50), onto ア03.
+        self._region_for_table_two()
+        errors = messages(self.run_check([(100, 100), (2000, 100), (1005, 50)]))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("tables ア02 and ア03 overlap", errors[0])
+
     def test_other_catalog_warns(self) -> None:
         make_catalog(self.path, [(100, 100)])
         problems = checks.check_tables(self.registration | {"catalogSha256": "0" * 64}, self.base, mapdata.open_catalog(self.path))
@@ -613,3 +629,34 @@ class RepositoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OverlapDepthTests(unittest.TestCase):
+    """The separating axis test behind the overlap check."""
+
+    square = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]
+
+    def test_overlap_reports_its_depth(self) -> None:
+        moved = [(x + 1.5, y) for x, y in self.square]
+        self.assertAlmostEqual(checks.overlap_depth(self.square, moved), 0.5)
+
+    def test_shared_edge_is_not_an_overlap(self) -> None:
+        moved = [(x + 2.0, y) for x, y in self.square]
+        self.assertAlmostEqual(checks.overlap_depth(self.square, moved), 0.0)
+
+    def test_turned_table_past_the_corner_is_separate(self) -> None:
+        # The boxes around the two overlap; the diagonal axis separates them.
+        diamond = [(3.0, 2.5), (4.0, 3.5), (3.0, 4.5), (2.0, 3.5)]
+        self.assertLess(checks.overlap_depth(self.square, diamond), 0)
+
+
+class CatalogPathTests(unittest.TestCase):
+    def test_lfs_pointer_is_not_a_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            pointer = Path(directory) / "main.sqlite"
+            pointer.write_text("version https://git-lfs.github.com/spec/v1\n")
+            self.assertFalse(mapdata.is_sqlite(pointer))
+            catalog = Path(directory) / "real.sqlite"
+            make_catalog(catalog, [(100, 100)])
+            self.assertTrue(mapdata.is_sqlite(catalog))
+            self.assertFalse(mapdata.is_sqlite(Path(directory) / "missing.sqlite"))

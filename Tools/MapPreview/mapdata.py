@@ -44,9 +44,22 @@ def registration_path(comiket_no: int) -> Path:
 
 
 def default_catalog_path(comiket_no: int) -> Path:
-    """The collector's catalog seed, a sibling checkout of this repository."""
+    """The bundled demo catalog when it is checked out, else the collector's
+    catalog seed, a sibling checkout of this repository."""
+    demo = PROJECT_ROOT / "ComiNavi" / "Resources" / "DemoCatalogs" / f"C{comiket_no}" / f"demo-c{comiket_no}-main.sqlite"
+    if is_sqlite(demo):
+        return demo
     # A worktree such as ~/repos/cominavi/ios-wt-x sits next to ~/repos/cominavi/collector.
     return PROJECT_ROOT.parent / "collector" / "out" / "catalog-seed" / f"webcatalog{comiket_no}.db"
+
+
+def is_sqlite(path: Path) -> bool:
+    """False for a missing file and for a Git LFS pointer that was not pulled."""
+    try:
+        with path.open("rb") as file:
+            return file.read(16) == b"SQLite format 3\x00"
+    except OSError:
+        return False
 
 
 def discover_simulator_database(comiket_no: int, name: str) -> Path | None:
