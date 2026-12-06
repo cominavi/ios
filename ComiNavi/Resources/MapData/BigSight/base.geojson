@@ -10976,8 +10976,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7963801,
-     35.6313132
+     139.7966604,
+     35.6314158
     ]
    },
    "properties": {
@@ -10994,7 +10994,7 @@
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
-     "note": "The floor guide's first-aid mark: East Galleria 1F at E4's end; the room beside the stair at the end of E4 on the venue's East 4 plan (E_E4_c.pdf); the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+     "note": "The floor guide's first-aid mark: East Galleria 1F at E4's end. The Comiket 107 catalog notes' East Halls map (p13) draws it in the row of rooms between the Galleria and E4, about four fifths of E4's width from E5: the plan's room at x 418-432 beside the Galleria stair; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
     },
     "checkedOn": "2026-12-06"
    }
