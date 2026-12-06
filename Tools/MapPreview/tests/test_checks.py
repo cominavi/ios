@@ -576,6 +576,45 @@ def make_catalog(path: Path, tables: list[tuple[int, int]], comiket_no: int = 10
     connection.close()
 
 
+class ReuseTests(unittest.TestCase):
+    """`build_registration.py --like`: an earlier event's points apply only to the same layout."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "MapData" / "basemap"))
+        import build_registration
+
+        self.build = build_registration
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "main.sqlite"
+        make_catalog(self.path, [(100, 100)], comiket_no=109)
+
+    def add(self, sql: str, *rows: tuple) -> None:
+        connection = sqlite3.connect(self.path)
+        connection.executemany(sql, rows or [()])
+        connection.commit()
+        connection.close()
+
+    def test_the_same_layout_matches(self) -> None:
+        self.assertEqual(self.build.layout_differences(mapdata.open_catalog(self.path), 108), [])
+
+    def test_a_map_drawn_at_another_size_differs(self) -> None:
+        self.add("UPDATE ComiketMapWC SET h2 = 2560")
+        differences = self.build.layout_differences(mapdata.open_catalog(self.path), 108)
+        self.assertTrue(any(d.startswith("map W12 is (3600, 2560, 0)") for d in differences), differences)
+
+    def test_a_region_block_in_another_hall_does_not_count(self) -> None:
+        # Block ふ has tables in 西２ only; a 西１ region that names it is missing them.
+        self.add("INSERT INTO ComiketAreaWC VALUES (?, ?, 3, 900, 0, 900, 1340, 1800, 0, 1800, 2680, 'W2')", (8, "西２"))
+        self.add("INSERT INTO ComiketBlockWC VALUES (?, ?, 8)", (2, "ふ"))
+        self.add("INSERT INTO ComiketLayoutWC VALUES (2, ?, ?, 100, 1, 3, 8)", (1, 2000), (2, 2100))
+        catalog = mapdata.open_catalog(self.path)
+        self.assertEqual(self.build.missing_region_tables(catalog, "W1", [{"blocks": ["ふ"]}]), ["W1: block ふ"])
+        self.assertEqual(self.build.missing_region_tables(catalog, "W2", [{"blocks": ["ふ"], "spaces": [1, 2]}]), [])
+        self.assertEqual(self.build.missing_region_tables(catalog, "W2", [{"blocks": ["ふ"], "spaces": [1, 3]}]),
+                         ["W2: ふ01-03"])
+
+
 class TableTests(unittest.TestCase):
     """The acceptance criterion: the check fails when a table lies outside its hall."""
 
