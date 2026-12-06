@@ -55,7 +55,14 @@ These launch arguments change a scenario for Profile work:
 - `-cominavi-scenario-circlems refused` makes every copy to Circle.ms fail
   with `provider_credential_unavailable`, as the service answers when
   Circle.ms refuses the connection it keeps. The Circle.ms page then says
-  "Couldn't connect" and offers Sign In Again.
+  "Couldn't connect to Circle.ms" and offers Sign In Again under Copy Now.
+  `sign-in` makes every copy fail as when Circle.ms asks to sign in again
+  (`circlems_reauthorization_required`, 401, a code the service does not
+  send yet; profile-v2 §7): the page says "Sign in to
+  Circle.ms again", Sign In Again is its one action, copying pauses, and
+  Needs Your Attention lists it. `offline` makes every copy fail without a
+  connection: "The last copy didn't finish". Turn on Copy Automatically or
+  tap Copy Now to reach these states.
 - `-cominavi-scenario-plans slow` makes every Shared Plans request take
   3 s instead of 120 ms, so loading states stay on screen long enough to
   see, for example "Checking your plans…" in Delete Account.
