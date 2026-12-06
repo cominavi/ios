@@ -31,6 +31,12 @@ enum VectorVenueStyle {
     static let tablesSourceID = "venue-tables"
     static let blockLabelsSourceID = "venue-block-labels"
     static let venueLayerPrefix = "venue-"
+    /// The "to 4F" text beside stairs, escalators and elevators
+    /// (`docs/design/map-vector.md`, "Base map classes"). The app adds this
+    /// layer after `venue-vertical-letter`: its text depends on the level,
+    /// which a style file cannot hold.
+    static let verticalDestinationLayerID = "venue-vertical-destination"
+    static let verticalLetterLayerID = "venue-vertical-letter"
 
     // MARK: Composition (pure; tested)
 
@@ -64,8 +70,50 @@ enum VectorVenueStyle {
         style["sources"] = sources
         style["layers"] =
             maskingOpenStreetMapSymbols(americanaLayers, site: site)
-            + venueLayers.map { layer(layer: $0, level: level, day: day) }
+            + withVerticalDestinationLayer(venueLayers).map { layer(layer: $0, level: level, day: day) }
         return style
+    }
+
+    /// The venue layers with `venue-vertical-destination` after the
+    /// letters of the stairs, escalators and elevators, in their colour on
+    /// the halo of the facility names.
+    static func withVerticalDestinationLayer(_ layers: [[String: Any]]) -> [[String: Any]] {
+        guard let index = layers.firstIndex(where: { $0["id"] as? String == verticalLetterLayerID }) else {
+            return layers
+        }
+        let letter = layers[index]
+        let circlePaint = layers.first { $0["id"] as? String == "venue-vertical" }?["paint"] as? [String: Any]
+        let labelPaint = layers.first { $0["id"] as? String == "venue-facility-label" }?["paint"] as? [String: Any]
+        let destination: [String: Any] = [
+            "id": verticalDestinationLayerID,
+            "type": "symbol",
+            "source": letter["source"] ?? baseSourceID,
+            "minzoom": letter["minzoom"] ?? 16.5,
+            "metadata": letter["metadata"] ?? [:],
+            "layout": [
+                "text-field": verticalDestinationText(level: VenueStyleFilter.defaultLevel),
+                "text-font": ["Americana-Bold"],
+                "text-size": 10,
+                "text-offset": [0, 1.1],
+                "text-anchor": "top",
+                "text-rotation-alignment": "viewport",
+                "text-pitch-alignment": "viewport",
+            ] as [String: Any],
+            "paint": [
+                "text-color": circlePaint?["circle-color"] ?? "hsl(220, 62%, 42%)",
+                "text-halo-color": labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)",
+                "text-halo-width": 1.4,
+            ] as [String: Any],
+        ]
+        var result = layers
+        result.insert(destination, at: index + 1)
+        return result
+    }
+
+    /// The text of `venue-vertical-destination` on `level`: the property
+    /// that `VenueLevels.withVerticalDestinations` wrote, or none.
+    static func verticalDestinationText(level: Int) -> [Any] {
+        ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
     }
 
     /// Americana layers with every symbol layer kept out of the site.
@@ -130,7 +178,9 @@ enum VectorVenueStyle {
         let style = try compose(
             americana: loadStyle(named: americanaStyleName(for: appearance), bundle: bundle),
             venue: loadStyle(named: venueStyleName(for: appearance), bundle: bundle),
-            baseMap: VenueBaseMap.withLabels(VenueBaseMap.load(bundle: bundle), language: language),
+            baseMap: VenueLevels.withVerticalDestinations(
+                VenueBaseMap.withLabels(VenueBaseMap.load(bundle: bundle), language: language)
+            ),
             level: level
         )
         let data = try JSONSerialization.data(withJSONObject: style)
@@ -144,10 +194,14 @@ enum VectorVenueStyle {
     /// venue style gives the filters.
     @MainActor
     static func apply(level: Int, day: Int? = nil, to style: MLNStyle, bundle: Bundle = .main) {
-        guard let venue = try? loadStyle(named: venueStyleName(for: .light), bundle: bundle) else { return }
+        guard var venue = try? loadStyle(named: venueStyleName(for: .light), bundle: bundle) else { return }
+        venue["layers"] = withVerticalDestinationLayer((venue["layers"] as? [[String: Any]]) ?? [])
         for (id, filter) in filters(venue: venue, level: level, day: day) {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)
+        }
+        if let destination = style.layer(withIdentifier: verticalDestinationLayerID) as? MLNSymbolStyleLayer {
+            destination.text = NSExpression(mglJSONObject: verticalDestinationText(level: level))
         }
     }
 }
