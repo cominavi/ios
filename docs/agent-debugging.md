@@ -169,6 +169,26 @@ letters, and the OpenStreetMap footways. The facility icons stay until the base
 map has facilities of its own. The hall badges fade out from zoom 14.5, where
 the vector hall names take over; their VoiceOver buttons stay.
 
+### Event layer
+
+With the switch on, the map also draws the Comiket's event layer
+(cominavi/cominavi#83, `ComiNavi/Features/Map/EventLayer/`): entrances,
+waiting areas, routes, event areas and hall purposes, with a fixed line that
+dates the official information. The app reads the cached file or the bundled
+snapshot (`MapData/EventLayers/comiket-<N>.json`), whichever is newer, and asks
+the service again at launch and on each return to the foreground. Only C109
+has a layer, so the C104 demo shows nothing unless it borrows C109's:
+
+```sh
+$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap YES -cominavi.map.eventLayerComiket 109
+```
+
+To try a changed file, run the server locally (`docs/local-service.md`), edit
+`src/lib/event-layer/data/comiket-109.json` there, add
+`-cominavi-service-origin http://127.0.0.1:4380`, and send the app to the
+background and back. An unreachable origin shows the offline first launch: the
+bundled snapshot. The store logs under the category `EventLayer`.
+
 ## Logs
 
 ```sh
