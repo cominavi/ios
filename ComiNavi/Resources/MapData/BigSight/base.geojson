@@ -11578,8 +11578,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7926576,
-     35.6315466
+     139.7927482,
+     35.6314287
     ]
    },
    "properties": {
@@ -11598,7 +11598,7 @@
      "kind": "osm",
      "url": "https://www.openstreetmap.org/way/438228292",
      "osm": "way/438228292",
-     "note": "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F), at their foot; the escalator beside them is way 181086815"
+     "note": "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F); the escalator beside them is way 181086815"
     },
     "checkedOn": "2026-12-06"
    }

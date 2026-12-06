@@ -447,7 +447,7 @@ PATH_NAMES = {
     "sidewalk": ("歩道", "Sidewalk"), "crossing": ("横断歩道", "Pedestrian crossing"), None: ("歩行者通路", "Footway"),
 }
 PATH_NAMES_EN = {"センタープロムナード": "Center Promenade", "イーストプロムナード": "East Promenade"}
-# A way up is a point at the middle of its flight (an OpenStreetMap flight may name a node instead); `levels` are the floors it joins.
+# A way up is a point at the middle of its flight; `levels` are the floors it joins.
 # --- Ways up: official plan ---------------------------------------------------
 # Each point is the plan's own label: "UP" on page 1 at the foot of a flight,
 # "DWON" on page 2 at its head, "EV" at an elevator. A galleria point is the
@@ -516,13 +516,14 @@ PLAN_VERTICALS = [
      "エントランスホールエレベーター", "Entrance Hall elevator", "Beside the Entrance Hall stairs"),
 ]
 
-# (id, kind, levels, way, node, ja, en, note): the point is the node, or the
-# middle of the way for None. The Yagura Bridge's area covers its stairs, so
-# their foot (the node they share with the East Promenade) stands on both floors.
+# (id, kind, levels, way, ja, en, note): the point is the middle of the way.
+# The Yagura Bridge north stairs are 31 m long, so the middle is 15 m from the
+# East Promenade at their foot: check.py does not join the street paths to the
+# venue there. One point cannot mark both ends of a long flight.
 OSM_VERTICALS = [
-    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292, 4359605797,
+    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292,
      "やぐら橋北側階段", "Yagura Bridge north stairs",
-     "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F), at their foot; "
+     "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F); "
      "the escalator beside them is way 181086815"),
 ]
 
@@ -864,7 +865,7 @@ def build(osm_path, paths_path):
         tags = way["tags"]
         footway = tags.get("footway")
         if "name" in tags:
-            ja, en = tags["name"], tags.get("name:en") or PATH_NAMES_EN[tags["name"]]
+            ja, en = tags["name"], tags.get("name:en") or PATH_NAMES_EN.get(tags["name"], tags["name"])
         else:
             ja, en = PATH_NAMES[footway if footway in PATH_NAMES else None]
         features.append(feature(
@@ -917,10 +918,9 @@ def build(osm_path, paths_path):
             point(*plan_to_lnglat(x, y, building, page)), id=fid, **{"class": "vertical"}, kind=kind,
             levels=levels, name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
 
-    for fid, kind, levels, way_id, at, ja, en, note in OSM_VERTICALS:
+    for fid, kind, levels, way_id, ja, en, note in OSM_VERTICALS:
         ends = [nodes[n] for n in ways[way_id]["nodes"]]
-        assert at is None or at in ways[way_id]["nodes"], fid
-        mid = nodes[at] if at else (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
+        mid = (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
         features.append(feature(
             point(*mid), id=fid, **{"class": "vertical"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
