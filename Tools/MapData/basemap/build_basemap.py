@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import math
+import sys
 
 CHECKED_ON = "2026-12-06"
 
@@ -188,12 +189,26 @@ OSM_BUILDINGS = [
 # per-edge review): the east side of E7/E8, along the road, lies 2.2-2.7 m
 # outside OpenStreetMap's on its three segments (2.5 m, length-weighted), and
 # the other sides agree within 1 m.
+# Each shift keeps the node's position it was measured from: when an
+# OpenStreetMap refresh moves the node, the build stops, so the edge is
+# measured again rather than moved twice.
+_E78_EAST = (2.499, 0.065)
 OSM_NODE_SHIFTS = {
-    577366022: {n: (2.499, 0.065) for n in (5535172612, 5535172620, 5535172609, 5535173228)},
+    577366022: {
+        5535172612: ((139.7998895, 35.6320285), _E78_EAST),
+        5535172620: ((139.7998655, 35.6327872), _E78_EAST),
+        5535172609: ((139.7998568, 35.6330618), _E78_EAST),
+        5535173228: ((139.7998165, 35.6343336), _E78_EAST),
+    },
 }
 
 
-def _shifted(lng, lat, east, north):
+def _shifted(node, position, shift):
+    measured, (east, north) = shift
+    if tuple(position) != measured:
+        sys.exit(f"OpenStreetMap node {node} moved from {measured} to {tuple(position)}: measure the edge "
+                 "against the aerial photo again (measure_outlines.py) and update OSM_NODE_SHIFTS")
+    lng, lat = position
     return lng + east / (111320.0 * math.cos(math.radians(lat))), lat + north / 110540.0
 
 
@@ -947,7 +962,7 @@ def build(osm_path, paths_path):
     for fid, kind, way_id, name in OSM_BUILDINGS:
         way = ways[way_id]
         shifts = OSM_NODE_SHIFTS.get(way_id, {})
-        ring = [_shifted(*nodes[n], *shifts[n]) if n in shifts else nodes[n] for n in way["nodes"]]
+        ring = [_shifted(n, nodes[n], shifts[n]) if n in shifts else nodes[n] for n in way["nodes"]]
         building_rings.append(ring)
         features.append(feature(
             polygon(ring), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
