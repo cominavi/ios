@@ -214,6 +214,12 @@ final class MapScreenModel {
     /// levels and no level switcher.
     @ObservationIgnored let levelResolver: VenueLevelResolver?
     @ObservationIgnored private let levelDefaults: UserDefaults
+    /// How venues and tables are placed; nil reads `VectorBaseMapSwitch` on
+    /// each load. Tests set a registration of their own.
+    @ObservationIgnored private let placementOverride: VenuePlacementSource?
+    private var placementSource: VenuePlacementSource {
+        placementOverride ?? .current(eventNumber: eventNumber)
+    }
     static let venueLevelDefaultsKey = "cominavi.map.venueLevel"
     @ObservationIgnored private let artworkCache = NSCache<NSNumber, CGImage>()
     @ObservationIgnored private var sceneCache: [CatalogMapScene.ID: CatalogMapScene] = [:]
@@ -269,12 +275,14 @@ final class MapScreenModel {
         bookmarkSyncCoordinator: BookmarkSyncCoordinator? = nil,
         primarySharedPlanProvider: (any PrimarySharedPlanCircleProviding)? = nil,
         levelResolver: VenueLevelResolver? = nil,
-        levelDefaults: UserDefaults = .standard
+        levelDefaults: UserDefaults = .standard,
+        placementSource: VenuePlacementSource? = nil
     ) {
         self.days = days
         self.eventNumber = eventNumber
         self.levelResolver = levelResolver ?? .current(eventNumber: eventNumber)
         self.levelDefaults = levelDefaults
+        placementOverride = placementSource
         let storedLevel = levelDefaults.integer(forKey: Self.venueLevelDefaultsKey)
         venueLevel = VenueStyleFilter.levels.contains(storedLevel) ? storedLevel : VenueStyleFilter.defaultLevel
         let initialDay = selectedDay ?? days.first?.dayIndex ?? 1
@@ -337,6 +345,7 @@ final class MapScreenModel {
         let halls = halls
         let cachedScenes = sceneCache
         let eventNumber = eventNumber
+        let placementSource = placementSource
         // The vector map draws an open hall inside the campus too, so a hall
         // opened on another day (a day change from an open hall) still needs
         // the whole campus; its scenes carry no raster to fall back on.
@@ -376,7 +385,7 @@ final class MapScreenModel {
                             day: day,
                             halls: halls,
                             scenes: scenes,
-                            placement: .current(eventNumber: eventNumber)
+                            placement: placementSource
                         )
                     else {
                         throw MapScreenError.missingCampusVenues
@@ -547,7 +556,7 @@ final class MapScreenModel {
                 day: day,
                 halls: halls,
                 scenes: scenes,
-                placement: .current(eventNumber: eventNumber)
+                placement: placementSource
             )
         else {
             throw MapScreenError.missingCampusVenues
@@ -567,10 +576,14 @@ final class MapScreenModel {
         }
     }
 
+    /// Shows the attendee's position. With the vector map the map changes to
+    /// the level of the space they are at, as it does for a selected circle
+    /// (cominavi/cominavi#84).
     func locateUser(_ user: LocatedMapUser) {
         locatedUser = user
         selection = nil
         setSearchPresented(false)
+        showLevel(of: user)
 
         guard scope != .venue || selectedMapID != user.sceneID.mapID else { return }
         select(mapID: user.sceneID.mapID)
@@ -588,7 +601,13 @@ final class MapScreenModel {
             locateUser(user)
             return
         }
+        let previousLevels = levels(of: current)
         locatedUser = user
+        // The level follows the attendee into a hall on another level. While
+        // they stay on the same level, a level they chose themselves stays.
+        if levels(of: user) != previousLevels {
+            showLevel(of: user)
+        }
     }
 
     func show(_ destination: MapDestination) {
@@ -598,6 +617,22 @@ final class MapScreenModel {
         if let table = loadedTable(destination.tableID, in: destination.sceneID) {
             showLevel(of: table, mapID: destination.sceneID.mapID)
         }
+    }
+
+    /// Shows a shared location (a friend's link, or "Show on map" in a
+    /// circle's details or Shared Plans) as the destination, on the level of
+    /// its hall. False when the catalog has no such space. The caller selects
+    /// the location's day first.
+    func showSharedLocation(_ location: SharedComiketLocation) async throws -> Bool {
+        let venues = try await whereAmIVenues()
+        try Task.checkCancellation()
+        guard let venue = venues.first(where: { $0.placement.scene.id == location.sceneID }),
+            let table = venue.placement.scene.tableByID[location.tableID]
+        else {
+            return false
+        }
+        show(WhereAmIResolver.destination(at: table, in: venue, subspace: location.subspace))
+        return true
     }
 
     // MARK: Levels
@@ -626,6 +661,16 @@ final class MapScreenModel {
     private func showLevel(of table: CatalogMapTable, mapID: Int) {
         guard let levelResolver else { return }
         venueLevel = levelResolver.level(showing: table, mapID: mapID, current: venueLevel)
+    }
+
+    private func showLevel(of user: LocatedMapUser) {
+        guard let table = loadedTable(user.tableID, in: user.sceneID) else { return }
+        showLevel(of: table, mapID: user.sceneID.mapID)
+    }
+
+    private func levels(of user: LocatedMapUser) -> [Int]? {
+        guard let table = loadedTable(user.tableID, in: user.sceneID) else { return nil }
+        return levelResolver?.levels(of: table, mapID: user.sceneID.mapID)
     }
 
     private func loadedTable(_ tableID: CatalogMapTable.ID, in sceneID: CatalogMapScene.ID) -> CatalogMapTable? {
@@ -707,7 +752,7 @@ final class MapScreenModel {
                 day: selectedDay,
                 halls: halls,
                 scenes: [mapID: scene],
-                placement: .current(eventNumber: eventNumber)
+                placement: placementSource
             )
         else { return nil }
         return campus.venues.first

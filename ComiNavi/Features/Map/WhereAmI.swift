@@ -517,22 +517,42 @@ enum WhereAmIResolver {
             : nil
     }
 
+    /// The space nearest a GPS fix, with the fix in that table's map units,
+    /// so the marker sits where the fix is.
+    ///
+    /// With the vector map, a fix inside a base map hall takes a table of
+    /// that hall (`VenueHallFootprints`). Where a hall on 4F lies above one
+    /// on 1F, the hall on `shownLevel` comes first: the phone reports no
+    /// floor, and the attendee can say which floor they are on with the
+    /// level switcher. A fix outside every hall keeps to the tables of
+    /// `shownLevel` when the venue has some, so a walk between halls does not
+    /// change the level.
     static func gpsLocatedUser(
         from reading: WhereAmILocationReading,
         headingDegrees: Double?,
         venues: [WhereAmIVenueOption],
+        shownLevel: Int? = nil,
+        halls: VenueHallFootprints = .bundled,
         placedAt: Date = .now
     ) -> LocatedMapUser? {
         guard isUsable(reading) else { return nil }
 
         let campusPoint = BigSightCampusLayout.project(reading.coordinate)
-        let venue = venues.first(where: { $0.placement.contains(campusPoint: campusPoint) })
-            ?? nearestVenue(to: reading, venues: venues)
-        guard let venue else { return nil }
-
-        guard let (table, localPoint) = venue.placement.nearestTable(toCampus: campusPoint) else {
-            return nil
+        let match: (venue: WhereAmIVenueOption, table: CatalogMapTable, localPoint: CGPoint)
+        if let inHall = tableInHall(at: campusPoint, venues: venues, shownLevel: shownLevel, halls: halls) {
+            match = inHall
+        } else {
+            let venue = venues.first(where: { $0.placement.contains(campusPoint: campusPoint) })
+                ?? nearestVenue(to: reading, venues: venues)
+            guard let venue,
+                let (table, localPoint) = venue.placement.nearestTable(toCampus: campusPoint, level: shownLevel)
+                    ?? venue.placement.nearestTable(toCampus: campusPoint)
+            else {
+                return nil
+            }
+            match = (venue, table, localPoint)
         }
+        let (venue, table, localPoint) = match
         let subspace = subspace(
             at: localPoint,
             in: table,
@@ -548,6 +568,26 @@ enum WhereAmIResolver {
             source: .gps,
             placedAt: placedAt
         )
+    }
+
+    /// The nearest table of the base map hall that holds the fix, trying the
+    /// halls there in `VenueHallFootprints` order; nil on the raster map,
+    /// outside every hall, or when no venue places a table in those halls.
+    private static func tableInHall(
+        at campusPoint: CGPoint,
+        venues: [WhereAmIVenueOption],
+        shownLevel: Int?,
+        halls: VenueHallFootprints
+    ) -> (venue: WhereAmIVenueOption, table: CatalogMapTable, localPoint: CGPoint)? {
+        guard venues.contains(where: { $0.placement.registeredTables != nil }) else { return nil }
+        for hall in halls.halls(containing: campusPoint, shownLevel: shownLevel) {
+            for venue in venues where venue.placement.placesTables(inHall: hall.id) {
+                if let hit = venue.placement.nearestTable(toCampus: campusPoint, inHall: hall.id) {
+                    return (venue, hit.table, hit.localPoint)
+                }
+            }
+        }
+        return nil
     }
 
     static func table(
