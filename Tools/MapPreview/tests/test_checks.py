@@ -96,7 +96,11 @@ class BaseMapTests(unittest.TestCase):
         stairs = feature(self.base, "vertical.plaza-stairs-1")
         stairs["properties"]["levels"] = [1.0, 2.0]
         stairs["properties"]["landings"] = {"1": [139.7952, 35.6289]}
-        self.assertFalse(any("plaza-stairs-1" in e for e in messages(checks.check_basemap(self.base))))
+        problems = checks.check_basemap(self.base)
+        self.assertFalse(any("plaza-stairs-1" in e for e in messages(problems)))
+        # The landing in the atrium is used on level 1.0: no warning for level 1.
+        self.assertFalse(any("plaza-stairs-1" in w and "level 1" in w for w in messages(problems, "warning")),
+                         messages(problems, "warning"))
 
     def test_landing_on_a_level_the_way_up_lacks_fails(self) -> None:
         feature(self.base, "vertical.plaza-stairs-1")["properties"]["landings"] = {"4": [139.7952, 35.6289]}
