@@ -10,6 +10,18 @@
     "coordinates": [
      [
       [
+       139.7937709,
+       35.6283915
+      ],
+      [
+       139.7944013,
+       35.6276148
+      ],
+      [
+       139.7944013,
+       35.6276148
+      ],
+      [
        139.7944671,
        35.6274623
       ],
@@ -30,16 +42,8 @@
        35.6264004
       ],
       [
-       139.7967868,
-       35.6264004
-      ],
-      [
        139.7954228,
        35.6280966
-      ],
-      [
-       139.7964551,
-       35.6286553
       ],
       [
        139.7964551,
@@ -58,6 +62,14 @@
        35.629485
       ],
       [
+       139.7958388,
+       35.629485
+      ],
+      [
+       139.7958158,
+       35.6295142
+      ],
+      [
        139.7958005,
        35.6295337
       ],
@@ -66,12 +78,8 @@
        35.6295261
       ],
       [
-       139.7954658,
-       35.6298803
-      ],
-      [
-       139.7954658,
-       35.6298803
+       139.7955738,
+       35.6297609
       ],
       [
        139.7953,
@@ -86,32 +94,32 @@
        35.6301972
       ],
       [
-       139.7955684,
-       35.6301972
+       139.7954512,
+       35.6303396
       ],
       [
        139.7951699,
        35.6306816
       ],
       [
-       139.7951897,
-       35.6308023
+       139.7951839,
+       35.6307672
       ],
       [
        139.7952232,
        35.6310069
       ],
       [
+       139.7961114,
+       35.6310104
+      ],
+      [
        139.7961122,
        35.6310104
       ],
       [
-       139.7963209,
-       35.6307533
-      ],
-      [
-       139.7968533,
-       35.6300975
+       139.7967031,
+       35.6302825
       ],
       [
        139.7968533,
@@ -162,16 +170,20 @@
        35.6314089
       ],
       [
+       139.799364,
+       35.6315578
+      ],
+      [
        139.7992586,
        35.6316877
       ],
       [
-       139.7995141,
-       35.6318257
+       139.7998895,
+       35.6320285
       ],
       [
-       139.7995141,
-       35.6318257
+       139.7998895,
+       35.6320285
       ],
       [
        139.7998895,
@@ -194,20 +206,12 @@
        35.6327121
       ],
       [
-       139.799868,
-       35.6327121
-      ],
-      [
        139.7999263,
        35.6327397
       ],
       [
        139.7999263,
        35.6327397
-      ],
-      [
-       139.7998645,
-       35.632819
       ],
       [
        139.7998645,
@@ -222,8 +226,16 @@
        35.6343336
       ],
       [
+       139.79979,
+       35.6343659
+      ],
+      [
        139.7997768,
        35.6343821
+      ],
+      [
+       139.7996303,
+       35.6343029
       ],
       [
        139.7996303,
@@ -242,12 +254,16 @@
        35.6337349
       ],
       [
-       139.7985526,
-       35.6337349
-      ],
-      [
        139.798599,
        35.6336753
+      ],
+      [
+       139.79851,
+       35.6336272
+      ],
+      [
+       139.79851,
+       35.6336272
       ],
       [
        139.79851,
@@ -258,12 +274,16 @@
        35.6335408
       ],
       [
-       139.7983423,
-       35.6334232
+       139.7978326,
+       35.6331719
       ],
       [
-       139.7983423,
-       35.6334232
+       139.7958743,
+       35.6322062
+      ],
+      [
+       139.7958743,
+       35.6322062
       ],
       [
        139.7958743,
@@ -282,8 +302,8 @@
        35.6320891
       ],
       [
-       139.7963692,
-       35.6314623
+       139.7958604,
+       35.6320891
       ],
       [
        139.7964617,
@@ -306,10 +326,6 @@
        35.6312419
       ],
       [
-       139.7954826,
-       35.631239
-      ],
-      [
        139.7952612,
        35.6312381
       ],
@@ -326,12 +342,12 @@
        35.6312881
       ],
       [
-       139.7950467,
-       35.6305033
-      ],
-      [
        139.7950466,
        35.6305027
+      ],
+      [
+       139.7943994,
+       35.6301812
       ],
       [
        139.7943994,
@@ -348,6 +364,10 @@
       [
        139.7942261,
        35.6303901
+      ],
+      [
+       139.7938034,
+       35.6309012
       ],
       [
        139.7938034,
@@ -382,6 +402,18 @@
        35.6314892
       ],
       [
+       139.7925507,
+       35.6314892
+      ],
+      [
+       139.7925507,
+       35.6314892
+      ],
+      [
+       139.7925507,
+       35.6314892
+      ],
+      [
        139.7927833,
        35.6312025
       ],
@@ -390,20 +422,12 @@
        35.6306293
       ],
       [
-       139.792913,
-       35.6304582
+       139.7928896,
+       35.6304465
       ],
       [
        139.792772,
        35.630388
-      ],
-      [
-       139.7922406,
-       35.6305148
-      ],
-      [
-       139.7922406,
-       35.6305148
       ],
       [
        139.7922406,
@@ -426,36 +450,36 @@
        35.6304047
       ],
       [
+       139.7930404,
+       35.630226
+      ],
+      [
        139.7930778,
        35.6302177
+      ],
+      [
+       139.7931638,
+       35.6301132
       ],
       [
        139.7933294,
        35.629912
       ],
       [
-       139.7933269,
-       35.6299106
-      ],
-      [
        139.7933222,
        35.6299081
       ],
       [
-       139.7933222,
-       35.6299081
+       139.7934662,
+       35.6297287
+      ],
+      [
+       139.7934662,
+       35.6297287
       ],
       [
        139.7934883,
        35.6297012
-      ],
-      [
-       139.793136,
-       35.6295259
-      ],
-      [
-       139.793136,
-       35.6295259
       ],
       [
        139.793136,
@@ -474,20 +498,16 @@
        35.629316
       ],
       [
+       139.7930936,
+       35.6292851
+      ],
+      [
        139.793149,
        35.6291577
       ],
       [
-       139.7944013,
-       35.6276148
-      ],
-      [
-       139.7944013,
-       35.6276148
-      ],
-      [
-       139.7944671,
-       35.6274623
+       139.7937709,
+       35.6283915
       ]
      ]
     ]
@@ -4056,6 +4076,64 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7950283,
+     35.6271609
+    ]
+   },
+   "properties": {
+    "id": "doorway.s3-passage-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.s3",
+     "walkway.south-4f-passage"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "S3's entrance on the 4F passage (the venue's wheelchair guide, South 4F); 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7954781,
+     35.6266127
+    ]
+   },
+   "properties": {
+    "id": "doorway.s4-passage-4f",
+    "class": "doorway",
+    "kind": "door",
+    "connects": [
+     "hall.s4",
+     "walkway.south-4f-passage"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "S4's entrance on the 4F passage (the venue's wheelchair guide, South 4F); 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7946687,
      35.6282128
     ]
@@ -4202,6 +4280,63 @@
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
      "note": "4F, from the Rooftop Exhibition Area north to the South building; 4F inset of page 1, placed by the west transform"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7957851,
+       35.6262385
+      ],
+      [
+       139.7947314,
+       35.6275227
+      ],
+      [
+       139.7947895,
+       35.6275515
+      ],
+      [
+       139.794749,
+       35.6276009
+      ],
+      [
+       139.7945312,
+       35.6274928
+      ],
+      [
+       139.7956255,
+       35.6261593
+      ],
+      [
+       139.7957851,
+       35.6262385
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.south-4f-passage",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     4
+    ],
+    "name": {
+     "ja": "南展示棟4階通路",
+     "en": "South Halls 4F passage"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "4F, along the east side of S3 and S4, from the corridor to the Rooftop Exhibition Area; 4F inset of page 1, placed by the south transform"
     },
     "checkedOn": "2026-12-06"
    }
@@ -4714,6 +4849,96 @@
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
      "note": "A bank of escalators between the Galleria 1F and 2F at its east end"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952371,
+     35.6268374
+    ]
+   },
+   "properties": {
+    "id": "vertical.s1-entrance-escalators",
+    "class": "vertical",
+    "kind": "escalator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "南1ホール入口エスカレーター",
+     "en": "S1 entrance escalators"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "From the South Halls 2F passage down into S1, at its corner by S2 (S1's plan: 出入口（2階）)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7951206,
+     35.6269794
+    ]
+   },
+   "properties": {
+    "id": "vertical.s1-entrance-stairs",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "南1ホール入口階段",
+     "en": "S1 entrance stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "Beside the S1 entrance escalators"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7956019,
+     35.6263929
+    ]
+   },
+   "properties": {
+    "id": "vertical.s2-entrance-stairs",
+    "class": "vertical",
+    "kind": "stairs",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "南2ホール入口階段",
+     "en": "S2 entrance stairs"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 2,
+     "note": "From the South Halls 2F passage down into S2, at its far corner (S2's plan: 出入口（2階）)"
     },
     "checkedOn": "2026-12-06"
    }
