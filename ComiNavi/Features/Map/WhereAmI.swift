@@ -305,6 +305,10 @@ struct LocatedMapUser: Identifiable, Equatable, Sendable {
     let locationReading: WhereAmILocationReading?
     let source: Source
     let placedAt: Date
+    /// With the vector map, the base map hall (`hall.w1`) that holds a GPS
+    /// fix; nil for a fix outside every hall, whose table only names the
+    /// nearest space, and for a space the attendee chose.
+    var hallOfFix: String? = nil
 
     var id: Date { placedAt }
 
@@ -525,8 +529,8 @@ enum WhereAmIResolver {
     /// on 1F, the hall on `shownLevel` comes first: the phone reports no
     /// floor, and the attendee can say which floor they are on with the
     /// level switcher. A fix outside every hall keeps to the tables of
-    /// `shownLevel` when the venue has some, so a walk between halls does not
-    /// change the level.
+    /// `shownLevel` when the venue has some, and has no `hallOfFix`, so it
+    /// never changes the level: on a 2F bridge the map stays on 2F.
     static func gpsLocatedUser(
         from reading: WhereAmILocationReading,
         headingDegrees: Double?,
@@ -539,8 +543,10 @@ enum WhereAmIResolver {
 
         let campusPoint = BigSightCampusLayout.project(reading.coordinate)
         let match: (venue: WhereAmIVenueOption, table: CatalogMapTable, localPoint: CGPoint)
+        var hallOfFix: String?
         if let inHall = tableInHall(at: campusPoint, venues: venues, shownLevel: shownLevel, halls: halls) {
-            match = inHall
+            match = (inHall.venue, inHall.table, inHall.localPoint)
+            hallOfFix = inHall.hallID
         } else {
             let venue = venues.first(where: { $0.placement.contains(campusPoint: campusPoint) })
                 ?? nearestVenue(to: reading, venues: venues)
@@ -558,7 +564,7 @@ enum WhereAmIResolver {
             in: table,
             scene: venue.placement.scene
         )
-        return locatedUser(
+        var user = locatedUser(
             at: table,
             in: venue,
             subspace: subspace,
@@ -568,6 +574,8 @@ enum WhereAmIResolver {
             source: .gps,
             placedAt: placedAt
         )
+        user.hallOfFix = hallOfFix
+        return user
     }
 
     /// The nearest table of the base map hall that holds the fix, trying the
@@ -578,12 +586,12 @@ enum WhereAmIResolver {
         venues: [WhereAmIVenueOption],
         shownLevel: Int?,
         halls: VenueHallFootprints
-    ) -> (venue: WhereAmIVenueOption, table: CatalogMapTable, localPoint: CGPoint)? {
+    ) -> (venue: WhereAmIVenueOption, table: CatalogMapTable, localPoint: CGPoint, hallID: String)? {
         guard venues.contains(where: { $0.placement.registeredTables != nil }) else { return nil }
         for hall in halls.halls(containing: campusPoint, shownLevel: shownLevel) {
             for venue in venues where venue.placement.placesTables(inHall: hall.id) {
                 if let hit = venue.placement.nearestTable(toCampus: campusPoint, inHall: hall.id) {
-                    return (venue, hit.table, hit.localPoint)
+                    return (venue, hit.table, hit.localPoint, hall.id)
                 }
             }
         }

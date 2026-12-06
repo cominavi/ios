@@ -100,7 +100,8 @@ There is no level 3 in our data: no hall in use is on it.
   by GPS or by a typed space. A GPS fix inside a base map hall takes a table
   of that hall. A phone reports no floor at Big Sight, so where a hall on 4F
   lies above one on 1F the fix takes the hall on the shown level, else the
-  lower one: the attendee says which floor they are on with the switcher. GPS
+  lower one: the attendee says which floor they are on with the switcher. A
+  fix outside every hall (a 2F bridge, a plaza) never changes the level. GPS
   updates change the level only when the fix enters a hall on another level,
   so a level the attendee chose stays while they stay in the hall.
   The switcher shows only with the vector map: the raster map has no levels.
