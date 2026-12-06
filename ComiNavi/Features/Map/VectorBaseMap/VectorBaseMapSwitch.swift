@@ -5,23 +5,43 @@ import Foundation
 ///
 /// Off by default, so `main` keeps shipping the current map until acceptance
 /// round 1 (#85) passes (#70 decision 12). Debug and Staging builds can turn
-/// it on; TestFlight and App Store builds cannot.
+/// it on, and so can a TestFlight build installed from TestFlight. The same
+/// TestFlight binary installed from the App Store cannot: there the switch is
+/// always off and Settings does not show it.
 ///
-/// Turn it on for one launch with the launch argument
+/// Turn it on with "Vector Map (Preview)" in Profile; it takes effect the
+/// next time the app opens (`applyRequest`). In Debug and Staging builds,
+/// turn it on for one launch with the launch argument
 /// `-cominavi.map.vectorBaseMap YES` (UserDefaults reads launch arguments), or
 /// for every launch of a simulator with
 /// `xcrun simctl spawn booted defaults write <bundle id> cominavi.map.vectorBaseMap -bool YES`.
 /// The map reads the switch when it is created.
 enum VectorBaseMapSwitch {
     static let defaultsKey = "cominavi.map.vectorBaseMap"
+    /// What the Settings toggle stores. `applyRequest` copies it to
+    /// `defaultsKey` at launch, so the map, the event layer and the catalog
+    /// never disagree about the switch within one launch.
+    static let requestKey = "cominavi.map.vectorBaseMap.requested"
     static let defaultValue = false
 
     static var isEnabled: Bool {
-        isEnabled(build: AppEnvironment.current.build, defaults: .standard)
+        isEnabled(build: AppEnvironment.current.build, distribution: AppDistribution.current, defaults: .standard)
     }
 
-    static func isEnabled(build: AppBuildEnvironment, defaults: UserDefaults) -> Bool {
-        guard isChangeable(in: build), defaults.object(forKey: defaultsKey) != nil else {
+    /// Whether this installation may turn the switch on, and so whether
+    /// Settings shows it.
+    static var isChangeable: Bool {
+        isChangeable(in: AppEnvironment.current.build, distribution: AppDistribution.current)
+    }
+
+    static func isEnabled(
+        build: AppBuildEnvironment,
+        distribution: AppDistributionChannel?,
+        defaults: UserDefaults
+    ) -> Bool {
+        guard isChangeable(in: build, distribution: distribution),
+              defaults.object(forKey: defaultsKey) != nil
+        else {
             return defaultValue
         }
         // `bool(forKey:)`, not `as? Bool`: a launch argument arrives as the
@@ -29,11 +49,36 @@ enum VectorBaseMapSwitch {
         return defaults.bool(forKey: defaultsKey)
     }
 
-    static func isChangeable(in build: AppBuildEnvironment) -> Bool {
-        #if COMINAVI_TESTFLIGHT
-        return false
-        #else
-        return build != .testFlight
-        #endif
+    /// Debug and Staging builds can always change the switch. A TestFlight
+    /// build can only when StoreKit says TestFlight (or Xcode) installed it;
+    /// an App Store install, or one whose channel is not known yet, cannot.
+    static func isChangeable(in build: AppBuildEnvironment, distribution: AppDistributionChannel?) -> Bool {
+        switch build {
+        case .debug, .staging:
+            true
+        case .testFlight:
+            distribution == .testFlight || distribution == .xcode
+        }
+    }
+
+    /// Copies the Settings choice to the switch. Runs once at launch, before
+    /// any view reads the switch. An App Store install forgets both values,
+    /// so a choice made under TestFlight never reaches it.
+    static func applyRequest(
+        build: AppBuildEnvironment,
+        distribution: AppDistributionChannel?,
+        defaults: UserDefaults
+    ) {
+        if build == .testFlight, distribution == .appStore {
+            defaults.removeObject(forKey: requestKey)
+            defaults.removeObject(forKey: defaultsKey)
+            return
+        }
+        guard defaults.object(forKey: requestKey) != nil else { return }
+        defaults.set(defaults.bool(forKey: requestKey), forKey: defaultsKey)
+    }
+
+    static func applyRequest() {
+        applyRequest(build: AppEnvironment.current.build, distribution: AppDistribution.current, defaults: .standard)
     }
 }

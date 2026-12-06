@@ -1,4 +1,5 @@
 import MapLibre
+import StoreKit
 import XCTest
 
 @testable import ComiNavi
@@ -10,26 +11,93 @@ final class VectorBaseMapTests: XCTestCase {
         let defaults = try makeDefaults()
         XCTAssertFalse(VectorBaseMapSwitch.defaultValue)
         for build in [AppBuildEnvironment.debug, .staging, .testFlight] {
-            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: build, defaults: defaults), "\(build)")
+            for distribution in Self.distributions {
+                XCTAssertFalse(
+                    VectorBaseMapSwitch.isEnabled(build: build, distribution: distribution, defaults: defaults),
+                    "\(build) \(String(describing: distribution))"
+                )
+            }
         }
     }
 
     func testDebugAndStagingCanTurnTheSwitchOn() throws {
         let defaults = try makeDefaults()
         defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .debug, defaults: defaults))
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .staging, defaults: defaults))
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, defaults: defaults))
-        XCTAssertFalse(VectorBaseMapSwitch.isChangeable(in: .testFlight))
+        for build in [AppBuildEnvironment.debug, .staging] {
+            for distribution in Self.distributions {
+                XCTAssertTrue(VectorBaseMapSwitch.isChangeable(in: build, distribution: distribution))
+                XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: build, distribution: distribution, defaults: defaults))
+            }
+        }
+    }
+
+    /// The TestFlight binary is the one the App Store ships (#87): only an
+    /// install from TestFlight (or Xcode) shows and honours the switch.
+    func testTestFlightBuildHonoursTheSwitchOnlyWhenTestFlightInstalledIt() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
+        let expected: [AppDistributionChannel?: Bool] = [.testFlight: true, .xcode: true, .appStore: false, nil: false]
+        for (distribution, isOn) in expected {
+            let name = String(describing: distribution)
+            XCTAssertEqual(VectorBaseMapSwitch.isChangeable(in: .testFlight, distribution: distribution), isOn, name)
+            XCTAssertEqual(
+                VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: distribution, defaults: defaults),
+                isOn,
+                name
+            )
+        }
     }
 
     func testLaunchArgumentStringsTurnTheSwitchOnAndOff() throws {
         let defaults = try makeDefaults()
         defaults.set("YES", forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .debug, defaults: defaults))
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .debug, distribution: nil, defaults: defaults))
         defaults.set("NO", forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .debug, defaults: defaults))
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .debug, distribution: nil, defaults: defaults))
     }
+
+    /// The Settings toggle stores a request; launch copies it to the switch,
+    /// and an App Store install forgets both.
+    func testSettingsRequestTakesEffectAtLaunch() throws {
+        let defaults = try makeDefaults()
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey), "no request leaves the switch alone")
+
+        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults))
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults))
+
+        defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults))
+
+        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .appStore, defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.requestKey))
+        XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey))
+    }
+
+    /// The remembered channel belongs to one installation: an App Store
+    /// install over a TestFlight one does not read TestFlight's answer.
+    func testRememberedDistributionBelongsToOneInstallation() throws {
+        let defaults = try makeDefaults()
+        XCTAssertNil(AppDistribution.channel(defaults: defaults, installation: "A"))
+        AppDistribution.remember(.testFlight, defaults: defaults, installation: "A")
+        XCTAssertEqual(AppDistribution.channel(defaults: defaults, installation: "A"), .testFlight)
+        XCTAssertNil(AppDistribution.channel(defaults: defaults, installation: "B"))
+        AppDistribution.remember(nil, defaults: defaults, installation: "A")
+        XCTAssertNil(AppDistribution.channel(defaults: defaults, installation: "A"))
+    }
+
+    func testStoreKitEnvironmentsMapToChannels() {
+        XCTAssertEqual(AppDistributionChannel(.production), .appStore)
+        XCTAssertEqual(AppDistributionChannel(.sandbox), .testFlight)
+        XCTAssertEqual(AppDistributionChannel(.xcode), .xcode)
+    }
+
+    private static let distributions: [AppDistributionChannel?] = [.appStore, .testFlight, .xcode, nil]
 
     // MARK: Base map and labels
 

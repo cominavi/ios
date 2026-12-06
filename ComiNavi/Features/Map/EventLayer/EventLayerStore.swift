@@ -257,7 +257,9 @@ enum EventLayerComiket {
     }
 
     static func number(forCatalog eventNumber: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
-        guard VectorBaseMapSwitch.isChangeable(in: build) else { return eventNumber }
+        guard VectorBaseMapSwitch.isChangeable(in: build, distribution: AppDistribution.current) else {
+            return eventNumber
+        }
         let override = defaults.integer(forKey: defaultsKey)
         return override > 0 ? override : eventNumber
     }
