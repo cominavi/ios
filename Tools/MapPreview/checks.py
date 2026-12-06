@@ -260,7 +260,7 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
 
     On a level, two walkways join where they overlap or touch, and a doorway
     joins the two features it connects. A way up joins the walkway or hall it
-    stands on at each of its levels (the nearest; a walkway before a hall). A doorway away from a feature it connects
+    stands on at each of its levels (the nearest; a walkway wins a tie). A doorway away from a feature it connects
     is an error. A hall or walkway that the largest network does not reach, and
     a way up with nothing to stand on at one of its levels, are warnings: the
     map is still being drawn.
@@ -313,8 +313,8 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
                         set(_props(spaces[targets[1]]).get("levels") or []):
                     union((targets[0], level), (targets[1], level))
         elif props.get("class") == "vertical":
-            # One landing per level: the nearest walkway (or else hall) within
-            # reach. A way up joins floors, never two spaces on one floor.
+            # One landing per level: the nearest walkway or hall within reach (a
+            # walkway wins a tie). A way up joins floors, never two spaces on one floor.
             ends = []
             for level in levels:
                 near = sorted(
