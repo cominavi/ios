@@ -210,6 +210,12 @@ enum EventLayerFeatures {
         return true
     }
 
+    /// Whether the map shows a feature on `level`: on one of its levels, on
+    /// `day`, and at `time` (`isDrawn`).
+    static func isShown(_ feature: EventLayer.Feature, level: Int, day: Int?, time: String?) -> Bool {
+        feature.levels.contains(level) && isDrawn(feature, day: day, time: time)
+    }
+
     static func purposeText(_ purpose: String, name: [String: String]?, language: String) -> String {
         if let name, let text = VenueBaseMap.label(for: name, language: language) { return text }
         switch purpose {

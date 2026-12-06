@@ -147,9 +147,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// (`EventLayerFeatures`). Nil draws none.
     var eventLayer: EventLayer? = nil
     var eventDay: Int? = nil
-    /// A tap on an event layer feature opens its detail; a tap elsewhere
-    /// closes it (nil).
-    var onSelectEventFeature: (String?) -> Void = { _ in }
+    /// A tap on event layer features opens their detail (every feature
+    /// under the finger, as two can share one place); a tap elsewhere closes
+    /// it (empty).
+    var onSelectEventFeature: ([String]) -> Void = { _ in }
     let onViewportChange: (CatalogMapViewport) -> Void
     let onCameraRotationChange: (CGFloat) -> Void
     let onSelectVenue: (Int) -> Void
@@ -267,7 +268,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
         private var onSelectLocatedUser: () -> Void = {}
         private var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
-        private var onSelectEventFeature: (String?) -> Void = { _ in }
+        private var onSelectEventFeature: ([String]) -> Void = { _ in }
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
         private var lastPublishedCameraRotation: CGFloat?
@@ -358,6 +359,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             host.onActivateFacility = { [weak self] facility in
                 self?.onSelectFacility(facility)
             }
+            host.onActivateEventFeature = { [weak self] id in
+                self?.onSelectFacility(nil)
+                self?.onSelectEventFeature([id])
+            }
             host.onActivateVenue = { [weak self, weak renderer] mapID in
                 guard let self else { return }
                 renderer?.requestVenue(mapID)
@@ -371,7 +376,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: @escaping (CatalogMapTable, Int) -> Void,
             onSelectLocatedUser: @escaping () -> Void,
             onSelectFacility: @escaping (BigSightFacilityLocation?) -> Void = { _ in },
-            onSelectEventFeature: @escaping (String?) -> Void = { _ in },
+            onSelectEventFeature: @escaping ([String]) -> Void = { _ in },
             onCameraRotationChange: @escaping (CGFloat) -> Void,
             onLocate: @escaping (Int, CGPoint, CatalogMapTable, Int) -> Void
         ) {
@@ -482,7 +487,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             default:
                 eventFeature = nil
             }
-            onSelectEventFeature(eventFeature?.id)
+            onSelectEventFeature(eventFeature?.ids ?? [])
             if eventFeature != nil { return }
 
             switch hit {
@@ -527,10 +532,20 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     }
 }
 
-/// An event layer feature under a tap: its `id`, and whether it is a hall's
-/// purpose, which gives way to opening the hall.
+/// What the event layer's VoiceOver buttons depend on.
+private struct EventAccessibilityKey: Equatable {
+    let camera: UnifiedBasemapCamera?
+    let bounds: CGRect
+    let level: Int
+    let day: Int?
+    let time: String?
+    let publishedAt: Date
+}
+
+/// The event layer features under a tap: their `id`s, topmost first, and
+/// whether they are a hall's purpose, which gives way to opening the hall.
 struct EventLayerHit: Equatable {
-    let id: String
+    let ids: [String]
     let isHallUse: Bool
 }
 
@@ -618,6 +633,12 @@ final class UnifiedMapHostView: UIView {
     /// Shows a facility's callout from its VoiceOver button, matching a tap
     /// on its icon.
     var onActivateFacility: ((BigSightFacilityLocation) -> Void)?
+    /// Shows an event layer feature's detail from its VoiceOver button,
+    /// matching a tap on it.
+    var onActivateEventFeature: ((String) -> Void)?
+    private var eventAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
+    private var eventAccessibilityTargets: [(id: String, frame: CGRect)] = []
+    private var eventAccessibilityKey: EventAccessibilityKey?
     private var facilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private static let campusHintSeenKey = "map.campusHallHint.seen"
     /// Cached because accessibility refreshes on every camera frame.
@@ -1143,13 +1164,51 @@ final class UnifiedMapHostView: UIView {
             let features =
                 group.rect.map { basemapView.visibleFeatures(in: $0, styleLayerIdentifiers: group.layers) }
                 ?? basemapView.visibleFeatures(at: point, styleLayerIdentifiers: group.layers)
+            // Every feature of the group, once each: a waiting area and a
+            // cosplay area can share one polygon, and both have a detail.
+            var ids: [String] = []
             for feature in features {
-                if let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String {
-                    return EventLayerHit(id: id, isHallUse: group.layers.contains(VectorVenueStyle.hallUseFillLayerID))
+                if let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String,
+                    !ids.contains(id)
+                {
+                    ids.append(id)
                 }
+            }
+            if !ids.isEmpty {
+                return EventLayerHit(ids: ids, isHallUse: group.layers.contains(VectorVenueStyle.hallUseFillLayerID))
             }
         }
         return nil
+    }
+
+    /// The event layer features on screen, for VoiceOver: each feature
+    /// once, with the screen rect of its drawn part.
+    private func visibleEventFeatures() -> [(id: String, frame: CGRect)] {
+        guard usesVectorBaseMap, eventLayer != nil, bounds.width > 1 else { return [] }
+        let layers: Set<String> = [
+            VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
+            VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
+            "venue-event-queue-fill", "venue-event-area-fill",
+            VectorVenueStyle.hallUseFillLayerID,
+        ]
+        var frames: [String: CGRect] = [:]
+        var order: [String] = []
+        for feature in basemapView.visibleFeatures(in: bounds, styleLayerIdentifiers: layers) {
+            guard let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String else { continue }
+            let frame: CGRect
+            if let shape = feature as? MLNShape & MLNOverlay {
+                frame = basemapView.convert(shape.overlayBounds, toRectTo: self)
+            } else {
+                let center = basemapView.convert(feature.coordinate, toPointTo: self)
+                frame = CGRect(x: center.x, y: center.y, width: 0, height: 0)
+            }
+            if frames[id] == nil { order.append(id) }
+            frames[id] = frames[id].map { $0.union(frame) } ?? frame
+        }
+        return order.compactMap { id in
+            guard let frame = frames[id]?.intersection(bounds), !frame.isNull else { return nil }
+            return (id, frame)
+        }
     }
 
     func updateCompass(rotation: CGFloat, gridAlignedRotation: CGFloat) {
@@ -1369,6 +1428,7 @@ final class UnifiedMapHostView: UIView {
             }
             elements.append(element)
         }
+        elements += eventAccessibilityElementsOnScreen()
         // Read badges top to bottom, then leading to trailing.
         elements.sort { lhs, rhs in
             let left = lhs.accessibilityFrameInContainerSpace
@@ -1383,6 +1443,52 @@ final class UnifiedMapHostView: UIView {
         venueAccessibilityContainer.accessibilityElements = elements
         if currentIDs != elements.map(\.accessibilityIdentifier) {
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
+        }
+    }
+
+    /// One button per event layer feature on screen, read with the halls and
+    /// facilities, that opens the feature's detail as a tap does. MapLibre is
+    /// asked again only when the camera, the level or the filters changed.
+    private func eventAccessibilityElementsOnScreen() -> [MapVenueAccessibilityElement] {
+        guard let eventLayer else { return [] }
+        let key = EventAccessibilityKey(
+            camera: lastBasemapCamera, bounds: bounds, level: venueLevel, day: eventDay, time: eventTime,
+            publishedAt: eventLayer.publishedAt
+        )
+        if key != eventAccessibilityKey {
+            eventAccessibilityKey = key
+            eventAccessibilityTargets = visibleEventFeatures()
+        }
+        let minimumSide = MapChromeLayout.controlSize
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        return eventAccessibilityTargets.compactMap { target in
+            guard let detail = EventLayerFeatureDetail(
+                featureID: target.id,
+                layer: eventLayer,
+                hallNames: VenueBaseMap.bundledHallNames,
+                language: language
+            ) else { return nil }
+            let element =
+                eventAccessibilityElements[target.id]
+                ?? MapVenueAccessibilityElement(accessibilityContainer: venueAccessibilityContainer)
+            eventAccessibilityElements[target.id] = element
+            element.accessibilityLabel = detail.title
+            element.accessibilityValue = [detail.kind, detail.when].compactMap { $0 }.joined(separator: ", ")
+            element.accessibilityHint = String(
+                localized: "Shows its tickets, times and official source.",
+                comment: "VoiceOver hint of an entrance, route or area on the event map"
+            )
+            element.accessibilityTraits = .button
+            element.accessibilityIdentifier = "map-event-feature-\(target.id)"
+            element.accessibilityFrameInContainerSpace = target.frame.insetBy(
+                dx: min(0, (target.frame.width - minimumSide) / 2),
+                dy: min(0, (target.frame.height - minimumSide) / 2)
+            )
+            let id = target.id
+            element.onActivate = { [weak self] in
+                self?.onActivateEventFeature?(id)
+            }
+            return element
         }
     }
 
@@ -1487,7 +1593,14 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         // proves the street tiles are reachable.
         guard fullyRendered else { return }
         Task { @MainActor [weak self] in
-            self?.setBasemapState(.ready)
+            guard let self else { return }
+            self.setBasemapState(.ready)
+            // The event features' VoiceOver buttons come from what MapLibre
+            // drew; a source or filter change shows only after this render.
+            if self.eventLayer != nil, let renderer = self.mapView.scene as? UnifiedBigSightScene {
+                self.eventAccessibilityKey = nil
+                self.updateAccessibility(renderer: renderer, scope: renderer.scope)
+            }
         }
     }
 

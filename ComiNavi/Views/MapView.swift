@@ -97,7 +97,7 @@ struct MapView: View {
     @State private var locationBeforeManualPicker: LocatedMapUser?
     @State private var isMapLegendExpanded = true
     @State private var selectedFacility: BigSightFacilityLocation?
-    @State private var selectedEventFeatureID: String?
+    @State private var selectedEventFeatureIDs: [String] = []
     @State private var chromeFrames = MapChromeFrames()
     @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
     @Binding private var selectedDay: Int
@@ -176,10 +176,8 @@ struct MapView: View {
                     EventLayerStore.shared.load(comiketNo: eventLayerComiketNo)
                 }
                 .onChange(of: eventLayer?.publishedAt) {
-                    // A new file may no longer hold the open feature.
-                    if let id = selectedEventFeatureID, eventLayer?.feature(id: id) == nil {
-                        selectedEventFeatureID = nil
-                    }
+                    // A new file may no longer hold the open features.
+                    selectedEventFeatureIDs.removeAll { eventLayer?.feature(id: $0) == nil }
                 }
                 .ignoresSafeArea()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -223,9 +221,16 @@ struct MapView: View {
                     }
                 }
 
-                if let selectedEventFeature, model.phase == .ready {
-                    MapEventFeatureCallout(detail: selectedEventFeature) {
-                        selectedEventFeatureID = nil
+                if !selectedEventFeatureIDs.isEmpty, model.phase == .ready {
+                    // Rechecked as the clock passes a time window, like the
+                    // map: a detail shows only while its feature draws.
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        let details = selectedEventFeatures(at: context.date)
+                        if !details.isEmpty {
+                            MapEventFeatureCallout(details: details) {
+                                selectedEventFeatureIDs = []
+                            }
+                        }
                     }
                 }
 
@@ -508,14 +513,23 @@ struct MapView: View {
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
     }
 
-    private var selectedEventFeature: EventLayerFeatureDetail? {
-        guard let selectedEventFeatureID, let eventLayer else { return nil }
-        return EventLayerFeatureDetail(
-            featureID: selectedEventFeatureID,
-            layer: eventLayer,
-            hallNames: VenueBaseMap.bundledHallNames,
-            language: VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
-        )
+    /// The details of the open features that the map draws at `date` on
+    /// the selected day and level; a feature that the filters hide closes.
+    private func selectedEventFeatures(at date: Date) -> [EventLayerFeatureDetail] {
+        guard let eventLayer else { return [] }
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: model.selectedDay, now: date)
+        return selectedEventFeatureIDs.compactMap { id in
+            guard let feature = eventLayer.feature(id: id),
+                EventLayerFeatures.isShown(feature, level: model.venueLevel, day: model.selectedDay, time: time)
+            else { return nil }
+            return EventLayerFeatureDetail(
+                featureID: id,
+                layer: eventLayer,
+                hallNames: VenueBaseMap.bundledHallNames,
+                language: language
+            )
+        }
     }
 
     @ViewBuilder
@@ -540,9 +554,9 @@ struct MapView: View {
                     venueLevel: model.venueLevel,
                     eventLayer: eventLayer,
                     eventDay: model.selectedDay,
-                    onSelectEventFeature: { id in
-                        selectedEventFeatureID = id
-                        if id != nil { selectedFacility = nil }
+                    onSelectEventFeature: { ids in
+                        selectedEventFeatureIDs = ids
+                        if !ids.isEmpty { selectedFacility = nil }
                     },
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in

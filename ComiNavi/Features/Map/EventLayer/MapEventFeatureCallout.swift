@@ -1,37 +1,22 @@
 import SwiftUI
 
-/// The detail of an event layer feature that the user tapped on the map:
-/// what it is, its tickets and time, and its official source, which opens
-/// in the browser.
+/// The detail of the event layer features that the user tapped on the map:
+/// what each is, its tickets and time, and its official source, which opens
+/// in the browser. Two features can share one place (a waiting area and a
+/// cosplay area in the garden), so the callout lists each.
 struct MapEventFeatureCallout: View {
-    let detail: EventLayerFeatureDetail
+    let details: [EventLayerFeatureDetail]
     let onClose: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.medium) {
-            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                Text(verbatim: detail.kind)
-                    .font(.meta)
-                    .foregroundStyle(.secondary)
-                Text(verbatim: detail.title)
-                    .font(.control)
-                    .foregroundStyle(.primary)
-                ForEach(detail.tickets, id: \.self) { ticket in
-                    Text(verbatim: ticket)
-                        .font(.meta)
-                        .foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                ForEach(Array(details.enumerated()), id: \.element.id) { index, detail in
+                    if index > 0 { Divider() }
+                    FeatureDetail(detail: detail)
                 }
-                if let when = detail.when {
-                    Text(verbatim: when)
-                        .font(.meta)
-                        .foregroundStyle(.primary)
-                }
-                source
-                    .padding(.top, Spacing.xxSmall)
             }
-            .wrapsFully()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("map-event-feature-callout")
 
             Button(action: onClose) {
@@ -49,6 +34,36 @@ struct MapEventFeatureCallout: View {
         .frame(maxWidth: ReadableWidth.floatingCard)
         .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
         .mapChromeSurface(.panel)
+    }
+}
+
+private struct FeatureDetail: View {
+    let detail: EventLayerFeatureDetail
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+            Text(verbatim: detail.kind)
+                .font(.meta)
+                .foregroundStyle(.secondary)
+            Text(verbatim: detail.title)
+                .font(.control)
+                .foregroundStyle(.primary)
+            ForEach(detail.tickets, id: \.self) { ticket in
+                Text(verbatim: ticket)
+                    .font(.meta)
+                    .foregroundStyle(.primary)
+            }
+            if let when = detail.when {
+                Text(verbatim: when)
+                    .font(.meta)
+                    .foregroundStyle(.primary)
+            }
+            source
+                .padding(.top, Spacing.xxSmall)
+        }
+        .wrapsFully()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

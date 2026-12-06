@@ -2789,6 +2789,35 @@
         }
       }
     },
+    "Shows its tickets, times and official source." : {
+      "comment" : "VoiceOver hint of an entrance, route or area on the event map",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チケット、時間、公式の出典を表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "티켓, 시간, 공식 출처를 표시합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示其门票、时间和官方来源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示其票種、時間和官方來源"
+          }
+        }
+      }
+    },
     "Sign in with your Circle.ms account. Circle.ms runs the official Comic Market Web Catalog. It opens in a secure browser sheet, and ComiNavi never sees your password." : {
       "localizations" : {
         "ja" : {

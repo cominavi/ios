@@ -181,8 +181,39 @@ struct EventLayer: Sendable, Equatable {
     }
 
     private struct WireFeature: Decodable {
+        /// The geometry's type, and whether MapLibre can draw its
+        /// coordinates: a position, a line of two or more, or closed rings
+        /// of four or more, in longitude and latitude.
         struct Geometry: Decodable {
+            enum CodingKeys: String, CodingKey { case type, coordinates }
+
             let type: String
+            let isDrawable: Bool
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                type = try container.decode(String.self, forKey: .type)
+                switch type {
+                case "Point":
+                    isDrawable = (try? container.decode([Double].self, forKey: .coordinates)).map(Self.isPosition) ?? false
+                case "LineString":
+                    let line = (try? container.decode([[Double]].self, forKey: .coordinates)) ?? []
+                    isDrawable = line.count >= 2 && line.allSatisfy(Self.isPosition)
+                case "Polygon":
+                    let rings = (try? container.decode([[[Double]]].self, forKey: .coordinates)) ?? []
+                    isDrawable =
+                        !rings.isEmpty
+                        && rings.allSatisfy { ring in
+                            ring.count >= 4 && ring.first == ring.last && ring.allSatisfy(Self.isPosition)
+                        }
+                default:
+                    isDrawable = false
+                }
+            }
+
+            static func isPosition(_ position: [Double]) -> Bool {
+                position.count >= 2 && (-180...180).contains(position[0]) && (-90...90).contains(position[1])
+            }
         }
 
         struct Properties: Decodable {
@@ -228,7 +259,9 @@ struct EventLayer: Sendable, Equatable {
                 case .area, .queueArea: "Polygon"
                 case .route: "LineString"
                 }
-            guard geometry?.type == expectedGeometry else { throw DecodeError.malformed("\(p.id): geometry") }
+            guard geometry?.type == expectedGeometry, geometry?.isDrawable ?? true else {
+                throw DecodeError.malformed("\(p.id): geometry")
+            }
             if featureClass == .hallUse, p.hall == nil || p.purpose == nil {
                 throw DecodeError.malformed("\(p.id): hall")
             }
