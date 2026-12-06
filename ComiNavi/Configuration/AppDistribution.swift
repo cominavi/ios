@@ -41,6 +41,12 @@ enum AppDistribution {
         channel(defaults: .standard, installation: installationID)
     }
 
+    /// The remembered channel as it was when the app launched. The map's
+    /// mode follows this one, so a channel that StoreKit reports later in
+    /// the launch (the first launch after an install or update) cannot
+    /// change the map halfway through a launch.
+    static let atLaunch: AppDistributionChannel? = current
+
     static func channel(defaults: UserDefaults, installation: String) -> AppDistributionChannel? {
         guard let record = defaults.dictionary(forKey: defaultsKey),
               record["installation"] as? String == installation,
