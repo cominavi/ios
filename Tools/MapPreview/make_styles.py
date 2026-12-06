@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -78,6 +79,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "symbolText": "hsl(0, 0%, 100%)",
         "text": "hsl(220, 18%, 18%)",
         "textFaint": "hsl(220, 8%, 44%)",
+        "hallCode": "hsl(220, 45%, 36%)",
         "halo": "hsl(0, 0%, 100%)",
     },
     "dark": {
@@ -112,6 +114,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "symbolText": "hsl(220, 20%, 10%)",
         "text": "hsl(30, 12%, 90%)",
         "textFaint": "hsl(30, 6%, 62%)",
+        "hallCode": "hsl(215, 60%, 78%)",
         "halo": "hsl(30, 20%, 10%)",
     },
 }
@@ -150,6 +153,43 @@ def by_kind(colors: dict[str, str], key: str, kinds: list[str], fallback: str) -
     for kind in kinds:
         expression += [kind, colors[kind]]
     return expression + [colors[fallback]]
+
+
+# Screen points per metre at zoom 0 at the venue's latitude: MapLibre draws the
+# world 512 points wide at zoom 0. `VenueLabelSize` in the app is the same.
+POINTS_PER_METER_Z0 = 512 / (40_075_016.686 * math.cos(math.radians(35.6304)))
+GEO_TEXT_CAP_ZOOM = 19.5
+# Tables, block letters and hall codes appear from this zoom; hall names at
+# the hall's middle give way to them.
+TABLE_ZOOM = 16
+HALL_CODE_CAP_POINTS = 22
+
+
+def geo_text_size(zoom_from: float = 15, cap_points: float | None = None) -> list[Any]:
+    """`text-size` for a label whose `size` property is its em in metres.
+
+    The label covers the same ground at every zoom up to GEO_TEXT_CAP_ZOOM
+    (exponential base 2 between two stops whose values differ by 2^Δzoom is
+    exactly the map's own scale), and stops growing after it. The runtime
+    places such labels so that they never overlap a table at that size.
+    With `cap_points`, the text also stops at that many points: smaller
+    still covers less ground, so it stays clear of the tables.
+    """
+    def at(zoom: float) -> list[Any]:
+        size = ["*", ["get", "size"], round(POINTS_PER_METER_Z0 * 2**zoom, 6)]
+        return size if cap_points is None else ["min", size, cap_points]
+
+    # The zoom must be the input of the top-level interpolate, so a cap goes
+    # into each stop. Between two stops the curve then bends to the cap
+    # early; stops every half zoom keep that bend short. It only makes the
+    # text smaller, never larger than the ground it covers.
+    zooms = [zoom_from, GEO_TEXT_CAP_ZOOM]
+    if cap_points is not None:
+        zooms = [zoom_from + 0.5 * step for step in range(int((GEO_TEXT_CAP_ZOOM - zoom_from) * 2) + 1)]
+    stops: list[Any] = []
+    for zoom in zooms:
+        stops += [zoom, at(zoom)]
+    return ["interpolate", ["exponential", 2], ["zoom"], *stops, 24, at(GEO_TEXT_CAP_ZOOM)]
 
 
 def layers(c: dict[str, str]) -> list[dict[str, Any]]:
@@ -255,9 +295,10 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             is_class("queueArea"),
             paint={"line-color": c["queue"], "line-width": 1.2, "line-dasharray": [2, 1]},
         ),
-        # 17: tables.
-        layer("venue-table-fill", "fill", "venue-tables", 17, True, paint={"fill-color": ["coalesce", ["get", "color"], c["table"]]}),
-        layer("venue-table-outline", "line", "venue-tables", 17, True, paint={"line-color": c["tableLine"], "line-width": 0.5}),
+        # 16: tables, from the zoom at which a whole hall (East 1-3) fills a
+        # phone, so an opened hall shows its tables.
+        layer("venue-table-fill", "fill", "venue-tables", TABLE_ZOOM, True, paint={"fill-color": ["coalesce", ["get", "color"], c["table"]]}),
+        layer("venue-table-outline", "line", "venue-tables", TABLE_ZOOM, True, paint={"line-color": c["tableLine"], "line-width": 0.5}),
         # 15.5: routes; the coordinate order is the direction of travel.
         layer(
             "venue-event-route-line",
@@ -369,6 +410,8 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
             paint={"text-color": c["entrance"], **halo},
         ),
+        # Hall names give way to the tables; the runtime source
+        # then names each hall in its own free spot (below).
         layer(
             "venue-hall-other-level-label",
             "symbol",
@@ -376,6 +419,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             15,
             is_class("label"),
             level="off",
+            maxzoom=TABLE_ZOOM,
             layout={"text-field": ["get", "label"], "text-font": REGULAR, "text-size": 12, **upright},
             paint={"text-color": c["textFaint"], **halo},
         ),
@@ -385,22 +429,42 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             "venue-base",
             15,
             is_class("label"),
+            maxzoom=TABLE_ZOOM,
             layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 15, 12, 18, 16], **upright},
             paint={"text-color": c["text"], **halo},
         ),
-        # 17: block letters, placed before every other label.
+        # From the runtime source: the name of a hall without tables, the
+        # hall's code ("E1") in its largest free spot, and the block letters
+        # beside their runs of tables, placed before every other label. Codes
+        # and letters are sized in metres (`geo_text_size`).
+        layer(
+            "venue-hall-name-detail",
+            "symbol",
+            "venue-block-labels",
+            TABLE_ZOOM,
+            ["==", ["get", "kind"], "hallName"],
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 17, 16, 20, 20], **upright},
+            paint={"text-color": c["text"], **halo},
+        ),
+        layer(
+            "venue-hall-code",
+            "symbol",
+            "venue-block-labels",
+            TABLE_ZOOM,
+            ["==", ["get", "kind"], "hallCode"],
+            # A hall code takes the largest free spot of its hall, so it can
+            # be read when the whole hall fills the screen; capped so it does
+            # not grow huge close up.
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(cap_points=HALL_CODE_CAP_POINTS), "text-padding": 0, **upright},
+            paint={"text-color": c["hallCode"], **halo},
+        ),
         layer(
             "venue-block-label",
             "symbol",
             "venue-block-labels",
             17,
-            True,
-            layout={
-                "text-field": ["get", "label"],
-                "text-font": BOLD,
-                "text-size": ["interpolate", ["linear"], ["zoom"], 17, 13, 20, 22],
-                **upright,
-            },
+            ["==", ["get", "kind"], "block"],
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0, **upright},
             paint={"text-color": c["text"], **halo},
         ),
     ]
@@ -437,6 +501,8 @@ GRAPHIC = 3.0
 LABEL_FILLS = ("site", "building", "walkway", "hall")
 LABEL_COLORS = {
     "venue-hall-label": "text",
+    "venue-hall-name-detail": "text",
+    "venue-hall-code": "hallCode",
     "venue-block-label": "text",
     "venue-hall-other-level-label": "textFaint",
     "venue-facility-label": "facility",

@@ -493,8 +493,22 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(minzoom["venue-hall-label"], 15)
         self.assertEqual(minzoom["venue-event-route-line"], 15.5)
         self.assertEqual(minzoom["venue-doorway"], 16.5)
-        self.assertEqual(minzoom["venue-table-fill"], 17)
+        self.assertEqual(minzoom["venue-table-fill"], 16)
+        self.assertEqual(minzoom["venue-hall-code"], 16)
         self.assertEqual(minzoom["venue-block-label"], 17)
+        maxzoom = {l["id"]: l.get("maxzoom") for l in self.light["layers"]}
+        self.assertEqual(maxzoom["venue-hall-label"], 16)
+
+    def test_geographic_label_sizes_follow_the_map_scale(self) -> None:
+        layers = {l["id"]: l for l in self.light["layers"]}
+        block = layers["venue-block-label"]["layout"]["text-size"]
+        # ["interpolate", ["exponential", 2], ["zoom"], z0, v0, z1, v1, ...]
+        self.assertEqual(block[1], ["exponential", 2])
+        z0, v0, z1, v1 = block[3], block[4][2], block[5], block[6][2]
+        self.assertAlmostEqual(v1 / v0, 2 ** (z1 - z0), places=3)
+        code = layers["venue-hall-code"]["layout"]["text-size"]
+        caps = [stop[2] for stop in code[4::2]]
+        self.assertEqual(set(caps), {make_styles.HALL_CODE_CAP_POINTS})
 
     def test_labels_pass_the_contrast_check_in_both_themes(self) -> None:
         self.assertEqual(make_styles.contrast_problems(), [])

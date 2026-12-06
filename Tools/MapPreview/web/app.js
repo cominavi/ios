@@ -283,7 +283,9 @@ function blockLabelFeatures() {
         out.push({
           type: "Feature",
           geometry: { type: "Point", coordinates: [lng, lat] },
-          properties: { levels, label: group[0].block, blockId: group[0].blockId },
+          // `kind` and `size` (the em in metres) as the app's runtime source
+          // has them; the app also moves the letter off the tables.
+          properties: { levels, kind: "block", size: 2.4, label: group[0].block, blockId: group[0].blockId },
         });
       }
     }
