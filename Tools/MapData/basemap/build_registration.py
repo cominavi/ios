@@ -35,28 +35,64 @@ CHECKED_ON = "2026-12-06"
 # `LWMP1E7` 2440×2640). The maps keep the plan's orientation except S12
 # (turned a quarter: map x runs against plan y) and E7 (turned half).
 # Each entry: hall code -> list of (label, map point, plan point).
-def _east123(x0, x1, plan):
+def _east123(x0, x1, plan, y0=24, y1=1712):
     px0, py0, px1, py1 = plan
     return [
-        ("outer-side corner toward E3", (x0, 24), (px0, py0)),
-        ("outer-side corner toward E1", (x1, 24), (px1, py0)),
-        ("galleria-side corner toward E1", (x1, 1712), (px1, py1)),
-        ("galleria-side corner toward E3", (x0, 1712), (px0, py1)),
+        ("outer-side corner toward E3", (x0, y0), (px0, py0)),
+        ("outer-side corner toward E1", (x1, y0), (px1, py0)),
+        ("galleria-side corner toward E1", (x1, y1), (px1, py1)),
+        ("galleria-side corner toward E3", (x0, y1), (px0, py1)),
     ]
 
 
-def _west12():
+def _east456(x0, x1, plan, y0, y1):
+    """E4-E6 on a map turned half: map x runs from E4 (plan east) to E6,
+    and the map's top is the halls' outer (south) side."""
+    px0, py0, px1, py1 = plan
+    return [
+        ("outer-side corner toward E4", (x0, y0), (px1, py1)),
+        ("outer-side corner toward E6", (x1, y0), (px0, py1)),
+        ("galleria-side corner toward E6", (x1, y1), (px0, py0)),
+        ("galleria-side corner toward E4", (x0, y1), (px1, py0)),
+    ]
+
+
+def _west12(height=2680):
     return [
         ("W1 outer corner", (0, 0), (562.25, 346.25)),
         ("W2 outer corner", (3600, 0), (675.75, 346.25)),
-        ("W2 outer end", (3600, 2680), (675.75, 430.5)),
-        ("W1 outer end", (0, 2680), (562.25, 430.5)),
+        ("W2 outer end", (3600, height), (675.75, 430.5)),
+        ("W1 outer end", (0, height), (562.25, 430.5)),
     ]
 
 
-# Read for C108 only: every event draws its own maps, so a new event needs its
-# corners read again from its own images.
-OFFICIAL_CORNERS = {108: {
+# Every event draws its own maps, so a new event needs its corners read again
+# from its own images.
+_E7 = [
+    ("square corner by the Link Space", (80, 39), (240.0, 563.5)),
+    ("corner by the cut", (2415.5, 39), (160.5, 563.5)),
+    ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
+    ("where the outer walls would meet beyond the cut", (2415.5, 2595.5), (160.5, 484.5)),
+]
+OFFICIAL_CORNERS = {}
+# C104 (`LWMP1E123` and `LWMP1E456` 4680×1680, `LWMP1E7` 2440×2640,
+# `LWMP1W12` 3600×2560), read 2026-12-06. E123 and E456: the inner walls are
+# the thin lines at y 25 and 1609; the partitions are not drawn, and lie in
+# the aisle between the halls' tables (x 1520-1560 and 3080-3120), as in
+# C108. E456 is turned half. E7 is drawn as in C108.
+OFFICIAL_CORNERS[104] = {
+    "E1": _east123(3100, 4680, (406.68, 405.25, 463.75, 460.0), 25, 1609),
+    "E2": _east123(1540, 3100, (347.7, 405.25, 406.68, 460.0), 25, 1609),
+    "E3": _east123(0, 1540, (290.75, 405.25, 347.7, 460.0), 25, 1609),
+    "E4": _east456(0, 1540, (377.2, 493.75, 434.25, 548.5), 25, 1609),
+    "E5": _east456(1540, 3100, (318.2, 493.75, 377.2, 548.5), 25, 1609),
+    "E6": _east456(3100, 4680, (261.25, 493.75, 318.2, 548.5), 25, 1609),
+    "E7": _E7,
+    "W1": _west12(2560),
+    "W2": _west12(2560),
+}
+# C108, read 2026-12-06.
+OFFICIAL_CORNERS[108] = {
     "E1": _east123(3100, 4680, (406.68, 405.25, 463.75, 460.0)),
     "E2": _east123(1540, 3100, (347.7, 405.25, 406.68, 460.0)),
     "E3": _east123(0, 1540, (290.75, 405.25, 347.7, 460.0)),
@@ -77,27 +113,50 @@ OFFICIAL_CORNERS = {108: {
         ("corner away from S1, east wall", (2480, 1342), (677.5, 213.75)),
         ("partition, east wall", (1258, 1342), (677.5, 258.5)),
     ],
-    "E7": [
-        ("square corner by the Link Space", (80, 39), (240.0, 563.5)),
-        ("corner by the cut", (2415.5, 39), (160.5, 563.5)),
-        ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
-        ("where the outer walls would meet beyond the cut", (2415.5, 2595.5), (160.5, 484.5)),
-    ],
-}}
+    "E7": _E7,
+}
 
 
 # Where the official map is not to scale along a wall, the tables against that
 # wall get their own transform (`regions`), fitted to the corners of that wall
 # alone. Three points fix it exactly. Event -> hall code -> regions.
-REGIONS = {108: {
+_E7_DIAGONAL = [
+    ("cut end of the diagonal wall", (2415.5, 672), (160.5, 552.6)),
+    ("diagonal wall at the Link Space", (1399, 2595.5), (203.06, 484.5)),
+    ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
+]
+REGIONS = {104: {
+    "E7": [{
+        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+        "blocks": ["ａ"], "spaces": [1, 20],
+        "points": _E7_DIAGONAL,
+    }],
+    # The atrium edge as drawn: the toilet core and the walls below it at
+    # x 976 (W1) and 2624 (W2), its north side at y 865, and the line along
+    # the atrium's north side meeting the W1/W2 partition at y 900.
+    "W1": [{
+        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+        "blocks": ["め"], "spaces": [54, 69],
+        "points": [
+            ("atrium corner", (976, 865), (587.25, 371.5)),
+            ("atrium-side end", (976, 2560), (587.25, 430.5)),
+            ("W2 partition at the atrium", (1782, 900), (617.0, 371.5)),
+        ],
+    }],
+    "W2": [{
+        "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
+        "blocks": ["あ"], "spaces": [62, 69],
+        "points": [
+            ("atrium corner", (2624, 865), (650.75, 371.5)),
+            ("atrium-side end", (2624, 2560), (650.75, 430.5)),
+            ("W1 partition at the atrium", (1818, 900), (621.0, 371.5)),
+        ],
+    }],
+}, 108: {
     "E7": [{
         "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
         "blocks": ["Ａ"], "spaces": [1, 18],
-        "points": [
-            ("cut end of the diagonal wall", (2415.5, 672), (160.5, 552.6)),
-            ("diagonal wall at the Link Space", (1399, 2595.5), (203.06, 484.5)),
-            ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
-        ],
+        "points": _E7_DIAGONAL,
     }],
     "W1": [{
         "note": "Tables along the West Atrium wall; the map draws the atrium rooms narrower than the plan",
