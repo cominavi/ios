@@ -83,6 +83,9 @@ final class AppScenario: Sendable {
     }
     /// `-cominavi-scenario-plans slow`: every Shared Plans request takes
     /// 3 s, so loading states stay on screen long enough to see.
+    /// `-cominavi-scenario-plans offline`: every Shared Plans request fails
+    /// as if the iPhone were offline, so screens show what they say when
+    /// the plan list can't be fetched.
     static let plansLaunchArgument = "-cominavi-scenario-plans"
     static let slowPlansLatency = Duration.seconds(3)
     /// `-cominavi-scenario-catalog opening|downloading|failed`: the catalog
@@ -117,6 +120,7 @@ final class AppScenario: Sendable {
         circlemsMode: CirclemsMode = .copies,
         plansSlow: Bool = false,
         catalogHold: ScenarioCatalogHold? = nil,
+        plansOffline: Bool = false,
         now: Date = Date()
     ) {
         self.name = name
@@ -130,9 +134,12 @@ final class AppScenario: Sendable {
             isOffline: profileOffline
         )
         accountService = ScenarioAccountService(profileService: profileService, circlemsMode: circlemsMode)
-        sharedPlanServer = plansSlow
-            ? ScenarioSharedPlanServer(scenario: name, now: now, restLatency: Self.slowPlansLatency)
-            : ScenarioSharedPlanServer(scenario: name, now: now)
+        sharedPlanServer = ScenarioSharedPlanServer(
+            scenario: name,
+            now: now,
+            restLatency: plansSlow ? Self.slowPlansLatency : ScenarioSharedPlanServer.defaultRESTLatency,
+            isOffline: plansOffline
+        )
         followingImport = ScenarioFollowingImportService()
         peers = ScenarioPeerDirector(
             server: sharedPlanServer,
@@ -182,12 +189,14 @@ final class AppScenario: Sendable {
             circlemsMode = mode
         }
         var plansSlow = false
+        var plansOffline = false
         if let plansIndex = arguments.lastIndex(of: plansLaunchArgument) {
             let rawMode = arguments.indices.contains(plansIndex + 1) ? arguments[plansIndex + 1] : ""
-            guard rawMode == "slow" else {
-                fatalError("Unknown scenario plans mode '\(rawMode)'. Use slow.")
+            switch rawMode {
+            case "slow": plansSlow = true
+            case "offline": plansOffline = true
+            default: fatalError("Unknown scenario plans mode '\(rawMode)'. Use slow or offline.")
             }
-            plansSlow = true
         }
         var catalogHold: ScenarioCatalogHold?
         if let catalogIndex = arguments.lastIndex(of: catalogLaunchArgument) {
@@ -206,7 +215,8 @@ final class AppScenario: Sendable {
             profileOffline: profileOffline,
             circlemsMode: circlemsMode,
             plansSlow: plansSlow,
-            catalogHold: catalogHold
+            catalogHold: catalogHold,
+            plansOffline: plansOffline
         )
     }
 
