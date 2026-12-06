@@ -119,6 +119,58 @@
     {
       "type": "Feature",
       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7945,
+              35.6286
+            ],
+            [
+              139.795,
+              35.6286
+            ],
+            [
+              139.795,
+              35.629
+            ],
+            [
+              139.7945,
+              35.629
+            ],
+            [
+              139.7945,
+              35.6286
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "area.closed-plaza-corner",
+        "class": "area",
+        "kind": "closed",
+        "levels": [
+          2
+        ],
+        "days": [
+          1,
+          2
+        ],
+        "name": {
+          "ja": "閉鎖エリア",
+          "en": "Closed area"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",
+          "note": "Fixture: not real C109 data"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
         "type": "Point",
         "coordinates": [
           139.7944,
