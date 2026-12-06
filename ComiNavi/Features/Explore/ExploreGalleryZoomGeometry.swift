@@ -1083,12 +1083,20 @@ struct ExploreGalleryViewport: Equatable, Sendable {
     /// on the pixel grid. An offset at which the search field would be part
     /// open goes to the nearer of open and collapsed, as a scroll that ends
     /// there does.
+    ///
+    /// The top of the range, open and collapsed, are taken on the pixel
+    /// grid, where UIKit rests a scroll's offset: the insets come from
+    /// frames converted between views and can be a hair off it (131.99999
+    /// for 132). Read as they come, that hair put the top a pixel lower
+    /// (-131.667), and a search field that opened after a zoom stopped a
+    /// pixel short and moved again when the next reading said 132.
     func restOffset(y offsetY: CGFloat, contentHeight: CGFloat, displayScale: CGFloat) -> CGPoint {
-        let range = offsetRange(contentHeight: contentHeight)
         let scale = max(displayScale, 1)
+        func onPixel(_ value: CGFloat) -> CGFloat { (value * scale).rounded() / scale }
+        let open = -onPixel(topInset)
+        let collapsed = -onPixel(collapsedTopInset ?? topInset)
+        let range = open...max(open, offsetRange(contentHeight: contentHeight).upperBound)
         var clamped = min(max(offsetY, range.lowerBound), range.upperBound)
-        let open = -topInset
-        let collapsed = -(collapsedTopInset ?? topInset)
         if clamped > open, clamped < collapsed {
             clamped = min(clamped - open < collapsed - clamped ? open : collapsed, range.upperBound)
         }

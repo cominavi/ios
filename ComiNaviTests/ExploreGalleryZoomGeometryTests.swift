@@ -1591,6 +1591,26 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         XCTAssertEqual(searchViewport.restOffset(y: -120, contentHeight: 200, displayScale: 3).y, -170)
     }
 
+    /// The search field's span comes from frames converted between views:
+    /// a hair off the pixel grid must not move the rest offset by a pixel.
+    func testARestOffsetTakesInsetsAHairOffThePixelGridOnIt() {
+        let height = arrangements[2].contentHeight
+        for hair in [CGFloat(-1e-5), -1e-9, 1e-9, 1e-5] {
+            let landscape = ExploreGalleryViewport(
+                size: CGSize(width: 750, height: 402),
+                topInset: 132 + hair,
+                leftInset: 0,
+                bottomInset: 96,
+                collapsedTopInset: 78 + hair
+            )
+            XCTAssertEqual(landscape.restOffset(y: -900, contentHeight: height, displayScale: 3).y, -132)
+            XCTAssertEqual(landscape.restOffset(y: -131.8, contentHeight: height, displayScale: 3).y, -132)
+            XCTAssertEqual(landscape.restOffset(y: -110, contentHeight: height, displayScale: 3).y, -132)
+            XCTAssertEqual(landscape.restOffset(y: -100, contentHeight: height, displayScale: 3).y, -78)
+            XCTAssertEqual(landscape.restOffset(y: -78.1, contentHeight: height, displayScale: 3).y, -78)
+        }
+    }
+
     func testAGlideThatStopsWithTheSearchFieldPartOpenSpringsToTheNearerEnd() {
         let reference = CGPoint(x: 200, y: 500)
         let settle = ExploreGallerySettle(

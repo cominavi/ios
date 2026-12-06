@@ -1864,14 +1864,20 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// The scroll geometry a settle rests in. With a search field that
         /// collapses as the grid scrolls, the top of the scroll range is
         /// where the field is open, whatever it shows now (see
-        /// `searchFieldSpan`).
+        /// `searchFieldSpan`). Its ends are on the pixel grid, where UIKit
+        /// rests the offset with the field open or collapsed: the field's
+        /// frame, converted while the offset sits between two pixels, can
+        /// come out a hair off it (77.99999 for 78), and the settle and
+        /// the bars then rested a pixel short of the open field.
         private func viewport(of collectionView: UICollectionView) -> ExploreGalleryViewport {
             let insets = collectionView.adjustedContentInset
+            let scale = max(collectionView.traitCollection.displayScale, 1)
+            func onPixel(_ value: CGFloat) -> CGFloat { (value * scale).rounded() / scale }
             var top = insets.top
             var collapsed: CGFloat?
             if let span = searchFieldSpan(), span.collapsed <= insets.top + 0.5, insets.top <= span.open + 0.5 {
-                top = span.open
-                collapsed = span.collapsed
+                top = onPixel(span.open)
+                collapsed = onPixel(span.collapsed)
             }
             return ExploreGalleryViewport(
                 size: collectionView.bounds.size,
