@@ -1277,8 +1277,11 @@ def analyze_gesture(
             content = ((start[0] - x0) / s0, (start[1] - y0) / s0)
             drawn = (s1 * content[0] + x1, s1 * content[1] + y1)
             if len(before) == 1 or len(after) == 1:
-                # One finger scrolls: only its height moves the grid.
-                remaining_error = max(remaining_error, abs(drawn[1] - touch[1]))
+                # One finger scrolls: only its height moves the grid. A
+                # finger that lifts in the frame in which the pair also
+                # turned took the turn's move with it (the two-finger steps
+                # before the lift), as with two fingers.
+                remaining_error = max(remaining_error, abs(drawn[1] - touch[1]) - twist)
                 continue
             remaining_error = max(remaining_error, dist(drawn, touch) - twist)
     result["rebase"] = {
@@ -1795,8 +1798,9 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
     p90 6.9, max 16.3 ms over 74 frames at a load average of 10,
     round-10/plain-scroll). Such a frame under one finger (one that scrolls
     the grid, or the glide after it lifts) over the budget whose own zoom
-    work stays within WORK_BUDGET_MS is reported (`scrollBars`), not
-    failed. After two fingers lift, the bars open or close the search field
+    work (`own_work`: without UIKit's answer to the new offset inside the
+    offset setter) stays within WORK_BUDGET_MS is reported (`scrollBars`),
+    not failed. After two fingers lift, the bars open or close the search field
     over several frames (`field_steps`). Only the two at its ends, the one
     that takes the field away from fully open or fully closed and the one
     that brings it there, are reported instead of failed: UIKit spends up
@@ -1839,9 +1843,10 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
         zoom = timers.get("pinch", 0) + timers.get("settle", 0)
         heights = (a.get("searchBar") or [0, 0])[1], (b.get("searchBar") or [0, 0])[1]
         field_end = any(height < 0.01 or height > opened - 0.01 for height in heights)
-        if (one_finger or field_end) and moves_search_field(a, b) and zoom <= WORK_BUDGET_MS:
+        own = own_work(timers)
+        if (one_finger or field_end) and moves_search_field(a, b) and own <= WORK_BUDGET_MS:
             scroll_bars.append({
-                "frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2),
+                "frame": b["frame"], "cpu": round(cpu, 2), "zoom": round(zoom, 2), "own": round(own, 2),
                 "accessibilityReads": counter_delta(a, b, "accessibilityRead"),
             })
             continue
@@ -1849,6 +1854,8 @@ def frame_budget(result: dict, gesture: list[dict], long: list[dict]) -> None:
             "frame": b["frame"],
             "cpu": round(cpu, 2),
             "zoom": round(zoom, 2),
+            "own": round(own, 2),
+            "uikitOffset": round(timers.get("zoomOffset", 0), 2),
             "zoomLayout": round(timers.get("zoomLayout", 0), 2),
             "cellBuilds": round(timers.get("cellForItem", 0), 2),
             "prefetch": round(timers.get("coverPrefetch", 0), 2),
@@ -1924,6 +1931,18 @@ def cell_changes(a: dict, b: dict) -> dict:
     }
 
 
+def own_work(timers: dict) -> float:
+    """The gallery's own main-thread time in a frame: its pinch and settle
+    callbacks, less what UIKit spends inside the content offset setter the
+    zoom calls (`zoomOffset`): the navigation controller and its bar
+    appearance observers answering the new offset, as they answer a
+    scroll's, among them the Swift runtime's one-time conformance lookup of
+    the first scroll off the top in a launch. The gallery's own scroll
+    delegate runs in there too and counts as its own (`didScroll`)."""
+    zoom = timers.get("pinch", 0) + timers.get("settle", 0)
+    return max(zoom - timers.get("zoomOffset", 0), 0) + timers.get("didScroll", 0)
+
+
 def moves_search_field(a: dict, b: dict) -> bool:
     """True when the search field's height changes from frame `a` to `b`."""
     field = (a.get("searchBar") or [0, 0])[1], (b.get("searchBar") or [0, 0])[1]
@@ -1963,7 +1982,7 @@ def release_cpu(result: dict, gesture: list[dict]) -> None:
             "holdBuilds": counter_delta(before, row, "holdBuild"),
         }
         frames.append(entry)
-        if one_finger and moves_search_field(before, row) and zoom <= WORK_BUDGET_MS:
+        if one_finger and moves_search_field(before, row) and own_work(timers) <= WORK_BUDGET_MS:
             # A one-finger flick's glide moves the bars from its first
             # frame, as a scroll's deceleration does: what UIKit spends on
             # them is what a scroll's frame spends (see `frame_budget`).

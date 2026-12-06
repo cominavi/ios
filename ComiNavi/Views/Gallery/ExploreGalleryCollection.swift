@@ -1945,7 +1945,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
-            followScrollWithWarmCells()
+            // Timed on its own: a zoom frame's offset change runs it from
+            // inside UIKit's scroll observers (`zoomOffset`), whose time is
+            // otherwise UIKit's.
+            probeTime("didScroll") { followScrollWithWarmCells() }
         }
 
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
