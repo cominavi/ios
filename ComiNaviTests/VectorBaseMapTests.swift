@@ -92,6 +92,37 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey))
     }
 
+    /// The Test Build section's event layer day takes effect at launch: the
+    /// preview Comiket's layer on the chosen day over the open catalog, and
+    /// Off returns to the catalog's own layer and day.
+    func testEventLayerPreviewRequestTakesEffectAtLaunch() throws {
+        let defaults = try makeDefaults()
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 108)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2)
+
+        defaults.set(3, forKey: EventLayerComiket.previewRequestKey)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2, "not before launch")
+        VectorBaseMapSwitch.applyRequest(build: .debug, distribution: nil, defaults: defaults)
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 109)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 3)
+        // A TestFlight build whose channel is unknown at launch (as in this
+        // test host) ignores the override, like an App Store install.
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .testFlight, defaults: defaults), 108)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .testFlight, defaults: defaults), 2)
+
+        defaults.set(0, forKey: EventLayerComiket.previewRequestKey)
+        VectorBaseMapSwitch.applyRequest(build: .debug, distribution: nil, defaults: defaults)
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 108)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2)
+
+        defaults.set(1, forKey: EventLayerComiket.previewRequestKey)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults)
+        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .appStore, defaults: defaults)
+        for key in [EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey] {
+            XCTAssertNil(defaults.object(forKey: key), key)
+        }
+    }
+
     /// The remembered channel belongs to one installation: an App Store
     /// install over a TestFlight one does not read TestFlight's answer.
     func testRememberedDistributionBelongsToOneInstallation() throws {

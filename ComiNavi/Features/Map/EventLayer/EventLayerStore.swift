@@ -256,9 +256,43 @@ enum EventLayerComiket {
     /// draw over any catalog, for acceptance round 2 (cominavi/cominavi#86)
     /// before that Comiket's catalog is out. It sets `defaultsKey`.
     static let previewComiket = 109
+    /// The event day of `previewComiket` that the Test Build section asks
+    /// for, 0 for none. `applyPreviewRequest` applies it at launch, like the
+    /// vector map switch, so a choice changes nothing until the app opens
+    /// again.
+    static let previewRequestKey = "cominavi.map.eventLayerPreview.requested"
+    /// The event day the layer draws in place of the catalog's selected day,
+    /// so a catalog with fewer days can show every day of another Comiket's
+    /// layer. Set with `defaultsKey`; 0 or absent follows the catalog.
+    static let dayDefaultsKey = "cominavi.map.eventLayerDay"
 
     static func number(forCatalog eventNumber: Int) -> Int {
         number(forCatalog: eventNumber, build: AppEnvironment.current.build, defaults: .standard)
+    }
+
+    static func day(forCatalogDay day: Int) -> Int {
+        Self.day(forCatalogDay: day, build: AppEnvironment.current.build, defaults: .standard)
+    }
+
+    static func day(forCatalogDay day: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
+        guard VectorBaseMapSwitch.isChangeable(in: build, distribution: AppDistribution.atLaunch) else {
+            return day
+        }
+        let override = defaults.integer(forKey: dayDefaultsKey)
+        return override > 0 ? override : day
+    }
+
+    /// Applies the Test Build section's choice. Runs once at launch.
+    static func applyPreviewRequest(defaults: UserDefaults) {
+        guard defaults.object(forKey: previewRequestKey) != nil else { return }
+        let day = defaults.integer(forKey: previewRequestKey)
+        if day > 0 {
+            defaults.set(previewComiket, forKey: defaultsKey)
+            defaults.set(day, forKey: dayDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: defaultsKey)
+            defaults.removeObject(forKey: dayDefaultsKey)
+        }
     }
 
     static func number(forCatalog eventNumber: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {

@@ -77,19 +77,25 @@ enum VectorBaseMapSwitch {
         }
     }
 
-    /// Copies the Settings choice to the switch. Runs once at launch, before
-    /// any view reads the switch. An App Store install forgets both values,
-    /// so a choice made under TestFlight never reaches it.
+    /// Copies the Settings choices (this switch and the event layer preview)
+    /// to the keys the app reads. Runs once at launch, before any view reads
+    /// them. An App Store install forgets them all, so a choice made under
+    /// TestFlight never reaches it.
     static func applyRequest(
         build: AppBuildEnvironment,
         distribution: AppDistributionChannel?,
         defaults: UserDefaults
     ) {
         if build == .testFlight, distribution == .appStore {
-            defaults.removeObject(forKey: requestKey)
-            defaults.removeObject(forKey: defaultsKey)
+            for key in [
+                requestKey, defaultsKey,
+                EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey,
+            ] {
+                defaults.removeObject(forKey: key)
+            }
             return
         }
+        EventLayerComiket.applyPreviewRequest(defaults: defaults)
         guard defaults.object(forKey: requestKey) != nil else { return }
         defaults.set(defaults.bool(forKey: requestKey), forKey: defaultsKey)
     }

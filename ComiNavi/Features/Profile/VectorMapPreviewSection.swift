@@ -1,21 +1,23 @@
 import SwiftUI
 
-/// The "Vector Map (Preview)" and "Event Layer: Comiket 109" switches for
+/// The "Vector Map (Preview)" switch and the "Event Layer: Comiket 109" day for
 /// acceptance testing of the vector base map (cominavi/cominavi#85, #86).
 /// Profile shows them only where `VectorBaseMapSwitch.isChangeable`: in Debug and Staging builds, and in a
 /// TestFlight build that TestFlight installed. An App Store install never
 /// shows it, even though it runs the same binary.
 struct VectorMapPreviewSection: View {
     @AppStorage(VectorBaseMapSwitch.requestKey) private var isRequested = VectorBaseMapSwitch.isEnabled
-    @AppStorage(EventLayerComiket.defaultsKey) private var eventLayerComiket = 0
+    /// The day of `EventLayerComiket.previewComiket` to draw, 0 for none.
+    @AppStorage(EventLayerComiket.previewRequestKey) private var eventLayerDay = Self.appliedEventLayerDay
 
-    /// Draws the preview Comiket's event layer over the open catalog.
-    private var drawsPreviewEventLayer: Binding<Bool> {
-        Binding {
-            eventLayerComiket == EventLayerComiket.previewComiket
-        } set: { isOn in
-            eventLayerComiket = isOn ? EventLayerComiket.previewComiket : 0
+    /// What launch applied, for an install that has no request yet (a
+    /// Debug launch argument, or the previous build's switch).
+    private static var appliedEventLayerDay: Int {
+        let defaults = UserDefaults.standard
+        guard defaults.integer(forKey: EventLayerComiket.defaultsKey) == EventLayerComiket.previewComiket else {
+            return 0
         }
+        return max(defaults.integer(forKey: EventLayerComiket.dayDefaultsKey), 0)
     }
 
     var body: some View {
@@ -27,7 +29,12 @@ struct VectorMapPreviewSection: View {
                 )
             }
             .accessibilityIdentifier("profile-vector-map-preview")
-            Toggle(isOn: drawsPreviewEventLayer) {
+            Picker(selection: $eventLayerDay) {
+                Text("Off", tableName: "Profile").tag(0)
+                ForEach(1...3, id: \.self) { day in
+                    Text("Day \(day)", tableName: "Profile").tag(day)
+                }
+            } label: {
                 ProfileRowLabel(
                     Text("Event Layer: Comiket \(EventLayerComiket.previewComiket)", tableName: "Profile"),
                     systemImage: "figure.walk"
@@ -38,7 +45,7 @@ struct VectorMapPreviewSection: View {
             Text("Test Build", tableName: "Profile")
         } footer: {
             Text(
-                "Vector Map draws the venue from ComiNavi's own map. Event Layer draws that Comiket's entrances, queues and routes on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again.",
+                "Vector Map draws the venue from ComiNavi's own map. Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again.",
                 tableName: "Profile"
             )
         }
