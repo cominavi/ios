@@ -1,0 +1,305 @@
+import Foundation
+import Observation
+import OSLog
+
+/// Gets one Comiket's event layer from the service
+/// (`GET /api/v2/event-layers/{comiketNo}`, cominavi/cominavi#77).
+///
+/// The request is built here rather than through the generated
+/// `getEventLayer` operation: the app keeps the file's bytes as served, for
+/// MapLibre and for the cache, and the generated client would decode them
+/// into types and drop them.
+struct EventLayerFetcher: Sendable {
+    typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    enum Result: Equatable {
+        case modified(Data, etag: String?)
+        case notModified
+        /// The service has no event layer for the Comiket.
+        case notFound
+    }
+
+    struct UnexpectedStatus: Error, Equatable {
+        let status: Int
+    }
+
+    let origin: URL
+    let transport: Transport
+
+    static func request(origin: URL, comiketNo: Int, etag: String?) -> URLRequest {
+        var request = URLRequest(
+            url: origin.appending(path: "api/v2/event-layers/\(comiketNo)"),
+            // The service answers `max-age=300`; the app asks it every time
+            // and lets `If-None-Match` keep the answer small.
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 20
+        )
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        return request
+    }
+
+    func fetch(comiketNo: Int, etag: String?) async throws -> Result {
+        let (data, response) = try await transport(Self.request(origin: origin, comiketNo: comiketNo, etag: etag))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        switch status {
+        case 200:
+            return .modified(data, etag: (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag"))
+        case 304:
+            return .notModified
+        case 404:
+            return .notFound
+        default:
+            throw UnexpectedStatus(status: status)
+        }
+    }
+}
+
+/// The event layer files on disk: the snapshot bundled at release
+/// (`MapData/EventLayers/comiket-<N>.json`) and the last file fetched, with
+/// its `ETag`, in the environment's Caches directory.
+struct EventLayerFiles: Sendable {
+    let cacheDirectory: URL
+    let bundle: Bundle
+
+    static let bundledSubdirectory = "MapData/EventLayers"
+
+    static func resourceName(comiketNo: Int) -> String {
+        "comiket-\(comiketNo)"
+    }
+
+    func bundledData(comiketNo: Int) -> Data? {
+        BundledMapResource.url(
+            named: Self.resourceName(comiketNo: comiketNo),
+            extension: "json",
+            subdirectory: Self.bundledSubdirectory,
+            bundle: bundle
+        ).flatMap { try? Data(contentsOf: $0) }
+    }
+
+    private func cachedFileURL(comiketNo: Int) -> URL {
+        cacheDirectory.appending(path: "\(Self.resourceName(comiketNo: comiketNo)).json")
+    }
+
+    private func etagURL(comiketNo: Int) -> URL {
+        cacheDirectory.appending(path: "\(Self.resourceName(comiketNo: comiketNo)).etag")
+    }
+
+    func cachedData(comiketNo: Int) -> Data? {
+        try? Data(contentsOf: cachedFileURL(comiketNo: comiketNo))
+    }
+
+    func cachedETag(comiketNo: Int) -> String? {
+        (try? String(contentsOf: etagURL(comiketNo: comiketNo), encoding: .utf8)).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    func writeCache(_ data: Data, etag: String?, comiketNo: Int) throws {
+        try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
+        // The ETag goes first and is removed when unknown, so it never
+        // names a file other than the one beside it.
+        try? FileManager.default.removeItem(at: etagURL(comiketNo: comiketNo))
+        try data.write(to: cachedFileURL(comiketNo: comiketNo), options: .atomic)
+        if let etag {
+            try Data(etag.utf8).write(to: etagURL(comiketNo: comiketNo), options: .atomic)
+        }
+    }
+}
+
+/// The event layer the map draws for each Comiket.
+///
+/// - The first read takes the newer (`publishedAt`) of the cached file and
+///   the bundled snapshot; a file that does not decode, or has a newer
+///   `schemaVersion` than the app knows, is skipped.
+/// - `refresh` asks the service with the cached file's `ETag`. A new file
+///   replaces the current one only when it decodes and is not older than it;
+///   otherwise the current one stays. Errors and a missing network keep it.
+///
+/// The app refreshes at launch and on each return to the foreground
+/// (`ContentView`), only while `VectorBaseMapSwitch` is on.
+@MainActor
+@Observable
+final class EventLayerStore {
+    enum RefreshOutcome: Equatable {
+        case updated
+        case notModified
+        case notFound
+        /// The file decoded but is older than the current one.
+        case kept
+        case rejected(EventLayer.DecodeError)
+        case failed
+    }
+
+    static let shared = EventLayerStore(
+        fetcher: EventLayerFetcher(origin: AppEnvironment.current.serviceOrigin, transport: defaultTransport),
+        files: EventLayerFiles(
+            cacheDirectory: DirectoryManager.shared.environmentCachesDirectory.appending(
+                path: "event-layers",
+                directoryHint: .isDirectory
+            ),
+            bundle: .main
+        )
+    )
+
+    private static var defaultTransport: EventLayerFetcher.Transport {
+        #if DEBUG
+        // A Debug scenario sends no request (`AppScenario`); the map then
+        // draws what it would draw offline.
+        if AppScenario.current != nil {
+            return { _ in throw URLError(.notConnectedToInternet) }
+        }
+        #endif
+        return { request in try await URLSession.shared.data(for: request) }
+    }
+
+    private(set) var layers: [Int: EventLayer] = [:]
+    @ObservationIgnored private var loaded: Set<Int> = []
+    @ObservationIgnored private var refreshes: [Int: Task<RefreshOutcome, Never>] = [:]
+    @ObservationIgnored private let fetcher: EventLayerFetcher
+    @ObservationIgnored private let files: EventLayerFiles
+    @ObservationIgnored private let log = Logger(subsystem: "ComiNavi", category: "EventLayer")
+
+    init(fetcher: EventLayerFetcher, files: EventLayerFiles) {
+        self.fetcher = fetcher
+        self.files = files
+    }
+
+    /// The layer to draw for the Comiket, after `load`.
+    func layer(comiketNo: Int) -> EventLayer? {
+        layers[comiketNo]
+    }
+
+    /// Reads the cached file and the bundled snapshot once and keeps the
+    /// newer one that decodes.
+    func load(comiketNo: Int) {
+        guard loaded.insert(comiketNo).inserted else { return }
+        let bundled = files.bundledData(comiketNo: comiketNo).flatMap { decoded($0, comiketNo: comiketNo, from: "bundled") }
+        let cached = files.cachedData(comiketNo: comiketNo).flatMap { decoded($0, comiketNo: comiketNo, from: "cached") }
+        let chosen = [cached, bundled].compactMap { $0 }.max { $0.publishedAt < $1.publishedAt }
+        if let chosen, layers[comiketNo] != chosen {
+            layers[comiketNo] = chosen
+        }
+    }
+
+    /// Asks the service for a newer file. Concurrent calls for one Comiket
+    /// share one request.
+    @discardableResult
+    func refresh(comiketNo: Int) async -> RefreshOutcome {
+        load(comiketNo: comiketNo)
+        if let running = refreshes[comiketNo] { return await running.value }
+        let task = Task { await performRefresh(comiketNo: comiketNo) }
+        refreshes[comiketNo] = task
+        let outcome = await task.value
+        refreshes[comiketNo] = nil
+        return outcome
+    }
+
+    private func performRefresh(comiketNo: Int) async -> RefreshOutcome {
+        // The ETag only when its file is still readable: a lost cache must
+        // get the whole file again.
+        let etag = files.cachedData(comiketNo: comiketNo) == nil ? nil : files.cachedETag(comiketNo: comiketNo)
+        let result: EventLayerFetcher.Result
+        do {
+            result = try await fetcher.fetch(comiketNo: comiketNo, etag: etag)
+        } catch {
+            log.notice("C\(comiketNo) event layer not refreshed: \(String(describing: error), privacy: .public)")
+            return .failed
+        }
+        switch result {
+        case .notModified:
+            return .notModified
+        case .notFound:
+            return .notFound
+        case .modified(let data, let newETag):
+            let layer: EventLayer
+            do {
+                layer = try EventLayer.decode(data, comiketNo: comiketNo)
+            } catch let error as EventLayer.DecodeError {
+                log.error("C\(comiketNo) event layer rejected: \(String(describing: error), privacy: .public)")
+                return .rejected(error)
+            } catch {
+                return .failed
+            }
+            if let current = layers[comiketNo], layer.publishedAt < current.publishedAt {
+                log.notice("C\(comiketNo) event layer from the service is older than the current one; kept")
+                return .kept
+            }
+            do {
+                try files.writeCache(data, etag: newETag, comiketNo: comiketNo)
+            } catch {
+                log.error("C\(comiketNo) event layer not cached: \(String(describing: error), privacy: .public)")
+            }
+            if layers[comiketNo] != layer {
+                layers[comiketNo] = layer
+            }
+            return .updated
+        }
+    }
+
+    private func decoded(_ data: Data, comiketNo: Int, from origin: String) -> EventLayer? {
+        do {
+            return try EventLayer.decode(data, comiketNo: comiketNo)
+        } catch {
+            log.error("C\(comiketNo) \(origin) event layer skipped: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+}
+
+/// Which Comiket's event layer the map draws: the open catalog's, or
+/// where `VectorBaseMapSwitch` is changeable the one that `defaultsKey`
+/// names, so the C104 demo can show the C109 layer. The launch argument
+/// `-cominavi.map.eventLayerComiket 109` sets it in Debug and Staging, and
+/// the Profile "Test Build" section in a TestFlight install. The event layer draws only with `VectorBaseMapSwitch` on.
+enum EventLayerComiket {
+    static let defaultsKey = "cominavi.map.eventLayerComiket"
+    /// The Comiket whose event layer the Profile "Test Build" section can
+    /// draw over any catalog, for acceptance round 2 (cominavi/cominavi#86)
+    /// before that Comiket's catalog is out. It sets `defaultsKey`.
+    static let previewComiket = 109
+    /// The event day of `previewComiket` that the Test Build section asks
+    /// for, 0 for none. `applyPreviewRequest` applies it at launch, like the
+    /// vector map switch, so a choice changes nothing until the app opens
+    /// again.
+    static let previewRequestKey = "cominavi.map.eventLayerPreview.requested"
+    /// The event day the layer draws in place of the catalog's selected day,
+    /// so a catalog with fewer days can show every day of another Comiket's
+    /// layer. Set with `defaultsKey`; 0 or absent follows the catalog.
+    static let dayDefaultsKey = "cominavi.map.eventLayerDay"
+
+    static func number(forCatalog eventNumber: Int) -> Int {
+        number(forCatalog: eventNumber, build: AppEnvironment.current.build, defaults: .standard)
+    }
+
+    static func day(forCatalogDay day: Int) -> Int {
+        Self.day(forCatalogDay: day, build: AppEnvironment.current.build, defaults: .standard)
+    }
+
+    static func day(forCatalogDay day: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
+        guard VectorBaseMapSwitch.isChangeable(in: build, distribution: AppDistribution.atLaunch) else {
+            return day
+        }
+        let override = defaults.integer(forKey: dayDefaultsKey)
+        return override > 0 ? override : day
+    }
+
+    /// Applies the Test Build section's choice. Runs once at launch.
+    static func applyPreviewRequest(defaults: UserDefaults) {
+        guard defaults.object(forKey: previewRequestKey) != nil else { return }
+        let day = defaults.integer(forKey: previewRequestKey)
+        if day > 0 {
+            defaults.set(previewComiket, forKey: defaultsKey)
+            defaults.set(day, forKey: dayDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: defaultsKey)
+            defaults.removeObject(forKey: dayDefaultsKey)
+        }
+    }
+
+    static func number(forCatalog eventNumber: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
+        guard VectorBaseMapSwitch.isChangeable(in: build, distribution: AppDistribution.atLaunch) else {
+            return eventNumber
+        }
+        let override = defaults.integer(forKey: defaultsKey)
+        return override > 0 ? override : eventNumber
+    }
+}

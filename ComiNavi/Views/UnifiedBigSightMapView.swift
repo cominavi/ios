@@ -39,7 +39,6 @@ enum UnifiedMapAppearance: Equatable {
         case .light:
             UnifiedMapPalette(
                 mapBackground: UIColor(white: 0.94, alpha: 1),
-                grid: UIColor.black.withAlphaComponent(0.055),
                 pedestrianUnderlay: UIColor.white.withAlphaComponent(0.86),
                 pedestrianFootway: UIColor(white: 0.27, alpha: 0.72),
                 pedestrianSteps: UIColor(red: 0.70, green: 0.34, blue: 0.13, alpha: 0.84),
@@ -60,7 +59,6 @@ enum UnifiedMapAppearance: Equatable {
         case .dark:
             UnifiedMapPalette(
                 mapBackground: UIColor(red: 0.055, green: 0.063, blue: 0.071, alpha: 1),
-                grid: UIColor.white.withAlphaComponent(0.075),
                 pedestrianUnderlay: UIColor.black.withAlphaComponent(0.72),
                 pedestrianFootway: UIColor(white: 0.78, alpha: 0.76),
                 pedestrianSteps: UIColor(red: 0.96, green: 0.57, blue: 0.28, alpha: 0.90),
@@ -84,7 +82,6 @@ enum UnifiedMapAppearance: Equatable {
 
 struct UnifiedMapPalette {
     let mapBackground: UIColor
-    let grid: UIColor
     let pedestrianUnderlay: UIColor
     let pedestrianFootway: UIColor
     let pedestrianSteps: UIColor
@@ -129,6 +126,9 @@ extension UnifiedMapAppearance {
 /// A single retained-mode surface for both the Big Sight campus and every hall map.
 /// Gestures mutate `SKCameraNode` directly, so dragging does not invalidate SwiftUI.
 struct UnifiedBigSightMapView: UIViewRepresentable {
+    /// Whether the map draws the venue from the vector map, read when the
+    /// map is created. A change needs a new map (`.id`).
+    var usesVectorBaseMap = VectorBaseMapSwitch.isEnabled
     let campus: BigSightCampusScene
     let scope: MapScreenModel.Scope
     let selectedMapID: Int
@@ -142,14 +142,26 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     let primarySharedPlanCircles: [CatalogBookmarkLocation]
     let locatedUser: LocatedMapUser?
     let destination: MapDestination?
-    let visibleMapLayers: Set<BigSightMapLayer>
     let locationFocusBottomInset: CGFloat
+    /// The level the vector map shows (`VenueStyleFilter.levels`). The
+    /// raster map has no levels and ignores it.
+    var venueLevel = VenueStyleFilter.defaultLevel
+    /// The event layer the vector map draws, and the event day it draws
+    /// (`EventLayerFeatures`). Nil draws none.
+    var eventLayer: EventLayer? = nil
+    var eventDay: Int? = nil
+    /// A tap on event layer features opens their detail (every feature
+    /// under the finger, as two can share one place); a tap elsewhere closes
+    /// it (empty).
+    var onSelectEventFeature: ([String]) -> Void = { _ in }
     let onViewportChange: (CatalogMapViewport) -> Void
     let onCameraRotationChange: (CGFloat) -> Void
     let onSelectVenue: (Int) -> Void
     let onShowCampus: () -> Void
     let onSelectTable: (CatalogMapTable, Int) -> Void
     let onSelectLocatedUser: () -> Void
+    /// A tap on a facility icon passes it; any other tap passes `nil`.
+    var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
     let onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void
     /// Measured map chrome, so camera fits frame content in the uncovered
     /// area. When `nil`, the renderer estimates the chrome from the safe area.
@@ -170,7 +182,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UnifiedMapHostView {
         let appearance = UnifiedMapAppearance(colorScheme)
-        let host = UnifiedMapHostView(appearance: appearance)
+        let host = UnifiedMapHostView(appearance: appearance, usesVectorBaseMap: usesVectorBaseMap)
         let renderer = UnifiedBigSightScene(campus: campus, appearance: appearance)
         context.coordinator.connect(host: host, renderer: renderer)
         context.coordinator.updateCallbacks(
@@ -178,9 +190,13 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onShowCampus: onShowCampus,
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
+            onSelectFacility: onSelectFacility,
+            onSelectEventFeature: onSelectEventFeature,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
+        renderer.drawsVenueFromVectorMap = host.usesVectorBaseMap
+        renderer.drawsFacilitiesFromVectorMap = host.usesVectorBaseMap && VenueBaseMap.bundledHasFacilities
         host.mapView.presentScene(renderer)
         host.mapView.ignoresSiblingOrder = true
         host.mapView.shouldCullNonVisibleNodes = true
@@ -196,6 +212,8 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onShowCampus: onShowCampus,
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
+            onSelectFacility: onSelectFacility,
+            onSelectEventFeature: onSelectEventFeature,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -209,9 +227,12 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         renderer.updateAppearance(appearance)
         renderer.onViewportChange = onViewportChange
         renderer.reduceMotion = reduceMotion || powerPolicy.suppressesNonessentialAnimation
+        host.venueLevel = venueLevel
+        host.updateEventLayer(eventLayer, day: eventDay)
         renderer.update(
             campus: campus,
             scope: scope,
+            venueLevel: venueLevel,
             selectedMapID: selectedMapID,
             selectedTableID: selectedTableID,
             circlePlacements: circlePlacements,
@@ -223,7 +244,6 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             primarySharedPlanCircles: primarySharedPlanCircles,
             locatedUser: locatedUser,
             destination: destination,
-            visibleMapLayers: visibleMapLayers,
             locationFocusBottomInset: locationFocusBottomInset,
             overviewInsets: overviewChromeInsets,
             chromeObstacles: chromeObstacles,
@@ -232,6 +252,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         // MapLocationControls shows the destination pin beside "Where am I?"
         // only while a destination exists.
         host.updateLocationControlCount(destination == nil ? 1 : 2)
+        host.updateVenueTables(campus: campus)
         host.updateBasemap(camera: renderer.basemapCamera)
         host.updateAccessibility(renderer: renderer, scope: scope)
     }
@@ -249,9 +270,16 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onShowCampus: () -> Void = {}
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
         private var onSelectLocatedUser: () -> Void = {}
+        private var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
+        private var onSelectEventFeature: ([String]) -> Void = { _ in }
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
         private var lastPublishedCameraRotation: CGFloat?
+        /// When the pan last moved the map, in `CACurrentMediaTime` seconds.
+        private var lastPanMovementTime: CFTimeInterval = 0
+        /// A pause longer than this between the last movement and the lift
+        /// ends a drag without a coast.
+        private static let flickRestInterval: CFTimeInterval = 0.08
         private var lastPublishedCompassInput: CompassInput?
 
         func connect(host: UnifiedMapHostView, renderer: UnifiedBigSightScene) {
@@ -331,6 +359,13 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 rotation: compassInput.rotation,
                 gridAlignedRotation: compassInput.gridAlignedRotation
             )
+            host.onActivateFacility = { [weak self] facility in
+                self?.onSelectFacility(facility)
+            }
+            host.onActivateEventFeature = { [weak self] id in
+                self?.onSelectFacility(nil)
+                self?.onSelectEventFeature([id])
+            }
             host.onActivateVenue = { [weak self, weak renderer] mapID in
                 guard let self else { return }
                 renderer?.requestVenue(mapID)
@@ -343,6 +378,8 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onShowCampus: @escaping () -> Void,
             onSelectTable: @escaping (CatalogMapTable, Int) -> Void,
             onSelectLocatedUser: @escaping () -> Void,
+            onSelectFacility: @escaping (BigSightFacilityLocation?) -> Void = { _ in },
+            onSelectEventFeature: @escaping ([String]) -> Void = { _ in },
             onCameraRotationChange: @escaping (CGFloat) -> Void,
             onLocate: @escaping (Int, CGPoint, CatalogMapTable, Int) -> Void
         ) {
@@ -350,8 +387,20 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             self.onShowCampus = onShowCampus
             self.onSelectTable = onSelectTable
             self.onSelectLocatedUser = onSelectLocatedUser
+            self.onSelectFacility = onSelectFacility
+            self.onSelectEventFeature = onSelectEventFeature
             self.onCameraRotationChange = onCameraRotationChange
             self.onLocate = onLocate
+        }
+
+        /// A finger that lands on a coasting map stops it at once, before
+        /// any gesture is recognized, as in Apple Maps.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldReceive touch: UITouch
+        ) -> Bool {
+            renderer?.stopPanInertia()
+            return true
         }
 
         func gestureRecognizer(
@@ -374,14 +423,21 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         @objc private func pan(_ gesture: UIPanGestureRecognizer) {
             guard let mapView = host?.mapView, let renderer else { return }
+            let now = CACurrentMediaTime()
             if gesture.state == .began { renderer.beginGesture() }
+            // Read before `setTranslation`, which resets the velocity.
+            let velocity = gesture.velocity(in: mapView)
             let translation = gesture.translation(in: mapView)
             if translation != .zero {
                 renderer.pan(by: translation, in: mapView)
                 gesture.setTranslation(.zero, in: mapView)
+                lastPanMovementTime = now
             }
             if gesture.state == .ended || gesture.state == .cancelled {
-                renderer.endPan(velocity: gesture.velocity(in: mapView), in: mapView)
+                // A finger that rested before lifting is not a flick, even
+                // if UIKit still reports the speed of its last movement.
+                let rested = now - lastPanMovementTime > Self.flickRestInterval
+                renderer.endPan(velocity: rested ? .zero : velocity, in: mapView)
             }
         }
 
@@ -414,12 +470,32 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         }
 
         @objc private func tap(_ gesture: UITapGestureRecognizer) {
-            guard let mapView = host?.mapView,
-                let renderer,
-                let hit = renderer.hit(at: gesture.location(in: mapView), in: mapView)
-            else { return }
+            guard let mapView = host?.mapView, let renderer else { return }
+            let point = gesture.location(in: mapView)
+            let hit = renderer.hit(at: point, in: mapView)
+            // A tap anywhere but on a facility closes its callout.
+            if case .facility(let facility) = hit {
+                onSelectFacility(facility)
+            } else {
+                onSelectFacility(nil)
+            }
+            // An event layer feature under a tap that opens no table, user
+            // or facility shows its detail. A hall's purpose gives way to
+            // opening the hall.
+            var eventFeature: EventLayerHit?
+            switch hit {
+            case nil, .venue:
+                eventFeature = host?.eventFeature(at: point)
+                if case .venue = hit, eventFeature?.isHallUse == true { eventFeature = nil }
+            default:
+                eventFeature = nil
+            }
+            onSelectEventFeature(eventFeature?.ids ?? [])
+            if eventFeature != nil { return }
 
             switch hit {
+            case nil, .facility:
+                break
             case .userLocation:
                 onSelectLocatedUser()
             case .venue(let venue):
@@ -459,6 +535,23 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     }
 }
 
+/// What the event layer's VoiceOver buttons depend on.
+private struct EventAccessibilityKey: Equatable {
+    let camera: UnifiedBasemapCamera?
+    let bounds: CGRect
+    let level: Int
+    let day: Int?
+    let time: String?
+    let publishedAt: Date
+}
+
+/// The event layer features under a tap: their `id`s, topmost first, and
+/// whether they are a hall's purpose, which gives way to opening the hall.
+struct EventLayerHit: Equatable {
+    let ids: [String]
+    let isHallUse: Bool
+}
+
 /// Load state of the MapLibre street basemap underneath the venue overlay.
 /// The venue overlay never depends on it, so `.unavailable` only explains
 /// the missing street context.
@@ -492,6 +585,33 @@ final class UnifiedMapHostView: UIView {
     }()
 
     let basemapView: MLNMapView
+    /// `VectorBaseMapSwitch`, read once when the map is created: MapLibre
+    /// draws the venue from our base map, and the scene hides the raster.
+    let usesVectorBaseMap: Bool
+    /// The level the vector venue shows (`docs/design/map-vector.md`,
+    /// "Levels"). The level switcher (#82) sets it.
+    var venueLevel = VenueStyleFilter.defaultLevel {
+        didSet {
+            guard venueLevel != oldValue else { return }
+            applyVenueFilters()
+        }
+    }
+    /// The run-time venue sources made from the campus's tables
+    /// (`VenueTableFeatures`), kept to fill a style that loads again.
+    private(set) var venueTables: VenueTableFeatures.Output?
+    /// The event layer, its day, and the `"HH:MM"` that filters its time
+    /// windows (`EventLayerFeatures.filterTime`).
+    private var eventLayer: EventLayer?
+    private var eventDay: Int?
+    private var eventTime: String?
+    private var eventLayerObject: [String: Any] = [:]
+    private lazy var eventBaseMap: [String: Any] = (try? VenueBaseMap.load()) ?? [:]
+    private var eventClock: Timer?
+    /// The clock of the time windows; tests replace it.
+    var now: () -> Date = Date.init
+    private let eventInformationChip = MapStatusChip(text: "")
+    private var venueTablesCampusID: BigSightCampusScene.ID?
+    private var venueTablesTask: Task<Void, Never>?
     let mapView = SKView(frame: .zero)
     let compassButton = MapCompassButton(type: .system)
     private let dataAttributionButton = MapAttributionButton(type: .system)
@@ -513,6 +633,21 @@ final class UnifiedMapHostView: UIView {
     private var basemapTimeoutWorkItem: DispatchWorkItem?
     /// Opens a hall from its VoiceOver button, matching a tap on the badge.
     var onActivateVenue: ((Int) -> Void)?
+    /// Shows a facility's callout from its VoiceOver button, matching a tap
+    /// on its icon.
+    var onActivateFacility: ((BigSightFacilityLocation) -> Void)?
+    /// Shows an event layer feature's detail from its VoiceOver button,
+    /// matching a tap on it.
+    var onActivateEventFeature: ((String) -> Void)?
+    private var eventAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
+    private var eventAccessibilityTargets: [(id: String, frame: CGRect)] = []
+    private var eventAccessibilityKey: EventAccessibilityKey?
+    /// A source or filter change that MapLibre has yet to draw.
+    private var eventAccessibilityPending = false
+    /// How many more partial frames may still show that change.
+    private var eventAccessibilityFramesLeft = 0
+    private var eventAccessibilitySettle: DispatchWorkItem?
+    private var facilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private static let campusHintSeenKey = "map.campusHallHint.seen"
     /// Cached because accessibility refreshes on every camera frame.
     private var hasSeenCampusHint = UserDefaults.standard.bool(
@@ -529,10 +664,24 @@ final class UnifiedMapHostView: UIView {
         case free
     }
 
-    init(frame: CGRect = .zero, appearance: UnifiedMapAppearance = .light) {
+    init(
+        frame: CGRect = .zero,
+        appearance: UnifiedMapAppearance = .light,
+        usesVectorBaseMap: Bool = VectorBaseMapSwitch.isEnabled
+    ) {
         self.appearance = appearance
         _ = Self.ambientCacheConfiguration
-        basemapView = MLNMapView(frame: .zero, styleURL: Self.styleURL(for: appearance))
+        // A style that cannot be composed falls back to the current map as a
+        // whole, so the scene keeps drawing the raster venue.
+        if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: VenueStyleFilter.defaultLevel) {
+            // Venue labels draw offline from the first launch.
+            BundledMapGlyphs.install()
+            self.usesVectorBaseMap = true
+            basemapView = MLNMapView(frame: .zero, styleJSON: json)
+        } else {
+            self.usesVectorBaseMap = false
+            basemapView = MLNMapView(frame: .zero, styleURL: Self.styleURL(for: appearance))
+        }
         super.init(frame: frame)
         backgroundColor = appearance.palette.mapBackground
 
@@ -627,7 +776,9 @@ final class UnifiedMapHostView: UIView {
         dataAttributionButton.layer.cornerCurve = .continuous
         dataAttributionButton.accessibilityLabel = String(localized: "Map data attribution")
         dataAttributionButton.accessibilityValue =
-            "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
+            self.usesVectorBaseMap
+            ? "OpenStreetMap, OpenStreetMap US, OpenMapTiles, MapLibre, and \(VectorVenueAttribution.accessibilityName)"
+            : "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
         dataAttributionButton.accessibilityIdentifier = "map-data-attribution-button"
         dataAttributionButton.translatesAutoresizingMaskIntoConstraints = false
         dataAttributionButton.menu = UIMenu(
@@ -643,7 +794,9 @@ final class UnifiedMapHostView: UIView {
                 ),
                 attributionAction(title: "OpenMapTiles", url: "https://www.openmaptiles.org"),
                 attributionAction(title: "MapLibre", url: "https://maplibre.org"),
-            ]
+            ] + (self.usesVectorBaseMap
+                ? [attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL)]
+                : [])
         )
         dataAttributionButton.showsMenuAsPrimaryAction = true
         addSubview(dataAttributionButton)
@@ -656,7 +809,13 @@ final class UnifiedMapHostView: UIView {
         statusChipStack.alignment = .leading
         statusChipStack.spacing = MapChromeLayout.controlSpacing
         statusChipStack.isUserInteractionEnabled = false
+        // The chips stack up from the bottom of the map; past AX1 the
+        // information line alone reaches under the top panel.
+        statusChipStack.maximumContentSizeCategory = .accessibilityMedium
         statusChipStack.translatesAutoresizingMaskIntoConstraints = false
+        eventInformationChip.accessibilityIdentifier = "map-event-layer-information"
+        eventInformationChip.isHidden = true
+        statusChipStack.addArrangedSubview(eventInformationChip)
         statusChipStack.addArrangedSubview(campusHintChip)
         statusChipStack.addArrangedSubview(basemapStatusChip)
         addSubview(statusChipStack)
@@ -705,9 +864,13 @@ final class UnifiedMapHostView: UIView {
                 equalTo: safeAreaLayoutGuide.leadingAnchor,
                 constant: MapChromeLayout.edgeInset
             ),
+            // On the vector map the level switcher stands at the trailing
+            // edge above the bottom row, so the chips stop before it.
             statusChipStack.trailingAnchor.constraint(
                 lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor,
-                constant: -MapChromeLayout.edgeInset
+                constant: self.usesVectorBaseMap
+                    ? -(MapChromeLayout.edgeInset + MapChromeLayout.controlSize + MapChromeLayout.controlSpacing)
+                    : -MapChromeLayout.edgeInset
             ),
             // Sit above the bottom control row so the chips never cover the
             // compass, location buttons, or attribution.
@@ -789,10 +952,49 @@ final class UnifiedMapHostView: UIView {
         self.appearance = appearance
         backgroundColor = appearance.palette.mapBackground
         applyChromeAppearance()
-        basemapView.styleURL = Self.styleURL(for: appearance)
+        if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: venueLevel) {
+            basemapView.styleJSON = json
+        } else {
+            basemapView.styleURL = Self.styleURL(for: appearance)
+        }
         beginBasemapLoad()
         lastBasemapCamera = nil
         applyRequestedBasemapCamera()
+    }
+
+    /// Places the campus's tables, block letters and hall codes on the
+    /// vector map. The work (free spots for the labels) runs off the main
+    /// thread once per campus.
+    func updateVenueTables(campus: BigSightCampusScene) {
+        guard usesVectorBaseMap, campus.id != venueTablesCampusID else { return }
+        venueTablesCampusID = campus.id
+        venueTablesTask?.cancel()
+        let venues = campus.venues
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        venueTablesTask = Task { [weak self] in
+            let output = await Task.detached(priority: .userInitiated) {
+                VenueTableFeatures.make(venues: venues, baseMap: (try? VenueBaseMap.load()) ?? [:], language: language)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.venueTables = output
+            self.applyVenueTables()
+        }
+    }
+
+    private func applyVenueTables() {
+        guard usesVectorBaseMap, let style = basemapView.style, let venueTables else { return }
+        for (id, collection) in [
+            (VectorVenueStyle.tablesSourceID, venueTables.tables),
+            (VectorVenueStyle.blockLabelsSourceID, venueTables.labels),
+        ] {
+            guard let source = style.source(withIdentifier: id) as? MLNShapeSource,
+                let shape = try? MLNShape(
+                    data: VenueTableFeatures.data(collection),
+                    encoding: String.Encoding.utf8.rawValue
+                )
+            else { continue }
+            source.shape = shape
+        }
     }
 
     private func beginBasemapLoad() {
@@ -832,6 +1034,260 @@ final class UnifiedMapHostView: UIView {
     @objc private func willEnterForeground() {
         mapView.isPaused = false
         basemapView.isHidden = false
+        updateEventTime()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        eventClock?.invalidate()
+        eventClock = nil
+        guard window != nil, usesVectorBaseMap else { return }
+        updateEventTime()
+        // A time window opens or closes on a minute; checking twice a
+        // minute keeps the map at most 30 s behind.
+        let clock = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateEventTime() }
+        }
+        clock.tolerance = 5
+        RunLoop.main.add(clock, forMode: .common)
+        eventClock = clock
+    }
+
+    // MARK: Event layer
+
+    /// Draws `layer` for event day `day`, or nothing for nil.
+    func updateEventLayer(_ layer: EventLayer?, day: Int?) {
+        guard usesVectorBaseMap, layer != eventLayer || day != eventDay else { return }
+        let layerChanged = layer != eventLayer
+        eventLayer = layer
+        eventDay = layer == nil ? nil : day
+        if layerChanged {
+            eventLayerObject =
+                layer.flatMap { try? JSONSerialization.jsonObject(with: $0.data) as? [String: Any] } ?? [:]
+            updateEventInformation()
+        }
+        eventTime = layer.flatMap { EventLayerFeatures.filterTime(layer: $0, day: eventDay, now: now()) }
+        applyEventLayer()
+        applyVenueFilters()
+    }
+
+    /// Follows the clock into and out of the time windows of today's
+    /// features.
+    func updateEventTime() {
+        guard let eventLayer else { return }
+        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: eventDay, now: now())
+        guard time != eventTime else { return }
+        eventTime = time
+        applyEventLayer()
+        applyVenueFilters()
+    }
+
+    /// Fills `venue-event` and `venue-hall-use` from the event layer.
+    private func applyEventLayer() {
+        guard usesVectorBaseMap, let style = basemapView.style else { return }
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        let empty: [String: Any] = ["type": "FeatureCollection", "features": [Any]()]
+        var collections = [(EventLayerFeatures.eventSourceID, empty), (EventLayerFeatures.hallUseSourceID, empty)]
+        if let eventLayer {
+            collections = [
+                (
+                    EventLayerFeatures.eventSourceID,
+                    EventLayerFeatures.eventCollection(
+                        layer: eventLayer,
+                        data: eventLayerObject,
+                        baseMap: eventBaseMap,
+                        language: language
+                    )
+                ),
+                (
+                    EventLayerFeatures.hallUseSourceID,
+                    EventLayerFeatures.hallUseCollection(
+                        layer: eventLayer,
+                        baseMap: eventBaseMap,
+                        day: eventDay,
+                        time: eventTime,
+                        language: language
+                    )
+                ),
+            ]
+        }
+        for (id, collection) in collections {
+            guard let source = style.source(withIdentifier: id) as? MLNShapeSource,
+                let shape = try? MLNShape(
+                    data: EventLayerFeatures.data(collection),
+                    encoding: String.Encoding.utf8.rawValue
+                )
+            else { continue }
+            source.shape = shape
+        }
+        markEventAccessibilityStale()
+    }
+
+    /// Sets every venue layer's filter for the level, and the event layer's
+    /// day and time.
+    private func applyVenueFilters() {
+        guard usesVectorBaseMap, let style = basemapView.style else { return }
+        let hiddenFacilityIDs =
+            eventLayer.map {
+                EventLayerFeatures.closedFacilityIDs(
+                    layer: $0,
+                    data: eventLayerObject,
+                    baseMap: eventBaseMap,
+                    level: venueLevel,
+                    day: eventDay,
+                    time: eventTime
+                )
+            } ?? []
+        VectorVenueStyle.apply(
+            level: venueLevel,
+            day: eventDay,
+            time: eventTime,
+            hiddenFacilityIDs: hiddenFacilityIDs,
+            to: style
+        )
+        markEventAccessibilityStale()
+    }
+
+    private func markEventAccessibilityStale() {
+        eventAccessibilityPending = true
+        eventAccessibilityFramesLeft = 30
+        // A last pass once the tiles had time to finish: a fade can use up
+        // the frame passes before a slow tile shows the change.
+        eventAccessibilitySettle?.cancel()
+        let settle = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            // The frame passes still run after this one: a later frame may
+            // show the change first.
+            let pending = self.eventAccessibilityPending
+            self.refreshEventAccessibilityIfPending(force: true)
+            self.eventAccessibilityPending = pending
+        }
+        eventAccessibilitySettle = settle
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: settle)
+    }
+
+    fileprivate func refreshEventAccessibilityAfterFrame(fullyRendered: Bool) {
+        guard eventAccessibilityPending else { return }
+        refreshEventAccessibilityIfPending(force: true)
+        eventAccessibilityFramesLeft -= 1
+        // Keep finding them on the next frames until one is full: a
+        // partial frame may not show the change yet.
+        if !fullyRendered, eventAccessibilityFramesLeft > 0 {
+            eventAccessibilityPending = true
+        }
+    }
+
+    /// Finds the event features on screen again after a render that shows a
+    /// change (`eventAccessibilityPending`), or after any full render.
+    fileprivate func refreshEventAccessibilityIfPending(force: Bool) {
+        guard eventLayer != nil || eventAccessibilityPending,
+            force || eventAccessibilityPending,
+            let renderer = mapView.scene as? UnifiedBigSightScene
+        else { return }
+        eventAccessibilityPending = false
+        eventAccessibilityKey = nil
+        updateAccessibility(renderer: renderer, scope: renderer.scope)
+    }
+
+    /// The fixed line under the map's chrome: the date of the official
+    /// information and that staff directions on the day take priority.
+    private func updateEventInformation() {
+        guard let eventLayer else {
+            eventInformationChip.text = ""
+            updateEventInformationVisibility()
+            return
+        }
+        eventInformationChip.text = EventLayerFeatures.informationText(asOf: eventLayer.informationAsOf)
+        updateEventInformationVisibility()
+    }
+
+    /// The line shows with the event layer, from the zoom at which its
+    /// entrances appear (`docs/design/map-vector.md`, "Zoom rules").
+    private func updateEventInformationVisibility() {
+        let zoom = requestedBasemapCamera?.zoomLevel ?? 0
+        let isHidden = eventLayer == nil || zoom < EventLayerFeatures.informationMinimumZoom
+        guard eventInformationChip.isHidden != isHidden else { return }
+        eventInformationChip.isHidden = isHidden
+        setNeedsLayout()
+    }
+
+    /// The event layer feature drawn under `point`: an entrance or a route
+    /// first, then a waiting line or an area, then a hall's purpose.
+    func eventFeature(at point: CGPoint) -> EventLayerHit? {
+        guard usesVectorBaseMap, eventLayer != nil else { return nil }
+        let target = CGRect(
+            x: point.x - HitArea.minimum / 2,
+            y: point.y - HitArea.minimum / 2,
+            width: HitArea.minimum,
+            height: HitArea.minimum
+        )
+        let groups: [(layers: Set<String>, rect: CGRect?)] = [
+            // A placed label first: two entrances at one point, one until
+            // and one from the same time, both draw outside an event day,
+            // and the label on screen names the one to open.
+            ([VectorVenueStyle.entranceLabelLayerID], target),
+            (["venue-event-entrance"], target),
+            ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
+            // A closed area's label can reach past a narrow area: its text
+            // at the tap point first, then the fills, then the label in
+            // reach of the finger.
+            ([VectorVenueStyle.closedLabelLayerID], nil),
+            // A first-aid room's icon is small: in reach of the finger.
+            ([VectorVenueStyle.firstAidLayerID], target),
+            (["venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID], nil),
+            ([VectorVenueStyle.closedLabelLayerID], target),
+            ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
+        ]
+        for group in groups {
+            let features =
+                group.rect.map { basemapView.visibleFeatures(in: $0, styleLayerIdentifiers: group.layers) }
+                ?? basemapView.visibleFeatures(at: point, styleLayerIdentifiers: group.layers)
+            // Every feature of the group, once each: a waiting area and a
+            // cosplay area can share one polygon, and both have a detail.
+            var ids: [String] = []
+            for feature in features {
+                if let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String,
+                    !ids.contains(id)
+                {
+                    ids.append(id)
+                }
+            }
+            if !ids.isEmpty {
+                return EventLayerHit(ids: ids, isHallUse: group.layers.contains(VectorVenueStyle.hallUseFillLayerID))
+            }
+        }
+        return nil
+    }
+
+    /// The event layer features on screen, for VoiceOver: each feature
+    /// once, with the screen rect of its drawn part.
+    private func visibleEventFeatures() -> [(id: String, frame: CGRect)] {
+        guard usesVectorBaseMap, eventLayer != nil, bounds.width > 1 else { return [] }
+        let layers: Set<String> = [
+            VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
+            VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
+            "venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID,
+            VectorVenueStyle.closedLabelLayerID, VectorVenueStyle.firstAidLayerID,
+            VectorVenueStyle.hallUseFillLayerID,
+        ]
+        var frames: [String: CGRect] = [:]
+        var order: [String] = []
+        for feature in basemapView.visibleFeatures(in: bounds, styleLayerIdentifiers: layers) {
+            guard let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String else { continue }
+            let frame: CGRect
+            if let shape = feature as? MLNShape & MLNOverlay {
+                frame = basemapView.convert(shape.overlayBounds, toRectTo: self)
+            } else {
+                let center = basemapView.convert(feature.coordinate, toPointTo: self)
+                frame = CGRect(x: center.x, y: center.y, width: 0, height: 0)
+            }
+            if frames[id] == nil { order.append(id) }
+            frames[id] = frames[id].map { $0.union(frame) } ?? frame
+        }
+        return order.compactMap { id in
+            guard let frame = frames[id]?.intersection(bounds), !frame.isNull else { return nil }
+            return (id, frame)
+        }
     }
 
     func updateCompass(rotation: CGFloat, gridAlignedRotation: CGFloat) {
@@ -866,6 +1322,7 @@ final class UnifiedMapHostView: UIView {
     func updateBasemap(camera: UnifiedBasemapCamera) {
         requestedBasemapCamera = camera
         applyRequestedBasemapCamera()
+        updateEventInformationVisibility()
     }
 
     private func synchronizeBasemapFromScene() {
@@ -921,6 +1378,20 @@ final class UnifiedMapHostView: UIView {
         compassButton.accessibilityValue = compassState == .gridAligned
             ? String(localized: "Grid aligned")
             : nil
+    }
+
+    /// Americana under the vector venue, or nil (and the Americana style
+    /// alone) when a bundled file is missing or malformed.
+    private static func vectorStyleJSON(for appearance: UnifiedMapAppearance, level: Int) -> String? {
+        do {
+            return try VectorVenueStyle.styleJSON(for: appearance, level: level)
+        } catch {
+            // Logged, not asserted, so Debug builds reach the fallback too.
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "ComiNavi", category: "VectorVenueMap").error(
+                "Unable to compose the vector venue style: \(String(describing: error), privacy: .public)"
+            )
+            return nil
+        }
     }
 
     private static func styleURL(for appearance: UnifiedMapAppearance) -> URL {
@@ -986,7 +1457,8 @@ final class UnifiedMapHostView: UIView {
     }
 
     /// Exposes each visible hall badge as a button so VoiceOver users can open
-    /// a hall from the campus overview without the venue menu.
+    /// a hall from the campus overview without the venue menu, and each
+    /// visible facility icon as a button that shows its callout.
     private func updateVenueAccessibilityElements(
         renderer: UnifiedBigSightScene,
         scope: MapScreenModel.Scope
@@ -1016,6 +1488,26 @@ final class UnifiedMapHostView: UIView {
             }
             elements.append(element)
         }
+        for target in renderer.facilityTargets() {
+            let facility = target.facility
+            let element =
+                facilityAccessibilityElements[facility.id]
+                ?? MapVenueAccessibilityElement(accessibilityContainer: venueAccessibilityContainer)
+            facilityAccessibilityElements[facility.id] = element
+            element.accessibilityLabel = facility.name
+            element.accessibilityValue = facility.summary
+            element.accessibilityTraits = .button
+            element.accessibilityIdentifier = "map-facility-\(facility.id)"
+            element.accessibilityFrameInContainerSpace = target.frame.insetBy(
+                dx: min(0, (target.frame.width - minimumSide) / 2),
+                dy: min(0, (target.frame.height - minimumSide) / 2)
+            )
+            element.onActivate = { [weak self] in
+                self?.onActivateFacility?(facility)
+            }
+            elements.append(element)
+        }
+        elements += eventAccessibilityElementsOnScreen()
         // Read badges top to bottom, then leading to trailing.
         elements.sort { lhs, rhs in
             let left = lhs.accessibilityFrameInContainerSpace
@@ -1030,6 +1522,52 @@ final class UnifiedMapHostView: UIView {
         venueAccessibilityContainer.accessibilityElements = elements
         if currentIDs != elements.map(\.accessibilityIdentifier) {
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
+        }
+    }
+
+    /// One button per event layer feature on screen, read with the halls and
+    /// facilities, that opens the feature's detail as a tap does. MapLibre is
+    /// asked again only when the camera, the level or the filters changed.
+    private func eventAccessibilityElementsOnScreen() -> [MapVenueAccessibilityElement] {
+        guard let eventLayer else { return [] }
+        let key = EventAccessibilityKey(
+            camera: lastBasemapCamera, bounds: bounds, level: venueLevel, day: eventDay, time: eventTime,
+            publishedAt: eventLayer.publishedAt
+        )
+        if key != eventAccessibilityKey {
+            eventAccessibilityKey = key
+            eventAccessibilityTargets = visibleEventFeatures()
+        }
+        let minimumSide = MapChromeLayout.controlSize
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        return eventAccessibilityTargets.compactMap { target in
+            guard let detail = EventLayerFeatureDetail(
+                featureID: target.id,
+                layer: eventLayer,
+                hallNames: VenueBaseMap.bundledHallNames,
+                language: language
+            ) else { return nil }
+            let element =
+                eventAccessibilityElements[target.id]
+                ?? MapVenueAccessibilityElement(accessibilityContainer: venueAccessibilityContainer)
+            eventAccessibilityElements[target.id] = element
+            element.accessibilityLabel = detail.title
+            element.accessibilityValue = [detail.kind, detail.when].compactMap { $0 }.joined(separator: ", ")
+            element.accessibilityHint = String(
+                localized: "Shows its tickets, times and official source.",
+                comment: "VoiceOver hint of an entrance, route or area on the event map"
+            )
+            element.accessibilityTraits = .button
+            element.accessibilityIdentifier = "map-event-feature-\(target.id)"
+            element.accessibilityFrameInContainerSpace = target.frame.insetBy(
+                dx: min(0, (target.frame.width - minimumSide) / 2),
+                dy: min(0, (target.frame.height - minimumSide) / 2)
+            )
+            let id = target.id
+            element.onActivate = { [weak self] in
+                self?.onActivateEventFeature?(id)
+            }
+            return element
         }
     }
 
@@ -1100,6 +1638,36 @@ final class MapVenueAccessibilityElement: UIAccessibilityElement {
 }
 
 extension UnifiedMapHostView: MLNMapViewDelegate {
+    nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+        Task { @MainActor [weak self] in
+            guard let self, self.usesVectorBaseMap else { return }
+            if let style = self.basemapView.style {
+                RouteArrowImage.install(in: style)
+                ClosedAreaHatch.install(in: style)
+                FirstAidIcon.install(in: style)
+                FacilityIcons.install(in: style)
+            }
+            // A new style starts with empty table and event sources.
+            self.applyVenueTables()
+            self.applyEventLayer()
+            // The style was composed for the default level and no day; the
+            // level and the event layer may have changed while it loaded.
+            self.applyVenueFilters()
+        }
+    }
+
+    /// The route arrowhead, the closed-area hatch and the first-aid and
+    /// facility icons, whenever MapLibre lacks them: a style that loads its
+    /// sprite sheet again can drop images that the app added.
+    nonisolated func mapView(_ mapView: MLNMapView, didFailToLoadImage imageName: String) -> UIImage? {
+        switch imageName {
+        case VectorVenueStyle.routeArrowImageName: MainActor.assumeIsolated { RouteArrowImage.make() }
+        case VectorVenueStyle.closedHatchImageName: MainActor.assumeIsolated { ClosedAreaHatch.make() }
+        case VectorVenueStyle.firstAidIconName: MainActor.assumeIsolated { FirstAidIcon.make() }
+        default: MainActor.assumeIsolated { FacilityIcons.image(named: imageName) }
+        }
+    }
+
     nonisolated func mapViewDidFinishLoadingMap(_ mapView: MLNMapView) {
         Task { @MainActor [weak self] in
             self?.setBasemapState(.ready)
@@ -1114,7 +1682,22 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         // proves the street tiles are reachable.
         guard fullyRendered else { return }
         Task { @MainActor [weak self] in
-            self?.setBasemapState(.ready)
+            guard let self else { return }
+            self.setBasemapState(.ready)
+            self.refreshEventAccessibilityIfPending(force: true)
+        }
+    }
+
+    /// Each frame after a source or filter change: the event features'
+    /// VoiceOver buttons come from what MapLibre drew, so they are found
+    /// again from the frames that show the change, even with the camera
+    /// still. Offline, the street tiles never load and no frame is full, so
+    /// a partial frame counts too, until a full one or a few frames on.
+    nonisolated func mapViewDidFinishRenderingFrame(_ mapView: MLNMapView, fullyRendered: Bool) {
+        // MapLibre calls this on the main thread for every frame; no task
+        // per frame.
+        MainActor.assumeIsolated {
+            refreshEventAccessibilityAfterFrame(fullyRendered: fullyRendered)
         }
     }
 
@@ -1239,8 +1822,11 @@ enum UnifiedMapProjection {
     }
 
     static func sceneTransform(for venue: BigSightVenuePlacement) -> CGAffineTransform {
-        let transform = venue.transform
-        return CGAffineTransform(
+        sceneTransform(fromCampus: venue.transform)
+    }
+
+    static func sceneTransform(fromCampus transform: CGAffineTransform) -> CGAffineTransform {
+        CGAffineTransform(
             a: transform.a,
             b: -transform.b,
             c: transform.c,
@@ -1480,6 +2066,7 @@ enum UnifiedMapMarkerMetrics {
 final class UnifiedBigSightScene: SKScene {
     enum Hit {
         case userLocation
+        case facility(BigSightFacilityLocation)
         case venue(BigSightVenuePlacement)
         case table(CatalogMapTable, Int)
     }
@@ -1495,7 +2082,6 @@ final class UnifiedBigSightScene: SKScene {
         let id: String
         let node: SKNode
         let label: SKLabelNode
-        let layer: BigSightMapLayer?
         let minimumZoom: CGFloat
         let labelMinimumZoom: CGFloat
         let maximumZoom: CGFloat
@@ -1534,6 +2120,39 @@ final class UnifiedBigSightScene: SKScene {
 
     private(set) var scope: MapScreenModel.Scope = .campus
     private(set) var selectedMapID: Int?
+    /// The level MapLibre shows. With the vector map the scene draws and
+    /// hit-tests only the tables on it: its overlays (selection, search
+    /// highlights, favourites, plan circles, genres, artwork, the
+    /// destination pin) have no level of their own. The user's position
+    /// shows on every level.
+    private(set) var venueLevel = VenueStyleFilter.defaultLevel
+    /// The level that tables must be on, or nil on the raster map.
+    private var tableLevel: Int? { drawsVenueFromVectorMap ? venueLevel : nil }
+    /// With `VectorBaseMapSwitch` on, MapLibre draws the venue from our base
+    /// map. The scene then hides what it draws from other sources: the
+    /// official raster artwork, its floors, tables, table numbers and block
+    /// letters, and the OpenStreetMap footways. Hall badges, circle overlays
+    /// and the user's position stay.
+    var drawsVenueFromVectorMap = false {
+        didSet {
+            guard drawsVenueFromVectorMap != oldValue else { return }
+            staticRoot.isHidden = drawsVenueFromVectorMap
+            applyLevelOfDetail()
+        }
+    }
+    /// The facility icons give way only once the base map has facilities of
+    /// its own (`VenueBaseMap.bundledHasFacilities`); until then they keep
+    /// their taps and VoiceOver callouts.
+    var drawsFacilitiesFromVectorMap = false {
+        didSet {
+            guard drawsFacilitiesFromVectorMap != oldValue else { return }
+            applyLevelOfDetail()
+        }
+    }
+    /// Halls whose badge faded only because the vector map names them. They
+    /// keep their VoiceOver button.
+    private var vectorFadedVenueIDs: Set<Int> = []
+    var isRasterVenueHidden: Bool { staticRoot.isHidden }
     var onViewportChange: ((CatalogMapViewport) -> Void)?
     var onCameraChange: (() -> Void)?
     var onSemanticScopeChange: ((MapScreenModel.Scope, Int?) -> Void)?
@@ -1541,15 +2160,18 @@ final class UnifiedBigSightScene: SKScene {
         didSet {
             guard reduceMotion, reduceMotion != oldValue else { return }
             mapCamera.removeAllActions()
+            panInertia = nil
             endGesture()
         }
     }
+    /// The coast after a flick: its velocity in view points per second, and
+    /// the frame time it was last advanced to (`nil` until the first frame).
+    private var panInertia: (velocity: CGVector, time: TimeInterval?)?
 
     private var campus: BigSightCampusScene
     private var appearance: UnifiedMapAppearance
     private let mapCamera = SKCameraNode()
     private let staticRoot = SKNode()
-    private let campusDetailRoot = SKNode()
     private let pedestrianRoot = SKNode()
     private let markerRoot = SKNode()
     private let venueRoot = SKNode()
@@ -1562,6 +2184,7 @@ final class UnifiedBigSightScene: SKScene {
     private let userRoot = SKNode()
     private var venueMarkers: [ScreenSpaceMarker] = []
     private var facilityMarkers: [ScreenSpaceMarker] = []
+    private var facilitiesByID: [String: BigSightFacilityLocation] = [:]
     private var blockLabels: [SKLabelNode] = []
     private var minimumCameraScale: CGFloat = 1
     private var maximumCameraScale: CGFloat = 0.01
@@ -1595,7 +2218,6 @@ final class UnifiedBigSightScene: SKScene {
     private var lastLocatedUserPlacedAt: Date?
     private var lastDestinationSelectedAt: Date?
     private var locationFocusBottomInset: CGFloat = 0
-    private var visibleMapLayers = BigSightMapLayer.defaultVisible
     private var isSearchActive = false
     /// Halls that contain at least one search match. Their badges stay at
     /// full opacity in search mode; the other halls dim.
@@ -1621,7 +2243,7 @@ final class UnifiedBigSightScene: SKScene {
     private static let searchUnmatchedVenueAlpha: CGFloat = 0.35
 
     var cameraRotation: CGFloat { mapCamera.zRotation }
-    var hasActiveCameraAnimation: Bool { mapCamera.hasActions() }
+    var hasActiveCameraAnimation: Bool { mapCamera.hasActions() || panInertia != nil }
     var gridAlignedCameraRotation: CGFloat { campus.gridAlignedCameraRotation }
     var cameraCampusCenter: CGPoint {
         UnifiedMapProjection.campusPoint(fromScene: mapCamera.position)
@@ -1674,10 +2296,6 @@ final class UnifiedBigSightScene: SKScene {
     }
     func isFacilityMarkerVisible(id: String) -> Bool {
         facilityMarkers.first(where: { $0.id == id }).map { !$0.node.isHidden } ?? false
-    }
-    func updateVisibleMapLayers(_ layers: Set<BigSightMapLayer>) {
-        visibleMapLayers = layers
-        applyLevelOfDetail()
     }
     var generatedBlockLabelCount: Int { blockLabels.count }
     var venueMarkerOpacities: [CGFloat] { venueMarkers.map(\.node.alpha) }
@@ -1754,7 +2372,6 @@ final class UnifiedBigSightScene: SKScene {
         camera = mapCamera
         addChild(mapCamera)
         addChild(staticRoot)
-        staticRoot.addChild(campusDetailRoot)
         staticRoot.addChild(venueRoot)
         staticRoot.addChild(tableRoot)
         staticRoot.addChild(blockLabelRoot)
@@ -1786,6 +2403,11 @@ final class UnifiedBigSightScene: SKScene {
         fitCameraIfNeeded(force: !hasFittedInitialCamera)
     }
 
+    override func update(_ currentTime: TimeInterval) {
+        super.update(currentTime)
+        advancePanInertia(at: currentTime)
+    }
+
     override func didFinishUpdate() {
         super.didFinishUpdate()
         publishCameraChangeIfNeeded()
@@ -1809,6 +2431,7 @@ final class UnifiedBigSightScene: SKScene {
     func update(
         campus: BigSightCampusScene,
         scope: MapScreenModel.Scope,
+        venueLevel: Int = VenueStyleFilter.defaultLevel,
         selectedMapID: Int,
         selectedTableID: CatalogMapTable.ID?,
         circlePlacements: [CatalogMapCirclePlacement],
@@ -1820,7 +2443,6 @@ final class UnifiedBigSightScene: SKScene {
         primarySharedPlanCircles: [CatalogBookmarkLocation] = [],
         locatedUser: LocatedMapUser?,
         destination: MapDestination? = nil,
-        visibleMapLayers: Set<BigSightMapLayer> = BigSightMapLayer.defaultVisible,
         locationFocusBottomInset: CGFloat = 0,
         overviewInsets: MapViewportInsets? = nil,
         chromeObstacles: [CGRect] = [],
@@ -1856,7 +2478,7 @@ final class UnifiedBigSightScene: SKScene {
         let shouldFocusDestination = destination?.selectedAt != lastDestinationSelectedAt
         self.scope = scope
         self.selectedMapID = scope == .venue ? selectedMapID : nil
-        self.visibleMapLayers = visibleMapLayers
+        self.venueLevel = venueLevel
         isSearchActive = searchActive
         searchMatchedVenueIDs = searchActive ? Set(searchMatches.map(\.mapID)) : []
         let matchCounts =
@@ -1931,6 +2553,8 @@ final class UnifiedBigSightScene: SKScene {
         isShowingOverviewFit = false
         venueFitMapID = nil
         mapCamera.removeAllActions()
+        // A touch stops a coasting map where it is.
+        panInertia = nil
     }
 
     func pan(by translation: CGPoint, in view: SKView) {
@@ -1947,18 +2571,50 @@ final class UnifiedBigSightScene: SKScene {
         clampCamera()
     }
 
+    /// Starts the coast after a drag. The map keeps the release velocity and
+    /// slows down frame by frame (`MapPanInertia`), so it moves on exactly as
+    /// fast as the finger left it, at every zoom. A drag that stopped before
+    /// release does not coast.
     func endPan(velocity: CGPoint, in view: SKView) {
-        let projected = CGPoint(
-            x: max(-1_800, min(1_800, velocity.x)) * 0.16,
-            y: max(-1_800, min(1_800, velocity.y)) * 0.16
-        )
-        let original = mapCamera.position
-        pan(by: projected, in: view)
-        let target = mapCamera.position
-        mapCamera.position = original
-        let action = SKAction.move(to: target, duration: reduceMotion ? 0 : 0.34)
-        action.timingMode = .easeOut
-        mapCamera.run(action) { [weak self] in self?.endGesture() }
+        guard !reduceMotion,
+            let start = MapPanInertia.initialVelocity(
+                release: CGVector(dx: velocity.x, dy: velocity.y)
+            )
+        else {
+            endGesture()
+            return
+        }
+        panInertia = (start, nil)
+    }
+
+    /// Stops a coast where the map is now.
+    func stopPanInertia() {
+        guard panInertia != nil else { return }
+        panInertia = nil
+        endGesture()
+    }
+
+    private func advancePanInertia(at time: TimeInterval) {
+        guard let inertia = panInertia, let view else { return }
+        // The first frame after release only records its time: SpriteKit
+        // has already drawn the finger's last position.
+        guard let previous = inertia.time else {
+            panInertia = (inertia.velocity, time)
+            return
+        }
+        let step = MapPanInertia.advance(inertia.velocity, by: min(time - previous, 0.1))
+        let before = mapCamera.position
+        pan(by: CGPoint(x: step.offset.dx, y: step.offset.dy), in: view)
+        let moved = hypot(mapCamera.position.x - before.x, mapCamera.position.y - before.y)
+        let expected = hypot(step.offset.dx, step.offset.dy) * mapCamera.xScale
+        let speed = hypot(step.velocity.dx, step.velocity.dy)
+        // Stop when slow enough, or when the camera reaches the map's edge.
+        if speed < MapPanInertia.stopSpeed || moved < expected * 0.5 {
+            panInertia = nil
+            endGesture()
+        } else {
+            panInertia = (step.velocity, time)
+        }
     }
 
     func zoom(by scale: CGFloat, around viewPoint: CGPoint, in view: SKView) {
@@ -2009,6 +2665,7 @@ final class UnifiedBigSightScene: SKScene {
             gridAlignedRotation: gridAlignedCameraRotation
         )
         mapCamera.removeAction(forKey: "compass-rotation")
+        panInertia = nil
         isShowingOverviewFit = false
         venueFitMapID = nil
 
@@ -2062,14 +2719,17 @@ final class UnifiedBigSightScene: SKScene {
         if isUserMarker(at: viewPoint, in: view) {
             return .userLocation
         }
-        for (venue, local) in venueHits(at: viewPoint, in: view) {
+        if !prefersTable, let facility = facility(at: viewPoint) {
+            return .facility(facility)
+        }
+        for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
             let isSelectedVenue = scope == .venue && venue.id == selectedMapID
+            // With the vector map each table is placed by its own hall's
+            // registration, so the table is found in campus coordinates.
             if prefersTable || (isSelectedVenue && zoomFactor >= 12),
-                let table = venue.scene.tables.first(where: {
-                    CGRect(origin: $0.origin, size: venue.scene.tableSize).contains(local)
-                })
+                let hit = venue.table(atCampus: campusPoint, level: tableLevel)
             {
-                return .table(table, subspace(at: local, table: table, scene: venue.scene))
+                return .table(hit.table, subspace(at: hit.localPoint, table: hit.table, scene: venue.scene))
             }
             // Once a venue is open, empty-space taps should not unexpectedly
             // zoom all the way back out to its fitted bounds.
@@ -2079,6 +2739,27 @@ final class UnifiedBigSightScene: SKScene {
             return .venue(venue)
         }
         return nil
+    }
+
+    /// The visible facility icon nearest to `viewPoint`, within a 44 pt
+    /// target or the icon's backing if that is larger.
+    private func facility(at viewPoint: CGPoint) -> BigSightFacilityLocation? {
+        var nearest: (id: String, distance: CGFloat)?
+        for marker in facilityMarkers where !marker.node.isHidden {
+            let center = convertPoint(toView: marker.node.convert(.zero, to: self))
+            let distance = hypot(viewPoint.x - center.x, viewPoint.y - center.y)
+            let radius = max(marker.badgeSize, HitArea.minimum) / 2
+            if distance <= radius, distance < nearest?.distance ?? .infinity {
+                nearest = (marker.id, distance)
+            }
+        }
+        guard let nearest else { return nil }
+        return facilitiesByID[nearest.id]
+    }
+
+    func facilityMarkerViewPoint(id: String) -> CGPoint? {
+        guard let marker = facilityMarkers.first(where: { $0.id == id }) else { return nil }
+        return convertPoint(toView: marker.node.convert(.zero, to: self))
     }
 
     func userMarkerViewPoint(in view: SKView) -> CGPoint? {
@@ -2092,13 +2773,8 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func locationHit(at viewPoint: CGPoint, in view: SKView) -> LocationHit? {
-        for (venue, localPoint) in venueHits(at: viewPoint, in: view) {
-            guard
-                let table = WhereAmIResolver.nearestTable(
-                    to: localPoint,
-                    in: venue.scene
-                )
-            else { continue }
+        for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
+            guard let (table, localPoint) = venue.nearestTable(toCampus: campusPoint, level: tableLevel) else { continue }
 
             return LocationHit(
                 mapID: venue.id,
@@ -2117,7 +2793,7 @@ final class UnifiedBigSightScene: SKScene {
     private func venueHits(
         at viewPoint: CGPoint,
         in view: SKView
-    ) -> [(venue: BigSightVenuePlacement, localPoint: CGPoint)] {
+    ) -> [(venue: BigSightVenuePlacement, campusPoint: CGPoint)] {
         let scenePoint = convertPoint(fromView: viewPoint)
         let campusPoint = UnifiedMapProjection.campusPoint(fromScene: scenePoint)
         return campus.venues
@@ -2125,11 +2801,8 @@ final class UnifiedBigSightScene: SKScene {
                 lhs.id == selectedMapID && rhs.id != selectedMapID
             }
             .compactMap { venue in
-                let localPoint = campusPoint.applying(venue.transform.inverted())
-                guard CGRect(origin: .zero, size: venue.scene.size).contains(localPoint) else {
-                    return nil
-                }
-                return (venue, localPoint)
+                guard venue.contains(campusPoint: campusPoint) else { return nil }
+                return (venue, campusPoint)
             }
     }
 
@@ -2147,7 +2820,6 @@ final class UnifiedBigSightScene: SKScene {
     private func buildStaticScene() {
         let palette = appearance.palette
         staticRoot.removeAllChildren()
-        campusDetailRoot.removeAllChildren()
         pedestrianRoot.removeAllChildren()
         markerRoot.removeAllChildren()
         venueRoot.removeAllChildren()
@@ -2156,8 +2828,8 @@ final class UnifiedBigSightScene: SKScene {
         tableLabelRoot.removeAllChildren()
         venueMarkers = []
         facilityMarkers = []
+        facilitiesByID = [:]
         blockLabels = []
-        staticRoot.addChild(campusDetailRoot)
         staticRoot.addChild(pedestrianRoot)
         // Markers sit outside `staticRoot`, whose alpha dims the floor plans
         // in search mode. Hall badges keep their own search opacity, so a
@@ -2168,27 +2840,6 @@ final class UnifiedBigSightScene: SKScene {
         staticRoot.addChild(venueRoot)
         staticRoot.addChild(tableRoot)
         staticRoot.addChild(blockLabelRoot)
-
-        let sceneBounds = UnifiedMapProjection.sceneBounds(fromCampus: campus.bounds)
-        let grid = CGMutablePath()
-        let spacing: CGFloat = 100
-        let minX = floor(sceneBounds.minX / spacing) * spacing
-        let maxX = ceil(sceneBounds.maxX / spacing) * spacing
-        let minY = floor(sceneBounds.minY / spacing) * spacing
-        let maxY = ceil(sceneBounds.maxY / spacing) * spacing
-        for x in stride(from: minX, through: maxX, by: spacing) {
-            grid.move(to: CGPoint(x: x, y: minY))
-            grid.addLine(to: CGPoint(x: x, y: maxY))
-        }
-        for y in stride(from: minY, through: maxY, by: spacing) {
-            grid.move(to: CGPoint(x: minX, y: y))
-            grid.addLine(to: CGPoint(x: maxX, y: y))
-        }
-        let gridNode = SKShapeNode(path: grid)
-        gridNode.strokeColor = palette.grid
-        gridNode.lineWidth = 1
-        gridNode.zPosition = -20
-        campusDetailRoot.addChild(gridNode)
 
         for feature in campus.openStreetMapFeatures where feature.points.count > 1 {
             let path = CGMutablePath()
@@ -2287,11 +2938,12 @@ final class UnifiedBigSightScene: SKScene {
                 let path = CGMutablePath()
                 let dividerPath = CGMutablePath()
                 for table in tables {
+                    guard let campusTransform = venue.transform(for: table.id) else { continue }
                     let rect = CGRect(origin: table.origin, size: venue.scene.tableSize)
-                    var tableTransform = transform
+                    var tableTransform = UnifiedMapProjection.sceneTransform(fromCampus: campusTransform)
                     path.addPath(CGPath(rect: rect, transform: &tableTransform))
                     let divider = dividerSegment(for: rect, orientation: table.orientation)
-                    let dividerTransform = transform
+                    let dividerTransform = tableTransform
                     dividerPath.move(to: divider.start, transform: dividerTransform)
                     dividerPath.addLine(to: divider.end, transform: dividerTransform)
                 }
@@ -2326,7 +2978,6 @@ final class UnifiedBigSightScene: SKScene {
                 id: "venue-\(venue.id)",
                 node: venueMarker.node,
                 label: venueMarker.label,
-                layer: nil,
                 minimumZoom: 0,
                 labelMinimumZoom: 0,
                 maximumZoom: 12,
@@ -2361,6 +3012,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func buildFacility(_ facility: BigSightFacilityLocation) {
+        facilitiesByID[facility.id] = facility
         let presentation = facilityMarkerPresentation(facility)
         let isInsideVenue = campus.venues.contains {
             $0.contains(campusPoint: facility.center)
@@ -2380,7 +3032,6 @@ final class UnifiedBigSightScene: SKScene {
                 id: facility.id,
                 node: marker.node,
                 label: marker.label,
-                layer: facility.layer,
                 minimumZoom: facility.minimumZoom,
                 labelMinimumZoom: presentation.labelMinimumZoom,
                 maximumZoom: isInsideVenue ? facility.maximumZoom : .infinity,
@@ -2440,7 +3091,7 @@ final class UnifiedBigSightScene: SKScene {
         default: compactTitle = facility.name
         }
         let labelMinimum =
-            facility.layer == nil
+            facility.kind.labelsEarly
             ? max(facility.minimumZoom, 3.2)
             : max(facility.minimumZoom, 5)
         return (compactTitle, labelMinimum)
@@ -2537,23 +3188,17 @@ final class UnifiedBigSightScene: SKScene {
         switch target {
         case .campusOverview:
             focusCampus(animated: true)
-        case .layer(let layer):
-            let rect = campus.facilities
-                .filter { $0.layer == layer }
-                .reduce(CGRect.null) {
-                    $0.union(CGRect(origin: $1.center, size: CGSize(width: 1, height: 1)))
-                }
-            fitCamera(toCampusRect: rect, rotation: mapCamera.zRotation)
         case .searchMatches:
             let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
             var rect = CGRect.null
             var matchedVenues: [Int: BigSightVenuePlacement] = [:]
             for match in searchMatches {
                 guard let venue = venuesByMapID[match.mapID],
-                    let table = venue.scene.tableByID[match.tableID]
+                    let table = venue.scene.tableByID[match.tableID],
+                    let tableTransform = venue.transform(for: table.id)
                 else { continue }
                 let local = subspaceRect(table: table, subspace: match.subspace, scene: venue.scene)
-                rect = rect.union(local.applying(venue.transform))
+                rect = rect.union(local.applying(tableTransform))
                 matchedVenues[venue.id] = venue
             }
             // Matches in one hall read best in that hall's own orientation.
@@ -2616,7 +3261,7 @@ final class UnifiedBigSightScene: SKScene {
         guard let venue = campus.venues.first(where: { $0.id == user.sceneID.mapID }) else {
             return
         }
-        let campusPoint = user.point.applying(venue.transform)
+        let campusPoint = user.point.applying(venue.transform(for: user.tableID) ?? venue.transform)
         let userPosition = UnifiedMapProjection.scenePoint(fromCampus: campusPoint)
         let viewportSize = view?.bounds.size ?? size
         let effectiveBottomInset =
@@ -2666,7 +3311,7 @@ final class UnifiedBigSightScene: SKScene {
             return
         }
         let destinationPoint = UnifiedMapProjection.scenePoint(
-            fromCampus: destination.point.applying(venue.transform)
+            fromCampus: destination.point.applying(venue.transform(for: destination.tableID) ?? venue.transform)
         )
         let targetScale = max(maximumCameraScale, minimumCameraScale / 45)
         animateCamera(
@@ -2685,6 +3330,7 @@ final class UnifiedBigSightScene: SKScene {
         updatesSemanticScope: Bool = false
     ) {
         mapCamera.removeAllActions()
+        panInertia = nil
         isShowingOverviewFit = false
         venueFitMapID = nil
         let duration = animated && !reduceMotion ? 0.42 : 0
@@ -2735,7 +3381,11 @@ final class UnifiedBigSightScene: SKScene {
         // rotation after the scene-to-UIKit coordinate flip. Matching the
         // camera angle therefore keeps marker artwork and text screen-upright.
         let levelRotation = mapCamera.zRotation
-        campusDetailRoot.isHidden = zoom > 18
+        // The vector map names the halls from its own zoom on; the badges
+        // give way to the names.
+        let vectorBadgeOpacity =
+            drawsVenueFromVectorMap
+            ? CGFloat(VectorVenueZoom.hallBadgeOpacity(mapZoom: basemapCamera.zoomLevel)) : 1
         pedestrianRoot.alpha = UnifiedMapLevelOfDetail.opacity(
             at: zoom,
             minimumZoom: 0,
@@ -2745,7 +3395,7 @@ final class UnifiedBigSightScene: SKScene {
         pedestrianRoot.isHidden = pedestrianRoot.alpha <= 0
         tableRoot.isHidden = zoom < 2.2
         blockLabelRoot.isHidden = zoom < 10 || zoom > 65
-        tableLabelRoot.isHidden = zoom < 32
+        tableLabelRoot.isHidden = zoom < 32 || drawsVenueFromVectorMap
         staticRoot.alpha = isSearchActive ? Self.searchBaseMapAlpha : 1
         tableLabelRoot.alpha = isSearchActive ? Self.searchBaseMapAlpha : 1
         genreRoot.alpha = isSearchActive ? 0.12 : 1
@@ -2760,10 +3410,9 @@ final class UnifiedBigSightScene: SKScene {
             marker.node.setScale(mapCamera.xScale)
             marker.node.zRotation = levelRotation
             let isVenue = marker.venueID != nil
-            let isLayerVisible = marker.layer.map(visibleMapLayers.contains) ?? true
             // Search hides facility icons only. Hall badges stay, and halls
             // without a match dim.
-            let isVisible = isLayerVisible && (isVenue || !isSearchActive)
+            let isVisible = isVenue ? vectorBadgeOpacity > 0 : (!isSearchActive && !drawsFacilitiesFromVectorMap)
             var searchAlpha: CGFloat = 1
             if isSearchActive, let venueID = marker.venueID,
                 !searchMatchedVenueIDs.contains(venueID)
@@ -2776,9 +3425,25 @@ final class UnifiedBigSightScene: SKScene {
                     at: zoom,
                     minimumZoom: marker.minimumZoom,
                     maximumZoom: marker.maximumZoom
-                ) * searchAlpha
+                ) * searchAlpha * (isVenue ? vectorBadgeOpacity : 1)
                 : 0
             marker.node.isHidden = marker.node.alpha <= 0
+            if let venueID = marker.venueID {
+                // Any part of the vector fade counts, also mid-way while
+                // search dims an unmatched badge below the target cutoff.
+                let fadedByVectorNames =
+                    vectorBadgeOpacity < 1
+                    && UnifiedMapLevelOfDetail.opacity(
+                        at: zoom,
+                        minimumZoom: marker.minimumZoom,
+                        maximumZoom: marker.maximumZoom
+                    ) > 0.05
+                if fadedByVectorNames {
+                    vectorFadedVenueIDs.insert(venueID)
+                } else {
+                    vectorFadedVenueIDs.remove(venueID)
+                }
+            }
             marker.label.alpha = UnifiedMapLevelOfDetail.opacity(
                 at: zoom,
                 minimumZoom: marker.labelMinimumZoom,
@@ -2975,12 +3640,26 @@ final class UnifiedBigSightScene: SKScene {
 
     /// Hall badges that are currently drawn, with frames that cover the badge
     /// and its visible title. The host exposes each one as a VoiceOver button.
+    /// Each visible facility icon and its frame in the SKView, for
+    /// VoiceOver.
+    func facilityTargets() -> [(facility: BigSightFacilityLocation, frame: CGRect)] {
+        guard let view else { return [] }
+        return facilityMarkers.compactMap { marker in
+            guard !marker.node.isHidden, marker.node.alpha > 0.05,
+                let facility = facilitiesByID[marker.id]
+            else { return nil }
+            let frame = badgeViewRect(marker)
+            // Icons off screen are not drawn, so VoiceOver skips them too.
+            guard view.bounds.intersects(frame) else { return nil }
+            return (facility, frame)
+        }
+    }
+
     func venueBadgeTargets() -> [VenueBadgeTarget] {
         guard view != nil else { return [] }
         return venueMarkers.compactMap { marker in
             guard let venueID = marker.venueID,
-                !marker.node.isHidden,
-                marker.node.alpha > 0.05
+                (!marker.node.isHidden && marker.node.alpha > 0.05) || vectorFadedVenueIDs.contains(venueID)
             else { return nil }
             var frame = badgeViewRect(marker)
             if !marker.label.isHidden {
@@ -3017,8 +3696,9 @@ final class UnifiedBigSightScene: SKScene {
         for table in venue.scene.tables.lazy.filter({
             CGRect(origin: $0.origin, size: venue.scene.tableSize).intersects(visibleRect)
         }).prefix(180) {
+            guard let tableTransform = venue.transform(for: table.id) else { continue }
             let rect = CGRect(origin: table.origin, size: venue.scene.tableSize)
-            let campusPoint = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+            let campusPoint = CGPoint(x: rect.midX, y: rect.midY).applying(tableTransform)
             let label = labelNode(
                 text: "\(table.blockName)\(table.id.spaceNumber)",
                 at: UnifiedMapProjection.scenePoint(fromCampus: campusPoint),
@@ -3048,19 +3728,23 @@ final class UnifiedBigSightScene: SKScene {
         dynamicRoot.removeAllChildren()
         destinationRoot.removeAllChildren()
 
-        if let destination {
+        let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
+        if let destination,
+            venuesByMapID[destination.sceneID.mapID].map({ isShown(destination.tableID, in: $0) }) ?? true
+        {
             addDestinationMarker(destination)
         }
         rebuildUserOverlay(locatedUser)
 
-        let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
         for match in searchMatches {
             guard let venue = venuesByMapID[match.mapID],
-                  let table = venue.scene.tableByID[match.tableID]
+                  let table = venue.scene.tableByID[match.tableID],
+                  isShown(table.id, in: venue),
+                  let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
                 subspaceRect(table: table, subspace: match.subspace, scene: venue.scene),
-                venue: venue,
+                transform: tableTransform,
                 fill: UIColor.systemYellow.withAlphaComponent(searchActive ? 0.82 : 0.45),
                 stroke: .systemOrange,
                 zPosition: 44
@@ -3069,7 +3753,9 @@ final class UnifiedBigSightScene: SKScene {
 
         for circle in primarySharedPlanCircles {
             guard let venue = venuesByMapID[circle.mapID],
-                  let table = venue.scene.tableByID[circle.tableID]
+                  let table = venue.scene.tableByID[circle.tableID],
+                  isShown(table.id, in: venue),
+                  let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
                 subspaceRect(
@@ -3077,7 +3763,7 @@ final class UnifiedBigSightScene: SKScene {
                     subspace: circle.subspace,
                     scene: venue.scene
                 ),
-                venue: venue,
+                transform: tableTransform,
                 fill: UIColor.systemGreen.withAlphaComponent(0.48),
                 stroke: .systemGreen,
                 zPosition: 42
@@ -3086,14 +3772,16 @@ final class UnifiedBigSightScene: SKScene {
                 addPlanMarker(
                     marker,
                     in: subspaceRect(table: table, subspace: circle.subspace, scene: venue.scene),
-                    venue: venue
+                    transform: tableTransform
                 )
             }
         }
 
         for bookmark in bookmarks {
             guard let venue = venuesByMapID[bookmark.mapID],
-                  let table = venue.scene.tableByID[bookmark.tableID]
+                  let table = venue.scene.tableByID[bookmark.tableID],
+                  isShown(table.id, in: venue),
+                  let tableTransform = venue.transform(for: table.id)
             else { continue }
             addRectOverlay(
                 subspaceRect(
@@ -3101,7 +3789,7 @@ final class UnifiedBigSightScene: SKScene {
                     subspace: bookmark.subspace,
                     scene: venue.scene
                 ),
-                venue: venue,
+                transform: tableTransform,
                 fill: bookmark.color.uiColor.withAlphaComponent(0.62),
                 stroke: bookmark.color.uiColor,
                 zPosition: 43
@@ -3111,10 +3799,13 @@ final class UnifiedBigSightScene: SKScene {
         guard let venue = selectedVenue else { return }
         let scene = venue.scene
 
-        if let selectedTableID, let table = scene.tableByID[selectedTableID] {
+        if let selectedTableID, let table = scene.tableByID[selectedTableID],
+            isShown(table.id, in: venue),
+            let tableTransform = venue.transform(for: table.id)
+        {
             addRectOverlay(
                 CGRect(origin: table.origin, size: scene.tableSize),
-                venue: venue,
+                transform: tableTransform,
                 fill: UIColor.systemGreen.withAlphaComponent(0.24),
                 stroke: .systemGreen,
                 zPosition: 40
@@ -3126,10 +3817,13 @@ final class UnifiedBigSightScene: SKScene {
         if zoomFactor >= 32, !searchActive {
             for placement in circlePlacements {
                 guard let table = scene.tableByID[placement.tableID],
-                    let image = circleArtwork[placement.circleID]
+                    isShown(table.id, in: venue),
+                    let image = circleArtwork[placement.circleID],
+                    let tableTransform = venue.transform(for: table.id)
                 else { continue }
+                let frame = TablePlacementFrame(tableTransform)
                 let rect = subspaceRect(table: table, subspace: placement.subspace, scene: scene)
-                let center = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+                let center = CGPoint(x: rect.midX, y: rect.midY).applying(tableTransform)
                 let geometry = CatalogCircleArtworkGeometry.fitting(
                     pixelSize: CGSize(width: image.width, height: image.height),
                     in: rect.size,
@@ -3141,10 +3835,10 @@ final class UnifiedBigSightScene: SKScene {
                 sprite.name = "circle-artwork-\(placement.circleID)"
                 sprite.position = UnifiedMapProjection.scenePoint(fromCampus: center)
                 sprite.size = CGSize(
-                    width: geometry.imageSize.width * venue.metersPerMapPoint,
-                    height: geometry.imageSize.height * venue.verticalMetersPerMapPoint
+                    width: geometry.imageSize.width * frame.metersPerMapPoint,
+                    height: geometry.imageSize.height * frame.verticalMetersPerMapPoint
                 )
-                sprite.zRotation = -venue.rotation - geometry.rotation
+                sprite.zRotation = -frame.rotation - geometry.rotation
                 sprite.zPosition = 46
                 let favoriteColor = bookmarks.first(where: {
                     $0.catalogCircleID == placement.circleID
@@ -3173,9 +3867,16 @@ final class UnifiedBigSightScene: SKScene {
 
     }
 
+    /// Whether the table's overlays draw: on the vector map, only on its
+    /// hall's level.
+    private func isShown(_ tableID: CatalogMapTable.ID, in venue: BigSightVenuePlacement) -> Bool {
+        guard let tableLevel else { return true }
+        return venue.shows(tableID, on: tableLevel)
+    }
+
     /// A plan circle's state glyph centred in its space (§5.20), so the
     /// state is never told by the green fill alone.
-    private func addPlanMarker(_ marker: SharedPlanMapMarker, in rect: CGRect, venue: BigSightVenuePlacement) {
+    private func addPlanMarker(_ marker: SharedPlanMapMarker, in rect: CGRect, transform: CGAffineTransform) {
         let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .bold)
         guard let image = UIImage(systemName: marker.symbolName, withConfiguration: configuration)?
             .withTintColor(.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), renderingMode: .alwaysOriginal)
@@ -3183,15 +3884,16 @@ final class UnifiedBigSightScene: SKScene {
         let texture = SKTexture(image: image)
         let sprite = SKSpriteNode(texture: texture)
         sprite.name = "plan-marker-\(marker.rawValue)"
-        let center = CGPoint(x: rect.midX, y: rect.midY).applying(venue.transform)
+        let frame = TablePlacementFrame(transform)
+        let center = CGPoint(x: rect.midX, y: rect.midY).applying(transform)
         sprite.position = UnifiedMapProjection.scenePoint(fromCampus: center)
         let side = min(rect.width, rect.height) * 0.7
         let aspect = image.size.width / max(image.size.height, 1)
         sprite.size = CGSize(
-            width: side * min(aspect, 1) * venue.metersPerMapPoint,
-            height: side / max(aspect, 1) * venue.verticalMetersPerMapPoint
+            width: side * min(aspect, 1) * frame.metersPerMapPoint,
+            height: side / max(aspect, 1) * frame.verticalMetersPerMapPoint
         )
-        sprite.zRotation = -venue.rotation
+        sprite.zRotation = -frame.rotation
         sprite.zPosition = 43.5
         dynamicRoot.addChild(sprite)
     }
@@ -3200,7 +3902,7 @@ final class UnifiedBigSightScene: SKScene {
         guard let venue = campus.venues.first(where: { $0.id == destination.sceneID.mapID }) else {
             return
         }
-        let campusPoint = destination.point.applying(venue.transform)
+        let campusPoint = destination.point.applying(venue.transform(for: destination.tableID) ?? venue.transform)
         let marker = SKNode()
         marker.name = "map-destination-marker"
         marker.position = UnifiedMapProjection.scenePoint(fromCampus: campusPoint)
@@ -3229,7 +3931,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func addUser(_ user: LocatedMapUser, venue: BigSightVenuePlacement) {
-        let campusPoint = user.point.applying(venue.transform)
+        let campusPoint = user.point.applying(venue.transform(for: user.tableID) ?? venue.transform)
         let center = UnifiedMapProjection.scenePoint(fromCampus: campusPoint)
         let marker = SKNode()
         marker.name = "located-user-marker"
@@ -3268,14 +3970,16 @@ final class UnifiedBigSightScene: SKScene {
         userRoot.addChild(marker)
     }
 
+    /// A filled rect in a table's map units; `transform` is the table's
+    /// campus transform (`BigSightVenuePlacement.transform(for:)`).
     private func addRectOverlay(
         _ rect: CGRect,
-        venue: BigSightVenuePlacement,
+        transform campusTransform: CGAffineTransform,
         fill: UIColor,
         stroke: UIColor = .clear,
         zPosition: CGFloat
     ) {
-        var transform = UnifiedMapProjection.sceneTransform(for: venue)
+        var transform = UnifiedMapProjection.sceneTransform(fromCampus: campusTransform)
         let path = CGPath(rect: rect, transform: &transform)
         let node = SKShapeNode(path: path)
         node.fillColor = fill
@@ -3291,14 +3995,16 @@ final class UnifiedBigSightScene: SKScene {
         venue: BigSightVenuePlacement
     ) {
         var pathsByGenre: [Int: CGMutablePath] = [:]
-        let transform = UnifiedMapProjection.sceneTransform(for: venue)
 
         for placement in placements {
-            guard let table = scene.tableByID[placement.tableID] else { continue }
+            guard let table = scene.tableByID[placement.tableID],
+                isShown(table.id, in: venue),
+                let campusTransform = venue.transform(for: table.id)
+            else { continue }
             let path = pathsByGenre[placement.genreID] ?? CGMutablePath()
             path.addRect(
                 subspaceRect(table: table, subspace: placement.subspace, scene: scene),
-                transform: transform
+                transform: UnifiedMapProjection.sceneTransform(fromCampus: campusTransform)
             )
             pathsByGenre[placement.genreID] = path
         }
@@ -3329,22 +4035,20 @@ final class UnifiedBigSightScene: SKScene {
         DispatchQueue.main.asyncAfter(deadline: .now() + (immediate ? 0 : 0.12), execute: work)
     }
 
+    /// The viewport in the venue's map units. With the vector map, in the
+    /// frame of every hall and region, so a query by this rectangle finds
+    /// each visible table whatever its registration.
     private func visibleLocalRect(for venue: BigSightVenuePlacement, in view: SKView) -> CGRect {
-        let inverse = venue.transform.inverted()
         let points = [
             CGPoint(x: view.bounds.minX, y: view.bounds.minY),
             CGPoint(x: view.bounds.maxX, y: view.bounds.minY),
             CGPoint(x: view.bounds.minX, y: view.bounds.maxY),
             CGPoint(x: view.bounds.maxX, y: view.bounds.maxY),
         ].map { point -> CGPoint in
-            let scenePoint = convertPoint(fromView: point)
-            return UnifiedMapProjection.campusPoint(fromScene: scenePoint).applying(inverse)
+            UnifiedMapProjection.campusPoint(fromScene: convertPoint(fromView: point))
         }
-        let minX = points.map(\.x).min() ?? 0
-        let maxX = points.map(\.x).max() ?? venue.scene.size.width
-        let minY = points.map(\.y).min() ?? 0
-        let maxY = points.map(\.y).max() ?? venue.scene.size.height
-        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        let bounds = venue.localBounds(ofCampus: points)
+        return bounds.isNull ? CGRect(origin: .zero, size: venue.scene.size) : bounds
     }
 
     private func updateSemanticScope() {
@@ -3360,10 +4064,7 @@ final class UnifiedBigSightScene: SKScene {
         guard zoomFactor >= 2.4, scope == .campus else { return }
         let campusPoint = UnifiedMapProjection.campusPoint(fromScene: mapCamera.position)
         guard
-            let venue = campus.venues.first(where: {
-                CGRect(origin: .zero, size: $0.scene.size)
-                    .contains(campusPoint.applying($0.transform.inverted()))
-            })
+            let venue = campus.venues.first(where: { $0.contains(campusPoint: campusPoint) })
         else { return }
         requestedScopeInternally = true
         scope = .venue
@@ -3385,6 +4086,7 @@ final class UnifiedBigSightScene: SKScene {
     ) -> Int {
         var hasher = Hasher()
         hasher.combine(selectedMapID)
+        hasher.combine(tableLevel)
         hasher.combine(selectedTableID)
         hasher.combine(placements.count)
         placements.forEach { hasher.combine($0.circleID) }

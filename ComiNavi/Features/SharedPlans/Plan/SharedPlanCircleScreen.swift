@@ -9,6 +9,8 @@ struct SharedPlanCircleScreen: View {
     /// A sheet to open on arrival, from Activity or a notification.
     var focus: SharedPlanCircleFocus?
     var addItem: (Int) -> Void = { _ in }
+    /// Pushes the circle's catalog page (§5.10).
+    var openCirclePage: (Int) -> Void = { _ in }
 
     @State private var actions: SharedPlanActionCenter
     @State private var notes: SharedPlanNotesModel?
@@ -16,7 +18,6 @@ struct SharedPlanCircleScreen: View {
     @State private var decide: SharedPlanDecideReference?
     @State private var removedBy: String?
     @State private var scrollRequest = 0
-    @State private var circlePage: SharedPlanCirclePage?
     @State private var removal: SharedPlan?
     @State private var hasOpenedFocus = false
     @Environment(\.scenePhase) private var scenePhase
@@ -26,12 +27,14 @@ struct SharedPlanCircleScreen: View {
         model: SharedPlanPlanModel,
         wcID: Int,
         focus: SharedPlanCircleFocus? = nil,
-        addItem: @escaping (Int) -> Void = { _ in }
+        addItem: @escaping (Int) -> Void = { _ in },
+        openCirclePage: @escaping (Int) -> Void = { _ in }
     ) {
         self.model = model
         self.wcID = wcID
         self.focus = focus
         self.addItem = addItem
+        self.openCirclePage = openCirclePage
         _actions = State(initialValue: SharedPlanActionCenter(
             store: model.store,
             planID: model.planID,
@@ -75,16 +78,6 @@ struct SharedPlanCircleScreen: View {
         }
         .sheet(item: $decide) { reference in
             SharedPlanDecideSheet(model: model, actions: actions, decisionID: reference.id)
-        }
-        .sheet(item: $circlePage) { page in
-            NavigationStack {
-                CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            SharedPlanCirclePageCloseButton { circlePage = nil }
-                        }
-                    }
-            }
         }
         .sharedPlanRemoveCircleConfirmation(
             plan: $removal,
@@ -155,10 +148,33 @@ struct SharedPlanCircleScreen: View {
 
     private func content(circle: SharedPlanBoard.Circle, board: SharedPlanBoard) -> SharedPlanListContent {
         let context = model.context
+        // The header is the way to the circle page: a card row with a
+        // chevron when there is a page to open, a clear row otherwise
+        // (§5.4). The sold-out line is a row of its own under it, so its
+        // button is never part of the header's tap.
+        let hasPage = model.hasCirclePage(wcID)
+        var headerRows: [SharedPlanListContent.Row] = [
+            .init(
+                id: "header",
+                content: .custom(id: "header", version: headerVersion(circle)),
+                isNavigable: hasPage,
+                accessibility: hasPage
+                    ? SharedPlanRowAccessibility(
+                        label: SharedPlanCircleHeader.accessibilityLabel(model: model, wcID: wcID),
+                        identifier: "shared-plan-circle-page"
+                    )
+                    : nil
+            ),
+        ]
+        if circle.soldOut != nil {
+            headerRows.append(.init(
+                id: "header-sold-out",
+                content: .custom(id: "header-sold-out", version: soldOutVersion(circle)),
+                isNavigable: false
+            ))
+        }
         var sections: [SharedPlanListContent.Section] = [
-            .init(id: "header", kind: .header, rows: [
-                .init(id: "header", content: .custom(id: "header", version: headerVersion(circle)), isNavigable: false),
-            ]),
+            .init(id: hasPage ? "header-card" : "header", kind: hasPage ? .card : .header, rows: headerRows),
             .init(id: "items-title", kind: .header, rows: [.init(
                 id: "items-title",
                 content: .hallHeader(
@@ -213,10 +229,20 @@ struct SharedPlanCircleScreen: View {
         var hasher = Hasher()
         hasher.combine(catalog?.name)
         hasher.combine(catalog?.space)
+        hasher.combine(catalog?.penName)
+        hasher.combine(catalog?.day)
+        hasher.combine(catalog?.genre)
         hasher.combine(model.directory.cuts[wcID] != nil)
+        hasher.combine(model.hasCirclePage(wcID))
+        return hasher.finalize()
+    }
+
+    private func soldOutVersion(_ circle: SharedPlanBoard.Circle) -> Int {
+        var hasher = Hasher()
         hasher.combine(circle.soldOut?.reporterUserID)
-        hasher.combine(circle.soldOut != nil)
+        hasher.combine(circle.soldOut?.reportedAt)
         hasher.combine(model.disabledReason)
+        hasher.combine(model.hasCirclePage(wcID))
         return hasher.finalize()
     }
 
@@ -249,7 +275,9 @@ struct SharedPlanCircleScreen: View {
         )
         let itemSelect = handlers.select
         handlers.select = { id in
-            if id == "add-item" {
+            if id == "header" {
+                if model.hasCirclePage(wcID) { openCirclePage(wcID) }
+            } else if id == "add-item" {
                 if let reason = model.disabledReason {
                     actions.explain(reason)
                 } else {
@@ -262,7 +290,9 @@ struct SharedPlanCircleScreen: View {
         handlers.custom = { id in
             switch id {
             case "header":
-                AnyView(SharedPlanCircleHeader(model: model, wcID: wcID, actions: actions))
+                AnyView(SharedPlanCircleHeader(model: model, wcID: wcID))
+            case "header-sold-out":
+                AnyView(SharedPlanCircleSoldOutRow(model: model, wcID: wcID, actions: actions))
             case "items-footer":
                 AnyView(SharedPlanCircleFooter(model: model, wcID: wcID))
             case "notes":
@@ -304,15 +334,10 @@ struct SharedPlanCircleScreen: View {
     private func moreMenu(circle: SharedPlanBoard.Circle, board: SharedPlanBoard) -> some View {
         let canEdit = model.disabledReason == nil && !circle.isCombining
         let name = model.circleName(wcID)
-        if model.catalogDataSource != nil {
-            Button(action: openCirclePage) {
-                Label {
-                    Text("Circle Page", tableName: "SharedPlans", comment: "Circle screen menu item: the circle's catalog page")
-                } icon: {
-                    Image(systemName: "doc.text")
-                }
-            }
-            Button(action: showOnMap) {
+        // The circle page is the header itself (§5.4), so the menu does
+        // not repeat it.
+        if model.hasCirclePage(wcID) {
+            Button { model.showOnMap(wcID) } label: {
                 Label {
                     Text("Show on Map", tableName: "SharedPlans", comment: "Circle screen menu item: switch to the Map tab at this circle's space")
                 } icon: {
@@ -367,34 +392,6 @@ struct SharedPlanCircleScreen: View {
         .disabled(!canEdit || circle.items.contains { $0.bought > 0 })
     }
 
-    private func openCirclePage() {
-        guard let dataSource = model.catalogDataSource else { return }
-        Task {
-            guard let record = await dataSource.getCircles(publicCircleIDs: [wcID])[wcID] else { return }
-            circlePage = SharedPlanCirclePage(circle: record, dataSource: dataSource)
-        }
-    }
-
-    /// The Map tab at this circle's space, the way a shared location link
-    /// opens it.
-    private func showOnMap() {
-        guard let dataSource = model.catalogDataSource else { return }
-        Task {
-            guard let location = try? await dataSource.mapCatalog.bookmarkLocations(publicCircleIDs: [wcID]).first,
-                  let shared = SharedComiketLocation(
-                      eventNumber: dataSource.comiket.number,
-                      sceneID: .init(day: location.day, mapID: location.mapID),
-                      tableID: location.tableID,
-                      subspace: location.subspace
-                  )
-            else {
-                AppToast.showError(String(localized: "Couldn't find this space on the map"), subtitle: nil)
-                return
-            }
-            AppData.sharedLocationInbox.receive(url: shared.url)
-        }
-    }
-
     private func removeCircle(from plan: SharedPlan) {
         guard let key = circle?.key else { return }
         Task {
@@ -421,27 +418,6 @@ struct SharedPlanCircleScreen: View {
     }
 }
 
-/// "Circle Page" from the Circle screen: the catalog record to show.
-private struct SharedPlanCirclePage: Identifiable {
-    let circle: CirclemsDataSchema.ComiketCircleWC
-    let dataSource: CirclemsDataSource
-    var id: Int { circle.id }
-}
-
-private struct SharedPlanCirclePageCloseButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        if #available(iOS 26, *) {
-            Button(role: .close, action: action)
-        } else {
-            Button(action: action) {
-                Text("Done", tableName: "SharedPlans", comment: "Button")
-            }
-        }
-    }
-}
-
 private struct SharedPlanCircleSubtitle: ViewModifier {
     let text: String
 
@@ -456,70 +432,83 @@ private struct SharedPlanCircleSubtitle: ViewModifier {
 
 // MARK: Header
 
-/// The circle's cut, name, pen name, space, day and genre (§5.4).
+/// The circle's cut, name, pen name, space, day and genre, and the way to
+/// its catalog page (§5.4): when it has one, the header sits on a card row
+/// with the system chevron, like Settings' account row, and a tap opens it.
 struct SharedPlanCircleHeader: View {
     let model: SharedPlanPlanModel
     let wcID: Int
-    let actions: SharedPlanActionCenter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let catalog = model.catalog(wcID)
-        let circle = model.board?.circle(wcID)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 16) {
-                if !dynamicTypeSize.isAccessibilitySize {
-                    SharedPlanCircleCut(image: model.directory.cuts[wcID], width: 88, height: 125, radius: 8)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: model.circleName(wcID))
-                        .font(.title3.bold())
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let pen = catalog?.penName {
-                        Text(verbatim: pen)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let space = catalog?.space {
-                        Text(verbatim: space)
-                            .font(.headline.monospacedDigit())
-                            .padding(.top, 4)
-                    }
-                    if let line = dayLine(catalog) {
-                        Text(verbatim: line)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let genre = catalog?.genre {
-                        Text(verbatim: genre)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let hasPage = model.hasCirclePage(wcID)
+        HStack(alignment: hasPage ? .center : .top, spacing: 16) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                SharedPlanCircleCut(image: model.directory.cuts[wcID], width: 88, height: 125, radius: 8)
             }
-            if let circle, let mark = circle.soldOut, let board = model.board {
-                HStack(spacing: 8) {
-                    Image(systemName: "xmark.circle")
-                        .foregroundStyle(.secondary)
-                    Text(verbatim: soldOutLine(mark, board: board))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: model.circleName(wcID))
+                    .font(.title3.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                if let pen = catalog?.penName {
+                    Text(verbatim: pen)
                         .font(.subheadline)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button {
-                        actions.setEverythingSoldOut(circle, circleName: model.circleName(wcID), false)
-                    } label: {
-                        Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(model.disabledReason != nil)
+                        .foregroundStyle(.secondary)
+                }
+                if let space = catalog?.space {
+                    Text(verbatim: space)
+                        .font(.headline.monospacedDigit())
+                        .padding(.top, 4)
+                }
+                if let line = dayLine(catalog) {
+                    Text(verbatim: line)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if let genre = catalog?.genre {
+                    Text(verbatim: genre)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        // On the card the header keeps the card's insets, and the chevron
+        // follows it; as a clear row it lines up with the section headers.
+        .padding(.leading, hasPage ? Self.cardLeading(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize) : 4)
+        .padding(.trailing, hasPage ? 0 : 4)
+        .padding(.top, hasPage ? 12 : 8)
+        .padding(.bottom, hasPage ? 12 : 4)
+        // With a page, the whole cell, chevron included, is one VoiceOver
+        // button (`accessibilityLabel`); without one, its lines read in
+        // order.
         .accessibilityElement(children: .contain)
+    }
+
+    /// What VoiceOver reads for the header cell that opens the circle page:
+    /// its lines in order, then "Circle Page". The button trait says it
+    /// opens something, so there is no hint.
+    static func accessibilityLabel(model: SharedPlanPlanModel, wcID: Int) -> String {
+        let header = SharedPlanCircleHeader(model: model, wcID: wcID)
+        let catalog = model.catalog(wcID)
+        let lines = [model.circleName(wcID), catalog?.penName, catalog?.space, header.dayLine(catalog), catalog?.genre]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+        return (lines + [String(
+            localized: "Circle Page",
+            table: "SharedPlans",
+            comment: "The circle's catalog page: the Circle screen header's label and a circle row's menu item"
+        )]).joined(separator: ", ")
+    }
+
+    /// Where the header starts on its card. The cut sits 12 pt in, close
+    /// to the card's corner as Settings' account photo does. At
+    /// accessibility sizes there is no cut, and the text starts at the
+    /// card's text inset, with the sold-out line, Available Again and the
+    /// separator under it, so the card has one left edge (§5.4).
+    static func cardLeading(isAccessibilitySize: Bool) -> CGFloat {
+        isAccessibilitySize ? SharedPlanCircleSoldOutRow.cardTextInset : 12
     }
 
     private func dayLine(_ catalog: SharedPlanCatalogCircle?) -> String? {
@@ -530,6 +519,88 @@ struct SharedPlanCircleHeader: View {
             parts.append(String(localized: "Wall", table: "SharedPlans", comment: "A circle on the hall's outer wall"))
         }
         return parts.joined(separator: SharedPlanText.separator)
+    }
+}
+
+/// "Everything here sold out · Hina, 10:58" with Available Again: a row of
+/// its own under the header, so the button is never part of the header's
+/// tap (§5.4). At accessibility sizes the row drops its glyph, as the
+/// header drops its cut, and Available Again sits under the line, so
+/// neither breaks inside a word. Both start at the card's text inset,
+/// where the header's text starts too.
+struct SharedPlanCircleSoldOutRow: View {
+    let model: SharedPlanPlanModel
+    let wcID: Int
+    let actions: SharedPlanActionCenter
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The glyph column, which grows with the text up to the accessibility
+    /// sizes so the glyph never touches the line.
+    @ScaledMetric(relativeTo: .body) private var glyphWidth = Self.baseGlyphWidth
+
+    private static let baseGlyphWidth: CGFloat = 24
+    /// The row's inset on the card: the glyph column's start, and at
+    /// accessibility sizes the text's, where the header's text starts too.
+    static let cardTextInset: CGFloat = 16
+    private static let glyphSpacing: CGFloat = 12
+
+    /// Where the line's text starts in the card, so the separator above
+    /// the row starts there too.
+    static func textInset(compatibleWith traits: UITraitCollection) -> CGFloat {
+        if traits.preferredContentSizeCategory.isAccessibilityCategory { return cardTextInset }
+        return cardTextInset
+            + UIFontMetrics(forTextStyle: .body).scaledValue(for: baseGlyphWidth, compatibleWith: traits)
+            + glyphSpacing
+    }
+
+    var body: some View {
+        if let board = model.board, let circle = board.circle(wcID), let mark = circle.soldOut {
+            let isInCard = model.hasCirclePage(wcID)
+            let isStacked = dynamicTypeSize.isAccessibilitySize
+            let line = Text(verbatim: soldOutLine(mark, board: board))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if isStacked {
+                    VStack(alignment: .leading, spacing: 0) {
+                        line.padding(.top, isInCard ? 10 : 4)
+                        availableAgain(circle, isStacked: true)
+                    }
+                } else {
+                    HStack(spacing: isInCard ? Self.glyphSpacing : 8) {
+                        Image(systemName: "xmark.circle")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .frame(width: isInCard ? glyphWidth : nil)
+                            .accessibilityHidden(true)
+                        line.padding(.vertical, isInCard ? 10 : 4)
+                        availableAgain(circle, isStacked: false)
+                    }
+                }
+            }
+            .padding(.horizontal, isInCard ? Self.cardTextInset : 4)
+            .frame(minHeight: 44)
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    /// A text button whose touch target is 44 pt tall and whose title stays
+    /// on one line: at its ideal width beside the line, and shrinking a
+    /// little rather than breaking inside a word when it sits under it.
+    private func availableAgain(_ circle: SharedPlanBoard.Circle, isStacked: Bool) -> some View {
+        Button {
+            actions.setEverythingSoldOut(circle, circleName: model.circleName(wcID), false)
+        } label: {
+            Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(isStacked ? 0.8 : 1)
+                .fixedSize(horizontal: !isStacked, vertical: false)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(model.disabledReason != nil)
     }
 
     private func soldOutLine(_ mark: SharedPlanBoard.Mark, board: SharedPlanBoard) -> String {

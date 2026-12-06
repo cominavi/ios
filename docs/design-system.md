@@ -115,7 +115,7 @@ Rules:
 | Component | API | Rule |
 | --- | --- | --- |
 | Primary button | `.buttonStyle(.primaryAction)` | Lime fill, dark text. One per screen or card. |
-| Secondary button | `.buttonStyle(.secondaryAction)` | Grouped fill, hairline, primary text. |
+| Secondary button | `.buttonStyle(.secondaryAction)` | Grouped fill, hairline, primary text. On a plain `systemBackground` (`.environment(\.actionButtonBackdrop, .plain)`, set by `FocusedActionSurface`): the tertiary system fill, no hairline. |
 | Tertiary button | `.buttonStyle(.tertiaryAction)` | Accent text, no fill ("Show on map"). |
 | Destructive button | `.buttonStyle(.destructiveAction)` | Red text on a 0.12 red fill. Use with `Button(role: .destructive)`. |
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
@@ -128,11 +128,13 @@ Rules:
 | Banner | `InlineBanner("…", icon: "info.circle")` | A notice, not a button. |
 | Row | `List` row or `Label` | Icon `IconSize.row`, 12 pt to text, title `rowTitle`. |
 | Icon row | `IconRow(icon:textStyle:) { … }` | Icon centered on the first text line; the text column starts at one x in every row. Use when the text can wrap. |
+| Phrase title | `PhraseText(title)` | A large title that breaks only at the phrase marks (U+200B) of its translation. See CJK. |
 | Title with glyph | `TrailingGlyphText(Text(title), glyph: "external-link")` | A glyph inside the text run, joined to the last word. |
 | Progress bar | `CapsuleProgressBar(segments:)` | The one custom progress track, 8 pt (scaled), capsule. |
 | Color swatch | `ColorSwatch(color:size:)` | A favorite label color: filled circle, hairline. `IconSize.row` in rows. |
 | Focused action | `FocusedActionButton { … }` | Full-width large action of a `FocusedActionSurface`. |
-| Map icon control | `MapChromeIconLabel`, `MapSheetCloseButton` | 44 pt round map controls and the close "x" of sheets over the map. In `Features/Map/MapChrome.swift`. |
+| Sheet close | `SheetCloseButton { dismiss() }` | The close control of a sheet: the system's round "x" on iOS 26, a text button before it. See [Sheet toolbars](#sheet-toolbars). In `DesignSystem/SheetCloseButton.swift`. |
+| Map icon control | `MapChromeIconLabel` | 44 pt round map controls. In `Features/Map/MapChrome.swift`. |
 | Readable list | `.readableFormWidth()` | Centers a `Form` or `List` at `ReadableWidth.content` on iPad by content margins. In `Screens/ReadableFormWidth.swift`. |
 
 ### Focused states
@@ -141,13 +143,42 @@ Rules:
 one or two actions: catalog download, errors, sign-in prompts, and
 invitations. Its layout is fixed:
 
-- An `IconSize.hero` Lucide glyph in the tint color at the top leading edge,
-  and a faint, large copy of it as the backdrop.
-- The message at the bottom: an optional eyebrow, the
-  `Font.focusedSurfaceTitle` title, and a `rowSubtitle` subtitle.
+- One block at the bottom of the screen, read top to bottom as a unit, as
+  in `ContentUnavailableView`: an `IconSize.hero` Lucide glyph in the tint
+  color, 16 pt above an optional eyebrow, the `Font.focusedSurfaceTitle`
+  title, and a secondary `body` subtitle. The space above the block stays
+  empty.
+- The background is the plain system background. Nothing is drawn behind
+  the text: no enlarged, faint or moving copy of the glyph. Such a backdrop
+  competes with the title, and on a device it drew as a solid white glyph
+  over it.
+- The catalog error (`CatalogErrorSurface`) uses the same block: the red
+  warning glyph, "Catalog unavailable", the reason, and the advice only when
+  the reason does not already say it. The surface compares the translated
+  strings, so a reason that ends with "Please try again." uses that
+  language's "Please try again." word for word (请再试一次, not 请重试).
+  `Scripts/check-xcstrings.sh` checks every such string.
+- A spinner (`CatalogActivityIndicator`) sits at the text's leading gutter.
+  It grows with Dynamic Type to about 90 pt, so its frame has a minimum
+  height, never a fixed size: a fixed 44 pt frame centered the grown spinner
+  over the screen's edge.
 - `FocusedActionButton` actions under the message, at full width
   (`ActionButtonStyle` large). A destructive primary action uses the
-  destructive role. Do not put white text on a red fill.
+  destructive role. Do not put white text on a red fill. Other buttons in
+  the block, such as "Choose another Comiket", use the large size too, so
+  the stack has one height.
+- A secondary action takes the tertiary system fill, a soft grey in light
+  and dark mode alike. The grouped fill of `.secondaryAction` is white, so
+  on this white background it showed only its hairline in light mode, while
+  dark mode drew a grey button. The surface sets
+  `.environment(\.actionButtonBackdrop, .plain)`, so every secondary
+  action inside follows it.
+- The title is a `PhraseText`, so a Japanese, Chinese or Korean title
+  breaks between phrases ("カタログを / 開いています…").
+- A menu that picks one of several values, such as the Comiket menu, is an
+  inline `Picker` inside the `Menu`, so the system draws the checkmark next
+  to the current value. A custom glyph in a menu `Button` label did not
+  show.
 - The content stays in `ReadableWidth.form` on iPad.
 
 Do not use the hero style for a notice inside a screen. Use `InlineBanner` or
@@ -156,6 +187,36 @@ Do not use the hero style for a notice inside a screen. Use `InlineBanner` or
 System `.bordered` and `.borderedProminent` stay valid inside alerts, forms,
 and `List` rows. Do not use `.bordered` over the map: its translucent grey fill
 has low contrast on map tiles. Use `.surface(.floating)` or `.glass` there.
+
+### Sheet toolbars
+
+A sheet is a system container, and its bar uses the system's own controls,
+so a sheet in ComiNavi closes the way a sheet in Maps or Settings does.
+
+- A sheet that only shows something (Circle details on the map, Circle
+  Page, Data sources, Match confidence, Your location, Sign In), or whose
+  choices apply as they are made (Day & Comiket, Filter circles), has one
+  dismiss control: `SheetCloseButton` at the top trailing edge
+  (`.topBarTrailing`). On iOS 26 it is `Button(role: .close)`, which the
+  system draws as a round glass "x" and VoiceOver reads as "Close" in the
+  reader's language. Before iOS 26, bars had no close button, and it is the
+  text button "Done" (or "Cancel" with `fallback: .cancel`). When the
+  trailing edge holds the sheet's own menu (More on a Shared Plans item),
+  the close moves to the leading edge.
+- A sheet that confirms something (Save, Add, Create, Send) puts the confirm
+  at the trailing edge and the dismiss at the leading edge
+  (`.cancellationAction`): `SheetCloseButton` when closing loses nothing
+  that matters, or one that asks first, as Add to Plan does; "Cancel" when
+  closing throws away typing in a form. Once the confirm has run (a sent
+  report), nothing is left to confirm: the sheet has only `SheetCloseButton`,
+  at the trailing edge.
+- On iOS 26, "Done" is a confirm. Do not use it to close a sheet that
+  confirms nothing: it draws as a text pill beside the round glass buttons.
+- Do not draw the "x" yourself with a `LucideIcon` or `xmark.circle.fill`:
+  on iOS 26 a custom label in a bar gets a capsule, not the round button, and
+  loses the system's label and its other languages.
+- The "x" is neutral, never the accent colour, even in a sheet that sets
+  `.tint(.accentColor)`: only a confirm is coloured.
 
 ## Icons
 
@@ -271,8 +332,11 @@ Rules:
   the word before it down too ("…to set / your position."). The text box is
   then narrower than its column. This is not a layout fault: check the frame
   of the container, not the measured width of the text.
-- Japanese text breaks at phrase boundaries ("…現在地を設定 / できます。").
-  Do not fight either rule with manual breaks or a smaller font.
+- Japanese body text breaks near phrase boundaries, but not always at them:
+  it splits a verb from its auxiliary ("…現在地を設定 / できます。",
+  "カタログを開いて / います…"). In a paragraph that is acceptable. Do not
+  fight either rule with manual breaks or a smaller font. A large title is
+  the exception: see CJK.
 
 ### CJK
 
@@ -280,6 +344,19 @@ Rules:
   fragment ("ありません。" alone on a line) is normal. A fragment that splits a
   word or a code is not. Protect codes and names with `NonBreaking.unit(_:)`.
 - Do not insert manual line breaks in translations.
+- A large title, such as the title of a focused state, is drawn with
+  `PhraseText`, and its Japanese, Chinese and Korean translations mark the
+  places where it may break with U+200B, written `\u200B` in the string
+  catalog: "カタログを\u200B開いています…", "正在下载\u200B目录…",
+  "카탈로그를 \u200B이용할 수 없습니다" (the Korean mark goes after the
+  space). `PhraseText` lays the phrases out like words, so the title reads
+  "カタログを / 開いています…" and never "カタログを開いて / います…" or
+  "ダウンロード中 / …". Only a phrase wider than the whole line wraps inside
+  itself, at the largest text sizes. Word joiners (U+2060) do not do this:
+  the text system ignored them in a large title and broke it mid-phrase.
+  `PhraseBreakingTests` checks that each catalog title has its marks.
+  Where such a title is used as something else, such as an accessibility
+  label or an inline status, use `title.withoutPhraseMarks`.
 - Check every new screen in Japanese at the default size and at XXXL.
 
 ### Scaling
@@ -298,5 +375,6 @@ Rules:
 - [ ] No white text on lime.
 - [ ] Every text view has a decided wrap policy.
 - [ ] Sibling buttons are in `AdaptiveButtonRow`.
+- [ ] A sheet closes with `SheetCloseButton`; "Done" only confirms.
 - [ ] Dates and space codes cannot split.
 - [ ] Checked in English, Japanese, XXXL, AX3, light, dark, iPhone, iPad.

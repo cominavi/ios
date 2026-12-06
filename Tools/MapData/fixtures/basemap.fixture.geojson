@@ -1,0 +1,470 @@
+{
+  "type": "FeatureCollection",
+  "schema": "cominavi.basemap",
+  "schemaVersion": 1,
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7925,
+              35.626
+            ],
+            [
+              139.801,
+              35.626
+            ],
+            [
+              139.801,
+              35.6345
+            ],
+            [
+              139.7925,
+              35.6345
+            ],
+            [
+              139.7925,
+              35.626
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "site.bigsight",
+        "class": "site",
+        "levels": [
+          1,
+          2,
+          4
+        ],
+        "source": {
+          "kind": "aerial",
+          "url": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7941,
+              35.6281
+            ],
+            [
+              139.796,
+              35.6281
+            ],
+            [
+              139.796,
+              35.6296
+            ],
+            [
+              139.7941,
+              35.6296
+            ],
+            [
+              139.7941,
+              35.6281
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "building.west",
+        "class": "building",
+        "building": "west",
+        "levels": [
+          1,
+          2,
+          4
+        ],
+        "name": {
+          "ja": "西展示棟",
+          "en": "West Exhibition Halls"
+        },
+        "source": {
+          "kind": "aerial",
+          "url": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7943,
+              35.6283
+            ],
+            [
+              139.795,
+              35.6283
+            ],
+            [
+              139.795,
+              35.6294
+            ],
+            [
+              139.7943,
+              35.6294
+            ],
+            [
+              139.7943,
+              35.6283
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "hall.w1",
+        "class": "hall",
+        "hall": "W1",
+        "levels": [
+          1
+        ],
+        "name": {
+          "ja": "西1ホール",
+          "en": "West Hall 1"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7943,
+              35.6283
+            ],
+            [
+              139.795,
+              35.6283
+            ],
+            [
+              139.795,
+              35.6294
+            ],
+            [
+              139.7943,
+              35.6294
+            ],
+            [
+              139.7943,
+              35.6283
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "hall.w3",
+        "class": "hall",
+        "hall": "W3",
+        "levels": [
+          4
+        ],
+        "name": {
+          "ja": "西3ホール",
+          "en": "West Hall 3"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.7935,
+              35.6295
+            ],
+            [
+              139.7945,
+              35.6295
+            ],
+            [
+              139.7945,
+              35.6302
+            ],
+            [
+              139.7935,
+              35.6302
+            ],
+            [
+              139.7935,
+              35.6295
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "walkway.entrance-plaza",
+        "class": "walkway",
+        "kind": "plaza",
+        "levels": [
+          2
+        ],
+        "name": {
+          "ja": "エントランスプラザ",
+          "en": "Entrance Plaza"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              139.795,
+              35.6286
+            ],
+            [
+              139.7955,
+              35.6286
+            ],
+            [
+              139.7955,
+              35.6292
+            ],
+            [
+              139.795,
+              35.6292
+            ],
+            [
+              139.795,
+              35.6286
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "id": "walkway.west-atrium-1f",
+        "class": "walkway",
+        "kind": "atrium",
+        "levels": [
+          1
+        ],
+        "name": {
+          "ja": "西アトリウム",
+          "en": "West Atrium"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.793,
+            35.63
+          ],
+          [
+            139.7936,
+            35.6298
+          ]
+        ]
+      },
+      "properties": {
+        "id": "walkway.path-yurikamome",
+        "class": "walkway",
+        "kind": "path",
+        "levels": [
+          2
+        ],
+        "source": {
+          "kind": "osm",
+          "url": "https://www.openstreetmap.org/way/154080996",
+          "osm": "way/154080996"
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          139.795,
+          35.6288
+        ]
+      },
+      "properties": {
+        "id": "doorway.w1-atrium-1",
+        "class": "doorway",
+        "kind": "shutter",
+        "connects": [
+          "hall.w1",
+          "walkway.west-atrium-1f"
+        ],
+        "levels": [
+          1
+        ],
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          139.7952,
+          35.629
+        ]
+      },
+      "properties": {
+        "id": "vertical.west-atrium-escalator-1",
+        "class": "vertical",
+        "kind": "escalator",
+        "levels": [
+          2,
+          4
+        ],
+        "landings": {
+          "2": [
+            139.7952,
+            35.629
+          ],
+          "4": [
+            139.7953,
+            35.629
+          ]
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          139.7953,
+          35.6291
+        ]
+      },
+      "properties": {
+        "id": "facility.west-2f-toilet-1",
+        "class": "facility",
+        "kind": "toilet",
+        "levels": [
+          2
+        ],
+        "name": {
+          "ja": "トイレ",
+          "en": "Toilets"
+        },
+        "detail": {
+          "ja": "西アトリウム2F",
+          "en": "West Atrium 2F"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          139.79465,
+          35.62885
+        ]
+      },
+      "properties": {
+        "id": "label.hall-w1",
+        "class": "label",
+        "labelFor": "hall.w1",
+        "levels": [
+          1
+        ],
+        "name": {
+          "ja": "西1",
+          "en": "West 1"
+        },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          139.7931,
+          35.6299
+        ]
+      },
+      "properties": {
+        "id": "vertical.plaza-stairs-1",
+        "class": "vertical",
+        "kind": "stairs",
+        "levels": [
+          1,
+          2
+        ],
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    }
+  ]
+}

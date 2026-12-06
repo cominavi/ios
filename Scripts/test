@@ -14,6 +14,8 @@
 #   Scripts/test --repeat 5 unit SomeTests         # flake hunt: 5 iterations
 #   Scripts/test --no-build unit                   # reuse the last build
 #   Scripts/test --parallel 3 unit                 # 3 simulator clones
+#   Scripts/test --vector-map ui-smoke             # every UI test with the
+#                                                  # vector map switch on
 #
 # Environment:
 #   DEVELOPER_DIR             Xcode to use (default: the newest Xcode*.app in
@@ -60,6 +62,10 @@ while [[ $# -gt 0 ]]; do
     --no-build) build=0; shift ;;
     --parallel) parallel="${2:?--parallel needs a worker count}"; shift 2 ;;
     --verbose) verbose=1; shift ;;
+    # UI tests: `XCUIApplication.cominavi` adds these launch arguments to
+    # every app it launches. xcodebuild passes a TEST_RUNNER_ variable to the
+    # test runner without the prefix.
+    --vector-map) export TEST_RUNNER_COMINAVI_UI_APP_ARGUMENTS="-cominavi.map.vectorBaseMap YES"; shift ;;
     -h|--help) usage ;;
     --) shift; break ;;
     -*) echo "Unknown option: $1" >&2; usage ;;

@@ -150,10 +150,12 @@ xcodebuild \
 FASTLANE_SKIP_UPDATE_CHECK=1 bundle exec fastlane ios asc_inventory
 ```
 
-Confirm that the intended build has finished processing, select it for the
-matching App Store version, set content rights to **Uses Third-Party Content**,
-publish the privacy answers, and run App Review precheck. Submit manually only
-after those checks pass.
+Confirm that the intended build has finished processing and that it was built
+without the Profile Test Build tools (`docs/testflight.md`, "Test build
+tools"); `fastlane ios beta` builds are internal only, and App Store Connect
+does not offer them. Select it for the matching App Store version, set content
+rights to **Uses Third-Party Content**, publish the privacy answers, and run App
+Review precheck. Submit manually only after those checks pass.
 
 ## Pre-submission checks not encoded in metadata
 

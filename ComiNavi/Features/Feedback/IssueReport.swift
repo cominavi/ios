@@ -321,20 +321,22 @@ struct IssueReportScreen: View {
             .navigationTitle("Report an issue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if model.referenceID == nil {
-                        Button("Cancel") { dismiss() }
-                    } else {
-                        Button("Done") { dismiss() }
-                    }
-                }
                 if model.referenceID == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Send report") {
                             model.submit()
                         }
                         .disabled(!model.canSubmit)
                         .accessibilityIdentifier("issue-report-send")
+                    }
+                } else {
+                    // Sent: nothing is left to confirm.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        SheetCloseButton { dismiss() }
+                            .accessibilityIdentifier("issue-report-close")
                     }
                 }
             }
