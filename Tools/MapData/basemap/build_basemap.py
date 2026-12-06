@@ -206,8 +206,9 @@ OSM_NODE_SHIFTS = {
 def _shifted(node, position, shift):
     measured, (east, north) = shift
     if tuple(position) != measured:
-        sys.exit(f"OpenStreetMap node {node} moved from {measured} to {tuple(position)}: measure the edge "
-                 "against the aerial photo again (measure_outlines.py) and update OSM_NODE_SHIFTS")
+        sys.exit(f"OpenStreetMap node {node} moved from {measured} to {tuple(position)}: build with "
+                 "--no-node-shifts, measure the edge against the aerial photo again (measure_outlines.py) "
+                 "and update OSM_NODE_SHIFTS")
     lng, lat = position
     return lng + east / (111320.0 * math.cos(math.radians(lat))), lat + north / 110540.0
 
@@ -951,7 +952,7 @@ def load_osm(path):
     return nodes, ways
 
 
-def build(osm_path, paths_path):
+def build(osm_path, paths_path, node_shifts=True):
     nodes, ways = load_osm(osm_path)
     path_nodes, path_ways = load_osm(paths_path)
     features = []
@@ -961,7 +962,7 @@ def build(osm_path, paths_path):
     hall_rings = []
     for fid, kind, way_id, name in OSM_BUILDINGS:
         way = ways[way_id]
-        shifts = OSM_NODE_SHIFTS.get(way_id, {})
+        shifts = OSM_NODE_SHIFTS.get(way_id, {}) if node_shifts else {}
         ring = [_shifted(n, nodes[n], shifts[n]) if n in shifts else nodes[n] for n in way["nodes"]]
         building_rings.append(ring)
         features.append(feature(
@@ -1148,8 +1149,11 @@ def main():
     ap.add_argument("--paths", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-paths.json"),
                     help="OpenStreetMap street-level footways and their nodes (default: the snapshot next to this script)")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--no-node-shifts", action="store_true",
+                    help="leave the OpenStreetMap nodes where they are (OSM_NODE_SHIFTS off), to measure them "
+                         "again after a refresh moved one")
     args = ap.parse_args()
-    data = build(args.osm, args.paths)
+    data = build(args.osm, args.paths, node_shifts=not args.no_node_shifts)
     with open(args.out, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")
