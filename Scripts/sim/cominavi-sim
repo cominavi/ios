@@ -418,9 +418,20 @@ case "${cmd}" in
     # the bundled catalog, which opens in a few seconds (longer on the first
     # launch after an install, while the map index builds).
     "$0" wait "RadioButton \"${plans_tab}\"" 60 >/dev/null
+    # -cominavi-scenario-catalog holds the catalog on its loading or
+    # failure surface, which then stands in for the open catalog.
+    holds_catalog=false
+    for argument in "$@"; do
+      [[ "${argument}" == -cominavi-scenario-catalog ]] && holds_catalog=true
+    done
     case "${tab}" in
-      map) "$0" wait 'id=global-event-day-banner' 180 >/dev/null ;;
-      explore) "$0" wait 'id=global-event-day-toolbar-button' 180 >/dev/null ;;
+      map|explore) if [[ "${holds_catalog}" == true ]]; then
+          "$0" wait 'id=catalog-(status|error)-surface' 60 >/dev/null
+        elif [[ "${tab}" == map ]]; then
+          "$0" wait 'id=global-event-day-banner' 180 >/dev/null
+        else
+          "$0" wait 'id=global-event-day-toolbar-button' 180 >/dev/null
+        fi ;;
     esac
     echo "Scenario ${name} is up on ${tab}"
     ;;
