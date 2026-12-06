@@ -453,6 +453,14 @@ final class EventLayerTests: XCTestCase {
         // A U shape, whose centroid is outside it, still gets a point inside.
         let u: [[[Double]]] = [[[0, 0], [3, 0], [3, 3], [2, 3], [2, 1], [1, 1], [1, 3], [0, 3], [0, 0]]]
         XCTAssertTrue(EventLayerFeatures.polygon(u, contains: try XCTUnwrap(EventLayerFeatures.labelPoint(u))))
+        // A ring around an open courtyard: the point is on the ring, not in
+        // the courtyard.
+        let courtyard: [[[Double]]] = [
+            [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]],
+            [[1, 1], [1, 3], [3, 3], [3, 1], [1, 1]],
+        ]
+        XCTAssertTrue(
+            EventLayerFeatures.polygon(courtyard, contains: try XCTUnwrap(EventLayerFeatures.labelPoint(courtyard))))
         let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.closed-east-4-6-2f", layer: layer, language: "en"))
         XCTAssertEqual(detail.kind, "Closed Area")
     }

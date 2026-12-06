@@ -1225,9 +1225,12 @@ final class UnifiedMapHostView: UIView {
             ([VectorVenueStyle.entranceLabelLayerID], target),
             (["venue-event-entrance"], target),
             ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
-            // A closed area's label can reach past a narrow area.
-            ([VectorVenueStyle.closedLabelLayerID], target),
+            // A closed area's label can reach past a narrow area: its text
+            // at the tap point first, then the fills, then the label in
+            // reach of the finger.
+            ([VectorVenueStyle.closedLabelLayerID], nil),
             (["venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID], nil),
+            ([VectorVenueStyle.closedLabelLayerID], target),
             ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
         ]
         for group in groups {

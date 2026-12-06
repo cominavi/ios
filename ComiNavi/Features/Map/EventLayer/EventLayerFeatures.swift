@@ -259,8 +259,8 @@ enum EventLayerFeatures {
     }
 
     /// A point inside the polygon for its label: the centroid of the outer
-    /// ring when it lies inside, or else the middle of the widest
-    /// horizontal span through the ring's middle latitude.
+    /// ring when it lies inside, or else the middle of the widest filled
+    /// span (outside the holes) through the ring's middle latitude.
     static func labelPoint(_ rings: [[[Double]]]) -> [Double]? {
         guard let outer = rings.first, outer.count >= 4, outer.allSatisfy({ $0.count >= 2 }) else { return nil }
         var area = 0.0
@@ -280,10 +280,12 @@ enum EventLayerFeatures {
         let latitudes = outer.map { $0[1] }
         let y = (latitudes.min()! + latitudes.max()!) / 2
         var crossings: [Double] = []
-        for i in 0..<(outer.count - 1) {
-            let (a, b) = (outer[i], outer[i + 1])
-            if (a[1] > y) != (b[1] > y) {
-                crossings.append(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+        for ring in rings where ring.allSatisfy({ $0.count >= 2 }) {
+            for i in 0..<max(0, ring.count - 1) {
+                let (a, b) = (ring[i], ring[i + 1])
+                if (a[1] > y) != (b[1] > y) {
+                    crossings.append(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+                }
             }
         }
         crossings.sort()
