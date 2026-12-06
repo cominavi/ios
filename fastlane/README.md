@@ -37,7 +37,7 @@ Show current App Store and TestFlight review state without changing it
 [bundle exec] fastlane ios build_testflight
 ```
 
-Build a signed TestFlight archive and IPA without uploading it (test_build_tools:true adds the Profile Test Build tools)
+Build a signed TestFlight archive and IPA without uploading it (test_build_tools:true adds the Profile Test Build tools; internal_only:true limits it to internal testers)
 
 ### ios upload_ipa
 
