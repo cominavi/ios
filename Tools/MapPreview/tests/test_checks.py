@@ -73,6 +73,20 @@ class BaseMapTests(unittest.TestCase):
         warnings = messages(checks.check_basemap(self.base), "warning")
         self.assertTrue(any("not reached from the main network" in w and "hall.w1 (1F)" in w for w in warnings), warnings)
 
+    def test_main_network_is_the_halls_not_the_largest(self) -> None:
+        # A chain of street paths, more spaces than the halls' network, that joins nothing.
+        template = feature(self.base, "walkway.entrance-plaza")
+        for n in range(12):
+            path = copy.deepcopy(template)
+            path["geometry"] = {"type": "LineString",
+                                "coordinates": [[139.80 + n * 0.0001, 35.64], [139.80 + (n + 1) * 0.0001, 35.64]]}
+            path["properties"].update(id=f"walkway.path-{n}", kind="path", levels=[1])
+            self.base["features"].append(path)
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertTrue(any("not reached from the main network" in w and "walkway.path-0 (1F)" in w for w in warnings),
+                        warnings)
+        self.assertFalse(any("hall.w1 (1F)" in w for w in warnings), warnings)
+
     def test_doorway_on_a_level_its_target_lacks_fails(self) -> None:
         feature(self.base, "doorway.w1-atrium-1")["properties"]["levels"] = [1, 2]
         self.assertIn("doorway.w1-atrium-1: is on level [2], but 'hall.w1' is not", messages(checks.check_basemap(self.base)))

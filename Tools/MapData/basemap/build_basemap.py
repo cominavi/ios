@@ -370,7 +370,84 @@ OSM_WALKWAYS = [
     ("walkway.yagura-bridge", "bridge", [2], 541645572, "やぐら橋", "Yagura Bridge",
      "Pedestrian bridge (layer 2) from the station side to the Entrance Plaza"),
 ]
-# A way up is a point at the middle of its flight; `levels` are the floors it joins.
+# Street-level footways from OpenStreetMap (osm-paths.json): the paths between
+# the stations, the parking and the halls. Each is a line walkway (kind "path")
+# on 1F, outside the site envelope; paths that share a node join. The parts were
+# chosen along the C109 event layer's 1F routes: the segments within 8 m of a
+# route, the shortest footway path between a route's vertices where it is at
+# most 1.3 times the route, and the shortest links that join the rest into one
+# network. (way id, first node, last node): the part of the way between the two
+# nodes, or the whole way for None.
+OSM_PATHS = [
+    (181086814, None, None),
+    (181086819, None, None),
+    (350217583, 12886280103, 1823552149),
+    (350217584, 4681396350, 12886280102),
+    (381682016, None, None),
+    (381863117, 3850485925, 3850485873),
+    (381863118, 3850485907, 3850485899),
+    (381863123, 3850485931, 3850485910),
+    (381863124, 10233155615, 3850485899),
+    (381863127, None, None),
+    (381863135, 3850485904, 4681396350),
+    (381863136, 3850485896, 3850485873),
+    (381863138, 10244568104, 10298621116),
+    (381863140, 3848447088, 3850485917),
+    (381863142, 3850485932, 6050490713),
+    (381863145, None, None),
+    (381863151, None, None),
+    (381908099, None, None),
+    (381908104, 1915336786, 1915336623),
+    (381908108, 3851094748, 10223708498),
+    (381908110, 3851094722, 1915336786),
+    (381908114, None, None),
+    (381908115, 3851094729, 1915336809),
+    (381908117, None, None),
+    (382148698, None, None),
+    (382148699, None, None),
+    (382148702, None, None),
+    (438228289, None, None),
+    (438228290, 4359605804, 4359605803),
+    (438228295, None, None),
+    (474126924, None, None),
+    (474126925, None, None),
+    (474126942, 1823552015, 4513586906),
+    (577567023, 5536580320, 3850485897),
+    (577567032, 3850485897, 5536580199),
+    (671297896, None, None),
+    (682459908, None, None),
+    (682459909, None, None),
+    (682459924, 13009129333, 3179749248),
+    (682459936, 3179749235, 3179749239),
+    (1119628994, 3850485902, 10240390874),
+    (1119892566, None, None),
+    (1120352628, 4359605802, 4359605803),
+    (1120579604, 10249036326, 10249036321),
+    (1120579619, 10301958194, 3851094724),
+    (1123373664, 3850485899, 10233155616),
+    (1126234412, None, None),
+    (1126234413, None, None),
+    (1126234414, None, None),
+    (1126234415, None, None),
+    (1126234416, None, None),
+    (1126234417, None, None),
+    (1126234418, 10298621112, 3179749250),
+    (1126234419, 10298621113, 10298621117),
+    (1126234420, 10298621119, 10298621115),
+    (1126234421, None, None),
+    (1126633885, None, None),
+    (1126633891, None, None),
+    (1126633892, None, None),
+    (1126633894, 3179749246, 3179749256),
+    (1126633895, None, None),
+    (1126701009, None, None),
+    (1265766812, 11757702249, 11757702247),
+]
+PATH_NAMES = {
+    "sidewalk": ("歩道", "Sidewalk"), "crossing": ("横断歩道", "Pedestrian crossing"), None: ("歩行者通路", "Footway"),
+}
+PATH_NAMES_EN = {"センタープロムナード": "Center Promenade", "イーストプロムナード": "East Promenade"}
+# A way up is a point at the middle of its flight (an OpenStreetMap flight may name a node instead); `levels` are the floors it joins.
 # --- Ways up: official plan ---------------------------------------------------
 # Each point is the plan's own label: "UP" on page 1 at the foot of a flight,
 # "DWON" on page 2 at its head, "EV" at an elevator. A galleria point is the
@@ -439,10 +516,13 @@ PLAN_VERTICALS = [
      "エントランスホールエレベーター", "Entrance Hall elevator", "Beside the Entrance Hall stairs"),
 ]
 
+# (id, kind, levels, way, node, ja, en, note): the point is the node, or the
+# middle of the way for None. The Yagura Bridge's area covers its stairs, so
+# their foot (the node they share with the East Promenade) stands on both floors.
 OSM_VERTICALS = [
-    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292,
+    ("vertical.yagura-bridge-north-stairs", "stairs", [1, 2], 438228292, 4359605797,
      "やぐら橋北側階段", "Yagura Bridge north stairs",
-     "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F); "
+     "Stairs from the East Promenade (1F) up to the north end of Yagura Bridge (2F), at their foot; "
      "the escalator beside them is way 181086815"),
 ]
 
@@ -693,8 +773,9 @@ def load_osm(path):
     return nodes, ways
 
 
-def build(osm_path):
+def build(osm_path, paths_path):
     nodes, ways = load_osm(osm_path)
+    path_nodes, path_ways = load_osm(paths_path)
     features = []
 
     building_rings = []
@@ -774,6 +855,26 @@ def build(osm_path):
             polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
 
+    for way_id, first, last in OSM_PATHS:
+        way = path_ways[way_id]
+        run = way["nodes"]
+        if first is not None:
+            i, j = run.index(first), run.index(last)
+            run = run[i:j + 1] if i < j else run[j:i + 1][::-1]
+        tags = way["tags"]
+        footway = tags.get("footway")
+        if "name" in tags:
+            ja, en = tags["name"], tags.get("name:en") or PATH_NAMES_EN[tags["name"]]
+        else:
+            ja, en = PATH_NAMES[footway if footway in PATH_NAMES else None]
+        features.append(feature(
+            {"type": "LineString", "coordinates": [[round(c, 7) for c in path_nodes[n]] for n in run]},
+            id=f"walkway.path-{way_id}", **{"class": "walkway"}, kind="path", levels=[1],
+            name={"ja": ja, "en": en},
+            source=osm_source(way_id, f"Street-level {footway or tags['highway']}"
+                                      + ("" if first is None else f", from node {first} to node {last}")),
+            checkedOn=CHECKED_ON))
+
     for fid, level, building, plane, (x, y), who, plan in TOILETS:
         inset4f, page = plane == "4F", 1 if plane == "4F" else plane
         note = {
@@ -816,9 +917,10 @@ def build(osm_path):
             point(*plan_to_lnglat(x, y, building, page)), id=fid, **{"class": "vertical"}, kind=kind,
             levels=levels, name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
 
-    for fid, kind, levels, way_id, ja, en, note in OSM_VERTICALS:
+    for fid, kind, levels, way_id, at, ja, en, note in OSM_VERTICALS:
         ends = [nodes[n] for n in ways[way_id]["nodes"]]
-        mid = (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
+        assert at is None or at in ways[way_id]["nodes"], fid
+        mid = nodes[at] if at else (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
         features.append(feature(
             point(*mid), id=fid, **{"class": "vertical"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
@@ -861,9 +963,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--osm", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-ways.json"),
                     help="OpenStreetMap ways and nodes (default: the snapshot next to this script)")
+    ap.add_argument("--paths", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-paths.json"),
+                    help="OpenStreetMap street-level footways and their nodes (default: the snapshot next to this script)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    data = build(args.osm)
+    data = build(args.osm, args.paths)
     with open(args.out, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")

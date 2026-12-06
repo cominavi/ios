@@ -266,9 +266,9 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
     On a level, two walkways join where they overlap or touch, and a doorway
     joins the two features it connects. A way up joins the walkway or hall it
     stands on at each of its levels (the nearest; a walkway wins a tie). A doorway away from a feature it connects
-    is an error. A hall or walkway that the largest network does not reach, and
-    a way up with nothing to stand on at one of its levels, are warnings: the
-    map is still being drawn.
+    is an error. A hall or walkway that the main network (the one with the most
+    spaces other than street paths) does not reach, and a way up with nothing to stand on at one of its
+    levels, are warnings: the map is still being drawn.
     """
     spaces = {
         _props(f)["id"]: f for f in _features(document)
@@ -339,7 +339,9 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
     for node in list(parent):
         groups.setdefault(find(node), []).append(node)
     if len(groups) > 1:
-        main = max(groups.values(), key=len)
+        # Street paths (kind "path") do not count: they can outnumber the venue's spaces.
+        main = max(groups.values(), key=lambda members: (
+            sum(_props(spaces[fid]).get("kind") != "path" for fid, _ in members), len(members)))
         for members in sorted(groups.values(), key=lambda m: sorted(m)):
             if members is main:
                 continue
