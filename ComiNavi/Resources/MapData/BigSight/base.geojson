@@ -4372,12 +4372,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4404,12 +4400,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -4436,12 +4428,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -4468,12 +4456,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -4500,12 +4484,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4532,12 +4512,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -4592,12 +4568,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -4624,12 +4596,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4656,12 +4624,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4688,12 +4652,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -4720,12 +4680,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -4752,12 +4708,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -4784,12 +4736,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -4816,12 +4764,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -4848,12 +4792,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4880,12 +4820,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4912,12 +4848,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4944,12 +4876,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -4976,12 +4904,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5008,12 +4932,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5040,12 +4960,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5072,12 +4988,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5104,12 +5016,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5136,12 +5044,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5168,12 +5072,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -5200,12 +5100,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5232,12 +5128,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5264,12 +5156,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5296,12 +5184,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5328,12 +5212,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5360,12 +5240,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5392,12 +5268,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5424,12 +5296,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5456,12 +5324,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5488,12 +5352,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5520,12 +5380,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      1
@@ -5552,12 +5408,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      1
@@ -5584,12 +5436,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -5616,12 +5464,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      4
@@ -5648,12 +5492,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      4
@@ -5680,12 +5520,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      4
@@ -5712,12 +5548,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      4
@@ -5744,12 +5576,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -5776,12 +5604,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      1
@@ -5808,12 +5632,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      4
@@ -5840,12 +5660,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      4
@@ -5872,12 +5688,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      4
@@ -5904,12 +5716,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用・女性用",
-     "en": "Men and women"
+     "ja": "トイレ（男性用・女性用）",
+     "en": "Toilets (men and women)"
     },
     "levels": [
      4
@@ -5936,12 +5744,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "男性用",
-     "en": "Men"
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
     },
     "levels": [
      4
@@ -5968,12 +5772,8 @@
     "class": "facility",
     "kind": "toilet",
     "name": {
-     "ja": "トイレ",
-     "en": "Toilets"
-    },
-    "detail": {
-     "ja": "女性用",
-     "en": "Women"
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
     },
     "levels": [
      4
@@ -5982,6 +5782,202 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf",
      "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7953096,
+     35.6288572
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-05",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（男性用）",
+     "en": "Toilets (men)"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952921,
+     35.6289458
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-06",
+    "class": "facility",
+    "kind": "toilet",
+    "name": {
+     "ja": "トイレ（女性用）",
+     "en": "Toilets (women)"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf",
+     "note": "Leader end of the toilet label, registered to the campus plan"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7952697,
+     35.6288916
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-1f-14",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7953001,
+     35.6289011
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-west-4f-07",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7956026,
+     35.6263391
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-07",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7951213,
+     35.6269256
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-08",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7955849,
+     35.6276178
+    ]
+   },
+   "properties": {
+    "id": "facility.toilet-south-4f-09",
+    "class": "facility",
+    "kind": "accessibleToilet",
+    "name": {
+     "ja": "多目的トイレ",
+     "en": "Accessible toilet"
+    },
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
+     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block"
     },
     "checkedOn": "2026-12-06"
    }
