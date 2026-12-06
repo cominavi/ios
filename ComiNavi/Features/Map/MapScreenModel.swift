@@ -583,7 +583,9 @@ final class MapScreenModel {
         locatedUser = user
         selection = nil
         setSearchPresented(false)
-        showLevel(of: user)
+        if changesLevel(user) {
+            showLevel(of: user)
+        }
 
         guard scope != .venue || selectedMapID != user.sceneID.mapID else { return }
         select(mapID: user.sceneID.mapID)
@@ -601,11 +603,11 @@ final class MapScreenModel {
             locateUser(user)
             return
         }
-        let previousLevels = levels(of: current)
+        let previousLevels = current.hallOfFix == nil ? nil : levels(of: current)
         locatedUser = user
         // The level follows the attendee into a hall on another level. While
         // they stay on the same level, a level they chose themselves stays.
-        if levels(of: user) != previousLevels {
+        if changesLevel(user), levels(of: user) != previousLevels {
             showLevel(of: user)
         }
     }
@@ -661,6 +663,13 @@ final class MapScreenModel {
     private func showLevel(of table: CatalogMapTable, mapID: Int) {
         guard let levelResolver else { return }
         venueLevel = levelResolver.level(showing: table, mapID: mapID, current: venueLevel)
+    }
+
+    /// Whether placing the user may change the level: a space the attendee
+    /// chose does, a GPS fix only inside a hall. Outside every hall (a 2F
+    /// bridge, a plaza) the fix's table only names the nearest space.
+    private func changesLevel(_ user: LocatedMapUser) -> Bool {
+        user.source != .gps || user.hallOfFix != nil
     }
 
     private func showLevel(of user: LocatedMapUser) {

@@ -156,6 +156,31 @@ final class WhereAmIVectorMapTests: XCTestCase {
         XCTAssertEqual(model.venueLevel, 4)
     }
 
+    /// A fix outside every hall (a 2F bridge, a plaza) names the nearest
+    /// space but keeps the shown level; the level changes once the fix enters
+    /// a hall (cominavi/ios#133 review).
+    func testAGPSFixOutsideEveryHallKeepsTheLevel() async throws {
+        let fixture = try Fixture()
+        let model = try fixture.model()
+        let venues = try await model.whereAmIVenues()
+        model.select(level: 2)
+
+        let e1 = try XCTUnwrap(fixture.interiorPoints["hall.e1"])
+        let w1 = try XCTUnwrap(fixture.interiorPoints["hall.w1"])
+        let between = CGPoint(x: (e1.x + w1.x) / 2, y: (e1.y + w1.y) / 2)
+        XCTAssertTrue(fixture.footprints.halls(containing: between).isEmpty)
+        let outside = try XCTUnwrap(fixture.gpsUser(at: between, shownLevel: model.venueLevel, venues: venues))
+        XCTAssertNil(outside.hallOfFix)
+        model.updateGPSLocatedUser(outside)
+        XCTAssertEqual(model.locatedUser, outside)
+        XCTAssertEqual(model.venueLevel, 2)
+
+        let inside = try XCTUnwrap(fixture.gpsUser(at: e1, shownLevel: model.venueLevel, venues: venues))
+        XCTAssertEqual(inside.hallOfFix, "hall.e1")
+        model.updateGPSLocatedUser(inside)
+        XCTAssertEqual(model.venueLevel, 1)
+    }
+
     // MARK: Shared locations and "Show on map"
 
     /// A friend's link and Shared Plans' "Show on map" both arrive as a
