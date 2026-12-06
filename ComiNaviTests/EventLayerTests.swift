@@ -516,10 +516,12 @@ final class EventLayerTests: XCTestCase {
         XCTAssertTrue(json.contains(#"["in",2,["get","levels"]]"#), json)
     }
 
-    /// A closed area along the E4 to E6 upper floor, levels [2], like the
-    /// C109 area that the service adds.
+    /// A closed strip along the E4 to E6 upper floor, levels [2], in place
+    /// of the snapshot's own closed areas.
     private static func appendClosedArea(_ object: inout [String: Any], days: [Int]) {
-        var features = (object["features"] as? [[String: Any]]) ?? []
+        var features = ((object["features"] as? [[String: Any]]) ?? []).filter {
+            ($0["properties"] as? [String: Any])?["kind"] as? String != EventLayerFeatures.closedKind
+        }
         features.append([
             "type": "Feature",
             "geometry": [
