@@ -242,12 +242,24 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   language's `name` into it (falling back to `en`, then `ja`), because nested
   GeoJSON objects do not reach style expressions. A table may carry a `color`
   property, the genre colour.
-- Labels are our own symbol layers: hall names from `label` points, block letters
-  from `venue-block-labels`. Text stays upright on screen
-  (`text-rotation-alignment: viewport`) and does not overlap
-  (`text-allow-overlap: false`, tables have higher priority). Kana and kanji draw
-  with the device font (`localIdeographFontFamily` on the web, the default on
-  iOS); Latin glyphs come from the base style's glyph server.
+- Labels are our own symbol layers: hall names from `label` points; hall codes
+  ("E1") and block letters from `venue-block-labels`, which the app builds from
+  the catalog and the registration (`VenueTableFeatures`). Text stays upright on
+  screen (`text-rotation-alignment: viewport`).
+- Hall codes and block letters are sized in metres: a `size` property holds the
+  em, and `text-size` grows with the map's own scale up to zoom 19.5 (hall
+  codes stop at 22 points). The app places each one in a circle that holds the
+  text at any rotation and that no table or hall wall enters, so a label never
+  overlaps a table at any zoom or rotation. A block letter goes beyond an end of
+  each run of its block's tables (beside the run when no end has room), with one
+  size for most letters of a hall. A hall code goes in the hall's largest free
+  spot, or just outside the hall when that spot is too small to read with the
+  whole hall on screen.
+- Kana and kanji draw with the device font (`localIdeographFontFamily` on the
+  web, the default on iOS). Latin glyphs come from the base style's glyph
+  server; the app bundles the ranges that venue labels need (`0-255`,
+  `8192-8447`, `65280-65535` of Americana Regular and Bold, `MapGlyphs/`) and
+  serves them offline (`BundledMapGlyphs`).
 
 ## Zoom rules
 
@@ -256,10 +268,11 @@ The whole venue fits a phone screen at about zoom 15.5.
 | From zoom | What appears |
 |---|---|
 | 14 | Venue boundary (covers OpenStreetMap), buildings, hall outlines, stations |
-| 15 | Hall names, entrances, the date line of the event layer |
+| 15 | Hall names (until 16, where tables replace them), entrances, the date line of the event layer |
 | 15.5 | Walkways, queue areas, routes with direction arrows, hall purposes |
+| 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17) |
 | 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas |
-| 17 | Tables, block letters |
+| 17 | Block letters |
 | 19 | Circle names and artwork (existing close-zoom drawing) |
 
 ## Decisions
