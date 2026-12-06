@@ -51,15 +51,19 @@ enum EventLayerFeatures {
             var copy = item
             copy["properties"] = properties
             features.append(copy)
-            // One label point per closed area: MapLibre labels each
-            // tile-clipped piece of a polygon on its own.
-            if feature.isClosedArea,
+            // One label point per closed area and first-aid room: MapLibre
+            // labels each tile-clipped piece of a polygon on its own.
+            if feature.isClosedArea || feature.isFirstAid,
                 let rings = (item["geometry"] as? [String: Any])?["coordinates"] as? [[[Double]]],
                 let point = labelPoint(rings)
             {
                 var label = properties
-                label["class"] = closedLabelClass
-                label[closedTextProperty] = closedText
+                if feature.isClosedArea {
+                    label["class"] = closedLabelClass
+                    label[closedTextProperty] = closedText
+                } else {
+                    label["class"] = firstAidLabelClass
+                }
                 features.append([
                     "type": "Feature",
                     "geometry": ["type": "Point", "coordinates": point] as [String: Any],
@@ -223,6 +227,11 @@ enum EventLayerFeatures {
     /// a point of class `closedLabel` inside the area.
     static let closedTextProperty = "closedText"
     static let closedLabelClass = "closedLabel"
+
+    /// The `kind` of a first-aid room that the organizer opens for the
+    /// event, and the class of its icon point (`venue-event-first-aid`).
+    static let firstAidKind = "firstAid"
+    static let firstAidLabelClass = "firstAidLabel"
     static var closedText: String {
         String(localized: "Closed", comment: "On the event map: over the name of a part of the venue that is closed for the event")
     }

@@ -523,6 +523,87 @@ final class EventLayerTests: XCTestCase {
         XCTAssertTrue(json.contains(#"["in",2,["get","levels"]]"#), json)
     }
 
+    // MARK: First-aid rooms
+
+    func testBundledSnapshotDrawsTheFirstAidRoomsWithAnIcon() throws {
+        let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        let layer = try EventLayer.decode(data)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let rooms = layer.features.filter(\.isFirstAid)
+        // Three rooms, each for days 1-2 and for day 3.
+        XCTAssertEqual(rooms.count, 6)
+        XCTAssertFalse(rooms.contains(where: \.isClosedArea))
+
+        // One icon point inside each room, which keeps its level and days.
+        let collection = EventLayerFeatures.eventCollection(
+            layer: layer, data: object, baseMap: try VenueBaseMap.load(), language: "en")
+        let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
+        let points = features.filter {
+            ($0["properties"] as? [String: Any])?["class"] as? String == EventLayerFeatures.firstAidLabelClass
+        }
+        XCTAssertEqual(points.count, 6)
+        let east = try XCTUnwrap(points.first {
+            ($0["properties"] as? [String: Any])?[EventLayerFeatures.featureIDProperty] as? String
+                == "area.first-aid-east-1-d12"
+        })
+        let properties = try XCTUnwrap(east["properties"] as? [String: Any])
+        XCTAssertEqual(properties["levels"] as? [Int], [1])
+        XCTAssertEqual(properties["days"] as? [Int], [1, 2])
+        XCTAssertNil(properties[EventLayerFeatures.closedTextProperty])
+        XCTAssertFalse(try XCTUnwrap(properties["label"] as? String).isEmpty)
+        let area = try XCTUnwrap(features.first {
+            let p = $0["properties"] as? [String: Any]
+            return p?[EventLayerFeatures.featureIDProperty] as? String == "area.first-aid-east-1-d12"
+                && p?["class"] as? String == "area"
+        })
+        XCTAssertTrue(
+            EventLayerFeatures.polygon(
+                try XCTUnwrap((area["geometry"] as? [String: Any])?["coordinates"] as? [[[Double]]]),
+                contains: try XCTUnwrap((east["geometry"] as? [String: Any])?["coordinates"] as? [Double])))
+
+        // A first-aid room hides no facilities.
+        XCTAssertTrue(
+            EventLayerFeatures.closedFacilityIDs(
+                layer: layer, data: object, baseMap: try VenueBaseMap.load(), level: 1, day: 1, time: nil
+            ).allSatisfy { !$0.contains("first-aid") })
+
+        let detail = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.first-aid-east-1-d12", layer: layer, language: "en"))
+        XCTAssertEqual(detail.kind, "First Aid")
+    }
+
+    func testStyleDrawsFirstAidRoomsInTheEntranceGreen() throws {
+        for name in ["VenueLight", "VenueDark"] {
+            let venue = try VectorVenueStyle.loadStyle(named: name, bundle: .main)
+            let source = try XCTUnwrap(venue["layers"] as? [[String: Any]])
+            let green = try XCTUnwrap(
+                (source.first { $0["id"] as? String == "venue-event-entrance-label" }?["paint"] as? [String: Any])?[
+                    "text-color"] as? String)
+            let layers = VectorVenueStyle.withRuntimeLayers(source)
+            let ids = layers.compactMap { $0["id"] as? String }
+            // Above the other event layers, below the closed labels.
+            let icon = try XCTUnwrap(ids.firstIndex(of: VectorVenueStyle.firstAidLayerID))
+            XCTAssertEqual(ids[icon + 1], VectorVenueStyle.closedLabelLayerID, name)
+            let layer = layers[icon]
+            let layout = try XCTUnwrap(layer["layout"] as? [String: Any])
+            XCTAssertEqual(layout["icon-image"] as? String, VectorVenueStyle.firstAidIconName, name)
+            XCTAssertEqual((layer["paint"] as? [String: Any])?["text-color"] as? String, green, name)
+            let filter = VectorVenueStyle.layer(layer: layer, level: 1, day: 3)["filter"]
+            let json = String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(filter)), as: UTF8.self)
+            XCTAssertTrue(json.contains(EventLayerFeatures.firstAidLabelClass), json)
+            XCTAssertTrue(json.contains(#"["in",1,["get","levels"]]"#), json)
+            XCTAssertTrue(json.contains(#"["in",3,["get","days"]]"#), json)
+            // The area fill and outline match the kind to the same green.
+            for id in ["venue-event-area-fill", "venue-event-area-outline"] {
+                let paint = try XCTUnwrap(layers.first { $0["id"] as? String == id }?["paint"] as? [String: Any])
+                let match = try XCTUnwrap((paint["fill-color"] ?? paint["line-color"]) as? [Any])
+                let index = try XCTUnwrap(match.firstIndex { $0 as? String == EventLayerFeatures.firstAidKind })
+                XCTAssertEqual(match[index + 1] as? String, green, "\(name) \(id)")
+                XCTAssertEqual(match.filter { $0 as? String == EventLayerFeatures.firstAidKind }.count, 1)
+            }
+        }
+        XCTAssertEqual(FirstAidIcon.make().size, FirstAidIcon.size)
+    }
+
     /// A closed strip along the E4 to E6 upper floor, levels [2], in place
     /// of the snapshot's own closed areas.
     private static func appendClosedArea(_ object: inout [String: Any], days: [Int]) {

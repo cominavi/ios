@@ -1232,6 +1232,8 @@ final class UnifiedMapHostView: UIView {
             // at the tap point first, then the fills, then the label in
             // reach of the finger.
             ([VectorVenueStyle.closedLabelLayerID], nil),
+            // A first-aid room's icon is small: in reach of the finger.
+            ([VectorVenueStyle.firstAidLayerID], target),
             (["venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID], nil),
             ([VectorVenueStyle.closedLabelLayerID], target),
             ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
@@ -1265,7 +1267,7 @@ final class UnifiedMapHostView: UIView {
             VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
             VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
             "venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID,
-            VectorVenueStyle.closedLabelLayerID,
+            VectorVenueStyle.closedLabelLayerID, VectorVenueStyle.firstAidLayerID,
             VectorVenueStyle.hallUseFillLayerID,
         ]
         var frames: [String: CGRect] = [:]
@@ -1642,6 +1644,7 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
             if let style = self.basemapView.style {
                 RouteArrowImage.install(in: style)
                 ClosedAreaHatch.install(in: style)
+                FirstAidIcon.install(in: style)
             }
             // A new style starts with empty table and event sources.
             self.applyVenueTables()
@@ -1652,13 +1655,14 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         }
     }
 
-    /// The route arrowhead and the closed-area hatch, whenever MapLibre lacks
-    /// them: a style that loads its sprite sheet again can drop images that
-    /// the app added.
+    /// The route arrowhead, the closed-area hatch and the first-aid icon,
+    /// whenever MapLibre lacks them: a style that loads its sprite sheet
+    /// again can drop images that the app added.
     nonisolated func mapView(_ mapView: MLNMapView, didFailToLoadImage imageName: String) -> UIImage? {
         switch imageName {
         case VectorVenueStyle.routeArrowImageName: MainActor.assumeIsolated { RouteArrowImage.make() }
         case VectorVenueStyle.closedHatchImageName: MainActor.assumeIsolated { ClosedAreaHatch.make() }
+        case VectorVenueStyle.firstAidIconName: MainActor.assumeIsolated { FirstAidIcon.make() }
         default: nil
         }
     }
