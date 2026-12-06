@@ -217,10 +217,11 @@ INSET_4F_WALKWAYS = [
      [(405.0, 224.0), (448.0, 224.0), (440.0, 233.0), (440.0, 250.0), (405.0, 250.0)], [],
      "南3・4ホール連絡通路", "Corridor to S3/S4", "4F, from the Rooftop Exhibition Area north to the South building"),
     ("walkway.south-4f-passage", "corridor", [4], "south",
-     # The foot runs west above the core at the rooftop turn (its top corner is at
-     # (450.5, 222.3)) and steps down to the corridor west of it.
-     [(457.2, 118.0), (461.3, 118.0), (461.3, 222.0), (448.0, 222.0), (448.0, 224.5), (446.0, 224.5),
-      (446.0, 220.5), (457.2, 220.5)], [],
+     # The corridor ends at the crossed-out bay (y 220.5). The foot leaves it to the
+     # west, runs above the core at the rooftop turn (its top corner is at
+     # (450.5, 222.3)) and steps down to the corridor west of the core.
+     [(457.2, 118.0), (461.3, 118.0), (461.3, 220.5), (457.2, 220.5), (457.2, 222.0), (448.0, 222.0),
+      (448.0, 224.5), (446.0, 224.5), (446.0, 219.5), (457.2, 219.5)], [],
      "南展示棟4階通路", "South Halls 4F passage",
      "4F, outside the rooms and stair cores along the east side of S3 and S4, from the corridor to the "
      "Rooftop Exhibition Area"),
