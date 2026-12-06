@@ -562,12 +562,11 @@ struct CatalogEventDaySheet: View {
             .navigationTitle("Day & Comiket")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                    .accessibilityIdentifier("catalog-settings-done")
+                // The day and the Comiket apply as they are chosen, so the
+                // sheet has nothing to confirm.
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("catalog-settings-close")
                 }
             }
         }
@@ -663,7 +662,7 @@ struct CatalogEventDaySheet: View {
         if let event = catalogLibrary.switchTarget ?? catalogLibrary.selectedEvent {
             return String(localized: "Opening \(event.shortName)…")
         }
-        return String(localized: "Opening catalog…")
+        return String(localized: "Opening catalog…").withoutPhraseMarks
     }
 
     /// "Sunday, August 11, 2024", or "Sun, Aug 11, 2024" at accessibility

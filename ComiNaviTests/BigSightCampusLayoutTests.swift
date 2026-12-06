@@ -1,4 +1,5 @@
 import CoreGraphics
+import SpriteKit
 import XCTest
 
 @testable import ComiNavi
@@ -361,7 +362,7 @@ final class BigSightCampusLayoutTests: XCTestCase {
                 hall(id: 2, name: "西12", mapName: "W12"),
             ]))
 
-        XCTAssertEqual(campus.facilities.count, 59)
+        XCTAssertEqual(campus.facilities.count, 54)
         XCTAssertEqual(Set(campus.facilities.map(\.id)).count, campus.facilities.count)
         XCTAssertTrue(campus.facilities.allSatisfy { campus.bounds.contains($0.center) })
         XCTAssertEqual(
@@ -388,8 +389,6 @@ final class BigSightCampusLayoutTests: XCTestCase {
                     hall(id: 4, name: "南12", mapName: "S12"),
                 ], eventNumber: 108))
 
-        let coveredLayers = Set(campus.facilities.compactMap(\.layer))
-        XCTAssertEqual(coveredLayers, Set(BigSightMapLayer.allCases))
         XCTAssertEqual(Set(campus.facilities.map(\.id)).count, campus.facilities.count)
         XCTAssertTrue(campus.facilities.allSatisfy { campus.bounds.contains($0.center) })
 
@@ -461,7 +460,17 @@ final class BigSightCampusLayoutTests: XCTestCase {
             requiredIDs.isSubset(of: actualIDs),
             "Missing IDs: \(requiredIDs.subtracting(actualIDs))")
         XCTAssertNil(campus.facilities.first { $0.id == "c108-east123-closed" })
-        XCTAssertEqual(campus.facilities.count, 82)
+        XCTAssertEqual(campus.facilities.count, 77)
+        // cominavi/cominavi#74: parking, the cruise terminal, pharmacies, and
+        // distant restaurants are not part of the curated set.
+        let removedIDs: Set<String> = [
+            "east-parking-entrance",
+            "conference-tower-underground-parking",
+            "ariake-passenger-terminal",
+            "wanza-pharmacy-tft",
+            "food-tft",
+        ]
+        XCTAssertTrue(removedIDs.isDisjoint(with: actualIDs))
         let closedHalls = try XCTUnwrap(campus.facilities.first { $0.id == "c108-east456-closed" })
         XCTAssertTrue(closedHalls.detail?.contains("2026") == true)
 
@@ -514,7 +523,7 @@ final class BigSightCampusLayoutTests: XCTestCase {
         XCTAssertEqual(access.count, accessIDs.count)
         XCTAssertTrue(
             access.allSatisfy { venue.bounds.insetBy(dx: -0.5, dy: -0.5).contains($0.center) })
-        XCTAssertTrue(access.allSatisfy { $0.layer == .verticalAccess })
+        XCTAssertTrue(access.allSatisfy { [.elevator, .escalator, .stairs].contains($0.kind) })
         XCTAssertTrue(
             access.allSatisfy {
                 $0.detail?.localizedCaseInsensitiveContains("staff") == true
@@ -542,7 +551,7 @@ final class BigSightCampusLayoutTests: XCTestCase {
     }
 
     @MainActor
-    func testLayerVisibilityHidesEventMarkersWithoutHidingPermanentLandmarks() throws {
+    func testTappingAFacilityIconSelectsThatFacility() throws {
         let campus = try XCTUnwrap(
             makeCampus(
                 [
@@ -550,18 +559,20 @@ final class BigSightCampusLayoutTests: XCTestCase {
                     hall(id: 2, name: "西12", mapName: "W12"),
                 ], eventNumber: 108))
         let renderer = UnifiedBigSightScene(campus: campus)
+        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        view.presentScene(renderer)
 
         XCTAssertTrue(renderer.isFacilityMarkerVisible(id: "c108-east-entry"))
-        XCTAssertTrue(renderer.isFacilityMarkerVisible(id: "conference-tower"))
+        let point = try XCTUnwrap(renderer.facilityMarkerViewPoint(id: "c108-east-entry"))
+        guard case .facility(let facility) = renderer.hit(at: point, in: view) else {
+            return XCTFail("A tap on a facility icon should select the facility")
+        }
+        XCTAssertEqual(facility.id, "c108-east-entry")
+        XCTAssertEqual(facility.summary, facility.detail)
 
-        renderer.updateVisibleMapLayers([])
-
-        XCTAssertFalse(renderer.isFacilityMarkerVisible(id: "c108-east-entry"))
-        XCTAssertTrue(renderer.isFacilityMarkerVisible(id: "conference-tower"))
-
-        renderer.updateVisibleMapLayers([.gates])
-
-        XCTAssertTrue(renderer.isFacilityMarkerVisible(id: "c108-east-entry"))
+        let tower = try XCTUnwrap(campus.facilities.first { $0.id == "conference-tower" })
+        XCTAssertNil(tower.detail)
+        XCTAssertEqual(tower.summary, tower.kind.title)
     }
 
     private func makeCampus(

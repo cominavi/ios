@@ -3,7 +3,7 @@ import XCTest
 
 /// Where the Circle.ms page scrolls when a tap changes what it says: the
 /// buttons stay under the finger while a copy runs, and the result is
-/// brought on screen when it would land out of sight (profile-v2 decision 64).
+/// brought on screen when it would land out of sight (profile-v2 decision 65).
 final class CirclemsPageScrollTests: XCTestCase {
     private typealias Span = CirclemsPageScroll.Span
 

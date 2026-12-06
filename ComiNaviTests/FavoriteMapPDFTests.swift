@@ -71,6 +71,111 @@ final class FavoriteMapPDFTests: XCTestCase {
         XCTAssertEqual(favorites.map(\.publicCircleID), [1])
     }
 
+    /// The Printable Map keeps the official raster with the vector map on
+    /// (cominavi/cominavi#70 decision 13, #84): the same favourites give the
+    /// same document and the same map page with `VectorBaseMapSwitch` off and
+    /// on, while the interactive map drops the raster.
+    func testPrintableMapDoesNotDependOnTheVectorMapSwitch() async throws {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: VectorBaseMapSwitch.defaultsKey)
+        defer {
+            if let saved {
+                defaults.set(saved, forKey: VectorBaseMapSwitch.defaultsKey)
+            } else {
+                defaults.removeObject(forKey: VectorBaseMapSwitch.defaultsKey)
+            }
+        }
+
+        let mainURL = try XCTUnwrap(CatalogResourceLocator.url(named: "demo-c104-main.sqlite"))
+        let configuration = try await DemoCatalogSource(
+            resourceDirectory: mainURL.deletingLastPathComponent()
+        ).configuration(for: DemoCatalogSource.c104)
+        let dataSource = CirclemsDataSource(configuration: configuration)
+        for _ in 0..<300 where dataSource.readiness != .ready {
+            if case .error(let message) = dataSource.readiness {
+                return XCTFail("C104 demo catalog failed to open: \(message)")
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(dataSource.readiness, .ready)
+
+        // A favourite on the first table with a circle of day 1's first hall.
+        let day = try XCTUnwrap(dataSource.comiket.days.first)
+        let hall = try XCTUnwrap(day.halls.first)
+        let scene = try await dataSource.mapCatalog.scene(day: day.dayIndex, mapID: hall.externalMapId)
+        var favorite: (table: CatalogMapTable, circle: CatalogMapCircle)?
+        for table in scene.tables {
+            let circles = try await dataSource.mapCatalog.circles(day: day.dayIndex, tableID: table.id)
+            if let circle = circles.first(where: { $0.publicCircleID != nil }) {
+                favorite = (table, circle)
+                break
+            }
+        }
+        let (table, circle) = try XCTUnwrap(favorite)
+        let publicCircleID = try XCTUnwrap(circle.publicCircleID)
+        try await dataSource.userPlanStore.upsert([
+            MapBookmark(
+                eventNumber: dataSource.comiket.number,
+                publicCircleID: publicCircleID,
+                catalogCircleID: circle.id,
+                updateID: circle.updateID ?? publicCircleID,
+                day: day.dayIndex,
+                mapID: hall.externalMapId,
+                tableID: table.id,
+                subspace: circle.subspace,
+                color: .orange,
+                memo: "",
+                modifiedAt: .now,
+                syncState: .synced
+            )
+        ])
+
+        defaults.set(false, forKey: VectorBaseMapSwitch.defaultsKey)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled)
+        let rasterDocument = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])
+        let rasterPage = try Self.firstPageBitmap(FavoriteMapPDFRenderer.render(rasterDocument))
+
+        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled)
+        // The switch is on: the interactive map's scene has no raster.
+        let interactive = try await dataSource.mapCatalog.mapScene(
+            day: day.dayIndex,
+            mapID: hall.externalMapId,
+            comiketNo: dataSource.comiket.number
+        )
+        XCTAssertNil(interactive.artwork)
+        let vectorDocument = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])
+        let vectorPage = try Self.firstPageBitmap(FavoriteMapPDFRenderer.render(vectorDocument))
+
+        XCTAssertEqual(rasterDocument.circleCount, 1)
+        XCTAssertEqual(vectorDocument.circleCount, 1)
+        // What the map page draws: the scene's frame and its raster.
+        let drawn = { (document: FavoriteMapPDFDocument) in
+            document.halls.map { [$0.scene.id.mapID.description, "\($0.scene.size)", $0.scene.artwork?.name ?? "none"] }
+        }
+        XCTAssertEqual(drawn(vectorDocument), drawn(rasterDocument))
+        XCTAssertEqual(vectorDocument.halls.first?.scene.artwork != nil, scene.artwork != nil)
+        XCTAssertNotNil(scene.artwork, "The C104 demo catalog draws its hall from the official raster")
+        XCTAssertEqual(vectorPage, rasterPage, "The map page changed with the vector map on")
+    }
+
+    /// The first page of a PDF as RGBA bytes at 1 pixel per point.
+    private static func firstPageBitmap(_ data: Data) throws -> Data {
+        let provider = try XCTUnwrap(CGDataProvider(data: data as CFData))
+        let page = try XCTUnwrap(CGPDFDocument(provider)?.page(at: 1))
+        let box = page.getBoxRect(.mediaBox)
+        let width = Int(box.width.rounded()), height = Int(box.height.rounded())
+        let context = try XCTUnwrap(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.drawPDFPage(page)
+        let bytes = try XCTUnwrap(context.data)
+        return Data(bytes: bytes, count: width * height * 4)
+    }
+
     private func fixtureDocument(circleCount: Int) -> FavoriteMapPDFDocument {
         let tableSize = CGSize(width: 34, height: 28)
         let columns = 12

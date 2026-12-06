@@ -63,7 +63,7 @@ final class CirclemsPageUITests: XCTestCase {
 
     /// At the largest text size the status card fills the first screen, so
     /// Copy Now is tapped with the headline out of sight. The result is
-    /// brought on screen when the copy ends (profile-v2 decision 64).
+    /// brought on screen when the copy ends (profile-v2 decision 65).
     @MainActor
     func testAtTheLargestTextSizeTheResultOfCopyNowComesOnScreen() throws {
         let app = launch([

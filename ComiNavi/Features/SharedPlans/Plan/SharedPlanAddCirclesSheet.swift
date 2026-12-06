@@ -108,16 +108,8 @@ struct SharedPlanAddCirclesSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Group {
-                        if #available(iOS 26, *) {
-                            Button(role: .close, action: cancel)
-                        } else {
-                            Button(action: cancel) {
-                                Text("Cancel", tableName: "SharedPlans", comment: "Button")
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("shared-plan-add-circles-cancel")
+                    SheetCloseButton(fallback: .cancel, action: cancel)
+                        .accessibilityIdentifier("shared-plan-add-circles-cancel")
                 }
             }
             .safeAreaInset(edge: .bottom) { addBar }

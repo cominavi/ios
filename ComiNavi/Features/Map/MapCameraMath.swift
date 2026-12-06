@@ -29,14 +29,63 @@ struct MapCameraGeometry: Equatable {
     }
 }
 
+/// How the map coasts after a drag, in screen points, the same at every zoom.
+///
+/// Measured against Apple Maps on 2026-12-06 (cominavi/cominavi#75): after
+/// release the speed falls exponentially with a time constant of about
+/// 0.19 s, at every zoom level. The coast continues from the release
+/// velocity, so the map never jumps or stalls when the finger lifts.
+enum MapPanInertia {
+    /// Time for the speed to fall to 1/e of its value.
+    static let timeConstant: TimeInterval = 0.19
+    /// A release slower than this is a drag that stopped, not a flick: the
+    /// map stays where the finger left it.
+    static let minimumReleaseSpeed: CGFloat = 80
+    /// The coast ends when the speed falls below this.
+    static let stopSpeed: CGFloat = 10
+    /// UIKit can report a spike on the last touch sample; a flick faster
+    /// than this coasts as if it were this fast.
+    static let maximumReleaseSpeed: CGFloat = 8_000
+
+    /// The velocity the coast starts with, or `nil` when the release is too
+    /// slow to coast.
+    static func initialVelocity(release velocity: CGVector) -> CGVector? {
+        let speed = hypot(velocity.dx, velocity.dy)
+        guard speed.isFinite, speed >= minimumReleaseSpeed else { return nil }
+        let scale = min(1, maximumReleaseSpeed / speed)
+        return CGVector(dx: velocity.dx * scale, dy: velocity.dy * scale)
+    }
+
+    /// Distance travelled and the remaining velocity after `elapsed` seconds
+    /// of coasting from `velocity`.
+    static func advance(
+        _ velocity: CGVector,
+        by elapsed: TimeInterval
+    ) -> (offset: CGVector, velocity: CGVector) {
+        let decay = CGFloat(exp(-max(0, elapsed) / timeConstant))
+        let travel = CGFloat(timeConstant) * (1 - decay)
+        return (
+            CGVector(dx: velocity.dx * travel, dy: velocity.dy * travel),
+            CGVector(dx: velocity.dx * decay, dy: velocity.dy * decay)
+        )
+    }
+
+    /// The whole coast from a release velocity, until the speed falls below
+    /// `stopSpeed`.
+    static func coast(release velocity: CGVector) -> (offset: CGVector, duration: TimeInterval) {
+        guard let start = initialVelocity(release: velocity) else { return (.zero, 0) }
+        let speed = hypot(start.dx, start.dy)
+        let duration = timeConstant * log(Double(speed / stopSpeed))
+        return (advance(start, by: duration).offset, duration)
+    }
+}
+
 struct MapCameraTuning: Equatable {
     /// Zoom relative to the fitted content scale, not an absolute pixel scale.
     let zoomRange: ClosedRange<CGFloat>
     /// Additional blank edge retained after allowing any map point to reach the viewport center,
     /// as a fraction of the shorter viewport side.
     let edgeMarginFraction: CGFloat
-    /// Maximum inertial travel after release as a fraction of the shorter viewport side.
-    let maximumPanProjectionFraction: CGFloat
     let maximumZoomVelocity: CGFloat
     let zoomVelocityInfluence: CGFloat
     let maximumRotationVelocity: CGFloat
@@ -47,8 +96,6 @@ struct MapCameraTuning: Equatable {
         zoomRange: 0.9...64,
         // About 31 points on a 390-point phone: visible feedback without losing the floor plan.
         edgeMarginFraction: 0.08,
-        // A fast fling advances less than half a screen, keeping dense aisle navigation controlled.
-        maximumPanProjectionFraction: 0.48,
         maximumZoomVelocity: 3,
         zoomVelocityInfluence: 0.055,
         maximumRotationVelocity: 3,
@@ -59,7 +106,6 @@ struct MapCameraTuning: Equatable {
         // The campus has far less detail than a hall, so extreme zoom adds no useful information.
         zoomRange: 0.9...8,
         edgeMarginFraction: 0.08,
-        maximumPanProjectionFraction: 0.42,
         maximumZoomVelocity: 2.5,
         zoomVelocityInfluence: 0.05,
         maximumRotationVelocity: 0,
@@ -84,8 +130,6 @@ struct MapCameraFitRequest: Equatable, Sendable {
     enum Target: Equatable, Sendable {
         /// Halls and stations, the initial campus view.
         case campusOverview
-        /// Every facility in one optional map layer.
-        case layer(BigSightMapLayer)
         /// Every space that matches the active search.
         case searchMatches
     }
@@ -401,21 +445,22 @@ enum MapCameraMath {
         return result
     }
 
+    /// Where a drag released at `velocity` (points per second) comes to rest,
+    /// coasting as `MapPanInertia` describes.
     static func projectedPan(
         from camera: MapCamera,
         translation: CGSize,
-        predictedEndTranslation: CGSize,
+        velocity: CGSize,
         geometry: MapCameraGeometry,
         tuning: MapCameraTuning
     ) -> MapCamera {
-        let residual = predictedEndTranslation - translation
-        let maximumProjection = min(
-            geometry.viewportSize.width,
-            geometry.viewportSize.height
-        ) * tuning.maximumPanProjectionFraction
-        let projectedResidual = residual.limited(to: maximumProjection)
+        let coast = MapPanInertia.coast(
+            release: CGVector(dx: velocity.width, dy: velocity.height)
+        )
         var result = camera
-        result.translation = camera.translation + translation + projectedResidual
+        result.translation =
+            camera.translation + translation
+            + CGSize(width: coast.offset.dx, height: coast.offset.dy)
         return constrained(result, geometry: geometry, tuning: tuning)
     }
 
@@ -585,14 +630,4 @@ private extension CGSize {
         CGSize(width: lhs.width + rhs.width, height: lhs.height + rhs.height)
     }
 
-    static func - (lhs: CGSize, rhs: CGSize) -> CGSize {
-        CGSize(width: lhs.width - rhs.width, height: lhs.height - rhs.height)
-    }
-
-    func limited(to maximumLength: CGFloat) -> CGSize {
-        let length = hypot(width, height)
-        guard length > maximumLength, length > 0 else { return self }
-        let scale = maximumLength / length
-        return CGSize(width: width * scale, height: height * scale)
-    }
 }

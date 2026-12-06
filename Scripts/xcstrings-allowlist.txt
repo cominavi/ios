@@ -11,6 +11,7 @@ file:ComiNavi/Features/Map/MapScreenModel.swift  # 会場 and 東123 map identif
 file:ComiNavi/Features/Map/WhereAmI.swift  # Japanese space-code parser and canonical addresses
 file:ComiNavi/Features/SharedPlans/SharedPlanExport.swift  # Export mirrors the Japanese Circle.ms address format
 file:ComiNavi/Features/Toolbox/ComiketToolbox.swift  # Japanese search keywords for official links
+file:ComiNavi/Features/Map/VectorBaseMap/VectorVenueAttribution.swift  # GSI requires its credit in this exact Japanese wording
 
 # Debug-only scenario data (not in Release builds).
 file:ComiNavi/Debug/Scenario/ScenarioSeed.swift  # Item names and X accounts as Japanese users write them
