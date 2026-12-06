@@ -440,6 +440,12 @@ ENTRANCE_TOLERANCE_METERS = 3.0
 OVERLAP_TOLERANCE_METERS = 1.0
 SAMPLE_STEP_METERS = 2.0
 EDGE_STEP_METERS = 0.5
+# Area kinds that are rooms or parts of the venue's buildings: they lie inside
+# the base map's halls, buildings and walkways. The other kinds may be outdoors.
+INDOOR_AREA_KINDS = ("changingRoom", "closed", "corporate")
+# An indoor area farther than this from every building of the base map is in a
+# building that the base map does not draw (the TFT building): a warning.
+OTHER_BUILDING_METERS = 100.0
 
 
 def _along(a: Sequence[float], b: Sequence[float], step: float) -> list[Sequence[float]]:
@@ -481,6 +487,13 @@ def _interior_samples(rings: Any) -> list[Sequence[float]]:
     return points
 
 
+def _outside(point: Sequence[float], spaces: dict[str, list[tuple[str, Any]]]) -> float:
+    """Metres from a point to the nearest hall, building or walkway; 0 inside one."""
+    return min([0.0 if mapdata.point_in_polygon(point, rings) else mapdata.distance_to_rings_meters(point, rings)
+                for _, rings in spaces["hall"] + spaces["building"]]
+               + [_point_to_space(point, w) for _, w in spaces["walkway"]], default=math.inf)
+
+
 def _blocked(point: Sequence[float], level: int, spaces: dict[str, list[tuple[str, Any]]]) -> tuple[str, float] | None:
     """(hall or building id, metres) when a point is inside a hall, or inside a
     building and off its walkways, by more than OVERLAP_TOLERANCE_METERS."""
@@ -505,8 +518,13 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
     - An entrance is on a walkway, or within 3 m of a doorway or a walkway's
       edge. In open ground (outside every building) it is a warning: the base
       map does not draw the ground outside the buildings yet.
-    - A queue area does not reach into a hall, or into a building off its
-      walkways, by more than 1 m.
+    - A queue area, and an area of an outdoor kind (cosplay, ticket exchange,
+      other), does not reach into a hall, or into a building off its walkways,
+      by more than 1 m.
+    - An area of an indoor kind (changing room, closed, corporate) lies inside
+      the halls, buildings and walkways, to within 1 m. When all of it is more
+      than 100 m from them, it is in a building that the base map does not
+      draw: a warning.
     - A route, every 0.5 m along it, is on a walkway or in open ground, in the
       same way; one problem per vertex and the segment after it, at its
       deepest point.
@@ -545,7 +563,16 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
                 else:
                     problems.append(Problem(file, where, f"is in open ground on level {level}, {near:.1f} m from the "
                                             "nearest doorway or walkway", "warning"))
-            elif props.get("class") == "queueArea" and geometry.get("type") == "Polygon":
+            elif (props.get("class") == "area" and props.get("kind") in INDOOR_AREA_KINDS
+                  and geometry.get("type") == "Polygon"):
+                distances = [_outside(point, here) for point in _interior_samples(geometry["coordinates"])]
+                if distances and min(distances) > OTHER_BUILDING_METERS:
+                    problems.append(Problem(file, where, f"is {min(distances):.0f} m from the base map's buildings on "
+                                            f"level {level}: a building that the base map does not draw?", "warning"))
+                elif distances and max(distances) > OVERLAP_TOLERANCE_METERS:
+                    problems.append(Problem(file, where, f"reaches {max(distances):.1f} m outside the halls, "
+                                            f"buildings and walkways on level {level}"))
+            elif props.get("class") in ("queueArea", "area") and geometry.get("type") == "Polygon":
                 worst: dict[str, float] = {}
                 for point in _interior_samples(geometry["coordinates"]):
                     hit = _blocked(point, level, here)

@@ -8,7 +8,7 @@
 
 | What | Source | How it is placed |
 |---|---|---|
-| Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`); the East halls from the campus plan (`PLAN_BUILDINGS`), because their OpenStreetMap footprint leaves out the annexes | As mapped, or by the building transform; checked against the GSI aerial photo with `measure_outlines.py` |
+| Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`); the East halls and the Conference Tower's 1F low wing from the campus plan (`PLAN_BUILDINGS`), because their OpenStreetMap footprints leave out the annexes and the low wing | As mapped, or by the building transform; checked against the GSI aerial photo with `measure_outlines.py` |
 | Hall inner walls, galleria, atrium (1F, 4F), the Conference Tower 1F foyer, Rooftop Exhibition Area, the corridor to S3/S4 and the South Halls 4F passage (4F), Entrance Hall, Entrance Plaza, Event Plaza, South Concourse, South Halls 2F passage, U11 deck | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one affine transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`); the 2F decks around the Conference Tower use `conference-2f`, fitted to the deck itself, because the tower's roof (the `conference` fit) leans about 20 m in the photo |
 | Stairs, escalators, elevators (`PLAN_VERTICALS`) | The campus plan, page 1 and page 2 | The plan's own labels: "UP" (page 1) at the foot of a flight, "DWON" (page 2) at its head, "EV" at an elevator; a Galleria point is the midpoint of the two labels. Placed by the building transforms. At each Galleria void the plan draws broad treaded stairs at one end and narrow escalator lanes at the other |
 | Doorways (`PLAN_DOORWAYS`) | The campus plan, page 1 and the 4F inset | A point on a hall wall that opens on a walkway. On E1–E6 it is each of the two banks of doors, one on each side of the stair core in the middle of the wall. The doors are on the Galleria's edge. Behind each bank an anteroom (`walkway.eN-anteroom-K`, 8.7–10.2 m deep, as wide as the plan's gap between the stair core and the rooms) leads to the hall outline, which is the exhibition floor; an `opening` joins the anteroom and the hall. Elsewhere it is the middle of the shared wall, and it stands for the doors along that wall |
@@ -102,10 +102,7 @@ Not yet:
   Connecting Bridge.
 - on-site outdoor walkways on 1F. The ground around the halls (the East halls' outdoor
   doors, the parking aprons, the garden) has no walkway, so the C109 East
-  entrance is 96 m from the nearest path; a building outline for the
-  Conference Tower's low
-  wing (the Reception Hall and rooms 101-104), which the OpenStreetMap
-  footprint leaves out (two of its toilet points are outside every outline).
+  entrance is 96 m from the nearest path.
 - the outdoor toilet by the Rinkai Line exit and the North Concourse
   restaurant avenue's toilets (the guide draws them; no plan room is near
   enough to place them).

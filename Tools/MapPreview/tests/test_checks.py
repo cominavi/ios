@@ -249,6 +249,46 @@ class EventLayerTests(unittest.TestCase):
         ]
         self.assertEqual(self.check(), [])
 
+    def test_cosplay_area_in_a_hall_fails(self) -> None:
+        feature(self.layer, "area.cosplay-plaza")["geometry"]["coordinates"] = [
+            [[139.7944, 35.6285], [139.7948, 35.6285], [139.7948, 35.6290], [139.7944, 35.6290], [139.7944, 35.6285]]
+        ]
+        self.assertTrue(any(m.startswith("area.cosplay-plaza: reaches") and "'hall.w1' on level 1" in m
+                            for m in self.check()), self.check())
+
+    def test_closed_area_outside_the_buildings_fails(self) -> None:
+        # Open ground west of Building West (139.7941), in the site: an indoor kind must be in a building.
+        feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6286], [139.7934, 35.6286], [139.7934, 35.6290], [139.7930, 35.6290], [139.7930, 35.6286]]
+        ]
+        self.assertTrue(any(m.startswith("area.closed-plaza-corner: reaches") and "outside the halls, buildings and "
+                            "walkways on level 2" in m for m in self.check()), self.check())
+
+    def test_closed_area_just_past_a_building_wall_passes(self) -> None:
+        # Building West's west wall is at 139.7941; 0.000008 degrees is about 0.7 m.
+        feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
+            [[139.794092, 35.6286], [139.7945, 35.6286], [139.7945, 35.629], [139.794092, 35.629], [139.794092, 35.6286]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_closed_area_on_a_walkway_passes(self) -> None:
+        # The Entrance Plaza is a walkway outside Building West.
+        feature(self.layer, "area.closed-plaza-corner")["geometry"]["coordinates"] = [
+            [[139.7936, 35.6296], [139.7939, 35.6296], [139.7939, 35.6298], [139.7936, 35.6298], [139.7936, 35.6296]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_changing_room_far_from_every_building_warns(self) -> None:
+        area = feature(self.layer, "area.closed-plaza-corner")
+        area["properties"]["kind"] = "changingRoom"
+        area["geometry"]["coordinates"] = [
+            [[139.8030, 35.6286], [139.8034, 35.6286], [139.8034, 35.6290], [139.8030, 35.6290], [139.8030, 35.6286]]
+        ]
+        layer_problems = checks.check_event_layer(self.layer, "event layer", self.base)
+        self.assertEqual(messages(layer_problems), [])
+        self.assertTrue(any(m.startswith("area.closed-plaza-corner: is") and "a building that the base map does not "
+                            "draw" in m for m in messages(layer_problems, "warning")), messages(layer_problems, "warning"))
+
     def test_broken_base_map_skips_the_fit(self) -> None:
         del feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"]
         self.assertEqual(self.check(), [])
