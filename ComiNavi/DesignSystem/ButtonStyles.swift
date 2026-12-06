@@ -7,6 +7,8 @@ import SwiftUI
 ///   On the plain background of a focused state
 ///   (`.environment(\.actionButtonBackdrop, .plain)`), a grey system fill
 ///   instead, because the grouped surface is white on white in light mode.
+/// - `inset`: a tertiary fill with primary text, for the secondary action
+///   inside a card or a `List` row, whose surface is the secondary one.
 /// - `tertiary`: accent text with no fill, for "Show on map"-style links.
 /// - `destructive`: red text on a pale red fill, for "Delete plan"-style
 ///   actions. Pair it with `Button(role: .destructive)` so VoiceOver and
@@ -19,6 +21,7 @@ struct ActionButtonStyle: ButtonStyle {
     enum Role {
         case primary
         case secondary
+        case inset
         case tertiary
         case destructive
     }
@@ -56,7 +59,7 @@ struct ActionButtonStyle: ButtonStyle {
     private var foreground: Color {
         switch role {
         case .primary: .onAccentFill
-        case .secondary: .primary
+        case .secondary, .inset: .primary
         case .tertiary: .accentColor
         case .destructive: .red
         }
@@ -78,6 +81,9 @@ struct ActionButtonStyle: ButtonStyle {
                         shape.strokeBorder(Color.hairline, lineWidth: 0.5)
                     }
                 }
+        case .inset:
+            // A secondary fill would vanish into the card or row behind it.
+            shape.fill(Color(uiColor: .tertiarySystemFill))
         case .tertiary:
             Color.clear
         case .destructive:
@@ -121,6 +127,9 @@ extension ButtonStyle where Self == ActionButtonStyle {
     static var primaryAction: ActionButtonStyle { ActionButtonStyle(role: .primary) }
     /// Grouped surface, primary text. Example: `.buttonStyle(.secondaryAction)`.
     static var secondaryAction: ActionButtonStyle { ActionButtonStyle(role: .secondary) }
+    /// Tertiary fill, primary text, inside a card or a `List` row.
+    /// Example: `.buttonStyle(.insetAction)`.
+    static var insetAction: ActionButtonStyle { ActionButtonStyle(role: .inset) }
     /// Accent text, no fill. Example: `.buttonStyle(.tertiaryAction)`.
     static var tertiaryAction: ActionButtonStyle { ActionButtonStyle(role: .tertiary) }
     /// Red text on a pale red fill. Example:
