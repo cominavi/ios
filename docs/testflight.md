@@ -28,7 +28,7 @@ to its Swift conditions, and the Fastlane lanes set that setting:
 
 | Lane | Test build tools |
 |---|---|
-| `fastlane ios beta` (internal TestFlight) | Yes |
+| `fastlane ios beta` (internal TestFlight only) | Yes |
 | `fastlane ios build_testflight` | Only with `test_build_tools:true` |
 | `fastlane ios external_beta`, `Scripts/publish-external-testflight.sh` | Only with `test_build_tools:true` |
 | `fastlane ios replace_app_review` | Never; the lane stops if you pass `test_build_tools:true` |
@@ -38,11 +38,20 @@ Without the condition, the vector map and the event layer preview are always
 off in a TestFlight build, whatever StoreKit reports. Debug and Staging builds
 always have the tools.
 
+`beta` exports with `Configuration/FastlaneInternalExportOptions.plist`
+(`testFlightInternalTestingOnly`), so App Store Connect never offers that
+build for App Review or external testing. `build_testflight internal_only:true`
+does the same. An external build made with `test_build_tools:true` cannot be
+internal only: do not select it for App Review.
+
+The app's `Info.plist` key `ComiNaviTestBuildTools` records the setting.
+`build_testflight` reads it from the archive and stops when it differs from
+`test_build_tools`, so a re-export with `skip_build_archive:true` cannot label
+an archive with the tools as one without them.
+
 Every build that goes to App Review must come from a lane without the tools.
-Do not promote an internal `beta` build, or an external build made with
-`test_build_tools:true`, to App Review. To check a build, install it from
-TestFlight and open Profile: a build without the tools has no **Test Build**
-section.
+To check a build, install it from TestFlight and open Profile: a build without
+the tools has no **Test Build** section.
 
 ## Fastlane
 
