@@ -175,6 +175,35 @@ class EventLayerTests(unittest.TestCase):
         self.assertTrue(any("route.am-queue-to-west.1f: vertex 1 is" in m and "'hall.w1' on level 1" in m
                             for m in self.check()), self.check())
 
+    def test_route_segment_through_a_hall_fails(self) -> None:
+        # Both vertices are allowed (open ground, then the Atrium); the segment crosses W1.
+        feature(self.layer, "route.am-queue-to-west.1f")["geometry"]["coordinates"] = [
+            [139.7935, 35.6288], [139.7952, 35.6288]]
+        self.assertTrue(any("route.am-queue-to-west.1f: the segment after vertex 0 is" in m and "'hall.w1'" in m
+                            for m in self.check()), self.check())
+
+    def test_queue_area_edge_into_a_hall_fails(self) -> None:
+        # Corners outside W1; the east edge runs 1.45 m inside its west wall (139.7943).
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6280], [139.794316, 35.6280], [139.794316, 35.6297], [139.7930, 35.6297], [139.7930, 35.6280]]
+        ]
+        self.assertTrue(any(m.startswith("queue.am-day1: reaches") and "'hall.w1'" in m for m in self.check()), self.check())
+
+    def test_queue_area_just_past_a_building_wall_passes(self) -> None:
+        # Building West's west wall is at 139.7941; 0.000008 degrees is about 0.7 m.
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [
+            [[139.7930, 35.6285], [139.794108, 35.6285], [139.794108, 35.6290], [139.7930, 35.6290], [139.7930, 35.6285]]
+        ]
+        self.assertEqual(self.check(), [])
+
+    def test_broken_base_map_skips_the_fit(self) -> None:
+        del feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"]
+        self.assertEqual(self.check(), [])
+
+    def test_entrance_on_a_line_walkway_passes(self) -> None:
+        feature(self.layer, "entrance.west-main")["geometry"]["coordinates"] = [139.793, 35.63]
+        self.assertEqual(messages(checks.check_event_layer(self.layer, "event layer", self.base), "warning"), [])
+
     def test_feature_without_source_fails(self) -> None:
         del feature(self.layer, "entrance.west-main")["properties"]["source"]
         self.assertIn("entrance.west-main: has no source", self.check())
