@@ -312,7 +312,7 @@ TOILETS = [
     ("facility.toilet-west-4f-07", 4, "west", True, (366.7, 289.6), "A", "wheelchair"),
     ("facility.toilet-south-4f-07", 4, "south", True, (454.2, 136.0), "A", "wheelchair"),
     ("facility.toilet-south-4f-08", 4, "south", True, (454.2, 183.2), "A", "wheelchair"),
-    ("facility.toilet-south-4f-09", 4, "south", True, (404.6, 201.0), "A", "wheelchair"),
+    ("facility.toilet-south-4f-09", 4, "south", True, (444.3, 220.8), "A", "wheelchair"),
 ]
 TOILET_NAMES = {
     "M": ("トイレ（男性用）", "Toilets (men)"), "W": ("トイレ（女性用）", "Toilets (women)"),
@@ -626,7 +626,7 @@ def build(osm_path):
 
     for fid, level, building, inset4f, (x, y), who, plan in TOILETS:
         note = ("The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. "
-                "The point is the block's separate single room on the campus plan, which does not label it"
+                "The point is in the block; the campus plan does not label the room"
                 if plan == "wheelchair" else "Leader end of the toilet label, registered to the campus plan")
         features.append(feature(
             point(*plan_to_lnglat(x, y, building, inset4f=inset4f)), id=fid, **{"class": "facility"},
