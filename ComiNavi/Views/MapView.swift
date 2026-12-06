@@ -97,6 +97,7 @@ struct MapView: View {
     @State private var locationBeforeManualPicker: LocatedMapUser?
     @State private var isMapLegendExpanded = true
     @State private var selectedFacility: BigSightFacilityLocation?
+    @State private var selectedEventFeatureID: String?
     @State private var chromeFrames = MapChromeFrames()
     @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
     @Binding private var selectedDay: Int
@@ -167,6 +168,19 @@ struct MapView: View {
 
         ZStack(alignment: .topLeading) {
             mapContent
+                // The cached file or the bundled snapshot, before any
+                // network: `ContentView` refreshes it at launch and on each
+                // return to the foreground.
+                .task(id: eventLayerComiketNo) {
+                    guard VectorBaseMapSwitch.isEnabled else { return }
+                    EventLayerStore.shared.load(comiketNo: eventLayerComiketNo)
+                }
+                .onChange(of: eventLayer?.publishedAt) {
+                    // A new file may no longer hold the open feature.
+                    if let id = selectedEventFeatureID, eventLayer?.feature(id: id) == nil {
+                        selectedEventFeatureID = nil
+                    }
+                }
                 .ignoresSafeArea()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                     chromeFrames.map = $0
@@ -206,6 +220,12 @@ struct MapView: View {
                 if let selectedFacility, model.phase == .ready {
                     MapFacilityCallout(facility: selectedFacility) {
                         self.selectedFacility = nil
+                    }
+                }
+
+                if let selectedEventFeature, model.phase == .ready {
+                    MapEventFeatureCallout(detail: selectedEventFeature) {
+                        selectedEventFeatureID = nil
                     }
                 }
 
@@ -476,6 +496,28 @@ struct MapView: View {
         }
     }
 
+    /// The Comiket whose event layer the map draws (`EventLayerComiket`).
+    private var eventLayerComiketNo: Int {
+        EventLayerComiket.number(forCatalog: model.eventNumber)
+    }
+
+    /// The event layer, only on the vector map: the shipping map stays as
+    /// it is until acceptance round 1 (cominavi/cominavi#70 decision 12).
+    private var eventLayer: EventLayer? {
+        guard VectorBaseMapSwitch.isEnabled else { return nil }
+        return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
+    }
+
+    private var selectedEventFeature: EventLayerFeatureDetail? {
+        guard let selectedEventFeatureID, let eventLayer else { return nil }
+        return EventLayerFeatureDetail(
+            featureID: selectedEventFeatureID,
+            layer: eventLayer,
+            hallNames: VenueBaseMap.bundledHallNames,
+            language: VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        )
+    }
+
     @ViewBuilder
     private var mapContent: some View {
         ZStack {
@@ -496,6 +538,12 @@ struct MapView: View {
                     destination: model.destination,
                     locationFocusBottomInset: currentLocationMapBottomInset,
                     venueLevel: model.venueLevel,
+                    eventLayer: eventLayer,
+                    eventDay: model.selectedDay,
+                    onSelectEventFeature: { id in
+                        selectedEventFeatureID = id
+                        if id != nil { selectedFacility = nil }
+                    },
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
                         mapRotation = rotation

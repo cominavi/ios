@@ -1,0 +1,310 @@
+import Foundation
+
+/// The run-time sources of the event layer (`docs/design/map-vector.md`,
+/// "Style"): `venue-event`, the file's features with a flat `label`, and
+/// `venue-hall-use`, the base map halls joined with the selected day's
+/// `hallUse` features.
+///
+/// Every feature carries `eventFeatureID`, the event layer `id` that a tap
+/// on it opens.
+enum EventLayerFeatures {
+    static let eventSourceID = "venue-event"
+    static let hallUseSourceID = "venue-hall-use"
+    static let featureIDProperty = "eventFeatureID"
+    /// An entrance's tickets with their entry times, one per line, which the
+    /// entrance label draws under the name (`VectorVenueStyle`).
+    static let ticketTextProperty = "ticketText"
+    /// The class of the "to 2F" / "from 1F" points of a route that changes
+    /// level, made here from `continuesTo` and `via`.
+    static let routeLinkClass = "routeLink"
+    /// The class of the purpose text beside a hall name.
+    static let hallUseLabelClass = "hallUseLabel"
+
+    // MARK: venue-event
+
+    /// The `venue-event` collection: every feature with geometry, with its
+    /// `label`, and one "to 2F" point on the level a route segment leaves
+    /// and one "from 1F" point on the level the next segment runs on.
+    static func eventCollection(
+        layer: EventLayer,
+        data: [String: Any],
+        baseMap: [String: Any],
+        language: String
+    ) -> [String: Any] {
+        let items = (data["features"] as? [[String: Any]]) ?? []
+        var features: [[String: Any]] = []
+        for item in items {
+            guard var properties = item["properties"] as? [String: Any],
+                let id = properties["id"] as? String,
+                let feature = layer.feature(id: id),
+                feature.featureClass != .hallUse,
+                item["geometry"] is [String: Any]
+            else { continue }
+            properties[featureIDProperty] = id
+            if let label = feature.name.flatMap({ VenueBaseMap.label(for: $0, language: language) }) {
+                properties["label"] = label
+            }
+            let tickets = ticketLines(feature.tickets, layer: layer, language: language)
+            if feature.featureClass == .entrance, !tickets.isEmpty {
+                properties[ticketTextProperty] = tickets.joined(separator: "\n")
+            }
+            var copy = item
+            copy["properties"] = properties
+            features.append(copy)
+        }
+        features += routeLinks(layer: layer, data: data, baseMap: baseMap)
+        return ["type": "FeatureCollection", "features": features]
+    }
+
+    /// "Early Entry (East) 10:30" for each ticket id.
+    static func ticketLines(_ ids: [String], layer: EventLayer, language: String) -> [String] {
+        ids.compactMap { id in
+            guard let ticket = layer.ticket(id: id) else { return nil }
+            let name = ticket.name.flatMap { VenueBaseMap.label(for: $0, language: language) } ?? id
+            return [name, ticket.entryTime].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
+    /// The "to 2F" and "from 1F" points of the routes that change level.
+    static func routeLinks(layer: EventLayer, data: [String: Any], baseMap: [String: Any]) -> [[String: Any]] {
+        let coordinates = lineCoordinates(in: data)
+        let verticals = pointCoordinates(in: baseMap)
+        var links: [String: [String: Any]] = [:]
+        var order: [String] = []
+
+        func add(key: String, point: [Double]?, level: Int, days: [Int], from: String?, until: String?, text: String?, routeID: String) {
+            guard let point, let text else { return }
+            if var existing = links[key] {
+                // Two segments that meet at the same stairs share one mark.
+                var properties = existing["properties"] as? [String: Any] ?? [:]
+                let union = Set((properties["days"] as? [Int]) ?? []).union(days)
+                properties["days"] = union.sorted()
+                if properties["from"] as? String != from { properties["from"] = nil }
+                if properties["until"] as? String != until { properties["until"] = nil }
+                existing["properties"] = properties
+                links[key] = existing
+                return
+            }
+            var properties: [String: Any] = [
+                "id": key,
+                "class": routeLinkClass,
+                "levels": [level],
+                "days": days,
+                "label": text,
+                featureIDProperty: routeID,
+            ]
+            properties["from"] = from
+            properties["until"] = until
+            links[key] = [
+                "type": "Feature",
+                "geometry": ["type": "Point", "coordinates": point],
+                "properties": properties,
+            ]
+            order.append(key)
+        }
+
+        for segment in layer.features where segment.featureClass == .route {
+            guard let nextID = segment.continuesTo,
+                let next = layer.feature(id: nextID),
+                let level = segment.levels.first,
+                let nextLevel = next.levels.first,
+                level != nextLevel
+            else { continue }
+            let via = segment.via.flatMap { verticals[$0] }
+            add(
+                key: "link.\(segment.via ?? segment.id).to-\(nextLevel).on-\(level)",
+                point: via ?? coordinates[segment.id]?.last,
+                level: level,
+                days: segment.days,
+                from: segment.from,
+                until: segment.until,
+                text: VenueLevels.destinationText(on: level, levels: [level, nextLevel]),
+                routeID: segment.id
+            )
+            add(
+                key: "link.\(segment.via ?? next.id).from-\(level).on-\(nextLevel)",
+                point: via ?? coordinates[next.id]?.first,
+                level: nextLevel,
+                days: next.days,
+                from: next.from,
+                until: next.until,
+                text: originText(level: level),
+                routeID: next.id
+            )
+        }
+        return order.compactMap { links[$0] }
+    }
+
+    /// "from 1F", beside the start of a route segment that continues one on
+    /// another level.
+    static func originText(level: Int) -> String {
+        let name = VenueLevels.name(level)
+        return String(
+            localized: "from \(name)",
+            comment: "On the map where an entry route arrives from another floor by stairs or an escalator, e.g. from 1F"
+        )
+    }
+
+    // MARK: venue-hall-use
+
+    /// The `venue-hall-use` collection for an event day: each base map hall
+    /// with a `hallUse` on that day (and, with `time`, in its window) and its
+    /// `purpose`, and a point under the hall's name with the purpose text for
+    /// halls not used by circles.
+    static func hallUseCollection(
+        layer: EventLayer,
+        baseMap: [String: Any],
+        day: Int?,
+        time: String?,
+        language: String
+    ) -> [String: Any] {
+        let baseFeatures = (baseMap["features"] as? [[String: Any]]) ?? []
+        var halls: [String: [String: Any]] = [:]
+        var labelPoints: [String: Any] = [:]
+        for item in baseFeatures {
+            guard let properties = item["properties"] as? [String: Any] else { continue }
+            if properties["class"] as? String == "hall", let id = properties["id"] as? String {
+                halls[id] = item
+            } else if properties["class"] as? String == "label", let hall = properties["labelFor"] as? String {
+                labelPoints[hall] = item["geometry"]
+            }
+        }
+
+        var features: [[String: Any]] = []
+        for use in layer.features where use.featureClass == .hallUse {
+            guard let hallID = use.hall, let hall = halls[hallID], let purpose = use.purpose,
+                isDrawn(use, day: day, time: time)
+            else { continue }
+            var properties = (hall["properties"] as? [String: Any]) ?? [:]
+            properties["purpose"] = purpose
+            properties[featureIDProperty] = use.id
+            properties["label"] = nil
+            properties["name"] = nil
+            features.append(["type": "Feature", "geometry": hall["geometry"] ?? NSNull(), "properties": properties])
+
+            if purpose != "circles", let point = labelPoints[hallID] {
+                features.append([
+                    "type": "Feature",
+                    "geometry": point,
+                    "properties": [
+                        "id": "\(use.id).label",
+                        "class": hallUseLabelClass,
+                        "levels": properties["levels"] ?? use.levels,
+                        "purpose": purpose,
+                        "label": purposeText(purpose, name: use.name, language: language),
+                        featureIDProperty: use.id,
+                    ] as [String: Any],
+                ])
+            }
+        }
+        return ["type": "FeatureCollection", "features": features]
+    }
+
+    /// Whether a feature draws on `day` at `time`, as the style filter
+    /// decides for `venue-event` (`VenueStyleFilter`).
+    static func isDrawn(_ feature: EventLayer.Feature, day: Int?, time: String?) -> Bool {
+        if let day, !feature.days.contains(day) { return false }
+        guard let time else { return true }
+        if let from = feature.from, from > time { return false }
+        if let until = feature.until, until <= time { return false }
+        return true
+    }
+
+    static func purposeText(_ purpose: String, name: [String: String]?, language: String) -> String {
+        if let name, let text = VenueBaseMap.label(for: name, language: language) { return text }
+        switch purpose {
+        case "circles":
+            return String(localized: "Circles", comment: "Purpose of a hall at the event: circle tables")
+        case "corporate":
+            return String(localized: "Corporate Booths", comment: "Purpose of a hall at the event: companies' booths")
+        case "cosplay":
+            return String(localized: "Cosplay Area", comment: "Purpose of a hall or an area at the event: cosplay")
+        case "changingRoom":
+            return String(localized: "Changing Room", comment: "Purpose of a hall or an area at the event: cosplay changing room")
+        case "closed":
+            return String(localized: "Not in Use", comment: "Purpose of a hall at the event: the hall is closed")
+        default:
+            return String(localized: "Other Use", comment: "Purpose of a hall at the event that is none of the named ones")
+        }
+    }
+
+    // MARK: Information line
+
+    /// The zoom from which the information line shows, with the entrances.
+    static let informationMinimumZoom = 15.0
+
+    /// "Official information as of Dec 4, 2026 · Staff directions on the day
+    /// take priority".
+    static func informationText(asOf date: String, locale: Locale = .current) -> String {
+        let shown = day(date).map {
+            $0.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: japanTimeZone))
+        } ?? date
+        return String(
+            localized: "Official information as of \(shown) · Staff directions on the day take priority",
+            comment: "A fixed line on the event map: the date of the official information it shows, and that staff on the day override it"
+        )
+    }
+
+    /// A `YYYY-MM-DD` date at noon in Japan.
+    static func day(_ text: String) -> Date? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = japanTimeZone
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
+    // MARK: Time
+
+    /// Japan time, which every event date and `from`/`until` is in.
+    static let japanTimeZone = TimeZone(identifier: "Asia/Tokyo")!
+
+    /// The `"HH:MM"` that filters the time windows: the time now in Japan
+    /// when today is the selected event day, otherwise nil (every window
+    /// draws).
+    static func filterTime(layer: EventLayer, day: Int?, now: Date) -> String? {
+        guard let day, let date = layer.date(ofDay: day) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = japanTimeZone
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+        guard let year = parts.year, let month = parts.month, let dayOfMonth = parts.day,
+            let hour = parts.hour, let minute = parts.minute
+        else { return nil }
+        let today = String(format: "%04d-%02d-%02d", year, month, dayOfMonth)
+        guard today == date else { return nil }
+        return String(format: "%02d:%02d", hour, minute)
+    }
+
+    // MARK: Geometry helpers
+
+    private static func lineCoordinates(in data: [String: Any]) -> [String: [[Double]]] {
+        var result: [String: [[Double]]] = [:]
+        for item in (data["features"] as? [[String: Any]]) ?? [] {
+            guard let id = (item["properties"] as? [String: Any])?["id"] as? String,
+                let geometry = item["geometry"] as? [String: Any],
+                geometry["type"] as? String == "LineString",
+                let coordinates = geometry["coordinates"] as? [[Double]]
+            else { continue }
+            result[id] = coordinates
+        }
+        return result
+    }
+
+    private static func pointCoordinates(in collection: [String: Any]) -> [String: [Double]] {
+        var result: [String: [Double]] = [:]
+        for item in (collection["features"] as? [[String: Any]]) ?? [] {
+            guard let id = (item["properties"] as? [String: Any])?["id"] as? String,
+                let geometry = item["geometry"] as? [String: Any],
+                geometry["type"] as? String == "Point",
+                let coordinates = geometry["coordinates"] as? [Double]
+            else { continue }
+            result[id] = coordinates
+        }
+        return result
+    }
+
+    /// The collection as GeoJSON bytes for `MLNShape(data:encoding:)`.
+    static func data(_ collection: [String: Any]) -> Data {
+        (try? JSONSerialization.data(withJSONObject: collection)) ?? Data()
+    }
+}
