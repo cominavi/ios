@@ -182,6 +182,21 @@ OSM_BUILDINGS = [
     ("building.conference", "conference", 154080988, {"ja": "会議棟", "en": "Conference Tower"}),
 ]
 
+# Nodes of the footprints above that the GSI aerial photo puts elsewhere, moved
+# by (east, north) metres. Only where the photo shows one clean edge along the
+# whole wall, with nothing built against it (cominavi/cominavi#78, the
+# per-edge review): the east side of E7/E8, along the road, lies 2.2-2.7 m
+# outside OpenStreetMap's on its three segments (2.5 m, length-weighted), and
+# the other sides agree within 1 m.
+OSM_NODE_SHIFTS = {
+    577366022: {n: (2.499, 0.065) for n in (5535172612, 5535172620, 5535172609, 5535173228)},
+}
+
+
+def _shifted(lng, lat, east, north):
+    return lng + east / (111320.0 * math.cos(math.radians(lat))), lat + north / 110540.0
+
+
 # --- Buildings: outer walls on the official plan ------------------------------
 # The OpenStreetMap footprint of the East halls follows the hall roofs and
 # leaves out the annexes along both long sides and at the ends, so the East
@@ -931,7 +946,8 @@ def build(osm_path, paths_path):
     hall_rings = []
     for fid, kind, way_id, name in OSM_BUILDINGS:
         way = ways[way_id]
-        ring = [nodes[n] for n in way["nodes"]]
+        shifts = OSM_NODE_SHIFTS.get(way_id, {})
+        ring = [_shifted(*nodes[n], *shifts[n]) if n in shifts else nodes[n] for n in way["nodes"]]
         building_rings.append(ring)
         features.append(feature(
             polygon(ring), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
