@@ -716,9 +716,12 @@ WALKWAYS = [
     ("walkway.west-atrium-1f", "atrium", [1], 1, "west",
      rect(587.25, 371.5, 650.75, 430.5), "アトリウム", "Atrium", "West Atrium, 1F"),
     ("walkway.conference-foyer-1f", "corridor", [1], 1, "conference-2f",
-     rect(564.0, 477.0, 609.0, 489.3), "会議棟1階ホワイエ", "Conference Tower 1F foyer",
-     "1F, between rooms 101-104 and the Reception Hall, from the west toilet block to the lobby by the "
-     "tower's elevators; under the Entrance Hall"),
+     [(564.0, 477.0), (598.0, 477.0), (598.0, 482.5), (608.0, 482.5), (608.0, 489.0), (592.0, 489.0),
+      (592.0, 483.5), (586.0, 483.5), (586.0, 489.3), (564.0, 489.3)],
+     "会議棟1階ホワイエ", "Conference Tower 1F foyer",
+     "1F, between rooms 101-104 and the Reception Hall, from the west toilet block to the lobby in front "
+     "of the tower's elevator doors; the stairwell in the foyer and the toilet block north of the lobby "
+     "are left out; under the Entrance Hall"),
     ("walkway.link-space", "plaza", [1], 1, "east-new",
      [(210.0, 467.0), (244.0, 467.0), (244.0, 469.0), (260.0, 469.0), (260.0, 484.0), (244.0, 484.0),
       (244.0, 484.5), (210.0, 484.5)],
