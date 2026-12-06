@@ -72,7 +72,7 @@ final class AppScenario: Sendable {
     /// 3 s, so loading states stay on screen long enough to see.
     static let plansLaunchArgument = "-cominavi-scenario-plans"
     static let slowPlansLatency = Duration.seconds(3)
-    /// `-cominavi-scenario-catalog opening|downloading|failed`: the catalog
+    /// `-cominavi-scenario-catalog opening|downloading|failed|failed-download`: the catalog
     /// tabs stay on that loading or failure surface (`ScenarioCatalogHold`).
     static let catalogLaunchArgument = "-cominavi-scenario-catalog"
     static let serviceOrigin = URL(string: "https://scenario.cominavi.test")!

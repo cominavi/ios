@@ -351,16 +351,21 @@ final class CatalogLibrary {
         sources[.circlems] = CirclemsCatalogSource(service: service)
         #endif
         #if DEBUG
-        // `-cominavi-scenario-catalog`: a scenario opens the demo catalog,
-        // so the held source stands in for it.
+        // `-cominavi-scenario-catalog`: the held source stands in for the
+        // demo catalog that a scenario opens, or, for `failed-download`, for
+        // the ComiNavi catalog, which the scenario then opens instead.
+        var heldMode: CatalogDataMode?
         if let hold = AppScenario.current?.catalogHold {
-            sources[.demo] = ScenarioHeldCatalogSource(hold: hold)
+            sources[hold.catalogMode] = ScenarioHeldCatalogSource(hold: hold)
+            heldMode = hold.catalogMode
         }
+        #else
+        let heldMode: CatalogDataMode? = nil
         #endif
         self.sources = sources
         self.defaults = defaults
         mode = Self.initialMode(
-            explicit: initialMode,
+            explicit: initialMode ?? heldMode,
             defaults: defaults,
             availableModes: Set(sources.keys)
         )
@@ -445,8 +450,26 @@ final class CatalogLibrary {
         }
     }
 
+    /// The Comiket that the catalog tabs show or are working on: the one
+    /// being opened or downloaded, the one that failed, or else the open
+    /// one. `selectedEvent` is set only once a catalog opens, so during a
+    /// first load it is still `nil`.
+    var currentEvent: CatalogEvent? {
+        switch phase {
+        case .loading(let event), .downloading(let event, _):
+            event
+        case .failed:
+            recoveryEvent ?? selectedEvent
+        case .idle, .discovering, .ready:
+            selectedEvent
+        }
+    }
+
     func select(_ event: CatalogEvent) {
         guard events.contains(event), event != selectedEvent else { return }
+        // Choosing the Comiket that is already opening keeps its load.
+        if case .loading(let loading) = phase, loading == event { return }
+        if case .downloading(let loading, _) = phase, loading == event { return }
         load(event)
     }
 

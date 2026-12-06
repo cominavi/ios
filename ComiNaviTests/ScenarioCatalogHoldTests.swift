@@ -84,14 +84,84 @@ final class ScenarioCatalogHoldTests: XCTestCase {
         }
     }
 
+    /// The busiest error layout: a broken download of the ComiNavi catalog
+    /// offers Download Again and its longer advice, and, because that mode
+    /// has an account, Log Out & Reset.
+    func testFailedDownloadHoldOffersAFreshDownload() async throws {
+        XCTAssertEqual(ScenarioCatalogHold.failedDownload.catalogMode, .cominavi)
+        XCTAssertEqual(ScenarioCatalogHold.failed.catalogMode, .demo)
+
+        let library = makeLibrary(hold: .failedDownload)
+
+        library.start()
+        try await waitUntil(library) {
+            if case .failed = $0.phase { return true }
+            return false
+        }
+        XCTAssertEqual(library.mode, .cominavi)
+        XCTAssertEqual(library.failureRecovery, .redownload)
+
+        // Download Again fails again, so the layout stays.
+        library.retry()
+        try await waitUntil(library) {
+            if case .failed = $0.phase { return true }
+            return false
+        }
+        XCTAssertEqual(library.failureRecovery, .redownload)
+    }
+
+    /// The Comiket menu marks the event that the surface is about, which
+    /// is not yet `selectedEvent`: that is set only once a catalog opens.
+    func testCurrentEventIsTheComiketBeingOpened() async throws {
+        let library = makeLibrary(hold: .opening)
+
+        library.start()
+        try await waitUntil(library) { $0.phase == .loading(ScenarioHeldCatalogSource.events[0]) }
+
+        XCTAssertNil(library.selectedEvent)
+        XCTAssertEqual(library.currentEvent, ScenarioHeldCatalogSource.events[0])
+
+        library.select(ScenarioHeldCatalogSource.events[2])
+        XCTAssertEqual(library.currentEvent, ScenarioHeldCatalogSource.events[2])
+    }
+
+    func testCurrentEventIsTheComiketThatFailed() async throws {
+        let library = makeLibrary(hold: .failed)
+
+        library.start()
+        try await waitUntil(library) {
+            if case .failed = $0.phase { return true }
+            return false
+        }
+
+        XCTAssertNil(library.selectedEvent)
+        XCTAssertEqual(library.currentEvent, ScenarioHeldCatalogSource.events[0])
+    }
+
+    /// Choosing the Comiket that is already opening does not start over.
+    func testChoosingTheComiketBeingOpenedKeepsItsLoad() async throws {
+        let library = makeLibrary(hold: .downloading)
+
+        library.start()
+        try await waitUntil(library) {
+            if case .downloading = $0.phase { return true }
+            return false
+        }
+
+        library.select(ScenarioHeldCatalogSource.events[0])
+        guard case .downloading = library.phase else {
+            return XCTFail("Choosing the same Comiket restarted its load: \(library.phase).")
+        }
+    }
+
     private func makeLibrary(hold: ScenarioCatalogHold) -> CatalogLibrary {
         let suiteName = "net.cominavi.tests.scenario-catalog-hold.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suiteName) }
         return CatalogLibrary(
-            sources: [.demo: ScenarioHeldCatalogSource(hold: hold)],
+            sources: [hold.catalogMode: ScenarioHeldCatalogSource(hold: hold)],
             defaults: defaults,
-            initialMode: .demo
+            initialMode: hold.catalogMode
         )
     }
 
