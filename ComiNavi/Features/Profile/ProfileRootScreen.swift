@@ -25,6 +25,7 @@ struct ProfileRootScreen: View {
     @State private var notificationsLoadedFor: String?
     @AppStorage(SharedLocationClipboardImporter.enabledDefaultsKey)
     private var checksClipboard = false
+    @State private var showsVectorMapPreview = VectorBaseMapSwitch.isChangeable
 
     private let colorLabels = AppData.favoriteColorLabelStore
 
@@ -139,6 +140,9 @@ struct ProfileRootScreen: View {
                 }
                 .accessibilityIdentifier("profile-storage")
             }
+            if showsVectorMapPreview {
+                VectorMapPreviewSection()
+            }
             supportSection
         }
         .listStyle(.insetGrouped)
@@ -180,6 +184,9 @@ struct ProfileRootScreen: View {
         }
         .task {
             await resumeCirclemsLink()
+        }
+        .task {
+            showsVectorMapPreview = await VectorMapPreviewSection.isShown()
         }
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
