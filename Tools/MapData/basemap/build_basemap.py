@@ -732,11 +732,16 @@ WALKWAYS = [
      "Plaza escalator; the door in the south wall of the elevator lobby opens on it"),
     ("walkway.entrance-hall-bridge-lobby-1f", "corridor", [1], 1, "conference-2f",
      [(530.0, 484.5), (536.5, 484.5), (536.5, 487.5), (539.5, 487.5), (539.5, 476.0), (554.5, 476.0),
-      (554.5, 491.7), (533.0, 491.7), (533.0, 488.5), (530.0, 488.5)],
+      (554.5, 491.3), (536.5, 491.3), (536.5, 488.5), (530.0, 488.5)],
      "エントランスホール連絡橋 1階ロビー", "Entrance Hall bridge 1F lobby",
      "1F, the open part of the building west of the Conference Tower's low wing: the lobby where the "
      "Entrance Hall bridge stairs and elevator come down, and the hall east of it up to the wall at "
-     "y 491.7; the room beside the lobby and the covered walk along the row of columns are left out"),
+     "y 491.3; the rooms beside the lobby and the covered walk along the row of columns are left out"),
+    ("walkway.entrance-hall-bridge-walk-1f", "corridor", [1], 1, "conference-2f",
+     [(532.5, 491.3), (554.5, 491.3), (554.5, 494.5), (536.5, 494.5), (536.5, 493.2), (532.5, 493.2)],
+     "エントランスホール連絡橋 1階 柱廊", "Entrance Hall bridge 1F covered walk",
+     "1F, the short passage where the bridge elevator's doors open, then the covered walk along the row "
+     "of columns to the low wing's west door"),
     ("walkway.west-halls-waterside-1f", "plaza", [1], 1, "west", rect(680.5, 335.0, 691.5, 468.0),
      "西展示棟 東側歩道（1階）", "Waterside walk by the West Halls, 1F",
      "1F, between the east wall of W1/W2 and the road, under the South Halls 2F passage: the feet of the "

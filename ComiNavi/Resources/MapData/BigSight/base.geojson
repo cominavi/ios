@@ -86,24 +86,24 @@
        35.6306816
       ],
       [
-       139.7952208,
-       35.6309919
+       139.7952074,
+       35.6309105
       ],
       [
        139.7952232,
        35.6310069
       ],
       [
-       139.7957512,
-       35.631009
+       139.7957139,
+       35.6310088
       ],
       [
        139.7961122,
        35.6310104
       ],
       [
-       139.7963209,
-       35.6307533
+       139.796724,
+       35.6302567
       ],
       [
        139.7968533,
@@ -136,6 +136,10 @@
       [
        139.7994973,
        35.6313289
+      ],
+      [
+       139.7994971,
+       35.6313292
       ],
       [
        139.7994474,
@@ -178,8 +182,16 @@
        35.632819
       ],
       [
+       139.7998645,
+       35.632819
+      ],
+      [
        139.7998568,
        35.6330618
+      ],
+      [
+       139.7998165,
+       35.6343336
       ],
       [
        139.7998165,
@@ -214,8 +226,8 @@
        35.6335408
       ],
       [
-       139.7983423,
-       35.6334232
+       139.7963529,
+       35.6324422
       ],
       [
        139.7958743,
@@ -250,8 +262,8 @@
        35.6312419
       ],
       [
-       139.7953633,
-       35.6312385
+       139.7960741,
+       35.6312414
       ],
       [
        139.7952612,
@@ -266,8 +278,16 @@
        35.6312881
       ],
       [
-       139.7950466,
-       35.6305027
+       139.7950511,
+       35.6305292
+      ],
+      [
+       139.7948602,
+       35.6304343
+      ],
+      [
+       139.7948745,
+       35.630417
       ],
       [
        139.7948672,
@@ -2599,16 +2619,16 @@
        35.6305371
       ],
       [
-       139.795233,
-       35.6305154
+       139.7951822,
+       35.6304902
       ],
       [
-       139.7952005,
-       35.6305549
+       139.7951538,
+       35.6305247
       ],
       [
-       139.7948887,
-       35.6303997
+       139.7948927,
+       35.6303948
       ],
       [
        139.795048,
@@ -2652,7 +2672,64 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "1F, the open part of the building west of the Conference Tower's low wing: the lobby where the Entrance Hall bridge stairs and elevator come down, and the hall east of it up to the wall at y 491.7; the room beside the lobby and the covered walk along the row of columns are left out"
+     "note": "1F, the open part of the building west of the Conference Tower's low wing: the lobby where the Entrance Hall bridge stairs and elevator come down, and the hall east of it up to the wall at y 491.3; the rooms beside the lobby and the covered walk along the row of columns are left out"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7952118,
+       35.6305536
+      ],
+      [
+       139.7951926,
+       35.630577
+      ],
+      [
+       139.7951345,
+       35.6305481
+      ],
+      [
+       139.7951213,
+       35.6305642
+      ],
+      [
+       139.7948602,
+       35.6304343
+      ],
+      [
+       139.7948927,
+       35.6303948
+      ],
+      [
+       139.7952118,
+       35.6305536
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.entrance-hall-bridge-walk-1f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "エントランスホール連絡橋 1階 柱廊",
+     "en": "Entrance Hall bridge 1F covered walk"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "1F, the short passage where the bridge elevator's doors open, then the covered walk along the row of columns to the low wing's west door"
     },
     "checkedOn": "2026-12-06"
    }
