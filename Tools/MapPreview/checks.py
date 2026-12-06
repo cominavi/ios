@@ -27,7 +27,7 @@ SCHEMA_IDS = {
 INSIDE_TOLERANCE_METERS = 0.05
 # Tables in a row share an edge. Two tables overlap when one reaches more
 # than this far into the other, measured on the map in metres.
-OVERLAP_TOLERANCE_METERS = 0.05
+TABLE_OVERLAP_TOLERANCE_METERS = 0.05
 # The stored residuals and RMS must agree with a refit of the stored points.
 RESIDUAL_TOLERANCE_METERS = 0.05
 MAX_DECIMALS = 7
@@ -718,7 +718,7 @@ def overlap_depth(first: Sequence[Sequence[float]], second: Sequence[Sequence[fl
 
 def overlapping_tables(placed: Sequence[tuple[Any, Sequence[Sequence[float]]]]) -> list[tuple[float, Any, Any]]:
     """Pairs of tables whose quads (corners in lng/lat) overlap by more than
-    `OVERLAP_TOLERANCE_METERS`, deepest first, as (depth in metres, table, table)."""
+    `TABLE_OVERLAP_TOLERANCE_METERS`, deepest first, as (depth in metres, table, table)."""
     if not placed:
         return []
     frame = mapdata.LocalFrame(*placed[0][1][0])
@@ -743,7 +743,7 @@ def overlapping_tables(placed: Sequence[tuple[Any, Sequence[Sequence[float]]]]) 
                 if j <= i:
                     continue
                 depth = overlap_depth(quads[i][1], quads[j][1])
-                if depth > OVERLAP_TOLERANCE_METERS:
+                if depth > TABLE_OVERLAP_TOLERANCE_METERS:
                     first, second = sorted((quads[i][0], quads[j][0]), key=lambda table: table.label)
                     found.append((depth, first, second))
     return sorted(found, key=lambda item: (-item[0], item[1].label, item[2].label))
