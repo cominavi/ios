@@ -190,6 +190,30 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var restWarmLink: CADisplayLink?
         /// The state drawn by the last zoom frame.
         fileprivate var drawnState: ExploreGalleryZoomState?
+        /// The content offset through the zoom (see `ExploreGalleryBarsMotion`),
+        /// and when its motion started on the screen's clock: nil while it
+        /// holds, and for a settle until its first tick starts it.
+        private var bars: (motion: ExploreGalleryBarsMotion, origin: CFTimeInterval?) = (.held(at: 0), nil)
+        /// While one finger scrolls the grid the bars move as a scroll moves
+        /// them: by as much as the scroll offset the finger sets
+        /// (`ExploreGalleryPinchTracker.scrollOffset`), from where they were
+        /// when the finger took over. `bars` is the offset the last frame
+        /// gave them, `scroll` the finger's offset then, and `finger` the
+        /// scroll it came from (`ExploreGalleryFingerScroll.origin`,
+        /// `fingerStart`): another finger that takes over starts again from
+        /// where the bars are. Nil while the bars hold or spring to a rest
+        /// offset (`bars`). See `pinchBarsOffset`.
+        private var barsFollow: (bars: CGFloat, scroll: CGFloat, finger: SIMD2<Double>)?
+        /// The content offset the last zoom frame set, and its picture's.
+        private var drawnBars: (offsetY: CGFloat, pictureOffsetY: CGFloat) = (0, 0)
+        /// When the last pinch frame drawn reaches the screen: a display
+        /// link tick under one finger draws only in a frame no touch drew.
+        private var lastPinchDraw: CFTimeInterval?
+
+        /// The spring of a settle: Reduce Motion's does not overshoot.
+        private var settleSpring: ExploreGallerySpring {
+            UIAccessibility.isReduceMotionEnabled ? .reducedMotion : .standard
+        }
         private var drawnWarming: Set<Int> = []
         private var resizeAnchor: (item: Int, viewportY: CGFloat)?
 
@@ -506,6 +530,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             _ collectionView: UICollectionView,
             cellForItemAt indexPath: IndexPath
         ) -> UICollectionViewCell {
+            // What a cell costs here limits how many a zoom frame builds
+            // ahead (`ExploreGalleryLayout.buildTimeBudget`).
+            let start = CACurrentMediaTime()
+            defer { layout?.noteCellBuild(seconds: CACurrentMediaTime() - start) }
             #if DEBUG
                 if let probe = ExploreGalleryZoomProbe.shared {
                     probe.count(.cellForItem)
@@ -617,12 +645,23 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             return header
         }
 
-        /// A card opens only for a touch sequence that began at rest: a touch
-        /// that lands while the grid zooms holds or drags the zoom, even when
-        /// it lifts after the grid has come to rest.
+        /// A card opens only for a tap: a touch sequence that began at rest,
+        /// with one finger that stayed within `tapSlop` of where it landed.
+        /// A touch that lands while the grid zooms holds or drags the zoom,
+        /// even when it lifts after the grid has come to rest. A drag across
+        /// the grid moves nothing (the grid scrolls up and down only), so the
+        /// scroll view does not take it and cancel the touch, and two fingers
+        /// that pan or pinch are no tap either: neither opens the card under
+        /// them, as a sideways swipe in the Photos grid opens no photo.
         private var acceptsCardTouches: Bool {
-            !isZooming && !touchesBeganDuringZoom
+            guard !isZooming, !touchesBeganDuringZoom else { return false }
+            guard let pinch else { return true }
+            return pinch.sequenceTravel <= Self.tapSlop && pinch.sequenceTouchCount < 2
         }
+
+        /// How far a finger may move and still tap a card, as far as a
+        /// `UILongPressGestureRecognizer` lets one move.
+        static var tapSlop: CGFloat { 10 }
 
         func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
             acceptsCardTouches
@@ -694,12 +733,24 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 if case .rest = phase, let pair = gesture.pairStart, pair.locations.count == touches.count {
                     start = (pair.locations.map { viewportPoint($0, in: collectionView) }, pair.time)
                 }
+                // The gallery's clock: when this frame reaches the screen.
+                let clock = presentationTime(ofDrawAt: CACurrentMediaTime()) ?? CACurrentMediaTime()
+                // One finger that lands on a settle scrolls, and the settle
+                // runs on under it (`ExploreGalleryFingerScroll`).
+                var grabbed: (settle: ExploreGallerySettle, origin: Double)?
+                if touches.count == 1, case .settling(let settle, let startTime) = phase {
+                    grabbed = (handingOff ?? settle, startTime ?? clock)
+                }
                 let state = takeOverZoom(touches: start.touches, arrangements: arrangements)
                 var tracker = ExploreGalleryPinchTracker(
                     state: state,
                     touches: start.touches,
                     time: start.time,
-                    arrangements: arrangements
+                    arrangements: arrangements,
+                    viewport: viewport(of: collectionView),
+                    spring: settleSpring,
+                    settle: grabbed,
+                    clock: clock
                 )
                 #if DEBUG
                     probeEvents.append("began")
@@ -709,7 +760,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     )
                 #endif
                 if start.touches != touches {
-                    tracker.update(touches: touches, time: now, arrangements: arrangements)
+                    tracker.update(touches: touches, time: now, arrangements: arrangements, clock: clock)
                     #if DEBUG
                         probeStartTouches = start.touches
                         followProbeFingerContent(
@@ -726,8 +777,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 draw(
                     tracker.state, arrangements: arrangements, warming: tracker.warming,
                     restPoses: restPoses(of: tracker, arrangements: arrangements),
+                    barsOffset: pinchBarsOffset(tracker),
                     changes: .hold
                 )
+                lastPinchDraw = clock
                 pinchPictures = []
                 notePinchPicture(touchTime: now)
                 #if DEBUG
@@ -741,20 +794,24 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
             case .ended, .cancelled, .failed:
                 guard case .pinching(let tracker) = phase else { return }
-                let velocity = tracker.releaseVelocity(at: now)
+                // A drag with one finger glides on like a scroll, up or down
+                // only, while the settle under it goes on to rest; a pinch
+                // springs back to its rest pose, from the last pinch picture.
+                let origin = releaseOrigin()
+                let clock = origin ?? presentationTime(ofDrawAt: CACurrentMediaTime()) ?? CACurrentMediaTime()
+                let release = tracker.release(at: now, clock: clock, arrangements: arrangements)
                 #if DEBUG
                     probeEvents.append("release")
-                    probeReleaseVelocity = velocity
+                    probeReleaseVelocity = release.velocity
                 #endif
-                // A drag with one finger glides on like a scroll; a pinch
-                // springs back to its rest pose, from the last pinch picture.
                 startSettle(
-                    from: tracker.state,
-                    referencePoint: tracker.referencePoint,
-                    velocity: velocity,
+                    from: release.state,
+                    referencePoint: release.referencePoint,
+                    velocity: release.velocity,
                     arrangements: arrangements,
+                    columns: release.columns,
                     glides: tracker.touches.count == 1,
-                    origin: releaseOrigin()
+                    origin: origin
                 )
 
             default:
@@ -776,11 +833,13 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let previousTouches = tracker.touches
             let previousCount = previousTouches.count
             let touchTime = gesture.eventTime > 0 ? gesture.eventTime : CACurrentMediaTime()
+            let clock = presentationTime(ofDrawAt: CACurrentMediaTime()) ?? CACurrentMediaTime()
             let state = tracker.update(
                 touches: touches,
                 time: touchTime,
                 arrangements: arrangements,
-                replacingTouches: replaced
+                replacingTouches: replaced,
+                clock: clock
             )
             let warmingChanged = tracker.warming != drawnWarming
             phase = .pinching(tracker)
@@ -799,8 +858,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let moved = drawnState.map { !Self.samePicture($0, state) } ?? true
             draw(
                 state, arrangements: arrangements, warming: tracker.warming,
-                restPoses: restPoses(of: tracker, arrangements: arrangements)
+                restPoses: restPoses(of: tracker, arrangements: arrangements),
+                barsOffset: pinchBarsOffset(tracker)
             )
+            lastPinchDraw = clock
             if moved {
                 notePinchPicture(touchTime: touchTime)
             }
@@ -931,6 +992,11 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // At rest the search field is open or collapsed: open, its
             // height now is its full height.
             _ = searchFieldSpan()
+            // The bars and the header hold where they are while fingers are
+            // down: where the grid rests, or where a settle the touch grabs
+            // has brought them.
+            bars = (.held(at: collectionView.contentOffset.y), nil)
+            barsFollow = nil
             collectionView.panGestureRecognizer.isEnabled = false
             longPress?.isEnabled = false
             handingOff = nil
@@ -958,24 +1024,39 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         /// Draws one zoom frame: the layout places every cell from `state`.
         /// The picture is locked to the viewport, so the content offset only
-        /// drives the bars, their scroll edge effects and the scroll
-        /// indicator. Each frame sets the offset a scroll would have to show
-        /// the same picture (`scrollOffsetY`), so they follow the zoom as
-        /// they follow a scroll: the search field collapses as the grid's
-        /// top passes under it and opens as it comes back, and the edge
-        /// effect blurs whatever is drawn under the bars. The last settle
-        /// frame leaves the rest offset, so the release and the end of the
-        /// settle change nothing.
+        /// drives the bars, their scroll edge effects, the scroll indicator
+        /// and the header: the frame sets `barsOffset` (see
+        /// `ExploreGalleryBarsMotion`) and draws the header where a scroll
+        /// at that offset shows it. While two fingers pinch that is where
+        /// they landed; while one finger scrolls, and in its glide, it
+        /// follows the picture as in a scroll; in a pinch's settle it springs
+        /// to the rest offset. The last settle frame leaves the rest offset,
+        /// so the end of the settle changes nothing.
         private func draw(
             _ state: ExploreGalleryZoomState,
             arrangements: ExploreGalleryArrangements,
             warming: Set<Int> = [],
             restPoses: [Int: ExploreGalleryPose] = [:],
+            barsOffset barsY: CGFloat,
             changes: ExploreGalleryLayout.CellChanges = .pinch
         ) {
             guard let collectionView, let layout else { return }
             let start = CACurrentMediaTime()
+            // A frame that draws what is on screen already does nothing: a
+            // finger that lands in the frame of a release takes the picture
+            // the release drew, and the layout pass is not run twice.
+            if let drawnState, Self.samePicture(drawnState, state), warming == drawnWarming,
+               abs(barsY - drawnBars.offsetY) < 1e-6
+            {
+                return
+            }
             var changes = changes
+            // UIKit lays the navigation bar out again in a frame that opens
+            // or closes the search field, as in a scroll; such a frame builds
+            // and retires no cell ahead, so the two costs do not add up.
+            if changes != .hold, movesSearchField(from: drawnBars.offsetY, to: barsY, in: collectionView) {
+                changes = .hold
+            }
             if changes != .hold, let clock = frameClock?.timestamp {
                 if clock == cellChangeFrame {
                     changes = .hold
@@ -991,9 +1072,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             let insets = collectionView.adjustedContentInset
             let currentY = collectionView.contentOffset.y
-            // The offset a scroll would have to show this picture: the bars,
-            // the scroll edge effects and the scroll indicator follow the
-            // zoom as they follow a scroll, frame by frame.
+            frame.headerViewportY = -barsY
+            drawnBars = (barsY, frame.pictureOffsetY)
             let targetY = frame.scrollOffsetY
             // The content stays tall enough for the offset, or UIKit would
             // pull the offset back in its own layout pass.
@@ -1133,6 +1213,18 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         /// The search field's height when open. Part open, the field is only
         /// as tall as it shows, so this is the tallest it has been.
         private var searchFieldHeight: CGFloat = 0
+
+        /// True when the search field shows a different height at content
+        /// offset `b` than at `a`: the frame that moves the offset from one
+        /// to the other opens or closes it some way.
+        private func movesSearchField(from a: CGFloat, to b: CGFloat, in collectionView: UICollectionView) -> Bool {
+            let viewport = viewport(of: collectionView)
+            guard let collapsed = viewport.collapsedTopInset else { return false }
+            func height(_ offset: CGFloat) -> CGFloat {
+                min(max(-offset, collapsed), viewport.topInset) - collapsed
+            }
+            return abs(height(a) - height(b)) > 0.01
+        }
 
         /// Where the search field is, in viewport points: its top (the top
         /// inset with it collapsed) and its bottom when open (the top inset
@@ -1466,7 +1558,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 velocity: velocity,
                 arrangements: arrangements,
                 viewport: viewport(of: collectionView),
-                spring: UIAccessibility.isReduceMotionEnabled ? .reducedMotion : .standard,
+                spring: settleSpring,
                 columns: columns,
                 glides: glides
             )
@@ -1478,10 +1570,53 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 time = max(presented - origin, 0)
             }
             phase = .settling(settle, startTime: start)
+            // The bars and the header leave where the pinch held them for the
+            // rest offset, two display frames after the release: the release
+            // frame and the one after it are the settle's costliest (it
+            // builds and retires cells ahead), and the first frame that
+            // moves the bars can cost UIKit as much as a scroll leaving the
+            // top (5 to 16 ms). They spring over the part of the way that
+            // shows only (see `ExploreGalleryBarsMotion.hidden`), so the
+            // search field opens or closes over several frames, a few points
+            // at a time. A one-finger flick glides the bars on with the grid
+            // at once, as a scroll's deceleration does: from where the
+            // finger left them, at its speed, slowing as fast as the glide,
+            // without passing the rest offset. When the finger left a gap
+            // between the bars and the grid (see `pinchBarsOffset`), the
+            // bars are not with the grid, and they close it as after a pinch.
+            let releasePresented = presentationTime(ofDrawAt: CACurrentMediaTime())
+            let barsViewport = viewport(of: collectionView)
+            let hidden = ExploreGalleryBarsMotion.hiddenOffset(
+                viewport: barsViewport, headerHeight: arrangements.metrics.headerHeight
+            )
+            let followsGrid = barsFollow.map { abs(drawnBars.offsetY - $0.scroll) < 0.5 } ?? false
+            if followsGrid, settle.glides {
+                // Past an end of the scroll range the bars show the same
+                // whatever the offset: a flick outward there does not carry
+                // them further out only to bring them back.
+                let range = barsViewport.offsetRange(contentHeight: settle.contentHeight)
+                var speed = -velocity.point.dy
+                if (drawnBars.offsetY < range.lowerBound && speed < 0)
+                    || (drawnBars.offsetY > range.upperBound && speed > 0)
+                {
+                    speed = 0
+                }
+                bars = (ExploreGalleryBarsMotion(
+                    from: drawnBars.offsetY, velocity: speed,
+                    to: settle.restOffset.y, spring: settle.verticalSpring
+                ), releasePresented)
+            } else {
+                let from = barsFollow == nil ? bars.motion.from : drawnBars.offsetY
+                bars = (
+                    ExploreGalleryBarsMotion(from: from, to: settle.restOffset.y, hidden: hidden),
+                    releasePresented.map { $0 + (frameClock?.duration ?? 1.0 / 120) }
+                )
+            }
+            barsFollow = nil
             #if DEBUG
                 probeSettleTime = nil
             #endif
-            if settle.isSettled(at: time) {
+            if settle.isSettled(at: time), barsAreSettled(at: 0) {
                 handOff(settle, arrangements: arrangements)
                 if handingOff != nil {
                     startDisplayLink()
@@ -1494,11 +1629,13 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     probePresented = start.map { $0 + time }
                 #endif
                 // The release frame changes no cell: the frames around it
-                // only move them.
+                // only move them. Nor does it move the bars (unless they
+                // follow a glide).
                 draw(
                     settle.state(at: time),
                     arrangements: arrangements,
                     warming: [settle.columns],
+                    barsOffset: bars.motion.from,
                     changes: .hold
                 )
             }
@@ -1528,6 +1665,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                         }
                     #endif
                     self.settleTick(link)
+                } else if case .pinching(let tracker) = self.phase, tracker.scroll != nil {
+                    #if DEBUG
+                        if let probe = ExploreGalleryZoomProbe.shared {
+                            probe.time("pinch") { self.scrollTick() }
+                            return
+                        }
+                    #endif
+                    self.scrollTick()
                 }
             }
             let link = CADisplayLink(
@@ -1569,34 +1714,47 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let origin = startTime ?? presented - frameInterval
             var time = max(presented - origin, 0)
             phase = .settling(settle, startTime: origin)
+            // The bars' spring starts a frame after the release's (see
+            // `startSettle`); without a release frame, a frame after the
+            // first tick.
+            let barsOrigin = bars.origin ?? presented + frameInterval
+            bars.origin = barsOrigin
+            var barsTime = max(presented - barsOrigin, 0)
             // The insets can change under a settle (a search field that a
             // grabbed settle had started to collapse finishes). The settle
             // then continues from where it is toward the rest offset the new
-            // insets allow.
+            // insets allow, and so do the bars.
             if let collectionView,
                let retargeted = settle.retargeted(to: viewport(of: collectionView), at: time)
             {
                 settle = retargeted
                 phase = .settling(retargeted, startTime: origin + time)
                 time = 0
+                bars = (bars.motion.retargeted(to: retargeted.restOffset.y, at: barsTime), presented)
+                barsTime = 0
             }
             #if DEBUG
                 probeSettleTime = time
                 probePresented = presented
             #endif
-            if settle.isSettled(at: time) {
+            if settle.isSettled(at: time), barsAreSettled(at: barsTime) {
                 handOff(settle, arrangements: arrangements)
             } else if settle.glideHasStopped(at: time), let collectionView {
                 // A glide that has slowed to a crawl stops where it is, or
                 // springs on to where the search field is open or closed.
                 let stopped = settle.stopped(at: time, viewport: viewport(of: collectionView))
-                if stopped.isSettled(at: 0) {
+                if stopped.restOffset != settle.restOffset {
+                    bars = (bars.motion.retargeted(to: stopped.restOffset.y, at: barsTime), presented)
+                    barsTime = 0
+                }
+                if stopped.isSettled(at: 0), barsAreSettled(at: barsTime) {
                     handOff(stopped, arrangements: arrangements)
                 } else {
                     phase = .settling(stopped, startTime: origin + time)
                     draw(
                         stopped.state(at: 0), arrangements: arrangements, warming: [stopped.columns],
-                        restPoses: [stopped.columns: stopped.restState.pose], changes: .settle
+                        restPoses: [stopped.columns: stopped.restState.pose],
+                        barsOffset: bars.motion.offset(at: barsTime), changes: .settle
                     )
                 }
             } else {
@@ -1609,9 +1767,76 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                     arrangements: arrangements,
                     warming: [settle.columns],
                     restPoses: [settle.columns: settle.restState.pose],
+                    barsOffset: bars.motion.offset(at: barsTime),
                     changes: .settle
                 )
             }
+        }
+
+        /// True once the bars' motion has brought the offset to the settle's
+        /// rest offset (see `ExploreGalleryBarsMotion`).
+        private func barsAreSettled(at time: CFTimeInterval) -> Bool {
+            bars.motion.isSettled(at: time, displayScale: collectionView?.traitCollection.displayScale ?? 3)
+        }
+
+        /// The content offset of a pinch frame. While two fingers pinch it
+        /// holds, so the bars and the header stay still. While one finger
+        /// scrolls the grid it moves as a scroll moves it: by as much as the
+        /// scroll offset the finger sets, never more than the finger's own
+        /// travel, from where it was when the finger took over
+        /// (`barsFollow`). A finger can take the grid far from where the
+        /// bars are (a settle after a zoom in at the top of the list rests
+        /// 1,000 pt or more below them); the gap stays as it was until the
+        /// finger lifts, and the settle after it closes it (`startSettle`).
+        /// Closing it under the finger moved the bars 70 to 140 pt per frame
+        /// while the finger moved 2 to 12, and closed the search field in
+        /// one frame. Pulled toward the top, the bars stop at the top of
+        /// their range (the search field open) until the grid's own offset
+        /// gets there: they pass it only by the grid's rubber band, as a
+        /// scroll does.
+        private func pinchBarsOffset(_ tracker: ExploreGalleryPinchTracker) -> CGFloat {
+            guard let offset = tracker.scrollOffset, let scroll = tracker.scroll else {
+                if barsFollow != nil {
+                    // A second finger landed: the bars hold where they are.
+                    barsFollow = nil
+                    bars = (.held(at: drawnBars.offsetY), nil)
+                }
+                return bars.motion.from
+            }
+            let finger = SIMD2(scroll.origin, Double(scroll.fingerStart))
+            guard let follow = barsFollow, follow.finger == finger else {
+                // The finger took over (or another finger took over from
+                // it): the bars start from where they are.
+                barsFollow = (drawnBars.offsetY, offset, finger)
+                return drawnBars.offsetY
+            }
+            let top = collectionView.map { -viewport(of: $0).topInset } ?? follow.bars
+            let barsY = ExploreGalleryBarsMotion.followingScroll(
+                bars: follow.bars, scrollFrom: follow.scroll, scrollTo: offset, top: top
+            )
+            barsFollow = (barsY, offset, finger)
+            return barsY
+        }
+
+        /// A display frame under one finger that no touch drew: the settle
+        /// under the finger moves on without a touch.
+        private func scrollTick() {
+            guard case .pinching(var tracker) = phase, tracker.scroll != nil,
+                  let arrangements = layout?.arrangements,
+                  let presented = presentationTime(ofDrawAt: CACurrentMediaTime()),
+                  presented != lastPinchDraw
+            else { return }
+            tracker.advance(clock: presented, arrangements: arrangements)
+            phase = .pinching(tracker)
+            draw(
+                tracker.state, arrangements: arrangements, warming: tracker.warming,
+                restPoses: restPoses(of: tracker, arrangements: arrangements),
+                barsOffset: pinchBarsOffset(tracker)
+            )
+            lastPinchDraw = presented
+            #if DEBUG
+                probePresented = presented
+            #endif
         }
 
         /// The scroll geometry a settle rests in. With a search field that
@@ -1649,7 +1874,10 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 return
             }
             handingOff = settle
-            draw(settle.restState, arrangements: arrangements, warming: [settle.columns], changes: .settle)
+            draw(
+                settle.restState, arrangements: arrangements, warming: [settle.columns],
+                barsOffset: settle.restOffset.y, changes: .settle
+            )
         }
 
         /// How long after the first rest frame the gallery tells assistive
@@ -2026,6 +2254,18 @@ final class ExploreTouchCancellingCollectionView: UICollectionView {
 @MainActor
 private final class ExploreGalleryHeaderReusableView: UICollectionReusableView {
     private var hostedContentView: (UIView & UIContentView)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        // Opaque, in the gallery's own background: the grid passes under
+        // the header during a zoom near the top of the list.
+        backgroundColor = .systemBackground
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     func configure<Content: View>(with content: Content) {
         let configuration = UIHostingConfiguration {
