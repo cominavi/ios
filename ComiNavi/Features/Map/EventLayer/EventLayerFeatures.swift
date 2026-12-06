@@ -215,8 +215,6 @@ enum EventLayerFeatures {
         return ["type": "FeatureCollection", "features": features]
     }
 
-    /// Whether a feature draws on `day` at `time`, as the style filter
-    /// decides for `venue-event` (`VenueStyleFilter`).
     // MARK: Closed areas
 
     /// The `kind` of an area that the venue closes for the event.
@@ -316,6 +314,10 @@ enum EventLayerFeatures {
         return inside
     }
 
+    // MARK: Filters
+
+    /// Whether a feature draws on `day` at `time`, as the style filter
+    /// decides for `venue-event` (`VenueStyleFilter`).
     static func isDrawn(_ feature: EventLayer.Feature, day: Int?, time: String?) -> Bool {
         if let day, !feature.days.contains(day) { return false }
         guard let time else { return true }
