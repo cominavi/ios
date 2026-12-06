@@ -310,6 +310,17 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             frameID: UUID(),
             payload: serverChanges.base64URLEncodedString
         ))
+        // The reply may leave out the server's change (a Bloom false
+        // positive); the client then asks for it in another round.
+        _ = try await exchangeUntilClientHasServerChanges(
+            session: session,
+            client: client,
+            server: server,
+            planID: planID,
+            sessionID: sessionID,
+            firstServerSeq: 3,
+            pendingOperationIDs: [localOperationID]
+        )
         let resolved = try await session.resolveDeferredAcknowledgements { ids in
             await recorder.record(ids)
         }
@@ -584,6 +595,14 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             sessionID: freshSessionID
         )
         _ = try await fresh.receiveServerFrame(freshFrame)
+        _ = try await exchangeUntilClientHasServerChanges(
+            session: fresh,
+            client: client,
+            server: server,
+            planID: planID,
+            sessionID: freshSessionID,
+            firstServerSeq: 2
+        )
         let convergedKeys = try await client.circleKeys()
         XCTAssertEqual(convergedKeys, [key])
     }

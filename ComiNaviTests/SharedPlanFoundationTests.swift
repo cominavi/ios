@@ -579,24 +579,42 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertNil(removedToken)
     }
 
-    func testDuplicateServerFrameIsIdempotentAndGapFailsClosed() async throws {
+    /// With these fixed IDs and this bootstrap second, the peer's circle
+    /// change is a false positive in the client's first Bloom filter: the
+    /// peer's first reply leaves it out, and the client asks for it by hash
+    /// in the next round.
+    private static let bloomFalsePositiveSeedSeconds: TimeInterval = 1_780_000_018
+
+    private struct InboundSessionFixture {
+        let planID: String
+        let sessionID: UUID
+        let key: SharedPlanCircleKey
+        let client: SharedPlanAutomergeDocument
+        let peer: SharedPlanAutomergeDocument
+        let session: SharedPlanSyncSession
+    }
+
+    /// A client and a peer that share a bootstrap; the peer has added one
+    /// circle. The client session has its hello, and the peer has begun the
+    /// same sync session.
+    private func makeInboundSessionFixture(
+        seedSeconds: TimeInterval
+    ) async throws -> InboundSessionFixture {
         let planID = "11111111-1111-4111-8111-111111111111"
         let seed = try SharedPlanAutomergeDocument(
             fixturePlanID: planID,
             comiketNo: 108,
-            replicaID: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+            replicaID: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!,
+            bootstrapTimestamp: Date(timeIntervalSince1970: seedSeconds)
         )
         let bytes = await seed.save()
         let client = try SharedPlanAutomergeDocument(
             data: bytes,
             replicaID: UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
         )
-        let peerReplicaID = UUID(
-            uuidString: "01f9af86-e16e-45f4-abcc-4d50b00fa65d"
-        )!
         let peer = try SharedPlanAutomergeDocument(
             data: bytes,
-            replicaID: peerReplicaID
+            replicaID: UUID(uuidString: "01f9af86-e16e-45f4-abcc-4d50b00fa65d")!
         )
         let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 81))
         _ = try await peer.addCircle(
@@ -617,41 +635,102 @@ final class SharedPlanFoundationTests: XCTestCase {
             nextClientSeq: 1,
             nextServerSeq: 1
         ))
-        // Automerge sync is a handshake: the server peer must first consume
-        // the client's heads before it can generate the missing changes.
         await peer.beginSyncSession(id: sessionID)
-        let generatedClientGreeting = try await session.nextOutboundFrame()
-        let clientGreeting = try XCTUnwrap(generatedClientGreeting)
-        try await peer.receiveSyncMessage(
-            sessionID: sessionID,
-            message: try XCTUnwrap(Data(base64URLString: clientGreeting.payload))
-        )
-        let generatedPayload = try await peer.generateSyncMessage(sessionID: sessionID)
-        let payload = try XCTUnwrap(generatedPayload)
-        let first = SharedPlanServerSyncFrame(
-            v: 1,
-            type: "sync",
+        return InboundSessionFixture(
             planID: planID,
             sessionID: sessionID,
-            seq: 1,
-            frameID: UUID(uuidString: "77777777-7777-4777-8777-777777777777")!,
-            payload: payload.base64URLEncodedString
+            key: key,
+            client: client,
+            peer: peer,
+            session: session
         )
-        let firstApplied = try await session.receiveServerFrame(first)
-        let duplicateApplied = try await session.receiveServerFrame(first)
-        let clientKeys = try await client.circleKeys()
+    }
+
+    func testChangeLeftOutOfTheFirstReplyArrivesInTheNextRound() async throws {
+        let fixture = try await makeInboundSessionFixture(
+            seedSeconds: Self.bloomFalsePositiveSeedSeconds
+        )
+        // Automerge sync is a handshake: the server peer must first consume
+        // the client's heads before it can generate the missing changes.
+        let generatedClientGreeting = try await fixture.session.nextOutboundFrame()
+        let clientGreeting = try XCTUnwrap(generatedClientGreeting)
+        try await fixture.peer.receiveSyncMessage(
+            sessionID: fixture.sessionID,
+            message: try XCTUnwrap(Data(base64URLString: clientGreeting.payload))
+        )
+        let generatedPayload = try await fixture.peer.generateSyncMessage(
+            sessionID: fixture.sessionID
+        )
+        let payload = try XCTUnwrap(generatedPayload)
+        let firstApplied = try await fixture.session.receiveServerFrame(
+            SharedPlanServerSyncFrame(
+                v: 1,
+                type: "sync",
+                planID: fixture.planID,
+                sessionID: fixture.sessionID,
+                seq: 1,
+                frameID: UUID(uuidString: "77777777-7777-4777-8777-777777777777")!,
+                payload: payload.base64URLEncodedString
+            )
+        )
         XCTAssertTrue(firstApplied)
-        XCTAssertFalse(duplicateApplied)
-        XCTAssertEqual(clientKeys, [key])
+        let keysAfterFirstReply = try await fixture.client.circleKeys()
+        XCTAssertEqual(
+            keysAfterFirstReply,
+            [],
+            "The fixture no longer produces a Bloom false positive; pick another second"
+        )
+
+        let laterFrames = try await exchangeUntilClientHasServerChanges(
+            session: fixture.session,
+            client: fixture.client,
+            server: fixture.peer,
+            planID: fixture.planID,
+            sessionID: fixture.sessionID,
+            firstServerSeq: 2
+        )
+        XCTAssertEqual(laterFrames.count, 1)
+        let clientKeys = try await fixture.client.circleKeys()
+        XCTAssertEqual(clientKeys, [fixture.key])
+    }
+
+    func testDuplicateServerFrameIsIdempotentAndGapFailsClosed() async throws {
+        let fixture = try await makeInboundSessionFixture(
+            seedSeconds: Self.bloomFalsePositiveSeedSeconds
+        )
+        let session = fixture.session
+        // Let the client get the peer's change, however many rounds
+        // Automerge needs, before replaying anything.
+        let frames = try await exchangeUntilClientHasServerChanges(
+            session: session,
+            client: fixture.client,
+            server: fixture.peer,
+            planID: fixture.planID,
+            sessionID: fixture.sessionID,
+            firstServerSeq: 1
+        )
+        let lastFrame = try XCTUnwrap(frames.last)
+        let clientKeys = try await fixture.client.circleKeys()
+        XCTAssertEqual(clientKeys, [fixture.key])
+
+        let headsBeforeReplay = await fixture.client.heads()
+        for frame in frames {
+            let duplicateApplied = try await session.receiveServerFrame(frame)
+            XCTAssertFalse(duplicateApplied, "Frame \(frame.seq) was applied twice")
+        }
+        let headsAfterReplay = await fixture.client.heads()
+        let keysAfterReplay = try await fixture.client.circleKeys()
+        XCTAssertEqual(headsAfterReplay, headsBeforeReplay)
+        XCTAssertEqual(keysAfterReplay, [fixture.key])
 
         let gap = SharedPlanServerSyncFrame(
             v: 1,
             type: "sync",
-            planID: planID,
-            sessionID: sessionID,
-            seq: 3,
+            planID: fixture.planID,
+            sessionID: fixture.sessionID,
+            seq: lastFrame.seq + 2,
             frameID: UUID(uuidString: "88888888-8888-4888-8888-888888888888")!,
-            payload: payload.base64URLEncodedString
+            payload: lastFrame.payload
         )
         do {
             _ = try await session.receiveServerFrame(gap)
