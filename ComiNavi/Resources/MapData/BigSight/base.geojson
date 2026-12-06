@@ -82,16 +82,24 @@
        35.6306816
       ],
       [
-       139.7951723,
-       35.6306961
+       139.7951735,
+       35.6307038
       ],
       [
        139.7952232,
        35.6310069
       ],
       [
+       139.7959652,
+       35.6310098
+      ],
+      [
        139.7961122,
        35.6310104
+      ],
+      [
+       139.7965236,
+       35.6305036
       ],
       [
        139.7968533,
@@ -112,10 +120,6 @@
       [
        139.7970072,
        35.6300372
-      ],
-      [
-       139.7989294,
-       35.6309851
       ],
       [
        139.7994881,
@@ -142,8 +146,8 @@
        35.6316877
       ],
       [
-       139.7996537,
-       35.6319011
+       139.7998895,
+       35.6320285
       ],
       [
        139.7998895,
@@ -166,6 +170,10 @@
        35.6327397
       ],
       [
+       139.7999057,
+       35.6327661
+      ],
+      [
        139.7998645,
        35.632819
       ],
@@ -178,8 +186,16 @@
        35.6343336
       ],
       [
+       139.7998165,
+       35.6343336
+      ],
+      [
        139.7997768,
        35.6343821
+      ],
+      [
+       139.7997036,
+       35.6343425
       ],
       [
        139.7996303,
@@ -204,6 +220,10 @@
       [
        139.7985807,
        35.6335408
+      ],
+      [
+       139.7983423,
+       35.6334232
       ],
       [
        139.7958743,
@@ -2461,16 +2481,24 @@
        35.6300712
       ],
       [
-       139.7944279,
-       35.6300279
+       139.7944207,
+       35.6300243
       ],
       [
-       139.7943721,
-       35.6300957
+       139.7943192,
+       35.6301477
       ],
       [
-       139.79414,
-       35.6299803
+       139.7941959,
+       35.6300863
+      ],
+      [
+       139.7942517,
+       35.6300185
+      ],
+      [
+       139.7941502,
+       35.6299679
       ],
       [
        139.794206,
@@ -2506,7 +2534,7 @@
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "1F, between rooms 101-104 and the Reception Hall, from the west toilet block to the lobby in front of the tower's elevator doors; the stairwell in the foyer and the toilet block north of the lobby are left out; under the Entrance Hall"
+     "note": "1F, between rooms 101-104 and the Reception Hall, from the west toilet block to the lobby in front of the tower's elevator doors (they open west, at x 601); the stairwell in the foyer and the toilet block north of the lobby are left out; under the Entrance Hall"
     },
     "checkedOn": "2026-12-06"
    }
