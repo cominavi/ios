@@ -112,6 +112,23 @@ Each hall's control points pair a corner of its walls on the official hall map
 on the campus plan, placed by the building transform above. The points are
 listed in `OFFICIAL_CORNERS`; the fit is `Tools/MapPreview/mapdata.py`'s.
 
+C104, 2026-12-06 (the demo catalog, `ComiNavi/Resources/DemoCatalogs/C104`):
+all nine halls are registered, and all 6,093 tables lie inside their hall's
+walls. The E4–E6 map is turned half. The partitions between E1, E2 and E3
+(and E4, E5, E6) are not drawn; they lie in the aisle between the halls'
+tables, as in C108. The E7 map is drawn as in C108, so its diagonal wall
+takes the same region (ａ01–20). The West Atrium regions are 西１ め54–69
+and 西２ あ62–69, fitted to the atrium edge as the C104 map draws it. The
+regions move those tables 9–11 m; they stay 0.3–3.2 m from the wall.
+
+```sh
+python3 Tools/MapData/basemap/build_registration.py --event 104 \
+  --catalog ComiNavi/Resources/DemoCatalogs/C104/demo-c104-main.sqlite \
+  --out ComiNavi/Resources/MapData/BigSight/registration-c104.json
+python3 Tools/MapPreview/check.py --event 104 \
+  --catalog ComiNavi/Resources/DemoCatalogs/C104/demo-c104-main.sqlite
+```
+
 C108, 2026-12-06: all eight halls are registered, and all 5,759 tables lie
 inside their hall's walls. The official map is not to scale along the E7
 diagonal wall and the West Atrium side of W1 and W2. There the tables against
