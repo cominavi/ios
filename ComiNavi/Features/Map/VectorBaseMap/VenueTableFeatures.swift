@@ -419,8 +419,13 @@ enum VenueTableFeatures {
         guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return nil }
         let reach = hallCodeOutsideReach
         let area = CGRect(x: minX - reach, y: minY - reach, width: maxX - minX + 2 * reach, height: maxY - minY + 2 * reach)
+        // Every hall whose bounds meet the area, even one that crosses it
+        // with no corner inside.
+        let reachable = area.insetBy(dx: -target, dy: -target)
         let nearbyRings = halls.rings.values.filter { other in
-            other.contains { area.insetBy(dx: -target, dy: -target).contains($0) }
+            var bounds = CGRect.null
+            for point in other { bounds = bounds.union(CGRect(origin: point, size: .zero)) }
+            return bounds.intersects(reachable)
         }
         let step: CGFloat = 2
         var best: (center: CGPoint, clearance: CGFloat, distance: CGFloat)?
