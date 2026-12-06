@@ -419,7 +419,7 @@ ENTRANCE_TOLERANCE_METERS = 3.0
 # into a building, before it counts: the two files are traced separately.
 OVERLAP_TOLERANCE_METERS = 1.0
 SAMPLE_STEP_METERS = 2.0
-EDGE_STEP_METERS = 1.0
+EDGE_STEP_METERS = 0.5
 
 
 def _along(a: Sequence[float], b: Sequence[float], step: float) -> list[Sequence[float]]:
@@ -441,7 +441,7 @@ def _polygons(basemap: Any, cls: str, level: int) -> list[tuple[str, Any]]:
 
 
 def _interior_samples(rings: Any) -> list[Sequence[float]]:
-    """Points every metre along a polygon's outline and a grid inside it."""
+    """Points every 0.5 m along a polygon's outline and a grid inside it."""
     outer = rings[0]
     frame = mapdata.LocalFrame(*outer[0])
     meters = [frame.to_meters(*p) for p in outer]
@@ -487,7 +487,7 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
       map does not draw the ground outside the buildings yet.
     - A queue area does not reach into a hall, or into a building off its
       walkways, by more than 1 m.
-    - A route, every metre along it, is on a walkway or in open ground, in the
+    - A route, every 0.5 m along it, is on a walkway or in open ground, in the
       same way; one problem per vertex and the segment after it, at its
       deepest point.
     (A route's `via` is checked with the other references.)
