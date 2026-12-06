@@ -88,6 +88,18 @@ There is no level 3 in our data: no hall in use is on it.
   and the Connecting Bridge to the East Galleria are all on 2F. The default view
   stays 1F because most halls in use are on 1F; the level switcher is always
   visible (#70 decision 7).
+- The app's level switcher (#82) stacks 4F, 2F and 1F in the map chrome, one
+  VoiceOver button per level. Selecting a circle, opening a search result or
+  arriving at a destination (favourites, Shared Plans, a shared location)
+  changes to the level of the table's hall: the registration names the base
+  map hall, and the hall's `levels` give the level. A search result on another
+  level shows that level. The scene draws and hit-tests only the tables of the
+  shown level, with their selection, highlights, favourites and artwork; the
+  user's position shows on every level. The level is kept between launches.
+  The switcher shows only with the vector map: the raster map has no levels.
+- Beside each stair, escalator and elevator the app writes where it leads on
+  the shown level ("to 4F", "to 1F/2F"), from its `levels`
+  (`venue-vertical-destination`, a layer the app adds to the style).
 - Rooms on floors that the map does not model (for example the Conference
   Tower's 6F and 7F changing rooms and cloak in C109) are event `area` features
   on level 2, at the building's footprint, with the real floor in their `name`.
