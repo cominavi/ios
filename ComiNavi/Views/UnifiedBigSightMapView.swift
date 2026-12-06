@@ -641,6 +641,8 @@ final class UnifiedMapHostView: UIView {
     private var eventAccessibilityKey: EventAccessibilityKey?
     /// A source or filter change that MapLibre has yet to draw.
     private var eventAccessibilityPending = false
+    /// How many more partial frames may still show that change.
+    private var eventAccessibilityFramesLeft = 0
     private var facilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private static let campusHintSeenKey = "map.campusHallHint.seen"
     /// Cached because accessibility refreshes on every camera frame.
@@ -1111,7 +1113,7 @@ final class UnifiedMapHostView: UIView {
             else { continue }
             source.shape = shape
         }
-        eventAccessibilityPending = true
+        markEventAccessibilityStale()
     }
 
     /// Sets every venue layer's filter for the level, and the event layer's
@@ -1119,7 +1121,23 @@ final class UnifiedMapHostView: UIView {
     private func applyVenueFilters() {
         guard usesVectorBaseMap, let style = basemapView.style else { return }
         VectorVenueStyle.apply(level: venueLevel, day: eventDay, time: eventTime, to: style)
+        markEventAccessibilityStale()
+    }
+
+    private func markEventAccessibilityStale() {
         eventAccessibilityPending = true
+        eventAccessibilityFramesLeft = 30
+    }
+
+    fileprivate func refreshEventAccessibilityAfterFrame(fullyRendered: Bool) {
+        guard eventAccessibilityPending else { return }
+        refreshEventAccessibilityIfPending(force: true)
+        eventAccessibilityFramesLeft -= 1
+        // Keep finding them on the next frames until one is full: a
+        // partial frame may not show the change yet.
+        if !fullyRendered, eventAccessibilityFramesLeft > 0 {
+            eventAccessibilityPending = true
+        }
     }
 
     /// Finds the event features on screen again after a render that shows a
@@ -1615,15 +1633,16 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         }
     }
 
-    /// A frame after a source or filter change: the event features' VoiceOver
-    /// buttons come from what MapLibre drew, so they are found again only
-    /// once the change is on screen, even with the camera still.
+    /// Each frame after a source or filter change: the event features'
+    /// VoiceOver buttons come from what MapLibre drew, so they are found
+    /// again from the frames that show the change, even with the camera
+    /// still. Offline, the street tiles never load and no frame is full, so
+    /// a partial frame counts too, until a full one or a few frames on.
     nonisolated func mapViewDidFinishRenderingFrame(_ mapView: MLNMapView, fullyRendered: Bool) {
-        guard fullyRendered else { return }
         // MapLibre calls this on the main thread for every frame; no task
         // per frame.
         MainActor.assumeIsolated {
-            refreshEventAccessibilityIfPending(force: false)
+            refreshEventAccessibilityAfterFrame(fullyRendered: fullyRendered)
         }
     }
 
