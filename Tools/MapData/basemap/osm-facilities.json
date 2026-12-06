@@ -1,0 +1,371 @@
+{
+ "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk, a smoking area, stations and station exits. Selected from one Overpass query of the Big Sight area. (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "timestamp_osm_base": "2026-12-06T01:06:19Z",
+ "elements": [
+  {
+   "type": "node",
+   "id": 3182181561,
+   "lat": 35.630274,
+   "lon": 139.79525,
+   "tags": {
+    "brand": "LAWSON",
+    "brand:en": "LAWSON",
+    "brand:ja": "ローソン",
+    "brand:wikidata": "Q1557223",
+    "brand:wikipedia": "ja:ローソン",
+    "level": "1",
+    "name": "ローソン",
+    "name:en": "Lawson",
+    "name:ja": "ローソン",
+    "name:ko": "로손",
+    "shop": "convenience",
+    "source": "survey"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850713028,
+   "lat": 35.6313741,
+   "lon": 139.7966759,
+   "tags": {
+    "brand": "FamilyMart",
+    "brand:en": "FamilyMart",
+    "brand:ja": "ファミリーマート",
+    "brand:wikidata": "Q11247682",
+    "brand:wikipedia": "en:FamilyMart",
+    "level": "1",
+    "name": "ファミリーマート",
+    "name:en": "FamilyMart",
+    "name:ja": "ファミリーマート",
+    "shop": "convenience"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13420629544,
+   "lat": 35.6275388,
+   "lon": 139.7949276,
+   "tags": {
+    "branch": "東京ビッグサイト南棟店",
+    "brand": "LAWSON",
+    "brand:en": "LAWSON",
+    "brand:ja": "ローソン",
+    "brand:wikidata": "Q1557223",
+    "check_date": "2025-12-31",
+    "name": "ローソン",
+    "name:en": "Lawson",
+    "name:ja": "ローソン",
+    "shop": "convenience"
+   }
+  },
+  {
+   "type": "node",
+   "id": 1957897420,
+   "lat": 35.6298382,
+   "lon": 139.7935468,
+   "tags": {
+    "addr:block_number": "11",
+    "addr:city": "江東区",
+    "addr:housenumber": "1",
+    "addr:neighbourhood": "有明三丁目",
+    "addr:postcode": "135-0063",
+    "addr:province": "東京都",
+    "atm": "yes",
+    "branch": "7FSビッグサイト",
+    "brand": "7-ELEVEN",
+    "brand:en": "7-ELEVEN",
+    "brand:ja": "セブン-イレブン",
+    "brand:wikidata": "Q259340",
+    "brand:wikipedia": "en:7-Eleven",
+    "internet_access": "wlan",
+    "level": "1",
+    "name": "セブン-イレブン",
+    "name:en": "7-Eleven",
+    "name:ja": "セブン-イレブン",
+    "name:ja_rm": "Sebun Irebun",
+    "name:ko": "세븐일레븐",
+    "official_name:en": "Seven-Eleven",
+    "opening_hours": "24/7",
+    "operator": "株式会社セブン&アイ・ホールディングス",
+    "operator:en": "Seven & I Holdings Co., Ltd.",
+    "operator:wikidata": "Q639447",
+    "operator:wikipedia": "en:Seven & I Holdings Co.",
+    "phone": "+81 3-3599-7260",
+    "shop": "convenience",
+    "source": "(URL) 2015",
+    "website": "https://www.sej.co.jp/",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3182178661,
+   "lat": 35.6297021,
+   "lon": 139.7936381,
+   "tags": {
+    "addr:block_number": "11",
+    "addr:city": "江東区",
+    "addr:housenumber": "３丁目１１一１",
+    "addr:neighbourhood": "有明三丁目",
+    "addr:province": "東京都",
+    "amenity": "cafe",
+    "branch": "東京ビッグサイト店",
+    "brand": "タリーズコーヒー",
+    "brand:en": "Tully's Coffee",
+    "brand:ja": "タリーズコーヒー",
+    "brand:wikidata": "Q3541983",
+    "brand:wikipedia": "en:Tully's Coffee",
+    "contact:instagram": "tullys_bigsight",
+    "cuisine": "coffee_shop",
+    "internet_access": "wlan",
+    "level": "1",
+    "name": "タリーズコーヒー 東京ビッグサイト店",
+    "name:en": "Tully's Coffee",
+    "name:ja": "タリーズコーヒー 東京ビッグサイト店",
+    "name:ja_rm": "Tarīzu Kohī",
+    "opening_hours": "Mo-Su 08:00-19:00",
+    "operator": "タリーズコーヒージャパン",
+    "phone": "03-3527-5086",
+    "smoking": "yes",
+    "source": "survey; (URL) 2015",
+    "takeaway": "yes",
+    "website": "https://shop.tullys.co.jp/detail/1000627",
+    "website:menu": "https://www.tullys.co.jp/menu/drink/",
+    "wheelchair": "yes",
+    "wikidata": "Q11316408",
+    "wikipedia": "ja:タリーズコーヒージャパン"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3182185161,
+   "lat": 35.63053,
+   "lon": 139.795144,
+   "tags": {
+    "amenity": "cafe",
+    "brand": "PRONTO",
+    "brand:en": "PRONTO",
+    "brand:ja": "プロント",
+    "brand:wikidata": "Q11336224",
+    "brand:wikipedia": "ja:プロントコーポレーション",
+    "cuisine": "coffee_shop",
+    "level": "1",
+    "name": "PRONTO",
+    "name:en": "PRONTO",
+    "name:ja": "プロント",
+    "source": "survey",
+    "takeaway": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 438222275,
+   "lat": 35.6293415,
+   "lon": 139.7939919,
+   "tags": {
+    "amenity": "food_court",
+    "level": "0",
+    "name": "Eatit"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850713050,
+   "lat": 35.6309696,
+   "lon": 139.7948485,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "カフェテリア マーメイド",
+    "name:en": "Mermaid"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850713037,
+   "lat": 35.6308587,
+   "lon": 139.794977,
+   "tags": {
+    "amenity": "cafe",
+    "brand": "スターバックス",
+    "brand:en": "Starbucks",
+    "brand:ja": "スターバックス",
+    "brand:wikidata": "Q37158",
+    "brand:wikipedia": "ja:スターバックス",
+    "cuisine": "coffee_shop",
+    "name": "スターバックス",
+    "name:en": "Starbucks",
+    "name:ja": "スターバックス",
+    "official_name": "スターバックスコーヒー",
+    "official_name:en": "Starbucks Coffee",
+    "official_name:ja": "スターバックスコーヒー",
+    "takeaway": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850714281,
+   "lat": 35.6312581,
+   "lon": 139.7950506,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "松本楼",
+    "name:en": "Matsumotoro"
+   }
+  },
+  {
+   "type": "node",
+   "id": 5015860117,
+   "lat": 35.6310695,
+   "lon": 139.7970485,
+   "tags": {
+    "amenity": "fast_food",
+    "name": "Tokyo Bay-kitchen"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3850714260,
+   "lat": 35.6317895,
+   "lon": 139.7974138,
+   "tags": {
+    "amenity": "cafe",
+    "level": "1",
+    "name": "Royal Cafeteria"
+   }
+  },
+  {
+   "type": "node",
+   "id": 5015860114,
+   "lat": 35.6315086,
+   "lon": 139.7977475,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "築地食堂源ちゃん"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3182191663,
+   "lat": 35.62994,
+   "lon": 139.79473,
+   "tags": {
+    "amenity": "atm",
+    "covered": "yes",
+    "source": "survey"
+   }
+  },
+  {
+   "type": "node",
+   "id": 5015860104,
+   "lat": 35.6301962,
+   "lon": 139.7946672,
+   "tags": {
+    "name": "総合案内所",
+    "tourism": "information"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4359537867,
+   "lat": 35.6291328,
+   "lon": 139.7939653,
+   "tags": {
+    "amenity": "smoking_area",
+    "level": "0",
+    "smoking": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3349961080,
+   "lat": 35.6302189,
+   "lon": 139.7913707,
+   "tags": {
+    "contact:website": "https://www.yurikamome.co.jp/station-timetable/u-11.html",
+    "light_rail": "yes",
+    "name": "東京ビッグサイト",
+    "name:en": "Tokyo Big Sight",
+    "name:es": "Tokyo Big Sight",
+    "name:ja": "東京ビッグサイト",
+    "name:ja-Hira": "とうきょうびっぐさいと",
+    "name:ja-Latn": "Tōkyō Biggu Saito",
+    "name:ko": "도쿄빅사이트",
+    "name:ru": "Токио Биг Сайт",
+    "name:zh": "东京国际展览中心",
+    "old_name": "国際展示場正門",
+    "old_name:en": "Kokusai-tenjijo-seimon",
+    "old_name:es": "Kokusai-tenjijo-seimon",
+    "old_name:ja": "国際展示場正門",
+    "old_name:ja-Hira": "こくさいてんじじょうせいもん",
+    "old_name:ja-Latn": "Kokusai-tenjijō-seimon",
+    "old_name:ko": "국제전시장정문",
+    "operator": "ゆりかもめ",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "U11",
+    "station": "light_rail",
+    "wikidata": "Q841620",
+    "wikipedia": "ja:東京ビッグサイト駅"
+   }
+  },
+  {
+   "type": "node",
+   "id": 6214783969,
+   "lat": 35.634443,
+   "lon": 139.7917518,
+   "tags": {
+    "contact:website": "https://www.twr.co.jp/route/tabid/110/Default.aspx",
+    "maxspeed": "100",
+    "name": "国際展示場",
+    "name:en": "Kokusai-tenjijo",
+    "name:es": "Kokusai-tenjijo",
+    "name:ja": "国際展示場",
+    "name:ja-Hira": "こくさいてんじじょう",
+    "name:ja-Latn": "Kokusai-Tenjijō",
+    "name:ko": "고쿠사이텐지조",
+    "name:ru": "Кокусай-Тэндзидзё",
+    "operator": "東京臨海高速鉄道",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "R03",
+    "toilets:wheelchair": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q841567",
+    "wikipedia": "ja:国際展示場駅"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3848447088,
+   "lat": 35.634295,
+   "lon": 139.7917309,
+   "tags": {
+    "entrance": "yes",
+    "railway": "train_station_entrance",
+    "ref": "2"
+   }
+  },
+  {
+   "type": "node",
+   "id": 1915336815,
+   "lat": 35.6341301,
+   "lon": 139.7914288,
+   "tags": {
+    "entrance": "yes",
+    "railway": "train_station_entrance",
+    "ref": "3"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3851094723,
+   "lat": 35.6345049,
+   "lon": 139.7920972,
+   "tags": {
+    "entrance": "yes",
+    "railway": "train_station_entrance",
+    "ref": "3"
+   }
+  }
+ ]
+}
