@@ -896,6 +896,37 @@ final class ExploreGalleryZoomGeometryTests: XCTestCase {
         }
         XCTAssertFalse(up.isSettled(at: 1e-6, displayScale: 3))
 
+        // Ending where the offset shows, the last points are one step: the
+        // search field does not creep open a third of a point per frame,
+        // each a layout of the bar.
+        for motion in [up, ExploreGalleryBarsMotion(from: -116, to: -170, hidden: hidden)] {
+            var last = motion.offset(at: 1.0 / 120)
+            var tailFrames = 0
+            for frame in 2...240 {
+                let offset = motion.offset(at: Double(frame) / 120)
+                if offset != last {
+                    XCTAssertLessThan(abs(offset - last), 54.0 / 3)
+                    // Never closer to the rest offset than the step, short of it.
+                    if offset != motion.to {
+                        XCTAssertGreaterThanOrEqual(abs(offset - motion.to), ExploreGalleryBarsMotion.arrivalStep)
+                    }
+                    if abs(last - motion.to) < 4 {
+                        tailFrames += 1
+                    }
+                }
+                last = offset
+            }
+            // The spring alone took 21 frames at 120 Hz over its last 4 pt.
+            XCTAssertLessThanOrEqual(tailFrames, 7, "from \(motion.from)")
+            XCTAssertEqual(last, motion.to)
+        }
+        // Without `hidden` (a glide's bars, which follow the grid) it springs
+        // all the way.
+        let glide = ExploreGalleryBarsMotion(from: -116, to: -170)
+        XCTAssertNotEqual(glide.offset(at: 0.25), -170)
+        XCTAssertLessThan(abs(glide.offset(at: 0.25) + 170), ExploreGalleryBarsMotion.arrivalStep)
+        XCTAssertEqual(ExploreGalleryBarsMotion(from: -116, to: -170, hidden: hidden).offset(at: 0.25), -170)
+
         // Both ends past the part that shows: the plain spring.
         let deep = ExploreGalleryBarsMotion(from: 1_000, to: 3_000, hidden: hidden)
         let plain = ExploreGalleryBarsMotion(from: 1_000, to: 3_000)

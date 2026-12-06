@@ -426,6 +426,14 @@ struct ExploreGalleryZoomFrame: Equatable, Sendable {
 /// 10 to 14 ms of UIKit's time, a dropped frame at 120 Hz) and threw the
 /// header off the screen in the next. Over the part that shows, the field
 /// closes a few points per frame over four or more frames, as in a scroll.
+///
+/// A motion with `hidden` that ends where the offset shows takes its last
+/// `arrivalStep` in one step too. A critically damped spring creeps over
+/// its last points: a search field opening after a zoom out at the top
+/// grew its last 4 pt over 10 or more frames, a third of a point each, and
+/// UIKit laid the bar out again in every one of them: 26 such frames in six
+/// landscape runs, a median of 5.2 ms of main-thread time and up to 8.7, as
+/// much as a step of 13 pt.
 struct ExploreGalleryBarsMotion: Equatable, Sendable {
     /// Seconds for one undamped oscillation of the follow spring: about a
     /// quarter of a second to reach the rest offset, as fast as UIKit
@@ -436,6 +444,12 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     /// rest of the way in one step: a quarter pixel at 3x, where nothing
     /// that shows moves any more.
     static let hiddenStepTolerance: CGFloat = 1.0 / 12
+
+    /// How close a motion with `hidden` comes to a rest offset that shows
+    /// before it takes the rest of the way in one step: 4.5 pixels at 3x,
+    /// the last 3 % of a landscape search field, where the spring would
+    /// spend another 0.1 s at a quarter of a point per 120 Hz frame.
+    static let arrivalStep: CGFloat = 1.5
 
     /// A time this short is the frame the motion starts in: half a 120 Hz
     /// display frame. The gallery measures a motion's time between two
@@ -527,9 +541,14 @@ struct ExploreGalleryBarsMotion: Equatable, Sendable {
     }
 
     /// True when the spring is so close to `stop` that the offset is `to`:
-    /// it has taken the step over the part that does not show.
+    /// it has taken the step over the part that does not show, or (ending
+    /// where the offset shows) the last `arrivalStep`.
     private func hasStepped(_ state: (value: CGFloat, velocity: CGFloat)) -> Bool {
-        stop != to && abs(state.value - stop) < Self.hiddenStepTolerance
+        if stop != to {
+            return abs(state.value - stop) < Self.hiddenStepTolerance
+        }
+        guard let hidden, to < hidden, from != to else { return false }
+        return abs(state.value - to) < Self.arrivalStep
     }
 
     func offset(at time: Double) -> CGFloat {
