@@ -118,12 +118,21 @@ OFFICIAL_CORNERS[108] = {
 
 
 # Where the official map is not to scale along a wall, the tables against that
-# wall get their own transform (`regions`), fitted to the corners of that wall
-# alone. Three points fix it exactly. Event -> hall code -> regions.
+# wall get their own transform (`regions`). Every fit has no shear (see
+# `mapdata.fit_orthogonal`), so a table stays a rectangle. Event -> hall code
+# -> regions.
+#
+# E7: the map draws the diagonal wall 1.74° off the plan's and 18 m shorter
+# (111 m against 129 m), and about 8 m further out. The tables along it keep
+# the hall's scales and turn by those 1.74° about the wall's end at the Link
+# Space, so their row runs along the plan's wall. That end is a corner on both
+# drawings; the other two points are 400 map units into the hall, square to
+# the wall from each of its ends on the map, placed on the plan by that turn
+# (computed with the hall's fit and the "east-new" transform).
 _E7_DIAGONAL = [
-    ("cut end of the diagonal wall", (2415.5, 672), (160.5, 552.6)),
     ("diagonal wall at the Link Space", (1399, 2595.5), (203.06, 484.5)),
-    ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
+    ("400 units in from the diagonal wall's cut end, square to it", (2061.8, 485.1), (178.4, 549.0)),
+    ("400 units in from the diagonal wall at the Link Space, square to it", (1045.3, 2408.6), (214.9, 490.6)),
 ]
 _W1_SIDE = [
     ("W1 outer corner", (0, 0), (562.25, 346.25)),
@@ -153,7 +162,7 @@ def _west_regions(side_blocks, north_blocks, wall_block, side, north):
 
 REGIONS = {104: {
     "E7": [{
-        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan and 1.74° off it",
         "blocks": ["ａ"], "spaces": [1, 20],
         "points": _E7_DIAGONAL,
     }],
@@ -193,7 +202,7 @@ REGIONS = {104: {
     ],
 }, 108: {
     "E7": [{
-        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan and 1.74° off it",
         "blocks": ["Ａ"], "spaces": [1, 18],
         "points": _E7_DIAGONAL,
     }],
@@ -246,7 +255,7 @@ def fitted(points, building, inset4f):
     map_points = [p[1] for p in points]
     lng_lats = [build_basemap.plan_to_lnglat(x, y, building, inset4f=inset4f) for _, _, (x, y) in points]
     lng_lats = [(round(lng, 7), round(lat, 7)) for lng, lat in lng_lats]
-    fit = mapdata.fit_affine(map_points, lng_lats)
+    fit = mapdata.fit_orthogonal(map_points, lng_lats)
     return {
         "controlPoints": [
             {"label": label, "map": list(mp), "lngLat": list(ll), "residualMeters": round(r, 3)}

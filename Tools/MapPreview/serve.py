@@ -210,7 +210,7 @@ def _fitted(part: dict[str, Any]) -> dict[str, Any]:
         }
         for index, p in enumerate(part.get("controlPoints") or [])
     ]
-    fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+    fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
     for point, residual in zip(points, fit["residualsMeters"]):
         point["residualMeters"] = round(residual, 3)
     return {"controlPoints": points, "transform": fit["transform"], "rmsMeters": round(fit["rmsMeters"], 3)}

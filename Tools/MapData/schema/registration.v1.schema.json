@@ -118,7 +118,7 @@
                   "items": {
                     "$ref": "#/$defs/controlPoint"
                   },
-                  "description": "Three points fix the transform exactly; four or more are a least-squares fit"
+                  "description": "A least-squares fit with no shear (a turn and one scale per map axis); three points or more"
                 },
                 "transform": {
                   "type": "array",

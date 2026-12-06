@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+import math as mathlib
 import sqlite3
 import sys
 import tempfile
@@ -42,6 +43,34 @@ class BaseMapTests(unittest.TestCase):
 
     def test_fixture_is_valid(self) -> None:
         self.assertEqual(messages(checks.check_basemap(self.base)), [])
+
+    def test_hall_with_a_sheared_corner_fails(self) -> None:
+        # Move the NE corner 3 m east: the hall becomes a parallelogram-like
+        # quadrilateral, and its corners are about 0.16° and 2.3° off square.
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        frame = mapdata.LocalFrame(*ring[2])
+        ring[2] = list(frame.to_degrees(3.0, 0.0))
+        errors = messages(checks.check_basemap(self.base))
+        self.assertTrue(any(e.startswith("hall.w1: corner") and "not square" in e for e in errors), errors)
+
+    def test_small_corner_error_passes(self) -> None:
+        # 0.1 m over a 122 m wall is about 0.05°, inside the 0.3° tolerance.
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        frame = mapdata.LocalFrame(*ring[2])
+        ring[2] = list(frame.to_degrees(0.1, 0.0))
+        self.assertFalse(any("not square" in e for e in messages(checks.check_basemap(self.base))))
+
+    def test_hall_with_a_diagonal_wall_is_an_exception(self) -> None:
+        hall = feature(self.base, "hall.w1")
+        hall["properties"]["id"] = "hall.e7"
+        ring = hall["geometry"]["coordinates"][0]
+        ring[2] = [ring[2][0] + 0.0002, ring[2][1]]
+        self.assertFalse(any("not square" in e for e in messages(checks.check_basemap(self.base))))
+
+    def test_corner_angles_of_a_rectangle(self) -> None:
+        ring = feature(self.base, "hall.w1")["geometry"]["coordinates"][0]
+        for angle in checks.corner_angles(ring):
+            self.assertAlmostEqual(min(abs(angle - 90), abs(angle - 270)), 0.0, places=6)
 
     def test_doorway_away_from_its_hall_fails(self) -> None:
         feature(self.base, "doorway.w1-atrium-1")["geometry"]["coordinates"] = [139.7951, 35.6288]
@@ -370,7 +399,7 @@ class FitTests(unittest.TestCase):
     def test_fit_reproduces_the_fixture(self) -> None:
         hall = load(mapdata.FIXTURE_REGISTRATION)["halls"][0]
         points = hall["controlPoints"]
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
         for point in points:
             stored = mapdata.apply_transform(hall["transform"], *point["map"])
             fitted = mapdata.apply_transform(fit["transform"], *point["map"])
@@ -398,6 +427,37 @@ class FitTests(unittest.TestCase):
             self.assertAlmostEqual(residual, 0.5, places=3)
         self.assertAlmostEqual(fit["rmsMeters"], 0.5, places=3)
 
+    def test_orthogonal_fit_recovers_a_transform_without_shear(self) -> None:
+        # Turn 30°, 0.035 m per unit across and 0.038 m per unit down: the
+        # fit returns it exactly, with the map's axes still square.
+        frame = mapdata.LocalFrame(139.794, 35.629)
+        t = mathlib.radians(30)
+        def ground(x: float, y: float) -> tuple[float, float]:
+            return frame.to_degrees(0.035 * x * mathlib.cos(t) + 0.038 * y * mathlib.sin(t),
+                                    0.035 * x * mathlib.sin(t) - 0.038 * y * mathlib.cos(t))
+        corners = [(0, 0), (1800, 0), (1800, 2680), (0, 2680)]
+        fit = mapdata.fit_orthogonal(corners, [ground(*c) for c in corners])
+        # LocalFrame is flat; two frames 50 m apart differ by well under 1 mm.
+        self.assertLess(max(fit["residualsMeters"]), 1e-3)
+        self.assertLess(mapdata.shear_degrees(fit["transform"]), 1e-3)
+        self.assertLess(mapdata.distance_meters(mapdata.apply_transform(fit["transform"], 900, 1340), ground(900, 1340)), 1e-3)
+
+    def test_orthogonal_fit_does_not_take_up_a_shear(self) -> None:
+        # Corners read off a drawing with a 2° shear: the affine fit copies the
+        # shear; the orthogonal fit keeps a right angle and reports residuals.
+        frame = mapdata.LocalFrame(139.794, 35.629)
+        k = mathlib.tan(mathlib.radians(2))
+        corners = [(0, 0), (1800, 0), (1800, 2680), (0, 2680)]
+        lng_lats = [frame.to_degrees(0.035 * x + k * 0.038 * y, -0.038 * y) for x, y in corners]
+        self.assertAlmostEqual(mapdata.shear_degrees(mapdata.fit_affine(corners, lng_lats)["transform"]), 2.0, places=2)
+        fit = mapdata.fit_orthogonal(corners, lng_lats)
+        self.assertLess(mapdata.shear_degrees(fit["transform"]), 1e-3)
+        self.assertGreater(fit["rmsMeters"], 0.5)
+
+    def test_orthogonal_fit_refuses_collinear_points(self) -> None:
+        with self.assertRaises(ValueError):
+            mapdata.fit_orthogonal([(0, 0), (1, 1), (2, 2)], [(139.79, 35.63), (139.791, 35.631), (139.792, 35.632)])
+
     def test_collinear_points_are_refused(self) -> None:
         with self.assertRaises(ValueError):
             mapdata.fit_affine([(0, 0), (1, 1), (2, 2)], [(139.79, 35.63), (139.791, 35.631), (139.792, 35.632)])
@@ -421,6 +481,13 @@ class RegistrationTests(unittest.TestCase):
     def test_transform_that_is_not_the_fit_fails(self) -> None:
         self.registration["halls"][0]["transform"][2] += 0.00001
         self.assertTrue(any("not the least-squares fit" in m for m in self.check()))
+
+    def test_sheared_transform_fails(self) -> None:
+        # Shear the stored matrix by about 1°: x stays, y leans east.
+        transform = self.registration["halls"][0]["transform"]
+        transform[1] += 0.0175 * transform[4] / mathlib.cos(mathlib.radians(transform[5]))
+        errors = self.check()
+        self.assertTrue(any("shears the map by 1.0" in m for m in errors), errors)
 
     def test_unknown_hall_fails(self) -> None:
         self.registration["halls"][0]["hall"] = "hall.w2"
@@ -538,7 +605,7 @@ class TableTests(unittest.TestCase):
         # Table ア02's region halves its map units, so x = 2000 lands at 1000.
         hall = self.registration["halls"][0]
         points = [dict(p, map=[p["map"][0] * 2, p["map"][1] * 2]) for p in hall["controlPoints"][:3]]
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
         hall["regions"] = [
             {"blocks": ["ア"], "spaces": [2, 2], "controlPoints": points, "transform": fit["transform"], "rmsMeters": 0.0}
         ]

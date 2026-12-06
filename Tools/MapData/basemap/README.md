@@ -9,7 +9,7 @@
 | What | Source | How it is placed |
 |---|---|---|
 | Building footprints | OpenStreetMap ways (ids in `OSM_BUILDINGS`); the East halls and the Conference Tower's 1F low wing from the campus plan (`PLAN_BUILDINGS`), because their OpenStreetMap footprints leave out the annexes and the low wing | As mapped, or by the building transform; checked against the GSI aerial photo with `measure_outlines.py` |
-| Hall inner walls, galleria, atrium (1F, 4F), the Conference Tower 1F foyer, its east forecourt (1F) and the Entrance Hall bridge 1F lobby and corridor, the 1F waterside walk by the West Halls, Rooftop Exhibition Area, the corridor to S3/S4 and the South Halls 4F passage (4F), Entrance Hall, Entrance Plaza, Event Plaza, South Concourse, South Halls 2F passage, U11 deck | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one affine transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`); the 2F decks around the Conference Tower use `conference-2f`, fitted to the deck itself, because the tower's roof (the `conference` fit) leans about 20 m in the photo |
+| Hall inner walls, galleria, atrium (1F, 4F), the Conference Tower 1F foyer, its east forecourt (1F) and the Entrance Hall bridge 1F lobby and corridor, the 1F waterside walk by the West Halls, Rooftop Exhibition Area, the corridor to S3/S4 and the South Halls 4F passage (4F), Entrance Hall, Entrance Plaza, Event Plaza, South Concourse, South Halls 2F passage, U11 deck | Tokyo Big Sight's campus plan, [`Facility_all_df.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf): page 1 (1F, with the 4F insets), page 2 (2F) | Traced in PDF points; one transform per building from plan points to the aerial photo (`PLAN_TRANSFORMS`): a turn and one scale per plan axis, with the axes at right angles, so a rectangle on the plan is a rectangle on the ground (see the comment at `_orthogonal`); the 2F decks around the Conference Tower use `conference-2f`, fitted to the deck itself, because the tower's roof (the `conference` fit) leans about 20 m in the photo |
 | Stairs, escalators, elevators (`PLAN_VERTICALS`) | The campus plan, page 1 and page 2 | The plan's own labels: "UP" (page 1) at the foot of a flight, "DWON" (page 2) at its head, "EV" at an elevator; a Galleria point is the midpoint of the two labels. Placed by the building transforms. At each Galleria void the plan draws broad treaded stairs at one end and narrow escalator lanes at the other |
 | Doorways (`PLAN_DOORWAYS`) | The campus plan, page 1 and the 4F inset | A point on a hall wall that opens on a walkway. On E1–E6 it is each of the two banks of doors, one on each side of the stair core in the middle of the wall. The doors are on the Galleria's edge. Behind each bank an anteroom (`walkway.eN-anteroom-K`, 8.7–10.2 m deep, as wide as the plan's gap between the stair core and the rooms) leads to the hall outline, which is the exhibition floor; an `opening` joins the anteroom and the hall. Elsewhere it is the middle of the shared wall, and it stands for the doors along that wall |
 | Toilets (`TOILETS`) | The venue's per-building plans [`E_E_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf), [`E_W_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf), [`E_S_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf) | Each toilet label has a leader line to its room. Each drawing (1F; 4F for West and South) is registered to the campus plan by an affine transform fitted on the two line drawings (OpenCV ECC); the leader ends are stored in campus plan coordinates. Men's and women's rooms less than 6 points apart are one point; the name tells men's, women's or both. The venue's [wheelchair guide](https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf) marks the toilet blocks with a wheelchair-accessible restroom; each gets an `accessibleToilet` point. The building plans do not cover 2F or the Conference Tower: there the floor guide and the wheelchair guide show the restrooms, their marks are placed by an affine transform fitted on the OpenStreetMap shops of the same floor (residuals 5–13 m), and each point is in the toilet block that the campus plan draws nearest (about ±10 m). Ids are fixed in the table |
@@ -115,13 +115,16 @@ Not yet:
 - edge corrections where an OpenStreetMap footprint is more than 2 m off the
   photo.
 
-Measured on 2026-12-06 with `measure_outlines.py` (±6 m window): 33 of 54
-building edges lie within 2 m of the strongest edge in the photo; median
-1.34 m, max 5.64 m. One more edge, the 35.7 m East edge at the Galleria's
-west end, peaks at the window's edge and is not in these figures. The East
-building follows the plan's outer annex walls (median 1.27 m over 8 edges). On its long sides the strongest edge is often the hall roof
-behind the annex, so a large offset there needs a look at the photo before a
-correction.
+Measured on 2026-12-06 with `measure_outlines.py` (±6 m window), after the
+plan transforms lost their shear: 35 of 61 building edges lie within 2 m of
+the strongest edge in the photo; median 1.52 m, max 5.64 m. One more edge,
+the East building's 262.6 m south-east side, peaks at the window's edge and is
+not in these figures. The East building follows the plan's outer annex walls
+(median 2.00 m over 8 edges); every one of its edges and every East hall wall
+now runs within 0.7° of the photo's edge (the sheared transforms put the walls
+along the halls' long axis 2.2–3.0° off). On its long sides the strongest edge
+is often the hall roof behind the annex or a canopy in the loading yard, so a
+large offset there needs a look at the photo before a correction.
 
 ## Table registration
 
@@ -141,8 +144,8 @@ all nine halls are registered, and all 6,093 tables lie inside their hall's
 walls. The E4–E6 map is turned half. The partitions between E1, E2 and E3
 (and E4, E5, E6) are not drawn; they lie in the aisle between the halls'
 tables, as in C108. The E7 map is drawn as in C108, so its diagonal wall
-takes the same region (ａ01–20); it moves those tables 9–11 m, and they stay
-0.3–1.8 m from the wall.
+takes the same region (ａ01–20); it moves those tables 10–12 m, and they stay
+0.3–2.2 m from the wall.
 
 West 1 and 2 are drawn wider beside the West Atrium than the plan (the
 atrium's edge at map x 976 and 2624, where the halls' common fit puts it at
@@ -163,7 +166,8 @@ python3 Tools/MapPreview/check.py --event 104 \
 C108, 2026-12-06: all eight halls are registered, all 5,759 tables lie
 inside their hall's walls, and no two tables overlap. The official map is not
 to scale along the E7 diagonal wall, so 東７ Ａ01–18 take a region
-(`REGIONS`) fitted to the corners of that wall alone; it moves them 9–11 m.
+(`REGIONS`) that turns them 1.74° onto the plan's wall about its Link Space
+end (see `_E7_DIAGONAL`); it moves them 10–12 m.
 West 1 and 2 take the C104 regions: the atrium's edge is at map x 975 and
 2625 and its north side at y 945. Every table between the outer wall and the
 atrium is scaled across to the plan's width, and the tables north of the
