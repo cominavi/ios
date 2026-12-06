@@ -454,6 +454,93 @@ def _east_rows(doors_or_floor):
             yield hall, n, x0, x1, door, y
 
 
+# --- Other facilities ----------------------------------------------------------
+# The kinds that visitors look for besides toilets. The venue's floor guide
+# (FLOOR_GUIDE_URL, an axonometric drawing, not to scale) says what is where;
+# a position comes from OpenStreetMap where it has the place, else from a plan.
+FLOOR_GUIDE_URL = "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf"
+
+# (id, kind, level, OpenStreetMap element in osm-facilities.json, ja, en, note)
+OSM_FACILITIES = [
+    ("facility.store-lawson-entrance-hall", "convenienceStore", 2, "node/3182181561",
+     "ローソン エントランス店", "Lawson (Entrance Hall)", "The floor guide's B, Entrance Hall 2F"),
+    ("facility.store-familymart-galleria", "convenienceStore", 2, "node/3850713028",
+     "ファミリーマート", "FamilyMart (Galleria)", "The floor guide's C, East Galleria 2F"),
+    ("facility.store-lawson-south", "convenienceStore", 2, "node/13420629544",
+     "ローソン 南棟店", "Lawson (South Halls)", "The floor guide's D, South Halls 2F"),
+    ("facility.store-seven-eleven", "convenienceStore", 2, "node/1957897420",
+     "セブン-イレブン", "7-Eleven", "The floor guide's A, by the Event Plaza (2F)"),
+    ("facility.food-tullys", "food", 2, "node/3182178661",
+     "タリーズコーヒー", "Tully's Coffee", "The floor guide's 2, by the Event Plaza (2F)"),
+    ("facility.food-pronto", "food", 2, "node/3182185161",
+     "プロント", "PRONTO", "The floor guide's 4, Entrance Hall 2F"),
+    ("facility.food-eat-it", "food", 1, "way/438222275",
+     "フードコート&ビアー Eat iT!", "Eat iT! (food court)",
+     "The floor guide's 3, south of the Conference Tower (1F); the way's centre"),
+    ("facility.food-mermaid", "food", 1, "node/3850713050",
+     "カフェテリア マーメイド", "Cafeteria Mermaid", "The floor guide's 5, North Concourse restaurants (1F)"),
+    ("facility.food-starbucks", "food", 1, "node/3850713037",
+     "スターバックス コーヒー", "Starbucks Coffee", "The floor guide's 7, North Concourse restaurants (1F)"),
+    ("facility.food-matsumotoro", "food", 1, "node/3850714281",
+     "日比谷 松本楼", "Hibiya Matsumotoro", "The floor guide's 9, North Concourse restaurants (1F)"),
+    ("facility.food-tokyo-bay-kitchen", "food", 2, "node/5015860117",
+     "東京ベイキッチン", "Tokyo Bay Kitchen", "The floor guide's 10, East Galleria 2F"),
+    ("facility.food-royal-cafeteria", "food", 2, "node/3850714260",
+     "ロイヤルキャフェテリア", "Royal Cafeteria", "The floor guide's 11, East Galleria 2F"),
+    ("facility.food-genchan", "food", 2, "node/5015860114",
+     "築地食堂 源ちゃん", "Tsukiji Shokudo Genchan", "The floor guide's 12, East Galleria 2F"),
+    ("facility.atm-entrance-hall", "atm", 2, "node/3182191663",
+     "ATM", "ATM", "The floor guide's G, Entrance Hall 2F"),
+    ("facility.information-entrance-hall", "information", 2, "node/5015860104",
+     "総合案内所", "Information", "The floor guide's information mark, Entrance Hall 2F"),
+    ("facility.smoking-west-atrium", "smoking", 1, "node/4359537867",
+     "喫煙所", "Smoking area", "The floor guide's smoking mark, outside the West Atrium's south side (1F)"),
+    ("facility.station-tokyo-big-sight", "station", 2, "node/3349961080",
+     "東京ビッグサイト駅（ゆりかもめ）", "Tokyo Big Sight Station (Yurikamome)",
+     "Elevated; the deck from the Entrance Plaza (2F) leads to it"),
+    ("facility.station-kokusai-tenjijo", "station", 1, "node/6214783969",
+     "国際展示場駅（りんかい線）", "Kokusai-tenjijo Station (Rinkai Line)", "Underground; entrances at street level"),
+    ("facility.station-exit-kokusai-tenjijo-2", "stationExit", 1, "node/3848447088",
+     "国際展示場駅 出入口2", "Kokusai-tenjijo Station, entrance 2", "OpenStreetMap ref 2"),
+    ("facility.station-exit-kokusai-tenjijo-3a", "stationExit", 1, "node/1915336815",
+     "国際展示場駅 出入口3", "Kokusai-tenjijo Station, entrance 3", "OpenStreetMap ref 3"),
+    ("facility.station-exit-kokusai-tenjijo-3b", "stationExit", 1, "node/3851094723",
+     "国際展示場駅 出入口3", "Kokusai-tenjijo Station, entrance 3", "OpenStreetMap ref 3 (a second node)"),
+]
+
+# Places that OpenStreetMap does not have: a point on the campus plan, read
+# from where the floor guide draws the place among plan features (toilets,
+# lifts, hall corners). About +-15 m.
+# (id, kind, level, building transform, page, (x, y), ja, en, note)
+PLAN_FACILITIES = [
+    ("facility.first-aid-east", "firstAid", 1, "east", 1, (433.0, 485.0), "救護室", "First aid room (East)",
+     "The floor guide's first-aid mark: East Galleria 1F at E4's end, between a lift and the toilet block"),
+    ("facility.first-aid-west", "firstAid", 1, "west", 1, (592.0, 386.0), "救護室", "First aid room (West)",
+     "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1"),
+    ("facility.information-galleria", "information", 2, "east", 2, (450.0, 408.0),
+     "東展示棟 案内所", "Information (East Halls)",
+     "The floor guide's information mark and the wheelchair guide's East Information Desk: the Galleria's "
+     "end by the bridge to the Entrance Hall (2F)"),
+]
+
+# Places that neither OpenStreetMap nor a plan shows: the floor guide's mark,
+# placed by an affine transform from the guide to longitude and latitude fitted
+# on the OpenStreetMap shops drawn on the same floor (residuals 1-17 m).
+# (id, kind, level, (lng, lat), ja, en, note)
+GUIDE_FACILITIES = [
+    ("facility.luggage-entrance-hall", "luggage", 2, (139.794775, 35.6300391),
+     "ビジター&ビジネスセンター（荷物一時預かり）", "Visitor & Business Center (luggage storage)",
+     "The floor guide's F, Entrance Hall 2F; fitted on its shops B, 4, G and 2"),
+    ("facility.food-daikichi", "food", 1, (139.7950138, 35.6310584),
+     "うどんとおむすび 大吉", "Udon & Omusubi Daikichi",
+     "The floor guide's 8, North Concourse restaurants (1F); fitted on its shops 5, 7 and 9"),
+    ("facility.food-cc-curry", "food", 2, (139.7981695, 35.6322301),
+     "カレーショップ C&C ダイニング", "C&C Curry Shop Dining",
+     "The floor guide's 13, East Galleria 2F; fitted on its shops C, 10, 11 and 12"),
+    ("facility.smoking-galleria", "smoking", 2, (139.7960316, 35.6306596),
+     "喫煙所", "Smoking area", "The floor guide's smoking mark by the Galleria's end (2F); fitted on its shops C, 10, 11 and 12"),
+]
+
 # (id, kind, levels, page, building transform, ring, ja, en, note)
 WALKWAYS = [
     ("walkway.east-galleria-1f", "galleria", [1], 1, "east",
@@ -642,6 +729,26 @@ def build(osm_path):
             kind="accessibleToilet" if who == "A" else "toilet",
             name=dict(zip(("ja", "en"), TOILET_NAMES[who])), levels=[level],
             source={"kind": "official", "url": BUILDING_PLANS[plan], "note": note}, checkedOn=CHECKED_ON))
+
+    osm_facilities = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-facilities.json")))
+    osm_points = {f"{e['type']}/{e['id']}": (e["lon"], e["lat"]) for e in osm_facilities["elements"]}
+    for fid, kind, level, element, ja, en, note in OSM_FACILITIES:
+        features.append(feature(
+            point(*osm_points[element]), id=fid, **{"class": "facility"}, kind=kind,
+            name={"ja": ja, "en": en}, levels=[level],
+            source={"kind": "osm", "url": f"https://www.openstreetmap.org/{element}", "osm": element, "note": note},
+            checkedOn=CHECKED_ON))
+    for fid, kind, level, building, page, (x, y), ja, en, note in PLAN_FACILITIES:
+        features.append(feature(
+            point(*plan_to_lnglat(x, y, building, page=page)), id=fid, **{"class": "facility"}, kind=kind,
+            name={"ja": ja, "en": en}, levels=[level],
+            source={"kind": "official", "url": FLOOR_GUIDE_URL,
+                    "note": f"{note}; the point is on the campus plan ({PLAN_URL}), page {page}"},
+            checkedOn=CHECKED_ON))
+    for fid, kind, level, (lng, lat), ja, en, note in GUIDE_FACILITIES:
+        features.append(feature(
+            point(lng, lat), id=fid, **{"class": "facility"}, kind=kind, name={"ja": ja, "en": en}, levels=[level],
+            source={"kind": "official", "url": FLOOR_GUIDE_URL, "note": note}, checkedOn=CHECKED_ON))
 
     for fid, kind, levels, page, building, (x, y), ja, en, note in PLAN_VERTICALS:
         features.append(feature(

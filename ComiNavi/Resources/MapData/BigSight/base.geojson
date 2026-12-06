@@ -6614,6 +6614,811 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.79525,
+     35.630274
+    ]
+   },
+   "properties": {
+    "id": "facility.store-lawson-entrance-hall",
+    "class": "facility",
+    "kind": "convenienceStore",
+    "name": {
+     "ja": "ローソン エントランス店",
+     "en": "Lawson (Entrance Hall)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3182181561",
+     "osm": "node/3182181561",
+     "note": "The floor guide's B, Entrance Hall 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7966759,
+     35.6313741
+    ]
+   },
+   "properties": {
+    "id": "facility.store-familymart-galleria",
+    "class": "facility",
+    "kind": "convenienceStore",
+    "name": {
+     "ja": "ファミリーマート",
+     "en": "FamilyMart (Galleria)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850713028",
+     "osm": "node/3850713028",
+     "note": "The floor guide's C, East Galleria 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7949276,
+     35.6275388
+    ]
+   },
+   "properties": {
+    "id": "facility.store-lawson-south",
+    "class": "facility",
+    "kind": "convenienceStore",
+    "name": {
+     "ja": "ローソン 南棟店",
+     "en": "Lawson (South Halls)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/13420629544",
+     "osm": "node/13420629544",
+     "note": "The floor guide's D, South Halls 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7935468,
+     35.6298382
+    ]
+   },
+   "properties": {
+    "id": "facility.store-seven-eleven",
+    "class": "facility",
+    "kind": "convenienceStore",
+    "name": {
+     "ja": "セブン-イレブン",
+     "en": "7-Eleven"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/1957897420",
+     "osm": "node/1957897420",
+     "note": "The floor guide's A, by the Event Plaza (2F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7936381,
+     35.6297021
+    ]
+   },
+   "properties": {
+    "id": "facility.food-tullys",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "タリーズコーヒー",
+     "en": "Tully's Coffee"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3182178661",
+     "osm": "node/3182178661",
+     "note": "The floor guide's 2, by the Event Plaza (2F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795144,
+     35.63053
+    ]
+   },
+   "properties": {
+    "id": "facility.food-pronto",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "プロント",
+     "en": "PRONTO"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3182185161",
+     "osm": "node/3182185161",
+     "note": "The floor guide's 4, Entrance Hall 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7939919,
+     35.6293415
+    ]
+   },
+   "properties": {
+    "id": "facility.food-eat-it",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "フードコート&ビアー Eat iT!",
+     "en": "Eat iT! (food court)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/438222275",
+     "osm": "way/438222275",
+     "note": "The floor guide's 3, south of the Conference Tower (1F); the way's centre"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7948485,
+     35.6309696
+    ]
+   },
+   "properties": {
+    "id": "facility.food-mermaid",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "カフェテリア マーメイド",
+     "en": "Cafeteria Mermaid"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850713050",
+     "osm": "node/3850713050",
+     "note": "The floor guide's 5, North Concourse restaurants (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.794977,
+     35.6308587
+    ]
+   },
+   "properties": {
+    "id": "facility.food-starbucks",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "スターバックス コーヒー",
+     "en": "Starbucks Coffee"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850713037",
+     "osm": "node/3850713037",
+     "note": "The floor guide's 7, North Concourse restaurants (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7950506,
+     35.6312581
+    ]
+   },
+   "properties": {
+    "id": "facility.food-matsumotoro",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "日比谷 松本楼",
+     "en": "Hibiya Matsumotoro"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850714281",
+     "osm": "node/3850714281",
+     "note": "The floor guide's 9, North Concourse restaurants (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7970485,
+     35.6310695
+    ]
+   },
+   "properties": {
+    "id": "facility.food-tokyo-bay-kitchen",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "東京ベイキッチン",
+     "en": "Tokyo Bay Kitchen"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/5015860117",
+     "osm": "node/5015860117",
+     "note": "The floor guide's 10, East Galleria 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7974138,
+     35.6317895
+    ]
+   },
+   "properties": {
+    "id": "facility.food-royal-cafeteria",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "ロイヤルキャフェテリア",
+     "en": "Royal Cafeteria"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3850714260",
+     "osm": "node/3850714260",
+     "note": "The floor guide's 11, East Galleria 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7977475,
+     35.6315086
+    ]
+   },
+   "properties": {
+    "id": "facility.food-genchan",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "築地食堂 源ちゃん",
+     "en": "Tsukiji Shokudo Genchan"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/5015860114",
+     "osm": "node/5015860114",
+     "note": "The floor guide's 12, East Galleria 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.79473,
+     35.62994
+    ]
+   },
+   "properties": {
+    "id": "facility.atm-entrance-hall",
+    "class": "facility",
+    "kind": "atm",
+    "name": {
+     "ja": "ATM",
+     "en": "ATM"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3182191663",
+     "osm": "node/3182191663",
+     "note": "The floor guide's G, Entrance Hall 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7946672,
+     35.6301962
+    ]
+   },
+   "properties": {
+    "id": "facility.information-entrance-hall",
+    "class": "facility",
+    "kind": "information",
+    "name": {
+     "ja": "総合案内所",
+     "en": "Information"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/5015860104",
+     "osm": "node/5015860104",
+     "note": "The floor guide's information mark, Entrance Hall 2F"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7939653,
+     35.6291328
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-west-atrium",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/4359537867",
+     "osm": "node/4359537867",
+     "note": "The floor guide's smoking mark, outside the West Atrium's south side (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7913707,
+     35.6302189
+    ]
+   },
+   "properties": {
+    "id": "facility.station-tokyo-big-sight",
+    "class": "facility",
+    "kind": "station",
+    "name": {
+     "ja": "東京ビッグサイト駅（ゆりかもめ）",
+     "en": "Tokyo Big Sight Station (Yurikamome)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3349961080",
+     "osm": "node/3349961080",
+     "note": "Elevated; the deck from the Entrance Plaza (2F) leads to it"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7917518,
+     35.634443
+    ]
+   },
+   "properties": {
+    "id": "facility.station-kokusai-tenjijo",
+    "class": "facility",
+    "kind": "station",
+    "name": {
+     "ja": "国際展示場駅（りんかい線）",
+     "en": "Kokusai-tenjijo Station (Rinkai Line)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/6214783969",
+     "osm": "node/6214783969",
+     "note": "Underground; entrances at street level"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7917309,
+     35.634295
+    ]
+   },
+   "properties": {
+    "id": "facility.station-exit-kokusai-tenjijo-2",
+    "class": "facility",
+    "kind": "stationExit",
+    "name": {
+     "ja": "国際展示場駅 出入口2",
+     "en": "Kokusai-tenjijo Station, entrance 2"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3848447088",
+     "osm": "node/3848447088",
+     "note": "OpenStreetMap ref 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7914288,
+     35.6341301
+    ]
+   },
+   "properties": {
+    "id": "facility.station-exit-kokusai-tenjijo-3a",
+    "class": "facility",
+    "kind": "stationExit",
+    "name": {
+     "ja": "国際展示場駅 出入口3",
+     "en": "Kokusai-tenjijo Station, entrance 3"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/1915336815",
+     "osm": "node/1915336815",
+     "note": "OpenStreetMap ref 3"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7920972,
+     35.6345049
+    ]
+   },
+   "properties": {
+    "id": "facility.station-exit-kokusai-tenjijo-3b",
+    "class": "facility",
+    "kind": "stationExit",
+    "name": {
+     "ja": "国際展示場駅 出入口3",
+     "en": "Kokusai-tenjijo Station, entrance 3"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3851094723",
+     "osm": "node/3851094723",
+     "note": "OpenStreetMap ref 3 (a second node)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.796568,
+     35.6313318
+    ]
+   },
+   "properties": {
+    "id": "facility.first-aid-east",
+    "class": "facility",
+    "kind": "firstAid",
+    "name": {
+     "ja": "救護室",
+     "en": "First aid room (East)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's first-aid mark: East Galleria 1F at E4's end, between a lift and the toilet block; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.795279,
+     35.6289848
+    ]
+   },
+   "properties": {
+    "id": "facility.first-aid-west",
+    "class": "facility",
+    "kind": "firstAid",
+    "name": {
+     "ja": "救護室",
+     "en": "First aid room (West)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1; the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7963578,
+     35.6310834
+    ]
+   },
+   "properties": {
+    "id": "facility.information-galleria",
+    "class": "facility",
+    "kind": "information",
+    "name": {
+     "ja": "東展示棟 案内所",
+     "en": "Information (East Halls)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's information mark and the wheelchair guide's East Information Desk: the Galleria's end by the bridge to the Entrance Hall (2F); the point is on the campus plan (https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf), page 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.794775,
+     35.6300391
+    ]
+   },
+   "properties": {
+    "id": "facility.luggage-entrance-hall",
+    "class": "facility",
+    "kind": "luggage",
+    "name": {
+     "ja": "ビジター&ビジネスセンター（荷物一時預かり）",
+     "en": "Visitor & Business Center (luggage storage)"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's F, Entrance Hall 2F; fitted on its shops B, 4, G and 2"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7950138,
+     35.6310584
+    ]
+   },
+   "properties": {
+    "id": "facility.food-daikichi",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "うどんとおむすび 大吉",
+     "en": "Udon & Omusubi Daikichi"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's 8, North Concourse restaurants (1F); fitted on its shops 5, 7 and 9"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7981695,
+     35.6322301
+    ]
+   },
+   "properties": {
+    "id": "facility.food-cc-curry",
+    "class": "facility",
+    "kind": "food",
+    "name": {
+     "ja": "カレーショップ C&C ダイニング",
+     "en": "C&C Curry Shop Dining"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's 13, East Galleria 2F; fitted on its shops C, 10, 11 and 12"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7960316,
+     35.6306596
+    ]
+   },
+   "properties": {
+    "id": "facility.smoking-galleria",
+    "class": "facility",
+    "kind": "smoking",
+    "name": {
+     "ja": "喫煙所",
+     "en": "Smoking area"
+    },
+    "levels": [
+     2
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf",
+     "note": "The floor guide's smoking mark by the Galleria's end (2F); fitted on its shops C, 10, 11 and 12"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7988522,
      35.632248
     ]
