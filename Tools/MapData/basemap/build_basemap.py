@@ -309,16 +309,14 @@ TOILETS = [
     ("facility.toilet-west-4f-05", 4, "west", True, (368.0, 286.8), "M", "E_W_all"),
     ("facility.toilet-west-4f-06", 4, "west", True, (365.3, 292.4), "W", "E_W_all"),
     # East 1F: the wheelchair guide's East page marks an accessible restroom at
-    # these toilet blocks too. Each point is about 2 pt (4-5 m) from the block's
-    # standard toilet point; -33 is the block at the Galleria's end by E4, which
-    # has no standard point from E_E_all.
+    # these toilet blocks too. Each point is about 2 pt (3-5 m) from the block's
+    # standard toilet point. The block at the Galleria's end by E4 is -07.
     ("facility.toilet-east-1f-27", 1, "east-new", False, (213.5, 470.5), "A", "wheelchair"),
     ("facility.toilet-east-1f-28", 1, "east-new", False, (243.1, 470.0), "A", "wheelchair"),
     ("facility.toilet-east-1f-29", 1, "east", False, (274.3, 486.9), "A", "wheelchair"),
     ("facility.toilet-east-1f-30", 1, "east", False, (328.5, 485.6), "A", "wheelchair"),
     ("facility.toilet-east-1f-31", 1, "east", False, (336.9, 467.3), "A", "wheelchair"),
     ("facility.toilet-east-1f-32", 1, "east", False, (399.7, 466.7), "A", "wheelchair"),
-    ("facility.toilet-east-1f-33", 1, "east", False, (452.0, 486.0), "A", "wheelchair"),
     ("facility.toilet-west-1f-14", 1, "west", False, (596.2, 380.9), "A", "wheelchair"),
     ("facility.toilet-west-4f-07", 4, "west", True, (366.7, 289.6), "A", "wheelchair"),
     ("facility.toilet-south-4f-07", 4, "south", True, (454.2, 136.0), "A", "wheelchair"),

@@ -6474,34 +6474,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     139.7962841,
-     35.631209
-    ]
-   },
-   "properties": {
-    "id": "facility.toilet-east-1f-33",
-    "class": "facility",
-    "kind": "accessibleToilet",
-    "name": {
-     "ja": "多目的トイレ",
-     "en": "Accessible toilet"
-    },
-    "levels": [
-     1
-    ],
-    "source": {
-     "kind": "official",
-     "url": "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf",
-     "note": "The venue's wheelchair guide shows a wheelchair-accessible restroom in this toilet block. The point is in the block; the campus plan does not label the room"
-    },
-    "checkedOn": "2026-12-06"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      139.7952697,
      35.6288916
     ]
