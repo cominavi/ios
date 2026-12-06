@@ -214,7 +214,8 @@ final class MapScreenModel {
     /// levels and no level switcher.
     @ObservationIgnored let levelResolver: VenueLevelResolver?
     @ObservationIgnored private let levelDefaults: UserDefaults
-    /// How venues and tables are placed; nil reads `VectorBaseMapSwitch` on
+    /// How venues and tables are placed; nil reads
+    /// `VectorBaseMapSwitch.isEnabled(forComiket:)` on
     /// each load. Tests set a registration of their own.
     @ObservationIgnored private let placementOverride: VenuePlacementSource?
     private var placementSource: VenuePlacementSource {
@@ -349,7 +350,7 @@ final class MapScreenModel {
         // The vector map draws an open hall inside the campus too, so a hall
         // opened on another day (a day change from an open hall) still needs
         // the whole campus; its scenes carry no raster to fall back on.
-        let loadsCampus = scope == .campus || VectorBaseMapSwitch.isEnabled
+        let loadsCampus = scope == .campus || VectorBaseMapSwitch.isEnabled(forComiket: eventNumber)
         sceneTask = Task { [weak self, catalog] in
             do {
                 if loadsCampus {
@@ -365,7 +366,8 @@ final class MapScreenModel {
                         do {
                             let loaded = try await catalog.mapScene(
                                 day: day,
-                                mapID: hall.externalMapId
+                                mapID: hall.externalMapId,
+                                comiketNo: eventNumber
                             )
                             try Task.checkCancellation()
                             scenes[hall.externalMapId] = loaded
@@ -414,7 +416,7 @@ final class MapScreenModel {
                     return
                 }
 
-                let scene = try await catalog.mapScene(day: day, mapID: mapID)
+                let scene = try await catalog.mapScene(day: day, mapID: mapID, comiketNo: eventNumber)
                 try Task.checkCancellation()
                 guard let self,
                     self.selectedDay == day,
@@ -528,7 +530,7 @@ final class MapScreenModel {
                 continue
             }
             do {
-                let loaded = try await catalog.mapScene(day: day, mapID: hall.externalMapId)
+                let loaded = try await catalog.mapScene(day: day, mapID: hall.externalMapId, comiketNo: eventNumber)
                 try Task.checkCancellation()
                 if selectedDay == day {
                     // Only the selected day's scenes enter the map's cache.
@@ -1109,7 +1111,7 @@ final class MapScreenModel {
         if let cached = sceneCache[sceneID] {
             return cached
         }
-        let loaded = try await catalog.mapScene(day: day, mapID: mapID)
+        let loaded = try await catalog.mapScene(day: day, mapID: mapID, comiketNo: eventNumber)
         sceneCache[loaded.id] = loaded
         return loaded
     }

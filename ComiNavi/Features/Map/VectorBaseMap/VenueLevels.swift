@@ -90,10 +90,10 @@ struct VenueLevelResolver: Sendable {
     let registration: TableRegistration?
     let hallLevels: [String: [Int]]
 
-    /// The resolver for the map as `VectorBaseMapSwitch` sets it, or nil on
-    /// the raster map, which has no levels.
+    /// The resolver for the map as `VectorBaseMapSwitch` sets it for this
+    /// Comiket, or nil on the raster map, which has no levels.
     static func current(eventNumber: Int) -> VenueLevelResolver? {
-        guard VectorBaseMapSwitch.isEnabled else { return nil }
+        guard VectorBaseMapSwitch.isEnabled(forComiket: eventNumber) else { return nil }
         return VenueLevelResolver(
             registration: .bundled(comiketNo: eventNumber),
             hallLevels: VenueLevels.bundledHallLevels

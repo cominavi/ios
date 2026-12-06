@@ -203,7 +203,9 @@ struct ContentView: View {
     /// catalog and on each return to the foreground, so the map shows it
     /// without an app update. Only the vector map draws it.
     private func refreshEventLayer() {
-        guard VectorBaseMapSwitch.isEnabled, let circle = readyDataSource else { return }
+        guard let circle = readyDataSource,
+              VectorBaseMapSwitch.isEnabled(forComiket: circle.comiket.number)
+        else { return }
         let comiketNo = EventLayerComiket.number(forCatalog: circle.comiket.number)
         Task { await EventLayerStore.shared.refresh(comiketNo: comiketNo) }
     }

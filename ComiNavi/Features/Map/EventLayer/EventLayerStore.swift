@@ -245,12 +245,17 @@ final class EventLayerStore {
     }
 }
 
-/// Which Comiket's event layer the map draws: the open catalog's, or in
-/// Debug and Staging builds the one that the launch argument
-/// `-cominavi.map.eventLayerComiket 109` names, so the C104 demo can show
-/// the C109 layer. The event layer draws only with `VectorBaseMapSwitch` on.
+/// Which Comiket's event layer the map draws: the open catalog's, or
+/// where `VectorBaseMapSwitch` is changeable the one that `defaultsKey`
+/// names, so the C104 demo can show the C109 layer. The launch argument
+/// `-cominavi.map.eventLayerComiket 109` sets it in Debug and Staging, and
+/// the Profile "Test Build" section in a TestFlight install. The event layer draws only with `VectorBaseMapSwitch` on.
 enum EventLayerComiket {
     static let defaultsKey = "cominavi.map.eventLayerComiket"
+    /// The Comiket whose event layer the Profile "Test Build" section can
+    /// draw over any catalog, for acceptance round 2 (cominavi/cominavi#86)
+    /// before that Comiket's catalog is out. It sets `defaultsKey`.
+    static let previewComiket = 109
 
     static func number(forCatalog eventNumber: Int) -> Int {
         number(forCatalog: eventNumber, build: AppEnvironment.current.build, defaults: .standard)

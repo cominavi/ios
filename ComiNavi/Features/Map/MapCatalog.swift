@@ -336,9 +336,10 @@ extension MapCatalog {
     }
 
     /// The scene the interactive map draws: without the official raster
-    /// when `VectorBaseMapSwitch` is on.
-    func mapScene(day: Int, mapID: Int) async throws -> CatalogMapScene {
-        VectorBaseMapSwitch.isEnabled
+    /// when the vector map draws this Comiket
+    /// (`VectorBaseMapSwitch.isEnabled(forComiket:)`).
+    func mapScene(day: Int, mapID: Int, comiketNo: Int) async throws -> CatalogMapScene {
+        VectorBaseMapSwitch.isEnabled(forComiket: comiketNo)
             ? try await sceneWithoutArtwork(day: day, mapID: mapID)
             : try await scene(day: day, mapID: mapID)
     }

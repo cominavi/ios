@@ -138,7 +138,11 @@ final class FavoriteMapPDFTests: XCTestCase {
         defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
         XCTAssertTrue(VectorBaseMapSwitch.isEnabled)
         // The switch is on: the interactive map's scene has no raster.
-        let interactive = try await dataSource.mapCatalog.mapScene(day: day.dayIndex, mapID: hall.externalMapId)
+        let interactive = try await dataSource.mapCatalog.mapScene(
+            day: day.dayIndex,
+            mapID: hall.externalMapId,
+            comiketNo: dataSource.comiket.number
+        )
         XCTAssertNil(interactive.artwork)
         let vectorDocument = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])
         let vectorPage = try Self.firstPageBitmap(FavoriteMapPDFRenderer.render(vectorDocument))
