@@ -55,6 +55,8 @@ PLAN_TRANSFORMS = {
     # tower's roof, which the photo shows displaced from its footprint (the
     # tower is about 58 m tall); this one is fitted on page 2 to the deck
     # itself (its skylights and edges), which lies near the ground.
+    # Use it for every point at or near the ground around the tower: on 1F the
+    # roof fit is about 21 m off.
     "conference-2f": _global((-2.7040117, -1.8921336, 3077.7676, 1.6553398, -2.8295038, 1779.1299)),
 }
 INSET_4F_OFFSET = (227.63, 90.98)
@@ -353,10 +355,10 @@ TOILETS = [
     ("facility.toilet-south-2f-03", 2, "south", 2, (678.0, 181.5), "MW", "wheelchair"),
     ("facility.toilet-south-2f-04", 2, "south", 2, (678.0, 186.0), "A", "wheelchair"),
     # 1F: the Conference Tower, west of rooms 101-102 and by rooms 103-104.
-    ("facility.toilet-conference-1f-01", 1, "conference", 1, (559.5, 482.0), "MW", "guide"),
-    ("facility.toilet-conference-1f-02", 1, "conference", 1, (561.5, 485.5), "A", "wheelchair"),
-    ("facility.toilet-conference-1f-03", 1, "conference", 1, (605.5, 475.5), "MW", "guide"),
-    ("facility.toilet-conference-1f-04", 1, "conference", 1, (605.5, 479.5), "A", "wheelchair"),
+    ("facility.toilet-conference-1f-01", 1, "conference-2f", 1, (559.5, 482.0), "MW", "guide"),
+    ("facility.toilet-conference-1f-02", 1, "conference-2f", 1, (561.5, 485.5), "A", "wheelchair"),
+    ("facility.toilet-conference-1f-03", 1, "conference-2f", 1, (605.5, 475.5), "MW", "guide"),
+    ("facility.toilet-conference-1f-04", 1, "conference-2f", 1, (605.5, 479.5), "A", "wheelchair"),
 ]
 TOILET_NAMES = {
     "M": ("トイレ（男性用）", "Toilets (men)"), "W": ("トイレ（女性用）", "Toilets (women)"),
@@ -654,7 +656,7 @@ PLAN_FACILITIES = [
      SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, between E8 and E3, at the Galleria's end by E3"),
     ("facility.smoking-west-atrium", "smoking", 1, "west", 1, (656.1, 442.9), "喫煙所", "Smoking area (West Atrium)",
      SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, south-east of the Atrium"),
-    ("facility.smoking-conference", "smoking", 1, "conference", 1, (594.2, 498.9), "喫煙所",
+    ("facility.smoking-conference", "smoking", 1, "conference-2f", 1, (594.2, 498.9), "喫煙所",
      "Smoking area (Conference Tower)", SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: by the Conference Tower"),
     ("facility.smoking-rooftop", "smoking", 4, "west", "4F", (421.0, 310.0), "喫煙所", "Smoking area (Rooftop)",
      SMOKING_PLAN_URL, "Diagram 13, page 19, 4F: on the Rooftop Exhibition Area, east of the Atrium void"),
