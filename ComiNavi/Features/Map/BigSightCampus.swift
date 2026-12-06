@@ -587,6 +587,8 @@ struct RegisteredVenueTables: Equatable, Sendable {
     /// The table whose rectangle is nearest a campus point, in metres, with
     /// the point in that table's frame.
     func nearestTable(toCampus point: CGPoint, in scene: CatalogMapScene) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        // On a table, the table a tap takes there, also where two overlap.
+        if let hit = table(atCampus: point, in: scene) { return hit }
         let locals = transforms.map { point.applying($0.inverted()) }
         let scales = transforms.map { TablePlacementFrame($0).metersPerMapPoint }
         var nearest: (table: CatalogMapTable, localPoint: CGPoint, distance: CGFloat)?

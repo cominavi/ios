@@ -298,7 +298,9 @@ function blockLabelFeatures() {
 // without tables, its name. The app moves the code to a spot free of tables
 // (VenueTableFeatures); the preview keeps the label point.
 function hallLabelFeatures() {
-  const registered = new Set(registeredHalls().map((h) => h.hall));
+  // Halls that draw tables: registered, with rows in the loaded catalog.
+  const areas = new Set(state.tables.map((t) => t.hallId));
+  const registered = new Set(registeredHalls().filter((h) => areas.has(h.areaId)).map((h) => h.hall));
   const out = [];
   for (const f of state.baseMap.features) {
     if (f.properties.class !== "label" || !f.properties.labelFor) continue;
