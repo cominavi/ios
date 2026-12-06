@@ -16,6 +16,10 @@ struct AccountDeletionScreen: View {
     @State private var showsHoldHint = false
     /// Whether the page's title has scrolled under the bar.
     @State private var showsBarTitle = false
+    /// The fade above the delete bar, about one line of the page's body
+    /// text at every text size. Read here, where the page's text size is,
+    /// not inside the bar, whose text stops growing at accessibility2.
+    @ScaledMetric(relativeTo: .body) private var barFadeHeight = BottomBarBacking.fadeHeight
 
     /// How far the page scrolls before the bar shows the title: about where
     /// the large title's baseline passes under the bar.
@@ -34,7 +38,7 @@ struct AccountDeletionScreen: View {
                 .padding(.horizontal, Spacing.screenGutter)
                 .padding(.top, Spacing.small)
                 // The last card scrolls clear of the bar's fade (iOS 26).
-                .padding(.bottom, BottomBarBacking.reach)
+                .padding(.bottom, BottomBarBacking.reach(fadeHeight: barFadeHeight))
             }
             .background(Color(uiColor: .systemGroupedBackground))
             // The page's own title scrolls away; then the bar takes it, as a
@@ -44,7 +48,7 @@ struct AccountDeletionScreen: View {
             } action: { _, isPastTitle in
                 withAnimation(.easeOut(duration: 0.15)) { showsBarTitle = isPastTitle }
             }
-            .modifier(ScrollEdges(isTopHard: showsBarTitle))
+            .modifier(ScrollEdges(isPastTitle: showsBarTitle, fadeHeight: barFadeHeight))
             .profileBottomBar { bottomBar }
             .navigationTitle(Text("Delete Account", tableName: "Profile"))
             .navigationBarTitleDisplayMode(.inline)
@@ -247,7 +251,7 @@ struct AccountDeletionScreen: View {
         // At the largest text sizes the bar took 40% of the screen and left
         // half of it for the page it confirms; capped, it stays readable.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .modifier(BottomBarBacking())
+        .modifier(BottomBarBacking(fadeHeight: barFadeHeight))
     }
 
     /// One line under the control that changes its words but never its
@@ -452,22 +456,49 @@ struct DeletionDivider: View {
     }
 }
 
-/// On iOS 26 the bars over a scrolled page fade the content only softly, so
-/// the cards' headings ran under the close button. Once the page's title has
-/// scrolled away the top edge is hard, which gives the bar a solid backing;
-/// at the top it stays soft, so the sheet shows no bar slab over nothing.
-/// The bottom edge effect is hidden: its soft style blurred card text behind
-/// the caption under the delete control, and its hard style cut the last
-/// visible row through its glyphs. `BottomBarBacking` ends the page there
-/// instead. iOS 18's bars do this by themselves.
+/// On iOS 26 the bars over a scrolled page only blur the content, so card
+/// text ran on under the close button and the inline title, blurred but
+/// readable, and at large text sizes as big ghosted letters. Once the page's
+/// title has scrolled away the top bar is backed the way the delete bar is:
+/// the page's own background, and under it a fade of one body line, so the
+/// cards dissolve into the bar instead of showing through it or being cut
+/// at its edge. At the top of the page the bar stays clear with the soft
+/// edge, so the sheet shows no slab over nothing. The bottom edge effect is
+/// hidden: its soft style blurred card text behind the caption under the
+/// delete control, and its hard style cut the last visible row through its
+/// glyphs. `BottomBarBacking` ends the page there instead. iOS 18's bars do
+/// this by themselves.
 private struct ScrollEdges: ViewModifier {
-    let isTopHard: Bool
+    let isPastTitle: Bool
+    /// The fade under the top bar, the same scaled height as the one above
+    /// the delete bar.
+    let fadeHeight: CGFloat
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
+            let page = Color(uiColor: .systemGroupedBackground)
             content
-                .scrollEdgeEffectStyle(isTopHard ? .hard : .soft, for: .top)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectHidden(isPastTitle, for: .top)
                 .scrollEdgeEffectHidden(true, for: .bottom)
+                .toolbarBackground(page, for: .navigationBar)
+                .toolbarBackgroundVisibility(isPastTitle ? .visible : .hidden, for: .navigationBar)
+                .overlay(alignment: .top) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: page, location: 0),
+                            .init(color: page.opacity(0.5), location: 0.6),
+                            .init(color: page.opacity(0), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: fadeHeight)
+                    .opacity(isPastTitle ? 1 : 0)
+                    // The fade lies over the page: touches go through to it.
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
         } else {
             content
         }
@@ -480,18 +511,28 @@ private struct ScrollEdges: ViewModifier {
 /// line of text, and the caption sits on a clean surface. iOS 18's bar is
 /// already opaque.
 private struct BottomBarBacking: ViewModifier {
+    /// The fade's height at the default text size, about one line of body
+    /// text. The page scales it with its text (`@ScaledMetric`), so at every
+    /// size the last visible line dissolves whole instead of being cut
+    /// through its letters.
+    static let fadeHeight: CGFloat = Spacing.xxLarge
+
     /// More than the bar's bottom padding and the largest home-indicator
     /// inset together.
     private static let overhang: CGFloat = 120
 
-    /// The fade, then a clear band of page above the capsule, so nothing
+    /// A clear band of page between the fade and the capsule, so nothing
     /// half-faded touches the control.
-    private static let fadeHeight: CGFloat = Spacing.xxLarge
     private static let clearBand: CGFloat = Spacing.small
 
     /// How far above the capsule the backing reaches. The page's bottom
     /// padding is this, so the last card scrolls fully clear of it.
-    static let reach: CGFloat = fadeHeight + clearBand
+    static func reach(fadeHeight: CGFloat) -> CGFloat {
+        fadeHeight + clearBand
+    }
+
+    /// The fade's height at the page's text size.
+    let fadeHeight: CGFloat
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
@@ -507,7 +548,7 @@ private struct BottomBarBacking: ViewModifier {
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    .frame(height: Self.fadeHeight)
+                    .frame(height: fadeHeight)
                     page
                 }
                 // `profileBottomBar` insets the bar by `Spacing.large` on
@@ -515,7 +556,7 @@ private struct BottomBarBacking: ViewModifier {
                 // ignoring the safe area does not reach past it there, so
                 // the backing runs on past the bottom of the sheet, which
                 // clips it.
-                .padding(.top, -Self.reach)
+                .padding(.top, -Self.reach(fadeHeight: fadeHeight))
                 .padding(.horizontal, -Spacing.large)
                 .padding(.bottom, -Self.overhang)
                 // The fade lies over the page: touches go through to it.
