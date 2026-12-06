@@ -62,8 +62,9 @@ except in the documented exceptions below.
 | `Font.spaceCode` | `.headline.monospacedDigit()` | Space codes such as `東A01a`. |
 
 `Font.focusedSurfaceTitle` (`.largeTitle`, rounded, bold) is the one
-non-system role. It is only the hero title of a `FocusedActionSurface`
-("Downloading catalog"). It still scales with Dynamic Type.
+non-system role. It is only the hero title of a one-message screen: a
+`FocusedActionSurface` ("Downloading catalog"), the Shared Plans intro, and
+the Delete Account sheet. It still scales with Dynamic Type.
 
 Exceptions to Dynamic Type: map chrome that is drawn in map coordinates
 (`MapView`, `UnifiedBigSightMapView`), venue badges (`BigSightVenueBadge`), and
@@ -119,6 +120,7 @@ Rules:
 | Inset button | `.buttonStyle(.insetAction)` | Tertiary fill, primary text. The secondary action inside a card or a `List` row, where the secondary fill would vanish. |
 | Tertiary button | `.buttonStyle(.tertiaryAction)` | Accent text, no fill ("Show on map"). |
 | Destructive button | `.buttonStyle(.destructiveAction)` | Red text on a 0.12 red fill. Use with `Button(role: .destructive)`. |
+| Hold to confirm | `HoldToConfirmButton(title:accessibilityTitle:onConfirm:onReleaseEarly:)` | A red capsule that fills while held and confirms after 1.5 s, for an action that can't be undone, in place of a confirmation alert. Opaque (`DestructiveCapsule`), so it can sit in a bottom bar over content. Letting go early empties it; say "Keep holding" in the caption under it. VoiceOver activates it at once. |
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
 | Button row | `AdaptiveButtonRow { … }` | Equal widths, or a column when a title would wrap. |
 | Chip | `.buttonStyle(.chip(selected:))` | 32 pt capsule, 44 pt hit area, one line. Tones: `.neutral` on a grouped background, `.inset` inside a card or `Form` row, `.accentTint` for tags. Do not draw a chip with `.bordered` or your own padding. |

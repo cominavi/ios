@@ -66,6 +66,10 @@ These launch arguments change a scenario for Profile work:
 - `-cominavi-scenario-plans slow` makes every Shared Plans request take
   3 s instead of 120 ms, so loading states stay on screen long enough to
   see, for example "Checking your plans…" in Delete Account.
+- `-cominavi-scenario-plans offline` makes every Shared Plans request fail
+  as if the iPhone were offline, so screens show what they say when the plan
+  list can't be fetched, for example Delete Account's "Your plans couldn't
+  be checked just now."
 - `-cominavi-notifications authorized|denied|not-determined` makes
   Notification Settings report that system permission instead of asking the
   simulator.

@@ -754,86 +754,6 @@
         }
       }
     },
-    "%@ · %lld other people" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@ · %lld other person"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@ · %lld other people"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@・他%lld人"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 다른 %lld명"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 其他 %lld 人"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 其他 %lld 人"
-          }
-        }
-      }
-    },
-    "%@ · Members couldn't be loaded" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Members couldn't be loaded"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@・メンバーを読み込めませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 멤버를 불러오지 못했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 无法载入成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 無法載入成員"
-          }
-        }
-      }
-    },
     "%lld accounts" : {
       "localizations" : {
         "en" : {
@@ -1150,6 +1070,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld/%lld 個字元"
+          }
+        }
+      }
+    },
+    "%lld plans end for everyone in them" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld plan ends for everyone in it"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld plans end for everyone in them"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件のプランが全員分削除されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜 %lld개가 모든 멤버에게서 삭제됩니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个计划将对所有成员删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個計畫將對所有成員刪除"
           }
         }
       }
@@ -2418,6 +2384,40 @@
         }
       }
     },
+    "Circle.ms is a separate account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms is a separate account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.msは別のアカウントです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms는 별도의 계정입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 是独立的账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 是獨立的帳號"
+          }
+        }
+      }
+    },
     "Circle.ms asked you to sign in again. Copying is paused until you do." : {
       "localizations" : {
         "en" : {
@@ -3302,40 +3302,6 @@
         }
       }
     },
-    "Delete" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除"
-          }
-        }
-      }
-    },
     "Delete Account" : {
       "localizations" : {
         "en" : {
@@ -3400,40 +3366,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除帳號…"
-          }
-        }
-      }
-    },
-    "Delete your ComiNavi account?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete your ComiNavi account?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNaviアカウントを削除しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 계정을 삭제할까요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要删除你的 ComiNavi 账户吗？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要刪除你的 ComiNavi 帳號嗎？"
           }
         }
       }
@@ -4220,6 +4152,40 @@
         }
       }
     },
+    "Hold to Delete Account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold to Delete Account"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しでアカウントを削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "길게 눌러 계정 삭제"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住以删除账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住以刪除帳號"
+          }
+        }
+      }
+    },
     "Images" : {
       "localizations" : {
         "en" : {
@@ -4386,6 +4352,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收件匣"
+          }
+        }
+      }
+    },
+    "Keep holding until the button fills." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep holding until the button fills."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボタンがいっぱいになるまで押し続けてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버튼이 가득 찰 때까지 계속 누르세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请持续按住，直到按钮填满"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請持續按住，直到按鈕填滿"
           }
         }
       }
@@ -4658,6 +4658,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將與 %@ 的目錄進行比對"
+          }
+        }
+      }
+    },
+    "Members couldn't be loaded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members couldn't be loaded"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メンバーを読み込めませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멤버를 불러오지 못했습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法载入成员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入成員"
           }
         }
       }
@@ -5002,6 +5036,40 @@
         }
       }
     },
+    "No plan ends for anyone else" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plan ends for anyone else"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの人のプランがなくなることはありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 사람의 플랜은 삭제되지 않습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不会有其他人的计划被删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不會有其他人的計畫被刪除"
+          }
+        }
+      }
+    },
     "No unread notifications" : {
       "localizations" : {
         "en" : {
@@ -5100,40 +5168,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不是這個社團"
-          }
-        }
-      }
-    },
-    "Not affected" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not affected"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影響しないもの"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "영향을 받지 않는 항목"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不受影响的内容"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不受影響的內容"
           }
         }
       }
@@ -5988,6 +6022,40 @@
         }
       }
     },
+    "Plans you own end for everyone in them" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans you own end for everyone in them"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分がオーナーのプランは全員分削除されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 소유한 플랜은 모든 멤버에게서 삭제됩니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你拥有的计划将对所有成员删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你擁有的計畫將對所有成員刪除"
+          }
+        }
+      }
+    },
     "Plans you own, archived ones included" : {
       "localizations" : {
         "en" : {
@@ -6596,6 +6664,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享計畫"
+          }
+        }
+      }
+    },
+    "Shared with %lld other people" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Shared with %lld other person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Shared with %lld other people"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他%lld人と共有中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 %lld명과 공유 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与其他 %lld 人共享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與其他 %lld 人共享"
           }
         }
       }
@@ -7552,36 +7666,36 @@
         }
       }
     },
-    "These plans are deleted for everyone. To keep one going, make someone else the owner first." : {
+    "They're deleted for everyone in them." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "These plans are deleted for everyone. To keep one going, make someone else the owner first."
+            "value" : "They're deleted for everyone in them."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これらのプランは全員分削除されます。続けたい場合は先に他の人をオーナーにしてください。"
+            "value" : "メンバー全員の分が削除されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 플랜은 모든 멤버에게서 삭제됩니다. 계속 사용하려면 먼저 다른 사람을 소유자로 지정하세요."
+            "value" : "모든 멤버에게서 삭제됩니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些计划将对所有人删除。如需保留，请先将其他人设为所有者"
+            "value" : "将对所有成员删除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些計畫將對所有人刪除。如需保留，請先將其他人設為所有者"
+            "value" : "將對所有成員刪除"
           }
         }
       }
@@ -7888,6 +8002,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法使用這張照片，請換一張"
+          }
+        }
+      }
+    },
+    "Those plans go on without you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Those plans go on without you."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランはほかのメンバーで続きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜은 다른 멤버들과 계속 이어집니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些计划会在没有你的情况下继续"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些計畫會在沒有你的情況下繼續"
+          }
+        }
+      }
+    },
+    "To keep it going, first make someone else its owner in Shared Plans." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To keep it going, first make someone else its owner in Shared Plans."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランを続けたい場合は、先に共有プランでほかの人をオーナーにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 사용하려면 먼저 공유 플랜에서 다른 사람을 이 플랜의 소유자로 지정하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需保留，请先在共享计划中将其他人设为它的所有者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需保留，請先在共享計畫中將其他人設為它的所有者"
+          }
+        }
+      }
+    },
+    "To keep one going, first make someone else its owner in Shared Plans." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To keep one going, first make someone else its owner in Shared Plans."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続けたいプランは、先に共有プランでほかの人をオーナーにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 사용하려면 먼저 공유 플랜에서 다른 사람을 소유자로 지정하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需保留，请先在共享计划中将其他人设为所有者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需保留，請先在共享計畫中將其他人設為所有者"
           }
         }
       }
@@ -8436,6 +8652,40 @@
         }
       }
     },
+    "What stays" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What stays"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残るもの"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유지되는 항목"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将保留的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將保留的內容"
+          }
+        }
+      }
+    },
     "What's deleted" : {
       "localizations" : {
         "en" : {
@@ -8670,6 +8920,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
+          }
+        }
+      }
+    },
+    "You can delete once your plans are checked." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can delete once your plans are checked."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランの確認が終わると削除できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜 확인이 끝나면 삭제할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计划检查完成后即可删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計畫檢查完成後即可刪除"
           }
         }
       }
@@ -8982,6 +9266,40 @@
         }
       }
     },
+    "Your account and what's saved in it are removed from ComiNavi. This can't be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account and what's saved in it are removed from ComiNavi. This can't be undone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウントと保存したデータがComiNaviから削除されます。元に戻すことはできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정과 저장된 데이터가 ComiNavi에서 삭제됩니다. 되돌릴 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的账户和其中保存的内容将从 ComiNavi 中删除。此操作无法撤销"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的帳號和其中儲存的內容將從 ComiNavi 中刪除。此操作無法復原"
+          }
+        }
+      }
+    },
     "Your account wasn't deleted. Try again." : {
       "localizations" : {
         "en" : {
@@ -9027,7 +9345,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.msのアカウントとそのお気に入り"
+            "value" : "Circle.msのアカウントとお気に入り"
           }
         },
         "ko" : {
@@ -9356,6 +9674,40 @@
         }
       }
     },
+    "Your name, photo and ways to sign in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name, photo and ways to sign in"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前、写真、ログイン方法"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름, 사진, 로그인 방법"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字、照片和登录方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字、照片和登入方式"
+          }
+        }
+      }
+    },
     "Your new name hasn't been saved to ComiNavi yet." : {
       "localizations" : {
         "en" : {
@@ -9522,6 +9874,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在已加入計畫中的成員身分"
+          }
+        }
+      }
+    },
+    "Your plans couldn't be checked just now. To keep one going, first make someone else its owner in Shared Plans." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plans couldn't be checked just now. To keep one going, first make someone else its owner in Shared Plans."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いまはプランを確認できませんでした。続けたいプランは、先に共有プランでほかの人をオーナーにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 플랜을 확인할 수 없었습니다. 계속 사용하려면 먼저 공유 플랜에서 다른 사람을 소유자로 지정하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法检查你的计划。如需保留，请先在共享计划中将其他人设为所有者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫時無法檢查你的計畫。如需保留，請先在共享計畫中將其他人設為所有者"
           }
         }
       }
