@@ -73,6 +73,29 @@ class BaseMapTests(unittest.TestCase):
         warnings = messages(checks.check_basemap(self.base), "warning")
         self.assertTrue(any("not reached from the main network" in w and "hall.w1 (1F)" in w for w in warnings), warnings)
 
+    def test_landings_join_levels_where_the_point_does_not(self) -> None:
+        # The point stays far from both floors; a landing on each floor joins them.
+        for f in self.base["features"]:
+            if f["properties"]["id"] == "walkway.entrance-plaza":
+                f["geometry"]["coordinates"] = [[[139.7945, 35.6286], [139.7955, 35.6286], [139.7955, 35.6292],
+                                                  [139.7945, 35.6292], [139.7945, 35.6286]]]
+        stairs = feature(self.base, "vertical.plaza-stairs-1")
+        stairs["geometry"]["coordinates"] = [139.7931, 35.6299]
+        stairs["properties"]["landings"] = {"1": [139.7952, 35.6289], "2": [139.7952, 35.6289]}
+        warnings = messages(checks.check_basemap(self.base), "warning")
+        self.assertFalse(any("vertical.plaza-stairs-1" in w for w in warnings), warnings)
+        self.assertFalse(any("walkway.entrance-plaza (2F)" in w for w in warnings), warnings)
+
+    def test_landing_on_a_level_the_way_up_lacks_fails(self) -> None:
+        feature(self.base, "vertical.plaza-stairs-1")["properties"]["landings"] = {"4": [139.7952, 35.6289]}
+        self.assertIn("vertical.plaza-stairs-1: has landings on level ['4'], which are not in its levels",
+                      messages(checks.check_basemap(self.base)))
+
+    def test_landing_with_too_many_decimals_fails(self) -> None:
+        feature(self.base, "vertical.plaza-stairs-1")["properties"]["landings"] = {"1": [139.79521234, 35.6289]}
+        self.assertTrue(any("vertical.plaza-stairs-1: position" in e and "decimals" in e
+                            for e in messages(checks.check_basemap(self.base))))
+
     def test_main_network_is_the_halls_not_the_largest(self) -> None:
         # A chain of street paths, more spaces than the halls' network, that joins nothing.
         template = feature(self.base, "walkway.entrance-plaza")

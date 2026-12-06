@@ -15,7 +15,7 @@
 | Toilets (`TOILETS`) | The venue's per-building plans [`E_E_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_E_all.pdf), [`E_W_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_W_all.pdf), [`E_S_all.pdf`](https://www.bigsight.jp/organizer/facilities/pdf/E_S_all.pdf) | Each toilet label has a leader line to its room. Each drawing (1F; 4F for West and South) is registered to the campus plan by an affine transform fitted on the two line drawings (OpenCV ECC); the leader ends are stored in campus plan coordinates. Men's and women's rooms less than 6 points apart are one point; the name tells men's, women's or both. The venue's [wheelchair guide](https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf) marks the toilet blocks with a wheelchair-accessible restroom; each gets an `accessibleToilet` point. The building plans do not cover 2F or the Conference Tower: there the floor guide and the wheelchair guide show the restrooms, their marks are placed by an affine transform fitted on the OpenStreetMap shops of the same floor (residuals 5–13 m), and each point is in the toilet block that the campus plan draws nearest (about ±10 m). Ids are fixed in the table |
 | Other facilities (`OSM_FACILITIES`, `PLAN_FACILITIES`, `GUIDE_FACILITIES`) | The venue's floor guide, [`bigsight_map_color_j.pdf`](https://www.bigsight.jp/download/pdf/bigsight_map_color_j.pdf) (an axonometric drawing, not to scale), says what is where. OpenStreetMap (`osm-facilities.json`) gives the position where it has the place. The smoking areas come from Diagram 13 of the venue's [facilities manual](https://www.bigsight.jp/organizer/download/pdf/E_facilities_manual.pdf), page 19 | 19 points from OpenStreetMap: shops, food, the Entrance Hall ATM and information desk, the two stations, the garden toilets. 10 points on the campus plan: the two first-aid rooms and the East information desk, read from where the venue's documents draw them among plan features (about ±10 m); 7 smoking areas, from Diagram 13 registered to the plan floor by floor (OpenCV ECC). 3 points from an affine transform of the floor guide fitted on the OpenStreetMap shops of the same floor (residuals 1–17 m) |
 | Connecting Bridge and the covered walkway to the Entrance Hall | GSI aerial photo (`seamlessphoto`, zoom 18); both appear on the campus plan, 2F | Traced on the photo, because the plan draws them several metres off |
-| Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight, 15 m from each end |
+| Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight, with `landings` at its two end nodes (1F: the foot on the East Promenade; 2F: the top on the bridge) |
 | Street-level paths (1F, `OSM_PATHS`) | OpenStreetMap footways (`osm-paths.json`): sidewalks, crossings and promenades at street level | Line walkways of kind `path`, as mapped. The parts follow the C109 event layer's 1F routes between the stations, the parking and the halls: the segments within 8 m of a route, the shortest footway path between a route's vertices where it is at most 1.3 times the route, and the shortest links that join the rest into one network. They are not in the site boundary |
 | Site boundary | Union of the buildings, halls and walkways, closed over gaps under 50 m | Computed |
 
@@ -91,7 +91,8 @@ Entrance Plaza and everything around it. On 4F the Atrium
 gallery, the Rooftop and the corridor join W3 and W4, and the South Halls 4F
 passage joins S3 and S4 through their lobbies. On 1F, 63 street-level paths
 (about 3.3 km) lead from the stations, the parking and the TFT building to the
-Yagura Bridge north stairs. `check.py` finds every hall in one network.
+Yagura Bridge north stairs. `check.py` finds every hall and every path in one
+network.
 
 Not yet:
 
@@ -99,10 +100,6 @@ Not yet:
   are drawn), and those of the Conference Tower above
   2F, inside E7/E8, north of the Atrium and along the walkway from the
   Connecting Bridge.
-- a link between the street paths and the venue. The paths end at the foot of
-  the Yagura Bridge north stairs, but the stairs' point is the middle of the
-  31 m flight, 15 m from both ends, so `check.py` warns that the paths are not
-  reached. A way up needs a landing point for each floor to fix this.
 - on-site outdoor walkways on 1F. The ground around the halls (the East halls' outdoor
   doors, the parking aprons, the garden) has no walkway, so the C109 East
   entrance is 96 m from the nearest path; a building outline for the
