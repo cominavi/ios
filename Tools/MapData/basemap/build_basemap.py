@@ -387,8 +387,9 @@ WALKWAYS = [
      "南2ホール入口ロビー（2階）", "S2 entrance lobby, 2F",
      "Between the South Halls 2F passage and the top of the S2 entrance escalators and stairs"),
     ("walkway.south-2f-passage", "corridor", [2], 2, "south",
-     [(678.0, 137.0), (686.0, 137.0), (686.0, 255.0), (683.5, 262.0), (683.0, 402.0), (669.0, 402.0),
-      (669.0, 396.5), (675.5, 396.5), (675.5, 262.0), (678.0, 255.0)],
+     # West edge: the wall of the South building (x 681) as far as its corner (y 246.5).
+     [(681.0, 137.0), (686.0, 137.0), (686.0, 255.0), (683.5, 262.0), (683.0, 402.0), (669.0, 402.0),
+      (669.0, 396.5), (675.5, 396.5), (675.5, 262.0), (678.0, 255.0), (678.0, 246.5), (681.0, 246.5)],
      "南展示棟2階連絡通路", "South Halls 2F passage",
      "2F, from the Event Plaza north along the east side of the South building to its far end"),
     ("walkway.u11-deck", "deck", [2], 2, "conference-2f",
