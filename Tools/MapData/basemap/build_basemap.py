@@ -8,9 +8,9 @@ feature:
   photo (`measure_outlines.py` prints the offset of each edge).
 - Halls and walkways are traced on Tokyo Big Sight's official campus plan
   (`Facility_all_df.pdf`, page 1 = 1F, page 2 = 2F, with the 4F insets on
-  page 1) in PDF points of the rotated page. Each building has its own affine
-  transform from plan points to the aerial photo, fitted on that building's
-  walls (see `PLAN_TRANSFORMS`). The transforms map plan points to Web
+  page 1) in PDF points of the rotated page. Each building has its own
+  transform from plan points to the aerial photo, with no shear (a turn and
+  one scale per plan axis; see `PLAN_TRANSFORMS`). The transforms map plan points to Web
   Mercator pixels at zoom 18, the GSI tile grid.
 
 Usage:
@@ -34,30 +34,52 @@ ZOOM = 18
 
 # Plan point (x, y) -> Web Mercator pixel at zoom 18:
 #   px = a*x + b*y + c, py = d*x + e*y + f
-# Fitted by maximising the correlation of the plan's lines with the edges of
-# the aerial photo, one fit per building. "*-4f" is the 4F inset of page 1,
-# drawn on the plan displaced by (-227.63, -90.98) points (its leader lines).
+# One transform per building, fitted by maximising the correlation of the
+# plan's lines with the edges of the aerial photo. "*-4f" is the 4F inset of
+# page 1, drawn on the plan displaced by (-227.63, -90.98) points (its leader
+# lines).
+#
+# The transforms have no shear: the plan's x and y axes are at right angles on
+# the ground, so the halls, drawn as rectangles on the plan, are rectangles on
+# the map. Only the scales differ: the PDF is drawn about 7.5 % larger along
+# its y axis than along its x axis (the photo puts the East building's long
+# walls 258-263 m apart, 158.3 plan units: 1.64 m a unit, against 1.53 along
+# x), while its circles are drawn round. A free affine fit took a 2.2° shear
+# as well: the hall walls along the plan's x axis lay 2.2° off the walls of
+# the OpenStreetMap footprints and the photo, which meet at right angles. The
+# y axis of those fits agrees with both to 0.3°, so each transform keeps it,
+# with both scales, and turns the x axis to a right angle with it about the
+# middle of the building's features, where the fit was best held. The
+# "east-new" fit (E7 and E8) also had its y axis 1.28° off its building's
+# OpenStreetMap walls (123.63°, which the photo confirms to 1°), so it is
+# turned by those 1.28° about the same point.
 _TILE_ORIGIN = (232865 * 256, 103267 * 256)
 
 
-def _global(p):
-    a, b, c, d, e, f = p
-    return (a, b, c + _TILE_ORIGIN[0], d, e, f + _TILE_ORIGIN[1])
+def _orthogonal(rotation, scale_x, scale_y, plan_point, pixel):
+    """Rotation (degrees, of the plan's x axis on the photo, clockwise as the
+    photo's y runs down), pixels per plan unit along x and along y, and one
+    plan point with its pixel on the photo (relative to `_TILE_ORIGIN`)."""
+    t = math.radians(rotation)
+    a, d = scale_x * math.cos(t), scale_x * math.sin(t)
+    b, e = -scale_y * math.sin(t), scale_y * math.cos(t)
+    (x, y), (px, py) = plan_point, pixel
+    return (a, b, _TILE_ORIGIN[0] + px - a * x - b * y, d, e, _TILE_ORIGIN[1] + py - d * x - e * y)
 
 
 PLAN_TRANSFORMS = {
-    "east": _global((-2.6872815, -1.8620361, 3027.7588, 1.6304133, -2.8222552, 1754.8000)),
-    "east-new": _global((-2.7172895, -1.8089539, 3002.5265, 1.5798946, -2.8565694, 1771.3096)),
-    "west": _global((-2.7065817, -1.8877329, 3051.7640, 1.6511345, -2.8324417, 1746.1057)),
-    "conference": _global((-2.7082557, -1.8848578, 3052.4173, 1.6483873, -2.8343558, 1748.2396)),
-    "south": _global((-2.7060114, -1.8887110, 3043.5240, 1.6520692, -2.8317897, 1732.3841)),
+    "east": _orthogonal(146.5844, 3.1432037, 3.3811689, (366.3, 476.45), (1156.24, 1007.36)),
+    "east-new": _orthogonal(146.3755, 3.1432036, 3.3811689, (211.7, 496.12), (1529.82, 688.57)),
+    "west": _orthogonal(146.3178, 3.1704621, 3.4038598, (624.37, 391.49), (622.83, 1668.15)),
+    "conference": _orthogonal(146.3759, 3.1704621, 3.4038598, (610.0, 470.0), (514.50, 1421.61)),
+    "south": _orthogonal(146.2980, 3.1704622, 3.4038599, (660.55, 338.1), (617.49, 1866.23)),
     # The 2F decks around the Conference Tower. The "conference" fit follows the
     # tower's roof, which the photo shows displaced from its footprint (the
     # tower is about 58 m tall); this one is fitted on page 2 to the deck
     # itself (its skylights and edges), which lies near the ground.
     # Use it for every point at or near the ground around the tower: on 1F the
     # roof fit is about 21 m off.
-    "conference-2f": _global((-2.7040117, -1.8921336, 3077.7676, 1.6553398, -2.8295038, 1779.1299)),
+    "conference-2f": _orthogonal(146.2287, 3.1704620, 3.4038598, (617.4, 499.85), (462.53, 1386.81)),
 }
 INSET_4F_OFFSET = (227.63, 90.98)
 # Page 2 (2F) is page 1 moved by (-3.4, -68.6) points (matched on the walls of

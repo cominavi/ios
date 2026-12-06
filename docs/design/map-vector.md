@@ -148,7 +148,11 @@ pharmacies are not drawn.
 ## Registration: placing tables
 
 The official map of a hall is not drawn to scale, so tables are placed with one
-affine transform per hall, fitted to the hall's inner corners.
+transform per hall, fitted to the hall's inner corners. The transform has no
+shear: a turn and one scale along each map axis, so the map's axes stay at
+right angles and every table row stays square to the walls. (A free affine fit
+of four corners read off two drawings took up a shear of about 2°, and the
+halls looked crooked.)
 
 - Units: the catalog's high-resolution map units, `ComiketLayoutWC.xpos2` and
   `ypos2`, the same the app reads today. A table is `tableWidth` × `tableHeight`
@@ -156,16 +160,17 @@ affine transform per hall, fitted to the hall's inner corners.
 - A hall is a row of `ComiketAreaWC` with a non-empty `allFilename` (for example
   `東１`, `西２`). Tables belong to it by `ComiketLayoutWC.hallId`.
 - Each hall has four or more control points: a corner in map units and the same
-  corner on the aerial photo. The fit is least squares in local metres; the stored
+  corner on the aerial photo. The fit is least squares in local metres
+  (`mapdata.fit_orthogonal`, `fitOrthogonal` in the tool); the stored
   result is the matrix in degrees, so both the app and the tool use it directly:
   `lng = a·x + b·y + c`, `lat = d·x + e·y + f`.
 - The file stores each point's residual and the root mean square, in metres.
 - Regions: the official map is not to scale along some walls (the E7 diagonal
-  wall, the West Atrium side of W1 and W2), so no single affine keeps every
+  wall, the West Atrium side of W1 and W2), so no single transform keeps every
   table inside the walls there. A hall may list `regions`. Each region names
   block names (`ComiketBlockWC.name`) and, optionally, `spaces: [first, last]`,
-  with its own control points (three fix the transform exactly; four or more
-  are a least-squares fit), transform and RMS. A table uses the first region
+  with its own control points (three or more, a least-squares fit with no
+  shear), transform and RMS. A table uses the first region
   that lists its block and, with `spaces`, its space number. Every other table
   uses the hall's own transform, which stays required.
 
@@ -303,7 +308,7 @@ The whole venue fits a phone screen at about zoom 15.5.
 | One base map file with a `class` property, not one file per layer. | One source with filtered style layers is the simplest to load in the app and the tool; the file stays small (hundreds of features). |
 | `levels` is an array on every feature. | Stairs, escalators and elevators exist on several levels; one filter expression works for every layer. |
 | Levels are 1, 2 and 4, default 1. | These are the levels that the halls and walkways in use are on. 1F has most halls (#70 decision 7). |
-| Tables are not stored; a fitted affine per hall places them. | The catalog is the user's own download and changes per Comiket. The official map is not to scale, so a per-hall fit to the inner corners keeps every table inside its hall. |
+| Tables are not stored; a fitted transform with no shear per hall places them. | The catalog is the user's own download and changes per Comiket. The official map is not to scale, so a per-hall fit to the inner corners keeps every table inside its hall. |
 | Per-block regions with their own transform, inside a hall. | The official map is not to scale along slanted and atrium walls; per-block regions keep every table inside the walls without a tolerance or hall outlines moved off the floor plans. |
 | The transform maps high-resolution units straight to degrees. | The app and the tool apply six numbers with no projection code; over one hall the error of a linear map in degrees is far below a centimetre. |
 | `source` and `checkedOn` on every feature, also in the base map. | Accuracy first (#70 decision 3). It also lets #76 list what was checked and when. |
