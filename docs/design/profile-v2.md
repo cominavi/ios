@@ -13,9 +13,10 @@ References: `audit` = the overhaul's Profile audit (problem IDs such as B1, E3, 
 1. **Settings are the real system list** (dx Rule 3). Every settings screen is an inset-grouped `List` with `Section` headers and footers, `NavigationLink` for chevrons, `LabeledContent` for trailing values, `Toggle` for switches, `Picker(.menu)` for a choice of values, `Link` for web pages. Nothing hand-draws a row, a separator or a chevron.
 2. **One row look on the root.** Every Profile root row has a leading icon plate (§2) so separators start under the title. Pages below the root use plain system rows without plates, as Settings' detail pages do. Destructive rows are red text with no icon, alone in their section. Accent colour appears only on toggles and in the one primary button of a flow.
 3. **A row that is off says why in its section footer.** A disabled row greys its own subtitle, so the reason goes where it stays readable. A row is turned off only for a fact that is known (signed out, no catalog open). When a state could not be read (the server is unreachable), the row stays on and the tap reports what happened where it happened.
-4. **Pushes are places, sheets are tasks.** Account, Inbox, Notification Settings, Circle.ms, Find Circles from X, Comiket Tools pages, Storage and the attention page are pushes. Sign in, the photo crop, Report a Problem and Delete Account are sheets or covers. Sign out and discards are confirmation dialogs. Name and photo are edited in place on Account.
+4. **Pushes are places, sheets are tasks.** Account, Inbox, Notification Settings, Circle.ms, Find Circles from X, Comiket Tools pages, Storage and the attention page are pushes. Sign in, the photo crop, Report a Problem and Delete Account are sheets or covers. Nothing in Profile asks with a system alert or confirmation dialog: a small destructive step asks in place (§1.7), Sign Out asks in a small sheet (§4.5), and clearing the X results is undone rather than asked (§4.9.4). Name and photo are edited in place on Account.
 5. **Profile owns** account identity, name and photo, the notification inbox and settings, the Circle.ms link and favorites copy, and the Comiket Tools entry points (AGENTS "iOS navigation"), which include the favorites tools Printable Map and Color Labels.
 6. **Sync internals never reach the main list.** Unsent changes and rejected favorite writes become one "Needs Your Attention" row with plain words.
+7. **A destructive step asks in place.** Remove Photo, Discard Change, Discard Changes, Remove Catalog and Clear Images replace the control that asked with an `InlineConfirmation` (design system): a `.headline` question, one `.subheadline` secondary sentence that says what happens, and **Cancel** (`.insetAction`) beside the action (`.destructiveAction`) in an `AdaptiveButtonRow`, Cancel leading as in an alert. The swap cross-fades in 0.2 s (none with Reduce Motion), and VoiceOver moves to the question. Cancel brings the control back where it was.
 
 ## 2. Row anatomy
 
@@ -34,7 +35,7 @@ References: `audit` = the overhaul's Profile audit (problem IDs such as B1, E3, 
 Profile (tab root, large title "Profile" / 「プロフィール」)
 ├─ push   Account (name and photo in place)                  §4.2, §4.3
 │   ├─ cover  Move and Scale (crop)                           §4.4
-│   ├─ dialog Sign Out                                        §4.5
+│   ├─ sheet  Sign Out (sized to its content)                 §4.5
 │   └─ sheet  Delete Account                                  §4.6
 ├─ push   Needs Your Attention (only when something does)     §4.14
 ├─ push   Inbox                                               §4.7.1
@@ -125,7 +126,7 @@ A real `NavigationLink` row in its own section, like the Apple Account row in Se
 Push. Inline title "Account" / 「アカウント」. `List`, inset grouped. The only things friends see, the name and the photo, are edited right here.
 
 1. **Photo and name** (two sections, so the Name card keeps its own rounded corners):
-   - A clear row in a section of its own, centred: the avatar at 88 pt and under it **Change Photo** / 「写真を変更」, a `Menu` (accent text colour, 44 pt): "Choose Photo" / 「写真を選択」, "Take Photo" / 「写真を撮る」 (hidden without a camera), and, when a photo exists, a divider and "Remove Photo" / 「写真を削除」 (destructive, confirmation). "Choose Photo" sets a flag that presents `.photosPicker(isPresented:)` (`.images`, one item), because a `PhotosPicker` cannot be a menu item; then the crop (§4.4). "Take Photo" presents the camera (`UIImagePickerController`, `.camera`, `allowsEditing = false`), then the crop. "Use Google Photo" / "Use Apple Photo" appear only when the server can re-import the provider avatar (§7); hidden in v1.
+   - A clear row in a section of its own, centred: the avatar at 88 pt and under it **Change Photo** / 「写真を変更」, a `Menu` (accent text colour, 44 pt): "Choose Photo" / 「写真を選択」, "Take Photo" / 「写真を撮る」 (hidden without a camera), and, when a photo exists, a divider and "Remove Photo" / 「写真を削除」 (destructive). Remove Photo asks in place (§1.7): the avatar shows the initial that people will then see, and Change Photo gives way to "Remove your photo?" / 「写真を削除しますか？」, "People in your shared plans will see your initial instead.", **Cancel** and **Remove Photo**, centred, the buttons at most 360 pt wide. "Choose Photo" sets a flag that presents `.photosPicker(isPresented:)` (`.images`, one item), because a `PhotosPicker` cannot be a menu item; then the crop (§4.4). "Take Photo" presents the camera (`UIImagePickerController`, `.camera`, `allowsEditing = false`), then the crop. "Use Google Photo" / "Use Apple Photo" appear only when the server can re-import the provider avatar (§7); hidden in v1.
    - **Name** row: a `TextField` with the label "Name" / 「名前」 (`LabeledContent` style), `.textContentType(.nickname)` (never `.name`, audit E7), `.submitLabel(.done)`. Rules in §4.3.
    - Footer, one line: "Shown to people in your shared plans." / 「共有プランのメンバーに表示されます。」
 2. **Sign-In Methods** / 「ログイン方法」, plain values, no links:
@@ -174,12 +175,15 @@ Full-screen cover after a photo is chosen. Built on `UIScrollView` zooming the i
 
 ### 4.5 Sign out
 
-`confirmationDialog` from Account's Sign Out:
+Account's Sign Out opens a small sheet, as tall as its content (`.height` detent measured from the content and the bars; it scrolls when the text is larger than the screen). `NavigationStack` with no title in the bar; close at the leading edge (`Button(role: .close)` on iOS 26, "Cancel" on iOS 18). Page background `systemGroupedBackground`.
 
-- Title "Sign out of ComiNavi?" / 「ComiNaviからログアウトしますか？」
-- Message: "Your plans and favorites stay in your account. Copies on this iPhone are removed." / 「プランとお気に入りはアカウントに残ります。このiPhone上のコピーは削除されます。」 When there are unsent changes, a second sentence: "2 changes haven't been sent yet and will be lost." / 「未送信の変更が2件あり、失われます。」
-- Buttons: **Sign Out** / 「ログアウト」 (destructive), Cancel.
-- Sign-out progress replaces the Sign Out row text with "Signing Out…" and a spinner; a failure shows under that row in red with **Try Again** (audit B5).
+- **Header**: the person's avatar at 56 pt, then "Sign out of ComiNavi?" / 「ComiNaviからログアウトしますか？」 in `.title2.bold` (a header for VoiceOver), then `.body` secondary "Signed in as Mika" / 「Mikaとしてログイン中」.
+- **One card** of rows, each a glyph on the first line, the title and an optional `.subheadline` secondary line, with separators that start under the text:
+  - `checkmark.icloud` green: "Your plans and favorites stay in your account" / 「プランとお気に入りはアカウントに残ります」, "Sign in again, here or on another device, to pick up where you left off."
+  - `iphone` secondary: "Copies on this iPhone are removed" / 「このiPhone上のコピーは削除されます」.
+  - Only when there are unsent profile changes, `exclamationmark.triangle.fill` orange: "2 changes haven't been sent yet and will be lost." / 「未送信の変更が2件あり、失われます。」
+- **Bottom**: **Sign Out** / 「ログアウト」, a large destructive button (`ActionButtonStyle(role: .destructive, size: .large)`: red text on a pale red fill, 50 pt), pinned under the card.
+- Signing out runs in the sheet: the button reads "Signing Out…" with a spinner and is off, and the sheet can't be closed. A failure shows its sentence in red under the button, which then reads **Try Again**. Success closes the sheet and Account.
 
 ### 4.6 Delete Account
 
@@ -292,7 +296,7 @@ When the search finishes, the page shows the review:
 
 - After adding: the list scrolls back to the summary row, which reads "Added 15 to favorites" / 「15件をお気に入りに追加しました」, and the bottom capsule that said Add becomes **Undo** / 「取り消す」 (secondary, valid until you leave the page). Undoing brings the review and its Add capsule back. No toast on top of it (audit F8). **Show in Explore** (Explore with the favorites filter) comes when Explore exposes that filter.
 - Rows then show a star toggle instead of the checkbox. The star toggles both ways: filled removes the favorite, empty adds it in the selected colour (audit F1). VoiceOver says "Favorite" / "Not a favorite" with the action "Add to Favorites" / "Remove from Favorites".
-- Later visits open on the review while the stored search still has matches that are not favorites and nothing has been added from it (the result is kept per Comiket, and adding records the search it came from); otherwise on the results. Toolbar More menu (`ellipsis` on iOS 26, `ellipsis.circle` on iOS 18): "Search Again" / 「もう一度探す」 (off with "Available at 20:02" until the cooldown ends), "Change Account…" / 「アカウントを変更…」 (back to Start; off with "Available at 20:02" until the cooldown ends, as another account can't be searched either), "Clear Results…" / 「結果を消去…」 (destructive, confirmation; clears the local list only, not favorites).
+- Later visits open on the review while the stored search still has matches that are not favorites and nothing has been added from it (the result is kept per Comiket, and adding records the search it came from); otherwise on the results. Toolbar More menu (`ellipsis` on iOS 26, `ellipsis.circle` on iOS 18): "Search Again" / 「もう一度探す」 (off with "Available at 20:02" until the cooldown ends), "Change Account…" / 「アカウントを変更…」 (back to Start; off with "Available at 20:02" until the cooldown ends, as another account can't be searched either), "Clear Results" / 「結果を消去」 (destructive; clears the local list only, not favorites). Clearing takes effect at once and the page goes back to Start, which then opens with a row "Cleared the results for @mika_cm" / 「@mika_cmの結果を消去しました」 and an **Undo** / 「取り消す」 chip (`.chip(tone: .inset)`); Undo stores the results again and brings back the page as it was, selection included. Like Undo after Add, it lasts until the page closes or a new search starts.
 - Errors stay on the page as a section with the reason in plain words and **Try Again**, not a toast (audit D3). Server messages are mapped to localized text by error code; an unknown code shows "The search didn't finish. Try again in a few minutes." / 「検索が完了しませんでした。数分後にもう一度お試しください。」 Rate limit: "You can search again at 20:02." An account that doesn't exist has no error code of its own yet (§7), so it reads as "didn't finish".
 - The trailing swipe "Not a Match" and its VoiceOver action are on the result rows; the "Found on X" line in the circle detail is not in v1.
 
@@ -320,8 +324,8 @@ The Toolbox hub is gone; its entries are rows in the Profile root (audit A5). Ea
 Push. Inline title "Storage" / 「ストレージ」. Replaces Image cache (audit I1, B12).
 
 1. **Summary** (clear row): one stacked bar of catalogs vs images vs other, with a legend in which each part has a dot in its segment's colour before its words, as in the iPhone Storage page ("● Catalogs 1.1 GB  ● Images 280 MB  ● Other 12 MB" on one line, or one per line when they don't fit) and the total "1.4 GB" `.title3.bold`.
-2. **Catalogs** / 「カタログ」: one row per downloaded event, "C104", value "412 MB", subtitle "In use" / 「使用中」 for the open catalog. Swipe to delete. Deleting asks "Remove the C104 catalog?" / 「C104のカタログを削除しますか？」 with "You can download it again." and **Remove Catalog** (destructive). The open catalog can't be removed: its footer says "The open catalog can't be removed. Open another Comiket first." With no downloads: "No downloaded catalogs".
-3. **Images** / 「画像」: `LabeledContent` "Saved images" / 「保存した画像」 "280 MB"; `Picker(.menu)` "Keep up to" / 「保存する上限」 with 256 MB, 512 MB, 1 GB (default), 2 GB, applied as one combined limit split 2 : 1 : 1 across the circle-cut, artwork and profile-picture caches (`ImageStorageLimit`; a limit saved by the old per-cache page reads as the nearest choice); **Clear Images** / 「画像を消去」 (red text row, confirmation).
+2. **Catalogs** / 「カタログ」: one row per downloaded event, "C104", value "412 MB", subtitle "In use" / 「使用中」 for the open catalog. Swipe to delete. The row then asks in place (§1.7): "Remove the C104 catalog?" / 「C104のカタログを削除しますか？」, "This frees 412 MB. You can download it again." and **Cancel** / **Remove Catalog**. The open catalog can't be removed: its footer says "The open catalog can't be removed. Open another Comiket first." With no downloads: "No downloaded catalogs".
+3. **Images** / 「画像」: `LabeledContent` "Saved images" / 「保存した画像」 "280 MB"; `Picker(.menu)` "Keep up to" / 「保存する上限」 with 256 MB, 512 MB, 1 GB (default), 2 GB, applied as one combined limit split 2 : 1 : 1 across the circle-cut, artwork and profile-picture caches (`ImageStorageLimit`; a limit saved by the old per-cache page reads as the nearest choice); **Clear Images** / 「画像を消去」 (red text row; asks in place, §1.7: "Clear saved images?", "This frees 280 MB. They download again when you need them.", **Cancel** / **Clear Images**).
    Sizes of zero are numbers ("0 bytes" / 「0バイト」), never spelled out ("Zero kB").
    Footer: "Images download again when you need them." / 「必要なときに再ダウンロードされます。」
 
@@ -337,8 +341,8 @@ Push from the attention row. Inline title "Needs Your Attention" / 「対応が�
 
 | Issue | Text | Actions |
 |---|---|---|
-| Profile change not sent | "Your new name hasn't been saved to ComiNavi yet." / 「新しい名前がまだComiNaviに保存されていません。」 | **Try Again** / 「もう一度試す」; **Discard Change…** / 「変更を破棄…」 (red, confirmation). While the session has ended, **Sign In Again** / 「再ログイン」 opens the sign-in sheet in place of Try Again, and signing in sends the change; such a change is listed even offline. |
-| Favorite change rejected (quarantined) | "3 favorite changes for C104 couldn't be saved." / 「C104のお気に入りの変更3件を保存できませんでした。」 + the circles' names (up to 3, then "and 2 more"); footer "Report a Problem in Profile sends the details to ComiNavi." | **Discard Changes…** (the service rejected them, and there is no way to resend a quarantined change) |
+| Profile change not sent | "Your new name hasn't been saved to ComiNavi yet." / 「新しい名前がまだComiNaviに保存されていません。」 | **Try Again** / 「もう一度試す」; **Discard Change…** / 「変更を破棄…」 (red; asks in place, §1.7: "Discard the unsent change?", "Your name stays as ComiNavi last saved it." or "Your photo stays as ComiNavi last saved it.", **Cancel** / **Discard Change**). While the session has ended, **Sign In Again** / 「再ログイン」 opens the sign-in sheet in place of Try Again, and signing in sends the change; such a change is listed even offline. |
+| Favorite change rejected (quarantined) | "3 favorite changes for C104 couldn't be saved." / 「C104のお気に入りの変更3件を保存できませんでした。」 + the circles' names (up to 3, then "and 2 more"); footer "Report a Problem in Profile sends the details to ComiNavi." | **Discard Changes…** (the service rejected them, and there is no way to resend a quarantined change; asks in place, §1.7: "Discard these favorite changes?", "Your favorites stay as ComiNavi last saved them.") |
 | Circle.ms needs sign-in | "Circle.ms asked you to sign in again. Copying favorites is paused." / 「Circle.msの再ログインが必要です。お気に入りのコピーは停止中です。」 | **Sign In Again** (pushes the Circle.ms page) |
 | Notifications not allowed while you're in plans: never asked | "Turn on notifications to hear when friends buy your items." / 「通知をオンにすると、友達が買ってくれたときにお知らせが届きます。」 | **Turn On** (asks); **Don't Remind Me** |
 | Notifications not allowed while you're in plans: turned off in the Settings app | "Notifications are off, so you won't hear when friends buy your items." / 「通知がオフのため、友達が買ってくれても通知が届きません。」 | **Open Settings**; **Don't Remind Me** |
@@ -456,6 +460,18 @@ The v1 Profile works without these; each row says what v1 does.
 56. **Change Account… is off during the cooldown.** It opened a form whose only action was disabled, with Back and Cancel side by side; another account can't be searched until the wait ends either, so the menu says when, as Search Again does.
 
 57. **The Storage legend has a colour key per part.** Coloured segments with a legend in plain words told the parts apart by colour alone; a dot before each part pairs each colour with its words, as the iPhone Storage page does.
+
+64. **No Profile confirmation is a system alert or confirmation dialog.** The owner judges Profile against first-party apps and found its stock dialogs out of place: on iOS 26 a confirmation dialog is a popover whose arrow points at whatever view holds it, its text is small and grey, and it covers the page it asks about. Each confirmation is now chosen by what the action costs and where it was asked: in place for a small step on one page, a sheet for the step that ends the session, Undo for a step that can be taken back.
+
+65. **Sign Out asks in a small sheet sized to its content, and signs out there.** It is the one Profile step whose effect reaches past the page: it ends the session, removes the copies on this iPhone, and loses unsent changes, three things a one-line dialog message ran together. A sheet has room to say each on its own line with a glyph and to show who is signed in, the way first-party apps confirm signing out of an account; sized to its content it stays a question, not a page. The progress and a failure show on the button that was tapped, so the person never has to look back at the Account row to learn whether it worked. Sign out can't be undone without signing in again, so Undo was not an option.
+
+66. **Remove Photo asks in place and shows the initial first.** What friends will see is the whole consequence, so the avatar shows it while the question is open, and Cancel puts the photo back. A sheet would have hidden the avatar the question is about. Undo was rejected: removing sends a change to the service at once, and taking it back would upload the old photo again as a new one.
+
+67. **Discarding unsent or rejected changes, removing a catalog and clearing images ask in place.** Each affects only what its section describes and fits in a sentence, so the question takes the row's place: the answer is under the finger, the section's text stays visible above it, and nothing covers the page. None of them can be undone: a discarded change is gone from the queue, and catalogs and images have to be downloaded again, which matters at the venue, where the network is poor. The catalog's question names the space it frees, since that is why someone removes one.
+
+68. **Clear Results is undone, not asked.** It forgets a list on this iPhone and never touches favorites, so asking first protected little, while a mistaken clear threw away a search that can only be repeated after the 6-hour wait. Undo keeps the cleared results in memory until the page closes or a new search starts, which matches Undo after Add on the same page. The menu item lost its ellipsis because it no longer asks anything.
+
+69. **The inline question's Cancel is a tertiary fill.** The secondary button's fill is the row's own colour, so inside a list row it was only a hairline; `.insetAction` draws Cancel on the tertiary fill that inset tiles use, and the red action keeps its pale red fill, so the two read as a pair of equal choices as in an alert.
 
 ## 9. Open questions
 

@@ -116,6 +116,7 @@ Rules:
 | --- | --- | --- |
 | Primary button | `.buttonStyle(.primaryAction)` | Lime fill, dark text. One per screen or card. |
 | Secondary button | `.buttonStyle(.secondaryAction)` | Grouped fill, hairline, primary text. |
+| Inset button | `.buttonStyle(.insetAction)` | Tertiary fill, primary text. The secondary action inside a card or a `List` row, where the secondary fill would vanish. |
 | Tertiary button | `.buttonStyle(.tertiaryAction)` | Accent text, no fill ("Show on map"). |
 | Destructive button | `.buttonStyle(.destructiveAction)` | Red text on a 0.12 red fill. Use with `Button(role: .destructive)`. |
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
@@ -126,6 +127,7 @@ Rules:
 | Section header | `SectionHeader("Quick access")` | Only outside a `List`. In a `List`, use `Section`. |
 | Empty state | `EmptyStateView("No favorites yet", icon: "star")` | Wraps `ContentUnavailableView`. |
 | Banner | `InlineBanner("…", icon: "info.circle")` | A notice, not a button. |
+| Inline confirmation | `InlineConfirmation(title:message:cancelTitle:actionTitle:…)` | A destructive step asked in place of the control that asked: question, one sentence, Cancel (`.insetAction`) and the action (`.destructiveAction`). Use it instead of a system alert or confirmation dialog when the effect stays on the page. `.centered` under a centred control. |
 | Row | `List` row or `Label` | Icon `IconSize.row`, 12 pt to text, title `rowTitle`. |
 | Icon row | `IconRow(icon:textStyle:) { … }` | Icon centered on the first text line; the text column starts at one x in every row. Use when the text can wrap. |
 | Title with glyph | `TrailingGlyphText(Text(title), glyph: "external-link")` | A glyph inside the text run, joined to the last word. |

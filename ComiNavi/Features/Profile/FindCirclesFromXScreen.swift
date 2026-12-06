@@ -7,7 +7,6 @@ struct FindCirclesFromXScreen: View {
     let dataSource: CirclemsDataSource
     @State private var search: XCircleSearch
     @State private var showsValidation = false
-    @State private var confirmsClear = false
     @State private var openedMatch: XCircleSearch.Match?
     @FocusState private var isFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -43,6 +42,7 @@ struct FindCirclesFromXScreen: View {
             case .loading:
                 EmptyView()
             case .start:
+                clearedSection
                 introSection
                 fieldSection
                 issueSection
@@ -91,6 +91,36 @@ struct FindCirclesFromXScreen: View {
     }
 
     // MARK: Start
+
+    /// After Clear Results: what was cleared, and Undo until the page
+    /// closes or a new search starts.
+    @ViewBuilder
+    private var clearedSection: some View {
+        if let userName = search.clearedUserName {
+            Section {
+                HStack(alignment: .center, spacing: Spacing.medium) {
+                    VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                        Text("Cleared the results for @\(userName)", tableName: "Profile")
+                            .font(.body)
+                        Text("Your favorites stay as they are.", tableName: "Profile")
+                            .font(.rowSubtitle)
+                            .foregroundStyle(.secondary)
+                    }
+                    .wrapsFully()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                    Button {
+                        Task { await search.undoClear() }
+                    } label: {
+                        Text("Undo", tableName: "Profile")
+                    }
+                    .buttonStyle(.chip(tone: .inset))
+                    .accessibilityIdentifier("x-search-undo-clear")
+                }
+            }
+            .transition(.opacity)
+        }
+    }
 
     private var introSection: some View {
         Section {
@@ -338,11 +368,13 @@ struct FindCirclesFromXScreen: View {
                     }
                     .disabled(search.availableAt != nil)
                     Divider()
+                    // Undone on the start page rather than asked first.
                     Button(role: .destructive) {
-                        confirmsClear = true
+                        Task { await search.clearResults() }
                     } label: {
-                        Text("Clear Results…", tableName: "Profile")
+                        Text("Clear Results", tableName: "Profile")
                     }
+                    .accessibilityIdentifier("x-search-clear")
                 } label: {
                     Label {
                         Text("More", tableName: "Profile")
@@ -351,21 +383,6 @@ struct FindCirclesFromXScreen: View {
                     }
                 }
                 .accessibilityIdentifier("x-search-more")
-                // A dialog is a popover from the view that holds it, so it
-                // comes from the menu that asked for it.
-                .confirmationDialog(
-                    Text("Clear the results?", tableName: "Profile"),
-                    isPresented: $confirmsClear,
-                    titleVisibility: .visible
-                ) {
-                    Button(role: .destructive) {
-                        Task { await search.clearResults() }
-                    } label: {
-                        Text("Clear Results", tableName: "Profile")
-                    }
-                } message: {
-                    Text("Your favorites stay as they are.", tableName: "Profile")
-                }
             }
         }
     }

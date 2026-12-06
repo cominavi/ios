@@ -133,6 +133,7 @@ struct StorageScreen: View {
     @State private var model = StorageModel()
     @State private var removingCatalog: StoredCatalog?
     @State private var confirmsClearImages = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var openEventNumber: Int? {
         catalogLibrary.mode == .cominavi ? catalogLibrary.dataSource?.loadedComiketNumber : nil
@@ -150,6 +151,14 @@ struct StorageScreen: View {
         .navigationTitle(Text("Storage", tableName: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+    }
+
+    private func setRemovingCatalog(_ catalog: StoredCatalog?) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { removingCatalog = catalog }
+    }
+
+    private func setConfirmsClearImages(_ confirms: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { confirmsClearImages = confirms }
     }
 
     private var summarySection: some View {
@@ -202,38 +211,38 @@ struct StorageScreen: View {
             ForEach(model.catalogs) { catalog in
                 let isOpen = catalog.eventNumber == openEventNumber
                 let catalogName = "C\(catalog.eventNumber)"
-                LabeledContent {
-                    Text(catalog.bytes.formatted(.byteCount(style: .file, spellsOutZero: false)))
-                        .monospacedDigit()
-                } label: {
-                    Text(CatalogEvent(id: catalog.eventNumber, number: catalog.eventNumber).displayName)
-                    if isOpen {
-                        Text("In use", tableName: "Profile")
-                    }
-                }
-                .deleteDisabled(isOpen)
-                // A dialog is a popover from the view that holds it, so it
-                // comes from the row being removed.
-                .confirmationDialog(
-                    Text("Remove the \(catalogName) catalog?", tableName: "Profile"),
-                    isPresented: Binding(
-                        get: { removingCatalog?.id == catalog.id },
-                        set: { if !$0 { removingCatalog = nil } }
-                    ),
-                    titleVisibility: .visible
-                ) {
-                    Button(role: .destructive) {
-                        Task { await model.removeCatalog(catalog) }
-                        removingCatalog = nil
+                let size = catalog.bytes.formatted(.byteCount(style: .file, spellsOutZero: false))
+                // The swipe's Delete asks in the row it came from.
+                if removingCatalog?.id == catalog.id {
+                    InlineConfirmation(
+                        title: Text("Remove the \(catalogName) catalog?", tableName: "Profile"),
+                        message: Text("This frees \(size). You can download it again.", tableName: "Profile"),
+                        cancelTitle: Text("Cancel", tableName: "Profile"),
+                        actionTitle: Text("Remove Catalog", tableName: "Profile"),
+                        accessibilityIdentifier: "storage-remove-catalog",
+                        onCancel: { setRemovingCatalog(nil) },
+                        onConfirm: {
+                            setRemovingCatalog(nil)
+                            Task { await model.removeCatalog(catalog) }
+                        }
+                    )
+                    .padding(.vertical, Spacing.xSmall)
+                    .deleteDisabled(true)
+                } else {
+                    LabeledContent {
+                        Text(size)
+                            .monospacedDigit()
                     } label: {
-                        Text("Remove Catalog", tableName: "Profile")
+                        Text(CatalogEvent(id: catalog.eventNumber, number: catalog.eventNumber).displayName)
+                        if isOpen {
+                            Text("In use", tableName: "Profile")
+                        }
                     }
-                } message: {
-                    Text("You can download it again.", tableName: "Profile")
+                    .deleteDisabled(isOpen)
                 }
             }
             .onDelete { offsets in
-                removingCatalog = offsets.first.map { model.catalogs[$0] }
+                setRemovingCatalog(offsets.first.map { model.catalogs[$0] })
             }
         } header: {
             Text("Catalogs", tableName: "Profile")
@@ -263,24 +272,29 @@ struct StorageScreen: View {
                 Text("Keep up to", tableName: "Profile")
             }
             .pickerStyle(.menu)
-            Button(role: .destructive) {
-                confirmsClearImages = true
-            } label: {
-                Text("Clear Images", tableName: "Profile")
-            }
-            .disabled(model.imageBytes == 0)
-            .confirmationDialog(
-                Text("Clear saved images?", tableName: "Profile"),
-                isPresented: $confirmsClearImages,
-                titleVisibility: .visible
-            ) {
+            if confirmsClearImages {
+                let size = model.imageBytes.formatted(.byteCount(style: .file, spellsOutZero: false))
+                InlineConfirmation(
+                    title: Text("Clear saved images?", tableName: "Profile"),
+                    message: Text("This frees \(size). They download again when you need them.", tableName: "Profile"),
+                    cancelTitle: Text("Cancel", tableName: "Profile"),
+                    actionTitle: Text("Clear Images", tableName: "Profile"),
+                    accessibilityIdentifier: "storage-clear-images",
+                    onCancel: { setConfirmsClearImages(false) },
+                    onConfirm: {
+                        setConfirmsClearImages(false)
+                        Task { await model.clearImages() }
+                    }
+                )
+                .padding(.vertical, Spacing.xSmall)
+            } else {
                 Button(role: .destructive) {
-                    Task { await model.clearImages() }
+                    setConfirmsClearImages(true)
                 } label: {
                     Text("Clear Images", tableName: "Profile")
                 }
-            } message: {
-                Text("Images download again when you need them.", tableName: "Profile")
+                .disabled(model.imageBytes == 0)
+                .accessibilityIdentifier("storage-clear-images")
             }
         } header: {
             Text("Images", tableName: "Profile")

@@ -89,6 +89,19 @@ final class XCircleSearch {
         fileprivate let addedBookmarks: [MapBookmark]
     }
 
+    /// The last Clear Results, kept so it can be undone until the page
+    /// closes or a new search starts: what was stored, and the page as it
+    /// was.
+    struct ClearedResults {
+        fileprivate let state: FollowingImportState
+        fileprivate let sources: [ImportedCircleSource]
+        fileprivate let matches: [Match]
+        fileprivate let favoriteColors: [Int: BookmarkColor]
+        fileprivate let selection: Set<Int>
+        fileprivate let dismissedIDs: Set<Int>
+        fileprivate let addedFromSearchAt: Date?
+    }
+
     // MARK: Registry
 
     /// Observable so a view that asked for a search before it existed, like
@@ -144,6 +157,7 @@ final class XCircleSearch {
     private(set) var isChangingAccount = false
     private(set) var issue: XCircleSearchIssue?
     private(set) var lastAdded: AddedFavorites?
+    private(set) var lastCleared: ClearedResults?
     private(set) var isSaving = false
     private(set) var rateLimitedUntil: Date?
     var selection: Set<Int> = []
@@ -257,6 +271,7 @@ final class XCircleSearch {
         AppTrack.userIntent(.followingImportStarted, data: ["event_number": eventNumber])
         issue = nil
         lastAdded = nil
+        lastCleared = nil
         progress = Progress()
         previewMatchedCircles.removeAll()
         searchingUserName = name
@@ -502,6 +517,7 @@ final class XCircleSearch {
     /// The Undo of the last add lasts until the page closes.
     func leavePage() {
         lastAdded = nil
+        lastCleared = nil
         if issue?.canRetry == true { issue = nil }
     }
 
@@ -511,12 +527,26 @@ final class XCircleSearch {
 
     /// Forgets the results on this iPhone. Favorites stay.
     func clearResults() async {
+        let cleared: ClearedResults?
         do {
+            let sources = try await dataSource.userPlanStore.importedCircleSources(eventNumber: eventNumber)
+            cleared = state.map {
+                ClearedResults(
+                    state: $0,
+                    sources: sources,
+                    matches: matches,
+                    favoriteColors: favoriteColors,
+                    selection: selection,
+                    dismissedIDs: dismissedIDs,
+                    addedFromSearchAt: addedFromSearchAt
+                )
+            }
             try await dataSource.userPlanStore.clearFollowingImport(eventNumber: eventNumber)
         } catch {
             issue = .notSaved
             return
         }
+        lastCleared = cleared
         setDismissed([])
         setAddedFromSearch(nil)
         state = nil
@@ -526,6 +556,36 @@ final class XCircleSearch {
         lastAdded = nil
         isChangingAccount = false
         userName = ""
+    }
+
+    /// The account whose results the last Clear Results forgot, while it
+    /// can still be undone.
+    var clearedUserName: String? { lastCleared?.state.twitterUserName }
+
+    /// Stores the cleared results again and shows the page as it was.
+    func undoClear() async {
+        guard let cleared = lastCleared, !isSearching else { return }
+        do {
+            try await dataSource.userPlanStore.mergeFollowingImport(
+                state: cleared.state,
+                sources: cleared.sources
+            )
+        } catch {
+            issue = .notSaved
+            return
+        }
+        lastCleared = nil
+        setDismissed(cleared.dismissedIDs)
+        setAddedFromSearch(cleared.addedFromSearchAt)
+        state = cleared.state
+        matches = cleared.matches
+        favoriteColors = cleared.favoriteColors
+        selection = cleared.selection
+        isChangingAccount = false
+        issue = nil
+        userName = cleared.state.twitterUserName
+        // Favorites may have changed while the results were gone.
+        await refreshFavorites()
     }
 
     private func setAddedFromSearch(_ date: Date?) {

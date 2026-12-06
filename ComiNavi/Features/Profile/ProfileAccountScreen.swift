@@ -45,8 +45,6 @@ struct ProfileAccountScreen: View {
     @State private var isConfirmingPhotoRemoval = false
     @State private var photoMessage: ProfileError?
     @State private var isConfirmingSignOut = false
-    @State private var isSigningOut = false
-    @State private var signOutIssue: String?
     @State private var isShowingDeletion = false
 
     var body: some View {
@@ -132,6 +130,12 @@ struct ProfileAccountScreen: View {
         .sheet(isPresented: $isShowingDeletion) {
             AccountDeletionScreen(profileStore: profileStore)
         }
+        .sheet(isPresented: $isConfirmingSignOut) {
+            SignOutSheet(profileStore: profileStore, catalogLibrary: catalogLibrary) {
+                isConfirmingSignOut = false
+                dismiss()
+            }
+        }
     }
 
     // MARK: - Photo and name
@@ -143,15 +147,46 @@ struct ProfileAccountScreen: View {
         Section {
             VStack(spacing: Spacing.small) {
                 ZStack {
-                    ProfileAvatar(profileStore: profileStore, size: 88)
+                    if isConfirmingPhotoRemoval {
+                        // What people will see once the photo is removed.
+                        ProfileMonogram(
+                            name: profileStore.displayName ?? "",
+                            seed: profileStore.profile?.id ?? "",
+                            size: 88
+                        )
                         .accessibilityLabel(Text("Profile photo", tableName: "Profile"))
+                        .transition(.opacity)
+                    } else {
+                        ProfileAvatar(profileStore: profileStore, size: 88)
+                            .accessibilityLabel(Text("Profile photo", tableName: "Profile"))
+                            .transition(.opacity)
+                    }
                     if isUploadingPhoto {
                         AvatarUploadRing(size: 88, reduceMotion: reduceMotion)
                     }
                 }
                 .frame(width: 96, height: 96)
 
-                changePhotoMenu
+                if isConfirmingPhotoRemoval {
+                    InlineConfirmation(
+                        title: Text("Remove your photo?", tableName: "Profile"),
+                        message: Text("People in your shared plans will see your initial instead.", tableName: "Profile"),
+                        cancelTitle: Text("Cancel", tableName: "Profile"),
+                        actionTitle: Text("Remove Photo", tableName: "Profile"),
+                        placement: .centered,
+                        accessibilityIdentifier: "profile-remove-photo",
+                        onCancel: { setConfirmingPhotoRemoval(false) },
+                        onConfirm: {
+                            setConfirmingPhotoRemoval(false)
+                            removePhoto()
+                        }
+                    )
+                    .padding(.horizontal, Spacing.large)
+                    .transition(.opacity)
+                } else {
+                    changePhotoMenu
+                        .transition(.opacity)
+                }
 
                 if let photoMessage = photoMessage ?? profileStore.rejection(for: .photo) {
                     VStack(spacing: Spacing.xSmall) {
@@ -265,7 +300,7 @@ struct ProfileAccountScreen: View {
                 Divider()
                 Button(role: .destructive) {
                     isNameFocused = false
-                    isConfirmingPhotoRemoval = true
+                    setConfirmingPhotoRemoval(true)
                 } label: {
                     Label {
                         Text("Remove Photo", tableName: "Profile")
@@ -283,20 +318,13 @@ struct ProfileAccountScreen: View {
         }
         .disabled(!profileStore.isIdentityVerified)
         .accessibilityIdentifier("profile-change-photo")
-        // On iOS 26 a dialog is a popover from the view that holds it, so
-        // each dialog belongs to the control that opens it.
-        .confirmationDialog(
-            Text("Remove your photo?", tableName: "Profile"),
-            isPresented: $isConfirmingPhotoRemoval,
-            titleVisibility: .visible
-        ) {
-            Button(role: .destructive) {
-                removePhoto()
-            } label: {
-                Text("Remove Photo", tableName: "Profile")
-            }
-        } message: {
-            Text("People in your shared plans will see your initial instead.", tableName: "Profile")
+    }
+
+    /// Remove Photo asks in place of Change Photo, with the initial that
+    /// people will see in place of the photo.
+    private func setConfirmingPhotoRemoval(_ isConfirming: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            isConfirmingPhotoRemoval = isConfirming
         }
     }
 
@@ -419,48 +447,13 @@ struct ProfileAccountScreen: View {
     private var signOutSection: some View {
         Section {
             Button(role: .destructive) {
+                isNameFocused = false
                 isConfirmingSignOut = true
             } label: {
-                HStack(spacing: Spacing.small) {
-                    if isSigningOut {
-                        ProgressView()
-                        Text("Signing Out…", tableName: "Profile")
-                    } else {
-                        Text("Sign Out", tableName: "Profile")
-                    }
-                }
-                .frame(maxWidth: .infinity)
+                Text("Sign Out", tableName: "Profile")
+                    .frame(maxWidth: .infinity)
             }
-            .disabled(isSigningOut)
             .accessibilityIdentifier("profile-sign-out")
-            .confirmationDialog(
-                Text("Sign out of ComiNavi?", tableName: "Profile"),
-                isPresented: $isConfirmingSignOut,
-                titleVisibility: .visible
-            ) {
-                Button(role: .destructive) {
-                    signOut()
-                } label: {
-                    Text("Sign Out", tableName: "Profile")
-                }
-            } message: {
-                Text(signOutMessage)
-            }
-        } footer: {
-            if let signOutIssue {
-                HStack(spacing: Spacing.xSmall) {
-                    Text(signOutIssue)
-                        .foregroundStyle(.red)
-                    Button {
-                        signOut()
-                    } label: {
-                        Text("Try Again", tableName: "Profile")
-                            .fontWeight(.semibold)
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.footnote)
-                }
-            }
         }
     }
 
@@ -472,7 +465,6 @@ struct ProfileAccountScreen: View {
                 Text("Delete Account…", tableName: "Profile")
                     .frame(maxWidth: .infinity)
             }
-            .disabled(isSigningOut)
             .accessibilityIdentifier("profile-delete-account")
         } footer: {
             Text(
@@ -480,20 +472,6 @@ struct ProfileAccountScreen: View {
                 tableName: "Profile"
             )
         }
-    }
-
-    private var signOutMessage: String {
-        let base = String(
-            localized: "Your plans and favorites stay in your account. Copies on this iPhone are removed.",
-            table: "Profile"
-        )
-        let count = profileStore.pendingChangeCount
-        guard count > 0 else { return base }
-        let unsent = String(
-            localized: "\(count) changes haven't been sent yet and will be lost.",
-            table: "Profile"
-        )
-        return base + " " + unsent
     }
 
     // MARK: - Actions
@@ -577,23 +555,6 @@ struct ProfileAccountScreen: View {
                 try await profileStore.removeAvatar()
             } catch {
                 photoMessage = error
-            }
-        }
-    }
-
-    private func signOut() {
-        guard !isSigningOut else { return }
-        isSigningOut = true
-        signOutIssue = nil
-        Task {
-            do {
-                try await ProfileSessionActions.signOut(catalogLibrary: catalogLibrary)
-                isSigningOut = false
-                dismiss()
-            } catch {
-                signOutIssue = ProfileFailure.message(for: error, after: .signOut)
-                isSigningOut = false
-                hapticFeedback?.play(.error)
             }
         }
     }
