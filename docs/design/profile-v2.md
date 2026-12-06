@@ -243,7 +243,7 @@ At accessibility sizes the header is only the sentence, leading-aligned, before 
 **Not linked**:
 
 1. Header, with the "link" picture.
-2. If linking failed, an `InlineBanner` (warning) with the reason, under the header. Cancelling the Circle.ms page is not a failure.
+2. If linking failed, an `InlineBanner` (warning) with the reason, under the header. The Link button stays in the bottom bar wherever the page is scrolled, so when the banner appears out of sight the page scrolls to it, and VoiceOver announces the reason (decision 64). Cancelling the Circle.ms page is not a failure.
 3. One card of facts, each a glyph in the accent colour, a `.headline` title and a `.subheadline` secondary sentence, divided by inset separators:
    - `checkmark.shield` **Nothing on Circle.ms is deleted** / 「Circle.msのお気に入りは削除されません」 — "Copying adds and updates favorites on Circle.ms. It never deletes favorites you made there."
    - `person.2` **Bring Circle.ms favorites into a shared plan** / 「Circle.msのお気に入りを共有プランに取り込む」 — "Add the circles you saved on Circle.ms to a plan with friends." / 「Circle.msで保存したサークルを、友達とのプランに追加できます。」 (Shared Plans' Add from Favorites.)
@@ -271,12 +271,14 @@ At accessibility sizes the header is only the sentence, leading-aligned, before 
 3. **Actions**, under the card: one full-width button in one place, and sometimes a text button under it:
    - **Copy Now** / 「今すぐコピー」 (secondary): in every state but a Circle.ms sign-in request, which no copy gets past. While a copy runs it stays in its place, turned off, with a spinner before its title. Off without an open catalog, with "Open a Comiket catalog first." under the buttons.
    - **Sign In Again** / 「再ログイン」: the lime primary button in Copy Now's place, and the only action, when Circle.ms asked for sign-in; a tertiary text button (accent, no fill) centred under Copy Now when the connection was refused, because the service sends that code both when Circle.ms refuses to renew the connection and when it can't be reached (§7), so signing in is offered, not required, and automatic copies go on. Under Copy Now rather than beside it, so Copy Now keeps its width and its place.
-   - A failed sign-in shows its reason in an `InlineBanner` (warning) under the buttons.
+   - A failed sign-in shows its reason in an `InlineBanner` (warning) under the buttons, brought on screen and announced as before linking.
 4. **Account card**: `person.crop.circle.fill` and "Circle.ms Account" / 「Circle.msアカウント」 over the address. The address keeps one line, cut in the middle, until accessibility sizes, where it wraps (§4.2).
 5. **Facts card**: `star` **ComiNavi always keeps your favorites** / 「お気に入りはいつもComiNaviに保存」 — "They stay in your ComiNavi account whether copying is on or off." (ComiNavi is the canonical destination, AGENTS); `checkmark.shield` **Nothing on Circle.ms is deleted** — as above.
 6. **Unlink Circle.ms** / 「Circle.msの連携を解除」 (destructive button): only when the server offers unlinking (§7); hidden in v1. When Circle.ms is the only sign-in method it is off, with "Circle.ms is how you sign in, so it can't be unlinked." / 「Circle.msでログインしているため解除できません。」 under it.
 
-At accessibility sizes every glyph goes above its text, as Settings puts its icons. There the status card fits its words instead of keeping the tallest state's height, which would leave half a screen of blank card; when its height changes while the buttons are on screen, the page scrolls by the difference, so the buttons stay under the finger. While they are off screen the page stays where the person put it.
+At accessibility sizes every glyph goes above its text, as Settings puts its icons. There the status card fits its words instead of keeping the tallest state's height, which would leave half a screen of blank card, and the card fills the first screen, so Copy Now and the switch are tapped with its headline out of sight. While a copy runs and the buttons are on screen, the page scrolls by any change in the card's height, so the buttons stay under the finger and Copy Now's spinner says the copy is running. When the card then shows a result (any new state but a running copy) and its top is out of sight while the card or the buttons are on screen, the page scrolls, animated (at once with Reduce Motion), until the card's top is 12 pt under the bar (decision 64). While neither the card nor the buttons are on screen, the page stays where the person put it. `CirclemsPageScroll` decides where the page goes, with a unit test per case.
+
+VoiceOver announces the card's words when a copy ends, at every text size: its focus stays on the button that was tapped.
 
 Fixtures: `-cominavi-scenario team` is linked with copying off; `signed-in` is not linked; `-cominavi-scenario-circlems refused|sign-in|offline` makes every copy fail as a refused connection, a Circle.ms sign-in request or no connection (`docs/agent-debugging.md`). `CirclemsPageUITests` drives the page in those scenarios.
 
@@ -499,6 +501,8 @@ The v1 Profile works without these; each row says what v1 does.
 62. **The scenario can make every copy fail as a sign-in request or offline.** `-cominavi-scenario-circlems sign-in|offline` joins `refused`, so every state of the page can be reached, seen and tested without a Circle.ms account. A scenario copy takes 2 s, long enough to see the copying state.
 
 63. **The Circle.ms tile is the service's name on a tinted plate.** A generic globe read as "the web", not Circle.ms, and the service's logo is not ours to use. "C.ms" in heavy rounded letters on an accent tint names it, and sits beside ComiNavi's own logo as a pair. The fact that nothing on Circle.ms is deleted uses `checkmark.shield`, which says "kept safe"; the turning arrows said "syncing".
+
+64. **The result of a tap is brought on screen; the buttons stay still only while the copy runs.** At accessibility sizes the status card fills the first screen, so a person scrolls down to Copy Now and taps it with the headline a screen above. Keeping the buttons under the finger (decision 55) then meant a failed copy changed nothing in sight except Copy Now turning back on, and its reason and the way to fix it stayed off screen. A line repeating the result under Copy Now would say everything twice and would itself need room at AX5, so the page scrolls to the card instead, once the result is in: while the copy runs, Copy Now with its spinner is the feedback and stays where it was tapped. The page moves only when the card or the buttons are on screen, so a copy that ends in the background never pulls away a person reading the facts. A failed link is the same case: the Link button in the bottom bar can be tapped from the bottom of the page, and its banner is under the header, so the page scrolls to the banner. VoiceOver hears the result as an announcement, because its focus stays on the button.
 
 ## 9. Open questions
 
