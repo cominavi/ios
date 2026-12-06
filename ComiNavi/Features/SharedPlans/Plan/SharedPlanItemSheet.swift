@@ -501,15 +501,7 @@ struct SharedPlanItemSheet: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            if #available(iOS 26, *) {
-                Button(role: .close) { dismiss() }
-            } else {
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Done", tableName: "SharedPlans", comment: "Button")
-                }
-            }
+            SheetCloseButton { dismiss() }
         }
         ToolbarItem(placement: .primaryAction) {
             if let board, let item, let circle {

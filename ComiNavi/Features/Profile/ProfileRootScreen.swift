@@ -191,19 +191,7 @@ struct ProfileRootScreen: View {
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
             case .signIn:
-                NavigationStack {
-                    SignInView()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button {
-                                    presentedSheet = nil
-                                } label: {
-                                    Text("Cancel", tableName: "Profile")
-                                }
-                                .accessibilityIdentifier("profile-cancel-sign-in")
-                            }
-                        }
-                }
+                SignInSheet()
             case .issueReport:
                 IssueReportScreen()
             }

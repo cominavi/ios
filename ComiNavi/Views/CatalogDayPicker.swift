@@ -562,12 +562,11 @@ struct CatalogEventDaySheet: View {
             .navigationTitle("Day & Comiket")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                    .accessibilityIdentifier("catalog-settings-done")
+                // The day and the Comiket apply as they are chosen, so the
+                // sheet has nothing to confirm.
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }
+                        .accessibilityIdentifier("catalog-settings-close")
                 }
             }
         }
