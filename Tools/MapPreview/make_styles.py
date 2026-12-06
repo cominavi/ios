@@ -1,0 +1,710 @@
+#!/usr/bin/env python3
+"""Write the venue overlay styles, `VenueLight.json` and `VenueDark.json`.
+
+    python3 Tools/MapPreview/make_styles.py          # write both files
+    python3 Tools/MapPreview/make_styles.py --check  # fail if they differ
+
+Both files come from the one layer list below with two palettes, so they have
+the same sources and layer ids (docs/design/map-vector.md, "Style"). The iOS
+app bundles them from `ComiNavi/Resources/MapStyles/`; the preview tool loads
+the same files. Edit this script, not the JSON.
+
+Filters. Each venue layer's `metadata` holds what the runtime needs to set the
+level, the day and the time:
+
+- `cominavi:filter`: the layer's own filter (class, geometry type).
+- `cominavi:level`: `"on"` draws features whose `levels` has the current level;
+  `"off"` draws the others (the faint outline of a hall on another floor).
+- `cominavi:day`: `true` on event layers: they also take the selected day and
+  time.
+
+The runtime sets each layer's filter to `venue_filter(...)` below (the same
+function is in `web/app.js`, and #79 ports it to Swift). The files hold the
+filter for level 1 with no day: 1F is the default level.
+
+Text. Symbol layers draw `["get", "label"]`: the runtime copies the display
+language's `name` (falling back to `en`, then `ja`) into a flat `label`
+property, because nested GeoJSON objects do not reach style expressions.
+Tables take an optional `color` property, the genre colour.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import mapdata  # noqa: E402
+
+GLYPHS = "https://font.americanamap.org/{fontstack}/{range}.pbf"
+REGULAR = ["Americana-Regular"]
+BOLD = ["Americana-Bold"]
+SOURCES = ("venue-base", "venue-event", "venue-tables", "venue-block-labels", "venue-hall-use")
+
+PALETTES: dict[str, dict[str, str]] = {
+    "light": {
+        "site": "hsl(32, 24%, 91%)",
+        "siteLine": "hsl(30, 12%, 70%)",
+        "walkway": "hsl(36, 30%, 96%)",
+        "walkwayLine": "hsl(30, 12%, 76%)",
+        "path": "hsl(30, 10%, 58%)",
+        "building": "hsl(30, 10%, 84%)",
+        "buildingLine": "hsl(30, 8%, 60%)",
+        "hall": "hsl(0, 0%, 100%)",
+        "hallLine": "hsl(220, 12%, 34%)",
+        "otherLevel": "hsl(220, 8%, 55%)",
+        "table": "hsl(220, 14%, 95%)",
+        "tableLine": "hsl(220, 8%, 52%)",
+        "circles": "hsl(212, 75%, 55%)",
+        "corporate": "hsl(28, 90%, 52%)",
+        "cosplay": "hsl(300, 50%, 55%)",
+        "changingRoom": "hsl(178, 55%, 38%)",
+        "ticketExchange": "hsl(48, 90%, 45%)",
+        "closed": "hsl(0, 0%, 45%)",
+        "other": "hsl(250, 20%, 55%)",
+        "queue": "hsl(42, 95%, 50%)",
+        "arrival": "hsl(145, 63%, 32%)",
+        "exit": "hsl(0, 72%, 48%)",
+        "transfer": "hsl(265, 50%, 50%)",
+        "doorway": "hsl(28, 80%, 42%)",
+        "vertical": "hsl(220, 62%, 42%)",
+        "facility": "hsl(200, 72%, 36%)",
+        "station": "hsl(214, 80%, 32%)",
+        "entrance": "hsl(145, 63%, 32%)",
+        "symbolText": "hsl(0, 0%, 100%)",
+        "text": "hsl(220, 18%, 18%)",
+        "textFaint": "hsl(220, 8%, 44%)",
+        "hallCode": "hsl(220, 45%, 36%)",
+        "halo": "hsl(0, 0%, 100%)",
+    },
+    "dark": {
+        "site": "hsl(30, 14%, 14%)",
+        "siteLine": "hsl(30, 8%, 34%)",
+        "walkway": "hsl(30, 10%, 18%)",
+        "walkwayLine": "hsl(30, 8%, 30%)",
+        "path": "hsl(30, 8%, 48%)",
+        "building": "hsl(30, 6%, 21%)",
+        "buildingLine": "hsl(30, 6%, 40%)",
+        "hall": "hsl(220, 10%, 25%)",
+        "hallLine": "hsl(220, 14%, 72%)",
+        "otherLevel": "hsl(220, 8%, 52%)",
+        "table": "hsl(220, 10%, 33%)",
+        "tableLine": "hsl(220, 8%, 58%)",
+        "circles": "hsl(212, 75%, 62%)",
+        "corporate": "hsl(28, 90%, 58%)",
+        "cosplay": "hsl(300, 50%, 66%)",
+        "changingRoom": "hsl(178, 50%, 50%)",
+        "ticketExchange": "hsl(48, 90%, 55%)",
+        "closed": "hsl(0, 0%, 60%)",
+        "other": "hsl(250, 25%, 68%)",
+        "queue": "hsl(42, 95%, 55%)",
+        "arrival": "hsl(145, 55%, 52%)",
+        "exit": "hsl(0, 75%, 66%)",
+        "transfer": "hsl(265, 55%, 70%)",
+        "doorway": "hsl(28, 80%, 58%)",
+        "vertical": "hsl(220, 62%, 62%)",
+        "facility": "hsl(200, 65%, 55%)",
+        "station": "hsl(214, 70%, 60%)",
+        "entrance": "hsl(145, 55%, 52%)",
+        "symbolText": "hsl(220, 20%, 10%)",
+        "text": "hsl(30, 12%, 90%)",
+        "textFaint": "hsl(30, 6%, 62%)",
+        "hallCode": "hsl(215, 60%, 78%)",
+        "halo": "hsl(30, 20%, 10%)",
+    },
+}
+
+
+def is_class(*classes: str) -> list[Any]:
+    if len(classes) == 1:
+        return ["==", ["get", "class"], classes[0]]
+    return ["match", ["get", "class"], list(classes), True, False]
+
+
+def is_geometry(kind: str) -> list[Any]:
+    return ["==", ["geometry-type"], kind]
+
+
+def venue_filter(metadata: dict[str, Any], level: int, day: int | None = None, time: str | None = None) -> list[Any]:
+    """The filter a venue layer takes for a level, a day and a local time.
+
+    `day` None draws every day (outside the event); `time` `"HH:MM"` draws only
+    features whose `from`/`until` window holds it.
+    """
+    on_level: list[Any] = ["in", level, ["get", "levels"]]
+    parts: list[Any] = ["all", metadata["cominavi:filter"]]
+    parts.append(on_level if metadata.get("cominavi:level", "on") == "on" else ["!", on_level])
+    if metadata.get("cominavi:day"):
+        if day is not None:
+            parts.append(["in", day, ["get", "days"]])
+        if time is not None:
+            parts.append(["any", ["!", ["has", "from"]], ["<=", ["get", "from"], time]])
+            parts.append(["any", ["!", ["has", "until"]], [">", ["get", "until"], time]])
+    return parts
+
+
+def by_kind(colors: dict[str, str], key: str, kinds: list[str], fallback: str) -> list[Any]:
+    expression: list[Any] = ["match", ["get", key]]
+    for kind in kinds:
+        expression += [kind, colors[kind]]
+    return expression + [colors[fallback]]
+
+
+# Screen points per metre at zoom 0 at the venue's latitude: MapLibre draws the
+# world 512 points wide at zoom 0. `VenueLabelSize` in the app is the same.
+POINTS_PER_METER_Z0 = 512 / (40_075_016.686 * math.cos(math.radians(35.6304)))
+GEO_TEXT_CAP_ZOOM = 19.5
+# Tables, block letters and hall codes appear from this zoom; hall names at
+# the hall's middle give way to them.
+TABLE_ZOOM = 16
+# The largest table edge in the registrations (C104 and C108: 1.9-2.4 m).
+TABLE_METERS = 2.4
+# A blocker's em, in table edges: the glyph's collision box is about 0.8 em
+# wide and 1.2 em high, and must hold the table at any camera bearing
+# (its diagonal, 1.42 table edges, up to the width).
+TABLE_BLOCKER_EM = 1.8
+HALL_CODE_CAP_POINTS = 22
+
+
+def geo_text_size(zoom_from: float = 15, cap_points: float | None = None) -> list[Any]:
+    """`text-size` for a label whose `size` property is its em in metres.
+
+    The label covers the same ground at every zoom up to GEO_TEXT_CAP_ZOOM
+    (exponential base 2 between two stops whose values differ by 2^Δzoom is
+    exactly the map's own scale), and stops growing after it. The runtime
+    places such labels so that they never overlap a table at that size.
+    With `cap_points`, the text also stops at that many points: smaller
+    still covers less ground, so it stays clear of the tables.
+    """
+    def at(zoom: float) -> list[Any]:
+        size = ["*", ["get", "size"], round(POINTS_PER_METER_Z0 * 2**zoom, 6)]
+        return size if cap_points is None else ["min", size, cap_points]
+
+    # The zoom must be the input of the top-level interpolate, so a cap goes
+    # into each stop. Between two stops the curve then bends to the cap
+    # early; stops every half zoom keep that bend short. It only makes the
+    # text smaller, never larger than the ground it covers.
+    zooms = [zoom_from, GEO_TEXT_CAP_ZOOM]
+    if cap_points is not None:
+        zooms = [zoom_from + 0.5 * step for step in range(int((GEO_TEXT_CAP_ZOOM - zoom_from) * 2) + 1)]
+    stops: list[Any] = []
+    for zoom in zooms:
+        stops += [zoom, at(zoom)]
+    return ["interpolate", ["exponential", 2], ["zoom"], *stops, 24, at(GEO_TEXT_CAP_ZOOM)]
+
+
+# The base map's facility kinds and their icons: the app's marker glyphs
+# (`ComiNavi/Assets.xcassets/<image>.imageset`) in the colour of the raster
+# map's markers (`BigSightMapIcon.accent`) on a light plate. The style names
+# each image `facility-<kind>`; a kind without an icon gets `facility-other`.
+# The app (`FacilityIcons`) and the web preview draw the images from this
+# table, which the styles carry as `cominavi:facilityIcons`.
+FACILITY_ICON_SIZE = 22
+INK = "#211714"
+FACILITY_ICONS: dict[str, dict[str, str]] = {
+    "toilet": {"image": "BigSightRestroom", "color": INK},
+    "accessibleToilet": {"image": "BigSightAccessibleFacilities", "color": "#0057A1"},
+    "food": {"image": "BigSightFood", "color": INK},
+    "convenienceStore": {"image": "BigSightConvenienceStore", "color": INK},
+    "smoking": {"image": "BigSightSmokingArea", "color": INK},
+    "information": {"image": "BigSightInformation", "color": "#0057A1"},
+    "firstAid": {"image": "BigSightFirstAidRoom", "color": "#00993D"},
+    "atm": {"image": "BigSightATM", "color": INK},
+    "luggage": {"image": "BigSightCoinLockers", "color": INK},
+}
+# A toilet block's men's, women's and accessible toilets are one place for
+# the attendee: facilities of one group (`FACILITY_GROUPS`, else the kind)
+# on the same levels within `FACILITY_GROUP_METERS` of another of them draw
+# one icon and one label. The app (`VenueBaseMap.withFacilityGroups`) and the
+# web preview mark the others `facilityGroup: "member"`, and the leader's
+# `groupLabel` lists the group's names. The leader is the facility with the
+# lowest `FACILITY_PRIORITY` (then the lowest id): the accessible toilet of a
+# toilet block. The icons draw in this order too, the leader's on top.
+FACILITY_GROUP_METERS = 15
+FACILITY_GROUPS = {"accessibleToilet": "toilet"}
+FACILITY_PRIORITY = {"accessibleToilet": 0, "firstAid": 1, "information": 1, "toilet": 2}
+FACILITY_PRIORITY_OTHER = 3
+
+
+def facility_icon_layout() -> dict[str, Any]:
+    """Every group's icon, always drawn: a group is one icon already, and
+    an icon that gave way would leave its label without it."""
+    image: list[Any] = ["match", ["get", "kind"]]
+    for kind in FACILITY_ICONS:
+        image += [kind, f"facility-{kind}"]
+    # MapLibre draws a higher key on top: the leaders' order, reversed, so an
+    # accessible toilet draws over a shop it overlaps.
+    priority: list[Any] = ["match", ["get", "kind"]]
+    for kind, key in FACILITY_PRIORITY.items():
+        priority += [kind, FACILITY_PRIORITY_OTHER - key]
+    return {
+        "icon-image": [*image, "facility-other"],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 16.5, 0.75, 18, 1],
+        "icon-allow-overlap": True,
+        "icon-ignore-placement": False,
+        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "viewport",
+        "symbol-sort-key": [*priority, 0],
+    }
+
+
+def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[str, Any]]:
+    def box(size: Any) -> dict[str, Any]:
+        return {
+            "text-field": "M", "text-font": REGULAR, "text-size": size, "text-padding": 0,
+            "text-rotation-alignment": "viewport", "text-pitch-alignment": "viewport",
+            "text-allow-overlap": True, "text-ignore-placement": False,
+        }
+
+    hidden = {"text-opacity": 0}
+    table_size = [
+        "interpolate", ["exponential", 2], ["zoom"],
+        0, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0, 9),
+        24, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0 * 2**24, 3),
+    ]
+    # A text box is 1.2 em high (the line height) and about 0.8 em wide, so
+    # an em of the dot's outer diameter (radius and stroke, doubled) over 1.2
+    # covers the dot from top to bottom and its middle across. The box must
+    # stay inside the dot's own labels: a way up's "to 2F" starts 11 points
+    # below it, less 2 points of padding, so the way up's box is 16.8 points
+    # high, not 18. Facility icons are symbols and hold their own boxes.
+    dot_size = ["match", ["get", "class"], "doorway", 6.5, 14]
+    return [
+        layer("venue-table-blocker", "symbol", "venue-tables", TABLE_ZOOM, ["==", ["get", "kind"], "table"],
+              layout=box(table_size), paint=hidden),
+        layer("venue-dot-blocker", "symbol", "venue-base", 16.5,
+              ["match", ["get", "class"], ["doorway", "vertical"], True, False],
+              layout=box(dot_size), paint=hidden),
+        layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(12), paint=hidden),
+        layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(12), paint=hidden),
+    ]
+
+
+def layers(c: dict[str, str]) -> list[dict[str, Any]]:
+    halo = {"text-halo-color": c["halo"], "text-halo-width": 1.4}
+    upright = {
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": False,
+        "text-ignore-placement": False,
+    }
+    purposes = ["circles", "corporate", "cosplay", "changingRoom", "closed", "other"]
+    area_kinds = ["cosplay", "changingRoom", "ticketExchange", "corporate", "closed", "other"]
+    kind_letter = ["match", ["get", "kind"], "stairs", "S", "escalator", "ES", "elevator", "EV", "?"]
+
+    def layer(layer_id: str, kind: str, source: str, minzoom: float, cls_filter: Any, *, level: str = "on", **rest: Any) -> dict[str, Any]:
+        metadata = {"cominavi:filter": cls_filter, "cominavi:level": level}
+        if source == "venue-event":
+            metadata["cominavi:day"] = True
+        result = {
+            "id": layer_id,
+            "type": kind,
+            "source": source,
+            "minzoom": minzoom,
+            "metadata": metadata,
+            "filter": venue_filter(metadata, 1),
+        }
+        result.update(rest)
+        return result
+
+    walkway_polygon = ["all", is_class("walkway"), is_geometry("Polygon")]
+    facility_station = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], True, False]]
+    facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
+    facility_icon_filter = [*facility_other, ["!=", ["get", "facilityGroup"], "member"]]
+    return [
+        # 14: the venue boundary covers OpenStreetMap; buildings and halls.
+        layer("venue-site-fill", "fill", "venue-base", 14, is_class("site"), paint={"fill-color": c["site"]}),
+        layer("venue-site-outline", "line", "venue-base", 14, is_class("site"), paint={"line-color": c["siteLine"], "line-width": 1}),
+        layer("venue-building-fill", "fill", "venue-base", 14, is_class("building"), paint={"fill-color": c["building"]}),
+        layer("venue-building-outline", "line", "venue-base", 14, is_class("building"), paint={"line-color": c["buildingLine"], "line-width": 1}),
+        # 15.5: walkways, above the buildings: many run inside one (the Entrance
+        # Hall, the Galleria, the South Halls 2F passage).
+        layer("venue-walkway-fill", "fill", "venue-base", 15.5, walkway_polygon, paint={"fill-color": c["walkway"]}),
+        layer("venue-walkway-outline", "line", "venue-base", 15.5, walkway_polygon, paint={"line-color": c["walkwayLine"], "line-width": 0.8}),
+        layer(
+            "venue-walkway-path",
+            "line",
+            "venue-base",
+            15.5,
+            ["all", is_class("walkway"), is_geometry("LineString")],
+            layout={"line-cap": "round", "line-join": "round"},
+            paint={"line-color": c["path"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1.2, 19, 3], "line-dasharray": [2, 1.5]},
+        ),
+        layer("venue-hall-fill", "fill", "venue-base", 14, is_class("hall"), paint={"fill-color": c["hall"]}),
+        # 15.5: the purpose of each hall on the selected day.
+        layer(
+            "venue-hall-use-fill",
+            "fill",
+            "venue-hall-use",
+            15.5,
+            is_class("hall"),
+            paint={"fill-color": by_kind(c, "purpose", purposes, "other"), "fill-opacity": 0.16},
+        ),
+        layer(
+            "venue-hall-outline",
+            "line",
+            "venue-base",
+            14,
+            is_class("hall"),
+            layout={"line-join": "round"},
+            paint={"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.8, 18, 2]},
+        ),
+        layer(
+            "venue-hall-other-level-outline",
+            "line",
+            "venue-base",
+            14,
+            is_class("hall"),
+            level="off",
+            paint={"line-color": c["otherLevel"], "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.7},
+        ),
+        # 16.5: event areas; 15.5: queue areas.
+        layer(
+            "venue-event-area-fill",
+            "fill",
+            "venue-event",
+            16.5,
+            is_class("area"),
+            paint={"fill-color": by_kind(c, "kind", area_kinds, "other"), "fill-opacity": 0.22},
+        ),
+        layer(
+            "venue-event-area-outline",
+            "line",
+            "venue-event",
+            16.5,
+            is_class("area"),
+            paint={"line-color": by_kind(c, "kind", area_kinds, "other"), "line-width": 1.2},
+        ),
+        layer("venue-event-queue-fill", "fill", "venue-event", 15.5, is_class("queueArea"), paint={"fill-color": c["queue"], "fill-opacity": 0.22}),
+        layer(
+            "venue-event-queue-outline",
+            "line",
+            "venue-event",
+            15.5,
+            is_class("queueArea"),
+            paint={"line-color": c["queue"], "line-width": 1.2, "line-dasharray": [2, 1]},
+        ),
+        # 16: tables, from the zoom at which a whole hall (East 1-3) fills a
+        # phone, so an opened hall shows its tables.
+        layer("venue-table-fill", "fill", "venue-tables", TABLE_ZOOM, True, paint={"fill-color": ["coalesce", ["get", "color"], c["table"]]}),
+        layer("venue-table-outline", "line", "venue-tables", TABLE_ZOOM, True, paint={"line-color": c["tableLine"], "line-width": 0.5}),
+        # 15.5: routes; the coordinate order is the direction of travel.
+        layer(
+            "venue-event-route-line",
+            "line",
+            "venue-event",
+            15.5,
+            is_class("route"),
+            layout={"line-cap": "round", "line-join": "round"},
+            paint={
+                "line-color": by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival"),
+                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 2.5, 19, 6],
+            },
+        ),
+        layer(
+            "venue-event-route-arrow",
+            "symbol",
+            "venue-event",
+            15.5,
+            is_class("route"),
+            layout={
+                "symbol-placement": "line",
+                "symbol-spacing": 60,
+                "text-field": ">",  # ASCII: the Americana glyph server has no arrow glyphs
+                "text-font": BOLD,
+                "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 11, 19, 18],
+                "text-keep-upright": False,
+                "text-rotation-alignment": "map",
+                "text-allow-overlap": True,
+                "text-ignore-placement": True,
+            },
+            paint={"text-color": by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival"), **halo},
+        ),
+        # 16.5: doorways, stairs, escalators, elevators and facilities; 14: stations.
+        layer(
+            "venue-doorway",
+            "circle",
+            "venue-base",
+            16.5,
+            is_class("doorway"),
+            paint={"circle-color": c["doorway"], "circle-radius": 3, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
+        ),
+        layer(
+            "venue-vertical",
+            "circle",
+            "venue-base",
+            16.5,
+            is_class("vertical"),
+            paint={"circle-color": c["vertical"], "circle-radius": 8, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
+        ),
+        layer(
+            "venue-vertical-letter",
+            "symbol",
+            "venue-base",
+            16.5,
+            is_class("vertical"),
+            layout={"text-field": kind_letter, "text-font": BOLD, "text-size": 9, **upright, "text-allow-overlap": True},
+            paint={"text-color": c["symbolText"]},
+        ),
+        layer(
+            "venue-station",
+            "circle",
+            "venue-base",
+            14,
+            facility_station,
+            paint={"circle-color": c["station"], "circle-radius": 6, "circle-stroke-color": c["halo"], "circle-stroke-width": 1.5},
+        ),
+        # 15: entrances.
+        layer(
+            "venue-event-entrance",
+            "circle",
+            "venue-event",
+            15,
+            is_class("entrance"),
+            paint={"circle-color": c["entrance"], "circle-radius": 6, "circle-stroke-color": c["halo"], "circle-stroke-width": 1.5},
+        ),
+        # Labels, lowest priority first: a symbol layer higher up is placed first.
+        layer(
+            "venue-facility-label",
+            "symbol",
+            "venue-base",
+            18,
+            facility_icon_filter,
+            # The group's names below its icon, else beside or above it: the
+            # first anchor whose box is free of icons, tables, dots and other
+            # labels.
+            layout={
+                "text-field": ["coalesce", ["get", "groupLabel"], ["get", "label"]], "text-font": REGULAR, "text-size": 11,
+                "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.2, **upright,
+            },
+            paint={"text-color": c["facility"], **halo},
+        ),
+        layer(
+            "venue-station-label",
+            "symbol",
+            "venue-base",
+            14,
+            facility_station,
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
+            paint={"text-color": c["station"], **halo},
+        ),
+        layer(
+            "venue-event-entrance-label",
+            "symbol",
+            "venue-event",
+            15,
+            is_class("entrance"),
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
+            paint={"text-color": c["entrance"], **halo},
+        ),
+        # Hall names give way to the tables; the runtime source
+        # then names each hall in its own free spot (below).
+        layer(
+            "venue-hall-other-level-label",
+            "symbol",
+            "venue-base",
+            15,
+            is_class("label"),
+            level="off",
+            maxzoom=TABLE_ZOOM,
+            layout={"text-field": ["get", "label"], "text-font": REGULAR, "text-size": 12, **upright},
+            paint={"text-color": c["textFaint"], **halo},
+        ),
+        layer(
+            "venue-hall-label",
+            "symbol",
+            "venue-base",
+            15,
+            is_class("label"),
+            maxzoom=TABLE_ZOOM,
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 15, 12, 18, 16], **upright},
+            paint={"text-color": c["text"], **halo},
+        ),
+        # Collision blockers, invisible: a box on every table and every dot,
+        # placed before the labels below them (MapLibre places the higher
+        # symbol layer first). A blocker is always drawn
+        # (`text-allow-overlap`) and keeps its box (`text-ignore-placement`
+        # false), so no label of a lower layer covers a table or a dot; a
+        # label with no free place is dropped. Circle layers take no part in
+        # the collision, so the dots need their own boxes. The runtime's
+        # hall codes and block letters, above, already stand clear of the
+        # tables. "M" is a glyph every font has.
+        *blockers(c, layer, facility_station),
+        # From the runtime source: the name of a hall without tables, the
+        # hall's code ("E1") in its largest free spot, and the block letters
+        # beside their runs of tables, placed before every other label. Codes
+        # and letters are sized in metres (`geo_text_size`).
+        layer(
+            "venue-hall-name-detail",
+            "symbol",
+            "venue-block-labels",
+            TABLE_ZOOM,
+            ["==", ["get", "kind"], "hallName"],
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 17, 16, 20, 20], **upright},
+            paint={"text-color": c["text"], **halo},
+        ),
+        layer(
+            "venue-hall-code",
+            "symbol",
+            "venue-block-labels",
+            TABLE_ZOOM,
+            ["==", ["get", "kind"], "hallCode"],
+            # A hall code takes the largest free spot of its hall, so it can
+            # be read when the whole hall fills the screen; capped so it does
+            # not grow huge close up.
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(cap_points=HALL_CODE_CAP_POINTS), "text-padding": 0, **upright},
+            paint={"text-color": c["hallCode"], **halo},
+        ),
+        layer(
+            "venue-block-label",
+            "symbol",
+            "venue-block-labels",
+            17,
+            ["==", ["get", "kind"], "block"],
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0, **upright},
+            paint={"text-color": c["text"], **halo},
+        ),
+        # Facility icons, one per group (`FACILITY_GROUPS`), placed before
+        # every other symbol (the top layer) and always drawn: a toilet, a
+        # shop or first aid always shows, and its box keeps the labels off.
+        layer("venue-facility", "symbol", "venue-base", 16.5, facility_icon_filter, layout=facility_icon_layout()),
+    ]
+
+
+def style(theme: str) -> dict[str, Any]:
+    return {
+        "version": 8,
+        "name": f"ComiNavi Venue {theme.capitalize()}",
+        "metadata": {
+            "cominavi:generatedBy": "Tools/MapPreview/make_styles.py",
+            "cominavi:design": "docs/design/map-vector.md",
+            "cominavi:levels": list(mapdata.LEVELS),
+            "cominavi:defaultLevel": 1,
+            "cominavi:facilityIcons": {
+                "size": FACILITY_ICON_SIZE,
+                "kinds": FACILITY_ICONS,
+                "groupMeters": FACILITY_GROUP_METERS,
+                "groups": FACILITY_GROUPS,
+                "priority": FACILITY_PRIORITY,
+                "priorityOther": FACILITY_PRIORITY_OTHER,
+            },
+        },
+        "glyphs": GLYPHS,
+        "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}} for name in SOURCES},
+        "layers": layers(PALETTES[theme]),
+    }
+
+
+def render(theme: str) -> str:
+    return json.dumps(style(theme), ensure_ascii=False, indent=2) + "\n"
+
+
+# Label contrast (WCAG 2.x relative luminance). Each text colour must reach
+# 4.5:1 against its halo, which is the colour right around every glyph, and
+# 3:1 against each fill the label can sit on, so a glyph whose halo thins out at
+# small sizes still reads. Graphical marks (route arrows, the stairs letters
+# on their badge) need 3:1 and 4.5:1 respectively against their backing.
+TEXT_ON_HALO = 4.5
+TEXT_ON_FILL = 3.0
+GRAPHIC = 3.0
+LABEL_FILLS = ("site", "building", "walkway", "hall")
+LABEL_COLORS = {
+    "venue-hall-label": "text",
+    "venue-hall-name-detail": "text",
+    "venue-hall-code": "hallCode",
+    "venue-block-label": "text",
+    "venue-hall-other-level-label": "textFaint",
+    "venue-facility-label": "facility",
+    "venue-station-label": "station",
+    "venue-event-entrance-label": "entrance",
+}
+ROUTE_COLORS = ("arrival", "exit", "transfer")
+
+
+def _hsl_to_rgb(value: str) -> tuple[float, float, float]:
+    import colorsys
+    import re
+
+    numbers = [float(n) for n in re.findall(r"[\d.]+", value)]
+    hue, saturation, lightness = numbers[0] / 360, numbers[1] / 100, numbers[2] / 100
+    return colorsys.hls_to_rgb(hue, lightness, saturation)
+
+
+def luminance(value: str) -> float:
+    def linear(channel: float) -> float:
+        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+    red, green, blue = (linear(c) for c in _hsl_to_rgb(value))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(first: str, second: str) -> float:
+    high, low = sorted((luminance(first), luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def contrast_report() -> list[tuple[str, str, str, float, float]]:
+    """(theme, what, against, ratio, minimum) for every label pair checked."""
+    rows = []
+    for theme, c in PALETTES.items():
+        for layer_id, key in LABEL_COLORS.items():
+            rows.append((theme, f"{layer_id} ({key})", "halo", contrast(c[key], c["halo"]), TEXT_ON_HALO))
+            for fill in LABEL_FILLS:
+                rows.append((theme, f"{layer_id} ({key})", fill, contrast(c[key], c[fill]), TEXT_ON_FILL))
+        rows.append((theme, "venue-vertical-letter (symbolText)", "vertical", contrast(c["symbolText"], c["vertical"]), TEXT_ON_HALO))
+        for key in ROUTE_COLORS:
+            for against in ("halo", *LABEL_FILLS):
+                rows.append((theme, f"venue-event-route-arrow ({key})", against, contrast(c[key], c[against]), GRAPHIC))
+    return rows
+
+
+def contrast_problems() -> list[Any]:
+    from checks import Problem
+
+    return [
+        Problem("make_styles.py", f"{theme} {what}", f"contrast {ratio:.2f}:1 against {against}; needs {minimum}:1")
+        for theme, what, against, ratio, minimum in contrast_report()
+        if ratio < minimum
+    ]
+
+
+def check_committed() -> list[Any]:
+    """Problems when the committed style files are not what this script writes."""
+    from checks import Problem, display
+
+    problems = []
+    for theme, path in mapdata.STYLE_FILES.items():
+        if not path.exists():
+            problems.append(Problem(display(path), "file", "is missing; run python3 Tools/MapPreview/make_styles.py"))
+        elif path.read_text(encoding="utf-8") != render(theme):
+            problems.append(Problem(display(path), "file", "differs from make_styles.py; edit the script and run it"))
+    return problems + contrast_problems()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--contrast", action="store_true", help="Print every label contrast ratio.")
+    args = parser.parse_args()
+    if args.contrast:
+        for theme, what, against, ratio, minimum in contrast_report():
+            print(f"{theme:5} {what:52} on {against:8} {ratio:5.2f}:1 {'ok' if ratio >= minimum else f'FAIL (needs {minimum})'}")
+        return 0
+    if args.check:
+        problems = check_committed()
+        for problem in problems:
+            print(problem)
+        return 1 if problems else 0
+    for theme, path in mapdata.STYLE_FILES.items():
+        path.write_text(render(theme), encoding="utf-8")
+        print(f"wrote {path.relative_to(mapdata.PROJECT_ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

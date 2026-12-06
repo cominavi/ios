@@ -412,26 +412,61 @@ final class MapCameraMathTests: XCTestCase {
         XCTAssertEqual(live.translation.height, settled.translation.height, accuracy: 0.000_001)
     }
 
-    func testPanProjectionIsCappedToAViewportRelativeDistance() {
-        let tuning = MapCameraTuning.venue
+    func testPanProjectionCoastsInProportionToTheReleaseVelocity() {
         let actual = CGSize(width: 12, height: -5)
         let target = MapCameraMath.projectedPan(
             from: MapCamera(zoom: 12),
             translation: actual,
-            predictedEndTranslation: CGSize(width: 10_000, height: -8_000),
+            velocity: CGSize(width: 0, height: -1_500),
             geometry: generousGeometry,
-            tuning: tuning
+            tuning: .venue
         )
-        let projectedDistance = hypot(
-            target.translation.width - actual.width,
-            target.translation.height - actual.height
+        // The same flick coasts the same screen distance at any zoom, about
+        // the velocity times the time constant.
+        XCTAssertEqual(target.translation.width, actual.width, accuracy: 0.001)
+        XCTAssertEqual(
+            target.translation.height - actual.height,
+            -1_500 * MapPanInertia.timeConstant,
+            accuracy: 2
         )
-        let maximum = min(
-            generousGeometry.viewportSize.width,
-            generousGeometry.viewportSize.height
-        ) * tuning.maximumPanProjectionFraction
+    }
 
-        XCTAssertLessThanOrEqual(projectedDistance, maximum + 0.000_001)
+    func testSlowReleaseDoesNotCoast() {
+        XCTAssertNil(MapPanInertia.initialVelocity(release: CGVector(dx: 40, dy: -50)))
+        let coast = MapPanInertia.coast(release: CGVector(dx: 40, dy: -50))
+        XCTAssertEqual(coast.offset, .zero)
+        XCTAssertEqual(coast.duration, 0)
+    }
+
+    func testInertiaContinuesFromTheReleaseVelocityAndDecaysExponentially() throws {
+        let start = try XCTUnwrap(MapPanInertia.initialVelocity(release: CGVector(dx: 0, dy: 1_200)))
+        XCTAssertEqual(start.dy, 1_200)
+
+        // One 60 Hz frame moves about one frame of the release velocity: no
+        // jump or stall when the finger lifts.
+        let frame = MapPanInertia.advance(start, by: 1.0 / 60)
+        XCTAssertEqual(frame.offset.dy, 1_200 / 60, accuracy: 1)
+
+        // Advancing in frames or in one step gives the same coast.
+        var velocity = start
+        var travelled: CGFloat = 0
+        for _ in 0..<60 {
+            let step = MapPanInertia.advance(velocity, by: 1.0 / 60)
+            travelled += step.offset.dy
+            velocity = step.velocity
+        }
+        let whole = MapPanInertia.advance(start, by: 1)
+        XCTAssertEqual(travelled, whole.offset.dy, accuracy: 0.01)
+        XCTAssertEqual(velocity.dy, whole.velocity.dy, accuracy: 0.01)
+        XCTAssertEqual(
+            whole.velocity.dy, 1_200 * CGFloat(exp(-1 / MapPanInertia.timeConstant)), accuracy: 0.01)
+    }
+
+    func testReleaseSpikesAreLimited() throws {
+        let start = try XCTUnwrap(
+            MapPanInertia.initialVelocity(release: CGVector(dx: 30_000, dy: 40_000)))
+        XCTAssertEqual(hypot(start.dx, start.dy), MapPanInertia.maximumReleaseSpeed, accuracy: 0.001)
+        XCTAssertEqual(start.dx / start.dy, 0.75, accuracy: 0.000_1)
     }
 
     func testZoomAndRotationVelocityProjectionAreCapped() {

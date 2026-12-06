@@ -225,17 +225,14 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case conferenceTower
         case information
-        case parking
         case restroom
         case smokingArea
         case bus
         case taxi
         case train
-        case waterBus
         case convenienceStore
         case food
         case atm
-        case pharmacy
         case firstAid
         case internationalDesk
         case entryGate
@@ -252,20 +249,17 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
             switch self {
             case .conferenceTower: .conferenceTower
             case .information, .internationalDesk: .information
-            case .parking: .parking
             case .restroom: .restroom
             case .smokingArea: .smokingArea
             case .bus: .bus
             case .taxi: .taxi
             case .train: .train
-            case .waterBus: .waterBus
             case .firstAid: .firstAidRoom
             case .elevator: .elevator
             case .escalator: .escalator
             case .convenienceStore: .convenienceStore
             case .food: .food
             case .atm: .atm
-            case .pharmacy: .pharmacy
             case .entryGate: .entryGate
             case .waitingArea: .waitingArea
             case .ticketExchange: .ticketExchange
@@ -275,13 +269,49 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
             case .closedArea: .closedArea
             }
         }
+
+        /// What the place is, in a few words. A facility's callout shows it
+        /// when the facility has no detail of its own.
+        var title: String {
+            switch self {
+            case .conferenceTower: String(localized: "Building")
+            case .information: String(localized: "Information")
+            case .internationalDesk: String(localized: "International Desk")
+            case .restroom: String(localized: "Restroom")
+            case .smokingArea: String(localized: "Smoking Area")
+            case .bus: String(localized: "Bus")
+            case .taxi: String(localized: "Taxi")
+            case .train: String(localized: "Station")
+            case .convenienceStore: String(localized: "Convenience Store")
+            case .food: String(localized: "Food")
+            case .atm: String(localized: "ATM")
+            case .firstAid: String(localized: "First Aid")
+            case .entryGate: String(localized: "Entry / Exit")
+            case .waitingArea: String(localized: "Waiting Area")
+            case .ticketExchange: String(localized: "Ticket Exchange")
+            case .elevator: String(localized: "Elevator")
+            case .escalator: String(localized: "Escalator")
+            case .stairs: String(localized: "Stairs")
+            case .cosplayArea: String(localized: "Cosplay Area")
+            case .cosplayChanging: String(localized: "Changing Room")
+            case .closedArea: String(localized: "Closed Area")
+            }
+        }
+
+        /// Landmarks and transport label from the campus overview on;
+        /// services label only once the user zooms in.
+        var labelsEarly: Bool {
+            switch self {
+            case .conferenceTower, .smokingArea, .bus, .taxi, .train, .closedArea: true
+            default: false
+            }
+        }
     }
 
     let id: String
     let name: String
     let kind: Kind
     let coordinate: GeographicCoordinate
-    let layer: BigSightMapLayer?
     /// Minor indoor services wait until the user has zoomed into the campus.
     let minimumZoom: CGFloat
     /// Upper cutoff for markers inside a calibrated venue footprint. Exterior
@@ -295,7 +325,6 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
         name: String,
         kind: Kind,
         coordinate: GeographicCoordinate,
-        layer: BigSightMapLayer? = nil,
         minimumZoom: CGFloat,
         maximumZoom: CGFloat = 24,
         detail: String? = nil
@@ -304,13 +333,15 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
         self.name = name
         self.kind = kind
         self.coordinate = coordinate
-        self.layer = layer
         self.minimumZoom = minimumZoom
         self.maximumZoom = maximumZoom
         self.detail = detail
     }
 
     var center: CGPoint { BigSightCampusLayout.project(coordinate) }
+
+    /// The one line under the name in the facility's callout.
+    var summary: String { detail ?? kind.title }
 }
 
 struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
@@ -349,6 +380,12 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
     let rotation: CGFloat
     let metersPerMapPoint: CGFloat
     let verticalMetersPerMapPoint: CGFloat
+    /// Map units to campus coordinates for the venue as a whole: its
+    /// bounds, its badge, the camera. Tables use `transform(for:)`.
+    let transform: CGAffineTransform
+    /// With the vector map, the registration's transform of each table.
+    /// Nil with the raster map, which places every table by `transform`.
+    let registeredTables: RegisteredVenueTables?
 
     init(
         kind: Kind,
@@ -366,23 +403,291 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
         self.rotation = rotation
         self.metersPerMapPoint = metersPerMapPoint
         self.verticalMetersPerMapPoint = verticalMetersPerMapPoint ?? metersPerMapPoint
-    }
-
-    var transform: CGAffineTransform {
-        CGAffineTransform.identity
+        transform = CGAffineTransform.identity
             .translatedBy(x: center.x, y: center.y)
             .rotated(by: rotation)
-            .scaledBy(x: metersPerMapPoint, y: verticalMetersPerMapPoint)
+            .scaledBy(x: metersPerMapPoint, y: self.verticalMetersPerMapPoint)
             .translatedBy(x: -scene.size.width / 2, y: -scene.size.height / 2)
+        registeredTables = nil
+    }
+
+    /// A venue placed by the registration: `transform` is the campus
+    /// transform of its main hall, and each table keeps its own.
+    init(kind: Kind, scene: CatalogMapScene, transform: CGAffineTransform, registeredTables: RegisteredVenueTables) {
+        self.kind = kind
+        self.scene = scene
+        self.transform = transform
+        self.registeredTables = registeredTables
+        center = CGPoint(x: scene.size.width / 2, y: scene.size.height / 2).applying(transform)
+        coordinate = BigSightCampusLayout.coordinate(from: center)
+        let frame = TablePlacementFrame(transform)
+        rotation = frame.rotation
+        metersPerMapPoint = frame.metersPerMapPoint
+        verticalMetersPerMapPoint = frame.verticalMetersPerMapPoint
     }
 
     var bounds: CGRect {
         CGRect(origin: .zero, size: scene.size).applying(transform)
     }
 
+    /// Whether the point lies on the venue's map. With the vector map, the
+    /// map of any of its halls: their registrations differ a little at the
+    /// map's edges.
     func contains(campusPoint: CGPoint) -> Bool {
-        CGRect(origin: .zero, size: scene.size)
-            .contains(campusPoint.applying(transform.inverted()))
+        let rect = CGRect(origin: .zero, size: scene.size)
+        return ([transform] + (registeredTables?.transforms ?? []))
+            .contains { rect.contains(campusPoint.applying($0.inverted())) }
+    }
+
+    /// Map units to campus coordinates for one table: its registered hall's
+    /// (or region's) transform on the vector map, else the venue's. Nil for
+    /// a table the registration does not place, which the vector map does
+    /// not draw.
+    func transform(for tableID: CatalogMapTable.ID) -> CGAffineTransform? {
+        guard let registeredTables else { return transform }
+        return registeredTables.transform(for: tableID)
+    }
+
+    /// Whether the scene draws and hit-tests this table.
+    func places(_ tableID: CatalogMapTable.ID) -> Bool {
+        transform(for: tableID) != nil
+    }
+
+    /// Whether the table shows on `level` of the vector map. The raster map
+    /// has no levels, so it shows every table.
+    func shows(_ tableID: CatalogMapTable.ID, on level: Int) -> Bool {
+        guard let registeredTables else { return true }
+        return registeredTables.places(tableID, on: level)
+    }
+
+    /// The table under a campus point, with the point in map units. With
+    /// the vector map, only a table on `level` (any level when nil).
+    func table(atCampus point: CGPoint, level: Int? = nil) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        guard let registeredTables else {
+            let local = point.applying(transform.inverted())
+            return scene.tables
+                .first { CGRect(origin: $0.origin, size: scene.tableSize).contains(local) }
+                .map { ($0, local) }
+        }
+        return registeredTables.table(atCampus: point, in: scene, level: level)
+    }
+
+    /// The table nearest a campus point (by the distance to its rectangle),
+    /// with the point in that table's map units, so a space, a pin and the
+    /// camera agree. With the raster map, every table shares the venue's
+    /// frame.
+    func nearestTable(toCampus point: CGPoint, level: Int? = nil) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        guard let registeredTables else {
+            let local = point.applying(transform.inverted())
+            return WhereAmIResolver.nearestTable(to: local, in: scene).map { ($0, local) }
+        }
+        return registeredTables.nearestTable(toCampus: point, in: scene, level: level)
+    }
+
+    /// Whether the vector map places a table of the venue in the base map
+    /// hall `hallID` (`hall.w3`). Always false on the raster map.
+    func placesTables(inHall hallID: String) -> Bool {
+        registeredTables?.baseMapHallIDs.contains(hallID) ?? false
+    }
+
+    /// The table of the base map hall `hallID` nearest a campus point, with
+    /// the point in that table's map units; nil on the raster map or when
+    /// the venue places no table in that hall.
+    func nearestTable(toCampus point: CGPoint, inHall hallID: String) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        guard let registeredTables else { return nil }
+        return registeredTables.nearestTable(toCampus: point, in: scene) { registeredTables.baseMapHallIDs[$0] == hallID }
+    }
+
+    /// The map-unit rectangle that covers a campus polygon in the frame of
+    /// every table: what a catalog query for those tables needs.
+    func localBounds(ofCampus points: [CGPoint]) -> CGRect {
+        let frames = registeredTables?.transforms ?? [transform]
+        var bounds = CGRect.null
+        for frame in frames {
+            let inverse = frame.inverted()
+            for point in points {
+                bounds = bounds.union(CGRect(origin: point.applying(inverse), size: .zero))
+            }
+        }
+        return bounds
+    }
+}
+
+/// The rotation and the scales of a campus transform of map units: what a
+/// sprite (circle artwork, a plan marker) needs to lie on its table. A
+/// registration is close to a rotation and a scale, so the small shear it
+/// may hold is left out.
+struct TablePlacementFrame: Equatable {
+    let rotation: CGFloat
+    let metersPerMapPoint: CGFloat
+    let verticalMetersPerMapPoint: CGFloat
+
+    init(_ transform: CGAffineTransform) {
+        rotation = atan2(transform.b, transform.a)
+        metersPerMapPoint = hypot(transform.a, transform.b)
+        verticalMetersPerMapPoint = hypot(transform.c, transform.d)
+    }
+}
+
+/// The tables of a venue on the vector map, each with the campus transform
+/// of its registered hall or region (`TableRegistration`).
+struct RegisteredVenueTables: Equatable, Sendable {
+    /// One per hall or region that holds tables of the venue, in campus
+    /// coordinates.
+    let transforms: [CGAffineTransform]
+    /// The same, as the registration stores them (to longitude and latitude).
+    let registrationTransforms: [TableRegistration.Transform]
+    let groupByTable: [CatalogMapTable.ID: Int]
+    /// The base map hall (`hall.e1`) of each group.
+    let baseMapHallIDs: [String]
+    /// The levels of each group's hall (`docs/design/map-vector.md`,
+    /// "Levels"); level 1 for a hall the base map does not list.
+    let levelsByGroup: [[Int]]
+
+    init(
+        scene: CatalogMapScene,
+        registration: TableRegistration,
+        hallLevels: [String: [Int]] = VenueLevels.bundledHallLevels
+    ) {
+        var transforms: [CGAffineTransform] = []
+        var registrationTransforms: [TableRegistration.Transform] = []
+        var halls: [String] = []
+        // Keyed by hall too: two halls under one roof may share a transform
+        // (C108 West 1 and 2), yet each label must stay in its own hall.
+        struct Key: Hashable {
+            let areaID: Int
+            let transform: TableRegistration.Transform
+        }
+        var indexByKey: [Key: Int] = [:]
+        var groupByTable: [CatalogMapTable.ID: Int] = [:]
+        for table in scene.tables {
+            guard let hall = registration.hall(for: table, mapID: scene.id.mapID) else { continue }
+            let registered = hall.transform(blockName: table.blockName, spaceNumber: table.id.spaceNumber)
+            let index: Int
+            let key = Key(areaID: hall.areaID, transform: registered)
+            if let existing = indexByKey[key] {
+                index = existing
+            } else {
+                index = transforms.count
+                indexByKey[key] = index
+                transforms.append(registered.campusTransform)
+                registrationTransforms.append(registered)
+                halls.append(hall.baseMapHallID)
+            }
+            groupByTable[table.id] = index
+        }
+        self.transforms = transforms
+        self.registrationTransforms = registrationTransforms
+        self.groupByTable = groupByTable
+        baseMapHallIDs = halls
+        levelsByGroup = halls.map { hallLevels[$0] ?? [VenueStyleFilter.defaultLevel] }
+    }
+
+    var isEmpty: Bool { groupByTable.isEmpty }
+
+    func transform(for tableID: CatalogMapTable.ID) -> CGAffineTransform? {
+        groupByTable[tableID].map { transforms[$0] }
+    }
+
+    /// The levels of the table's hall, or nil for a table it does not place.
+    func levels(for tableID: CatalogMapTable.ID) -> [Int]? {
+        groupByTable[tableID].map { levelsByGroup[$0] }
+    }
+
+    /// Whether the table is drawn on `level`; every placed table is when
+    /// `level` is nil.
+    func places(_ tableID: CatalogMapTable.ID, on level: Int?) -> Bool {
+        guard let group = groupByTable[tableID] else { return false }
+        guard let level else { return true }
+        return levelsByGroup[group].contains(level)
+    }
+
+    /// The group that holds the most tables: the venue's main hall.
+    var mainTransform: CGAffineTransform? {
+        let counts = Dictionary(grouping: groupByTable.values, by: { $0 }).mapValues(\.count)
+        guard let main = counts.max(by: { ($0.value, -$0.key) < ($1.value, -$1.key) })?.key else { return nil }
+        return transforms[main]
+    }
+
+    /// The table under a campus point, of the tables on `level` (every
+    /// level when nil): a hall above another hides the one below. Where the
+    /// tables of two regions or halls overlap a little, the one whose centre
+    /// is nearest.
+    func table(
+        atCampus point: CGPoint,
+        in scene: CatalogMapScene,
+        level: Int? = nil
+    ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        let locals = transforms.map { point.applying($0.inverted()) }
+        var best: (table: CatalogMapTable, localPoint: CGPoint, distance: CGFloat)?
+        for table in scene.tables {
+            guard let group = groupByTable[table.id], isGroup(group, on: level) else { continue }
+            let rect = CGRect(origin: table.origin, size: scene.tableSize)
+            let local = locals[group]
+            guard rect.contains(local) else { continue }
+            let distance = hypot(local.x - rect.midX, local.y - rect.midY)
+            if distance < best?.distance ?? .infinity {
+                best = (table, local, distance)
+            }
+        }
+        return best.map { ($0.table, $0.localPoint) }
+    }
+
+    /// The table whose rectangle is nearest a campus point, in metres, with
+    /// the point in that table's frame.
+    func nearestTable(
+        toCampus point: CGPoint,
+        in scene: CatalogMapScene,
+        level: Int? = nil
+    ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        // On a table, the table a tap takes there, also where two overlap.
+        if let hit = table(atCampus: point, in: scene, level: level) { return hit }
+        return nearestTable(toCampus: point, in: scene) { isGroup($0, on: level) }
+    }
+
+    /// The table nearest a campus point of the groups that `includes` takes.
+    func nearestTable(
+        toCampus point: CGPoint,
+        in scene: CatalogMapScene,
+        where includes: (Int) -> Bool
+    ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        let locals = transforms.map { point.applying($0.inverted()) }
+        let scales = transforms.map { TablePlacementFrame($0).metersPerMapPoint }
+        var nearest: (table: CatalogMapTable, localPoint: CGPoint, distance: CGFloat)?
+        for table in scene.tables {
+            guard let group = groupByTable[table.id], includes(group) else { continue }
+            let rect = CGRect(origin: table.origin, size: scene.tableSize)
+            let local = locals[group]
+            let dx = max(rect.minX - local.x, 0, local.x - rect.maxX)
+            let dy = max(rect.minY - local.y, 0, local.y - rect.maxY)
+            let distance = hypot(dx, dy) * scales[group]
+            if distance < nearest?.distance ?? .infinity {
+                nearest = (table, local, distance)
+            }
+        }
+        return nearest.map { ($0.table, $0.localPoint) }
+    }
+
+    private func isGroup(_ group: Int, on level: Int?) -> Bool {
+        guard let level else { return true }
+        return levelsByGroup[group].contains(level)
+    }
+}
+
+/// How `BigSightCampusLayout` places venues and their tables.
+enum VenuePlacementSource: Equatable, Sendable {
+    /// The hand calibration of the official raster map, per event. The map
+    /// that ships while `VectorBaseMapSwitch` is off.
+    case handCalibration
+    /// The Comiket's registration (`TableRegistration`), for the vector map.
+    /// Nothing here reads the hand calibration; with no registration no
+    /// venue can be placed.
+    case registration(TableRegistration?)
+
+    /// The source for the map as `VectorBaseMapSwitch` sets it for this
+    /// Comiket.
+    static func current(eventNumber: Int) -> Self {
+        VectorBaseMapSwitch.isEnabled(forComiket: eventNumber) ? .registration(.bundled(comiketNo: eventNumber)) : .handCalibration
     }
 }
 
@@ -569,7 +874,8 @@ enum BigSightCampusLayout {
         eventNumber: Int,
         day: Int,
         halls: [UFDSchema.DayHall],
-        scenes: [Int: CatalogMapScene]
+        scenes: [Int: CatalogMapScene],
+        placement: VenuePlacementSource = .handCalibration
     ) -> BigSightCampusScene? {
         let hallsByMapID = Dictionary(uniqueKeysWithValues: halls.map { ($0.externalMapId, $0) })
         let venues = scenes.values.compactMap { scene -> BigSightVenuePlacement? in
@@ -577,6 +883,10 @@ enum BigSightCampusLayout {
                 let kind = venueKind(hall: hall, scene: scene)
             else {
                 return nil
+            }
+            if case .registration(let registration) = placement {
+                guard let registration else { return nil }
+                return registeredVenue(kind: kind, scene: scene, registration: registration)
             }
 
             let calibration = venueCalibration(
@@ -635,6 +945,24 @@ enum BigSightCampusLayout {
             bounds: bounds
         )
     }
+
+    /// A venue placed by the registration, or nil when it places none of the
+    /// venue's tables.
+    private static func registeredVenue(
+        kind: BigSightVenuePlacement.Kind,
+        scene: CatalogMapScene,
+        registration: TableRegistration
+    ) -> BigSightVenuePlacement? {
+        let tables = RegisteredVenueTables(scene: scene, registration: registration)
+        guard let transform = tables.mainTransform else { return nil }
+        return BigSightVenuePlacement(kind: kind, scene: scene, transform: transform, registeredTables: tables)
+    }
+
+    private static let earthRadius = 6_378_137.0
+    /// Campus metres per degree at the campus origin; `project` is linear in
+    /// both.
+    static let metersPerDegreeLongitude = .pi / 180 * earthRadius * cos(origin.latitude * .pi / 180)
+    static let metersPerDegreeLatitude = .pi / 180 * earthRadius
 
     static func project(_ coordinate: GeographicCoordinate) -> CGPoint {
         let earthRadius = 6_378_137.0

@@ -4,6 +4,35 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@, p. %lld" : {
+      "comment" : "A source on the event map: a site or document and its page, e.g. comiket.co.jp, p. 18",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lldページ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld쪽"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，第%2$lld页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，第%2$lld頁"
+          }
+        }
+      }
+    },
     "..." : {
       "localizations" : {
         "ja" : {
@@ -1412,40 +1441,6 @@
         }
       }
     },
-    "%lld of %lld shown" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld shown"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld件中%1$lld件を表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld 건 중 %1$lld 건을 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld件中显示%1$lld件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld件中顯示%1$lld件"
-          }
-        }
-      }
-    },
     "%lld remaining" : {
       "localizations" : {
         "ja" : {
@@ -1715,6 +1710,34 @@
         }
       }
     },
+    "ATM" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATM"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATM"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATM"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATM"
+          }
+        }
+      }
+    },
     "Automatically matched from public X posts. Check the confidence and space before relying on it." : {
       "localizations" : {
         "ja" : {
@@ -1739,6 +1762,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "根據公開 X 貼文自動匹配，使用前請檢查可信度和攤位"
+          }
+        }
+      }
+    },
+    "Building" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建物"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "건물"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建筑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建築"
+          }
+        }
+      }
+    },
+    "Bus" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巴士"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巴士"
+          }
+        }
+      }
+    },
+    "Changing Room" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更衣室"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탈의실"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更衣室"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更衣室"
+          }
+        }
+      }
+    },
+    "Checked %@" : {
+      "comment" : "On the event map: the date a person last checked a feature against its source, e.g. Checked Dec 6, 2026",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 확인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@核对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@核對"
           }
         }
       }
@@ -1771,6 +1907,92 @@
         }
       }
     },
+    "Circles" : {
+      "comment" : "Purpose of a hall at the event: circle tables",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社團"
+          }
+        }
+      }
+    },
+    "Closed" : {
+      "comment" : "On the event map: over the name of a part of the venue that is closed for the event",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉鎖中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "폐쇄"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Closed Area" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉鎖エリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "폐쇄 구역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭区域"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉區域"
+          }
+        }
+      }
+    },
     "Confirmed" : {
       "localizations" : {
         "ja" : {
@@ -1795,6 +2017,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認參加"
+          }
+        }
+      }
+    },
+    "Convenience Store" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンビニ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편의점"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利店"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利商店"
           }
         }
       }
@@ -1855,6 +2105,63 @@
         }
       }
     },
+    "Corporate Booths" : {
+      "comment" : "Purpose of a hall at the event: companies' booths",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業ブース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기업 부스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企业展位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業攤位"
+          }
+        }
+      }
+    },
+    "Cosplay Area" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コスプレエリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코스프레 구역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cosplay 区域"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cosplay 區域"
+          }
+        }
+      }
+    },
     "Couldn't find this space on the map" : {
       "localizations" : {
         "ja" : {
@@ -1879,6 +2186,323 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法在地圖上找到此攤位"
+          }
+        }
+      }
+    },
+    "Day %@" : {
+      "comment" : "The event days a map feature applies to, e.g. Day 1, 2",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@日目"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@일차"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%@天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%@天"
+          }
+        }
+      }
+    },
+    "Elevator" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エレベーター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "엘리베이터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電梯"
+          }
+        }
+      }
+    },
+    "Entrance" : {
+      "comment" : "Kind of a point on the event map: where visitors enter",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場口"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장구"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入口"
+          }
+        }
+      }
+    },
+    "Entry Route" : {
+      "comment" : "Kind of a line on the event map: the official way in",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場ルート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入场路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場路線"
+          }
+        }
+      }
+    },
+    "Escalator" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エスカレーター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에스컬레이터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动扶梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手扶梯"
+          }
+        }
+      }
+    },
+    "Event Area" : {
+      "comment" : "Kind of an area on the event map",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イベントエリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트 구역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动区域"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活動區域"
+          }
+        }
+      }
+    },
+    "Exit Route" : {
+      "comment" : "Kind of a line on the event map: the official way out",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退場ルート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "퇴장 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退场路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退場路線"
+          }
+        }
+      }
+    },
+    "Floor" : {
+      "comment" : "VoiceOver name of the map's level switcher",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フロア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "층"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "楼层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樓層"
+          }
+        }
+      }
+    },
+    "Floor %lld" : {
+      "comment" : "VoiceOver name of a map level, e.g. Floor 4",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld階"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld층"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld樓"
+          }
+        }
+      }
+    },
+    "from %@" : {
+      "comment" : "On the map where an entry route arrives from another floor by stairs or an escalator, e.g. from 1F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從%@"
+          }
+        }
+      }
+    },
+    "From %@" : {
+      "comment" : "A time window on the event map that has only a start, e.g. From 12:30",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@부터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
           }
         }
       }
@@ -1995,6 +2619,64 @@
         }
       }
     },
+    "Not in Use" : {
+      "comment" : "Purpose of a hall at the event: the hall is closed",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用なし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미사용"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未使用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未使用"
+          }
+        }
+      }
+    },
+    "Official information as of %@ · Staff directions on the day take priority" : {
+      "comment" : "A fixed line on the event map: the date of the official information it shows, and that staff on the day override it",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@時点の公式情報・当日はスタッフの指示を優先してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 기준 공식 정보 · 당일에는 스태프의 안내를 우선해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至%@的官方信息 · 当天请以工作人员指示为准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至%@的官方資訊 · 當天請以工作人員指示為準"
+          }
+        }
+      }
+    },
     "Open a copied link" : {
       "localizations" : {
         "ja" : {
@@ -2019,6 +2701,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟拷貝的連結"
+          }
+        }
+      }
+    },
+    "Other Use" : {
+      "comment" : "Purpose of a hall at the event that is none of the named ones",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の用途"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기타 용도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他用途"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他用途"
           }
         }
       }
@@ -2051,6 +2762,34 @@
         }
       }
     },
+    "Restroom" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トイレ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화장실"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卫生间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "洗手間"
+          }
+        }
+      }
+    },
     "Shopping list" : {
       "localizations" : {
         "ja" : {
@@ -2075,6 +2814,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購物清單"
+          }
+        }
+      }
+    },
+    "Shows its tickets, times and official source." : {
+      "comment" : "VoiceOver hint of an entrance, route or area on the event map",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チケット、時間、公式の出典を表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "티켓, 시간, 공식 출처를 표시합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示其门票、时间和官方来源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示其票種、時間和官方來源"
           }
         }
       }
@@ -2135,6 +2903,147 @@
         }
       }
     },
+    "Smoking Area" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喫煙所"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "흡연구역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸烟区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸菸區"
+          }
+        }
+      }
+    },
+    "Source: %@" : {
+      "comment" : "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出典：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출처: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来源：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源：%@"
+          }
+        }
+      }
+    },
+    "Stairs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "階段"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계단"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "楼梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樓梯"
+          }
+        }
+      }
+    },
+    "Station" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站"
+          }
+        }
+      }
+    },
+    "Taxi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タクシー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "택시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出租车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計程車"
+          }
+        }
+      }
+    },
     "The circle's items and prices" : {
       "localizations" : {
         "ja" : {
@@ -2191,6 +3100,64 @@
         }
       }
     },
+    "to %@" : {
+      "comment" : "Beside stairs, an escalator or an elevator on the map: the floors it leads to, e.g. to 4F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通往%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通往%@"
+          }
+        }
+      }
+    },
+    "Transfer Route" : {
+      "comment" : "Kind of a line on the event map: the official way between two places",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動ルート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이동 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動路線"
+          }
+        }
+      }
+    },
     "Travel team" : {
       "localizations" : {
         "ja" : {
@@ -2215,6 +3182,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "遠征小隊"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "comment" : "A time window on the event map that has only an end, e.g. Until 12:00",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@まで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至%@"
           }
         }
       }
@@ -4073,62 +5069,6 @@
         }
       }
     },
-    "Ariake Passenger Terminal" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有明客船ターミナル"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아리마케 여객선 터미널"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有明客船码头"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有明客船碼頭"
-          }
-        }
-      }
-    },
-    "Arrival" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到着・入場"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "도착·입장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到达、入场"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "抵達"
-          }
-        }
-      }
-    },
     "Ask staff for ambulance assistance" : {
       "localizations" : {
         "ja" : {
@@ -4517,34 +5457,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
-          }
-        }
-      }
-    },
-    "Before arrival" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到着前"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "도착 전"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到达之前"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到達之前"
           }
         }
       }
@@ -5261,25 +6173,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを利用できません"
+            "value" : "カタログを\u200B利用できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 이용할 수 없습니다"
+            "value" : "카탈로그를 \u200B이용할 수 없습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不能使用目录"
+            "value" : "目录\u200B不可用"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目錄無法使用"
+            "value" : "目錄\u200B無法使用"
           }
         }
       }
@@ -7003,13 +7915,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.ms 즐겨찾기를 동기화하지 못했습니다. 다시 시도해 주세요."
+            "value" : "Circle.ms 즐겨찾기를 동기화하지 못했습니다. 다시 한 번 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法同步 Circle.ms 收藏。请重试"
+            "value" : "无法同步 Circle.ms 收藏。请再试一次"
           }
         },
         "zh-Hant" : {
@@ -8260,34 +9172,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會議樓吸菸區"
-          }
-        }
-      }
-    },
-    "Conference Tower Underground Parking" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会議棟地下駐車場"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "회의동 지하 주차장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会议楼地下停车场"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會議樓地下停車場"
           }
         }
       }
@@ -9802,25 +10686,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントを削除しています"
+            "value" : "アカウントを\u200B削除しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정을 삭제하고 있습니다"
+            "value" : "계정을 \u200B삭제하고 있습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在删除账户"
+            "value" : "正在删除\u200B账户"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在刪除帳號"
+            "value" : "正在刪除\u200B帳號"
           }
         }
       }
@@ -10642,25 +11526,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログをダウンロード中…"
+            "value" : "カタログを\u200Bダウンロード中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 다운로드 중..."
+            "value" : "카탈로그를 \u200B다운로드하는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下载目录…"
+            "value" : "正在下载\u200B目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下載目錄…"
+            "value" : "正在下載\u200B目錄…"
           }
         }
       }
@@ -11533,34 +12417,6 @@
         }
       }
     },
-    "East Parking Entrance" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東棟駐車場入口"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동관 주차장 입구"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东栋停车场入口"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東棟停車場入口"
-          }
-        }
-      }
-    },
     "East Waiting Area Restroom" : {
       "localizations" : {
         "ja" : {
@@ -11669,34 +12525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電梯、工作人員引導"
-          }
-        }
-      }
-    },
-    "Elevators & Stairs" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "昇降設備"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엘리베이터·계단"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电梯、楼梯"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電梯、樓梯"
           }
         }
       }
@@ -13294,25 +14122,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "利用できるカタログを検索中…"
+            "value" : "利用できる\u200Bカタログを\u200B検索中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 가능한 카탈로그를 검색 중..."
+            "value" : "사용 가능한 \u200B카탈로그를 \u200B찾는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜索可用的目录…"
+            "value" : "正在搜索\u200B可用的目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜尋可用的目錄…"
+            "value" : "正在搜尋\u200B可用的目錄…"
           }
         }
       }
@@ -13625,62 +14453,6 @@
         }
       }
     },
-    "Food & Restrooms" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "飲食・トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "음식·화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "饮食与卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "飲食與洗手間"
-          }
-        }
-      }
-    },
-    "Food, info, stairs, and cosplay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "飲食・案内・階段・コスプレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "음식·안내·계단·코스프레"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "饮食、咨询、楼梯与 Cosplay"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "飲食、服務台、樓梯與 Cosplay"
-          }
-        }
-      }
-    },
     "Formal announcements, revisions, and links for the current event." : {
       "localizations" : {
         "ja" : {
@@ -13852,90 +14624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "畫廊"
-          }
-        }
-      }
-    },
-    "Gates & Tickets" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入場・チケット"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "입퇴장 입구·티켓"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "进出场口、门票"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "進出場口・門票"
-          }
-        }
-      }
-    },
-    "Gates, food, and info" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入場・飲食・案内"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "출입구·음식·안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出入口、饮食与咨询"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出入口、飲食與服務台"
-          }
-        }
-      }
-    },
-    "Gates, food, info, and cosplay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入場・飲食・案内・コスプレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "출입구·음식·안내·코스프레"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出入口、饮食、咨询与 Cosplay"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出入口、飲食、服務台與 Cosplay"
           }
         }
       }
@@ -14440,34 +15128,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "防暑措施"
-          }
-        }
-      }
-    },
-    "Hide All Layers" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイヤーを非表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 레이어 숨기기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏所有图层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隱藏所有圖層"
           }
         }
       }
@@ -15107,34 +15767,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將包含的診斷資訊"
-          }
-        }
-      }
-    },
-    "Info & Medical" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "案内・救護"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "안내·구호"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "咨询与医疗"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "引導、救護"
           }
         }
       }
@@ -16200,34 +16832,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lawson · 南館"
-          }
-        }
-      }
-    },
-    "Layers" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイヤー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "레이어"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "層"
           }
         }
       }
@@ -17358,34 +17962,6 @@
         }
       }
     },
-    "Map layers" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地図レイヤー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지도 레이어"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地图层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地圖層"
-          }
-        }
-      }
-    },
     "Map pages" : {
       "localizations" : {
         "ja" : {
@@ -18264,34 +18840,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有可以新增的社團"
-          }
-        }
-      }
-    },
-    "No data for C%lld" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%lldのデータなし"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C%lld 데이터 없음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有 C%lld 的数据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有 C%lld 的資料"
           }
         }
       }
@@ -19282,34 +19830,6 @@
         }
       }
     },
-    "On-site" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会場内"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "행사장 내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会场内"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會場內"
-          }
-        }
-      }
-    },
     "One or more changes could not be saved." : {
       "localizations" : {
         "ja" : {
@@ -19679,25 +20199,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを開いています…"
+            "value" : "カタログを\u200B開いています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 열고 있습니다..."
+            "value" : "카탈로그를 \u200B열고 있습니다…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在打开目录…"
+            "value" : "正在打开\u200B目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在開啟目錄…"
+            "value" : "正在開啟\u200B目錄…"
           }
         }
       }
@@ -25029,34 +25549,6 @@
         }
       }
     },
-    "Show All Layers" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイヤーを表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 레이어 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示所有图层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示所有圖層"
-          }
-        }
-      }
-    },
     "Show circle" : {
       "localizations" : {
         "ja" : {
@@ -26888,7 +27380,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "새로 다운로드하고 다시 다운로드하겠습니다. 미완료 데이터를 삭제하고, 새로운 카탈로그를 검증한 후에 엽니다."
+            "value" : "처음부터 다시 다운로드합니다. 완료되지 않은 데이터를 삭제하고, 새 카탈로그를 확인한 후에 엽니다."
           }
         },
         "zh-Hans" : {
@@ -27527,34 +28019,6 @@
         }
       }
     },
-    "TFT Restaurants" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT レストラン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT 레스토랑"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT餐厅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT餐廳"
-          }
-        }
-      }
-    },
     "TFT West 2F" : {
       "localizations" : {
         "ja" : {
@@ -27818,13 +28282,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그 다운로드를 재개하지 못했습니다. 다시 시도해 주세요."
+            "value" : "카탈로그 다운로드를 재개하지 못했습니다. 다시 한 번 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法恢复目录下载。请重试"
+            "value" : "无法恢复目录下载。请再试一次"
           }
         },
         "zh-Hant" : {
@@ -27846,19 +28310,19 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그 다운로드가 완료되지 않았습니다. 다시 시도해 주세요."
+            "value" : "카탈로그 다운로드가 완료되지 않았습니다. 다시 한 번 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目录下载不完整。请重试"
+            "value" : "目录下载不完整。请再试一次"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目錄下載不完整。請重試"
+            "value" : "目錄下載不完整。請再試一次"
           }
         }
       }
@@ -28496,7 +28960,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Google 登录请求已过期，请重试"
+            "value" : "Google 登录请求已过期，请再试一次"
           }
         },
         "zh-Hant" : {
@@ -31232,34 +31696,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所需數量已更新"
-          }
-        }
-      }
-    },
-    "Wanza Pharmacy · TFT" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ワンザ薬局・TFT"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "원자 약국·TFT"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wanza Pharmacy · TFT"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wanza Pharmacy · TFT"
           }
         }
       }

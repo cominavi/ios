@@ -22,6 +22,8 @@ struct SharedPlanListContent: Equatable {
         let content: RowContent
         /// Shows the system disclosure chevron and highlights when tapped.
         let isNavigable: Bool
+        /// Makes the whole cell, chevron included, one VoiceOver button.
+        var accessibility: SharedPlanRowAccessibility?
     }
 
     var sections: [Section] = []
@@ -50,6 +52,14 @@ enum SharedPlanRowContent: Equatable {
 }
 
 typealias RowContent = SharedPlanRowContent
+
+/// A custom row that VoiceOver reads as one button over its whole cell,
+/// such as the Circle screen's header, so focus outlines the card the user
+/// sees and not only the text inside it.
+struct SharedPlanRowAccessibility: Equatable {
+    let label: String
+    let identifier: String
+}
 
 struct SharedPlanNoticeRowData: Equatable {
     enum Tone: Equatable {
@@ -100,6 +110,8 @@ struct SharedPlanRowAction {
     let systemImage: String
     var style: Style = .normal
     var isEnabled = true
+    /// A context menu draws a separator above this action.
+    var startsGroup = false
     let perform: () -> Void
 }
 
@@ -183,12 +195,22 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
         configuration.showsSeparators = kind == .card
         configuration.itemSeparatorHandler = { [weak self] indexPath, separator in
             var separator = separator
-            if let id = self?.dataSource.itemIdentifier(for: indexPath),
-               case .item = self?.rows[id]?.content
-            {
-                // Item rows start their separator under the name, past
-                // the tick column.
-                separator.bottomSeparatorInsets.leading = 52
+            if let id = self?.dataSource.itemIdentifier(for: indexPath) {
+                switch self?.rows[id]?.content {
+                case .item:
+                    // Item rows start their separator under the name, past
+                    // the tick column.
+                    separator.bottomSeparatorInsets.leading = 52
+                case .custom(id: "header", _):
+                    // The Circle screen's header starts it over the
+                    // sold-out line's text, which moves with the text size.
+                    if let traits = self?.collectionView.traitCollection {
+                        separator.bottomSeparatorInsets.leading =
+                            SharedPlanCircleSoldOutRow.textInset(compatibleWith: traits)
+                    }
+                default:
+                    break
+                }
             }
             return separator
         }
@@ -267,6 +289,13 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
         cell.accessibilityIdentifier = nil
         // A notice or line row is one button that reads its sentence, not
         // the cell's unlabelled button around the row's own elements.
+        if let accessibility = row.accessibility {
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = accessibility.label
+            cell.accessibilityTraits = .button
+            cell.accessibilityIdentifier = accessibility.identifier
+            return
+        }
         switch row.content {
         case .notice(let data) where data.buttonTitle == nil:
             cell.isAccessibilityElement = true
@@ -417,15 +446,23 @@ final class SharedPlanListController: UIViewController, UICollectionViewDelegate
         let actions = handlers.contextMenu(id)
         guard !actions.isEmpty else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { _ in
-            UIMenu(children: actions.map { action in
+            // Each group is an inline menu, which draws the separators.
+            var groups: [[UIMenuElement]] = []
+            for action in actions {
                 let item = UIAction(
                     title: action.title,
                     image: UIImage(systemName: action.systemImage),
                     attributes: action.style == .destructive ? .destructive : []
                 ) { _ in action.perform() }
                 if !action.isEnabled { item.attributes.insert(.disabled) }
-                return item
-            })
+                if action.startsGroup || groups.isEmpty {
+                    groups.append([item])
+                } else {
+                    groups[groups.count - 1].append(item)
+                }
+            }
+            if groups.count == 1 { return UIMenu(children: groups[0]) }
+            return UIMenu(children: groups.map { UIMenu(options: .displayInline, children: $0) })
         }
     }
 

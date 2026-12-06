@@ -13,11 +13,19 @@ TESTFLIGHT_EXPORT_OPTIONS = File.expand_path(
   "../Configuration/FastlaneExportOptions.plist",
   __dir__
 )
+# The same export for TestFlight internal testing only: App Store Connect
+# never offers such a build for App Review. Builds with the Profile Test
+# Build tools use it unless they go to external testers.
+TESTFLIGHT_INTERNAL_EXPORT_OPTIONS = File.expand_path(
+  "../Configuration/FastlaneInternalExportOptions.plist",
+  __dir__
+)
 FASTLANE_BUILD_DIRECTORY = File.expand_path(
   ENV.fetch("COMINAVI_FASTLANE_BUILD_DIRECTORY", "../build/fastlane"),
   __dir__
 )
 DEFAULT_IPA_PATH = File.join(FASTLANE_BUILD_DIRECTORY, "ComiNavi.ipa")
+TESTFLIGHT_ARCHIVE_PATH = File.join(FASTLANE_BUILD_DIRECTORY, "ComiNavi-TestFlight.xcarchive")
 TESTFLIGHT_EXTERNAL_GROUP = "External Beta"
 TESTFLIGHT_NOTES_DIRECTORY = File.expand_path("testflight/what_to_test", __dir__)
 
@@ -121,6 +129,35 @@ def asc_credentials
     issuer_id: issuer_id,
     key_filepath: key_filepath
   }
+end
+
+# Whether a lane's build has the Profile "Test Build" tools
+# (ComiNavi/Configuration/TestBuildTools.swift). App Review runs in the
+# StoreKit sandbox, which the app cannot tell from TestFlight, so only an
+# internal TestFlight build may have them; see docs/testflight.md.
+def test_build_tools?(options)
+  value = options[:test_build_tools]
+  value == true || value.to_s.strip.downcase == "true"
+end
+
+# The build setting that the TestFlight configuration adds to its Swift
+# conditions. It is always set, so an environment variable of the same name
+# cannot add the tools to a build that must not have them.
+def test_build_tools_xcarg(enabled)
+  "COMINAVI_EXTRA_SWIFT_CONDITIONS=#{enabled ? 'COMINAVI_TEST_BUILD_TOOLS' : ''}"
+end
+
+# Whether an archive's app has the Profile Test Build tools, from the
+# ComiNaviTestBuildTools key that the build writes into its Info.plist. Nil
+# when the archive has no app or no key (an archive from before the key).
+def archive_test_build_tools(archive_path)
+  info = Dir.glob(File.join(archive_path, "Products", "Applications", "*.app", "Info.plist")).first
+  return nil unless info
+
+  value = `/usr/libexec/PlistBuddy -c "Print :ComiNaviTestBuildTools" #{Shellwords.escape(info)} 2>/dev/null`
+  return nil unless $?.success?
+
+  value.include?("COMINAVI_TEST_BUILD_TOOLS")
 end
 
 def xcodebuild_authentication_args
@@ -258,32 +295,64 @@ platform :ios do
     end
   end
 
-  desc "Build a signed TestFlight archive and IPA without uploading it"
+  desc "Build a signed TestFlight archive and IPA without uploading it (test_build_tools:true adds the Profile Test Build tools; internal_only:true limits it to internal testers)"
   lane :build_testflight do |options|
+    tools = test_build_tools?(options)
+    reuse = options[:skip_build_archive] || false
+    if reuse
+      # A re-export cannot change the binary: the archive decides.
+      archived = archive_test_build_tools(TESTFLIGHT_ARCHIVE_PATH)
+      if archived.nil?
+        UI.user_error!("Cannot tell whether #{TESTFLIGHT_ARCHIVE_PATH} has the Test Build tools; build it again without skip_build_archive")
+      end
+      if archived != tools
+        UI.user_error!(
+          "The archive was built #{archived ? 'with' : 'without'} the Test Build tools, " \
+          "but test_build_tools is #{tools}; build it again without skip_build_archive"
+        )
+      end
+    end
+    internal_only = options[:internal_only] == true || options[:internal_only].to_s.strip.downcase == "true"
     begin_testflight_operation(
       stage: "building",
-      message: "Building the signed TestFlight archive and IPA."
+      message: "Building the signed TestFlight archive and IPA" \
+        "#{tools ? ' with the test build tools' : ' without the test build tools'}."
     )
+    if internal_only
+      UI.important(
+        "This build is for internal TestFlight testing only; App Store Connect will not offer it for App Review" \
+        "#{tools ? ' (it has the Profile Test Build tools)' : ''}."
+      )
+    elsif tools
+      UI.important("This build has the Profile Test Build tools. Do not submit it to App Review.")
+    else
+      UI.message("This build has no Profile Test Build tools; it can go to App Review.")
+    end
     # A release builds a fresh worktree, so Xcode has no stored trust for the
     # OpenAPIGenerator plug-in or the package macros; Scripts/test and
     # cominavi-sim skip the same validation for the same reason.
     xcargs = [
       xcodebuild_authentication_args,
       "-skipPackagePluginValidation",
-      "-skipMacroValidation"
+      "-skipMacroValidation",
+      test_build_tools_xcarg(tools)
     ].join(" ")
     ipa_path = build_app(
       project: PROJECT_PATH,
       scheme: TESTFLIGHT_SCHEME,
       configuration: TESTFLIGHT_CONFIGURATION,
       clean: true,
-      archive_path: File.join(FASTLANE_BUILD_DIRECTORY, "ComiNavi-TestFlight.xcarchive"),
+      archive_path: TESTFLIGHT_ARCHIVE_PATH,
       output_directory: FASTLANE_BUILD_DIRECTORY,
       output_name: File.basename(DEFAULT_IPA_PATH),
-      export_options: TESTFLIGHT_EXPORT_OPTIONS,
-      skip_build_archive: options[:skip_build_archive] || false,
+      export_options: internal_only ? TESTFLIGHT_INTERNAL_EXPORT_OPTIONS : TESTFLIGHT_EXPORT_OPTIONS,
+      skip_build_archive: reuse,
       xcargs: xcargs
     )
+    archived = archive_test_build_tools(TESTFLIGHT_ARCHIVE_PATH)
+    if archived != tools
+      UI.user_error!("The archive's Test Build tools (#{archived.inspect}) do not match test_build_tools (#{tools})")
+    end
     testflight_operation_status(
       state: options[:part_of_release] ? "running" : "succeeded",
       stage: options[:part_of_release] ? "built" : "complete",
@@ -324,10 +393,12 @@ platform :ios do
     )
   end
 
-  desc "Build and upload the current version to TestFlight"
+  desc "Build with the Profile Test Build tools and upload to internal TestFlight testing"
   lane :beta do |options|
     begin_testflight_operation(stage: "preparing", message: "Preparing an internal TestFlight release.")
-    ipa_path = build_testflight(part_of_release: true)
+    # Internal testers only: App Store Connect never offers this binary for
+    # App Review.
+    ipa_path = build_testflight(part_of_release: true, test_build_tools: true, internal_only: true)
     upload_ipa(ipa: ipa_path, changelog: options[:changelog])
   end
 
@@ -365,10 +436,10 @@ platform :ios do
     )
   end
 
-  desc "Build, upload, submit, and verify an external TestFlight beta"
+  desc "Build, upload, submit, and verify an external TestFlight beta (without the Profile Test Build tools unless test_build_tools:true)"
   lane :external_beta do |options|
     begin_testflight_operation(stage: "preparing", message: "Preparing an external TestFlight release.")
-    ipa_path = build_testflight(part_of_release: true)
+    ipa_path = build_testflight(part_of_release: true, test_build_tools: test_build_tools?(options))
     upload_external_ipa(
       ipa: ipa_path,
       group: options[:group],
@@ -423,10 +494,13 @@ platform :ios do
     )
   end
 
-  desc "Build a new binary, replace the current App Review submission, and verify it"
+  desc "Build a new binary without the Profile Test Build tools, replace the current App Review submission, and verify it"
   lane :replace_app_review do |options|
     begin_testflight_operation(stage: "preparing", message: "Preparing a replacement App Review submission.")
-    ipa_path = build_testflight(part_of_release: true)
+    if test_build_tools?(options)
+      UI.user_error!("An App Review build cannot have the Profile Test Build tools; drop test_build_tools")
+    end
+    ipa_path = build_testflight(part_of_release: true, test_build_tools: false)
     app_version = FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa_path)
     build_number = FastlaneCore::IpaFileAnalyser.fetch_app_build(ipa_path)
 
