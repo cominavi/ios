@@ -47,7 +47,7 @@ Profile (tab root, large title "Profile" / 「プロフィール」)
 ├─ sheet  Report a Problem                                    §4.13
 ├─ link   Privacy Policy (Safari)                             §4.13
 └─ push   Licenses                                            §4.13
-Other tabs' "Sign In" → presents the sign-in sheet directly (not a tab switch)
+Other tabs' "Sign In" → presents the sign-in sheet directly (not a tab switch); every route uses one sheet, closed by the round "x" at the top trailing edge ("Cancel" before iOS 26)
 Tab item: the person's photo or monogram, or the app's person glyph when signed out; the picture is decorative, so VoiceOver reads the tab as "Profile"; `.badge(n)` = the items in Needs Your Attention (§4.14), so the badge and the root's attention row always agree
 Plan events badge the Shared Plans tab (shared plans §4.1), not Profile.
 ```
@@ -521,6 +521,8 @@ The v1 Profile works without these; each row says what v1 does.
 68. **Only a plan list fetched for the check can say that no plan ends.** The deletion request is kept and sent again by itself, so a person told offline that no plan ends would still end Day 1 West for five friends later. The plan refresh keeps the cache when a fetch fails and does nothing when another refresh is under way, so an empty cache (a new install, or a first fetch still running from the Shared Plans tab) read as "no plans". The check therefore waits for a refresh already under way, runs its own, and treats any failure as "couldn't check"; the same goes for each owned plan's members, since a cached member list can predate the friends who joined. A stale cache is not shown in place of the server's list, because naming some plans would read as naming all of them.
 
 69. **The delete bar stops growing at the second accessibility text size and sits on an opaque backing.** At the largest size the capsule and its two-line caption took 40% of the screen, which left half of it for the page the control confirms, and a scroll that began on the capsule started the hold instead. The bar's text is still large at that cap. On iOS 26 the soft bottom edge let blurred card text show behind the caption, which looked unfinished next to first-party sheets; even the hard edge let faint shapes through. The bar is always there, so it is backed with the page's own background, which reads as the page ending above the control rather than as a slab.
+
+70. **The sign-in sheet closes with the round "x" at the top trailing edge, the same way from Profile and from a circle page.** It has no fields, only sign-in buttons, so closing it throws nothing away, and a sheet that confirms nothing closes with `SheetCloseButton` (docs/design-system.md, Sheet toolbars). Profile had a "Cancel" pill at the leading edge and a circle page's Plan with Friends had no close at all, only a swipe.
 
 ## 9. Open questions
 

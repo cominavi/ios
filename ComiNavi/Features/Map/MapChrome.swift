@@ -75,20 +75,6 @@ struct MapChromeIconLabel: View {
     }
 }
 
-/// The close control of every sheet that opens from the map: an "x" at the
-/// trailing edge of the navigation bar with a 44 pt target.
-struct MapSheetCloseButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            LucideIcon("xmark", size: IconSize.inline)
-                .minimumHitArea()
-        }
-        .accessibilityLabel(Text("Close"))
-    }
-}
-
 extension ComiketSpaceAddress {
     /// The address for display in a text view, in which no unit can break
     /// across lines. The ` · ` separators stay breakable, so a long full
