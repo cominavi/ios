@@ -4,6 +4,11 @@ import SwiftUI
 ///
 /// - `primary`: the lime fill behind dark text. One per screen or card.
 /// - `secondary`: a grouped surface with a hairline stroke and primary text.
+///   On the plain background of a focused state
+///   (`.environment(\.actionButtonBackdrop, .plain)`), a grey system fill
+///   instead, because the grouped surface is white on white in light mode.
+/// - `inset`: a tertiary fill with primary text, for the secondary action
+///   inside a card or a `List` row, whose surface is the secondary one.
 /// - `tertiary`: accent text with no fill, for "Show on map"-style links.
 /// - `destructive`: red text on a pale red fill, for "Delete plan"-style
 ///   actions. Pair it with `Button(role: .destructive)` so VoiceOver and
@@ -16,6 +21,7 @@ struct ActionButtonStyle: ButtonStyle {
     enum Role {
         case primary
         case secondary
+        case inset
         case tertiary
         case destructive
     }
@@ -31,6 +37,7 @@ struct ActionButtonStyle: ButtonStyle {
     var size: Size = .regular
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.actionButtonBackdrop) private var backdrop
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -52,7 +59,7 @@ struct ActionButtonStyle: ButtonStyle {
     private var foreground: Color {
         switch role {
         case .primary: .onAccentFill
-        case .secondary: .primary
+        case .secondary, .inset: .primary
         case .tertiary: .accentColor
         case .destructive: .red
         }
@@ -66,8 +73,17 @@ struct ActionButtonStyle: ButtonStyle {
             shape.fill(Color.accentFill)
         case .secondary:
             shape
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                .overlay { shape.strokeBorder(Color.hairline, lineWidth: 0.5) }
+                .fill(Color(uiColor: Self.secondaryFill(on: backdrop)))
+                .overlay {
+                    // The grey fill stands out by itself; the hairline only
+                    // outlines a white card on a white sheet.
+                    if backdrop == .grouped {
+                        shape.strokeBorder(Color.hairline, lineWidth: 0.5)
+                    }
+                }
+        case .inset:
+            // A secondary fill would vanish into the card or row behind it.
+            shape.fill(Color(uiColor: .tertiarySystemFill))
         case .tertiary:
             Color.clear
         case .destructive:
@@ -77,11 +93,43 @@ struct ActionButtonStyle: ButtonStyle {
     }
 }
 
+/// The background that action buttons sit on. A secondary button picks
+/// the fill that shows on it in light and dark mode alike.
+enum ActionButtonBackdrop {
+    /// A grouped background (`systemGroupedBackground`), a sheet, or a card.
+    case grouped
+    /// The plain `systemBackground`, as behind a `FocusedActionSurface`.
+    case plain
+}
+
+extension EnvironmentValues {
+    /// Set by a container whose background is not grouped, such as
+    /// `FocusedActionSurface`. Every secondary action inside follows it.
+    @Entry var actionButtonBackdrop: ActionButtonBackdrop = .grouped
+}
+
+extension ActionButtonStyle {
+    /// The fill of a secondary button. On a grouped background it is the
+    /// raised grouped surface, a white card in light mode. On the plain
+    /// background that card would be white on white, so it is the
+    /// tertiary system fill, a soft grey in both modes, as on a first-party
+    /// bordered button.
+    static func secondaryFill(on backdrop: ActionButtonBackdrop) -> UIColor {
+        switch backdrop {
+        case .grouped: .secondarySystemGroupedBackground
+        case .plain: .tertiarySystemFill
+        }
+    }
+}
+
 extension ButtonStyle where Self == ActionButtonStyle {
     /// Lime fill, dark text. Example: `.buttonStyle(.primaryAction)`.
     static var primaryAction: ActionButtonStyle { ActionButtonStyle(role: .primary) }
     /// Grouped surface, primary text. Example: `.buttonStyle(.secondaryAction)`.
     static var secondaryAction: ActionButtonStyle { ActionButtonStyle(role: .secondary) }
+    /// Tertiary fill, primary text, inside a card or a `List` row.
+    /// Example: `.buttonStyle(.insetAction)`.
+    static var insetAction: ActionButtonStyle { ActionButtonStyle(role: .inset) }
     /// Accent text, no fill. Example: `.buttonStyle(.tertiaryAction)`.
     static var tertiaryAction: ActionButtonStyle { ActionButtonStyle(role: .tertiary) }
     /// Red text on a pale red fill. Example:

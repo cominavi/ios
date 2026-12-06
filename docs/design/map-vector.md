@@ -122,7 +122,7 @@ There is no level 3 in our data: no hall in use is on it.
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |
 | `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s | Between a hall and a walkway, or two walkways. |
 | `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
-| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`) | Tapping shows the name and the one-line detail. |
+| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`) | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). |
 | `label` | Point | `labelFor`: an `id`; `name` required | The anchor of a hall or building name. |
 
 ## Facilities list
@@ -148,7 +148,11 @@ pharmacies are not drawn.
 ## Registration: placing tables
 
 The official map of a hall is not drawn to scale, so tables are placed with one
-affine transform per hall, fitted to the hall's inner corners.
+transform per hall, fitted to the hall's inner corners. The transform has no
+shear: a turn and one scale along each map axis, so the map's axes stay at
+right angles and every table row stays square to the walls. (A free affine fit
+of four corners read off two drawings took up a shear of about 2°, and the
+halls looked crooked.)
 
 - Units: the catalog's high-resolution map units, `ComiketLayoutWC.xpos2` and
   `ypos2`, the same the app reads today. A table is `tableWidth` × `tableHeight`
@@ -156,16 +160,17 @@ affine transform per hall, fitted to the hall's inner corners.
 - A hall is a row of `ComiketAreaWC` with a non-empty `allFilename` (for example
   `東１`, `西２`). Tables belong to it by `ComiketLayoutWC.hallId`.
 - Each hall has four or more control points: a corner in map units and the same
-  corner on the aerial photo. The fit is least squares in local metres; the stored
+  corner on the aerial photo. The fit is least squares in local metres
+  (`mapdata.fit_orthogonal`, `fitOrthogonal` in the tool); the stored
   result is the matrix in degrees, so both the app and the tool use it directly:
   `lng = a·x + b·y + c`, `lat = d·x + e·y + f`.
 - The file stores each point's residual and the root mean square, in metres.
 - Regions: the official map is not to scale along some walls (the E7 diagonal
-  wall, the West Atrium side of W1 and W2), so no single affine keeps every
+  wall, the West Atrium side of W1 and W2), so no single transform keeps every
   table inside the walls there. A hall may list `regions`. Each region names
   block names (`ComiketBlockWC.name`) and, optionally, `spaces: [first, last]`,
-  with its own control points (three fix the transform exactly; four or more
-  are a least-squares fit), transform and RMS. A table uses the first region
+  with its own control points (three or more, a least-squares fit with no
+  shear), transform and RMS. A table uses the first region
   that lists its block and, with `spaces`, its space number. Every other table
   uses the hall's own transform, which stays required.
 
@@ -275,6 +280,25 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   size for most letters of a hall. A hall code goes in the hall's largest free
   spot, or just outside the hall when that spot is too small to read with the
   whole hall on screen.
+- Other labels (facilities, stations, entrances, hall names) never cover a
+  table, a dot or another label. MapLibre's collision index holds only
+  symbols, and the tables are fills and the dots circles, so invisible
+  blocker symbols (`venue-table-blocker`, `venue-dot-blocker`,
+  `venue-station-blocker`, `venue-event-entrance-blocker`) hold a box on each
+  of them. They sit above those labels in the layer order, which MapLibre
+  places first. A facility label tries below, above, left and right of its
+  dot (`text-variable-anchor`), and drops out when no place is free.
+- Facilities draw as icons (`venue-facility`): the app's marker glyphs
+  (`ComiNavi/Assets.xcassets`) in the raster map's marker colours on a light
+  plate, one image per kind (`facility-<kind>`, else `facility-other`). The
+  styles carry the table of kinds, glyphs and colours as
+  `cominavi:facilityIcons` (`make_styles.py`); the app (`FacilityIcons`) and
+  the web preview draw the images from it. A toilet block's men's, women's and
+  accessible toilets are one place: facilities of one group on the same levels
+  within 15 m of another of them draw one icon, the accessible toilet's, and
+  one label with every name from z18 (`groupLabel`; the others are
+  `facilityGroup: "member"`). The icon layer is the top venue layer and always
+  draws, so MapLibre places it first and the labels keep off the icons.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,
@@ -303,7 +327,7 @@ The whole venue fits a phone screen at about zoom 15.5.
 | One base map file with a `class` property, not one file per layer. | One source with filtered style layers is the simplest to load in the app and the tool; the file stays small (hundreds of features). |
 | `levels` is an array on every feature. | Stairs, escalators and elevators exist on several levels; one filter expression works for every layer. |
 | Levels are 1, 2 and 4, default 1. | These are the levels that the halls and walkways in use are on. 1F has most halls (#70 decision 7). |
-| Tables are not stored; a fitted affine per hall places them. | The catalog is the user's own download and changes per Comiket. The official map is not to scale, so a per-hall fit to the inner corners keeps every table inside its hall. |
+| Tables are not stored; a fitted transform with no shear per hall places them. | The catalog is the user's own download and changes per Comiket. The official map is not to scale, so a per-hall fit to the inner corners keeps every table inside its hall. |
 | Per-block regions with their own transform, inside a hall. | The official map is not to scale along slanted and atrium walls; per-block regions keep every table inside the walls without a tolerance or hall outlines moved off the floor plans. |
 | The transform maps high-resolution units straight to degrees. | The app and the tool apply six numbers with no projection code; over one hall the error of a linear map in degrees is far below a centimetre. |
 | `source` and `checkedOn` on every feature, also in the base map. | Accuracy first (#70 decision 3). It also lets #76 list what was checked and when. |

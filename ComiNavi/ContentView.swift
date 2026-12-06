@@ -145,7 +145,7 @@ struct ContentView: View {
             }
             CirclemsAutoCopy.shared.start(catalogLibrary: catalogLibrary)
         }
-        // "Copy to Circle.ms" also catches up when the app opens, a catalog
+        // "Copy Automatically" also catches up when the app opens, a catalog
         // opens or the account is verified, not only when Profile is open.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -403,7 +403,7 @@ private struct CatalogLibraryLoadingSurface: View {
             title: title,
             subtitle: String(localized: "The map and the circle list open when the catalog is ready.")
         ) {
-            CatalogActivityIndicator(accessibilityLabel: title)
+            CatalogActivityIndicator(accessibilityLabel: title.withoutPhraseMarks)
 
             CatalogLoadingEventPicker(catalogLibrary: catalogLibrary)
                 .padding(.top, Spacing.sectionGap)
@@ -546,30 +546,40 @@ private struct ProfileTabMonogram: View {
     }
 }
 
+/// "Choose another Comiket" on the loading and failure surfaces. The menu
+/// is an inline picker, so the system marks the Comiket that the surface is
+/// about with its checkmark, as in the menus of first-party apps. That is
+/// `currentEvent`: during a first load `selectedEvent` is still `nil`.
 private struct CatalogLoadingEventPicker: View {
     let catalogLibrary: CatalogLibrary
 
     var body: some View {
         if catalogLibrary.events.count > 1 {
             Menu {
-                ForEach(catalogLibrary.events) { event in
-                    Button {
-                        catalogLibrary.select(event)
-                    } label: {
-                        if event == catalogLibrary.selectedEvent {
-                            LucideLabel(verbatim: event.displayName, icon: "checkmark")
-                        } else {
-                            Text(event.displayName)
-                        }
+                Picker("Comiket", selection: selection) {
+                    ForEach(catalogLibrary.events) { event in
+                        Text(verbatim: event.displayName)
+                            .tag(Optional(event))
                     }
                 }
+                .pickerStyle(.inline)
             } label: {
                 LucideLabel("Choose another Comiket", icon: "arrow.left.arrow.right")
             }
             .menuStyle(.button)
-            .buttonStyle(.secondaryAction)
+            // Large, as the focused actions it stacks under.
+            .buttonStyle(ActionButtonStyle(role: .secondary, size: .large))
             .accessibilityIdentifier("catalog-loading-event-selector")
         }
+    }
+
+    private var selection: Binding<CatalogEvent?> {
+        Binding(
+            get: { catalogLibrary.currentEvent },
+            set: { event in
+                if let event { catalogLibrary.select(event) }
+            }
+        )
     }
 }
 

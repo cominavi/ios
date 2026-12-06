@@ -69,6 +69,9 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private let scenario: AppScenario.Name
     private let launchDate: Date
     nonisolated let restLatency: Duration
+    static let defaultRESTLatency = Duration.milliseconds(120)
+    /// Every REST request fails as if the iPhone were offline.
+    private let isOffline: Bool
     private let me = ScenarioCast.mika
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []
@@ -91,12 +94,14 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     init(
         scenario: AppScenario.Name,
         now: Date = Date(),
-        restLatency: Duration = .milliseconds(120),
+        restLatency: Duration = ScenarioSharedPlanServer.defaultRESTLatency,
+        isOffline: Bool = false,
         requestStarted: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.scenario = scenario
         launchDate = now
         self.restLatency = restLatency
+        self.isOffline = isOffline
         self.requestStarted = requestStarted
     }
 
@@ -609,6 +614,10 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
             try await ensureSeeded()
             requestStarted(request)
             if restLatency > .zero { try await Task.sleep(for: restLatency) }
+            if isOffline {
+                AppScenario.log.notice("Offline: \(request, privacy: .public)")
+                throw URLError(.notConnectedToInternet)
+            }
         } catch is CancellationError {
             AppScenario.log.notice("Cancelled by the caller: \(request, privacy: .public)")
             throw URLError(.cancelled)

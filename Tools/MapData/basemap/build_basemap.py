@@ -8,9 +8,9 @@ feature:
   photo (`measure_outlines.py` prints the offset of each edge).
 - Halls and walkways are traced on Tokyo Big Sight's official campus plan
   (`Facility_all_df.pdf`, page 1 = 1F, page 2 = 2F, with the 4F insets on
-  page 1) in PDF points of the rotated page. Each building has its own affine
-  transform from plan points to the aerial photo, fitted on that building's
-  walls (see `PLAN_TRANSFORMS`). The transforms map plan points to Web
+  page 1) in PDF points of the rotated page. Each building has its own
+  transform from plan points to the aerial photo, with no shear (a turn and
+  one scale per plan axis; see `PLAN_TRANSFORMS`). The transforms map plan points to Web
   Mercator pixels at zoom 18, the GSI tile grid.
 
 Usage:
@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import math
+import sys
 
 CHECKED_ON = "2026-12-06"
 
@@ -34,30 +35,52 @@ ZOOM = 18
 
 # Plan point (x, y) -> Web Mercator pixel at zoom 18:
 #   px = a*x + b*y + c, py = d*x + e*y + f
-# Fitted by maximising the correlation of the plan's lines with the edges of
-# the aerial photo, one fit per building. "*-4f" is the 4F inset of page 1,
-# drawn on the plan displaced by (-227.63, -90.98) points (its leader lines).
+# One transform per building, fitted by maximising the correlation of the
+# plan's lines with the edges of the aerial photo. "*-4f" is the 4F inset of
+# page 1, drawn on the plan displaced by (-227.63, -90.98) points (its leader
+# lines).
+#
+# The transforms have no shear: the plan's x and y axes are at right angles on
+# the ground, so the halls, drawn as rectangles on the plan, are rectangles on
+# the map. Only the scales differ: the PDF is drawn about 7.5 % larger along
+# its y axis than along its x axis (the photo puts the East building's long
+# walls 258-263 m apart, 158.3 plan units: 1.64 m a unit, against 1.53 along
+# x), while its circles are drawn round. A free affine fit took a 2.2° shear
+# as well: the hall walls along the plan's x axis lay 2.2° off the walls of
+# the OpenStreetMap footprints and the photo, which meet at right angles. The
+# y axis of those fits agrees with both to 0.3°, so each transform keeps it,
+# with both scales, and turns the x axis to a right angle with it about the
+# middle of the building's features, where the fit was best held. The
+# "east-new" fit (E7 and E8) also had its y axis 1.28° off its building's
+# OpenStreetMap walls (123.63°, which the photo confirms to 1°), so it is
+# turned by those 1.28° about the same point.
 _TILE_ORIGIN = (232865 * 256, 103267 * 256)
 
 
-def _global(p):
-    a, b, c, d, e, f = p
-    return (a, b, c + _TILE_ORIGIN[0], d, e, f + _TILE_ORIGIN[1])
+def _orthogonal(rotation, scale_x, scale_y, plan_point, pixel):
+    """Rotation (degrees, of the plan's x axis on the photo, clockwise as the
+    photo's y runs down), pixels per plan unit along x and along y, and one
+    plan point with its pixel on the photo (relative to `_TILE_ORIGIN`)."""
+    t = math.radians(rotation)
+    a, d = scale_x * math.cos(t), scale_x * math.sin(t)
+    b, e = -scale_y * math.sin(t), scale_y * math.cos(t)
+    (x, y), (px, py) = plan_point, pixel
+    return (a, b, _TILE_ORIGIN[0] + px - a * x - b * y, d, e, _TILE_ORIGIN[1] + py - d * x - e * y)
 
 
 PLAN_TRANSFORMS = {
-    "east": _global((-2.6872815, -1.8620361, 3027.7588, 1.6304133, -2.8222552, 1754.8000)),
-    "east-new": _global((-2.7172895, -1.8089539, 3002.5265, 1.5798946, -2.8565694, 1771.3096)),
-    "west": _global((-2.7065817, -1.8877329, 3051.7640, 1.6511345, -2.8324417, 1746.1057)),
-    "conference": _global((-2.7082557, -1.8848578, 3052.4173, 1.6483873, -2.8343558, 1748.2396)),
-    "south": _global((-2.7060114, -1.8887110, 3043.5240, 1.6520692, -2.8317897, 1732.3841)),
+    "east": _orthogonal(146.5844, 3.1432037, 3.3811689, (366.3, 476.45), (1156.24, 1007.36)),
+    "east-new": _orthogonal(146.3755, 3.1432036, 3.3811689, (211.7, 496.12), (1529.82, 688.57)),
+    "west": _orthogonal(146.3178, 3.1704621, 3.4038598, (624.37, 391.49), (622.83, 1668.15)),
+    "conference": _orthogonal(146.3759, 3.1704621, 3.4038598, (610.0, 470.0), (514.50, 1421.61)),
+    "south": _orthogonal(146.2980, 3.1704622, 3.4038599, (660.55, 338.1), (617.49, 1866.23)),
     # The 2F decks around the Conference Tower. The "conference" fit follows the
     # tower's roof, which the photo shows displaced from its footprint (the
     # tower is about 58 m tall); this one is fitted on page 2 to the deck
     # itself (its skylights and edges), which lies near the ground.
     # Use it for every point at or near the ground around the tower: on 1F the
     # roof fit is about 21 m off.
-    "conference-2f": _global((-2.7040117, -1.8921336, 3077.7676, 1.6553398, -2.8295038, 1779.1299)),
+    "conference-2f": _orthogonal(146.2287, 3.1704620, 3.4038598, (617.4, 499.85), (462.53, 1386.81)),
 }
 INSET_4F_OFFSET = (227.63, 90.98)
 # Page 2 (2F) is page 1 moved by (-3.4, -68.6) points (matched on the walls of
@@ -159,6 +182,36 @@ OSM_BUILDINGS = [
     ("building.south", "south", 740163677, {"ja": "南展示棟", "en": "South Exhibition Halls"}),
     ("building.conference", "conference", 154080988, {"ja": "会議棟", "en": "Conference Tower"}),
 ]
+
+# Nodes of the footprints above that the GSI aerial photo puts elsewhere, moved
+# by (east, north) metres. Only where the photo shows one clean edge along the
+# whole wall, with nothing built against it (cominavi/cominavi#78, the
+# per-edge review): the east side of E7/E8, along the road, lies 2.2-2.7 m
+# outside OpenStreetMap's on its three segments (2.5 m, length-weighted), and
+# the other sides agree within 1 m.
+# Each shift keeps the node's position it was measured from: when an
+# OpenStreetMap refresh moves the node, the build stops, so the edge is
+# measured again rather than moved twice.
+_E78_EAST = (2.499, 0.065)
+OSM_NODE_SHIFTS = {
+    577366022: {
+        5535172612: ((139.7998895, 35.6320285), _E78_EAST),
+        5535172620: ((139.7998655, 35.6327872), _E78_EAST),
+        5535172609: ((139.7998568, 35.6330618), _E78_EAST),
+        5535173228: ((139.7998165, 35.6343336), _E78_EAST),
+    },
+}
+
+
+def _shifted(node, position, shift):
+    measured, (east, north) = shift
+    if tuple(position) != measured:
+        sys.exit(f"OpenStreetMap node {node} moved from {measured} to {tuple(position)}: build with "
+                 "--no-node-shifts, measure the edge against the aerial photo again (measure_outlines.py) "
+                 "and update OSM_NODE_SHIFTS")
+    lng, lat = position
+    return lng + east / (111320.0 * math.cos(math.radians(lat))), lat + north / 110540.0
+
 
 # --- Buildings: outer walls on the official plan ------------------------------
 # The OpenStreetMap footprint of the East halls follows the hall roofs and
@@ -489,6 +542,25 @@ PLAN_VERTICALS = [
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
     ("vertical.east-galleria-escalator-07", "escalator", [1, 2], 1, "east", (444.4, 472.8),
      "ガレリアエスカレーター", "Galleria escalators", "A bank of escalators between the Galleria 1F and 2F at its east end"),
+    # The plan's elevator symbol (a car in a shaft, its door marked) at the same
+    # place on page 1 and page 2. The venue's wheelchair guide (WHEELCHAIR_GUIDE_URL,
+    # page 2) marks the same four in the Galleria on both floors: by E3's west
+    # end and the stair core east of it, by E4's west end, and at E4's east end
+    # on the way to the East Hall underground parking.
+    ("vertical.east-galleria-elevator-e3-west", "elevator", [1, 2], 1, "east", (287.8, 462.8),
+     "ガレリアエレベーター（東3西側）", "Galleria elevator (by E3, west)",
+     "In the room row on E3's side of the Galleria, near its west end, off a lobby between the rooms; "
+     "page 2 and the wheelchair guide draw it at the same place"),
+    ("vertical.east-galleria-elevator-e3", "elevator", [1, 2], 1, "east", (330.7, 468.1),
+     "ガレリアエレベーター（東3）", "Galleria elevator (by E3)",
+     "In the room row on E3's side of the Galleria, east of E3's stair core; page 2 draws the shaft at the same place"),
+    ("vertical.east-galleria-elevator-e4", "elevator", [1, 2], 1, "east", (394.1, 485.6),
+     "ガレリアエレベーター（東4）", "Galleria elevator (by E4)",
+     "In the room row on E4-E6's side of the Galleria, by E4's west end; page 2 draws the shaft at the same place"),
+    ("vertical.east-parking-elevator", "elevator", [1, 2], 1, "east", (437.1, 490.7),
+     "東駐車場方面エレベーター", "Elevator toward the East Hall underground parking",
+     "South of the Galleria at E4's east end, beside the stairs, off a lobby behind the toilet block; "
+     "page 2 and the wheelchair guide draw it at the same place"),
     ("vertical.s1-entrance-escalators", "escalator", [1, 2], 2, "south", (674.6, 202.3),
      "南1ホール入口エスカレーター", "S1 entrance escalators",
      "From the South Halls 2F passage down into S1, near its corner by S2: an up and a down lane "
@@ -503,6 +575,9 @@ PLAN_VERTICALS = [
      "南2ホール入口階段", "S2 entrance stairs", "Beside the S2 entrance escalators (S2's plan: DN)"),
     ("vertical.atrium-escalator", "escalator", [1, 4], 1, "west", (630.6, 406.8),
      "アトリウムエスカレーター", "Atrium escalator", "In the Atrium void, 1F to 4F"),
+    ("vertical.atrium-elevator", "elevator", [1, 2, 4], 1, "west", (595.2, 422.8),
+     "アトリウムエレベーター", "Atrium elevator",
+     "Southwest of the Atrium, beside the Atrium south stairs; page 2 and the 4F inset draw the shaft at the same place"),
     ("vertical.atrium-south-stairs", "stairs", [1, 2], 1, "west", (603.9, 421.7),
      "アトリウム南階段", "Atrium south stairs", "Southwest corner of the Atrium, up to the South Concourse"),
     ("vertical.atrium-south-escalator", "escalator", [1, 2], 1, "west", (608.5, 421.0),
@@ -579,6 +654,38 @@ def _east_rows(doors_or_floor):
             yield hall, n, x0, x1, door, y
 
 
+# The Galleria's 1F concourse, from the room fronts on its north side (y 470.0)
+# to those on its south side (y 483.3). The rooms between (toilets, offices,
+# stairs) are not the walkway: the concourse reaches the doors only through a
+# bay in front of each bank of doors, 3 units wide, between the rooms. On the
+# south side, the accessible toilet's room east of the E4 stair stands out to
+# y 480.4.
+_GALLERIA_NORTH, _GALLERIA_SOUTH = 470.0, 483.3
+_GALLERIA_X = (258.0, 466.0)
+_GALLERIA_BAY = 1.5
+_GALLERIA_SOUTH_ROOMS = [(436.1, 439.4, 480.4)]
+
+
+def _galleria_1f():
+    """The 1F Galleria ring: the concourse with its bays, clockwise from its
+    north-west corner (plan y grows south)."""
+    x0, x1 = _GALLERIA_X
+    north = sorted(door for hall, _, _, _, door, _ in _east_rows("doors") if hall in ("e1", "e2", "e3"))
+    south = sorted((door for hall, _, _, _, door, _ in _east_rows("doors") if hall not in ("e1", "e2", "e3")),
+                   reverse=True)
+    ring = [(x0, _GALLERIA_NORTH)]
+    for door in north:
+        a, b = door - _GALLERIA_BAY, door + _GALLERIA_BAY
+        ring += [(a, _GALLERIA_NORTH), (a, _EAST_NORTH_DOORS), (b, _EAST_NORTH_DOORS), (b, _GALLERIA_NORTH)]
+    ring += [(x1, _GALLERIA_NORTH), (x1, _GALLERIA_SOUTH)]
+    notches = [(door + _GALLERIA_BAY, door - _GALLERIA_BAY, _EAST_SOUTH_DOORS) for door in south]
+    notches += [(b, a, y) for a, b, y in _GALLERIA_SOUTH_ROOMS]
+    for b, a, y in sorted(notches, reverse=True):
+        ring += [(b, _GALLERIA_SOUTH), (b, y), (a, y), (a, _GALLERIA_SOUTH)]
+    ring.append((x0, _GALLERIA_SOUTH))
+    return ring
+
+
 # --- Other facilities ----------------------------------------------------------
 # The kinds that visitors look for besides toilets. The venue's floor guide
 # (FLOOR_GUIDE_URL, an axonometric drawing, not to scale) says what is where;
@@ -638,9 +745,10 @@ OSM_FACILITIES = [
 # lifts, stairs, hall corners). About +-10 m.
 # (id, kind, level, building transform, plane, (x, y), ja, en, url of the source, note)
 PLAN_FACILITIES = [
-    ("facility.first-aid-east", "firstAid", 1, "east", 1, (443.0, 492.0), "救護室", "First aid room (East)",
-     FLOOR_GUIDE_URL, "The floor guide's first-aid mark: East Galleria 1F at E4's end; the room beside the stair "
-     "at the end of E4 on the venue's East 4 plan (E_E4_c.pdf)"),
+    ("facility.first-aid-east", "firstAid", 1, "east", 1, (425.0, 489.3), "救護室", "First aid room (East)",
+     FLOOR_GUIDE_URL, "The floor guide's first-aid mark: East Galleria 1F at E4's end. The Comiket 107 catalog "
+     "notes' East Halls map (p13) draws it in the row of rooms between the Galleria and E4, about four fifths of "
+     "E4's width from E5: the plan's room at x 418-432 beside the Galleria stair"),
     ("facility.first-aid-west", "firstAid", 1, "west", 1, (592.0, 386.0), "救護室", "First aid room (West)",
      FLOOR_GUIDE_URL, "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1"),
     ("facility.information-galleria", "information", 2, "east", 2, (450.0, 408.0),
@@ -685,13 +793,43 @@ GUIDE_FACILITIES = [
      "The floor guide's 13, East Galleria 2F; fitted on its shops C, 10, 11 and 12"),
 ]
 
+# The Galleria's 2F voids over the 1F concourse, from the crossed boxes on page 2
+# (each box's diagonals span the void): five pairs, one each side of the 2F
+# walk along the middle, and one void of the pair at E2's stair core. The
+# stairs and escalators go down through a void's end. Not walkable.
+GALLERIA_2F_VOIDS = [
+    rect(273.9, 400.8, 297.3, 406.0), rect(273.9, 410.6, 297.3, 418.4),
+    rect(303.3, 398.1, 326.7, 406.1), rect(303.3, 410.5, 326.7, 414.7),
+    rect(332.7, 410.5, 356.2, 418.4),
+    rect(362.2, 398.1, 385.6, 406.1), rect(362.2, 410.5, 385.6, 414.7),
+    rect(391.7, 401.8, 415.1, 406.1), rect(391.7, 410.4, 415.1, 418.4),
+    rect(421.1, 398.2, 444.4, 406.1), rect(421.1, 410.4, 434.2, 418.3),
+]
+WALKWAY_HOLES = {"walkway.east-galleria-2f": GALLERIA_2F_VOIDS}
+WHEELCHAIR_GUIDE_URL = "https://www.bigsight.jp/english/visitor/services/pdf/wheelchair_e_facility.pdf"
+
 # (id, kind, levels, page, building transform, ring, ja, en, note)
 WALKWAYS = [
     ("walkway.east-galleria-1f", "galleria", [1], 1, "east",
-     rect(258.0, 465.3, 466.0, 487.5), "ガレリア", "Galleria", "East Galleria, 1F concourse between the hall rows"),
+     _galleria_1f(), "ガレリア", "Galleria",
+     "East Galleria, 1F concourse between the room rows, with a bay to each bank of hall doors"),
     ("walkway.east-galleria-2f", "galleria", [2], 2, "east",
-     [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 418.5), (262.0, 418.5)],
-     "ガレリア", "Galleria", "East Galleria, 2F walkway"),
+     # At the east end the walk takes in the lobby west of the doors to the
+     # Entrance Hall, in front of the parking elevator (x 435-441).
+     [(262.0, 396.5), (456.0, 396.5), (457.0, 410.0), (450.0, 423.5), (441.0, 423.5), (441.0, 422.4),
+      (435.0, 422.4), (435.0, 418.5), (262.0, 418.5)],
+     "ガレリア", "Galleria", "East Galleria, 2F walkway, without the voids over the 1F concourse"),
+    ("walkway.east-e3-west-lift-lobby-1f", "corridor", [1], 1, "east",
+     rect(283.0, 465.3, 291.3, 470.0), "ガレリアエレベーターホール（東3西側）", "Galleria elevator lobby (by E3, west)",
+     "1F, between the rooms on E3's side of the Galleria, from the concourse to the elevator's door"),
+    ("walkway.east-parking-lift-lobby-1f", "corridor", [1], 1, "east",
+     # The corridor between the toilet block and E4's wall, then the lobby in
+     # front of the elevator's door; the room west of the toilets (the refuse
+     # room) and the escalators stay out.
+     [(439.4, 483.3), (441.1, 483.3), (441.1, 489.6), (434.7, 489.6), (434.7, 487.0), (439.4, 487.0)],
+     "東駐車場方面エレベーターホール", "Lobby to the East Hall underground parking",
+     "1F, from the Galleria along the east side of the toilet block to the parking elevator and the stairs "
+     "beside it"),
     ("walkway.entrance-hall", "corridor", [2], 2, "conference-2f",
      rect(526.0, 392.0, 597.0, 424.5), "エントランスホール", "Entrance Hall", "2F"),
     ("walkway.entrance-plaza", "plaza", [2], 2, "conference-2f",
@@ -814,7 +952,7 @@ def load_osm(path):
     return nodes, ways
 
 
-def build(osm_path, paths_path):
+def build(osm_path, paths_path, node_shifts=True):
     nodes, ways = load_osm(osm_path)
     path_nodes, path_ways = load_osm(paths_path)
     features = []
@@ -824,7 +962,8 @@ def build(osm_path, paths_path):
     hall_rings = []
     for fid, kind, way_id, name in OSM_BUILDINGS:
         way = ways[way_id]
-        ring = [nodes[n] for n in way["nodes"]]
+        shifts = OSM_NODE_SHIFTS.get(way_id, {}) if node_shifts else {}
+        ring = [_shifted(n, nodes[n], shifts[n]) if n in shifts else nodes[n] for n in way["nodes"]]
         building_rings.append(ring)
         features.append(feature(
             polygon(ring), id=fid, **{"class": "building"}, building=kind, levels=[1, 2, 4], name=name,
@@ -859,8 +998,9 @@ def build(osm_path, paths_path):
     for fid, kind, levels, page, building, ring, ja, en, note in WALKWAYS:
         lnglat = [plan_to_lnglat(x, y, building, page=page) for x, y in ring]
         walkway_rings.append(lnglat)
+        holes = [[plan_to_lnglat(x, y, building, page=page) for x, y in hole] for hole in WALKWAY_HOLES.get(fid, [])]
         features.append(feature(
-            polygon(lnglat), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
+            polygon_with_holes(lnglat, holes), id=fid, **{"class": "walkway"}, kind=kind, levels=levels,
             name={"ja": ja, "en": en}, source=plan_source(page, note), checkedOn=CHECKED_ON))
 
     for fid, kind, levels, ring, ja, en, note in AERIAL_WALKWAYS:
@@ -1009,8 +1149,11 @@ def main():
     ap.add_argument("--paths", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-paths.json"),
                     help="OpenStreetMap street-level footways and their nodes (default: the snapshot next to this script)")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--no-node-shifts", action="store_true",
+                    help="leave the OpenStreetMap nodes where they are (OSM_NODE_SHIFTS off), to measure them "
+                         "again after a refresh moved one")
     args = ap.parse_args()
-    data = build(args.osm, args.paths)
+    data = build(args.osm, args.paths, node_shifts=not args.no_node_shifts)
     with open(args.out, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")

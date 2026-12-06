@@ -13,6 +13,7 @@ struct NeedsAttentionScreen: View {
     @State private var discardingSubject: PendingProfileChange.Subject?
     @State private var confirmsFavoriteDiscard = false
     @State private var issue: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var items: [AttentionItem] {
         attention.items(profileStore: profileStore, notifications: notifications)
@@ -56,6 +57,23 @@ struct NeedsAttentionScreen: View {
         }
     }
 
+    /// One identifier per change, so a test can tell the name's Discard
+    /// from the photo's when both are listed.
+    private static func discardIdentifier(for subject: PendingProfileChange.Subject) -> String {
+        switch subject {
+        case .name: "attention-discard-change-name"
+        case .photo: "attention-discard-change-photo"
+        }
+    }
+
+    private func setDiscarding(_ subject: PendingProfileChange.Subject?) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { discardingSubject = subject }
+    }
+
+    private func setConfirmsFavoriteDiscard(_ confirms: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { confirmsFavoriteDiscard = confirms }
+    }
+
     private func favoriteChangesText(count: Int) -> String {
         let changes = String(localized: "\(count) favorite changes", table: "Profile")
         let event = attention.rejectedEventNumber.map { "C\($0)" } ?? eventName
@@ -84,31 +102,35 @@ struct NeedsAttentionScreen: View {
                     }
                     .disabled(profileStore.isSaving)
                 }
-                Button(role: .destructive) {
-                    discardingSubject = subject
-                } label: {
-                    Text("Discard Change…", tableName: "Profile")
-                }
-                // A dialog is a popover from the view that holds it, so each
-                // comes from the button that asked for it.
-                .confirmationDialog(
-                    Text("Discard the unsent change?", tableName: "Profile"),
-                    isPresented: Binding(
-                        get: { discardingSubject == subject },
-                        set: { if !$0 { discardingSubject = nil } }
-                    ),
-                    titleVisibility: .visible
-                ) {
-                    Button(role: .destructive) {
-                        do throws(ProfileError) {
-                            try profileStore.discardPendingChanges(subject)
-                        } catch {
-                            issue = ProfileFailure.message(for: error, after: .discardChanges)
+                // The question takes the row's place, so the answer is
+                // where the finger was and nothing covers the page.
+                if discardingSubject == subject {
+                    InlineConfirmation(
+                        title: Text("Discard the unsent change?", tableName: "Profile"),
+                        message: subject == .name
+                            ? Text("Your name stays as ComiNavi last saved it.", tableName: "Profile")
+                            : Text("Your photo stays as ComiNavi last saved it.", tableName: "Profile"),
+                        cancelTitle: Text("Cancel", tableName: "Profile"),
+                        actionTitle: Text("Discard Change", tableName: "Profile"),
+                        accessibilityIdentifier: Self.discardIdentifier(for: subject),
+                        onCancel: { setDiscarding(nil) },
+                        onConfirm: {
+                            do throws(ProfileError) {
+                                try profileStore.discardPendingChanges(subject)
+                            } catch {
+                                issue = ProfileFailure.message(for: error, after: .discardChanges)
+                            }
+                            setDiscarding(nil)
                         }
-                        discardingSubject = nil
+                    )
+                    .padding(.vertical, Spacing.xSmall)
+                } else {
+                    Button(role: .destructive) {
+                        setDiscarding(subject)
                     } label: {
-                        Text("Discard Change", tableName: "Profile")
+                        Text("Discard Change…", tableName: "Profile")
                     }
+                    .accessibilityIdentifier(Self.discardIdentifier(for: subject))
                 }
             }
         case .favoriteChanges(let count):
@@ -121,29 +143,33 @@ struct NeedsAttentionScreen: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Button(role: .destructive) {
-                    confirmsFavoriteDiscard = true
-                } label: {
-                    Text("Discard Changes…", tableName: "Profile")
-                }
-                .confirmationDialog(
-                    Text("Discard these favorite changes?", tableName: "Profile"),
-                    isPresented: $confirmsFavoriteDiscard,
-                    titleVisibility: .visible
-                ) {
-                    Button(role: .destructive) {
-                        Task {
-                            do {
-                                try await attention.discardFavoriteChanges(dataSource: catalogLibrary.dataSource)
-                            } catch {
-                                issue = ProfileFailure.message(for: error, after: .discardChanges)
+                if confirmsFavoriteDiscard {
+                    InlineConfirmation(
+                        title: Text("Discard these favorite changes?", tableName: "Profile"),
+                        message: Text("Your favorites stay as ComiNavi last saved them.", tableName: "Profile"),
+                        cancelTitle: Text("Cancel", tableName: "Profile"),
+                        actionTitle: Text("Discard Changes", tableName: "Profile"),
+                        accessibilityIdentifier: "attention-discard-favorites",
+                        onCancel: { setConfirmsFavoriteDiscard(false) },
+                        onConfirm: {
+                            setConfirmsFavoriteDiscard(false)
+                            Task {
+                                do {
+                                    try await attention.discardFavoriteChanges(dataSource: catalogLibrary.dataSource)
+                                } catch {
+                                    issue = ProfileFailure.message(for: error, after: .discardChanges)
+                                }
                             }
                         }
+                    )
+                    .padding(.vertical, Spacing.xSmall)
+                } else {
+                    Button(role: .destructive) {
+                        setConfirmsFavoriteDiscard(true)
                     } label: {
-                        Text("Discard Changes", tableName: "Profile")
+                        Text("Discard Changes…", tableName: "Profile")
                     }
-                } message: {
-                    Text("Your favorites stay as ComiNavi last saved them.", tableName: "Profile")
+                    .accessibilityIdentifier("attention-discard-favorites")
                 }
             } footer: {
                 Text("Report a Problem in Profile sends the details to ComiNavi.", tableName: "Profile")

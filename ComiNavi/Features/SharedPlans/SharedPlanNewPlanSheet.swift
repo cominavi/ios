@@ -69,15 +69,7 @@ struct SharedPlanNewPlanSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if #available(iOS 26, *) {
-                        Button(role: .close) { dismiss() }
-                    } else {
-                        Button(role: .cancel) {
-                            dismiss()
-                        } label: {
-                            Text("Cancel", tableName: "SharedPlans", comment: "Button")
-                        }
-                    }
+                    SheetCloseButton(fallback: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     createButton

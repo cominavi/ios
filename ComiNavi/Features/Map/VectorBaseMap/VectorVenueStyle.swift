@@ -52,9 +52,18 @@ enum VectorVenueStyle {
     static let closedFillLayerID = "venue-event-closed-fill"
     static let closedLabelLayerID = "venue-event-closed-label"
     static let closedHatchImageName = "cominavi-closed-hatch"
+    /// A first-aid room's icon and name, and the icon image.
+    static let firstAidLayerID = "venue-event-first-aid"
+    static let firstAidIconName = "cominavi-first-aid"
+    /// The first-aid green when a style has no entrance label to take it
+    /// from: the raster map's facility marker.
+    static let firstAidColor = "hsl(144, 100%, 30%)"
     /// The base map facility layers, which hide the facilities in a closed
-    /// area.
-    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label"]
+    /// area. The icons hold their own collision boxes, so a hidden facility
+    /// does not keep the place of an open one's label.
+    static let facilityLayerIDs: Set<String> = [facilityIconLayerID, "venue-facility-label"]
+    /// The base map facilities' icons, one per group (`FacilityIcons`).
+    static let facilityIconLayerID = "venue-facility"
 
     // MARK: Composition (pure; tested)
 
@@ -186,6 +195,9 @@ enum VectorVenueStyle {
             return layers
         }
         let labelPaint = layers.first { $0["id"] as? String == "venue-hall-other-level-label" }?["paint"] as? [String: Any]
+        // The entrance green of the style, for light and dark alike.
+        let green = (layers.first { $0["id"] as? String == "venue-event-entrance-label" }?["paint"]
+            as? [String: Any])?["text-color"] ?? firstAidColor
         func metadata(_ filter: [Any]) -> [String: Any] {
             ["cominavi:filter": filter, "cominavi:level": "on", "cominavi:day": true]
         }
@@ -224,9 +236,58 @@ enum VectorVenueStyle {
                 "text-halo-width": 1.6,
             ] as [String: Any],
         ]
-        var result = layers
+        let firstAid: [String: Any] = [
+            "id": firstAidLayerID,
+            "type": "symbol",
+            "source": EventLayerFeatures.eventSourceID,
+            "minzoom": 15.5,
+            "metadata": metadata(["==", ["get", "class"], EventLayerFeatures.firstAidLabelClass]),
+            "layout": [
+                "icon-image": firstAidIconName,
+                "icon-allow-overlap": true,
+                "text-field": ["get", "label"],
+                "text-font": ["Americana-Bold"],
+                "text-size": 11,
+                "text-max-width": 8,
+                "text-anchor": "top",
+                "text-offset": [0, 1.3],
+                "text-optional": true,
+                "text-rotation-alignment": "viewport",
+                "text-pitch-alignment": "viewport",
+            ] as [String: Any],
+            "paint": [
+                "text-color": green,
+                "text-halo-color": labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)",
+                "text-halo-width": 1.6,
+            ] as [String: Any],
+        ]
+        var result = layers.map { withFirstAidColor($0, green) }
         result.insert(fill, at: areaIndex + 1)
+        result.append(firstAid)
         result.append(label)
+        return result
+    }
+
+    /// An event area layer whose colour matches on `kind`, with first-aid
+    /// rooms in `green`; other layers as they are.
+    static func withFirstAidColor(_ layer: [String: Any], _ green: Any) -> [String: Any] {
+        guard layer["source"] as? String == EventLayerFeatures.eventSourceID,
+            var paint = layer["paint"] as? [String: Any]
+        else { return layer }
+        var changed = false
+        for key in ["fill-color", "line-color"] {
+            guard var match = paint[key] as? [Any], match.count >= 4,
+                match.first as? String == "match",
+                (match[1] as? [Any]).flatMap({ $0.last as? String }) == "kind",
+                !match.contains(where: { $0 as? String == EventLayerFeatures.firstAidKind })
+            else { continue }
+            match.insert(contentsOf: [EventLayerFeatures.firstAidKind, green], at: match.count - 1)
+            paint[key] = match
+            changed = true
+        }
+        guard changed else { return layer }
+        var result = layer
+        result["paint"] = paint
         return result
     }
 
@@ -363,6 +424,8 @@ enum VectorVenueStyle {
             else { return nil }
             var filter = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
             if facilityLayerIDs.contains(id), !hiddenFacilityIDs.isEmpty {
+                // A hidden group leader's open members draw on their own.
+                filter = FacilityIcons.filter(filter, showingMembersOf: hiddenFacilityIDs)
                 filter.append(["!", ["in", ["get", "id"], ["literal", hiddenFacilityIDs]]])
             }
             return (id, filter)
@@ -398,7 +461,8 @@ enum VectorVenueStyle {
             americana: loadStyle(named: americanaStyleName(for: appearance), bundle: bundle),
             venue: loadStyle(named: venueStyleName(for: appearance), bundle: bundle),
             baseMap: VenueLevels.withVerticalDestinations(
-                VenueBaseMap.withLabels(VenueBaseMap.load(bundle: bundle), language: language)
+                FacilityIcons.withGroups(
+                    VenueBaseMap.withLabels(VenueBaseMap.load(bundle: bundle), language: language))
             ),
             level: level
         )

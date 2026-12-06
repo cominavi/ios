@@ -162,6 +162,52 @@ def _unique_ids(document: Any, file: str) -> tuple[dict[str, dict[str, Any]], li
     return _ids(document), problems
 
 
+# A hall's walls meet at right angles, to this many degrees (7 decimals of a
+# coordinate move a corner by about 1 cm, about 0.01° over a hall's wall).
+HALL_CORNER_TOLERANCE_DEGREES = 0.3
+# Halls that are not drawn with right angles only, and why.
+HALL_CORNER_EXCEPTIONS = {
+    "hall.e7": "its outer side has a diagonal wall along the cut at the road",
+    "hall.e8": "a trapezoid: two of its walls are diagonal",
+}
+# A registration transform keeps the official map's axes at right angles.
+SHEAR_TOLERANCE_DEGREES = 0.2
+
+
+def corner_angles(ring: Sequence[Sequence[float]]) -> list[float]:
+    """The angle at each corner of a closed lng/lat ring, in degrees, measured
+    in local metres (so a degree of longitude counts cos(latitude) of a degree
+    of latitude)."""
+    points = list(ring[:-1]) if len(ring) > 1 and list(ring[0]) == list(ring[-1]) else list(ring)
+    frame = mapdata.LocalFrame(points[0][0], points[0][1])
+    metres = [frame.to_meters(p[0], p[1]) for p in points]
+    angles = []
+    for i, here in enumerate(metres):
+        before, after = metres[i - 1], metres[(i + 1) % len(metres)]
+        u = (before[0] - here[0], before[1] - here[1])
+        v = (after[0] - here[0], after[1] - here[1])
+        angles.append(math.degrees(math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) % 360)
+    return angles
+
+
+def _hall_corner_problems(document: Any, file: str) -> list[Problem]:
+    problems = []
+    for feature in _features(document):
+        props = _props(feature)
+        geometry = feature.get("geometry")
+        if props.get("class") != "hall" or props.get("id") in HALL_CORNER_EXCEPTIONS:
+            continue
+        if not isinstance(geometry, dict) or geometry.get("type") != "Polygon":
+            continue
+        for index, angle in enumerate(corner_angles(geometry["coordinates"][0])):
+            off = min(abs(angle - 90), abs(angle - 270))
+            if off > HALL_CORNER_TOLERANCE_DEGREES:
+                problems.append(Problem(file, str(props.get("id")), f"corner {index} is {angle:.2f}°, {off:.2f}° from a right "
+                                        f"angle: the walls are not square (more than {HALL_CORNER_TOLERANCE_DEGREES}°)"))
+                break
+    return problems
+
+
 def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     """Schema, unique ids, closed rings, and references that resolve."""
     problems = schema_problems("basemap", document, file)
@@ -171,6 +217,7 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     by_id, id_problems = _unique_ids(document, file)
     problems += id_problems
     problems += geometry_problems(document, file)
+    problems += _hall_corner_problems(document, file)
 
     for feature in _features(document):
         props = _props(feature)
@@ -610,11 +657,12 @@ def _source_problems(item: dict[str, Any], file: str, where: str) -> list[Proble
 
 
 def _check_fit(part: dict[str, Any], file: str, where: str) -> list[Problem]:
-    """Stored residuals, RMS and matrix agree with a refit of the control points."""
+    """Stored residuals, RMS and matrix agree with a refit of the control points
+    (`mapdata.fit_orthogonal`), and the matrix has no shear."""
     problems: list[Problem] = []
     points = part.get("controlPoints") or []
     try:
-        fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+        fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
     except (KeyError, TypeError, ValueError) as error:
         problems.append(Problem(file, where, f"cannot refit the control points: {error}"))
         return problems
@@ -628,6 +676,11 @@ def _check_fit(part: dict[str, Any], file: str, where: str) -> list[Problem]:
     if isinstance(stored_rms, (int, float)) and abs(stored_rms - fit["rmsMeters"]) > RESIDUAL_TOLERANCE_METERS:
         problems.append(Problem(file, where, f"rmsMeters is {stored_rms}; the refit gives {fit['rmsMeters']:.2f}"))
     transform = part.get("transform")
+    if isinstance(transform, list) and len(transform) == 6 and all(isinstance(v, (int, float)) for v in transform):
+        shear = mapdata.shear_degrees(transform)
+        if shear > SHEAR_TOLERANCE_DEGREES:
+            problems.append(Problem(file, where, f"transform shears the map by {shear:.2f}° (more than "
+                                    f"{SHEAR_TOLERANCE_DEGREES}°): the map's axes must stay at right angles"))
     if isinstance(transform, list) and len(transform) == 6:
         # The stored matrix must place every point where the refit does.
         for point in points:
@@ -664,6 +717,30 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
                 if spaces and spaces[0] > spaces[1]:
                     problems.append(Problem(file, f"{where} region {index + 1} ({label})", f"spaces {spaces} runs backwards; write [first, last]"))
     return _dedupe(problems)
+
+
+def hall_use_problems(registration: Any, event_layer: Any, file: str = "registration") -> list[Problem]:
+    """A registration registers exactly the halls that its Comiket's event layer gives to circles."""
+    if not isinstance(registration, dict) or not isinstance(event_layer, dict):
+        return []
+    if registration.get("comiketNo") != event_layer.get("comiketNo"):
+        return []
+    uses: dict[str, set[str]] = {}
+    for feature in _features(event_layer):
+        props = _props(feature)
+        if props.get("class") == "hallUse" and isinstance(props.get("hall"), str):
+            uses.setdefault(props["hall"], set()).add(str(props.get("purpose")))
+    circles = {hall for hall, purposes in uses.items() if "circles" in purposes}
+    registered = {h.get("hall") for h in registration.get("halls") or [] if isinstance(h, dict)}
+    problems = [
+        Problem(file, hall, "has circles in the event layer, and the registration does not register it")
+        for hall in sorted(circles - registered)
+    ]
+    problems += [
+        Problem(file, str(hall), f"is registered, and the event layer gives it to {', '.join(sorted(uses.get(hall, set()))) or 'no use'}, not circles")
+        for hall in sorted(registered - circles, key=str)
+    ]
+    return problems
 
 
 def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:

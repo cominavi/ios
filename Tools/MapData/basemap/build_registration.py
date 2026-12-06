@@ -12,9 +12,15 @@ so its check refits to the same numbers.
 Usage:
   python3 build_registration.py --event 108 --catalog webcatalog108.db \
       --out ../../../ComiNavi/Resources/MapData/BigSight/registration-c108.json
+
+A new Comiket can take an earlier one's control points and regions with
+`--like`, when its catalog draws every map and hall at the same size and place
+(`MAP_LAYOUTS`) and has every block that a region names. `register_event.py`
+runs this and the checks in one command.
 """
 
 import argparse
+import datetime
 import json
 import os
 import sqlite3
@@ -118,12 +124,21 @@ OFFICIAL_CORNERS[108] = {
 
 
 # Where the official map is not to scale along a wall, the tables against that
-# wall get their own transform (`regions`), fitted to the corners of that wall
-# alone. Three points fix it exactly. Event -> hall code -> regions.
+# wall get their own transform (`regions`). Every fit has no shear (see
+# `mapdata.fit_orthogonal`), so a table stays a rectangle. Event -> hall code
+# -> regions.
+#
+# E7: the map draws the diagonal wall 1.74° off the plan's and 18 m shorter
+# (111 m against 129 m), and about 8 m further out. The tables along it keep
+# the hall's scales and turn by those 1.74° about the wall's end at the Link
+# Space, so their row runs along the plan's wall. That end is a corner on both
+# drawings; the other two points are 400 map units into the hall, square to
+# the wall from each of its ends on the map, placed on the plan by that turn
+# (computed with the hall's fit and the "east-new" transform).
 _E7_DIAGONAL = [
-    ("cut end of the diagonal wall", (2415.5, 672), (160.5, 552.6)),
     ("diagonal wall at the Link Space", (1399, 2595.5), (203.06, 484.5)),
-    ("corner at the Link Space", (80, 2595.5), (240.0, 484.5)),
+    ("400 units in from the diagonal wall's cut end, square to it", (2061.8, 485.1), (178.4, 549.0)),
+    ("400 units in from the diagonal wall at the Link Space, square to it", (1045.3, 2408.6), (214.9, 490.6)),
 ]
 _W1_SIDE = [
     ("W1 outer corner", (0, 0), (562.25, 346.25)),
@@ -153,7 +168,7 @@ def _west_regions(side_blocks, north_blocks, wall_block, side, north):
 
 REGIONS = {104: {
     "E7": [{
-        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan and 1.74° off it",
         "blocks": ["ａ"], "spaces": [1, 20],
         "points": _E7_DIAGONAL,
     }],
@@ -193,7 +208,7 @@ REGIONS = {104: {
     ],
 }, 108: {
     "E7": [{
-        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan",
+        "note": "Tables along the diagonal wall; the map draws that wall about 8 m further out than the plan and 1.74° off it",
         "blocks": ["Ａ"], "spaces": [1, 18],
         "points": _E7_DIAGONAL,
     }],
@@ -229,6 +244,71 @@ REGIONS = {104: {
     ),
 }}
 
+# The maps and halls each event's points were read from: map file -> (width,
+# height, rotate) and hall -> (map file, x, y, width, height), in the catalog's
+# high-resolution units (`ComiketMapWC`, and the hall box that the preview tool
+# reads from `ComiketAreaWC` and its tables, `mapdata.hall_box`). A catalog
+# with the same layout draws its halls where these points expect them.
+MAP_LAYOUTS = {
+    104: {
+        "maps": {"E123": (4680, 1680, 0), "E456": (4680, 1680, 1), "E7": (2440, 2640, 0), "W12": (3600, 2560, 0)},
+        "halls": {
+            "E1": ("E123", 3080, 0, 1600, 1680), "E2": ("E123", 1560, 0, 1640, 1680),
+            "E3": ("E123", 0, 0, 1560, 1680), "E4": ("E456", 0, 0, 1560, 1680),
+            "E5": ("E456", 1560, 0, 1640, 1680), "E6": ("E456", 3080, 0, 1600, 1680),
+            "E7": ("E7", 0, 0, 2440, 2640), "W1": ("W12", 0, 0, 1800, 2560), "W2": ("W12", 1800, 0, 1800, 2560),
+        },
+    },
+    108: {
+        "maps": {"E123": (4680, 1760, 0), "E7": (2440, 2640, 0), "W12": (3600, 2680, 0), "S12": (2480, 1360, 0)},
+        "halls": {
+            "E1": ("E123", 3080, 0, 1600, 1760), "E2": ("E123", 1560, 0, 1640, 1760),
+            "E3": ("E123", 0, 0, 1560, 1760), "E7": ("E7", 0, 0, 2440, 2560),
+            "W1": ("W12", 0, 0, 1800, 2680), "W2": ("W12", 1800, 0, 1800, 2680),
+            "S1": ("S12", 0, 0, 1260, 1360), "S2": ("S12", 1260, 0, 1220, 1360),
+        },
+    },
+}
+
+
+def layout_differences(catalog, like):
+    """How the catalog's maps and halls differ from those `like`'s points were read from."""
+    expected = MAP_LAYOUTS[like]
+    maps = {m["filename"]: (m["w2"], m["h2"], m["rotate"]) for m in catalog.maps}
+    map_names = {m["id"]: m["filename"] for m in catalog.maps}
+    halls = {hall_code(h["name"]): (map_names.get(h["mapId"]), *h["box"]) for h in catalog.halls}
+    differences = []
+    for name, size in sorted(maps.items()):
+        if name in expected["maps"] and expected["maps"][name] != size:
+            differences.append(f"map {name} is {size}, C{like}'s was {expected['maps'][name]} (width, height, rotate)")
+    for code, place in sorted(halls.items()):
+        if code not in expected["halls"]:
+            differences.append(f"hall {code} has no C{like} points")
+        elif expected["halls"][code] != place:
+            differences.append(f"hall {code} is at {place}, C{like}'s was at {expected['halls'][code]} (map, x, y, width, height)")
+    return differences
+
+
+def missing_region_tables(catalog, code, regions):
+    """The blocks and spaces that a region names and this catalog's hall lacks.
+    Only the tables of the hall the region belongs to count."""
+    hall_ids = {h["id"] for h in catalog.halls if hall_code(h["name"]) == code}
+    spaces = {}
+    for table in catalog.tables:
+        if table.hall_id in hall_ids:
+            spaces.setdefault(table.block_name, set()).add(table.space_no)
+    missing = []
+    for region in regions:
+        for block in region["blocks"]:
+            low, high = region.get("spaces") or (None, None)
+            present = spaces.get(block, set())
+            if not present:
+                missing.append(f"{code}: block {block}")
+            elif low is not None and not {low, high} <= present:
+                missing.append(f"{code}: {block}{low:02d}-{high:02d}")
+    return missing
+
+
 HALL_BUILDING = {code: (building, inset4f) for code, _, building, inset4f, _ in build_basemap.HALLS}
 
 # Catalog area names use full-width digits: 東１ -> E1.
@@ -246,7 +326,7 @@ def fitted(points, building, inset4f):
     map_points = [p[1] for p in points]
     lng_lats = [build_basemap.plan_to_lnglat(x, y, building, inset4f=inset4f) for _, _, (x, y) in points]
     lng_lats = [(round(lng, 7), round(lat, 7)) for lng, lat in lng_lats]
-    fit = mapdata.fit_affine(map_points, lng_lats)
+    fit = mapdata.fit_orthogonal(map_points, lng_lats)
     return {
         "controlPoints": [
             {"label": label, "map": list(mp), "lngLat": list(ll), "residualMeters": round(r, 3)}
@@ -257,14 +337,31 @@ def fitted(points, building, inset4f):
     }
 
 
-def build(event, catalog_path):
-    corners = OFFICIAL_CORNERS.get(event)
-    if corners is None:
-        raise SystemExit(f"no control points for C{event}: read them from its maps first ({sorted(OFFICIAL_CORNERS)})")
+def build(event, catalog_path, like=None):
     con = sqlite3.connect(f"file:{catalog_path}?mode=ro", uri=True)
     catalog_events = {row[0] for row in con.execute("select comiketNo from ComiketInfoWC")}
     if catalog_events != {event}:
         raise SystemExit(f"{catalog_path} is for C{sorted(catalog_events)}, not C{event}")
+    corners, regions_by_hall = OFFICIAL_CORNERS.get(event), REGIONS.get(event, {})
+    checked_on = CHECKED_ON
+    if corners is None and like is not None:
+        if like not in OFFICIAL_CORNERS:
+            raise SystemExit(f"no control points for C{like} ({sorted(OFFICIAL_CORNERS)})")
+        catalog = mapdata.open_catalog(mapdata.Path(catalog_path))
+        differences = layout_differences(catalog, like)
+        if differences:
+            raise SystemExit(f"C{event}'s maps are not drawn as C{like}'s, so its points do not apply: "
+                             + "; ".join(differences)
+                             + f". Read the corners from the C{event} maps (OFFICIAL_CORNERS[{event}]).")
+        corners, regions_by_hall = OFFICIAL_CORNERS[like], REGIONS.get(like, {})
+        checked_on = datetime.date.today().isoformat()
+        missing = [m for code, regions in regions_by_hall.items() for m in missing_region_tables(catalog, code, regions)]
+        if missing:
+            raise SystemExit(f"C{like}'s regions name tables that C{event}'s catalog does not have: "
+                             + ", ".join(missing) + f". Read the regions from the C{event} maps (REGIONS[{event}]).")
+    if corners is None:
+        raise SystemExit(f"no control points for C{event}: read them from its maps first, or take an earlier "
+                         f"event's with --like ({sorted(OFFICIAL_CORNERS)})")
     areas = con.execute(
         "select id, name, mapId from ComiketAreaWC where comiketNo = ? and allFilename != '' order by id", (event,)
     ).fetchall()
@@ -277,12 +374,12 @@ def build(event, catalog_path):
             continue
         building, inset4f = HALL_BUILDING[code]
         entry = {"area": name, "areaId": area_id, "mapId": map_id, "hall": f"hall.{code.lower()}",
-                 **fitted(points, building, inset4f), "checkedOn": CHECKED_ON}
+                 **fitted(points, building, inset4f), "checkedOn": checked_on}
         regions = [
             {"note": r["note"], "blocks": r["blocks"],
              **({"spaces": r["spaces"]} if r.get("spaces") else {}),
              **fitted(r["points"], building, inset4f)}
-            for r in REGIONS.get(event, {}).get(code, [])
+            for r in regions_by_hall.get(code, [])
         ]
         if regions:
             entry["regions"] = regions
@@ -303,8 +400,10 @@ def main():
     ap.add_argument("--event", type=int, required=True)
     ap.add_argument("--catalog", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--like", type=int, help="take this earlier event's control points and regions when the "
+                                             "catalog draws its maps the same way")
     args = ap.parse_args()
-    data, missing = build(args.event, args.catalog)
+    data, missing = build(args.event, args.catalog, like=args.like)
     with open(args.out, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")

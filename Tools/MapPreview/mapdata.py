@@ -1,7 +1,7 @@
 """Map data for the preview tool and its checks: paths, the catalog, the fit.
 
 Standard library only: `Scripts/check` imports this in CI without packages.
-The browser (`web/app.js`) repeats `fit_affine` and `apply_transform` so a fit
+The browser (`web/app.js`) repeats `fit_orthogonal` and `apply_transform` so a fit
 shows at once; the server refits every hall with this module before it saves,
 so the file always holds this module's result.
 """
@@ -186,6 +186,78 @@ def fit_affine(map_points: Sequence[Sequence[float]], lng_lats: Sequence[Sequenc
     c = frame.lng0 + (c_m - a_m * x0 - b_m * y0) / per_lng
     f = frame.lat0 + (f_m - d_m * x0 - e_m * y0) / per_lat
     return {"transform": [a, b, c, d, e, f], "residualsMeters": residuals, "rmsMeters": rms}
+
+
+def fit_orthogonal(map_points: Sequence[Sequence[float]], lng_lats: Sequence[Sequence[float]]) -> dict[str, Any]:
+    """Least-squares fit with no shear, from map units to WGS 84, in local metres.
+
+    The model is a rotation and one scale along each of the map's two axes:
+    `east, north = R(θ) · diag(sx, sy) · (x, y) + t`. The map's x and y axes
+    stay at right angles on the ground, so a rectangle on the map is a
+    rectangle there; the two scales may differ, because some official maps
+    are drawn to a different scale across than along. An affine fit adds a
+    shear that no hall has, and 4 corners read off two drawings leave it
+    free to take one. With centred points the scales and the translation are
+    linear in θ's sine and cosine, and the best θ has a closed form.
+
+    Returns the same keys as `fit_affine`.
+    """
+    if len(map_points) != len(lng_lats):
+        raise ValueError("Every map point needs a matching lngLat.")
+    if len(map_points) < 3:
+        raise ValueError("A fit needs at least three control points.")
+    count = len(map_points)
+    frame = LocalFrame(sum(p[0] for p in lng_lats) / count, sum(p[1] for p in lng_lats) / count)
+    metres = [frame.to_meters(p[0], p[1]) for p in lng_lats]
+    x0 = sum(p[0] for p in map_points) / count
+    y0 = sum(p[1] for p in map_points) / count
+    e0 = sum(m[0] for m in metres) / count
+    n0 = sum(m[1] for m in metres) / count
+    xs = [(p[0] - x0, p[1] - y0) for p in map_points]
+    ms = [(m[0] - e0, m[1] - n0) for m in metres]
+    sum_xx = sum(x * x for x, _ in xs)
+    sum_yy = sum(y * y for _, y in xs)
+    sum_xy = sum(x * y for x, y in xs)
+    if sum_xx < 1e-12 or sum_yy < 1e-12 or sum_xx * sum_yy - sum_xy * sum_xy < 1e-9 * sum_xx * sum_yy:
+        raise ValueError("The control points are collinear; pick corners that span the hall.")
+    a_ = sum(x * e for (x, _), (e, _) in zip(xs, ms))
+    b_ = sum(x * n for (x, _), (_, n) in zip(xs, ms))
+    c_ = sum(y * e for (_, y), (e, _) in zip(xs, ms))
+    d_ = sum(y * n for (_, y), (_, n) in zip(xs, ms))
+    # Maximise (cos·A + sin·B)²/Σx² + (cos·D − sin·C)²/Σy² over θ.
+    p_ = (a_ * a_ - b_ * b_) / (2 * sum_xx) + (d_ * d_ - c_ * c_) / (2 * sum_yy)
+    q_ = a_ * b_ / sum_xx - c_ * d_ / sum_yy
+    theta = math.atan2(q_, p_) / 2
+    cos, sin = math.cos(theta), math.sin(theta)
+    sx = (cos * a_ + sin * b_) / sum_xx
+    sy = (cos * d_ - sin * c_) / sum_yy
+    a_m, b_m, d_m, e_m = cos * sx, -sin * sy, sin * sx, cos * sy
+
+    residuals = [math.hypot(a_m * x + b_m * y - e, d_m * x + e_m * y - n) for (x, y), (e, n) in zip(xs, ms)]
+    rms = math.sqrt(sum(r * r for r in residuals) / count)
+    per_lng = frame.meters_per_degree_lng
+    per_lat = frame.meters_per_degree_lat
+    a, b = a_m / per_lng, b_m / per_lng
+    d, e = d_m / per_lat, e_m / per_lat
+    c = frame.lng0 + (e0 - a_m * x0 - b_m * y0) / per_lng
+    f = frame.lat0 + (n0 - d_m * x0 - e_m * y0) / per_lat
+    return {"transform": [a, b, c, d, e, f], "residualsMeters": residuals, "rmsMeters": rms}
+
+
+def shear_degrees(transform: Sequence[float]) -> float:
+    """How far the map's x and y axes are from a right angle on the ground,
+    in degrees (0 for a transform with no shear)."""
+    a, b, c, d, e, f = transform
+    per_lng = math.cos(math.radians(f if abs(f) <= 90 else 0.0))
+    # Metres east per degree of longitude shrink with the latitude; the common
+    # factor (metres per degree) cancels in the angle.
+    u = (a * per_lng, d)
+    v = (b * per_lng, e)
+    norm = math.hypot(*u) * math.hypot(*v)
+    if norm == 0:
+        return 90.0
+    cosine = max(-1.0, min(1.0, (u[0] * v[0] + u[1] * v[1]) / norm))
+    return abs(math.degrees(math.acos(cosine)) - 90.0)
 
 
 def apply_transform(transform: Sequence[float], x: float, y: float) -> tuple[float, float]:

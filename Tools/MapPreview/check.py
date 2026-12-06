@@ -23,6 +23,8 @@ What it checks:
   base map does not draw).
 - Every registration: the schema, halls that exist in the base map, and stored
   residuals and transforms that agree with a refit of the control points.
+  With an event layer for the same Comiket, it registers exactly the halls
+  that the layer gives to circles.
 - Tables: with a catalog, every table of a registered hall lies inside that
   hall's polygon, and no two tables of a hall overlap. The catalog is
   `--catalog` when it is for the registration's Comiket, else the bundled demo
@@ -111,9 +113,13 @@ def main(argv: list[str] | None = None) -> int:
             notes.append(f"{checks.display(server_layer)}: skipped, no server checkout next to this one")
     if mapdata.BUNDLED_EVENT_LAYERS.is_dir():
         event_layers += sorted(p for p in mapdata.BUNDLED_EVENT_LAYERS.glob("comiket-*.json") if wanted(p))
+    layers_by_comiket: dict[object, object] = {}
     for path in event_layers:
         name = checks.display(path)
-        run(name, checks.check_event_layer(mapdata.load_json(path), name, basemap))
+        layer = mapdata.load_json(path)
+        run(name, checks.check_event_layer(layer, name, basemap))
+        if isinstance(layer, dict):
+            layers_by_comiket.setdefault(layer.get("comiketNo"), layer)
 
     given_catalog = None
     given_catalog_used = False
@@ -132,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
         registration = mapdata.load_json(path)
         run(name, checks.check_registration(registration, name, basemap))
         comiket_no = registration.get("comiketNo") if isinstance(registration, dict) else None
+        if comiket_no in layers_by_comiket:
+            run(f"halls in use for {name}", checks.hall_use_problems(registration, layers_by_comiket[comiket_no], name))
         if basemap is None:
             if given_catalog is not None and given_catalog.comiket_no == comiket_no:
                 # A table check asked for by --catalog must run.

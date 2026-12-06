@@ -111,6 +111,10 @@ struct MapView: View {
     @State private var isMapLegendExpanded = true
     @State private var selectedFacility: BigSightFacilityLocation?
     @State private var selectedEventFeatureIDs: [String] = []
+    /// The base map facility group that the user tapped on the vector map.
+    @State private var selectedVenueFacilityIDs: [String] = []
+    /// The base map facilities that a closed area hides now.
+    @State private var hiddenVenueFacilityIDs: Set<String> = []
     @State private var chromeFrames = MapChromeFrames()
     @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
     @Binding private var selectedDay: Int
@@ -237,6 +241,20 @@ struct MapView: View {
                     }
                 }
 
+                if !selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
+                    let details = selectedVenueFacilities
+                    if !details.isEmpty {
+                        MapEventFeatureCallout(
+                            details: details,
+                            maxHeight: chromeFrames.calloutMaxHeight(
+                                showsLegend: model.scope == .venue && model.showsGenreOverlay
+                            )
+                        ) {
+                            selectedVenueFacilityIDs = []
+                        }
+                    }
+                }
+
                 if !selectedEventFeatureIDs.isEmpty, model.phase == .ready {
                     // Rechecked as the clock passes a time window, like the
                     // map: a detail shows only while its feature draws.
@@ -360,6 +378,9 @@ struct MapView: View {
         // hall the fix is in, so a level change places the marker again.
         .onChange(of: model.venueLevel) {
             updateGPSLocation()
+            // A facility group closes with its level and opens again only
+            // with a new tap.
+            selectedVenueFacilityIDs = []
         }
         .task(id: sharedPlanCircleSignature) {
             model.refreshPrimarySharedPlanCircles()
@@ -541,6 +562,17 @@ struct MapView: View {
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
     }
 
+    /// The details of the open base map facility group, without the ones
+    /// that a closed area hides.
+    private var selectedVenueFacilities: [EventLayerFeatureDetail] {
+        VenueFacilityDetails.details(
+            ids: selectedVenueFacilityIDs,
+            level: model.venueLevel,
+            hidden: hiddenVenueFacilityIDs,
+            language: VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        )
+    }
+
     /// The details of the open features that the map draws at `date` on
     /// the selected day and level; a feature that the filters hide closes.
     private func selectedEventFeatures(at date: Date) -> [EventLayerFeatureDetail] {
@@ -587,6 +619,11 @@ struct MapView: View {
                         selectedEventFeatureIDs = ids
                         if !ids.isEmpty { selectedFacility = nil }
                     },
+                    onSelectVenueFacilities: { ids in
+                        selectedVenueFacilityIDs = ids
+                        if !ids.isEmpty { selectedFacility = nil }
+                    },
+                    onHiddenVenueFacilitiesChange: { hiddenVenueFacilityIDs = $0 },
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
                         mapRotation = rotation
@@ -2656,7 +2693,7 @@ private struct CircleMapDetailSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    MapSheetCloseButton {
+                    SheetCloseButton {
                         dismiss()
                     }
                     .accessibilityIdentifier("map-circle-sheet-close")

@@ -117,6 +117,8 @@ final class SharedPlanStore {
     /// reuses one of them.
     @ObservationIgnored private var rejectedReplicaIDs: Set<UUID> = []
     @ObservationIgnored private var outboxDrainWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Calls waiting for the refresh under way to end.
+    @ObservationIgnored private var refreshEndWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var notificationReadQueue: [String] = []
     @ObservationIgnored private var isDrainingNotificationReadOutbox = false
     @ObservationIgnored private var notificationReadDrainWaiters:
@@ -341,15 +343,22 @@ final class SharedPlanStore {
         }
     }
 
-    func refresh() async {
+    /// Fetches the plan list and merges it into the cache. Returns whether
+    /// the server's list arrived; false when the fetch failed (the cache
+    /// stays) or when the call did nothing because a refresh was already
+    /// under way or the account's data is being cleared.
+    @discardableResult
+    func refresh() async -> Bool {
         if !isLoaded { await load() }
-        guard !isRefreshing, !isClearingUserData else { return }
+        guard !isRefreshing, !isClearingUserData else { return false }
         isRefreshing = true
         await acquireAuthorityOperation()
         var shouldDrainAfterRefresh = true
+        var fetchedPlans = false
         do {
             var refreshIssue: String?
             let fetched = try await remote.fetchPlans()
+            fetchedPlans = true
             let reinstated = fetched.compactMap { plan -> (
                 SharedPlan,
                 SharedPlanDocumentSnapshot
@@ -503,9 +512,30 @@ final class SharedPlanStore {
         }
         releaseAuthorityOperation()
         isRefreshing = false
+        let waiters = refreshEndWaiters
+        refreshEndWaiters.removeAll()
+        for waiter in waiters { waiter.resume() }
         if shouldDrainAfterRefresh {
             await drainRESTOutbox()
         }
+        return fetchedPlans
+    }
+
+    /// Fetches the plan list for a decision that rests on it, such as
+    /// Delete Account's warning about plans that end for other people, and
+    /// returns whether the list in `plans` now comes from the server. A
+    /// refresh already under way is waited for and followed by one of this
+    /// call's own, so the answer never rests on a fetch that failed or that
+    /// another screen started earlier. False means the list is unknown: the
+    /// cache may be empty or out of date.
+    func refreshPlansForDecision() async -> Bool {
+        if !isLoaded { await load() }
+        while isRefreshing {
+            await withCheckedContinuation { continuation in
+                refreshEndWaiters.append(continuation)
+            }
+        }
+        return await refresh()
     }
 
     func createAvailability(comiketNo: Int) -> SharedPlanCreateAvailability {

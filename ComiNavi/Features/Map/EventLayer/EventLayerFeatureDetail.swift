@@ -1,7 +1,9 @@
 import Foundation
 
 /// What the map shows about an event layer feature that the user tapped:
-/// what it is, when it applies, and its official source.
+/// what it is, when it applies, and its official source. A base map facility
+/// on the vector map has the same callout (`VenueFacilityDetails`), with its
+/// level in `when`.
 struct EventLayerFeatureDetail: Equatable, Identifiable {
     let id: String
     let title: String
@@ -20,6 +22,30 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
     let checkedOn: String
     /// `checkedOn` for people, e.g. "Dec 6, 2026" or "2026/12/06".
     let checkedOnText: String
+
+    init(
+        id: String,
+        title: String,
+        kind: String,
+        tickets: [String] = [],
+        when: String?,
+        source: String,
+        sourceNote: String?,
+        sourceURL: URL?,
+        checkedOn: String,
+        checkedOnText: String
+    ) {
+        self.id = id
+        self.title = title
+        self.kind = kind
+        self.tickets = tickets
+        self.when = when
+        self.source = source
+        self.sourceNote = sourceNote
+        self.sourceURL = sourceURL
+        self.checkedOn = checkedOn
+        self.checkedOnText = checkedOnText
+    }
 
     init?(
         featureID: String,
@@ -54,6 +80,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
                 return EventLayerFeatures.purposeText(feature.kind ?? "other", name: nil, language: language)
             case "ticketExchange":
                 return String(localized: "Ticket Exchange", comment: "Kind of an area on the event map")
+            case EventLayerFeatures.firstAidKind:
+                return String(localized: "First Aid")
             case EventLayerFeatures.closedKind:
                 return String(localized: "Closed Area", comment: "Kind of an area on the event map: a part of the venue that is closed for the event")
             default:

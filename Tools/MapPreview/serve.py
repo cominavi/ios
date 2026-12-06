@@ -29,6 +29,7 @@ import checks  # noqa: E402
 import mapdata  # noqa: E402
 
 WEB_ROOT = mapdata.TOOL_ROOT / "web"
+ASSETS = mapdata.PROJECT_ROOT / "ComiNavi" / "Assets.xcassets"
 WEB_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -210,7 +211,7 @@ def _fitted(part: dict[str, Any]) -> dict[str, Any]:
         }
         for index, p in enumerate(part.get("controlPoints") or [])
     ]
-    fit = mapdata.fit_affine([p["map"] for p in points], [p["lngLat"] for p in points])
+    fit = mapdata.fit_orthogonal([p["map"] for p in points], [p["lngLat"] for p in points])
     for point, residual in zip(points, fit["residualsMeters"]):
         point["residualMeters"] = round(residual, 3)
     return {"controlPoints": points, "transform": fit["transform"], "rmsMeters": round(fit["rmsMeters"], 3)}
@@ -294,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
             elif route.startswith("/styles/venue-") and route.endswith(".json"):
                 theme = route.removeprefix("/styles/venue-").removesuffix(".json")
                 self.send_file(mapdata.STYLE_FILES.get(theme))
+            elif route.startswith("/icons/") and route.endswith(".svg"):
+                self.send_icon(route.removeprefix("/icons/").removesuffix(".svg"))
             elif route.startswith("/styles/americana-") and route.endswith(".json"):
                 theme = route.removeprefix("/styles/americana-").removesuffix(".json")
                 self.send_file(AMERICANA.get(theme))
@@ -355,6 +358,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
         self.send_bytes(bytes(row[1]), "image/png" if row[0] == "png" else "application/octet-stream")
+
+    def send_icon(self, name: str) -> None:
+        """A marker glyph of the app (`BigSightRestroom`), for the facility icons."""
+        imageset = ASSETS / f"{name}.imageset"
+        svgs = sorted(imageset.glob("*.svg")) if name.isalnum() and imageset.is_dir() else []
+        if not svgs:
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        self.send_bytes(svgs[0].read_bytes(), "image/svg+xml")
 
     def send_file(self, path: Path | None) -> None:
         if path is None or not path.exists():

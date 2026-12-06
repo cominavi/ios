@@ -208,11 +208,15 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
             "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-peers", "step",
         ])
         XCTAssertEqual(stepped?.peerMode, .step)
-        XCTAssertEqual(stepped?.accountService.circlemsRefused, false)
+        XCTAssertEqual(stepped?.accountService.circlemsMode, .copies)
         let refused = AppScenario.parse(arguments: [
             "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-circlems", "refused",
         ])
-        XCTAssertEqual(refused?.accountService.circlemsRefused, true)
+        XCTAssertEqual(refused?.accountService.circlemsMode, .refused)
+        let signIn = AppScenario.parse(arguments: [
+            "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-circlems", "sign-in",
+        ])
+        XCTAssertEqual(signIn?.accountService.circlemsMode, .signIn)
         XCTAssertEqual(refused?.sharedPlanServer.restLatency, .milliseconds(120))
         let slow = AppScenario.parse(arguments: [
             "ComiNavi", "-cominavi-scenario", "team", "-cominavi-scenario-plans", "slow",

@@ -55,13 +55,46 @@ These launch arguments change a scenario for Profile work:
 - `-cominavi-scenario-circlems refused` makes every copy to Circle.ms fail
   with `provider_credential_unavailable`, as the service answers when
   Circle.ms refuses the connection it keeps. The Circle.ms page then says
-  "Couldn't connect" and offers Sign In Again.
+  "Couldn't connect to Circle.ms" and offers Sign In Again under Copy Now.
+  `sign-in` makes every copy fail as when Circle.ms asks to sign in again
+  (`circlems_reauthorization_required`, 401, a code the service does not
+  send yet; profile-v2 §7): the page says "Sign in to
+  Circle.ms again", Sign In Again is its one action, copying pauses, and
+  Needs Your Attention lists it. `offline` makes every copy fail without a
+  connection: "The last copy didn't finish". Turn on Copy Automatically or
+  tap Copy Now to reach these states.
 - `-cominavi-scenario-plans slow` makes every Shared Plans request take
   3 s instead of 120 ms, so loading states stay on screen long enough to
   see, for example "Checking your plans…" in Delete Account.
+- `-cominavi-scenario-plans offline` makes every Shared Plans request fail
+  as if the iPhone were offline, so screens show what they say when the plan
+  list can't be fetched, for example Delete Account's "Your plans couldn't
+  be checked just now."
 - `-cominavi-notifications authorized|denied|not-determined` makes
   Notification Settings report that system permission instead of asking the
   simulator.
+
+This launch argument holds the Map and Explore tabs on the catalog's
+loading or failure surface instead of opening the demo catalog:
+
+- `-cominavi-scenario-catalog opening|downloading|failed|failed-download`.
+  The catalog lists C108, C107 and C106, so Choose another Comiket shows,
+  and every Comiket holds the same state. `opening` stays on "Opening
+  catalog…" with a spinner. `downloading` stays on "Downloading catalog…"
+  at 37.5 % of the image database. `failed` shows "Catalog unavailable"
+  with "The catalog download was incomplete. Please try again." and Try
+  Again, as for demo data. `failed-download` is the busiest error layout:
+  the same failure in the ComiNavi catalog mode, so Download Again, the
+  longer "Start a fresh download…" advice and, because that mode has an
+  account, Log Out & Reset. Try Again and Download Again fail again. Shared
+  Plans and Profile work as usual.
+
+```sh
+$S scenario signed-in explore -cominavi-scenario-catalog opening
+```
+
+With this argument, `scenario … map` and `scenario … explore` return when
+the surface (`catalog-status-surface` or `catalog-error-surface`) is up.
 
 Sign out and Delete Account work in every signed-in scenario: the fake
 service ends the session after a short wait, and Profile shows the
@@ -293,6 +326,7 @@ Scripts/test unit ScenarioSharedPlanServerTests ScenarioSummerRunTests
 | `ComiNavi/Debug/Scenario/ScenarioPeerDirector.swift` | Live and stepped friend edits |
 | `ComiNavi/Debug/Scenario/ScenarioProfileService.swift`, `ScenarioAvatars.swift`, `ScenarioAccountService.swift` | Profile, avatars, sign out, account deletion, Circle.ms copying, push device |
 | `ComiNavi/Debug/Scenario/ScenarioFollowingImport.swift` | Find Circles from X |
+| `ComiNavi/Debug/Scenario/ScenarioCatalogHold.swift` | The held catalog of `-cominavi-scenario-catalog` |
 | `ComiNavi/Configuration/ScenarioLaunch.swift` | The flags the rest of the app reads |
 
 To add a scenario, add a case to `AppScenario.Name`, give it data in
