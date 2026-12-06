@@ -518,16 +518,17 @@ PLAN_FACILITIES = [
     # Diagram 13 of the venue's facilities manual (page 19, "Designated Smoking
     # Areas") is the campus plan at a smaller scale; each floor's panel is
     # registered to the plan (OpenCV ECC, correlation 0.29-0.48).
-    ("facility.smoking-galleria-west", "smoking", 2, "east", 2, (266.7, 395.6), "喫煙所", "Smoking area (Galleria, west end)",
-     SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: the Galleria's west end"),
-    ("facility.smoking-galleria-east", "smoking", 2, "east", 2, (457.0, 398.1), "喫煙所", "Smoking area (Galleria, east end)",
-     SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: the Galleria's end beside the Connecting Bridge"),
+    ("facility.smoking-galleria-e3-end", "smoking", 2, "east", 2, (266.7, 395.6), "喫煙所",
+     "Smoking area (Galleria, E3 end)", SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: the Galleria's end by E3 and E6"),
+    ("facility.smoking-galleria-bridge-end", "smoking", 2, "east", 2, (457.0, 398.1), "喫煙所",
+     "Smoking area (Galleria, Connecting Bridge end)", SMOKING_PLAN_URL,
+     "Diagram 13, page 19, 2F: the Galleria's end by E1 and E4, beside the Connecting Bridge"),
     ("facility.smoking-bridge", "smoking", 2, (("east", 457.0), ("conference-2f", 526.0)), 2, (494.0, 467.7),
      "喫煙所", "Smoking area (walkway to the Entrance Hall)",
      SMOKING_PLAN_URL, "Diagram 13, page 19, 2F: beside the covered walkway from the Connecting Bridge to the "
      "Entrance Hall"),
     ("facility.smoking-east-link-space", "smoking", 1, "east", 1, (264.4, 462.3), "喫煙所", "Smoking area (East, by E8)",
-     SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, between E8 and E3 at the Galleria's west end"),
+     SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, between E8 and E3, at the Galleria's end by E3"),
     ("facility.smoking-west-atrium", "smoking", 1, "west", 1, (656.1, 442.9), "喫煙所", "Smoking area (West Atrium)",
      SMOKING_PLAN_URL, "Diagram 13, page 19, 1F: outside, south-east of the Atrium"),
     ("facility.smoking-conference", "smoking", 1, "conference", 1, (594.2, 498.9), "喫煙所",
