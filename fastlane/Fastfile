@@ -20,12 +20,12 @@ TESTFLIGHT_INTERNAL_EXPORT_OPTIONS = File.expand_path(
   "../Configuration/FastlaneInternalExportOptions.plist",
   __dir__
 )
-TESTFLIGHT_ARCHIVE_PATH = File.join(FASTLANE_BUILD_DIRECTORY, "ComiNavi-TestFlight.xcarchive")
 FASTLANE_BUILD_DIRECTORY = File.expand_path(
   ENV.fetch("COMINAVI_FASTLANE_BUILD_DIRECTORY", "../build/fastlane"),
   __dir__
 )
 DEFAULT_IPA_PATH = File.join(FASTLANE_BUILD_DIRECTORY, "ComiNavi.ipa")
+TESTFLIGHT_ARCHIVE_PATH = File.join(FASTLANE_BUILD_DIRECTORY, "ComiNavi-TestFlight.xcarchive")
 TESTFLIGHT_EXTERNAL_GROUP = "External Beta"
 TESTFLIGHT_NOTES_DIRECTORY = File.expand_path("testflight/what_to_test", __dir__)
 
@@ -318,8 +318,11 @@ platform :ios do
       message: "Building the signed TestFlight archive and IPA" \
         "#{tools ? ' with the test build tools' : ' without the test build tools'}."
     )
-    if tools && internal_only
-      UI.important("This build has the Profile Test Build tools; it is for internal TestFlight testing only.")
+    if internal_only
+      UI.important(
+        "This build is for internal TestFlight testing only; App Store Connect will not offer it for App Review" \
+        "#{tools ? ' (it has the Profile Test Build tools)' : ''}."
+      )
     elsif tools
       UI.important("This build has the Profile Test Build tools. Do not submit it to App Review.")
     else
