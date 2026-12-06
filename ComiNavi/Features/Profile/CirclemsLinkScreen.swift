@@ -14,15 +14,22 @@ struct CirclemsLinkScreen: View {
     let catalogLibrary: CatalogLibrary
     @StateObject private var linkViewModel = SignInViewModel()
     @State private var linkIssue: String?
+    /// The banner of a sign-in that just failed is brought on screen once it
+    /// is laid out: the Link button in the bar can be tapped from anywhere
+    /// on the page, and the banner sits under the header or the buttons.
+    @State private var revealsLinkIssue = false
     /// The bottom of the header's title in the scroll content, so the bar
     /// shows the title only once the header's own title has scrolled under it.
     @State private var headerTitleBottom: CGFloat = 0
     @State private var showsBarTitle = false
     @State private var scrollPosition = ScrollPosition()
-    @State private var visibleContent = VisibleContent()
+    @State private var visibleContent = CirclemsPageScroll.Span(top: 0, bottom: 0)
+    /// The top of the status card in the scroll content.
+    @State private var statusTop: CGFloat = 0
     /// The status glyph's column: wide enough for the widest glyph.
     @ScaledMetric(relativeTo: .title3) private var statusGlyphWidth: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -93,34 +100,69 @@ struct CirclemsLinkScreen: View {
         } action: { _, shows in
             withAnimation(.easeOut(duration: 0.15)) { showsBarTitle = shows }
         }
-        .onScrollGeometryChange(for: VisibleContent.self) { geometry in
-            VisibleContent(
-                top: geometry.contentOffset.y + geometry.contentInsets.top,
-                height: geometry.containerSize.height
-            )
+        .onScrollGeometryChange(for: CirclemsPageScroll.Span.self) { geometry in
+            // The part of the content on screen, in the content's own
+            // coordinates: between the bar and the tab bar or bottom bar
+            // (the container is the scroll view's size inside its insets).
+            let top = geometry.contentOffset.y + geometry.contentInsets.top
+            return CirclemsPageScroll.Span(top: top, bottom: top + geometry.containerSize.height)
         } action: { _, visible in
             visibleContent = visible
         }
     }
 
-    /// The part of the scroll content on screen, in the content's own
-    /// coordinates.
-    private struct VisibleContent: Equatable {
-        var top: CGFloat = 0
-        var height: CGFloat = 0
+    /// Where the buttons under the status card are, and the state the card
+    /// shows above them, so one change reports both after the layout.
+    private struct ActionsPlacement: Equatable {
+        var span: CirclemsPageScroll.Span
+        var kind: CirclemsPageStatus.Kind
     }
 
-    /// Keeps the buttons under the finger when the status card above them
-    /// changes height. Below accessibility sizes the card keeps one height,
-    /// so this has nothing to do; at accessibility sizes the card fits its
-    /// words, so the page scrolls by the difference while the buttons are on
-    /// screen. While they are not, the page stays where the person put it.
-    private func keepActionsInPlace(from old: CGFloat, to new: CGFloat) {
-        let delta = new - old
-        guard old > 0, abs(delta) > 0.5,
-              old >= visibleContent.top, old <= visibleContent.top + visibleContent.height
+    /// Keeps the buttons under the finger while a copy runs, and brings the
+    /// card on screen when it shows a new result out of sight (decisions 55
+    /// and 64). Below accessibility sizes the card keeps one height and
+    /// shares the screen with the buttons, so this has nothing to do; at
+    /// accessibility sizes the card fits its words and fills the first
+    /// screen. While neither the card nor the buttons are on screen, the
+    /// page stays where the person put it.
+    private func followActions(from old: ActionsPlacement, to new: ActionsPlacement) {
+        guard old.span.top > 0,
+              let move = CirclemsPageScroll.move(
+                  actionsFrom: old.span,
+                  to: new.span,
+                  statusTop: statusTop,
+                  showsNewResult: new.kind != old.kind && new.kind != .copying,
+                  visible: visibleContent
+              )
         else { return }
-        scrollPosition.scrollTo(y: max(visibleContent.top + delta, 0))
+        switch move {
+        case let .follow(y):
+            scrollPosition.scrollTo(y: y)
+        case let .reveal(y):
+            withAnimation(revealAnimation) { scrollPosition.scrollTo(y: y) }
+        }
+    }
+
+    private func revealLinkIssue(_ banner: CirclemsPageScroll.Span) {
+        guard revealsLinkIssue else { return }
+        revealsLinkIssue = false
+        guard let y = CirclemsPageScroll.offset(revealing: banner, visible: visibleContent) else { return }
+        withAnimation(revealAnimation) { scrollPosition.scrollTo(y: y) }
+    }
+
+    private var revealAnimation: Animation? {
+        reduceMotion ? nil : .smooth
+    }
+
+    private func linkIssueBanner(_ issue: String) -> some View {
+        InlineBanner(Text(issue), icon: "triangle-alert", tone: .warning)
+            .onGeometryChange(for: CirclemsPageScroll.Span.self) { proxy in
+                let frame = proxy.frame(in: .named(Self.contentSpace))
+                return CirclemsPageScroll.Span(top: frame.minY, bottom: frame.maxY)
+            } action: { banner in
+                revealLinkIssue(banner)
+            }
+            .accessibilityIdentifier("profile-circlems-link-issue")
     }
 
     // MARK: - Header
@@ -185,7 +227,7 @@ struct CirclemsLinkScreen: View {
     private var notLinkedContent: some View {
         header(.notLinked)
         if let linkIssue {
-            InlineBanner(Text(linkIssue), icon: "triangle-alert", tone: .warning)
+            linkIssueBanner(linkIssue)
         }
         CirclemsFactCard(facts: [
             .init(
@@ -236,7 +278,13 @@ struct CirclemsLinkScreen: View {
                     .padding(.horizontal, Spacing.large)
             }
             if let linkIssue {
-                InlineBanner(Text(linkIssue), icon: "triangle-alert", tone: .warning)
+                linkIssueBanner(linkIssue)
+            }
+        }
+        .onChange(of: status) { old, new in
+            // VoiceOver hears how a copy ended wherever its focus is.
+            if old.kind == .copying, new.kind != .copying {
+                AccessibilityNotification.Announcement(new.spokenSummary).post()
             }
         }
         accountCard(identity)
@@ -312,6 +360,11 @@ struct CirclemsLinkScreen: View {
             .accessibilityIdentifier("profile-circlems-copy-toggle")
         }
         .surface(.card, padding: 0)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .named(Self.contentSpace)).minY
+        } action: { top in
+            statusTop = top
+        }
     }
 
     /// A state's glyph and words. The glyph has a column of its own width,
@@ -382,10 +435,14 @@ struct CirclemsLinkScreen: View {
                 .accessibilityIdentifier("profile-circlems-sign-in-again")
             }
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.frame(in: .named(Self.contentSpace)).minY
+        .onGeometryChange(for: ActionsPlacement.self) { proxy in
+            let frame = proxy.frame(in: .named(Self.contentSpace))
+            return ActionsPlacement(
+                span: CirclemsPageScroll.Span(top: frame.minY, bottom: frame.maxY),
+                kind: status.kind
+            )
         } action: { old, new in
-            keepActionsInPlace(from: old, to: new)
+            followActions(from: old, to: new)
         }
     }
 
@@ -430,7 +487,10 @@ struct CirclemsLinkScreen: View {
             } catch {
                 let value = error as NSError
                 if value.code != ASWebAuthenticationSessionError.canceledLogin.rawValue {
-                    linkIssue = ProfileFailure.message(for: error, after: .linkCirclems)
+                    let issue = ProfileFailure.message(for: error, after: .linkCirclems)
+                    linkIssue = issue
+                    revealsLinkIssue = true
+                    AccessibilityNotification.Announcement(issue).post()
                 }
             }
         }

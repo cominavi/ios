@@ -45,6 +45,13 @@ struct CirclemsPageStatus: Equatable {
     /// stays in its place, turned off.
     let offersCopyNow: Bool
 
+    /// The card's words, line by line, for VoiceOver to announce when a
+    /// copy ends: the person's focus is on the button they tapped, and the
+    /// card may be off screen.
+    var spokenSummary: String {
+        [headline, detail, footnote].compactMap { $0 }.joined(separator: "\n")
+    }
+
     /// Every state the card can show, dated `date`, so the card can take the
     /// height of the tallest: then a copy that starts, finishes or fails
     /// never moves the switch or Copy Now under the finger.
