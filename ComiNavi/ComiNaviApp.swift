@@ -16,12 +16,12 @@ import UserNotifications
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     #if DEBUG
         /// `-cominavi-demo-data` launches (UI tests and simulator scripts)
-        /// start from the first-run day and map layers. Both persist, so
-        /// otherwise each launch starts where the previous one left them.
+        /// start from the first-run day. The day persists, so otherwise each
+        /// launch starts where the previous one left it.
         private static func forgetDemoUIChoices() {
             let defaults = UserDefaults.standard
             for key in defaults.dictionaryRepresentation().keys
-                where key.hasPrefix("CatalogLibrary.selectedDay.") || key == "map.visibleLayers"
+                where key.hasPrefix("CatalogLibrary.selectedDay.")
             {
                 defaults.removeObject(forKey: key)
             }
@@ -32,6 +32,20 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
     {
         RemoteImagePipeline.configureCaches()
+        // The map's layer filter, removed in 2026-12, stored its choice here.
+        UserDefaults.standard.removeObject(forKey: "map.visibleLayers")
+        // The Settings choice for the vector map takes effect here, before
+        // any view reads the switch.
+        VectorBaseMapSwitch.applyRequest()
+        if AppEnvironment.current.build == .testFlight {
+            Task { @MainActor in
+                // Remembers whether TestFlight or the App Store installed
+                // this binary, for Profile and for the next launch.
+                if await AppDistribution.resolve() == .appStore {
+                    VectorBaseMapSwitch.applyRequest()
+                }
+            }
+        }
 
         SentrySDK.start { options in
             options.dsn = "https://36a7d7a2a5e4f350eef0142c1ec297e0@o4508052459225088.ingest.us.sentry.io/4508052462305280"

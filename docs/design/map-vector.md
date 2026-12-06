@@ -1,0 +1,341 @@
+# Vector map data: base map, event layer, levels and zoom rules
+
+Status: design for cominavi/cominavi#73, under tracking issue #70.
+Last changed: 2026-12-06.
+
+This is the one design that the data, tool, service and iOS sessions build
+against. The JSON Schemas in `Tools/MapData/schema/` are the exact contract; this
+page explains them. The fixtures in `Tools/MapData/fixtures/` are small valid
+examples for tests.
+
+## The three files
+
+| File | What it holds | Where it lives | Who changes it |
+|---|---|---|---|
+| Base map | The permanent venue: buildings, halls, walkways, doorways, stairs, escalators, elevators, facilities, labels. | `ios`: `ComiNavi/Resources/MapData/BigSight/base.geojson` (bundled) | #78, by pull request and app release |
+| Registration | For one Comiket: the control points and the fitted transform from each hall's official map units to real coordinates. Tables are placed through it. | `ios`: `ComiNavi/Resources/MapData/BigSight/registration-c<N>.json` (bundled) | #78, per Comiket |
+| Event layer | For one Comiket: halls in use and their purpose, event areas, entrances by ticket, queue areas, official routes. Every feature has a source. | `server`: `src/lib/event-layer/data/comiket-<N>.json`, served at `GET /api/v2/event-layers/{comiketNo}`. Snapshot in `ios`: `ComiNavi/Resources/MapData/EventLayers/comiket-<N>.json` at release. | #81, by pull request and deploy |
+
+Tables themselves are never stored in our files. The app and the preview tool
+read them from the user's Circle.ms catalog (`ComiketLayoutWC`) and place them
+through the registration.
+
+All geometry is GeoJSON (RFC 7946): WGS 84, `[longitude, latitude]`, at most 7
+decimal places (about 1 cm). Polygons are closed, outer ring counter-clockwise.
+
+## Common feature properties
+
+Every feature in the base map and the event layer has these properties.
+
+| Property | Type | Example | Meaning |
+|---|---|---|---|
+| `id` | string, `^[a-z0-9-]+(\.[a-z0-9-]+)+$`, unique in the file | `"hall.w3"` | Stable identifier. Other features and the app refer to it. |
+| `class` | string, one of the classes below | `"hall"` | Selects the schema of the other properties and the style layer. |
+| `levels` | array of integers from `1`, `2`, `4`, at least one | `[4]` | The levels on which the feature exists. Stairs, escalators and elevators list every level they join. |
+| `name` | object of language to string; `ja` and `en` required when present | `{"ja": "西3ホール", "en": "West Hall 3"}` | Shown text. Other keys: `ko`, `zh-Hans`, `zh-Hant`. The app falls back to `en`, then `ja`. |
+| `source` | object, required | see below | Where the feature comes from. |
+| `checkedOn` | string, `YYYY-MM-DD`, required | `"2026-12-08"` | The date a person last checked the feature against its source. |
+
+`source` has a `kind` and either a `url`, or a `document` and a `page`:
+
+| `kind` | Use |
+|---|---|
+| `official` | Comiket Preparatory Committee, Tokyo Big Sight, a transit operator. The only kind the event layer accepts. |
+| `officialX` | The committee's official X account. Accepted in the event layer. |
+| `aerial` | The GSI aerial orthophoto (`seamlessphoto` tiles). Base map positions. |
+| `osm` | OpenStreetMap. Base map only. Needs `osm`, for example `"way/154080996"`, for attribution. |
+
+A `url` is an absolute `https` URL with a host.
+
+Example: `{"kind": "official", "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf", "page": 1, "note": "West Hall 4F escalators"}`.
+
+## Levels
+
+| Level | What is on it |
+|---|---|
+| `1` (1F, default) | East Halls 1–8, the East Galleria ground floor, West Halls 1 and 2, South Halls 1 and 2, the West Atrium ground floor, outdoor ground, the Rinkai Line station exits. |
+| `2` (2F) | The Entrance Plaza, the Event Plaza, the Yagura Bridge and the U11 deck, the Connecting Bridge to the East, the East Galleria upper walkway, the Entrance Hall and the North and South Concourses, the South 2F connecting passage. |
+| `4` (4F) | West Halls 3 and 4, South Halls 3 and 4, the Rooftop Exhibition Area, the S3/S4 corridor. |
+
+There is no level 3 in our data: no hall in use is on it.
+
+- The map shows one level at a time. The default is 1F.
+- A hall on another level of the same building shows as a faint outline with
+  its name, and no tables. West 3 and 4 sit above West 1 and 2; South 3 and 4 sit
+  above South 1 and 2.
+- Buildings (`class: building`) and the venue boundary have every level and
+  always show.
+- Outdoor ground is level 1. A raised deck is level 2.
+- Where are West 3 and 4, and South 3 and 4, and how does a user get there?
+  They are on 4F, directly above halls 1 and 2 of the same building. West 3 and
+  4 surround the West Atrium void and adjoin the open-air Rooftop Exhibition
+  Area (4F). The official maps draw a separate "4F" inset beside the campus for
+  legibility; that inset is not the real position, and the base map draws the
+  halls on their real footprint. The ways up, all from the official floor plans
+  (`cominavi/docs` `venue/notes/bigsight-structure.md`):
+  - West: the West Atrium escalator 1F → 4F; the escalator between the 2F South
+    Concourse and 4F; the Atrium elevator, which stops on 1F and 4F
+    (step-free); or the stairs from the Event Plaza (2F) up to the Rooftop
+    Exhibition Area (4F) and into West 3 and 4.
+  - South: from the Entrance Plaza or Event Plaza (2F), along the South 2F
+    connecting passage, then the escalators, stairs or elevator up to 4F.
+  - Between them: West 4F and South 4F join through the Rooftop Exhibition Area
+    and the S3/S4 corridor.
+  This list names the main ways only. The base map draws every stair,
+  escalator and elevator that the official floor plans show, on every level it
+  joins.
+- The entrance level is 2F: the Entrance Plaza, the Yagura Bridge, the U11 deck
+  and the Connecting Bridge to the East Galleria are all on 2F. The default view
+  stays 1F because most halls in use are on 1F; the level switcher is always
+  visible (#70 decision 7).
+- The app's level switcher (#82) stacks 4F, 2F and 1F in the map chrome, one
+  VoiceOver button per level. Selecting a circle, opening a search result or
+  arriving at a destination (favourites, Shared Plans, a shared location)
+  changes to the level of the table's hall: the registration names the base
+  map hall, and the hall's `levels` give the level. A search result on another
+  level shows that level. The scene draws and hit-tests only the tables of the
+  shown level, with their selection, highlights, favourites and artwork; the
+  user's position shows on every level. The level is kept between launches.
+- Where Am I (#84) changes to the level of the space it places the user at,
+  by GPS or by a typed space. A GPS fix inside a base map hall takes a table
+  of that hall. A phone reports no floor at Big Sight, so where a hall on 4F
+  lies above one on 1F the fix takes the hall on the shown level, else the
+  lower one: the attendee says which floor they are on with the switcher. A
+  fix outside every hall (a 2F bridge, a plaza) never changes the level. GPS
+  updates change the level only when the fix enters a hall on another level,
+  so a level the attendee chose stays while they stay in the hall.
+  The switcher shows only with the vector map: the raster map has no levels.
+- Beside each stair, escalator and elevator the app writes where it leads on
+  the shown level ("to 4F", "to 1F/2F"), from its `levels`
+  (`venue-vertical-destination`, a layer the app adds to the style).
+- Rooms on floors that the map does not model (for example the Conference
+  Tower's 6F and 7F changing rooms and cloak in C109) are event `area` features
+  on level 2, at the building's footprint, with the real floor in their `name`.
+
+## Base map classes
+
+| `class` | Geometry | Extra properties | Notes |
+|---|---|---|---|
+| `site` | Polygon | — | The venue boundary. One feature. Everything from OpenStreetMap inside it is covered. |
+| `building` | Polygon | `building`: `east`, `west`, `south`, `conference`, `other` | Footprint. All levels. |
+| `hall` | Polygon | `hall`: `E1`…`E8`, `W1`…`W4`, `S1`…`S4`; `name` required | The hall's inner walls. Tables must lie inside it. |
+| `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |
+| `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s | Between a hall and a walkway, or two walkways. |
+| `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
+| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`) | Tapping shows the name and the one-line detail. |
+| `label` | Point | `labelFor`: an `id`; `name` required | The anchor of a hall or building name. |
+
+## Facilities list
+
+From decision 8 in #70. Nothing else is drawn.
+
+| `kind` | Inside the venue | Around the venue |
+|---|---|---|
+| `toilet`, `accessibleToilet` | yes | yes |
+| `convenienceStore` | yes | yes |
+| `food` | yes | no |
+| `atm` | yes | yes |
+| `information` | yes | no |
+| `firstAid` | yes | no |
+| `smoking` | yes | no |
+| `parcelDelivery`, `luggage` | yes | no |
+| `station`, `stationExit` | — | yes (Kokusai-tenjijo, Tokyo Big Sight) |
+
+Entrances, changing rooms and cosplay areas change with each Comiket, so they are
+in the event layer, not here. Underground parking, the cruise terminal and
+pharmacies are not drawn.
+
+## Registration: placing tables
+
+The official map of a hall is not drawn to scale, so tables are placed with one
+transform per hall, fitted to the hall's inner corners. The transform has no
+shear: a turn and one scale along each map axis, so the map's axes stay at
+right angles and every table row stays square to the walls. (A free affine fit
+of four corners read off two drawings took up a shear of about 2°, and the
+halls looked crooked.)
+
+- Units: the catalog's high-resolution map units, `ComiketLayoutWC.xpos2` and
+  `ypos2`, the same the app reads today. A table is `tableWidth` × `tableHeight`
+  units (40 × 40 in C108) from its origin.
+- A hall is a row of `ComiketAreaWC` with a non-empty `allFilename` (for example
+  `東１`, `西２`). Tables belong to it by `ComiketLayoutWC.hallId`.
+- Each hall has four or more control points: a corner in map units and the same
+  corner on the aerial photo. The fit is least squares in local metres
+  (`mapdata.fit_orthogonal`, `fitOrthogonal` in the tool); the stored
+  result is the matrix in degrees, so both the app and the tool use it directly:
+  `lng = a·x + b·y + c`, `lat = d·x + e·y + f`.
+- The file stores each point's residual and the root mean square, in metres.
+- Regions: the official map is not to scale along some walls (the E7 diagonal
+  wall, the West Atrium side of W1 and W2), so no single transform keeps every
+  table inside the walls there. A hall may list `regions`. Each region names
+  block names (`ComiketBlockWC.name`) and, optionally, `spaces: [first, last]`,
+  with its own control points (three or more, a least-squares fit with no
+  shear), transform and RMS. A table uses the first region
+  that lists its block and, with `spaces`, its space number. Every other table
+  uses the hall's own transform, which stays required.
+
+| Property | Type | Example |
+|---|---|---|
+| `schema`, `schemaVersion` | `"cominavi.registration"`, `1` | |
+| `comiketNo` | integer | `109` |
+| `catalogSha256` | string, the main database the points were taken from | `"8ba6…"` |
+| `halls[].area` | string, `ComiketAreaWC.name` | `"西３"` |
+| `halls[].areaId`, `halls[].mapId` | integers | `8`, `3` |
+| `halls[].hall` | base map `id` of the hall | `"hall.w3"` |
+| `halls[].controlPoints[]` | `{label, map: [x, y], lngLat: [lng, lat], residualMeters}` | |
+| `halls[].transform` | `[a, b, c, d, e, f]` | |
+| `halls[].rmsMeters` | number | `0.42` |
+| `halls[].regions[]` (optional) | `{note?, blocks: [name], spaces?: [first, last], controlPoints (3 or more), transform, rmsMeters}` | `{"blocks": ["め"], "spaces": [58, 73], …}` |
+
+## Event layer
+
+The file is a GeoJSON FeatureCollection with these members at the top:
+
+| Member | Type | Example | Meaning |
+|---|---|---|---|
+| `schema` | `"cominavi.event-layer"` | | |
+| `schemaVersion` | integer | `1` | The app ignores a file with a higher version than it knows. |
+| `comiketNo` | integer | `109` | |
+| `publishedAt` | date-time | `"2026-12-20T09:00:00+09:00"` | When this version of the file was made. Used to pick the newer of cache and snapshot. |
+| `informationAsOf` | date | `"2026-12-18"` | The date of the newest official information in the file. The map shows it with "Staff directions on the day take priority". |
+| `days` | `[{day, date}]` | `[{"day": 1, "date": "2026-12-29"}]` | |
+| `tickets` | `[{id, name, entryTime?, source, checkedOn}]` | `{"id": "am", "name": {"ja": "午前入場券", "en": "Morning entry"}, "entryTime": "10:30"}` | The ticket types that features refer to. |
+| `pending` | `[{what, expectedBy?}]` | `{"what": "Station-to-queue routes", "expectedBy": "2026-12-20"}` | What is not yet published. Not drawn. |
+| `features` | array | | The classes below. |
+
+Feature classes (all with the common properties; `source.kind` must be
+`official` or `officialX`):
+
+| `class` | Geometry | Extra properties |
+|---|---|---|
+| `hallUse` | null | `hall`: base map `id`; `purpose`: `circles`, `corporate`, `cosplay`, `changingRoom`, `closed`, `other`; `days` |
+| `area` | Polygon | `kind`: `cosplay`, `changingRoom`, `ticketExchange`, `corporate`, `closed`, `firstAid`, `other`; `days`. A `firstAid` area is a first-aid room that the organizer opens for the event, drawn on the room. A `closed` area is a part of the venue that the organizer or the venue closes for the event (for example, for construction); the app hides the base map's facilities inside it on its levels and days |
+| `entrance` | Point | `tickets`: ticket `id`s; `days` |
+| `queueArea` | Polygon | `tickets`; `days` |
+| `route` | LineString | `kind`: `arrival`, `exit`, `transfer`; `tickets` optional; `days`; exactly one level; `continuesTo` and `via` optional (see below). The coordinate order is the direction of travel. |
+
+Every event feature may also have `from` and `until`, local times `HH:MM` in
+Japan time, when the official source gives a time window within the day. For
+example, in C108 the wristband exchange was at the Rinkai Line station until
+12:30 and at the Entrance Plaza from 12:30: two `area` features with the same
+days, one with `until: "12:30"` and one with `from: "12:30"`. The app shows the
+window in the feature's detail and draws a feature only inside its window on
+the current day; outside an event day it draws all of them.
+
+A route that changes level is split into one segment per level. Each segment
+has one level. A segment names the next one in `continuesTo` and the stairs,
+escalator or elevator between them in `via` (a base map `vertical` id). On each
+level the app draws only that level's segment and puts a "to 2F" (or "from 1F")
+marker at the `via` point, so no arrow is drawn on a floor the path does not
+run on.
+
+`hallUse` features have no geometry. The app and the preview tool join them to
+the base map hall with the same `id` as `hall`, for the selected day, and draw
+the result from a source made at run time, `venue-hall-use`. A hall with no
+`hallUse` for the selected day gets no purpose overlay.
+
+The schema makes `source` and `checkedOn` required, and `source` must carry a
+`url`, or a `document` and a `page`. A feature without a source cannot be written.
+
+What the event layer does not hold: recommended ways through a hall, shortcuts,
+inferred routes, and the one-way rules and closures that only appear on the day.
+
+## Style
+
+- One MapLibre style for the venue overlay, in two files with the same layer ids:
+  `ComiNavi/Resources/MapStyles/VenueLight.json` and `VenueDark.json`. The app
+  inserts their sources and layers above the Americana base style. The preview
+  tool (`Tools/MapPreview`, #76) loads the same files from the repository.
+  `Tools/MapPreview/make_styles.py` writes both files from one layer list; edit
+  the script, not the JSON. `Scripts/check` fails when the files differ from it.
+- Sources the style names: `venue-base` (base map), `venue-event` (event layer),
+  `venue-tables` and `venue-block-labels` (made at run time from the catalog and
+  the registration), and `venue-hall-use` (base halls joined with the selected
+  day's `hallUse` features).
+- The current level is a filter on every venue layer:
+  `["in", <level>, ["get", "levels"]]`. The app and the tool set it.
+- Each layer's `metadata` holds what the runtime composes the filter from:
+  `cominavi:filter` (the layer's own class filter), `cominavi:level` (`"on"`, or
+  `"off"` for the faint outline and name of a hall on another level), and
+  `cominavi:day` (`true` on `venue-event` layers). The filter is
+  `["all", <cominavi:filter>, <level test>]`, and on event layers also
+  `["in", <day>, ["get", "days"]]` for the selected event day, and the
+  `from`/`until` window for the current local time (`"HH:MM"` strings compare in
+  order). `venue_filter` in `make_styles.py` and `venueFilter` in the tool are
+  the reference; the files hold the filter for level 1 with no day.
+- Symbol layers draw a flat `label` property. The runtime copies the display
+  language's `name` into it (falling back to `en`, then `ja`), because nested
+  GeoJSON objects do not reach style expressions. A table may carry a `color`
+  property, the genre colour.
+- Labels are our own symbol layers: hall names from `label` points; hall codes
+  ("E1") and block letters from `venue-block-labels`, which the app builds from
+  the catalog and the registration (`VenueTableFeatures`). Text stays upright on
+  screen (`text-rotation-alignment: viewport`).
+- Hall codes and block letters are sized in metres: a `size` property holds the
+  em, and `text-size` grows with the map's own scale up to zoom 19.5 (hall
+  codes stop at 22 points). The app places each one in a circle that holds the
+  text at any rotation and that no table or hall wall enters, so a label never
+  overlaps a table at any zoom or rotation. A block letter goes beyond an end of
+  each run of its block's tables (beside the run when no end has room), with one
+  size for most letters of a hall. A hall code goes in the hall's largest free
+  spot, or just outside the hall when that spot is too small to read with the
+  whole hall on screen.
+- Other labels (facilities, stations, entrances, hall names) never cover a
+  table, a dot or another label. MapLibre's collision index holds only
+  symbols, and the tables are fills and the dots circles, so invisible
+  blocker symbols (`venue-table-blocker`, `venue-dot-blocker`,
+  `venue-station-blocker`, `venue-event-entrance-blocker`) hold a box on each
+  of them. They sit above those labels in the layer order, which MapLibre
+  places first. A facility label tries below, above, left and right of its
+  dot (`text-variable-anchor`), and drops out when no place is free.
+- Facilities draw as icons (`venue-facility`): the app's marker glyphs
+  (`ComiNavi/Assets.xcassets`) in the raster map's marker colours on a light
+  plate, one image per kind (`facility-<kind>`, else `facility-other`). The
+  styles carry the table of kinds, glyphs and colours as
+  `cominavi:facilityIcons` (`make_styles.py`); the app (`FacilityIcons`) and
+  the web preview draw the images from it. A toilet block's men's, women's and
+  accessible toilets are one place: facilities of one group on the same levels
+  within 15 m of another of them draw one icon, the accessible toilet's, and
+  one label with every name from z18 (`groupLabel`; the others are
+  `facilityGroup: "member"`). The icon layer is the top venue layer and always
+  draws, so MapLibre places it first and the labels keep off the icons.
+- Kana and kanji draw with the device font (`localIdeographFontFamily` on the
+  web, the default on iOS). Latin glyphs come from the base style's glyph
+  server; the app bundles the ranges that venue labels need (`0-255`,
+  `8192-8447`, `65280-65535` of Americana Regular and Bold, `MapGlyphs/`) and
+  serves them offline (`BundledMapGlyphs`).
+
+## Zoom rules
+
+The whole venue fits a phone screen at about zoom 15.5.
+
+| From zoom | What appears |
+|---|---|
+| 14 | Venue boundary (covers OpenStreetMap), buildings, hall outlines, stations |
+| 15 | Hall names (until 16, where tables replace them), entrances, the date line of the event layer |
+| 15.5 | Walkways, queue areas, routes with direction arrows, hall purposes |
+| 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17) |
+| 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas |
+| 17 | Block letters |
+| 19 | Circle names and artwork (existing close-zoom drawing) |
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| GeoJSON in WGS 84 for every file. | MapLibre on iOS and the web reads it directly, and the aerial photo, OpenStreetMap and transit data share the coordinates. No custom projection is left to align by hand. |
+| One base map file with a `class` property, not one file per layer. | One source with filtered style layers is the simplest to load in the app and the tool; the file stays small (hundreds of features). |
+| `levels` is an array on every feature. | Stairs, escalators and elevators exist on several levels; one filter expression works for every layer. |
+| Levels are 1, 2 and 4, default 1. | These are the levels that the halls and walkways in use are on. 1F has most halls (#70 decision 7). |
+| Tables are not stored; a fitted transform with no shear per hall places them. | The catalog is the user's own download and changes per Comiket. The official map is not to scale, so a per-hall fit to the inner corners keeps every table inside its hall. |
+| Per-block regions with their own transform, inside a hall. | The official map is not to scale along slanted and atrium walls; per-block regions keep every table inside the walls without a tolerance or hall outlines moved off the floor plans. |
+| The transform maps high-resolution units straight to degrees. | The app and the tool apply six numbers with no projection code; over one hall the error of a linear map in degrees is far below a centimetre. |
+| `source` and `checkedOn` on every feature, also in the base map. | Accuracy first (#70 decision 3). It also lets #76 list what was checked and when. |
+| The event layer accepts only `official` and `officialX` sources. | #70 decision 3 and #81's rules. |
+| Halls in use reference base map halls, with no geometry of their own. | A hall's shape is permanent; only its use changes. |
+| Route direction is the coordinate order. | No extra property can disagree with the drawn line. |
+| A route segment has one level; level changes go through `continuesTo` and `via`. | A filter on `levels` would otherwise draw a whole cross-level line, with its arrows, on a floor it does not run on. |
+| Optional `from` and `until` on event features. | The committee publishes places that change within a day, such as the C108 wristband exchange before and after 12:30. |
+| Event layer `schemaVersion` with ignore-if-newer. | An old app never draws a file it cannot read; a new field is added with a version bump. |
+| Two style files with the same layer ids, not one with a theme switch. | MapLibre has no theme switch in a style; the app already swaps whole files for Americana light and dark. |
+| Facilities are a closed list. | Decision 8 in #70: no legend and no toggles, so only what is useful is drawn. |

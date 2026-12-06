@@ -72,6 +72,9 @@ final class AppScenario: Sendable {
     /// 3 s, so loading states stay on screen long enough to see.
     static let plansLaunchArgument = "-cominavi-scenario-plans"
     static let slowPlansLatency = Duration.seconds(3)
+    /// `-cominavi-scenario-catalog opening|downloading|failed|failed-download`: the catalog
+    /// tabs stay on that loading or failure surface (`ScenarioCatalogHold`).
+    static let catalogLaunchArgument = "-cominavi-scenario-catalog"
     static let serviceOrigin = URL(string: "https://scenario.cominavi.test")!
     static let stepNotificationName = "net.cominavi.scenario.step"
     static let log = Logger(
@@ -85,6 +88,8 @@ final class AppScenario: Sendable {
 
     let name: Name
     let peerMode: PeerMode
+    /// The catalog state the Map and Explore tabs stay on, if any.
+    let catalogHold: ScenarioCatalogHold?
     let avatars: ScenarioAvatarStore
     let profileService: ScenarioProfileService
     let accountService: ScenarioAccountService
@@ -98,10 +103,12 @@ final class AppScenario: Sendable {
         profileOffline: Bool = false,
         circlemsRefused: Bool = false,
         plansSlow: Bool = false,
+        catalogHold: ScenarioCatalogHold? = nil,
         now: Date = Date()
     ) {
         self.name = name
         self.peerMode = peerMode ?? name.defaultPeerMode
+        self.catalogHold = catalogHold
         avatars = ScenarioAvatarStore(members: ScenarioCast.all + ScenarioCast.former)
         profileService = ScenarioProfileService(
             avatars: avatars,
@@ -169,12 +176,24 @@ final class AppScenario: Sendable {
             }
             plansSlow = true
         }
+        var catalogHold: ScenarioCatalogHold?
+        if let catalogIndex = arguments.lastIndex(of: catalogLaunchArgument) {
+            let rawMode = arguments.indices.contains(catalogIndex + 1) ? arguments[catalogIndex + 1] : ""
+            guard let hold = ScenarioCatalogHold(rawValue: rawMode) else {
+                fatalError(
+                    "Unknown scenario catalog hold '\(rawMode)'. Use one of: "
+                        + ScenarioCatalogHold.allCases.map(\.rawValue).joined(separator: ", ")
+                )
+            }
+            catalogHold = hold
+        }
         return AppScenario(
             name: name,
             peerMode: peerMode,
             profileOffline: profileOffline,
             circlemsRefused: circlemsRefused,
-            plansSlow: plansSlow
+            plansSlow: plansSlow,
+            catalogHold: catalogHold
         )
     }
 

@@ -65,6 +65,20 @@ struct CatalogMapScene: Identifiable, Equatable, Sendable {
     }
 }
 
+extension CatalogMapScene {
+    var withoutArtwork: CatalogMapScene {
+        guard artwork != nil else { return self }
+        return CatalogMapScene(
+            id: id,
+            name: name,
+            size: size,
+            tableSize: tableSize,
+            tables: tables,
+            layoutRotation: layoutRotation
+        )
+    }
+}
+
 struct CatalogMapBlockLabel: Identifiable, Equatable, Sendable {
     var id: Int { blockID }
 
@@ -91,19 +105,24 @@ struct CatalogMapTable: Identifiable, Equatable, Sendable {
     let origin: CGPoint
     let orientation: Orientation
     let hallName: String?
+    /// `ComiketLayoutWC.hallId`, the `ComiketAreaWC` row of the hall. The
+    /// vector map places the table through that hall's registration.
+    let hallID: Int?
 
     init(
         id: ID,
         blockName: String,
         origin: CGPoint,
         orientation: Orientation,
-        hallName: String? = nil
+        hallName: String? = nil,
+        hallID: Int? = nil
     ) {
         self.id = id
         self.blockName = blockName
         self.origin = origin
         self.orientation = orientation
         self.hallName = hallName
+        self.hallID = hallID
     }
 }
 
@@ -288,6 +307,9 @@ struct CatalogMapViewport: Equatable, Sendable {
 
 protocol MapCatalog: Sendable {
     func scene(day: Int, mapID: Int) async throws -> CatalogMapScene
+    /// The scene without the official raster map (`artwork` nil), for the
+    /// vector map, which never reads the raster.
+    func sceneWithoutArtwork(day: Int, mapID: Int) async throws -> CatalogMapScene
     func circles(day: Int, tableID: CatalogMapTable.ID) async throws -> [CatalogMapCircle]
     /// The circles of many tables in one read, keyed by day and table. Tables
     /// with no circles are absent from the result.
@@ -309,6 +331,19 @@ struct CatalogMapDayTable: Hashable, Sendable {
 }
 
 extension MapCatalog {
+    func sceneWithoutArtwork(day: Int, mapID: Int) async throws -> CatalogMapScene {
+        try await scene(day: day, mapID: mapID).withoutArtwork
+    }
+
+    /// The scene the interactive map draws: without the official raster
+    /// when the vector map draws this Comiket
+    /// (`VectorBaseMapSwitch.isEnabled(forComiket:)`).
+    func mapScene(day: Int, mapID: Int, comiketNo: Int) async throws -> CatalogMapScene {
+        VectorBaseMapSwitch.isEnabled(forComiket: comiketNo)
+            ? try await sceneWithoutArtwork(day: day, mapID: mapID)
+            : try await scene(day: day, mapID: mapID)
+    }
+
     /// One lookup per table. Catalogs backed by SQLite override this with a
     /// single query.
     func circles(
@@ -342,6 +377,14 @@ struct SQLiteMapCatalog: MapCatalog {
     }
 
     func scene(day: Int, mapID: Int) async throws -> CatalogMapScene {
+        try await scene(day: day, mapID: mapID, includesArtwork: true)
+    }
+
+    func sceneWithoutArtwork(day: Int, mapID: Int) async throws -> CatalogMapScene {
+        try await scene(day: day, mapID: mapID, includesArtwork: false)
+    }
+
+    private func scene(day: Int, mapID: Int, includesArtwork: Bool) async throws -> CatalogMapScene {
         let (scene, mapFilename) = try await mainDatabase.read { database in
             guard let metadata = try Row.fetchOne(
                 database,
@@ -371,6 +414,7 @@ struct SQLiteMapCatalog: MapCatalog {
                            layout.xpos2,
                            layout.ypos2,
                            layout.layout,
+                           layout.hallId,
                            block.name AS blockName,
                            area.name AS hallName
                     FROM ComiketLayoutWC layout
@@ -396,7 +440,8 @@ struct SQLiteMapCatalog: MapCatalog {
                     blockName: row["blockName"] ?? "",
                     origin: CGPoint(x: x, y: y),
                     orientation: orientation,
-                    hallName: row["hallName"]
+                    hallName: row["hallName"],
+                    hallID: row["hallId"]
                 )
             }
 
@@ -422,7 +467,7 @@ struct SQLiteMapCatalog: MapCatalog {
             return (scene, mapFilename)
         }
 
-        guard !mapFilename.isEmpty else { return scene }
+        guard includesArtwork, !mapFilename.isEmpty else { return scene }
         let artworkName = "LWMP\(day)\(mapFilename)"
         let artwork = try await imageDatabase.read { database -> CatalogMapArtwork? in
             guard let row = try Row.fetchOne(

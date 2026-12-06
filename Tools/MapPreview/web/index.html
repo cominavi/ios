@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ComiNavi map preview</title>
+  <link rel="icon" href="data:,">
+  <!-- Pinned: bump this version and the import in app.js together. -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <aside id="panel">
+    <header>
+      <h1 id="title">Map preview</h1>
+      <ul id="files"></ul>
+    </header>
+
+    <section>
+      <h2>View</h2>
+      <div class="row">
+        <span class="label">Level</span>
+        <div class="segmented" id="levels" role="radiogroup" aria-label="Level"></div>
+      </div>
+      <div class="row">
+        <span class="label">Theme</span>
+        <div class="segmented" id="themes" role="radiogroup" aria-label="Theme">
+          <button type="button" data-theme="light" aria-pressed="true">Light</button>
+          <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+      <div class="row">
+        <label class="label" for="day">Day</label>
+        <select id="day"></select>
+        <label class="label" for="time">Time</label>
+        <input id="time" type="time" step="60" title="Draw only event features open at this time; empty draws all">
+      </div>
+      <div class="row">
+        <label class="label" for="language">Labels</label>
+        <select id="language">
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+        </select>
+      </div>
+    </section>
+
+    <section>
+      <h2>Underlays</h2>
+      <label class="slider"><span>Aerial photo (GSI)</span><input id="aerial-opacity" type="range" min="0" max="1" step="0.05" value="0"><output></output></label>
+      <label class="slider"><span>Official map</span><input id="raster-opacity" type="range" min="0" max="1" step="0.05" value="0"><output></output></label>
+      <label class="slider"><span>Vector fills</span><input id="fill-opacity" type="range" min="0" max="1" step="0.05" value="1"><output></output></label>
+      <div class="row">
+        <button type="button" id="preset-photo">Check against photo</button>
+        <button type="button" id="preset-raster">Check against official map</button>
+        <button type="button" id="preset-app">As in the app</button>
+      </div>
+      <p class="note" id="raster-note"></p>
+    </section>
+
+    <section>
+      <h2>Measure</h2>
+      <div class="row">
+        <button type="button" id="measure" aria-pressed="false">Measure to nearest edge</button>
+      </div>
+      <p class="readout" id="measure-readout">Turn on, then click a point on the photo.</p>
+    </section>
+
+    <section id="registration">
+      <h2>Register a hall</h2>
+      <div class="row">
+        <label class="label" for="reg-area">Catalog hall</label>
+        <select id="reg-area"></select>
+      </div>
+      <div class="row">
+        <label class="label" for="reg-hall">Base map hall</label>
+        <select id="reg-hall"></select>
+      </div>
+      <table id="points">
+        <thead><tr><th>#</th><th>Label</th><th>Official map (x, y)</th><th>Photo</th><th>Residual</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row">
+        <button type="button" id="add-point">Add point</button>
+        <button type="button" id="add-corners">Add four corners</button>
+      </div>
+      <p class="readout" id="fit-readout">Pick four or more inner corners: first on the official map, then on the photo.</p>
+      <p class="note" id="catalog-confirm-row" hidden>
+        The saved points were taken from another catalog. The file keeps that catalog until you confirm.
+        <label><input type="checkbox" id="catalog-confirm"> I checked every hall's points against the loaded catalog</label>
+      </p>
+      <div class="row">
+        <button type="button" id="save" class="primary">Save registration</button>
+        <span id="save-status" class="note"></span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Checks <button type="button" id="refresh-problems" class="small">Run again</button></h2>
+      <ul id="problems"></ul>
+    </section>
+  </aside>
+
+  <main>
+    <div id="map"></div>
+    <div id="pick-hint" hidden></div>
+    <div id="raster-pane" hidden>
+      <div class="pane-header">
+        <strong id="raster-title">Official map</strong>
+        <span id="raster-cursor" class="note"></span>
+      </div>
+      <canvas id="raster-canvas"></canvas>
+      <p class="note">Scroll to zoom, drag to pan, click to place the selected point.</p>
+    </div>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

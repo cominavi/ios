@@ -21,6 +21,8 @@ run() {
 
 run "Localization (Scripts/check-xcstrings.sh)" "${root}/Scripts/check-xcstrings.sh" "${root}"
 run "Repository rules (Scripts/check-rules.py)" python3 -I "${root}/Scripts/check-rules.py" "${root}"
+run "Map data (Tools/MapPreview/check.py)" python3 -B "${root}/Tools/MapPreview/check.py"
+run "Map tool tests (Tools/MapPreview/tests)" python3 -B -m unittest discover -s "${root}/Tools/MapPreview/tests"
 
 if [[ "${status}" -ne 0 ]]; then
   echo "Scripts/check: FAILED"

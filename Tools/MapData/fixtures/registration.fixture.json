@@ -1,0 +1,133 @@
+{
+  "schema": "cominavi.registration",
+  "schemaVersion": 1,
+  "comiketNo": 108,
+  "catalogSha256": "8ba60301ce35f1c9c3ba49033235175ababf92655724e1f5a55fb5120e20ba56",
+  "halls": [
+    {
+      "area": "西１",
+      "areaId": 9,
+      "mapId": 3,
+      "hall": "hall.w1",
+      "controlPoints": [
+        {
+          "label": "NW inner corner",
+          "map": [
+            0,
+            0
+          ],
+          "lngLat": [
+            139.794302,
+            35.629401
+          ],
+          "residualMeters": 0.129
+        },
+        {
+          "label": "NE inner corner",
+          "map": [
+            1800,
+            0
+          ],
+          "lngLat": [
+            139.795001,
+            35.629398
+          ],
+          "residualMeters": 0.152
+        },
+        {
+          "label": "SE inner corner",
+          "map": [
+            1800,
+            2680
+          ],
+          "lngLat": [
+            139.794997,
+            35.628302
+          ],
+          "residualMeters": 0.232
+        },
+        {
+          "label": "SW inner corner",
+          "map": [
+            0,
+            2680
+          ],
+          "lngLat": [
+            139.794301,
+            35.628299
+          ],
+          "residualMeters": 0.218
+        }
+      ],
+      "transform": [
+        3.874991736178327e-07,
+        -7.36771362213726e-10,
+        139.79430248801737,
+        -4.5995550726841417e-10,
+        -4.1007485959245695e-07,
+        35.62939991427181
+      ],
+      "rmsMeters": 0.188,
+      "checkedOn": "2026-12-06",
+      "regions": [
+        {
+          "note": "Example: the first table of block ア uses its own transform",
+          "blocks": [
+            "ア"
+          ],
+          "spaces": [
+            1,
+            1
+          ],
+          "controlPoints": [
+            {
+              "label": "NW inner corner",
+              "map": [
+                0,
+                0
+              ],
+              "lngLat": [
+                139.794302,
+                35.629401
+              ],
+              "residualMeters": 0.058
+            },
+            {
+              "label": "NE inner corner",
+              "map": [
+                1800,
+                0
+              ],
+              "lngLat": [
+                139.795001,
+                35.629398
+              ],
+              "residualMeters": 0.065
+            },
+            {
+              "label": "SE inner corner",
+              "map": [
+                1800,
+                2680
+              ],
+              "lngLat": [
+                139.794997,
+                35.628302
+              ],
+              "residualMeters": 0.03
+            }
+          ],
+          "transform": [
+            3.88519347142562e-07,
+            -1.7399403600716436e-09,
+            139.79430199779682,
+            -1.0915413723269675e-09,
+            -4.0914784339824836e-07,
+            35.629400481923085
+          ],
+          "rmsMeters": 0.053
+        }
+      ]
+    }
+  ]
+}

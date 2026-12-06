@@ -12,6 +12,8 @@
 	<string>$(COMINAVI_OAUTH_CALLBACK_SCHEME)</string>
 	<key>ComiNaviOAuthRedirectURL</key>
 	<string>$(COMINAVI_OAUTH_REDIRECT_URL)</string>
+	<key>ComiNaviTestBuildTools</key>
+	<string>$(COMINAVI_EXTRA_SWIFT_CONDITIONS)</string>
 	<key>ComiNaviServiceBaseURL</key>
 	<string>$(COMINAVI_SERVICE_BASE_URL)</string>
 	<key>GIDClientID</key>

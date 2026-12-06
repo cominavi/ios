@@ -3,6 +3,8 @@ import SwiftUI
 /// What the Plan screen asks the tab to do.
 struct SharedPlanPlanNavigation {
     var openCircle: (Int) -> Void = { _ in }
+    /// The circle's catalog page (§5.10), from a circle row's menu.
+    var openCirclePage: (Int) -> Void = { _ in }
     var openPeople: () -> Void = {}
     var openYourWants: () -> Void = {}
     var openOwes: () -> Void = {}
@@ -407,7 +409,12 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
         }
         handlers.contextMenu = { id in
             if id.hasPrefix("circle:"), let wcID = Int(id.split(separator: ":").last ?? "") {
-                return SharedPlanItemHandlers.circleMenu(wcID: wcID, model: model, actions: actions)
+                return SharedPlanItemHandlers.circleMenu(
+                    wcID: wcID,
+                    model: model,
+                    actions: actions,
+                    openCirclePage: navigation.openCirclePage
+                )
             }
             return SharedPlanItemHandlers.itemMenu(id: id, model: model, actions: actions) { openItem = $0 }
         }

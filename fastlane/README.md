@@ -37,7 +37,7 @@ Show current App Store and TestFlight review state without changing it
 [bundle exec] fastlane ios build_testflight
 ```
 
-Build a signed TestFlight archive and IPA without uploading it
+Build a signed TestFlight archive and IPA without uploading it (test_build_tools:true adds the Profile Test Build tools; internal_only:true limits it to internal testers)
 
 ### ios upload_ipa
 
@@ -53,7 +53,7 @@ Upload an existing signed IPA to TestFlight
 [bundle exec] fastlane ios beta
 ```
 
-Build and upload the current version to TestFlight
+Build with the Profile Test Build tools and upload to internal TestFlight testing
 
 ### ios upload_external_ipa
 
@@ -69,7 +69,7 @@ Upload an existing IPA, submit it to External Beta, and verify the result
 [bundle exec] fastlane ios external_beta
 ```
 
-Build, upload, submit, and verify an external TestFlight beta
+Build, upload, submit, and verify an external TestFlight beta (without the Profile Test Build tools unless test_build_tools:true)
 
 ### ios check_external
 
@@ -93,7 +93,7 @@ Submit an already-uploaded build to External Beta and verify the result
 [bundle exec] fastlane ios replace_app_review
 ```
 
-Build a new binary, replace the current App Review submission, and verify it
+Build a new binary without the Profile Test Build tools, replace the current App Review submission, and verify it
 
 ### ios upload_metadata
 

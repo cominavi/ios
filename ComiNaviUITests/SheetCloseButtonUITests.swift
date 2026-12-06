@@ -123,40 +123,6 @@ final class SheetCloseButtonUITests: XCTestCase {
         assertClosesWithCloseButton(app, sheet: "sign-in-logo", closeButton: "sign-in-sheet-close")
     }
 
-    /// A Shared Plans circle → More → Circle Page: the "x" is at the top
-    /// trailing edge, the same side as the Data sources sheet it opens.
-    @MainActor
-    func testSharedPlanCirclePageClosesWithTheCloseButtonAtTheTrailingEdge() throws {
-        let app = XCUIApplication.cominavi(
-            ["-cominavi-scenario", "summer-run", "-cominavi-ui-testing-hide-debugger"],
-            initialTab: .plans
-        )
-        app.launch()
-
-        // smycke, Day 1 West. Not the first "circle:" match: the board's
-        // placeholder rows exist before the plan loads.
-        let circle = app.buttons["circle:19016572"]
-        XCTAssertTrue(circle.waitForExistence(timeout: 60))
-        circle.tap()
-
-        let more = app.buttons["shared-plan-circle-more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10))
-        more.tap()
-        let circlePage = app.buttons["Circle Page"]
-        XCTAssertTrue(circlePage.waitForExistence(timeout: 5))
-        circlePage.tap()
-
-        let close = app.buttons["shared-plan-circle-page-close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(close.frame.midX, app.frame.midX, "Circle Page's close is not at the trailing edge")
-
-        assertClosesWithCloseButton(
-            app,
-            sheet: "circle-detail-screen",
-            closeButton: "shared-plan-circle-page-close"
-        )
-    }
-
     // MARK: Helpers
 
     @MainActor

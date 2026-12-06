@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cominavi.net/schema/map/basemap.v1.schema.json",
+  "title": "ComiNavi permanent base map of Tokyo Big Sight",
+  "type": "object",
+  "required": [
+    "type",
+    "schema",
+    "schemaVersion",
+    "features"
+  ],
+  "properties": {
+    "type": {
+      "const": "FeatureCollection"
+    },
+    "schema": {
+      "const": "cominavi.basemap"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    }
+  },
+  "$defs": {
+    "feature": {
+      "type": "object",
+      "required": [
+        "type",
+        "geometry",
+        "properties"
+      ],
+      "properties": {
+        "type": {
+          "const": "Feature"
+        },
+        "properties": {
+          "allOf": [
+            {
+              "$ref": "common.v1.schema.json#/$defs/commonProperties"
+            }
+          ],
+          "properties": {
+            "class": {
+              "enum": [
+                "site",
+                "building",
+                "hall",
+                "walkway",
+                "doorway",
+                "vertical",
+                "facility",
+                "label"
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "site"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/polygon"
+              },
+              "properties": {
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "building"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/polygon"
+              },
+              "properties": {
+                "required": [
+                  "building"
+                ],
+                "properties": {
+                  "building": {
+                    "enum": [
+                      "east",
+                      "west",
+                      "south",
+                      "conference",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "hall"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/polygon"
+              },
+              "properties": {
+                "required": [
+                  "hall",
+                  "name"
+                ],
+                "properties": {
+                  "hall": {
+                    "type": "string",
+                    "pattern": "^(E[1-8]|W[1-4]|S[1-4])$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "walkway"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "oneOf": [
+                  {
+                    "$ref": "common.v1.schema.json#/$defs/polygon"
+                  },
+                  {
+                    "$ref": "common.v1.schema.json#/$defs/lineString"
+                  }
+                ]
+              },
+              "properties": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "galleria",
+                      "bridge",
+                      "corridor",
+                      "atrium",
+                      "plaza",
+                      "deck",
+                      "path"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "doorway"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/point"
+              },
+              "properties": {
+                "required": [
+                  "kind",
+                  "connects"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "door",
+                      "shutter",
+                      "opening"
+                    ]
+                  },
+                  "connects": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "common.v1.schema.json#/$defs/id"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "vertical"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/point"
+              },
+              "properties": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "stairs",
+                      "escalator",
+                      "elevator"
+                    ]
+                  },
+                  "levels": {
+                    "minItems": 2
+                  },
+                  "landings": {
+                    "description": "Optional. Where the way up meets each floor, keyed by level. The keys are a subset of levels (check.py checks this). The Point geometry stays the icon and label position; connectivity uses a landing instead of the point on its level.",
+                    "type": "object",
+                    "properties": {
+                      "1": {
+                        "$ref": "common.v1.schema.json#/$defs/position"
+                      },
+                      "2": {
+                        "$ref": "common.v1.schema.json#/$defs/position"
+                      },
+                      "4": {
+                        "$ref": "common.v1.schema.json#/$defs/position"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "facility"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/point"
+              },
+              "properties": {
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "toilet",
+                      "accessibleToilet",
+                      "convenienceStore",
+                      "food",
+                      "atm",
+                      "information",
+                      "firstAid",
+                      "smoking",
+                      "parcelDelivery",
+                      "luggage",
+                      "station",
+                      "stationExit"
+                    ]
+                  },
+                  "detail": {
+                    "$ref": "common.v1.schema.json#/$defs/localizedText"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "label"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/point"
+              },
+              "properties": {
+                "required": [
+                  "labelFor",
+                  "name"
+                ],
+                "properties": {
+                  "labelFor": {
+                    "$ref": "common.v1.schema.json#/$defs/id"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
