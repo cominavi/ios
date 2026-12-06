@@ -59,9 +59,9 @@ enum VectorVenueStyle {
     /// from: the raster map's facility marker.
     static let firstAidColor = "hsl(144, 100%, 30%)"
     /// The base map facility layers, which hide the facilities in a closed
-    /// area. With the dots' collision blocker, so a hidden facility does not
-    /// keep the place of an open one's label.
-    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label", "venue-dot-blocker"]
+    /// area. The icons hold their own collision boxes, so a hidden facility
+    /// does not keep the place of an open one's label.
+    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label"]
 
     // MARK: Composition (pure; tested)
 
@@ -457,7 +457,8 @@ enum VectorVenueStyle {
             americana: loadStyle(named: americanaStyleName(for: appearance), bundle: bundle),
             venue: loadStyle(named: venueStyleName(for: appearance), bundle: bundle),
             baseMap: VenueLevels.withVerticalDestinations(
-                VenueBaseMap.withLabels(VenueBaseMap.load(bundle: bundle), language: language)
+                FacilityIcons.withGroups(
+                    VenueBaseMap.withLabels(VenueBaseMap.load(bundle: bundle), language: language))
             ),
             level: level
         )

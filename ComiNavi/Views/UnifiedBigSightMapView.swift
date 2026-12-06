@@ -1645,6 +1645,7 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
                 RouteArrowImage.install(in: style)
                 ClosedAreaHatch.install(in: style)
                 FirstAidIcon.install(in: style)
+                FacilityIcons.install(in: style)
             }
             // A new style starts with empty table and event sources.
             self.applyVenueTables()
@@ -1655,15 +1656,15 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         }
     }
 
-    /// The route arrowhead, the closed-area hatch and the first-aid icon,
-    /// whenever MapLibre lacks them: a style that loads its sprite sheet
-    /// again can drop images that the app added.
+    /// The route arrowhead, the closed-area hatch and the first-aid and
+    /// facility icons, whenever MapLibre lacks them: a style that loads its
+    /// sprite sheet again can drop images that the app added.
     nonisolated func mapView(_ mapView: MLNMapView, didFailToLoadImage imageName: String) -> UIImage? {
         switch imageName {
         case VectorVenueStyle.routeArrowImageName: MainActor.assumeIsolated { RouteArrowImage.make() }
         case VectorVenueStyle.closedHatchImageName: MainActor.assumeIsolated { ClosedAreaHatch.make() }
         case VectorVenueStyle.firstAidIconName: MainActor.assumeIsolated { FirstAidIcon.make() }
-        default: nil
+        default: MainActor.assumeIsolated { FacilityIcons.image(named: imageName) }
         }
     }
 

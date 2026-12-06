@@ -439,7 +439,6 @@ final class EventLayerTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(filters["venue-facility"]).contains("facility.toilet-east-2f-04"))
         XCTAssertTrue(try XCTUnwrap(filters["venue-facility-label"]).contains("facility.toilet-east-2f-04"))
         // Its collision blocker too, so it keeps no place from an open facility's label.
-        XCTAssertTrue(try XCTUnwrap(filters["venue-dot-blocker"]).contains("facility.toilet-east-2f-04"))
         XCTAssertFalse(try XCTUnwrap(filters["venue-hall-fill"]).contains("facility.toilet"))
 
         // Drawn with "Closed" over its name, and named as closed in its detail.
@@ -576,12 +575,7 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(hidden(try EventLayer.decode(eastOnly), eastOnlyObject, level: 1, day: 3), [])
         // Without first-aid rooms, the venue's rooms stay. The layer has
         // no closed areas either, so nothing is hidden.
-        let plain = try snapshot { object in
-            object["features"] = ((object["features"] as? [[String: Any]]) ?? []).filter {
-                let kind = ($0["properties"] as? [String: Any])?["kind"] as? String
-                return kind != EventLayerFeatures.firstAidKind && kind != EventLayerFeatures.closedKind
-            }
-        }
+        let plain = try snapshot { $0["features"] = Self.withoutFirstAidAndClosedAreas($0) }
         let plainObject = try XCTUnwrap(JSONSerialization.jsonObject(with: plain) as? [String: Any])
         XCTAssertEqual(hidden(try EventLayer.decode(plain), plainObject, level: 1, day: 1), [])
 
@@ -628,12 +622,11 @@ final class EventLayerTests: XCTestCase {
         [139.7969724, 35.631192], [139.7970204, 35.6311269],
     ]]
 
-    /// Two first-aid rooms, in place of the snapshot's own: East Hall 1 on
-    /// 1F for days 1 and 2, and South Hall 1 on 2F for `southDays`.
+    /// Two first-aid rooms, in place of the snapshot's own first-aid rooms
+    /// and closed areas: East Hall 1 on 1F for days 1 and 2, and South Hall
+    /// 1 on 2F for `southDays`.
     private static func appendFirstAidRooms(_ object: inout [String: Any], southDays: [Int] = [3]) {
-        var features = ((object["features"] as? [[String: Any]]) ?? []).filter {
-            ($0["properties"] as? [String: Any])?["kind"] as? String != EventLayerFeatures.firstAidKind
-        }
+        var features = withoutFirstAidAndClosedAreas(object)
         func room(_ id: String, _ rings: [[[Double]]], level: Int, days: [Int], name: String) -> [String: Any] {
             [
                 "type": "Feature",
@@ -662,11 +655,10 @@ final class EventLayerTests: XCTestCase {
     }
 
     /// A closed strip along the E4 to E6 upper floor, levels [2], in place
-    /// of the snapshot's own closed areas.
+    /// of the snapshot's own closed areas and first-aid rooms (which hide
+    /// the venue's first-aid rooms).
     private static func appendClosedArea(_ object: inout [String: Any], days: [Int]) {
-        var features = ((object["features"] as? [[String: Any]]) ?? []).filter {
-            ($0["properties"] as? [String: Any])?["kind"] as? String != EventLayerFeatures.closedKind
-        }
+        var features = withoutFirstAidAndClosedAreas(object)
         features.append([
             "type": "Feature",
             "geometry": [
@@ -691,6 +683,15 @@ final class EventLayerTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// The snapshot's features without its first-aid rooms and closed
+    /// areas, which hide base map facilities.
+    private static func withoutFirstAidAndClosedAreas(_ object: [String: Any]) -> [[String: Any]] {
+        ((object["features"] as? [[String: Any]]) ?? []).filter {
+            let kind = ($0["properties"] as? [String: Any])?["kind"] as? String
+            return kind != EventLayerFeatures.firstAidKind && kind != EventLayerFeatures.closedKind
+        }
+    }
 
     private func files() -> EventLayerFiles {
         EventLayerFiles(cacheDirectory: cacheDirectory, bundle: .main)
