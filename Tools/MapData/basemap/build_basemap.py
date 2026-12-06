@@ -345,9 +345,13 @@ TOILETS = [
     ("facility.toilet-entrance-hall-2f-02", 2, "conference-2f", 2, (545.0, 393.5), "A", "wheelchair"),
     ("facility.toilet-event-plaza-2f-01", 2, "conference-2f", 2, (668.5, 422.0), "MW", "guide"),
     ("facility.toilet-event-plaza-2f-02", 2, "conference-2f", 2, (665.5, 423.0), "A", "guide"),
-    # 2F: the South Halls concourse, behind the Lawson.
+    # 2F: the South Halls concourse, behind the Lawson, and the block on the
+    # east corridor north of the S1 entrance lobby (the wheelchair guide's two
+    # South 2F marks).
     ("facility.toilet-south-2f-01", 2, "south", 2, (658.5, 236.5), "MW", "guide"),
     ("facility.toilet-south-2f-02", 2, "south", 2, (662.5, 236.5), "A", "guide"),
+    ("facility.toilet-south-2f-03", 2, "south", 2, (678.0, 181.5), "MW", "wheelchair"),
+    ("facility.toilet-south-2f-04", 2, "south", 2, (678.0, 186.0), "A", "wheelchair"),
     # 1F: the Conference Tower, west of rooms 101-102 and by rooms 103-104.
     ("facility.toilet-conference-1f-01", 1, "conference", 1, (559.5, 482.0), "MW", "guide"),
     ("facility.toilet-conference-1f-02", 1, "conference", 1, (561.5, 485.5), "A", "wheelchair"),

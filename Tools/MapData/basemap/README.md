@@ -79,7 +79,7 @@ lobbies from it into S3 and S4, the 2F entrance lobbies of S1 and S2, 26 more
 stairs, escalators and elevators from the plans (4 of them from the S1 and S2
 entrance lobbies down into the halls), the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
 37 doorways (21 between a hall and a walkway, 12 between an anteroom and the
-Galleria, 4 between a South Halls lobby and its passage), 84 toilet points (1F, 2F and 4F, 20 of them accessible; the 2 in the garden are from OpenStreetMap), 30 other facilities (shops, food, an ATM, information, first aid, smoking, luggage and parcel delivery, stations), and a label for each hall. On 2F every walkway joins
+Galleria, 4 between a South Halls lobby and its passage), 86 toilet points (1F, 2F and 4F, 21 of them accessible; the 2 in the garden are from OpenStreetMap), 30 other facilities (shops, food, an ATM, information, first aid, smoking, luggage and parcel delivery, stations), and a label for each hall. On 2F every walkway joins
 the others: the Galleria, the Connecting Bridge, the Entrance Hall, the
 Entrance Plaza and everything around it. On 4F the Atrium
 gallery, the Rooftop and the corridor join W3 and W4, and the South Halls 4F
