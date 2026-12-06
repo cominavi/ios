@@ -1124,7 +1124,24 @@ final class UnifiedMapHostView: UIView {
     /// day and time.
     private func applyVenueFilters() {
         guard usesVectorBaseMap, let style = basemapView.style else { return }
-        VectorVenueStyle.apply(level: venueLevel, day: eventDay, time: eventTime, to: style)
+        let hiddenFacilityIDs =
+            eventLayer.map {
+                EventLayerFeatures.closedFacilityIDs(
+                    layer: $0,
+                    data: eventLayerObject,
+                    baseMap: eventBaseMap,
+                    level: venueLevel,
+                    day: eventDay,
+                    time: eventTime
+                )
+            } ?? []
+        VectorVenueStyle.apply(
+            level: venueLevel,
+            day: eventDay,
+            time: eventTime,
+            hiddenFacilityIDs: hiddenFacilityIDs,
+            to: style
+        )
         markEventAccessibilityStale()
     }
 
@@ -1208,7 +1225,7 @@ final class UnifiedMapHostView: UIView {
             ([VectorVenueStyle.entranceLabelLayerID], target),
             (["venue-event-entrance"], target),
             ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
-            (["venue-event-queue-fill", "venue-event-area-fill"], nil),
+            (["venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID], nil),
             ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
         ]
         for group in groups {
@@ -1239,7 +1256,7 @@ final class UnifiedMapHostView: UIView {
         let layers: Set<String> = [
             VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
             VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
-            "venue-event-queue-fill", "venue-event-area-fill",
+            "venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID,
             VectorVenueStyle.hallUseFillLayerID,
         ]
         var frames: [String: CGRect] = [:]
@@ -1613,7 +1630,10 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
     nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         Task { @MainActor [weak self] in
             guard let self, self.usesVectorBaseMap else { return }
-            if let style = self.basemapView.style { RouteArrowImage.install(in: style) }
+            if let style = self.basemapView.style {
+                RouteArrowImage.install(in: style)
+                ClosedAreaHatch.install(in: style)
+            }
             // A new style starts with empty table and event sources.
             self.applyVenueTables()
             self.applyEventLayer()
@@ -1623,11 +1643,15 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         }
     }
 
-    /// The route arrowhead, whenever MapLibre lacks it: a style that loads
-    /// its sprite sheet again can drop images that the app added.
+    /// The route arrowhead and the closed-area hatch, whenever MapLibre lacks
+    /// them: a style that loads its sprite sheet again can drop images that
+    /// the app added.
     nonisolated func mapView(_ mapView: MLNMapView, didFailToLoadImage imageName: String) -> UIImage? {
-        guard imageName == VectorVenueStyle.routeArrowImageName else { return nil }
-        return MainActor.assumeIsolated { RouteArrowImage.make() }
+        switch imageName {
+        case VectorVenueStyle.routeArrowImageName: MainActor.assumeIsolated { RouteArrowImage.make() }
+        case VectorVenueStyle.closedHatchImageName: MainActor.assumeIsolated { ClosedAreaHatch.make() }
+        default: nil
+        }
     }
 
     nonisolated func mapViewDidFinishLoadingMap(_ mapView: MLNMapView) {

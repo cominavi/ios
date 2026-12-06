@@ -48,6 +48,13 @@ enum VectorVenueStyle {
     /// The purpose of a hall not used by circles, under its name.
     static let hallUseLabelLayerID = "venue-hall-use-label"
     static let hallUseFillLayerID = "venue-hall-use-fill"
+    /// A closed area's hatch and its "Closed" label, and the hatch image.
+    static let closedFillLayerID = "venue-event-closed-fill"
+    static let closedLabelLayerID = "venue-event-closed-label"
+    static let closedHatchImageName = "cominavi-closed-hatch"
+    /// The base map facility layers, which hide the facilities in a closed
+    /// area.
+    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label"]
 
     // MARK: Composition (pure; tested)
 
@@ -76,6 +83,12 @@ enum VectorVenueStyle {
             sources[baseSourceID] = base
         } else {
             sources[baseSourceID] = ["type": "geojson", "data": baseMap]
+        }
+        // Tiled to the map's deepest zoom: an overzoomed tile scales the
+        // closed-area hatch up with the map, to stripes too wide to read.
+        if var event = sources[EventLayerFeatures.eventSourceID] as? [String: Any] {
+            event["maxzoom"] = 22
+            sources[EventLayerFeatures.eventSourceID] = event
         }
 
         var style = americana
@@ -161,6 +174,61 @@ enum VectorVenueStyle {
             ] as [String: Any],
         ]
         result.insert(contentsOf: [link, purpose], at: arrowIndex + 1)
+        return withClosedAreas(result)
+    }
+
+    /// The venue layers with closed areas hatched over the event areas, and
+    /// their "Closed" label and name above every other venue label, so a
+    /// hall name does not hide it. From z15.5, as the hall purposes: the
+    /// hatch tells why a floor has no facilities.
+    static func withClosedAreas(_ layers: [[String: Any]]) -> [[String: Any]] {
+        guard let areaIndex = layers.firstIndex(where: { $0["id"] as? String == "venue-event-area-outline" }) else {
+            return layers
+        }
+        let labelPaint = layers.first { $0["id"] as? String == "venue-hall-other-level-label" }?["paint"] as? [String: Any]
+        let metadata: [String: Any] = [
+            "cominavi:filter": [
+                "all", ["==", ["get", "class"], "area"], ["==", ["get", "kind"], EventLayerFeatures.closedKind],
+            ] as [Any],
+            "cominavi:level": "on",
+            "cominavi:day": true,
+        ]
+        let fill: [String: Any] = [
+            "id": closedFillLayerID,
+            "type": "fill",
+            "source": EventLayerFeatures.eventSourceID,
+            "minzoom": 15.5,
+            "metadata": metadata,
+            "paint": ["fill-pattern": closedHatchImageName] as [String: Any],
+        ]
+        let label: [String: Any] = [
+            "id": closedLabelLayerID,
+            "type": "symbol",
+            "source": EventLayerFeatures.eventSourceID,
+            "minzoom": 15.5,
+            "metadata": metadata,
+            "layout": [
+                "text-field": [
+                    "format",
+                    ["get", EventLayerFeatures.closedTextProperty], ["font-scale": 1.0] as [String: Any],
+                    "\n", [:] as [String: Any],
+                    ["get", "label"], ["font-scale": 0.85] as [String: Any],
+                ] as [Any],
+                "text-font": ["Americana-Bold"],
+                "text-size": 12,
+                "text-max-width": 10,
+                "text-rotation-alignment": "viewport",
+                "text-pitch-alignment": "viewport",
+            ] as [String: Any],
+            "paint": [
+                "text-color": labelPaint?["text-color"] ?? "hsl(220, 8%, 44%)",
+                "text-halo-color": labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)",
+                "text-halo-width": 1.6,
+            ] as [String: Any],
+        ]
+        var result = layers
+        result.insert(fill, at: areaIndex + 1)
+        result.append(label)
         return result
     }
 
@@ -282,12 +350,24 @@ enum VectorVenueStyle {
 
     /// Every venue layer id with its filter for `level`, `day` and `time`,
     /// for changing the level of a loaded style without reloading it.
-    static func filters(venue: [String: Any], level: Int, day: Int?, time: String? = nil) -> [(id: String, filter: [Any])] {
+    /// `hiddenFacilityIDs`: the facilities in a closed area, which the
+    /// facility layers leave out.
+    static func filters(
+        venue: [String: Any],
+        level: Int,
+        day: Int?,
+        time: String? = nil,
+        hiddenFacilityIDs: [String] = []
+    ) -> [(id: String, filter: [Any])] {
         ((venue["layers"] as? [[String: Any]]) ?? []).compactMap { layer in
             guard let id = layer["id"] as? String,
                 let metadata = layer["metadata"] as? [String: Any]
             else { return nil }
-            return (id, VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time))
+            var filter = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
+            if facilityLayerIDs.contains(id), !hiddenFacilityIDs.isEmpty {
+                filter.append(["!", ["in", ["get", "id"], ["literal", hiddenFacilityIDs]]])
+            }
+            return (id, filter)
         }
     }
 
@@ -334,10 +414,17 @@ enum VectorVenueStyle {
     /// style. Light and dark have the same layer ids and metadata, so either
     /// venue style gives the filters.
     @MainActor
-    static func apply(level: Int, day: Int? = nil, time: String? = nil, to style: MLNStyle, bundle: Bundle = .main) {
+    static func apply(
+        level: Int,
+        day: Int? = nil,
+        time: String? = nil,
+        hiddenFacilityIDs: [String] = [],
+        to style: MLNStyle,
+        bundle: Bundle = .main
+    ) {
         guard var venue = try? loadStyle(named: venueStyleName(for: .light), bundle: bundle) else { return }
         venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
-        for (id, filter) in filters(venue: venue, level: level, day: day, time: time) {
+        for (id, filter) in filters(venue: venue, level: level, day: day, time: time, hiddenFacilityIDs: hiddenFacilityIDs) {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)
         }
