@@ -187,6 +187,125 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         let changes = try XCTUnwrap(generatedChanges)
         let recorder = AcknowledgedOperationRecorder()
 
+        // Every acked head is known locally and none contains the local
+        // edit: the server has not committed it. The ack proves nothing, so
+        // it clears nothing, and the session stays open for a later frame
+        // to prove the edit.
+        let unproven = try await session.receiveAcknowledgement(
+            SharedPlanSyncAcknowledgement(
+                v: 1,
+                type: "ack",
+                sessionID: sessionID,
+                ackSeq: changes.seq,
+                frameID: changes.frameID,
+                documentHeads: bootstrapHeads
+            )
+        ) { ids in
+            await recorder.record(ids)
+        }
+        XCTAssertTrue(unproven.isEmpty)
+        let recordedAfterUnproven = await recorder.values
+        XCTAssertEqual(recordedAfterUnproven, [[]])
+        let stateAfterUnproven = await session.state
+        XCTAssertEqual(stateAfterUnproven, .connected(sessionID: sessionID))
+
+        // The server's sync follows, and the client answers it.
+        try await server.receiveSyncMessage(
+            sessionID: sessionID,
+            message: try XCTUnwrap(Data(base64URLString: changes.payload))
+        )
+        let generatedServerReply = try await server.generateSyncMessage(sessionID: sessionID)
+        let serverReply = try XCTUnwrap(generatedServerReply)
+        _ = try await session.receiveServerFrame(SharedPlanServerSyncFrame(
+            v: 1,
+            type: "sync",
+            planID: planID,
+            sessionID: sessionID,
+            seq: 2,
+            frameID: UUID(),
+            payload: serverReply.base64URLEncodedString
+        ))
+        let generatedFollowUp = try await session.nextOutboundFrame(
+            pendingOperationIDs: [operationID]
+        )
+        let followUp = try XCTUnwrap(generatedFollowUp)
+
+        // Only an ack whose heads contain the edit clears its ID.
+        let proven = try await session.receiveAcknowledgement(
+            SharedPlanSyncAcknowledgement(
+                v: 1,
+                type: "ack",
+                sessionID: sessionID,
+                ackSeq: followUp.seq,
+                frameID: followUp.frameID,
+                documentHeads: await server.heads()
+            )
+        ) { ids in
+            await recorder.record(ids)
+        }
+        XCTAssertEqual(proven, [operationID])
+        let recorded = await recorder.values
+        XCTAssertEqual(recorded, [[], [operationID]])
+    }
+
+    func testMalformedAcknowledgementHeadsFailTheSession() async throws {
+        let planID = UUID().uuidString.lowercased()
+        let seed = try SharedPlanAutomergeDocument(
+            fixturePlanID: planID,
+            comiketNo: 108,
+            replicaID: UUID()
+        )
+        let bootstrap = await seed.save()
+        let client = try SharedPlanAutomergeDocument(data: bootstrap, replicaID: UUID())
+        let server = try SharedPlanAutomergeDocument(data: bootstrap, replicaID: UUID())
+        let operationID = UUID()
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9_005))
+        _ = try await client.addCircle(
+            key,
+            operationID: operationID,
+            actorUserID: "user-client",
+            authoredAt: Date(timeIntervalSince1970: 5)
+        )
+
+        let sessionID = UUID()
+        let session = SharedPlanSyncSession(planID: planID, document: client)
+        try await session.receiveHello(SharedPlanSyncHello(
+            v: 1,
+            type: "hello",
+            planID: planID,
+            sessionID: sessionID,
+            nextClientSeq: 1,
+            nextServerSeq: 1,
+            mutationsEnabled: true
+        ))
+        await server.beginSyncSession(id: sessionID)
+        let generatedGreeting = try await session.nextOutboundFrame(
+            pendingOperationIDs: [operationID]
+        )
+        let greeting = try XCTUnwrap(generatedGreeting)
+        try await server.receiveSyncMessage(
+            sessionID: sessionID,
+            message: try XCTUnwrap(Data(base64URLString: greeting.payload))
+        )
+        let generatedServerGreeting = try await server.generateSyncMessage(
+            sessionID: sessionID
+        )
+        let serverGreeting = try XCTUnwrap(generatedServerGreeting)
+        _ = try await session.receiveServerFrame(SharedPlanServerSyncFrame(
+            v: 1,
+            type: "sync",
+            planID: planID,
+            sessionID: sessionID,
+            seq: 1,
+            frameID: UUID(),
+            payload: serverGreeting.base64URLEncodedString
+        ))
+        let generatedChanges = try await session.nextOutboundFrame(
+            pendingOperationIDs: [operationID]
+        )
+        let changes = try XCTUnwrap(generatedChanges)
+        let recorder = AcknowledgedOperationRecorder()
+
         do {
             _ = try await session.receiveAcknowledgement(
                 SharedPlanSyncAcknowledgement(
@@ -195,12 +314,12 @@ final class SharedPlanSyncTransportTests: XCTestCase {
                     sessionID: sessionID,
                     ackSeq: changes.seq,
                     frameID: changes.frameID,
-                    documentHeads: bootstrapHeads
+                    documentHeads: ["not-a-change-hash"]
                 )
             ) { ids in
                 await recorder.record(ids)
             }
-            XCTFail("An ack that excludes the local edit cannot clear its durable operation ID")
+            XCTFail("An ack whose heads are not change hashes breaks the protocol")
         } catch {
             XCTAssertEqual(error as? SharedPlanError, .syncProtocolViolation)
         }
@@ -330,6 +449,153 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         let clientHeads = await client.heads()
         let serverHeads = await server.heads()
         XCTAssertEqual(clientHeads, serverHeads)
+    }
+
+    /// An ack with a head the client does not know yet is deferred. When the
+    /// following sync brings that head and it still does not contain the
+    /// local edit, the ack proved nothing: it clears nothing, the session
+    /// stays open, and a later ack proves the edit.
+    func testDeferredAcknowledgementThatProvesNothingKeepsOperationPending() async throws {
+        let planID = UUID().uuidString.lowercased()
+        let seed = try SharedPlanAutomergeDocument(
+            fixturePlanID: planID,
+            comiketNo: 108,
+            replicaID: UUID()
+        )
+        let bootstrap = await seed.save()
+        let client = try SharedPlanAutomergeDocument(data: bootstrap, replicaID: UUID())
+        let server = try SharedPlanAutomergeDocument(data: bootstrap, replicaID: UUID())
+        let localOperationID = UUID()
+        let localKey = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9_006))
+        _ = try await client.addCircle(
+            localKey,
+            operationID: localOperationID,
+            actorUserID: "user-client",
+            authoredAt: Date(timeIntervalSince1970: 6)
+        )
+
+        let sessionID = UUID()
+        let session = SharedPlanSyncSession(planID: planID, document: client)
+        try await session.receiveHello(SharedPlanSyncHello(
+            v: 1,
+            type: "hello",
+            planID: planID,
+            sessionID: sessionID,
+            nextClientSeq: 1,
+            nextServerSeq: 1,
+            mutationsEnabled: true
+        ))
+        await server.beginSyncSession(id: sessionID)
+        let generatedGreeting = try await session.nextOutboundFrame(
+            pendingOperationIDs: [localOperationID]
+        )
+        let greeting = try XCTUnwrap(generatedGreeting)
+        try await server.receiveSyncMessage(
+            sessionID: sessionID,
+            message: try XCTUnwrap(Data(base64URLString: greeting.payload))
+        )
+        let generatedServerGreeting = try await server.generateSyncMessage(
+            sessionID: sessionID
+        )
+        let serverGreeting = try XCTUnwrap(generatedServerGreeting)
+        _ = try await session.receiveServerFrame(SharedPlanServerSyncFrame(
+            v: 1,
+            type: "sync",
+            planID: planID,
+            sessionID: sessionID,
+            seq: 1,
+            frameID: UUID(),
+            payload: serverGreeting.base64URLEncodedString
+        ))
+
+        let remoteKey = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9_007))
+        _ = try await server.addCircle(
+            remoteKey,
+            operationID: UUID(),
+            actorUserID: "user-server",
+            authoredAt: Date(timeIntervalSince1970: 7)
+        )
+        let remoteHeads = await server.heads()
+        let generatedChanges = try await session.nextOutboundFrame(
+            pendingOperationIDs: [localOperationID]
+        )
+        let changes = try XCTUnwrap(generatedChanges)
+        let recorder = AcknowledgedOperationRecorder()
+        // The server acks only its remote change, which the client does not
+        // know yet: the proof waits for the following sync.
+        let deferred = try await session.receiveAcknowledgement(
+            SharedPlanSyncAcknowledgement(
+                v: 1,
+                type: "ack",
+                sessionID: sessionID,
+                ackSeq: changes.seq,
+                frameID: changes.frameID,
+                documentHeads: remoteHeads
+            )
+        ) { ids in
+            await recorder.record(ids)
+        }
+        XCTAssertTrue(deferred.isEmpty)
+
+        try await server.receiveSyncMessage(
+            sessionID: sessionID,
+            message: try XCTUnwrap(Data(base64URLString: changes.payload))
+        )
+        let generatedServerChanges = try await server.generateSyncMessage(
+            sessionID: sessionID
+        )
+        let serverChanges = try XCTUnwrap(generatedServerChanges)
+        _ = try await session.receiveServerFrame(SharedPlanServerSyncFrame(
+            v: 1,
+            type: "sync",
+            planID: planID,
+            sessionID: sessionID,
+            seq: 2,
+            frameID: UUID(),
+            payload: serverChanges.base64URLEncodedString
+        ))
+        _ = try await exchangeUntilClientHasServerChanges(
+            session: session,
+            client: client,
+            server: server,
+            planID: planID,
+            sessionID: sessionID,
+            firstServerSeq: 3,
+            pendingOperationIDs: [localOperationID]
+        )
+
+        let unproven = try await session.resolveDeferredAcknowledgements { ids in
+            await recorder.record(ids)
+        }
+        XCTAssertTrue(unproven.isEmpty)
+        let recordedAfterUnproven = await recorder.values
+        XCTAssertEqual(recordedAfterUnproven, [[]])
+        let stateAfterUnproven = await session.state
+        XCTAssertEqual(stateAfterUnproven, .connected(sessionID: sessionID))
+
+        let generatedFollowUp = try await session.nextOutboundFrame(
+            pendingOperationIDs: [localOperationID]
+        )
+        let followUp = try XCTUnwrap(generatedFollowUp)
+        try await server.receiveSyncMessage(
+            sessionID: sessionID,
+            message: try XCTUnwrap(Data(base64URLString: followUp.payload))
+        )
+        let proven = try await session.receiveAcknowledgement(
+            SharedPlanSyncAcknowledgement(
+                v: 1,
+                type: "ack",
+                sessionID: sessionID,
+                ackSeq: followUp.seq,
+                frameID: followUp.frameID,
+                documentHeads: await server.heads()
+            )
+        ) { ids in
+            await recorder.record(ids)
+        }
+        XCTAssertEqual(proven, [localOperationID])
+        let recorded = await recorder.values
+        XCTAssertEqual(recorded, [[], [localOperationID]])
     }
 
     func testInboundFrameIDCannotBeReusedAtANewSequence() async throws {

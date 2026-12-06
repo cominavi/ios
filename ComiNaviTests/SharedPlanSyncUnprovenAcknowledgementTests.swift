@@ -94,4 +94,37 @@ final class SharedPlanSyncUnprovenAcknowledgementTests: XCTestCase {
             return XCTFail("The session ended: \(state)")
         }
     }
+
+    /// A server that acks its old heads forever never proves the edits. The
+    /// session gives up after a fixed number of unproven acks in a row, and
+    /// no ack clears an ID it did not prove.
+    func testSessionCannotStallOnUnprovenAcknowledgements() async throws {
+        let fixture = try await SharedPlanChainedEditFixture(
+            bootstrapSecond: 1_780_000_000,
+            serverBehavior: .forgetsEveryChange
+        )
+        let session = fixture.session()
+
+        let outcome = await runSharedPlanLiveSession(
+            session: session,
+            server: fixture.server,
+            pendingOperationIDs: fixture.pendingOperationIDs
+        )
+
+        XCTAssertEqual(outcome.error as? SharedPlanError, .syncProtocolViolation)
+        XCTAssertEqual(
+            outcome.unprovenAcknowledgements,
+            SharedPlanSyncSession.maximumUnprovenAcknowledgements
+        )
+        XCTAssertEqual(outcome.pendingOperationIDs, fixture.pendingOperationIDs)
+        XCTAssertTrue(outcome.cleared.allSatisfy(\.isEmpty))
+        // The greeting, then one change frame per unproven ack and the one
+        // whose ack ended the session.
+        XCTAssertEqual(
+            outcome.framesSent,
+            SharedPlanSyncSession.maximumUnprovenAcknowledgements + 2
+        )
+        let state = await session.state
+        XCTAssertEqual(state, .failed(code: "sync_protocol_violation", retryable: true))
+    }
 }

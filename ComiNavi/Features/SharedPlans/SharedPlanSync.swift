@@ -246,6 +246,18 @@ actor SharedPlanSyncSession {
     /// proves no semantic edit was durably accepted, so its receipt must never
     /// clear operation IDs even when local edits are already queued.
     private var hasGeneratedNegotiation = false
+    /// Set by an ack that does not prove its frame's edits, and applied
+    /// right before the next server frame. See `receiveAcknowledgement`.
+    private var needsPeerStateReset = false
+    /// Unproven acks since the last ack that proved its frame's edits.
+    private var unprovenAcknowledgementCount = 0
+
+    /// The most unproven acks in a row a session accepts. Recovering from a
+    /// chain of k changes the server's Bloom filter wrongly reports as held
+    /// takes about k + 1 rounds, one unproven ack each; broadcasts on a busy
+    /// plan can add a few. Past this the session fails and reconnects
+    /// rather than exchange frames that never commit the edits.
+    static let maximumUnprovenAcknowledgements = 8
 
     init(planID: String, document: SharedPlanAutomergeDocument) {
         self.planID = planID
@@ -376,9 +388,26 @@ actor SharedPlanSyncSession {
             ) {
             case .contained:
                 acknowledgedOperationIDs = receipt.pendingOperationIDs
+                unprovenAcknowledgementCount = 0
             case .unknown:
                 deferredAcknowledgementProofs[acknowledgement.frameID] = receipt
             case .missing:
+                // The server knows nothing the client does not, yet has not
+                // committed this frame's edits. That happens when Automerge
+                // left a change out of the frame because the server's Bloom
+                // filter wrongly reported it as held: the server queues the
+                // later change for this frame only, acks its old heads, and
+                // forgets it. The ack proves nothing, so it clears nothing,
+                // and the IDs stay pending for a later frame to prove.
+                //
+                // The receipt is retired: every acked head is known, so its
+                // proof can never change. The server's sync for this frame
+                // comes next and asks for what it lacks; the peer state is
+                // reset right before it so the client sends those changes
+                // again even though it sent them before.
+                try await recordUnprovenAcknowledgement()
+                needsPeerStateReset = true
+            case .malformed:
                 await failProtocol()
                 throw SharedPlanError.syncProtocolViolation
             }
@@ -403,6 +432,7 @@ actor SharedPlanSyncSession {
         persistAcknowledgedOperations: @Sendable (Set<UUID>) async throws -> Void = { _ in }
     ) async throws -> Set<UUID> {
         var resolvedFrameIDs: [UUID] = []
+        var unprovenFrameIDs: [UUID] = []
         var operationIDs: Set<UUID> = []
         for (frameID, receipt) in deferredAcknowledgementProofs {
             guard let acknowledged = acknowledgedReceipts[frameID] else {
@@ -416,12 +446,25 @@ actor SharedPlanSyncSession {
             case .contained:
                 operationIDs.formUnion(receipt.pendingOperationIDs)
                 resolvedFrameIDs.append(frameID)
+                unprovenAcknowledgementCount = 0
             case .unknown:
                 continue
             case .missing:
+                // Unproven, as in `receiveAcknowledgement`. The server's sync
+                // that followed this ack has already been applied, so the
+                // peer state is reset now, once for all such frames.
+                try await recordUnprovenAcknowledgement()
+                unprovenFrameIDs.append(frameID)
+            case .malformed:
                 await failProtocol()
                 throw SharedPlanError.syncProtocolViolation
             }
+        }
+        if !unprovenFrameIDs.isEmpty {
+            for frameID in unprovenFrameIDs {
+                deferredAcknowledgementProofs[frameID] = nil
+            }
+            try await resetPeerState()
         }
         guard !resolvedFrameIDs.isEmpty else { return [] }
         try await persistAcknowledgedOperations(operationIDs)
@@ -429,6 +472,28 @@ actor SharedPlanSyncSession {
             deferredAcknowledgementProofs[frameID] = nil
         }
         return operationIDs
+    }
+
+    /// Counts an ack that did not prove its frame's edits, and fails the
+    /// session once there are more than `maximumUnprovenAcknowledgements`
+    /// in a row.
+    private func recordUnprovenAcknowledgement() async throws {
+        unprovenAcknowledgementCount += 1
+        guard unprovenAcknowledgementCount <= Self.maximumUnprovenAcknowledgements else {
+            await failProtocol()
+            throw SharedPlanError.syncProtocolViolation
+        }
+    }
+
+    private func resetPeerState() async throws {
+        needsPeerStateReset = false
+        guard let sessionID else { throw SharedPlanError.syncProtocolViolation }
+        do {
+            try await document.resetSyncPeerState(sessionID: sessionID)
+        } catch {
+            await failProtocol()
+            throw error
+        }
     }
 
     /// Returns `false` for an exact already-applied duplicate. A reordered or
@@ -474,6 +539,9 @@ actor SharedPlanSyncSession {
             throw SharedPlanError.syncProtocolViolation
         }
 
+        if needsPeerStateReset {
+            try await resetPeerState()
+        }
         do {
             try await document.receiveSyncMessageDurably(
                 sessionID: frame.sessionID,
@@ -511,6 +579,8 @@ actor SharedPlanSyncSession {
         nextClientSequence = 1
         nextServerSequence = 1
         hasGeneratedNegotiation = false
+        needsPeerStateReset = false
+        unprovenAcknowledgementCount = 0
         mutationsEnabled = false
     }
 
@@ -525,6 +595,8 @@ actor SharedPlanSyncSession {
         nextClientSequence = 1
         nextServerSequence = 1
         hasGeneratedNegotiation = false
+        needsPeerStateReset = false
+        unprovenAcknowledgementCount = 0
         mutationsEnabled = false
         state = .disconnected
     }
@@ -540,6 +612,8 @@ actor SharedPlanSyncSession {
         nextClientSequence = 1
         nextServerSequence = 1
         hasGeneratedNegotiation = false
+        needsPeerStateReset = false
+        unprovenAcknowledgementCount = 0
         mutationsEnabled = false
         state = .failed(code: "sync_protocol_violation", retryable: true)
     }
