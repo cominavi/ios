@@ -438,6 +438,8 @@ final class EventLayerTests: XCTestCase {
         )
         XCTAssertTrue(try XCTUnwrap(filters["venue-facility"]).contains("facility.toilet-east-2f-04"))
         XCTAssertTrue(try XCTUnwrap(filters["venue-facility-label"]).contains("facility.toilet-east-2f-04"))
+        // Its collision blocker too, so it keeps no place from an open facility's label.
+        XCTAssertTrue(try XCTUnwrap(filters["venue-dot-blocker"]).contains("facility.toilet-east-2f-04"))
         XCTAssertFalse(try XCTUnwrap(filters["venue-hall-fill"]).contains("facility.toilet"))
 
         // Drawn with "Closed" over its name, and named as closed in its detail.

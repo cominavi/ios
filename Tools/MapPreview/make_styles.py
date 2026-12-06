@@ -212,16 +212,22 @@ def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[
         0, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0, 9),
         24, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0 * 2**24, 3),
     ]
-    # Dot diameters (radius and stroke, doubled) over 0.8, the glyph's width.
-    dot_size = ["match", ["get", "class"], "doorway", 10, "vertical", 23, 15]
+    # A text box is 1.2 em high (the line height) and about 0.8 em wide, so
+    # an em of the dot's outer diameter (radius and stroke, doubled) over 1.2
+    # covers the dot from top to bottom and its middle across. The box must
+    # stay inside the dot's own labels: a facility label below or above its
+    # dot starts 8.9 points from it (1.1 em of 11 points, less MapLibre's 7/24
+    # em), less 2 points of padding; a way up's "to 2F" starts 11 points below
+    # it, less the padding. So the way up's box is 16.8 points high, not 18.
+    dot_size = ["match", ["get", "class"], "doorway", 6.5, "vertical", 14, 10]
     return [
         layer("venue-table-blocker", "symbol", "venue-tables", TABLE_ZOOM, ["==", ["get", "kind"], "table"],
               layout=box(table_size), paint=hidden),
         layer("venue-dot-blocker", "symbol", "venue-base", 16.5,
               ["all", ["match", ["get", "class"], ["doorway", "vertical", "facility"], True, False], ["!", facility_station]],
               layout=box(dot_size), paint=hidden),
-        layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(18), paint=hidden),
-        layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(18), paint=hidden),
+        layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(12), paint=hidden),
+        layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(12), paint=hidden),
     ]
 
 

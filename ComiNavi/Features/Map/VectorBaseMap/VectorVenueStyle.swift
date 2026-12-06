@@ -59,8 +59,9 @@ enum VectorVenueStyle {
     /// from: the raster map's facility marker.
     static let firstAidColor = "hsl(144, 100%, 30%)"
     /// The base map facility layers, which hide the facilities in a closed
-    /// area.
-    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label"]
+    /// area. With the dots' collision blocker, so a hidden facility does not
+    /// keep the place of an open one's label.
+    static let facilityLayerIDs: Set<String> = ["venue-facility", "venue-facility-label", "venue-dot-blocker"]
 
     // MARK: Composition (pure; tested)
 

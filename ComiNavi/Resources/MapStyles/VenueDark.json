@@ -1917,10 +1917,10 @@
             "class"
           ],
           "doorway",
-          10,
+          6.5,
           "vertical",
-          23,
-          15
+          14,
+          10
         ],
         "text-padding": 0,
         "text-rotation-alignment": "viewport",
@@ -2004,7 +2004,7 @@
         "text-font": [
           "Americana-Regular"
         ],
-        "text-size": 18,
+        "text-size": 12,
         "text-padding": 0,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
@@ -2056,7 +2056,7 @@
         "text-font": [
           "Americana-Regular"
         ],
-        "text-size": 18,
+        "text-size": 12,
         "text-padding": 0,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
