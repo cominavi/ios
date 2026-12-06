@@ -229,6 +229,15 @@ actor SQLiteSharedPlanPersistence: SharedPlanPersisting {
         try migrator.migrate(database)
     }
 
+    /// Closes every connection to the file before returning; later calls
+    /// fail. Releasing the last reference also closes them, but GRDB may
+    /// still hold the connection for a moment after the last call returns,
+    /// so code that opens the file again right away (a migration test)
+    /// closes first.
+    func close() throws {
+        try database.close()
+    }
+
     func replicaID() async throws -> UUID {
         try await database.write { database in
             if let value = try String.fetchOne(

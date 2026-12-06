@@ -109,6 +109,11 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
                 removingWriteID: nil
             )
             try await current.saveRecoveryDocument(legacySnapshot)
+            // Close before another connection opens the file. Left to
+            // deinit, the last connection can close (and checkpoint the WAL)
+            // while the next open reads the schema, which then fails at
+            // once with "database is locked".
+            try await current.close()
         }
         // Rewind the file to the v7 schema: no generation column, and the
         // v8 migration not applied yet.
@@ -126,6 +131,7 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
                 try database.columns(in: "sharedPlanDocument").map(\.name)
             }
             XCTAssertFalse(columns.contains("membershipGeneration"))
+            try queue.close()
         }
 
         let migrated = try SQLiteSharedPlanPersistence(path: path)

@@ -217,7 +217,16 @@ actor SharedPlanAutomergeDocument {
     /// Creates an independent root only for cross-language fixtures and tests.
     /// Production clients must initialize from the server's exact bootstrap
     /// bytes so `circles` and `operations` are never concurrent root objects.
-    init(fixturePlanID planID: String, comiketNo: Int, replicaID: UUID) throws {
+    ///
+    /// The bootstrap change hash depends on `bootstrapTimestamp` (Automerge
+    /// stores whole seconds). A test that needs the same hashes on every run
+    /// passes a fixed date; the default keeps the wall clock.
+    init(
+        fixturePlanID planID: String,
+        comiketNo: Int,
+        replicaID: UUID,
+        bootstrapTimestamp: Date = Date()
+    ) throws {
         guard !planID.isEmpty, comiketNo > 0 else { throw SharedPlanError.persistenceFailed }
         self.planID = planID
         self.comiketNo = comiketNo
@@ -231,7 +240,7 @@ actor SharedPlanAutomergeDocument {
         try document.put(obj: .ROOT, key: Key.comiketNo, value: .Int(Int64(comiketNo)))
         circlesObject = try document.putObject(obj: .ROOT, key: Key.circles, ty: .Map)
         operationsObject = try document.putObject(obj: .ROOT, key: Key.operations, ty: .Map)
-        document.commitWith(message: nil)
+        document.commitWith(message: nil, timestamp: bootstrapTimestamp)
         self.document = document
         offlineMutationAuthority = false
         retainedPayloadBytesByHeads[Self.headCacheKey(document)] = 0
