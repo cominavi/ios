@@ -82,16 +82,12 @@
        35.6306831
       ],
       [
-       139.7951839,
-       35.6307669
+       139.7951958,
+       35.6308399
       ],
       [
        139.7952232,
        35.6310069
-      ],
-      [
-       139.7956006,
-       35.6310084
       ],
       [
        139.7961611,
@@ -112,10 +108,6 @@
       [
        139.7963558,
        35.6307085
-      ],
-      [
-       139.7966787,
-       35.6303107
       ],
       [
        139.7968882,
@@ -162,6 +154,10 @@
        35.6316881
       ],
       [
+       139.7995141,
+       35.6318257
+      ],
+      [
        139.7998895,
        35.6320285
       ],
@@ -188,10 +184,6 @@
       [
        139.7998568,
        35.6330618
-      ],
-      [
-       139.7998165,
-       35.6343336
       ],
       [
        139.7998165,
@@ -226,6 +218,10 @@
        35.6335934
       ],
       [
+       139.7983063,
+       35.6334694
+      ],
+      [
        139.7958968,
        35.6321773
       ],
@@ -238,12 +234,20 @@
        35.6320578
       ],
       [
-       139.7964861,
-       35.631317
+       139.7964511,
+       35.6313601
       ],
       [
-       139.7963904,
-       35.6312657
+       139.7964314,
+       35.6313495
+      ],
+      [
+       139.7964464,
+       35.6313311
+      ],
+      [
+       139.7963704,
+       35.6312903
       ],
       [
        139.7963594,
@@ -254,8 +258,8 @@
        35.631242
       ],
       [
-       139.7958033,
-       35.6312403
+       139.7961983,
+       35.6312419
       ],
       [
        139.7952612,
@@ -2220,8 +2224,16 @@
        35.6325933
       ],
       [
-       139.7964093,
-       35.6312423
+       139.7964938,
+       35.6312876
+      ],
+      [
+       139.7964548,
+       35.6313356
+      ],
+      [
+       139.7963704,
+       35.6312903
       ],
       [
        139.7963594,
@@ -2504,6 +2516,112 @@
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 2,
      "note": "East Galleria, 2F walkway, without the voids over the 1F concourse"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7988987,
+       35.6321922
+      ],
+      [
+       139.7988517,
+       35.63225
+      ],
+      [
+       139.7987349,
+       35.6321874
+      ],
+      [
+       139.7987818,
+       35.6321296
+      ],
+      [
+       139.7988987,
+       35.6321922
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.east-e3-west-lift-lobby-1f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "ガレリアエレベーターホール（東3西側）",
+     "en": "Galleria elevator lobby (by E3, west)"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "1F, between the rooms on E3's side of the Galleria, from the concourse to the elevator's door"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7966077,
+       35.6312816
+      ],
+      [
+       139.7965158,
+       35.6313948
+      ],
+      [
+       139.7964314,
+       35.6313495
+      ],
+      [
+       139.7964863,
+       35.6312819
+      ],
+      [
+       139.7965271,
+       35.6313037
+      ],
+      [
+       139.7965641,
+       35.6312582
+      ],
+      [
+       139.7966077,
+       35.6312816
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.east-parking-lift-lobby-1f",
+    "class": "walkway",
+    "kind": "corridor",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東駐車場方面エレベーターホール",
+     "en": "Lobby to the East Hall underground parking"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "1F, from the Galleria past the accessible toilet to the parking elevator and the stairs beside it"
     },
     "checkedOn": "2026-12-06"
    }
@@ -11994,6 +12112,36 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7988561,
+     35.6321252
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-galleria-elevator-e3-west",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "ガレリアエレベーター（東3西側）",
+     "en": "Galleria elevator (by E3, west)"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "In the room row on E3's side of the Galleria, near its west end, off a lobby between the rooms; page 2 and the wheelchair guide draw it at the same place"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.7981994,
      35.6318667
     ]
@@ -12029,7 +12177,7 @@
     ]
    },
    "properties": {
-    "id": "vertical.east-galleria-elevator-e5",
+    "id": "vertical.east-galleria-elevator-e4",
     "class": "vertical",
     "kind": "elevator",
     "levels": [
@@ -12037,14 +12185,44 @@
      2
     ],
     "name": {
-     "ja": "ガレリアエレベーター（東5）",
-     "en": "Galleria elevator (by E5)"
+     "ja": "ガレリアエレベーター（東4）",
+     "en": "Galleria elevator (by E4)"
     },
     "source": {
      "kind": "official",
      "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
      "page": 1,
-     "note": "In the room row on E4-E6's side of the Galleria, by E5's east end; page 2 draws the shaft at the same place"
+     "note": "In the room row on E4-E6's side of the Galleria, by E4's west end; page 2 draws the shaft at the same place"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.7964761,
+     35.6313417
+    ]
+   },
+   "properties": {
+    "id": "vertical.east-parking-elevator",
+    "class": "vertical",
+    "kind": "elevator",
+    "levels": [
+     1,
+     2
+    ],
+    "name": {
+     "ja": "東駐車場方面エレベーター",
+     "en": "Elevator toward the East Hall underground parking"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "South of the Galleria at E4's east end, beside the stairs, off a lobby behind the accessible toilet; page 2 and the wheelchair guide draw it at the same place"
     },
     "checkedOn": "2026-12-06"
    }

@@ -81,10 +81,12 @@ Entrance Plaza, the Event Plaza, the South Concourse, the South Halls 2F
 passage and the deck to U11 (2F), the Yagura Bridge (2F) and its north
 stairs, the West Atrium (1F), on 4F the Atrium gallery, the Rooftop
 Exhibition Area, the corridor to S3/S4, the South Halls 4F passage and the
-lobbies from it into S3 and S4, the 2F entrance lobbies of S1 and S2, 29 more
+lobbies from it into S3 and S4, the 2F entrance lobbies of S1 and S2, 31 more
 stairs, escalators and elevators from the plans (4 of them from the S1 and S2
-entrance lobbies down into the halls; 2 Galleria elevators and the Atrium
-elevator from the plan's elevator symbol, which has no "EV" label on page 1), the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
+entrance lobbies down into the halls; 4 Galleria elevators and the Atrium
+elevator from the plan's elevator symbol, which has no "EV" label on page 1,
+checked against the venue's wheelchair guide), two 1F lobbies from the
+Galleria to its elevators by E3 and toward the underground parking, the Link Space between E7 and E8 and two anterooms for each of E1–E6 (1F),
 37 doorways (21 between a hall and a walkway, 12 between an anteroom and the
 Galleria, 4 between a South Halls lobby and its passage), 86 toilet points (1F, 2F and 4F, 21 of them accessible; the 2 in the garden are from OpenStreetMap), 30 other facilities (shops, food, an ATM, information, first aid, smoking, luggage and parcel delivery, stations), and a label for each hall. On 2F every walkway joins
 the others: the Galleria, the Connecting Bridge, the Entrance Hall, the
