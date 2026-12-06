@@ -185,8 +185,9 @@ function withFacilityGroups(features) {
     const p = f.properties;
     if (p.class !== "facility" || p.kind === "station" || p.kind === "stationExit" || f.geometry?.type !== "Point") return [];
     const [lon, lat] = f.geometry.coordinates;
+    // Metres on a local plane at the venue's latitude.
     const metres = 111320;
-    return [{ index, p, x: lon * metres * Math.cos((lat * Math.PI) / 180), y: lat * metres, levels: JSON.stringify(p.levels ?? []) }];
+    return [{ index, p, x: lon * metres * Math.cos((35.63 * Math.PI) / 180), y: lat * metres, levels: JSON.stringify(p.levels ?? []) }];
   });
   const parent = points.map((_, i) => i);
   const root = (i) => (parent[i] === i ? i : root(parent[i]));
@@ -209,6 +210,7 @@ function withFacilityGroups(features) {
         if (labels.length) m.p.groupLabel = labels.join("\n");
       } else {
         m.p.facilityGroup = "member";
+        m.p.groupLeader = members[0].p.id;
       }
     });
   }
