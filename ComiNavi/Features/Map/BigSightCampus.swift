@@ -484,6 +484,20 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
         return registeredTables.nearestTable(toCampus: point, in: scene, level: level)
     }
 
+    /// Whether the vector map places a table of the venue in the base map
+    /// hall `hallID` (`hall.w3`). Always false on the raster map.
+    func placesTables(inHall hallID: String) -> Bool {
+        registeredTables?.baseMapHallIDs.contains(hallID) ?? false
+    }
+
+    /// The table of the base map hall `hallID` nearest a campus point, with
+    /// the point in that table's map units; nil on the raster map or when
+    /// the venue places no table in that hall.
+    func nearestTable(toCampus point: CGPoint, inHall hallID: String) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        guard let registeredTables else { return nil }
+        return registeredTables.nearestTable(toCampus: point, in: scene) { registeredTables.baseMapHallIDs[$0] == hallID }
+    }
+
     /// The map-unit rectangle that covers a campus polygon in the frame of
     /// every table: what a catalog query for those tables needs.
     func localBounds(ofCampus points: [CGPoint]) -> CGRect {
@@ -628,11 +642,20 @@ struct RegisteredVenueTables: Equatable, Sendable {
     ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
         // On a table, the table a tap takes there, also where two overlap.
         if let hit = table(atCampus: point, in: scene, level: level) { return hit }
+        return nearestTable(toCampus: point, in: scene) { isGroup($0, on: level) }
+    }
+
+    /// The table nearest a campus point of the groups that `includes` takes.
+    func nearestTable(
+        toCampus point: CGPoint,
+        in scene: CatalogMapScene,
+        where includes: (Int) -> Bool
+    ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
         let locals = transforms.map { point.applying($0.inverted()) }
         let scales = transforms.map { TablePlacementFrame($0).metersPerMapPoint }
         var nearest: (table: CatalogMapTable, localPoint: CGPoint, distance: CGFloat)?
         for table in scene.tables {
-            guard let group = groupByTable[table.id], isGroup(group, on: level) else { continue }
+            guard let group = groupByTable[table.id], includes(group) else { continue }
             let rect = CGRect(origin: table.origin, size: scene.tableSize)
             let local = locals[group]
             let dx = max(rect.minX - local.x, 0, local.x - rect.maxX)

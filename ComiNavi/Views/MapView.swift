@@ -330,6 +330,11 @@ struct MapView: View {
         .onChange(of: locationService.headingDegrees, initial: true) {
             updateGPSLocation()
         }
+        // Where a hall on 4F lies above one on 1F, the shown level says which
+        // hall the fix is in, so a level change places the marker again.
+        .onChange(of: model.venueLevel) {
+            updateGPSLocation()
+        }
         .task(id: sharedPlanCircleSignature) {
             model.refreshPrimarySharedPlanCircles()
         }
@@ -475,24 +480,10 @@ struct MapView: View {
         }
 
         do {
-            let venues = try await model.whereAmIVenues()
-            try Task.checkCancellation()
-            guard
-                let venue = venues.first(where: {
-                    $0.placement.scene.id == location.sceneID
-                }),
-                let table = venue.placement.scene.tableByID[location.tableID]
-            else {
+            guard try await model.showSharedLocation(location) else {
                 sharedLocationInbox.fail(request.id, with: .locationUnavailable)
                 return
             }
-
-            model.show(
-                WhereAmIResolver.destination(
-                    at: table,
-                    in: venue,
-                    subspace: location.subspace
-                ))
             sharedLocationInbox.acknowledge(request.id)
         } catch is CancellationError {
             return
@@ -782,6 +773,7 @@ struct MapView: View {
                 from: reading,
                 headingDegrees: locationService.headingDegrees,
                 venues: session.venues,
+                shownLevel: model.venueLevel,
                 placedAt: session.startedAt
             )
         else { return }
