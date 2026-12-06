@@ -7320,36 +7320,36 @@
         }
       }
     },
-    "This frees %@. They download again when you need them." : {
+    "This frees %@. Showing them again needs a connection." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This frees %@. They download again when you need them."
+            "value" : "This frees %@. Showing them again needs a connection."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@の空き容量ができます。画像は必要なときに再ダウンロードされます。"
+            "value" : "%@の空き容量ができます。もう一度表示するにはインターネット接続が必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@의 공간이 확보됩니다. 이미지는 필요할 때 다시 다운로드됩니다."
+            "value" : "%@의 공간이 확보됩니다. 다시 표시하려면 인터넷 연결이 필요합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将释放 %@，图片会在需要时重新下载"
+            "value" : "将释放 %@，再次显示时需要联网"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將釋放 %@，圖片會在需要時重新下載"
+            "value" : "將釋放 %@，再次顯示時需要連上網路"
           }
         }
       }

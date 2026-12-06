@@ -85,7 +85,8 @@ final class ProfileConfirmationUITests: XCTestCase {
 
         // Signed out: the sheet and Account close onto the signed-out Profile.
         XCTAssertTrue(app.buttons["profile-sign-in"].waitForExistence(timeout: 20))
-        XCTAssertFalse(confirm.exists)
+        // The sheet may still be sliding away as the signed-out row appears.
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
     }
 
     @MainActor

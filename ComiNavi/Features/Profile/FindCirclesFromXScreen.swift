@@ -113,8 +113,11 @@ struct FindCirclesFromXScreen: View {
                         Task { await search.undoClear() }
                     } label: {
                         Text("Undo", tableName: "Profile")
+                            .singleLineToken()
                     }
                     .buttonStyle(.chip(tone: .inset))
+                    // The text beside it wraps first; Undo keeps its word.
+                    .fixedSize()
                     .accessibilityIdentifier("x-search-undo-clear")
                 }
             }

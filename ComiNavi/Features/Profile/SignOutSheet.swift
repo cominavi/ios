@@ -14,8 +14,12 @@ struct SignOutSheet: View {
     @Environment(\.appHapticFeedback) private var hapticFeedback
     @State private var isSigningOut = false
     @State private var issue: String?
+    /// The content, the bars around it with the safe areas, and the
+    /// bottom safe area alone; measured, because text size and language
+    /// change all three.
     @State private var contentHeight: CGFloat = 0
     @State private var chromeHeight: CGFloat = 0
+    @State private var bottomSafeArea: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -30,8 +34,6 @@ struct SignOutSheet: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            // The bars and the bottom button: what the sheet needs besides
-            // its content.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentInsets.top + geometry.contentInsets.bottom
             } action: { _, height in
@@ -48,16 +50,19 @@ struct SignOutSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
         .presentationDetents(detents)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .interactiveDismissDisabled(isSigningOut)
     }
 
-    /// The content's own height once it is measured; the system keeps a
-    /// sheet within the screen, and the page scrolls when it is taller.
+    /// As tall as the content once it is measured; the system keeps a
+    /// sheet within the screen, and the page scrolls when it is taller. A
+    /// `.height` detent leaves out the bottom safe area, which the sheet
+    /// then adds below it, while the scroll view's insets count it.
     private var detents: Set<PresentationDetent> {
         guard contentHeight > 0, chromeHeight > 0 else { return [.medium] }
-        return [.height(contentHeight + chromeHeight)]
+        return [.height((contentHeight + chromeHeight - bottomSafeArea).rounded(.up))]
     }
 
     // MARK: - Content

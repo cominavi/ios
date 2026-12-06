@@ -276,7 +276,7 @@ struct StorageScreen: View {
                 let size = model.imageBytes.formatted(.byteCount(style: .file, spellsOutZero: false))
                 InlineConfirmation(
                     title: Text("Clear saved images?", tableName: "Profile"),
-                    message: Text("This frees \(size). They download again when you need them.", tableName: "Profile"),
+                    message: Text("This frees \(size). Showing them again needs a connection.", tableName: "Profile"),
                     cancelTitle: Text("Cancel", tableName: "Profile"),
                     actionTitle: Text("Clear Images", tableName: "Profile"),
                     accessibilityIdentifier: "storage-clear-images",
