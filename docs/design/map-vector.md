@@ -122,7 +122,7 @@ There is no level 3 in our data: no hall in use is on it.
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |
 | `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s | Between a hall and a walkway, or two walkways. |
 | `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
-| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`) | Tapping shows the name and the one-line detail. |
+| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`) | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). |
 | `label` | Point | `labelFor`: an `id`; `name` required | The anchor of a hall or building name. |
 
 ## Facilities list

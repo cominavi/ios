@@ -154,6 +154,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// under the finger, as two can share one place); a tap elsewhere closes
     /// it (empty).
     var onSelectEventFeature: ([String]) -> Void = { _ in }
+    /// A tap on a base map facility icon of the vector map opens the
+    /// detail of its group (`VenueFacilityDetails.groupIDs`); a tap
+    /// elsewhere closes it (empty).
+    var onSelectVenueFacilities: ([String]) -> Void = { _ in }
     let onViewportChange: (CatalogMapViewport) -> Void
     let onCameraRotationChange: (CGFloat) -> Void
     let onSelectVenue: (Int) -> Void
@@ -192,6 +196,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectLocatedUser: onSelectLocatedUser,
             onSelectFacility: onSelectFacility,
             onSelectEventFeature: onSelectEventFeature,
+            onSelectVenueFacilities: onSelectVenueFacilities,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -214,6 +219,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectLocatedUser: onSelectLocatedUser,
             onSelectFacility: onSelectFacility,
             onSelectEventFeature: onSelectEventFeature,
+            onSelectVenueFacilities: onSelectVenueFacilities,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
         )
@@ -272,6 +278,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onSelectLocatedUser: () -> Void = {}
         private var onSelectFacility: (BigSightFacilityLocation?) -> Void = { _ in }
         private var onSelectEventFeature: ([String]) -> Void = { _ in }
+        private var onSelectVenueFacilities: ([String]) -> Void = { _ in }
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
         private var lastPublishedCameraRotation: CGFloat?
@@ -364,7 +371,13 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             }
             host.onActivateEventFeature = { [weak self] id in
                 self?.onSelectFacility(nil)
+                self?.onSelectVenueFacilities([])
                 self?.onSelectEventFeature([id])
+            }
+            host.onActivateVenueFacilities = { [weak self] ids in
+                self?.onSelectFacility(nil)
+                self?.onSelectEventFeature([])
+                self?.onSelectVenueFacilities(ids)
             }
             host.onActivateVenue = { [weak self, weak renderer] mapID in
                 guard let self else { return }
@@ -380,6 +393,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectLocatedUser: @escaping () -> Void,
             onSelectFacility: @escaping (BigSightFacilityLocation?) -> Void = { _ in },
             onSelectEventFeature: @escaping ([String]) -> Void = { _ in },
+            onSelectVenueFacilities: @escaping ([String]) -> Void = { _ in },
             onCameraRotationChange: @escaping (CGFloat) -> Void,
             onLocate: @escaping (Int, CGPoint, CatalogMapTable, Int) -> Void
         ) {
@@ -389,6 +403,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             self.onSelectLocatedUser = onSelectLocatedUser
             self.onSelectFacility = onSelectFacility
             self.onSelectEventFeature = onSelectEventFeature
+            self.onSelectVenueFacilities = onSelectVenueFacilities
             self.onCameraRotationChange = onCameraRotationChange
             self.onLocate = onLocate
         }
@@ -478,6 +493,21 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 onSelectFacility(facility)
             } else {
                 onSelectFacility(nil)
+            }
+            // A base map facility icon of the vector map under a tap that
+            // opens no table or user shows its group's detail. The icon is
+            // drawn over the event layer's areas, so it comes first.
+            var venueFacilities: [String] = []
+            switch hit {
+            case nil, .venue:
+                venueFacilities = host?.venueFacilities(at: point) ?? []
+            default:
+                break
+            }
+            onSelectVenueFacilities(venueFacilities)
+            if !venueFacilities.isEmpty {
+                onSelectEventFeature([])
+                return
             }
             // An event layer feature under a tap that opens no table, user
             // or facility shows its detail. A hall's purpose gives way to
@@ -639,6 +669,12 @@ final class UnifiedMapHostView: UIView {
     /// Shows an event layer feature's detail from its VoiceOver button,
     /// matching a tap on it.
     var onActivateEventFeature: ((String) -> Void)?
+    /// Shows a base map facility group's detail from its VoiceOver button,
+    /// matching a tap on its icon.
+    var onActivateVenueFacilities: (([String]) -> Void)?
+    private var venueFacilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
+    private var venueFacilityAccessibilityTargets: [(id: String, frame: CGRect)] = []
+    private var venueFacilityAccessibilityKey: EventAccessibilityKey?
     private var eventAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private var eventAccessibilityTargets: [(id: String, frame: CGRect)] = []
     private var eventAccessibilityKey: EventAccessibilityKey?
@@ -1180,12 +1216,13 @@ final class UnifiedMapHostView: UIView {
     /// Finds the event features on screen again after a render that shows a
     /// change (`eventAccessibilityPending`), or after any full render.
     fileprivate func refreshEventAccessibilityIfPending(force: Bool) {
-        guard eventLayer != nil || eventAccessibilityPending,
+        guard eventLayer != nil || usesVectorBaseMap || eventAccessibilityPending,
             force || eventAccessibilityPending,
             let renderer = mapView.scene as? UnifiedBigSightScene
         else { return }
         eventAccessibilityPending = false
         eventAccessibilityKey = nil
+        venueFacilityAccessibilityKey = nil
         updateAccessibility(renderer: renderer, scope: renderer.scope)
     }
 
@@ -1257,6 +1294,80 @@ final class UnifiedMapHostView: UIView {
             }
         }
         return nil
+    }
+
+    /// The group of the base map facility icon under a tap, in a 44-point
+    /// target around the finger: the icon nearest to it. Empty when none.
+    func venueFacilities(at point: CGPoint) -> [String] {
+        guard usesVectorBaseMap else { return [] }
+        let target = CGRect(
+            x: point.x - HitArea.minimum / 2, y: point.y - HitArea.minimum / 2,
+            width: HitArea.minimum, height: HitArea.minimum)
+        let nearest = basemapView.visibleFeatures(in: target, styleLayerIdentifiers: [VectorVenueStyle.facilityIconLayerID])
+            .compactMap { feature -> (id: String, distance: CGFloat)? in
+                guard let id = Self.venueFeatureID(feature) else { return nil }
+                let center = basemapView.convert(feature.coordinate, toPointTo: self)
+                return (id, hypot(center.x - point.x, center.y - point.y))
+            }
+            .min { $0.distance < $1.distance }
+        return nearest.map { VenueFacilityDetails.groupIDs(of: $0.id) } ?? []
+    }
+
+    /// A base map feature's `id` property.
+    private static func venueFeatureID(_ feature: MLNFeature) -> String? {
+        (feature.attribute(forKey: "id") as? String) ?? (feature.identifier as? String)
+    }
+
+    /// One button per base map facility icon on screen, read with the halls
+    /// and the event layer, that opens its group's detail as a tap does.
+    private func venueFacilityAccessibilityElementsOnScreen() -> [MapVenueAccessibilityElement] {
+        guard usesVectorBaseMap, bounds.width > 1 else { return [] }
+        let key = EventAccessibilityKey(
+            camera: lastBasemapCamera, bounds: bounds, level: venueLevel, day: eventDay, time: eventTime,
+            publishedAt: eventLayer?.publishedAt ?? .distantPast
+        )
+        if key != venueFacilityAccessibilityKey {
+            venueFacilityAccessibilityKey = key
+            var frames: [String: CGRect] = [:]
+            var order: [String] = []
+            for feature in basemapView.visibleFeatures(in: bounds, styleLayerIdentifiers: [VectorVenueStyle.facilityIconLayerID]) {
+                guard let id = Self.venueFeatureID(feature), frames[id] == nil else { continue }
+                let center = basemapView.convert(feature.coordinate, toPointTo: self)
+                // An icon whose point is off screen is not read either.
+                guard bounds.contains(center) else { continue }
+                order.append(id)
+                frames[id] = CGRect(x: center.x, y: center.y, width: 0, height: 0)
+            }
+            venueFacilityAccessibilityTargets = order.compactMap { id in frames[id].map { (id, $0) } }
+        }
+        let minimumSide = MapChromeLayout.controlSize
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        return venueFacilityAccessibilityTargets.compactMap { target in
+            let ids = VenueFacilityDetails.groupIDs(of: target.id)
+            let details = VenueFacilityDetails.details(ids: ids, level: venueLevel, language: language)
+            guard let first = details.first else { return nil }
+            let element =
+                venueFacilityAccessibilityElements[target.id]
+                ?? MapVenueAccessibilityElement(accessibilityContainer: venueAccessibilityContainer)
+            venueFacilityAccessibilityElements[target.id] = element
+            // "Accessible toilet, Toilets (men)": every name of the group.
+            element.accessibilityLabel = details.map(\.title).joined(separator: ", ")
+            element.accessibilityValue = [first.kind, VenueLevels.accessibilityName(venueLevel)].joined(separator: ", ")
+            element.accessibilityHint = String(
+                localized: "Shows its details and official source.",
+                comment: "VoiceOver hint of a facility on the vector map: a toilet, a shop, first aid"
+            )
+            element.accessibilityTraits = .button
+            element.accessibilityIdentifier = "map-venue-facility-\(target.id)"
+            element.accessibilityFrameInContainerSpace = target.frame.insetBy(
+                dx: min(0, (target.frame.width - minimumSide) / 2),
+                dy: min(0, (target.frame.height - minimumSide) / 2)
+            )
+            element.onActivate = { [weak self] in
+                self?.onActivateVenueFacilities?(ids)
+            }
+            return element
+        }
     }
 
     /// The event layer features on screen, for VoiceOver: each feature
@@ -1508,6 +1619,7 @@ final class UnifiedMapHostView: UIView {
             elements.append(element)
         }
         elements += eventAccessibilityElementsOnScreen()
+        elements += venueFacilityAccessibilityElementsOnScreen()
         // Read badges top to bottom, then leading to trailing.
         elements.sort { lhs, rhs in
             let left = lhs.accessibilityFrameInContainerSpace
