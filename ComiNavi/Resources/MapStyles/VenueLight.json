@@ -1436,11 +1436,13 @@
           "Americana-Regular"
         ],
         "text-size": 11,
-        "text-offset": [
-          0,
-          1.1
+        "text-variable-anchor": [
+          "top",
+          "bottom",
+          "left",
+          "right"
         ],
-        "text-anchor": "top",
+        "text-radial-offset": 1.1,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
         "text-allow-overlap": false,
@@ -1730,6 +1732,339 @@
         "text-color": "hsl(220, 18%, 18%)",
         "text-halo-color": "hsl(0, 0%, 100%)",
         "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-table-blocker",
+      "type": "symbol",
+      "source": "venue-tables",
+      "minzoom": 16,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "table"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "table"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "M",
+        "text-font": [
+          "Americana-Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "exponential",
+            2
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          6.7905e-05,
+          24,
+          1139.254
+        ],
+        "text-padding": 0,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": true,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-opacity": 0
+      }
+    },
+    {
+      "id": "venue-dot-blocker",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "doorway",
+              "vertical",
+              "facility"
+            ],
+            true,
+            false
+          ],
+          [
+            "!",
+            [
+              "all",
+              [
+                "==",
+                [
+                  "get",
+                  "class"
+                ],
+                "facility"
+              ],
+              [
+                "match",
+                [
+                  "get",
+                  "kind"
+                ],
+                [
+                  "station",
+                  "stationExit"
+                ],
+                true,
+                false
+              ]
+            ]
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "doorway",
+              "vertical",
+              "facility"
+            ],
+            true,
+            false
+          ],
+          [
+            "!",
+            [
+              "all",
+              [
+                "==",
+                [
+                  "get",
+                  "class"
+                ],
+                "facility"
+              ],
+              [
+                "match",
+                [
+                  "get",
+                  "kind"
+                ],
+                [
+                  "station",
+                  "stationExit"
+                ],
+                true,
+                false
+              ]
+            ]
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "M",
+        "text-font": [
+          "Americana-Regular"
+        ],
+        "text-size": [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          "doorway",
+          10,
+          "vertical",
+          23,
+          15
+        ],
+        "text-padding": 0,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": true,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-opacity": 0
+      }
+    },
+    {
+      "id": "venue-station-blocker",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            true,
+            false
+          ]
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "facility"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "station",
+              "stationExit"
+            ],
+            true,
+            false
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "M",
+        "text-font": [
+          "Americana-Regular"
+        ],
+        "text-size": 18,
+        "text-padding": 0,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": true,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-opacity": 0
+      }
+    },
+    {
+      "id": "venue-event-entrance-blocker",
+      "type": "symbol",
+      "source": "venue-event",
+      "minzoom": 15,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "entrance"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "entrance"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "M",
+        "text-font": [
+          "Americana-Regular"
+        ],
+        "text-size": 18,
+        "text-padding": 0,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": true,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-opacity": 0
       }
     },
     {

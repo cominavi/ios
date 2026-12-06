@@ -162,6 +162,12 @@ GEO_TEXT_CAP_ZOOM = 19.5
 # Tables, block letters and hall codes appear from this zoom; hall names at
 # the hall's middle give way to them.
 TABLE_ZOOM = 16
+# The largest table edge in the registrations (C104 and C108: 1.9-2.4 m).
+TABLE_METERS = 2.4
+# A blocker's em, in table edges: the glyph's collision box is about 0.8 em
+# wide and 1.2 em high, and must hold the table at any camera bearing
+# (its diagonal, 1.42 table edges, up to the width).
+TABLE_BLOCKER_EM = 1.8
 HALL_CODE_CAP_POINTS = 22
 
 
@@ -190,6 +196,33 @@ def geo_text_size(zoom_from: float = 15, cap_points: float | None = None) -> lis
     for zoom in zooms:
         stops += [zoom, at(zoom)]
     return ["interpolate", ["exponential", 2], ["zoom"], *stops, 24, at(GEO_TEXT_CAP_ZOOM)]
+
+
+def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[str, Any]]:
+    def box(size: Any) -> dict[str, Any]:
+        return {
+            "text-field": "M", "text-font": REGULAR, "text-size": size, "text-padding": 0,
+            "text-rotation-alignment": "viewport", "text-pitch-alignment": "viewport",
+            "text-allow-overlap": True, "text-ignore-placement": False,
+        }
+
+    hidden = {"text-opacity": 0}
+    table_size = [
+        "interpolate", ["exponential", 2], ["zoom"],
+        0, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0, 9),
+        24, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0 * 2**24, 3),
+    ]
+    # Dot diameters (radius and stroke, doubled) over 0.8, the glyph's width.
+    dot_size = ["match", ["get", "class"], "doorway", 10, "vertical", 23, 15]
+    return [
+        layer("venue-table-blocker", "symbol", "venue-tables", TABLE_ZOOM, ["==", ["get", "kind"], "table"],
+              layout=box(table_size), paint=hidden),
+        layer("venue-dot-blocker", "symbol", "venue-base", 16.5,
+              ["all", ["match", ["get", "class"], ["doorway", "vertical", "facility"], True, False], ["!", facility_station]],
+              layout=box(dot_size), paint=hidden),
+        layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(18), paint=hidden),
+        layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(18), paint=hidden),
+    ]
 
 
 def layers(c: dict[str, str]) -> list[dict[str, Any]]:
@@ -389,7 +422,12 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             "venue-base",
             18,
             facility_other,
-            layout={"text-field": ["get", "label"], "text-font": REGULAR, "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", **upright},
+            # Below its dot, else beside or above it: the first anchor whose
+            # box is free of tables, dots and other labels.
+            layout={
+                "text-field": ["get", "label"], "text-font": REGULAR, "text-size": 11,
+                "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.1, **upright,
+            },
             paint={"text-color": c["facility"], **halo},
         ),
         layer(
@@ -433,6 +471,16 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 15, 12, 18, 16], **upright},
             paint={"text-color": c["text"], **halo},
         ),
+        # Collision blockers, invisible: a box on every table and every dot,
+        # placed before the labels below them (MapLibre places the higher
+        # symbol layer first). A blocker is always drawn
+        # (`text-allow-overlap`) and keeps its box (`text-ignore-placement`
+        # false), so no label of a lower layer covers a table or a dot; a
+        # label with no free place is dropped. Circle layers take no part in
+        # the collision, so the dots need their own boxes. The runtime's
+        # hall codes and block letters, above, already stand clear of the
+        # tables. "M" is a glyph every font has.
+        *blockers(c, layer, facility_station),
         # From the runtime source: the name of a hall without tables, the
         # hall's code ("E1") in its largest free spot, and the block letters
         # beside their runs of tables, placed before every other label. Codes

@@ -225,7 +225,7 @@ function tableFeatures() {
       out.push({
         type: "Feature",
         geometry: { type: "Polygon", coordinates: [ring] },
-        properties: { levels, block: t.block, space: t.space, hallId: t.hallId, label: `${t.block}${String(t.space).padStart(2, "0")}` },
+        properties: { kind: "table", levels, block: t.block, space: t.space, hallId: t.hallId, label: `${t.block}${String(t.space).padStart(2, "0")}` },
       });
     }
   }
