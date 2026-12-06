@@ -1132,7 +1132,12 @@ final class UnifiedMapHostView: UIView {
         // the frame passes before a slow tile shows the change.
         eventAccessibilitySettle?.cancel()
         let settle = DispatchWorkItem { [weak self] in
-            self?.refreshEventAccessibilityIfPending(force: true)
+            guard let self else { return }
+            // The frame passes still run after this one: a later frame may
+            // show the change first.
+            let pending = self.eventAccessibilityPending
+            self.refreshEventAccessibilityIfPending(force: true)
+            self.eventAccessibilityPending = pending
         }
         eventAccessibilitySettle = settle
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: settle)
