@@ -569,6 +569,7 @@ final class CatalogLibrary {
             case .failure(let error):
                 Self.logListFailure(error)
                 self.eventListRefreshFailed = true
+                self.eventsRefreshedAt = nil
             }
         }
     }
@@ -617,8 +618,8 @@ final class CatalogLibrary {
         updateTasks[event] = task
     }
 
-    /// For a return to the foreground: asks for the list unless a request
-    /// succeeded in the last few minutes.
+    /// For a return to the foreground: asks for the list unless the last
+    /// request succeeded in the last few minutes.
     func refreshEventsIfStale() {
         if let eventsRefreshedAt,
            isRecent(eventsRefreshedAt, within: Self.eventListLifetime)

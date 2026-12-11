@@ -278,6 +278,10 @@ final class CatalogListRefreshTests: XCTestCase {
 
         library.refreshEvents()
         XCTAssertTrue(library.isRefreshingEvents, "Try Again has no limit")
+        await source.answerList(.failure(URLError(.timedOut)))
+        try await waitUntil("the failure shows") { library.eventListRefreshFailed }
+        library.refreshEventsIfStale()
+        XCTAssertTrue(library.isRefreshingEvents, "A failure ends the limit of an earlier success")
         library.reset()
     }
 
