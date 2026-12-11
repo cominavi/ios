@@ -2333,6 +2333,8 @@ final class UnifiedBigSightScene: SKScene {
     /// Halls whose badge faded only because the vector map names them. They
     /// keep their VoiceOver button.
     private var vectorFadedVenueIDs: Set<Int> = []
+    /// The hall badges giving way to the vector hall names.
+    private var hallBadgeFade = HallBadgeFade()
     var isRasterVenueHidden: Bool { staticRoot.isHidden }
     var onViewportChange: ((CatalogMapViewport) -> Void)?
     var onCameraChange: (() -> Void)?
@@ -2587,6 +2589,7 @@ final class UnifiedBigSightScene: SKScene {
     override func update(_ currentTime: TimeInterval) {
         super.update(currentTime)
         advancePanInertia(at: currentTime)
+        if hallBadgeFade.isRunning { applyLevelOfDetail() }
     }
 
     override func didFinishUpdate() {
@@ -3566,7 +3569,10 @@ final class UnifiedBigSightScene: SKScene {
         // give way to the names.
         let vectorBadgeOpacity =
             drawsVenueFromVectorMap
-            ? CGFloat(VectorVenueZoom.hallBadgeOpacity(mapZoom: basemapCamera.zoomLevel)) : 1
+            ? CGFloat(
+                hallBadgeFade.update(
+                    mapZoom: basemapCamera.zoomLevel, time: CACurrentMediaTime(), animated: !reduceMotion)
+            ) : 1
         pedestrianRoot.alpha = UnifiedMapLevelOfDetail.opacity(
             at: zoom,
             minimumZoom: 0,

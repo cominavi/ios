@@ -431,13 +431,47 @@ final class VectorBaseMapTests: XCTestCase {
     // MARK: Zoom
 
     func testHallBadgesGiveWayToVectorHallNames() {
-        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: 14), 1)
-        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: 14.75), 0.5, accuracy: 0.001)
-        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: VectorVenueZoom.hallLabels), 0)
-        XCTAssertEqual(VectorVenueZoom.hallBadgeOpacity(mapZoom: 18), 0)
+        XCTAssertTrue(VectorVenueZoom.showsHallBadges(mapZoom: 14))
+        XCTAssertTrue(VectorVenueZoom.showsHallBadges(mapZoom: 14.99))
+        XCTAssertFalse(VectorVenueZoom.showsHallBadges(mapZoom: VectorVenueZoom.hallLabels))
+        XCTAssertFalse(VectorVenueZoom.showsHallBadges(mapZoom: 18))
         let style = try? VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         let hallLabel = (style?["layers"] as? [[String: Any]])?.first { $0["id"] as? String == "venue-hall-label" }
         XCTAssertEqual(hallLabel?["minzoom"] as? Double, VectorVenueZoom.hallLabels)
+    }
+
+    /// No zoom leaves the hall badges half transparent: the iPhone overview
+    /// (about zoom 14.7) showed them at half opacity with the zoom-span fade.
+    /// The badges are opaque below zoom 15 and gone from it, and a change
+    /// runs over a short time instead.
+    func testHallBadgesAreNeverHalfTransparentAtRest() {
+        var fade = HallBadgeFade()
+        XCTAssertEqual(fade.update(mapZoom: 14.75, time: 10, animated: true), 1)
+        XCTAssertFalse(fade.isRunning)
+        XCTAssertEqual(fade.update(mapZoom: 14.75, time: 60, animated: true), 1)
+    }
+
+    func testHallBadgesFadeOverTimeWhenTheNamesTakeOver() {
+        var fade = HallBadgeFade()
+        _ = fade.update(mapZoom: 14, time: 0, animated: true)
+        XCTAssertEqual(fade.update(mapZoom: 15.2, time: 1, animated: true), 1, accuracy: 0.001)
+        XCTAssertTrue(fade.isRunning)
+        XCTAssertEqual(fade.update(mapZoom: 15.2, time: 1 + HallBadgeFade.duration / 2, animated: true), 0.5, accuracy: 0.001)
+        XCTAssertEqual(fade.update(mapZoom: 15.2, time: 1 + HallBadgeFade.duration, animated: true), 0)
+        XCTAssertFalse(fade.isRunning)
+        // Back out: the badges return over the same time.
+        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 5, animated: true), 0)
+        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 5 + HallBadgeFade.duration, animated: true), 1)
+    }
+
+    /// The first value is the one for the first camera, with no fade: the
+    /// iPad opens above zoom 15 and never shows the badges.
+    func testTheFirstCameraAndReduceMotionTakeNoTime() {
+        var fade = HallBadgeFade()
+        XCTAssertEqual(fade.update(mapZoom: 15.4, time: 0, animated: true), 0)
+        XCTAssertFalse(fade.isRunning)
+        XCTAssertEqual(fade.update(mapZoom: 14, time: 1, animated: false), 1)
+        XCTAssertFalse(fade.isRunning)
     }
 
     // MARK: Scene
