@@ -327,6 +327,14 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   server; the app bundles the ranges that venue labels need (`0-255`,
   `8192-8447`, `65280-65535` of Americana Regular and Bold, `MapGlyphs/`) and
   serves them offline (`BundledMapGlyphs`).
+- MapLibre Native 6 places a device-font glyph half an em lower than a PBF
+  glyph, so in "東4ホール" the digit stood above the kana. The three hall
+  name layers draw their PBF glyphs from `Americana-Bold-LocalCJK` or, on
+  other floors, `Americana-Regular-LocalCJK`: the bundled Americana stacks
+  moved down by that half em (`Tools/MapGlyphs/make_baseline_glyphs.py`). The
+  app moves those labels up by it (`VectorVenueStyle.localCJKBaselineLayerIDs`).
+  Only the app's composed style does this; the style files and the web
+  preview keep the Americana stacks, because GL JS has no such offset.
 
 ## Zoom rules
 
