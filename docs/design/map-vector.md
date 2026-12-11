@@ -20,6 +20,10 @@ Tables themselves are never stored in our files. The app and the preview tool
 read them from the user's Circle.ms catalog (`ComiketLayoutWC`) and place them
 through the registration.
 
+`ComiketLayoutWC` lists the tables of every day of the event. The app leaves out
+a block that has no `ComiketMappingWC` row for the selected day, as the official
+map of that day does. The preview tool draws every block.
+
 All geometry is GeoJSON (RFC 7946): WGS 84, `[longitude, latitude]`, at most 7
 decimal places (about 1 cm). Polygons are closed, outer ring counter-clockwise.
 
