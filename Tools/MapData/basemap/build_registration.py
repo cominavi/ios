@@ -169,6 +169,33 @@ ACROSS_PARTITION = {109: {"E2": [
     ("ス", "E1", "On the E1 side of the open partition's pillars on the official map; the catalog gives it to 東２"),
 ]}}
 
+# The movable partitions that a Comiket opens, read on 2026-12-11 from the
+# venue maps in its catalog notes (CtlgNotes; the printed page). Those maps
+# draw a closed partition as a line across the halls: C104's between S1 and S2,
+# which were a cosplay area and changing rooms. No line means open. The hall
+# maps (LWMP) agree where a hall has tables: no wall, and tables on or beside
+# the line. Event -> partition -> page.
+#
+# C108 and C109 draw E4-E6 as a building site, which does not tell whether
+# their partitions are open, so they are not listed and stay walls.
+OPEN_PARTITIONS = {
+    104: {"e1-e2": 13, "e2-e3": 13, "e4-e5": 13, "e5-e6": 13, "s3-s4": 15, "w3-w4": 15},
+    108: {"e1-e2": 13, "e2-e3": 13, "s1-s2": 14, "s3-s4": 15, "w3-w4": 15},
+    109: {"e1-e2": 13, "e2-e3": 13, "s1-s2": 14, "s3-s4": 15, "w3-w4": 15},
+}
+PARTITIONS_CHECKED_ON = "2026-12-11"
+
+
+def open_partitions(event):
+    url = f"https://www.comiket.co.jp/info-a/C{event}/C{event}CtlgNotes.pdf"
+    return [
+        {"partition": f"partition.{pair}",
+         "source": {"kind": "official", "url": url, "page": page, "note": "The venue map draws no wall between the halls"},
+         "checkedOn": PARTITIONS_CHECKED_ON}
+        for pair, page in OPEN_PARTITIONS.get(event, {}).items()
+    ]
+
+
 # Where the official map is not to scale along a wall, the tables against that
 # wall get their own transform (`regions`). Every fit has no shear (see
 # `mapdata.fit_orthogonal`), so a table stays a rectangle. Event -> hall code
@@ -482,6 +509,8 @@ def build(event, catalog_path, like=None):
         "comiketNo": event,
         "catalogSha256": mapdata.sha256_file(mapdata.Path(catalog_path)),
         "halls": halls,
+        # The event's own, never `--like`'s: another Comiket can close one.
+        **({"openPartitions": partitions} if (partitions := open_partitions(event)) else {}),
     }, missing
 
 

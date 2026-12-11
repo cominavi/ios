@@ -27,6 +27,7 @@ import math
 import sys
 
 CHECKED_ON = "2026-12-06"
+PARTITIONS_CHECKED_ON = "2026-12-11"
 
 PLAN_URL = "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf"
 AERIAL_URL = "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto"
@@ -286,6 +287,54 @@ HALLS = [
     ("S3", [4], "south", True, rect(409.5, 167.1, 450.0, 211.25)),
     ("S4", [4], "south", True, rect(409.5, 122.25, 450.0, 167.1)),
 ]
+
+# Pairs of halls that a movable partition (可動間仕切り) divides: the edge the
+# two rings share. Whether a Comiket opens one is in its registration
+# (`openPartitions`), not here.
+PARTITIONS = [("E1", "E2"), ("E2", "E3"), ("E4", "E5"), ("E5", "E6"), ("W3", "W4"), ("S1", "S2"), ("S3", "S4")]
+
+
+def _partition_pillars(hall, north, south, middle, west, bar_west):
+    """The fixed pieces on a partition line of E1-E6: the block at each end,
+    which holds the panels, and the short wall across the middle."""
+    return [
+        (f"pillar.{hall}-north", [1], "east", False, rect(west, north, west + 2.62, north + 3.56), "Block at the north end"),
+        (f"pillar.{hall}-middle", [1], "east", False, rect(bar_west, middle, bar_west + 4.15, middle + 0.69),
+         "Short wall across the partition line"),
+        (f"pillar.{hall}-south", [1], "east", False, rect(west, south, west + 2.62, south + 3.55), "Block at the south end"),
+    ]
+
+
+# Pieces that stay when a partition is open, read from the plan's line work.
+# (id, levels, building transform, inset4f, plan ring, note)
+PILLARS = [
+    *_partition_pillars("e1-e2", 405.16, 456.5, 432.27, 405.37, 404.64),
+    *_partition_pillars("e2-e3", 405.16, 456.5, 432.27, 346.4, 345.64),
+    *_partition_pillars("e4-e5", 493.63, 544.96, 520.72, 375.9, 375.14),
+    *_partition_pillars("e5-e6", 493.63, 544.96, 520.72, 316.92, 316.14),
+    ("pillar.w3-w4-west", [4], "west", True, rect(330.82, 280.87, 333.39, 285.06), "Stair core at the west end"),
+    ("pillar.w3-w4-east", [4], "west", True, rect(359.15, 280.87, 363.5, 285.0), "Block at the east end"),
+]
+
+
+def hall_walls(ring, shared):
+    """A hall's ring without the edges in `shared`: the runs of wall between them."""
+    edges = [(a, b) for a, b in zip(ring, ring[1:] + ring[:1])]
+    open_at = [i for i, edge in enumerate(edges) if frozenset(edge) in shared]
+    if not open_at:
+        return [ring + ring[:1]]
+    edges = edges[open_at[0] + 1:] + edges[:open_at[0]]
+    runs, run = [], []
+    for a, b in edges:
+        if frozenset((a, b)) in shared:
+            runs.append(run)
+            run = []
+        else:
+            run = run or [a]
+            run.append(b)
+    return [r for r in [*runs, run] if r]
+
+
 HALL_NAMES = {"E": ("東", "East"), "W": ("西", "West"), "S": ("南", "South")}
 
 # --- Walkways traced on the aerial photo -----------------------------------
@@ -1020,6 +1069,40 @@ def build(osm_path, paths_path, node_shifts=True):
         labels.append(feature(
             point(cx, cy), id=f"label.hall-{code.lower()}", **{"class": "label"}, labelFor=hid, levels=levels,
             name=name, source=plan_source(1, "Centre of the hall"), checkedOn=CHECKED_ON))
+
+    halls = {code: (levels, building, inset4f, ring) for code, levels, building, inset4f, ring in HALLS}
+    to_line = lambda points, building, inset4f: {  # noqa: E731
+        "type": "LineString",
+        "coordinates": [[round(c, 7) for c in plan_to_lnglat(x, y, building, inset4f=inset4f)] for x, y in points]}
+    shared = {}
+    for first, second in PARTITIONS:
+        levels, building, inset4f, ring = halls[first]
+        edges = [frozenset(e) for e in zip(ring, ring[1:] + ring[:1])]
+        other = halls[second][3]
+        common = [e for e in edges if e in {frozenset(o) for o in zip(other, other[1:] + other[:1])}]
+        assert len(common) == 1 and halls[second][:3] == halls[first][:3], (first, second)
+        shared[first, second] = common[0]
+        pair = f"{first.lower()}-{second.lower()}"
+        features.append(feature(
+            to_line(sorted(common[0]), building, inset4f), id=f"partition.{pair}", **{"class": "partition"},
+            halls=[f"hall.{first.lower()}", f"hall.{second.lower()}"], levels=levels,
+            source=plan_source(1, "Movable partition" + ("; 4F inset of page 1" if inset4f else "")),
+            checkedOn=PARTITIONS_CHECKED_ON))
+    for code, (levels, building, inset4f, ring) in halls.items():
+        runs = hall_walls(ring, {edge for pair, edge in shared.items() if code in pair})
+        for index, run in enumerate(runs, 1):
+            features.append(feature(
+                to_line(run, building, inset4f), id=f"wall.{code.lower()}-{index}", **{"class": "wall"},
+                hall=f"hall.{code.lower()}", levels=levels,
+                source=plan_source(1, "The hall's walls, without its movable partitions"
+                                   + ("; 4F inset of page 1" if inset4f else "")),
+                checkedOn=PARTITIONS_CHECKED_ON))
+    for fid, levels, building, inset4f, ring, note in PILLARS:
+        features.append(feature(
+            polygon([plan_to_lnglat(x, y, building, inset4f=inset4f) for x, y in ring]), id=fid,
+            **{"class": "pillar"}, levels=levels,
+            source=plan_source(1, note + " of the partition" + ("; 4F inset of page 1" if inset4f else "")),
+            checkedOn=PARTITIONS_CHECKED_ON))
 
     for fid, kind, levels, page, building, ring, ja, en, note in WALKWAYS:
         lnglat = [plan_to_lnglat(x, y, building, page=page) for x, y in ring]

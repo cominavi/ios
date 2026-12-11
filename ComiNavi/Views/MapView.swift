@@ -613,6 +613,7 @@ struct MapView: View {
                     destination: model.destination,
                     locationFocusBottomInset: currentLocationMapBottomInset,
                     venueLevel: model.venueLevel,
+                    openPartitions: TableRegistration.bundled(comiketNo: model.eventNumber)?.openPartitions ?? [],
                     eventLayer: eventLayer,
                     eventDay: eventLayerDay,
                     onSelectEventFeature: { ids in

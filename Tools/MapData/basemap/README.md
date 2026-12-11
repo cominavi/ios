@@ -134,6 +134,29 @@ along the halls' long axis 2.2–3.0° off). On its long sides the strongest edg
 is often the hall roof behind the annex or a canopy in the loading yard, so a
 large offset there needs a look at the photo before a correction.
 
+### Movable partitions
+
+Seven pairs of halls share an edge that a movable partition (可動間仕切り)
+closes: E1|E2, E2|E3, E4|E5, E5|E6, W3|W4, S1|S2 and S3|S4 (`PARTITIONS`). The
+venue's facility pages name the partitions of the East and South Halls; the
+campus plan draws all seven as a thin line. `PILLARS` are the fixed pieces on
+those lines, read from the plan's line work. The round columns on the South
+Halls' lines are not drawn, as no hall's columns are.
+
+`OPEN_PARTITIONS` in `build_registration.py` lists the ones a Comiket opens,
+from the venue maps in its catalog notes. `CtlgNotes` draws a closed partition
+as a line, for example C104's between S1 (cosplay) and S2 (changing rooms):
+
+| | Open | Closed | Not known (drawn as a wall) |
+|---|---|---|---|
+| C104 | E1–E3, E4–E6, W3–W4, S3–S4 | S1–S2 | |
+| C108 | E1–E3, S1–S2, W3–W4, S3–S4 | | E4–E6, a building site |
+| C109 | E1–E3, S1–S2, W3–W4, S3–S4 | | E4–E6, a building site |
+
+The International Map PDFs are schematic and draw lines between E1, E2 and E3
+in C109. The hall maps decide there: they draw only the pillars and the bar,
+and tables stand on the line.
+
 ## Table registration
 
 ### A new Comiket: one command
@@ -151,7 +174,10 @@ python3 Tools/MapData/basemap/register_event.py --event 110 --catalog webcatalog
    hall at the same size and place (`MAP_LAYOUTS`), and that every block and
    space a region names is in that region's hall. If not, read the points from
    the new maps. The sizes do not show a block that moved, so compare the
-   table coordinates and the images with event M's too.
+   table coordinates and the images with event M's too. `--like` does not take
+   M's open partitions: read event N's from its catalog notes into
+   `OPEN_PARTITIONS[N]`. Without them the map draws walls there, and step 3
+   fails when a block stands across one.
 2. The registered halls (the catalog's halls with tables) must be the halls
    that the event layer gives to circles. `check.py` checks this too, for
    every registration with an event layer of its Comiket.

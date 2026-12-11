@@ -146,6 +146,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// The level the vector map shows (`VenueStyleFilter.levels`). The
     /// raster map has no levels and ignores it.
     var venueLevel = VenueStyleFilter.defaultLevel
+    /// The movable partitions that the Comiket opens
+    /// (`TableRegistration.openPartitions`), for the vector map.
+    var openPartitions: Set<String> = []
     /// The event layer the vector map draws, and the event day it draws
     /// (`EventLayerFeatures`). Nil draws none.
     var eventLayer: EventLayer? = nil
@@ -240,6 +243,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         renderer.onViewportChange = onViewportChange
         renderer.reduceMotion = reduceMotion || powerPolicy.suppressesNonessentialAnimation
         host.venueLevel = venueLevel
+        host.openPartitions = openPartitions
         host.updateEventLayer(eventLayer, day: eventDay)
         renderer.update(
             campus: campus,
@@ -637,6 +641,15 @@ final class UnifiedMapHostView: UIView {
             applyVenueFilters()
         }
     }
+
+    /// The movable partitions drawn as open; the others are walls.
+    var openPartitions: Set<String> = [] {
+        didSet {
+            guard openPartitions != oldValue else { return }
+            applyVenueFilters()
+        }
+    }
+
     /// The run-time venue sources made from the campus's tables
     /// (`VenueTableFeatures`), kept to fill a style that loads again.
     private(set) var venueTables: VenueTableFeatures.Output?
@@ -1194,6 +1207,7 @@ final class UnifiedMapHostView: UIView {
             day: eventDay,
             time: eventTime,
             hiddenFacilityIDs: hiddenFacilityIDs,
+            openPartitions: openPartitions,
             to: style
         )
         if Set(hiddenFacilityIDs) != self.hiddenFacilityIDs {

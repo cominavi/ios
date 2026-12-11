@@ -84,6 +84,9 @@ struct TableRegistration: Equatable, Sendable {
 
     let comiketNo: Int
     let halls: [Hall]
+    /// The base map `id`s of the movable partitions that this Comiket opens
+    /// (`partition.e1-e2`). The map draws every other partition as a wall.
+    var openPartitions: Set<String> = []
 
     func hall(areaID: Int) -> Hall? {
         halls.first { $0.areaID == areaID }
@@ -144,7 +147,13 @@ struct TableRegistration: Equatable, Sendable {
                         return Region(blocks: blocks, spaces: spaces, transform: try Transform(transform))
                     }
                 )
-            }
+            },
+            openPartitions: Set(
+                try ((object["openPartitions"] as? [[String: Any]]) ?? []).map { entry in
+                    guard let partition = entry["partition"] as? String
+                    else { throw LoadError.malformed("open partition without partition") }
+                    return partition
+                })
         )
     }
 

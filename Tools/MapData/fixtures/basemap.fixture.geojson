@@ -147,6 +147,48 @@
     {
       "type": "Feature",
       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.7943,
+            35.6283
+          ],
+          [
+            139.795,
+            35.6283
+          ],
+          [
+            139.795,
+            35.6294
+          ],
+          [
+            139.7943,
+            35.6294
+          ],
+          [
+            139.7943,
+            35.6283
+          ]
+        ]
+      },
+      "properties": {
+        "id": "wall.w1-1",
+        "class": "wall",
+        "hall": "hall.w1",
+        "levels": [
+          1
+        ],
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
@@ -184,6 +226,48 @@
           "ja": "西3ホール",
           "en": "West Hall 3"
         },
+        "source": {
+          "kind": "official",
+          "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
+          "page": 1
+        },
+        "checkedOn": "2026-12-06"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.7943,
+            35.6283
+          ],
+          [
+            139.795,
+            35.6283
+          ],
+          [
+            139.795,
+            35.6294
+          ],
+          [
+            139.7943,
+            35.6294
+          ],
+          [
+            139.7943,
+            35.6283
+          ]
+        ]
+      },
+      "properties": {
+        "id": "wall.w3-1",
+        "class": "wall",
+        "hall": "hall.w3",
+        "levels": [
+          4
+        ],
         "source": {
           "kind": "official",
           "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf",
