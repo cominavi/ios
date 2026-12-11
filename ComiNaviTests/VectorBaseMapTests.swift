@@ -294,10 +294,43 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual(VenueStyleFilter.filter(metadata: hall, level: 1, day: 2, time: "10:00").count, 3)
     }
 
+    /// The same case as `test_partition_layers_take_the_open_or_the_closed_ones`
+    /// in Tools/MapPreview/tests.
+    func testPartitionLayersTakeTheOpenOrTheClosedOnes() {
+        let isOpen: [Any] = ["in", ["get", "id"], ["literal", ["partition.a", "partition.b"]]]
+        for (side, expected) in [("open", isOpen), ("closed", ["!", isOpen])] {
+            let metadata: [String: Any] = ["cominavi:filter": true, "cominavi:partition": side]
+            let filter = VenueStyleFilter.filter(
+                metadata: metadata, level: 1, openPartitions: ["partition.b", "partition.a"])
+            XCTAssertEqual(json(filter.last as Any), json(expected), side)
+        }
+    }
+
+    /// Every partition a bundled Comiket opens is in the base map, so it
+    /// leaves the wall layer.
+    func testOpenPartitionsAreInTheBaseMap() throws {
+        let features = try XCTUnwrap(VenueBaseMap.load()["features"] as? [[String: Any]])
+        let partitions = Set(features.compactMap { feature -> String? in
+            let properties = feature["properties"] as? [String: Any]
+            return properties?["class"] as? String == "partition" ? properties?["id"] as? String : nil
+        })
+        for comiketNo in [104, 108, 109] {
+            let open = try XCTUnwrap(TableRegistration.bundled(comiketNo: comiketNo)).openPartitions
+            XCTAssertTrue(open.isSubset(of: partitions), "C\(comiketNo)")
+            XCTAssertTrue(open.contains("partition.e1-e2"), "C\(comiketNo)")
+        }
+        // Cosplay in South 1 and changing rooms in South 2.
+        XCTAssertFalse(try XCTUnwrap(TableRegistration.bundled(comiketNo: 104)).openPartitions.contains("partition.s1-s2"))
+        XCTAssertTrue(try XCTUnwrap(TableRegistration.bundled(comiketNo: 109)).openPartitions.contains("partition.s1-s2"))
+    }
+
     func testFiltersSurviveTheMapLibrePredicateRoundTrip() throws {
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         for level in VenueStyleFilter.levels {
-            for (id, filter) in VectorVenueStyle.filters(venue: venue, level: level, day: 2) {
+            let all = [Set<String>(), ["partition.e1-e2", "partition.s1-s2"]].flatMap {
+                VectorVenueStyle.filters(venue: venue, level: level, day: 2, openPartitions: $0)
+            }
+            for (id, filter) in all {
                 let predicate = NSPredicate(mglJSONObject: filter)
                 let back = try XCTUnwrap(predicate.mgl_jsonExpressionObject as? [Any], id)
                 XCTAssertTrue(json(back).contains("\"levels\""), "\(id): \(json(back))")

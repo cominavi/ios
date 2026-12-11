@@ -50,6 +50,9 @@
                 "site",
                 "building",
                 "hall",
+                "wall",
+                "partition",
+                "pillar",
                 "walkway",
                 "doorway",
                 "vertical",
@@ -149,6 +152,97 @@
                     "pattern": "^(E[1-8]|W[1-4]|S[1-4])$"
                   }
                 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "wall"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/lineString"
+              },
+              "properties": {
+                "required": [
+                  "hall"
+                ],
+                "properties": {
+                  "hall": {
+                    "$ref": "common.v1.schema.json#/$defs/id"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "partition"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/lineString"
+              },
+              "properties": {
+                "required": [
+                  "halls"
+                ],
+                "properties": {
+                  "halls": {
+                    "description": "The two halls that the movable partition divides",
+                    "type": "array",
+                    "items": {
+                      "$ref": "common.v1.schema.json#/$defs/id"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "class": {
+                    "const": "pillar"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "$ref": "common.v1.schema.json#/$defs/polygon"
+              },
+              "properties": {
+                "required": [],
+                "properties": {}
               }
             }
           }

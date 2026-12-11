@@ -230,6 +230,8 @@ def save_registration(payload: Any) -> dict[str, Any]:
             "hall": hall["hall"],
             **_fitted(hall),
             "checkedOn": hall.get("checkedOn") or date.today().isoformat(),
+            # Not edited in the page: passes through, and the checks read it.
+            **({"acrossPartition": hall["acrossPartition"]} if hall.get("acrossPartition") else {}),
         }
         # The page edits the hall's own points; regions pass through, refitted.
         regions = [
@@ -254,6 +256,7 @@ def save_registration(payload: Any) -> dict[str, Any]:
             payload.get("catalogConfirmed") is True,
         ),
         "halls": sorted(halls, key=lambda h: h["areaId"]),
+        **({"openPartitions": payload["openPartitions"]} if payload.get("openPartitions") else {}),
     }
     basemap = mapdata.load_json(SETTINGS.base_map)
     found = checks.errors(checks.check_registration(document, "registration", basemap))

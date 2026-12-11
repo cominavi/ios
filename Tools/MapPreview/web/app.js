@@ -351,10 +351,15 @@ function collection(features) {
   return { type: "FeatureCollection", features };
 }
 
+// The movable partitions that the Comiket opens.
+function openPartitions() {
+  return (state.registration?.openPartitions || []).map((p) => p.partition);
+}
+
 // Style ----------------------------------------------------------------------
 
 // The same composition as make_styles.venue_filter; the app ports it in #79.
-function venueFilter(metadata, level, day, time) {
+function venueFilter(metadata, level, day, time, openPartitions = []) {
   const onLevel = ["in", level, ["get", "levels"]];
   const parts = ["all", metadata["cominavi:filter"], metadata["cominavi:level"] === "off" ? ["!", onLevel] : onLevel];
   if (metadata["cominavi:day"]) {
@@ -363,6 +368,10 @@ function venueFilter(metadata, level, day, time) {
       parts.push(["any", ["!", ["has", "from"]], ["<=", ["get", "from"], time]]);
       parts.push(["any", ["!", ["has", "until"]], [">", ["get", "until"], time]]);
     }
+  }
+  if (metadata["cominavi:partition"]) {
+    const isOpen = ["in", ["get", "id"], ["literal", [...openPartitions].sort()]];
+    parts.push(metadata["cominavi:partition"] === "open" ? isOpen : ["!", isOpen]);
   }
   return parts;
 }
@@ -412,7 +421,7 @@ function composeStyle() {
     style.sources[name] = { ...source, data: data[name] };
   }
   for (const layer of venue.layers) {
-    layer.filter = venueFilter(layer.metadata, state.level, state.day, state.time);
+    layer.filter = venueFilter(layer.metadata, state.level, state.day, state.time, openPartitions());
     if (layer.type === "fill") {
       layer.paint = { ...layer.paint, "fill-opacity": (layer.paint["fill-opacity"] ?? 1) * state.opacity.fill };
     }
@@ -490,7 +499,7 @@ function refreshData() {
 
 function refreshFilters() {
   for (const layer of state.venueStyles[state.theme].layers) {
-    if (map.getLayer(layer.id)) map.setFilter(layer.id, venueFilter(layer.metadata, state.level, state.day, state.time));
+    if (map.getLayer(layer.id)) map.setFilter(layer.id, venueFilter(layer.metadata, state.level, state.day, state.time, openPartitions()));
   }
   map.getSource("venue-hall-use")?.setData(collection(hallUseFeatures()));
 }

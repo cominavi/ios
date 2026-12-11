@@ -208,6 +208,34 @@ def _hall_corner_problems(document: Any, file: str) -> list[Problem]:
     return problems
 
 
+def _line_edges(line: Sequence[Sequence[float]]) -> Counter:
+    return Counter(frozenset((tuple(a), tuple(b))) for a, b in zip(line, line[1:]))
+
+
+def _hall_wall_problems(document: Any, file: str) -> list[Problem]:
+    """The map draws a hall's `wall` lines and partitions, not its polygon:
+    together they must be the polygon's ring, each edge once."""
+    problems = []
+    halls = _ids(document, "hall")
+    drawn: dict[str, Counter] = {hall: Counter() for hall in halls}
+    for feature in _features(document):
+        props = _props(feature)
+        if props.get("class") not in ("wall", "partition"):
+            continue
+        owners = [props.get("hall")] if props["class"] == "wall" else props.get("halls") or []
+        for owner in owners:
+            if owner not in halls:
+                problems.append(Problem(file, str(props.get("id")), f"{owner!r} is not a hall in the base map"))
+                continue
+            if sorted(props.get("levels") or []) != sorted(_props(halls[owner]).get("levels") or []):
+                problems.append(Problem(file, str(props.get("id")), f"is not on the levels of {owner!r}"))
+            drawn[owner] += _line_edges(feature["geometry"]["coordinates"])
+    for hall, edges in drawn.items():
+        if edges != _line_edges(halls[hall]["geometry"]["coordinates"][0]):
+            problems.append(Problem(file, hall, "its walls and partitions are not its outline"))
+    return problems
+
+
 def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     """Schema, unique ids, closed rings, and references that resolve."""
     problems = schema_problems("basemap", document, file)
@@ -218,6 +246,7 @@ def check_basemap(document: Any, file: str = "base map") -> list[Problem]:
     problems += id_problems
     problems += geometry_problems(document, file)
     problems += _hall_corner_problems(document, file)
+    problems += _hall_wall_problems(document, file)
 
     for feature in _features(document):
         props = _props(feature)
@@ -700,6 +729,13 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
     if problems:
         return problems
     base_ids = _ids(basemap) if basemap is not None else {}
+    open_pairs = set()
+    for entry in document.get("openPartitions") or []:
+        feature = base_ids.get(entry["partition"])
+        if basemap is not None and (feature is None or _props(feature).get("class") != "partition"):
+            problems.append(Problem(file, entry["partition"], "is not a partition in the base map"))
+        elif feature is not None:
+            open_pairs.add(frozenset(_props(feature)["halls"]))
     for hall in document.get("halls", []):
         if not isinstance(hall, dict):
             continue
@@ -708,6 +744,10 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
             feature = base_ids.get(hall.get("hall"))
             if feature is None or _props(feature).get("class") != "hall":
                 problems.append(Problem(file, where, f"hall {hall.get('hall')!r} is not a hall in the base map"))
+            for entry in hall.get("acrossPartition") or []:
+                if frozenset((hall.get("hall"), entry["hall"])) not in open_pairs:
+                    problems.append(Problem(file, where, f"block {'/'.join(entry['blocks'])} stands across the partition to {entry['hall']!r}, "
+                                            "which openPartitions does not list"))
         problems.extend(_check_fit(hall, file, where))
         for index, region in enumerate(hall.get("regions") or []):
             if isinstance(region, dict):

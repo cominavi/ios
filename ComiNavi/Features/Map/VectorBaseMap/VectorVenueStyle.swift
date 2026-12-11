@@ -416,13 +416,15 @@ enum VectorVenueStyle {
         level: Int,
         day: Int?,
         time: String? = nil,
-        hiddenFacilityIDs: [String] = []
+        hiddenFacilityIDs: [String] = [],
+        openPartitions: Set<String> = []
     ) -> [(id: String, filter: [Any])] {
         ((venue["layers"] as? [[String: Any]]) ?? []).compactMap { layer in
             guard let id = layer["id"] as? String,
                 let metadata = layer["metadata"] as? [String: Any]
             else { return nil }
-            var filter = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
+            var filter = VenueStyleFilter.filter(
+                metadata: metadata, level: level, day: day, time: time, openPartitions: openPartitions)
             if facilityLayerIDs.contains(id), !hiddenFacilityIDs.isEmpty {
                 // A hidden group leader's open members draw on their own.
                 filter = FacilityIcons.filter(filter, showingMembersOf: hiddenFacilityIDs)
@@ -481,12 +483,16 @@ enum VectorVenueStyle {
         day: Int? = nil,
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
+        openPartitions: Set<String> = [],
         to style: MLNStyle,
         bundle: Bundle = .main
     ) {
         guard var venue = try? loadStyle(named: venueStyleName(for: .light), bundle: bundle) else { return }
         venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
-        for (id, filter) in filters(venue: venue, level: level, day: day, time: time, hiddenFacilityIDs: hiddenFacilityIDs) {
+        for (id, filter) in filters(
+            venue: venue, level: level, day: day, time: time,
+            hiddenFacilityIDs: hiddenFacilityIDs, openPartitions: openPartitions)
+        {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)
         }

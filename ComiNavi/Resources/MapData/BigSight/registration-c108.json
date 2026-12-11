@@ -1177,5 +1177,57 @@
    "rmsMeters": 0.003,
    "checkedOn": "2026-12-06"
   }
+ ],
+ "openPartitions": [
+  {
+   "partition": "partition.e1-e2",
+   "source": {
+    "kind": "official",
+    "url": "https://www.comiket.co.jp/info-a/C108/C108CtlgNotes.pdf",
+    "page": 13,
+    "note": "The venue map draws no wall between the halls"
+   },
+   "checkedOn": "2026-12-11"
+  },
+  {
+   "partition": "partition.e2-e3",
+   "source": {
+    "kind": "official",
+    "url": "https://www.comiket.co.jp/info-a/C108/C108CtlgNotes.pdf",
+    "page": 13,
+    "note": "The venue map draws no wall between the halls"
+   },
+   "checkedOn": "2026-12-11"
+  },
+  {
+   "partition": "partition.s1-s2",
+   "source": {
+    "kind": "official",
+    "url": "https://www.comiket.co.jp/info-a/C108/C108CtlgNotes.pdf",
+    "page": 14,
+    "note": "The venue map draws no wall between the halls"
+   },
+   "checkedOn": "2026-12-11"
+  },
+  {
+   "partition": "partition.s3-s4",
+   "source": {
+    "kind": "official",
+    "url": "https://www.comiket.co.jp/info-a/C108/C108CtlgNotes.pdf",
+    "page": 15,
+    "note": "The venue map draws no wall between the halls"
+   },
+   "checkedOn": "2026-12-11"
+  },
+  {
+   "partition": "partition.w3-w4",
+   "source": {
+    "kind": "official",
+    "url": "https://www.comiket.co.jp/info-a/C108/C108CtlgNotes.pdf",
+    "page": 15,
+    "note": "The venue map draws no wall between the halls"
+   },
+   "checkedOn": "2026-12-11"
+  }
  ]
 }

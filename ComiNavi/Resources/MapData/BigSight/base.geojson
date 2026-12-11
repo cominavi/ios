@@ -2247,6 +2247,1718 @@
   {
    "type": "Feature",
    "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7977578,
+      35.6305198
+     ],
+     [
+      139.7972109,
+      35.6311935
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.e1-e2",
+    "class": "partition",
+    "halls": [
+     "hall.e1",
+     "hall.e2"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7985879,
+      35.630965
+     ],
+     [
+      139.798041,
+      35.6316387
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.e2-e3",
+    "class": "partition",
+    "halls": [
+     "hall.e2",
+     "hall.e3"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7972887,
+      35.6318313
+     ],
+     [
+      139.7967418,
+      35.6325051
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.e4-e5",
+    "class": "partition",
+    "halls": [
+     "hall.e4",
+     "hall.e5"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7981191,
+      35.6322766
+     ],
+     [
+      139.7975722,
+      35.6329503
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.e5-e6",
+    "class": "partition",
+    "halls": [
+     "hall.e5",
+     "hall.e6"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7958779,
+      35.6291119
+     ],
+     [
+      139.7954038,
+      35.6288551
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.w3-w4",
+    "class": "partition",
+    "halls": [
+     "hall.w3",
+     "hall.w4"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7958645,
+      35.6271537
+     ],
+     [
+      139.7952915,
+      35.626843
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.s1-s2",
+    "class": "partition",
+    "halls": [
+     "hall.s1",
+     "hall.s2"
+    ],
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.795867,
+      35.6271475
+     ],
+     [
+      139.7952939,
+      35.6268368
+     ]
+    ]
+   },
+   "properties": {
+    "id": "partition.s3-s4",
+    "class": "partition",
+    "halls": [
+     "hall.s3",
+     "hall.s4"
+    ],
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Movable partition; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7977578,
+      35.6305198
+     ],
+     [
+      139.7977202,
+      35.6304997
+     ],
+     [
+      139.7977567,
+      35.6304548
+     ],
+     [
+      139.7974249,
+      35.6302769
+     ],
+     [
+      139.7973885,
+      35.6303218
+     ],
+     [
+      139.7972969,
+      35.6302726
+     ],
+     [
+      139.7973333,
+      35.6302277
+     ],
+     [
+      139.7969368,
+      35.6300151
+     ],
+     [
+      139.7968924,
+      35.6300699
+     ],
+     [
+      139.7968797,
+      35.6300631
+     ],
+     [
+      139.7966415,
+      35.6303566
+     ],
+     [
+      139.7967084,
+      35.6303924
+     ],
+     [
+      139.796652,
+      35.6304618
+     ],
+     [
+      139.7965852,
+      35.630426
+     ],
+     [
+      139.7963558,
+      35.6307085
+     ],
+     [
+      139.7964227,
+      35.6307444
+     ],
+     [
+      139.7964077,
+      35.6307628
+     ],
+     [
+      139.7972109,
+      35.6311935
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e1-1",
+    "class": "wall",
+    "hall": "hall.e1",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7972109,
+      35.6311935
+     ],
+     [
+      139.798041,
+      35.6316387
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e2-1",
+    "class": "wall",
+    "hall": "hall.e2",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7985879,
+      35.630965
+     ],
+     [
+      139.7985504,
+      35.6309449
+     ],
+     [
+      139.7985869,
+      35.6309
+     ],
+     [
+      139.7982549,
+      35.6307219
+     ],
+     [
+      139.7982184,
+      35.6307668
+     ],
+     [
+      139.798127,
+      35.6307178
+     ],
+     [
+      139.7981634,
+      35.6306729
+     ],
+     [
+      139.7978315,
+      35.6304949
+     ],
+     [
+      139.7977951,
+      35.6305398
+     ],
+     [
+      139.7977578,
+      35.6305198
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e2-2",
+    "class": "wall",
+    "hall": "hall.e2",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.798041,
+      35.6316387
+     ],
+     [
+      139.7988425,
+      35.6320685
+     ],
+     [
+      139.7988508,
+      35.6320583
+     ],
+     [
+      139.7989219,
+      35.6320964
+     ],
+     [
+      139.7991579,
+      35.6318056
+     ],
+     [
+      139.7990869,
+      35.6317675
+     ],
+     [
+      139.7991432,
+      35.6316981
+     ],
+     [
+      139.7992143,
+      35.6317362
+     ],
+     [
+      139.7994525,
+      35.6314427
+     ],
+     [
+      139.7994396,
+      35.6314358
+     ],
+     [
+      139.799484,
+      35.631381
+     ],
+     [
+      139.7990853,
+      35.6311672
+     ],
+     [
+      139.7990488,
+      35.6312121
+     ],
+     [
+      139.7989572,
+      35.631163
+     ],
+     [
+      139.7989937,
+      35.6311181
+     ],
+     [
+      139.7986616,
+      35.6309401
+     ],
+     [
+      139.7986252,
+      35.630985
+     ],
+     [
+      139.7985879,
+      35.630965
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e3-1",
+    "class": "wall",
+    "hall": "hall.e3",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7972887,
+      35.6318313
+     ],
+     [
+      139.7964858,
+      35.6314008
+     ],
+     [
+      139.7959389,
+      35.6320745
+     ],
+     [
+      139.7967418,
+      35.6325051
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e4-1",
+    "class": "wall",
+    "hall": "hall.e4",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7967418,
+      35.6325051
+     ],
+     [
+      139.7975722,
+      35.6329503
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e5-1",
+    "class": "wall",
+    "hall": "hall.e5",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7981191,
+      35.6322766
+     ],
+     [
+      139.7972887,
+      35.6318313
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e5-2",
+    "class": "wall",
+    "hall": "hall.e5",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7975722,
+      35.6329503
+     ],
+     [
+      139.7983737,
+      35.6333801
+     ],
+     [
+      139.7989206,
+      35.6327064
+     ],
+     [
+      139.7981191,
+      35.6322766
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e6-1",
+    "class": "wall",
+    "hall": "hall.e6",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.799857,
+      35.6330136
+     ],
+     [
+      139.7993383,
+      35.6327333
+     ],
+     [
+      139.7985449,
+      35.633703
+     ],
+     [
+      139.7996611,
+      35.6343063
+     ],
+     [
+      139.7997705,
+      35.6341725
+     ],
+     [
+      139.799857,
+      35.6330136
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e7-1",
+    "class": "wall",
+    "hall": "hall.e7",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7999277,
+      35.6320648
+     ],
+     [
+      139.7995767,
+      35.6318751
+     ],
+     [
+      139.7993709,
+      35.632441
+     ],
+     [
+      139.7998791,
+      35.6327158
+     ],
+     [
+      139.7999277,
+      35.6320648
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.e8-1",
+    "class": "wall",
+    "hall": "hall.e8",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7960908,
+      35.6287371
+     ],
+     [
+      139.7953159,
+      35.6283174
+     ],
+     [
+      139.7950602,
+      35.6286292
+     ],
+     [
+      139.7954812,
+      35.6288573
+     ],
+     [
+      139.7948838,
+      35.6295859
+     ],
+     [
+      139.7952376,
+      35.6297776
+     ],
+     [
+      139.7960908,
+      35.6287371
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.w1-1",
+    "class": "wall",
+    "hall": "hall.w1",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7952593,
+      35.6282867
+     ],
+     [
+      139.7944844,
+      35.6278669
+     ],
+     [
+      139.7936313,
+      35.6289074
+     ],
+     [
+      139.7939851,
+      35.6290991
+     ],
+     [
+      139.7945826,
+      35.6283704
+     ],
+     [
+      139.7950036,
+      35.6285985
+     ],
+     [
+      139.7952593,
+      35.6282867
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.w2-1",
+    "class": "wall",
+    "hall": "hall.w2",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7954038,
+      35.6288551
+     ],
+     [
+      139.7947784,
+      35.6296177
+     ],
+     [
+      139.7952525,
+      35.6298745
+     ],
+     [
+      139.7958779,
+      35.6291119
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.w3-1",
+    "class": "wall",
+    "hall": "hall.w3",
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7958779,
+      35.6291119
+     ],
+     [
+      139.7961918,
+      35.628729
+     ],
+     [
+      139.7948438,
+      35.6279988
+     ],
+     [
+      139.794507,
+      35.6284094
+     ],
+     [
+      139.795381,
+      35.6288829
+     ],
+     [
+      139.7954038,
+      35.6288551
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.w4-1",
+    "class": "wall",
+    "hall": "hall.w4",
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7952915,
+      35.626843
+     ],
+     [
+      139.7948396,
+      35.6273937
+     ],
+     [
+      139.7954127,
+      35.6277044
+     ],
+     [
+      139.7958645,
+      35.6271537
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.s1-1",
+    "class": "wall",
+    "hall": "hall.s1",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7958645,
+      35.6271537
+     ],
+     [
+      139.7963179,
+      35.6266011
+     ],
+     [
+      139.7957449,
+      35.6262905
+     ],
+     [
+      139.7952915,
+      35.626843
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.s2-1",
+    "class": "wall",
+    "hall": "hall.s2",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7952939,
+      35.6268368
+     ],
+     [
+      139.7948466,
+      35.627382
+     ],
+     [
+      139.7954196,
+      35.6276926
+     ],
+     [
+      139.795867,
+      35.6271475
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.s3-1",
+    "class": "wall",
+    "hall": "hall.s3",
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.795867,
+      35.6271475
+     ],
+     [
+      139.7963214,
+      35.6265937
+     ],
+     [
+      139.7957483,
+      35.626283
+     ],
+     [
+      139.7952939,
+      35.6268368
+     ]
+    ]
+   },
+   "properties": {
+    "id": "wall.s4-1",
+    "class": "wall",
+    "hall": "hall.s4",
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "The hall's walls, without its movable partitions; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7977771,
+       35.6305286
+      ],
+      [
+       139.7977416,
+       35.6305724
+      ],
+      [
+       139.7977047,
+       35.6305526
+      ],
+      [
+       139.7977403,
+       35.6305088
+      ],
+      [
+       139.7977771,
+       35.6305286
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e1-e2-north",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the north end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7975166,
+       35.6308677
+      ],
+      [
+       139.7975097,
+       35.6308762
+      ],
+      [
+       139.7974513,
+       35.6308449
+      ],
+      [
+       139.7974582,
+       35.6308364
+      ],
+      [
+       139.7975166,
+       35.6308677
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e1-e2-middle",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Short wall across the partition line of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7972643,
+       35.6311604
+      ],
+      [
+       139.7972288,
+       35.631204
+      ],
+      [
+       139.797192,
+       35.6311843
+      ],
+      [
+       139.7972274,
+       35.6311406
+      ],
+      [
+       139.7972643,
+       35.6311604
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e1-e2-south",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the south end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7986071,
+       35.6309737
+      ],
+      [
+       139.7985715,
+       35.6310175
+      ],
+      [
+       139.7985346,
+       35.6309977
+      ],
+      [
+       139.7985702,
+       35.6309539
+      ],
+      [
+       139.7986071,
+       35.6309737
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e2-e3-north",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the north end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.798347,
+       35.631313
+      ],
+      [
+       139.7983401,
+       35.6313215
+      ],
+      [
+       139.7982817,
+       35.6312902
+      ],
+      [
+       139.7982886,
+       35.6312817
+      ],
+      [
+       139.798347,
+       35.631313
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e2-e3-middle",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Short wall across the partition line of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7980943,
+       35.6316054
+      ],
+      [
+       139.7980588,
+       35.6316491
+      ],
+      [
+       139.7980219,
+       35.6316293
+      ],
+      [
+       139.7980574,
+       35.6315857
+      ],
+      [
+       139.7980943,
+       35.6316054
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e2-e3-south",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the south end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7973082,
+       35.6318397
+      ],
+      [
+       139.7972726,
+       35.6318835
+      ],
+      [
+       139.7972358,
+       35.6318637
+      ],
+      [
+       139.7972713,
+       35.6318199
+      ],
+      [
+       139.7973082,
+       35.6318397
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e4-e5-north",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the north end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7970483,
+       35.6321788
+      ],
+      [
+       139.7970414,
+       35.6321873
+      ],
+      [
+       139.796983,
+       35.6321559
+      ],
+      [
+       139.7969899,
+       35.6321474
+      ],
+      [
+       139.7970483,
+       35.6321788
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e4-e5-middle",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Short wall across the partition line of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7967955,
+       35.6324713
+      ],
+      [
+       139.79676,
+       35.632515
+      ],
+      [
+       139.7967231,
+       35.6324952
+      ],
+      [
+       139.7967586,
+       35.6324515
+      ],
+      [
+       139.7967955,
+       35.6324713
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e4-e5-south",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the south end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7981383,
+       35.6322848
+      ],
+      [
+       139.7981027,
+       35.6323286
+      ],
+      [
+       139.7980659,
+       35.6323088
+      ],
+      [
+       139.7981014,
+       35.632265
+      ],
+      [
+       139.7981383,
+       35.6322848
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e5-e6-north",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the north end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7978787,
+       35.632624
+      ],
+      [
+       139.7978718,
+       35.6326325
+      ],
+      [
+       139.7978134,
+       35.6326012
+      ],
+      [
+       139.7978203,
+       35.6325927
+      ],
+      [
+       139.7978787,
+       35.632624
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e5-e6-middle",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Short wall across the partition line of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7976256,
+       35.6329164
+      ],
+      [
+       139.7975901,
+       35.6329601
+      ],
+      [
+       139.7975532,
+       35.6329403
+      ],
+      [
+       139.7975887,
+       35.6328967
+      ],
+      [
+       139.7976256,
+       35.6329164
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.e5-e6-south",
+    "class": "pillar",
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the south end of the partition"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7958853,
+       35.6290824
+      ],
+      [
+       139.7958429,
+       35.6291341
+      ],
+      [
+       139.7958065,
+       35.6291144
+      ],
+      [
+       139.7958489,
+       35.6290627
+      ],
+      [
+       139.7958853,
+       35.6290824
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.w3-w4-west",
+    "class": "pillar",
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Stair core at the west end of the partition; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       139.7954844,
+       35.6288652
+      ],
+      [
+       139.7954425,
+       35.6289162
+      ],
+      [
+       139.795381,
+       35.6288829
+      ],
+      [
+       139.7954228,
+       35.6288319
+      ],
+      [
+       139.7954844,
+       35.6288652
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "pillar.w3-w4-east",
+    "class": "pillar",
+    "levels": [
+     4
+    ],
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "Block at the east end of the partition; 4F inset of page 1"
+    },
+    "checkedOn": "2026-12-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
     "type": "Polygon",
     "coordinates": [
      [

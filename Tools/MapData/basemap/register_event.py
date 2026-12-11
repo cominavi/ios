@@ -97,6 +97,11 @@ def main():
             regions = f", {len(hall['regions'])} region(s)" if hall.get("regions") else ""
             print(f"{hall['area']} -> {hall['hall']}: {len(hall['controlPoints'])} points, "
                   f"RMS {hall['rmsMeters']:.2f} m{regions}")
+        if data.get("openPartitions"):
+            print("open partitions: " + ", ".join(p["partition"] for p in data["openPartitions"]))
+        else:
+            print(f"no open partitions: the map draws them all as walls. Read them from C{args.event}'s catalog notes "
+                  f"(OPEN_PARTITIONS[{args.event}] in build_registration.py)")
         if missing:
             raise SystemExit(f"halls with tables and no control points: {', '.join(missing)}")
 

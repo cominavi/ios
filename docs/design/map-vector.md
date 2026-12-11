@@ -123,6 +123,9 @@ There is no level 3 in our data: no hall in use is on it.
 | `site` | Polygon | — | The venue boundary. One feature. Everything from OpenStreetMap inside it is covered. |
 | `building` | Polygon | `building`: `east`, `west`, `south`, `conference`, `other` | Footprint. All levels. |
 | `hall` | Polygon | `hall`: `E1`…`E8`, `W1`…`W4`, `S1`…`S4`; `name` required | The hall's inner walls. Tables must lie inside it. |
+| `partition` | LineString | `halls`: the two hall `id`s | A movable partition: the edge that two halls share. Whether a Comiket opens it is in its registration (`openPartitions`). |
+| `wall` | LineString | `hall`: a hall `id` | A hall's outline without its partitions. The map draws this and not the `hall` polygon, so an open partition has no wall under it. Together with its partitions it is exactly the hall's ring (`check.py`). |
+| `pillar` | Polygon | — | A fixed piece on a partition line: the block at each end and the short wall in the middle. It stays when the partition is open. |
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |
 | `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s | Between a hall and a walkway, or two walkways. |
 | `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
@@ -191,6 +194,13 @@ halls looked crooked.)
 | `halls[].rmsMeters` | number | `0.42` |
 | `halls[].acrossPartition[]` (optional) | `{blocks: [name], hall, note}`: blocks that the catalog gives to this hall and that stand across an open partition, in the hall beside it. `check.py` lets their tables lie in either hall; the app does not read it, and finds such tables by where they stand (Where Am I) | `{"blocks": ["ハ"], "hall": "hall.e3", …}` |
 | `halls[].regions[]` (optional) | `{note?, blocks: [name], spaces?: [first, last], controlPoints (3 or more), transform, rmsMeters}` | `{"blocks": ["め"], "spaces": [58, 73], …}` |
+| `openPartitions[]` (optional) | `{partition, source, checkedOn}`: the base map partitions that this Comiket opens | `{"partition": "partition.e1-e2", …}` |
+
+An open partition is drawn as a thin dashed line below the tables. A partition
+that is not listed is closed or not known, and is drawn as a wall. `check.py` fails when a block in
+`acrossPartition` crosses a partition that is not listed. It is event data in
+the registration and not in the event layer, because C104 and C108 have no
+event layer, and the two fields must agree.
 
 ## Event layer
 

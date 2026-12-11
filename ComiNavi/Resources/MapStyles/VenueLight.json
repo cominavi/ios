@@ -569,7 +569,7 @@
             "get",
             "class"
           ],
-          "hall"
+          "wall"
         ],
         "cominavi:level": "on"
       },
@@ -581,7 +581,7 @@
             "get",
             "class"
           ],
-          "hall"
+          "wall"
         ],
         [
           "in",
@@ -613,6 +613,232 @@
       }
     },
     {
+      "id": "venue-hall-partition-closed",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "partition"
+        ],
+        "cominavi:level": "on",
+        "cominavi:partition": "closed"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "partition"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ],
+        [
+          "!",
+          [
+            "in",
+            [
+              "get",
+              "id"
+            ],
+            [
+              "literal",
+              []
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(220, 12%, 34%)",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.8,
+          18,
+          2
+        ]
+      }
+    },
+    {
+      "id": "venue-hall-partition-open",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "partition"
+        ],
+        "cominavi:level": "on",
+        "cominavi:partition": "open"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "partition"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "id"
+          ],
+          [
+            "literal",
+            []
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(220, 12%, 62%)",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.6,
+          18,
+          1.2
+        ],
+        "line-dasharray": [
+          5,
+          4
+        ]
+      }
+    },
+    {
+      "id": "venue-hall-pillar-fill",
+      "type": "fill",
+      "source": "venue-base",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "pillar"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "pillar"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "hsl(30, 10%, 84%)"
+      }
+    },
+    {
+      "id": "venue-hall-pillar-outline",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "pillar"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "pillar"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(220, 12%, 34%)",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          0.6,
+          18,
+          1.4
+        ]
+      }
+    },
+    {
       "id": "venue-hall-other-level-outline",
       "type": "line",
       "source": "venue-base",
@@ -624,7 +850,7 @@
             "get",
             "class"
           ],
-          "hall"
+          "wall"
         ],
         "cominavi:level": "off"
       },
@@ -636,7 +862,7 @@
             "get",
             "class"
           ],
-          "hall"
+          "wall"
         ],
         [
           "!",

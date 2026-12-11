@@ -38,12 +38,50 @@ def messages(problems: list[checks.Problem], severity: str = "error") -> list[st
     return [f"{p.where}: {p.message}" for p in problems if p.severity == severity]
 
 
+def join_by_partition(base: dict[str, Any]) -> list[dict[str, Any]]:
+    """Add hall.w2 east of the fixture's hall.w1, with a partition between them."""
+    by_id = {f["properties"]["id"]: f for f in base["features"]}
+    first, wall = by_id["hall.w1"], by_id["wall.w1-1"]
+    ring = first["geometry"]["coordinates"][0]
+    (west, south), (east, north) = ring[0], ring[2]
+    width = east - west
+    second = copy.deepcopy(first)
+    second["properties"].update(id="hall.w2", hall="W2")
+    second["geometry"]["coordinates"] = [[[round(x + width, 7), y] for x, y in ring]]
+    far = round(east + width, 7)
+    second_wall = copy.deepcopy(wall)
+    second_wall["properties"].update(id="wall.w2-1", hall="hall.w2")
+    second_wall["geometry"]["coordinates"] = [[east, south], [far, south], [far, north], [east, north]]
+    wall["geometry"]["coordinates"] = [[east, north], [west, north], [west, south], [east, south]]
+    partition = copy.deepcopy(wall)
+    del partition["properties"]["hall"]
+    partition["properties"].update({"id": "partition.w1-w2", "class": "partition", "halls": ["hall.w1", "hall.w2"]})
+    partition["geometry"]["coordinates"] = [[east, south], [east, north]]
+    # check_basemap wants each hall's corners as the ring gives them.
+    second["geometry"]["coordinates"][0] = [[east, south], [far, south], [far, north], [east, north], [east, south]]
+    base["features"] += [second, second_wall, partition]
+    return [first, second]
+
+
 class BaseMapTests(unittest.TestCase):
     def setUp(self) -> None:
         self.base = load(mapdata.FIXTURE_BASE_MAP)
 
     def test_fixture_is_valid(self) -> None:
         self.assertEqual(messages(checks.check_basemap(self.base)), [])
+
+    def test_hall_without_its_walls_fails(self) -> None:
+        wall = next(f for f in self.base["features"] if f["properties"]["id"] == "wall.w1-1")
+        del wall["geometry"]["coordinates"][-1]
+        self.assertEqual(messages(checks.check_basemap(self.base)), ["hall.w1: its walls and partitions are not its outline"])
+
+    def test_partition_draws_the_edge_of_both_halls(self) -> None:
+        halls = join_by_partition(self.base)
+        self.assertEqual([m for m in messages(checks.check_basemap(self.base)) if "outline" in m], [])
+        # The same edge as a wall too would draw a wall over an open partition.
+        wall = next(f for f in self.base["features"] if f["properties"]["id"] == "wall.w1-1")
+        wall["geometry"]["coordinates"] = halls[0]["geometry"]["coordinates"][0]
+        self.assertIn("hall.w1: its walls and partitions are not its outline", messages(checks.check_basemap(self.base)))
 
     def test_hall_with_a_sheared_corner_fails(self) -> None:
         # Move the NE corner 3 m east: the hall becomes a parallelogram-like
@@ -809,6 +847,35 @@ class HallUseTests(unittest.TestCase):
         self.assertEqual(checks.hall_use_problems(self.registration, self.layer), [])
 
 
+class OpenPartitionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+        join_by_partition(self.base)
+        self.registration = load(mapdata.FIXTURE_REGISTRATION)
+        self.registration["openPartitions"] = [{
+            "partition": "partition.w1-w2",
+            "source": {"kind": "official", "url": "https://www.comiket.co.jp/info-a/C109/C109CtlgNotes.pdf", "page": 14},
+            "checkedOn": "2026-12-11",
+        }]
+        self.registration["halls"][0]["acrossPartition"] = [{"blocks": ["ア"], "hall": "hall.w2", "note": "open partition"}]
+
+    def run_check(self) -> list[str]:
+        return messages(checks.check_registration(self.registration, basemap=self.base))
+
+    def test_open_partition_passes(self) -> None:
+        self.assertEqual(self.run_check(), [])
+
+    def test_unknown_partition_fails(self) -> None:
+        self.registration["openPartitions"][0]["partition"] = "hall.w2"
+        self.assertTrue(any("is not a partition" in e for e in self.run_check()))
+
+    def test_blocks_across_a_closed_partition_fail(self) -> None:
+        del self.registration["openPartitions"]
+        errors = self.run_check()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("which openPartitions does not list", errors[0])
+
+
 class HallBoxTests(unittest.TestCase):
     def test_wrong_high_resolution_box_falls_back_to_the_scaled_box(self) -> None:
         # C108 西２: x2 = 900 is the low-resolution value; its tables start at 1980.
@@ -851,6 +918,22 @@ class StyleTests(unittest.TestCase):
                 ["any", ["!", ["has", "until"]], [">", ["get", "until"], "12:30"]],
             ],
         )
+
+    def test_partition_layers_take_the_open_or_the_closed_ones(self) -> None:
+        # The same case as `testPartitionLayersTakeTheOpenOrTheClosedOnes` in ComiNaviTests.
+        for side, want in (("open", lambda f: f), ("closed", lambda f: ["!", f])):
+            metadata = {"cominavi:filter": True, "cominavi:partition": side}
+            self.assertEqual(
+                make_styles.venue_filter(metadata, 1, open_partitions=("partition.b", "partition.a"))[-1],
+                want(["in", ["get", "id"], ["literal", ["partition.a", "partition.b"]]]),
+            )
+
+    def test_tables_draw_over_an_open_partition(self) -> None:
+        ids = [l["id"] for l in self.light["layers"]]
+        self.assertLess(ids.index("venue-hall-partition-open"), ids.index("venue-table-fill"))
+        paint = {l["id"]: l.get("paint") for l in self.light["layers"]}
+        self.assertEqual(paint["venue-hall-partition-closed"], paint["venue-hall-outline"])
+        self.assertIn("line-dasharray", paint["venue-hall-partition-open"])
 
     def test_other_level_layers_negate_the_level(self) -> None:
         layer = next(l for l in self.light["layers"] if l["id"] == "venue-hall-other-level-outline")
@@ -903,6 +986,27 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(serve.catalog_sha_for_save({"catalogSha256": old}, new, confirmed=False), old)
         self.assertEqual(serve.catalog_sha_for_save({"catalogSha256": old}, new, confirmed=True), new)
         self.assertEqual(serve.catalog_sha_for_save(None, new, confirmed=False), new)
+
+    def test_a_save_keeps_the_partitions(self) -> None:
+        base = load(mapdata.FIXTURE_BASE_MAP)
+        join_by_partition(base)
+        registration = load(mapdata.FIXTURE_REGISTRATION)
+        registration["openPartitions"] = [{
+            "partition": "partition.w1-w2",
+            "source": {"kind": "official", "url": "https://www.comiket.co.jp/info-a/C109/C109CtlgNotes.pdf", "page": 14},
+            "checkedOn": "2026-12-11",
+        }]
+        registration["halls"][0]["acrossPartition"] = [{"blocks": ["ア"], "hall": "hall.w2", "note": "open partition"}]
+        with tempfile.TemporaryDirectory() as directory:
+            base_path = Path(directory) / "base.geojson"
+            base_path.write_text(json.dumps(base), encoding="utf-8")
+            path = Path(directory) / "registration.json"
+            settings = mock.Mock(event=registration["comiketNo"], base_map=base_path, registration=path, catalog_sha=None)
+            with mock.patch.object(serve, "SETTINGS", settings, create=True):
+                serve.save_registration(registration)
+            saved = load(path)
+        self.assertEqual(saved["openPartitions"], registration["openPartitions"])
+        self.assertEqual(saved["halls"][0]["acrossPartition"], registration["halls"][0]["acrossPartition"])
 
     def test_only_this_page_may_write(self) -> None:
         page = {"Host": "127.0.0.1:8766", "Origin": "http://127.0.0.1:8766", "Content-Type": "application/json"}

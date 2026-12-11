@@ -17,6 +17,8 @@ level, the day and the time:
   `"off"` draws the others (the faint outline of a hall on another floor).
 - `cominavi:day`: `true` on event layers: they also take the selected day and
   time.
+- `cominavi:partition`: `"open"` draws the movable partitions that the Comiket
+  opens (`openPartitions` of its registration), `"closed"` the others.
 
 The runtime sets each layer's filter to `venue_filter(...)` below (the same
 function is in `web/app.js`, and #79 ports it to Swift). The files hold the
@@ -57,6 +59,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "buildingLine": "hsl(30, 8%, 60%)",
         "hall": "hsl(0, 0%, 100%)",
         "hallLine": "hsl(220, 12%, 34%)",
+        "openPartition": "hsl(220, 12%, 62%)",
         "otherLevel": "hsl(220, 8%, 55%)",
         "table": "hsl(220, 14%, 95%)",
         "tableLine": "hsl(220, 8%, 52%)",
@@ -92,6 +95,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "buildingLine": "hsl(30, 6%, 40%)",
         "hall": "hsl(220, 10%, 25%)",
         "hallLine": "hsl(220, 14%, 72%)",
+        "openPartition": "hsl(220, 10%, 50%)",
         "otherLevel": "hsl(220, 8%, 52%)",
         "table": "hsl(220, 10%, 33%)",
         "tableLine": "hsl(220, 8%, 58%)",
@@ -130,11 +134,13 @@ def is_geometry(kind: str) -> list[Any]:
     return ["==", ["geometry-type"], kind]
 
 
-def venue_filter(metadata: dict[str, Any], level: int, day: int | None = None, time: str | None = None) -> list[Any]:
+def venue_filter(metadata: dict[str, Any], level: int, day: int | None = None, time: str | None = None,
+                 open_partitions: tuple[str, ...] = ()) -> list[Any]:
     """The filter a venue layer takes for a level, a day and a local time.
 
     `day` None draws every day (outside the event); `time` `"HH:MM"` draws only
-    features whose `from`/`until` window holds it.
+    features whose `from`/`until` window holds it. `open_partitions` are the
+    ids of the partitions the Comiket opens.
     """
     on_level: list[Any] = ["in", level, ["get", "levels"]]
     parts: list[Any] = ["all", metadata["cominavi:filter"]]
@@ -145,6 +151,9 @@ def venue_filter(metadata: dict[str, Any], level: int, day: int | None = None, t
         if time is not None:
             parts.append(["any", ["!", ["has", "from"]], ["<=", ["get", "from"], time]])
             parts.append(["any", ["!", ["has", "until"]], [">", ["get", "until"], time]])
+    if "cominavi:partition" in metadata:
+        is_open: list[Any] = ["in", ["get", "id"], ["literal", sorted(open_partitions)]]
+        parts.append(is_open if metadata["cominavi:partition"] == "open" else ["!", is_open])
     return parts
 
 
@@ -297,8 +306,10 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
     area_kinds = ["cosplay", "changingRoom", "ticketExchange", "corporate", "closed", "other"]
     kind_letter = ["match", ["get", "kind"], "stairs", "S", "escalator", "ES", "elevator", "EV", "?"]
 
-    def layer(layer_id: str, kind: str, source: str, minzoom: float, cls_filter: Any, *, level: str = "on", **rest: Any) -> dict[str, Any]:
+    def layer(layer_id: str, kind: str, source: str, minzoom: float, cls_filter: Any, *, level: str = "on", partition: str | None = None, **rest: Any) -> dict[str, Any]:
         metadata = {"cominavi:filter": cls_filter, "cominavi:level": level}
+        if partition:
+            metadata["cominavi:partition"] = partition
         if source == "venue-event":
             metadata["cominavi:day"] = True
         result = {
@@ -312,6 +323,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         result.update(rest)
         return result
 
+    wall_paint = {"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.8, 18, 2]}
     walkway_polygon = ["all", is_class("walkway"), is_geometry("Polygon")]
     facility_station = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], True, False]]
     facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
@@ -350,16 +362,32 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             "line",
             "venue-base",
             14,
-            is_class("hall"),
+            is_class("wall"),
             layout={"line-join": "round"},
-            paint={"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.8, 18, 2]},
+            paint=wall_paint,
         ),
+        # A closed partition is a wall. An open one only divides the hall
+        # names: people and tables cross it, so it is a light dashed line.
+        layer("venue-hall-partition-closed", "line", "venue-base", 14, is_class("partition"), partition="closed", paint=wall_paint),
+        layer(
+            "venue-hall-partition-open",
+            "line",
+            "venue-base",
+            14,
+            is_class("partition"),
+            partition="open",
+            paint={"line-color": c["openPartition"], "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.6, 18, 1.2], "line-dasharray": [5, 4]},
+        ),
+        # 15.5: the fixed pieces on a partition line, walls even when it is open.
+        layer("venue-hall-pillar-fill", "fill", "venue-base", 15.5, is_class("pillar"), paint={"fill-color": c["building"]}),
+        layer("venue-hall-pillar-outline", "line", "venue-base", 15.5, is_class("pillar"), paint={"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 0.6, 18, 1.4]}),
+        # Without the partitions: their dashes would run beside an open one's.
         layer(
             "venue-hall-other-level-outline",
             "line",
             "venue-base",
             14,
-            is_class("hall"),
+            is_class("wall"),
             level="off",
             paint={"line-color": c["otherLevel"], "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.7},
         ),

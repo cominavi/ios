@@ -172,6 +172,31 @@
         },
         "additionalProperties": false
       }
+    },
+    "openPartitions": {
+      "description": "The movable partitions of the base map that this Comiket opens, each with the official source that shows it. A partition that is not listed is closed or not known, and the map draws it as a wall.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "partition",
+          "source",
+          "checkedOn"
+        ],
+        "properties": {
+          "partition": {
+            "$ref": "common.v1.schema.json#/$defs/id"
+          },
+          "source": {
+            "$ref": "common.v1.schema.json#/$defs/source"
+          },
+          "checkedOn": {
+            "$ref": "common.v1.schema.json#/$defs/date"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,
