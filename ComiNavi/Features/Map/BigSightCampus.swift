@@ -499,16 +499,24 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
         guard let registeredTables else { return nil }
         return registeredTables.nearestTable(toCampus: point, in: scene) { table, group in
             if registeredTables.baseMapHallIDs[group] == hall.id { return true }
-            guard !Set(registeredTables.levelsByGroup[group]).isDisjoint(with: hall.levels) else { return false }
-            let rect = CGRect(origin: table.origin, size: scene.tableSize)
-            return [
-                CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
-                CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
-            ].contains { corner in
-                let corner = corner.applying(registeredTables.transforms[group])
-                return hall.contains(corner)
-                    && PlanarGeometry.distance(from: corner, toRing: hall.ring) > Self.reachTolerance
-            }
+            return !Set(registeredTables.levelsByGroup[group]).isDisjoint(with: hall.levels)
+                && reaches(table, into: hall.ring)
+        }
+    }
+
+    /// Whether a table stands at least partly in the hall with this outline
+    /// (campus metres), whichever hall the catalog gives it to. It does not
+    /// compare floors.
+    func reaches(_ table: CatalogMapTable, into ring: [CGPoint]) -> Bool {
+        guard let transform = transform(for: table.id) else { return false }
+        let rect = CGRect(origin: table.origin, size: scene.tableSize)
+        return [
+            CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+            CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+        ].contains { corner in
+            let corner = corner.applying(transform)
+            return PlanarGeometry.contains(ring, corner)
+                && PlanarGeometry.distance(from: corner, toRing: ring) > Self.reachTolerance
         }
     }
 

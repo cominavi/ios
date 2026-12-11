@@ -246,6 +246,10 @@ enum VenueTableFeatures {
         struct Run {
             let text: String
             let hallID: String
+            /// The outlines its letter may stand in: its hall's, and those
+            /// of the halls on the same floor that its tables reach into
+            /// across an open partition (C109's ハ and ス).
+            let rooms: [[CGPoint]]
             let candidates: [Candidate]
             var bestFit: CGFloat
         }
@@ -298,19 +302,25 @@ enum VenueTableFeatures {
                 }
             }
             let hallID = registered.baseMapHallIDs[group]
+            let levels = Set(halls.levels[hallID] ?? [])
+            let beside = halls.rings.filter { id, ring in
+                id != hallID && !levels.isDisjoint(with: halls.levels[id] ?? [])
+                    && run.contains { venue.reaches($0, into: ring) }
+            }
+            let rooms = (halls.rings[hallID].map { [$0] } ?? []) + beside.values
             var fit: CGFloat = 0
             var em = blockMaximumEm
             while em >= blockMinimumEm - 0.001, fit == 0 {
                 let radius = clearance(em: em, characters: characters)
                 if candidates.contains(where: {
-                    isFree(LabelCircle(center: $0.center(em), radius: radius), hallID: hallID, halls: halls, index: index, placed: [])
+                    isFree(LabelCircle(center: $0.center(em), radius: radius), rooms: rooms, index: index, placed: [])
                 }) {
                     fit = em
                 }
                 em -= emStep
             }
             guard fit > 0 else { continue }
-            runs.append(Run(text: text, hallID: hallID, candidates: candidates, bestFit: fit))
+            runs.append(Run(text: text, hallID: hallID, rooms: rooms, candidates: candidates, bestFit: fit))
         }
         guard !runs.isEmpty else { return [] }
 
@@ -331,7 +341,7 @@ enum VenueTableFeatures {
                 let radius = clearance(em: em, characters: characters)
                 for candidate in run.candidates {
                     let circle = LabelCircle(center: candidate.center(em), radius: radius)
-                    if isFree(circle, hallID: run.hallID, halls: halls, index: index, placed: placed) {
+                    if isFree(circle, rooms: run.rooms, index: index, placed: placed) {
                         chosen = (circle.center, em)
                         placed.append(circle)
                         break
@@ -352,18 +362,34 @@ enum VenueTableFeatures {
         return result
     }
 
+    /// Whether the circle lies in one room, or in several together: it may
+    /// cross the line that two of them share, but no outer wall of theirs.
+    private static func isInside(_ circle: LabelCircle, rooms: [[CGPoint]]) -> Bool {
+        if rooms.contains(where: { ring in
+            PlanarGeometry.contains(ring, circle.center)
+                && PlanarGeometry.distance(from: circle.center, toRing: ring) >= circle.radius
+        }) {
+            return true
+        }
+        guard rooms.count > 1 else { return false }
+        // Points on the rim, about 0.3 m apart for the largest letter, and
+        // the centre. A wall corner between two points reaches in less.
+        let steps = 48
+        return rooms.contains { PlanarGeometry.contains($0, circle.center) }
+            && (0..<steps).allSatisfy { step in
+                let angle = 2 * CGFloat.pi * CGFloat(step) / CGFloat(steps)
+                let point = CGPoint(x: circle.center.x + circle.radius * cos(angle), y: circle.center.y + circle.radius * sin(angle))
+                return rooms.contains { PlanarGeometry.contains($0, point) }
+            }
+    }
+
     private static func isFree(
         _ circle: LabelCircle,
-        hallID: String,
-        halls: BaseMapHalls,
+        rooms: [[CGPoint]],
         index: VenueTableIndex,
         placed: [LabelCircle]
     ) -> Bool {
-        if let ring = halls.rings[hallID] {
-            guard PlanarGeometry.contains(ring, circle.center),
-                PlanarGeometry.distance(from: circle.center, toRing: ring) >= circle.radius
-            else { return false }
-        }
+        guard rooms.isEmpty || isInside(circle, rooms: rooms) else { return false }
         guard index.distance(from: circle.center, within: circle.radius) >= circle.radius else { return false }
         return !placed.contains { hypot($0.center.x - circle.center.x, $0.center.y - circle.center.y) < $0.radius + circle.radius }
     }

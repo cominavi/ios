@@ -360,6 +360,86 @@ final class VenueTablePlacementTests: XCTestCase {
         XCTAssertLessThan(ends.map { hypot($0.x - letter.center.x, $0.y - letter.center.y) }.min()!, 4)
     }
 
+    /// Two halls with one open side between them. Block 1 is the left
+    /// hall's and stands across the line; block 2 stands beside the line and
+    /// does not reach over it.
+    func testALetterCrossesAPartitionOnlyWhereItsRunDoes() throws {
+        let registration = try TableRegistration.load(from: Data(#"""
+            {"schema": "cominavi.registration", "schemaVersion": 1, "comiketNo": 999, "catalogSha256": "",
+             "halls": [{"area": "A", "areaId": 1, "mapId": 1, "hall": "hall.left",
+                        "transform": [0.0000005, 0, 139.796, 0, -0.0000005, 35.6304]}]}
+            """#.utf8))
+        // The line is at x 1000. A table is 1.8 m wide and 2.2 m long.
+        var tables: [CatalogMapTable] = []
+        for space in 0..<5 {
+            for (column, x) in [970, 1_010].enumerated() {
+                tables.append(table(block: 1, name: "\u{30CF}", space: column * 5 + space + 1, x: x, y: 200 + space * 40))
+            }
+            for (column, x) in [915, 955].enumerated() {
+                tables.append(table(block: 2, name: "\u{30CE}", space: column * 5 + space + 1, x: x, y: 600 + space * 40))
+            }
+        }
+        let scene = CatalogMapScene(
+            id: .init(day: 1, mapID: 1), name: "Test", size: CGSize(width: 2_000, height: 1_000),
+            tableSize: CGSize(width: 40, height: 40), tables: tables
+        )
+        let registered = RegisteredVenueTables(scene: scene, registration: registration)
+        let venue = BigSightVenuePlacement(
+            kind: .east123, scene: scene, transform: try XCTUnwrap(registered.mainTransform), registeredTables: registered
+        )
+        func hall(_ id: String, _ xs: ClosedRange<Double>, levels: [Int]) -> [String: Any] {
+            let ring = [(xs.lowerBound, 0.0), (xs.upperBound, 0), (xs.upperBound, 1_000), (xs.lowerBound, 1_000), (xs.lowerBound, 0)]
+                .map { x, y -> [Double] in
+                    let placed = registration.halls[0].transform.apply(x: x, y: y)
+                    return [placed.longitude, placed.latitude]
+                }
+            return [
+                "type": "Feature", "geometry": ["type": "Polygon", "coordinates": [ring]],
+                "properties": ["id": id, "class": "hall", "hall": "H", "levels": levels, "name": ["ja": "x", "en": "x"]] as [String: Any],
+            ]
+        }
+        func letters(rightLevels: [Int]) throws -> [String: [Label]] {
+            let output = VenueTableFeatures.make(
+                venues: [venue],
+                baseMap: [
+                    "type": "FeatureCollection",
+                    "features": [hall("hall.left", 0...1_000, levels: [1]), hall("hall.right", 1_000...2_000, levels: rightLevels)],
+                ],
+                language: "en")
+            return Dictionary(grouping: try labelPlacements(output).filter { $0.kind == "block" }, by: \.text)
+        }
+        let line = CGPoint(x: 1_000, y: 0).applying(registered.transforms[0]).x
+
+        let open = try letters(rightLevels: [1])
+        let across = try XCTUnwrap(open["\u{30CF}"]?.first)
+        XCTAssertEqual(across.em, VenueTableFeatures.blockMaximumEm)
+        // Beyond an end of the run, in the middle of its width.
+        XCTAssertEqual(across.center.x, CGPoint(x: 1_010, y: 0).applying(registered.transforms[0]).x, accuracy: 0.05)
+        // The other block does not reach over the line, so neither does its letter.
+        let beside = try XCTUnwrap(open["\u{30CE}"]?.first)
+        XCTAssertLessThanOrEqual(
+            beside.center.x + VenueTableFeatures.clearance(em: beside.em, characters: 1), line + 0.001)
+
+        // A hall on another floor is no room for the letter.
+        for letter in try letters(rightLevels: [4])["\u{30CF}"] ?? [] {
+            XCTAssertLessThanOrEqual(
+                letter.center.x + VenueTableFeatures.clearance(em: letter.em, characters: 1), line + 0.001)
+        }
+    }
+
+    /// ハ and ス stand across East 2's open partitions and have letters as
+    /// large as the blocks beside them.
+    func testC109LettersAcrossAPartitionAreFullSize() async throws {
+        let (_, vector) = try await Self.c109Campuses()
+        let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
+        let labels = try labelPlacements(output).filter { $0.kind == "block" }
+        for block in ["\u{30CF}", "\u{30D2}", "\u{30CE}", "\u{30B9}", "\u{30B7}", "\u{30BB}"] {
+            let letters = labels.filter { $0.text == block }
+            XCTAssertEqual(letters.count, 4, block)
+            for letter in letters { XCTAssertEqual(letter.em, VenueTableFeatures.blockMaximumEm, block) }
+        }
+    }
+
     /// On the C104 demo catalog: no letter or hall code overlaps a table,
     /// and nearly every block is named.
     func testC104LabelsNeverOverlapTables() async throws {

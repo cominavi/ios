@@ -282,7 +282,9 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   text at any rotation and that no table or hall wall enters, so a label never
   overlaps a table at any zoom or rotation. A block letter goes beyond an end of
   each run of its block's tables (beside the run when no end has room), with one
-  size for most letters of a hall. A hall code goes in the hall's largest free
+  size for most letters of a hall. A run that stands across an open partition may
+  have its letter on the partition line; the app finds such runs by where their
+  tables stand, not from `acrossPartition`. A hall code goes in the hall's largest free
   spot, or just outside the hall when that spot is too small to read with the
   whole hall on screen.
 - Other labels (facilities, stations, entrances, hall names) never cover a
