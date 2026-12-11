@@ -147,7 +147,7 @@ python3 Tools/MapData/basemap/register_event.py --event 110 --catalog webcatalog
 
 1. It builds `registration-c<N>.json` in a scratch folder from
    `OFFICIAL_CORNERS[N]` and `REGIONS[N]`. With `--like M` it takes event M's
-   points and regions, after it checks that the catalog draws every map and
+   points, regions and `ACROSS_PARTITION` blocks, after it checks that the catalog draws every map and
    hall at the same size and place (`MAP_LAYOUTS`), and that every block and
    space a region names is in that region's hall. If not, read the points from
    the new maps. The sizes do not show a block that moved, so compare the
@@ -156,7 +156,12 @@ python3 Tools/MapData/basemap/register_event.py --event 110 --catalog webcatalog
    that the event layer gives to circles. `check.py` checks this too, for
    every registration with an event layer of its Comiket.
 3. `check.py --event N --catalog`: every table inside its hall's walls, and no
-   two tables of a map overlapping, across halls too.
+   two tables of a map overlapping, across halls too. If it says that no table
+   needs an `acrossPartition` entry taken with `--like`, the block moved back
+   into its own hall. Then give event N its own points: add N to
+   `OFFICIAL_CORNERS`, `REGIONS`, `ACROSS_PARTITION` (without that block) and
+   `CHECKED_ON`, with event M's values where the new maps agree, and run
+   without `--like`.
 4. `Scripts/test`, with the file in
    `ComiNavi/Resources/MapData/BigSight/`: the app's tests load every bundled
    registration.

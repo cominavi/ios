@@ -13,8 +13,8 @@ Usage:
   python3 build_registration.py --event 108 --catalog webcatalog108.db \
       --out ../../../ComiNavi/Resources/MapData/BigSight/registration-c108.json
 
-A new Comiket can take an earlier one's control points and regions with
-`--like`, when its catalog draws every map and hall at the same size and place
+A new Comiket can take an earlier one's control points, regions and blocks
+across a partition with `--like`, when its catalog draws every map and hall at the same size and place
 (`MAP_LAYOUTS`) and has every block that a region names. `register_event.py`
 runs this and the checks in one command.
 """
@@ -424,6 +424,7 @@ def build(event, catalog_path, like=None):
     if catalog_events != {event}:
         raise SystemExit(f"{catalog_path} is for C{sorted(catalog_events)}, not C{event}")
     corners, regions_by_hall = OFFICIAL_CORNERS.get(event), REGIONS.get(event, {})
+    across_by_hall = ACROSS_PARTITION.get(event, {})
     checked_on = CHECKED_ON.get(event)
     if corners is None and like is not None:
         if like not in OFFICIAL_CORNERS:
@@ -435,6 +436,8 @@ def build(event, catalog_path, like=None):
                              + "; ".join(differences)
                              + f". Read the corners from the C{event} maps (OFFICIAL_CORNERS[{event}]).")
         corners, regions_by_hall = OFFICIAL_CORNERS[like], REGIONS.get(like, {})
+        # check.py fails if the new catalog does not need one of these.
+        across_by_hall = ACROSS_PARTITION.get(like, {})
         checked_on = datetime.date.today().isoformat()
         missing = [m for code, regions in regions_by_hall.items() for m in missing_region_tables(catalog, code, regions)]
         if missing:
@@ -466,7 +469,7 @@ def build(event, catalog_path, like=None):
             entry["regions"] = regions
         across = [
             {"blocks": [block], "hall": f"hall.{neighbour.lower()}", "note": note}
-            for block, neighbour, note in ACROSS_PARTITION.get(event, {}).get(code, [])
+            for block, neighbour, note in across_by_hall.get(code, [])
         ]
         if across:
             entry["acrossPartition"] = across
@@ -487,7 +490,7 @@ def main():
     ap.add_argument("--event", type=int, required=True)
     ap.add_argument("--catalog", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--like", type=int, help="take this earlier event's control points and regions when the "
+    ap.add_argument("--like", type=int, help="take this earlier event's control points, regions and blocks across a partition when the "
                                              "catalog draws its maps the same way")
     args = ap.parse_args()
     data, missing = build(args.event, args.catalog, like=args.like)
