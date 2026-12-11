@@ -32,9 +32,10 @@ module AltoolOutput
   end
 
   # altool's output reaches Fastlane as raw bytes; read it as UTF-8 so the
-  # curly apostrophe in the resume-file line can match.
+  # curly apostrophe in the resume-file line can match. Fastlane runs altool
+  # in a pseudo-terminal, so altool colours its errors: drop the colour codes.
   def self.text(value)
-    value.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+    value.to_s.dup.force_encoding(Encoding::UTF_8).scrub.gsub(/\e\[[0-9;]*m/, "")
   end
   private_class_method :text
 

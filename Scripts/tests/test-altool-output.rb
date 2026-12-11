@@ -31,6 +31,14 @@ class AltoolOutputTest < Minitest::Test
     assert noise?([NOISE.b], ["ERROR: #{NOISE}\n".b, SUCCEEDED.b])
   end
 
+  # As captured when build 2026121201 was uploaded: altool ends the coloured
+  # line with a reset code, before the terminal's carriage return.
+  def test_altools_colour_codes_are_ignored
+    captured = "#{NOISE}\e[0m\r"
+    assert noise?([captured], ["2026-12-12 03:43:41.596 \e[1m\e[31mERROR: #{captured}\n", "UPLOAD SUCCEEDED with no errors\r\n"])
+    refute noise?(["The bundle version must be higher.\e[0m\r"], [SUCCEEDED])
+  end
+
   def test_the_resume_file_line_without_upload_succeeded_is_a_failure
     refute noise?([NOISE], ["ERROR: #{NOISE}\n"])
     refute noise?([NOISE], [])
