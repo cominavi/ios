@@ -506,6 +506,13 @@ final class CatalogLibrary {
               !events.isEmpty,
               let source = sources[mode]
         else { return }
+        // The refresh that waits for the installed catalog covers this one.
+        switch phase {
+        case .loading, .downloading:
+            if refreshesEventsAfterLoad { return }
+        default:
+            break
+        }
 
         refreshesEventsAfterLoad = false
         isRefreshingEvents = true

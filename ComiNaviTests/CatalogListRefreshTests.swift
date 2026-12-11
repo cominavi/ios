@@ -166,6 +166,22 @@ final class CatalogListRefreshTests: XCTestCase {
         XCTAssertEqual(configurations, [c108, c108])
     }
 
+    func testAForegroundRefreshWaitsForTheInstalledCatalogToOpen() async throws {
+        let source = try await makeSource(installed: [c108])
+        let library = makeLibrary(source, selected: c108)
+        await source.holdConfigurations()
+        library.start()
+        try await source.waitForConfigurations([c108])
+
+        library.refreshEvents()
+        XCTAssertFalse(library.isRefreshingEvents, "The answer could name a version to download first")
+
+        await source.releaseConfigurations()
+        try await waitUntil("the installed catalog opens") { library.phase == .ready }
+        XCTAssertTrue(library.isRefreshingEvents)
+        library.reset()
+    }
+
     func testOnlyTheComiNaviCatalogRefreshesItsList() async throws {
         let source = try await makeSource(installed: [], mode: .demo)
         let library = makeLibrary(source, selected: nil)
@@ -251,6 +267,8 @@ private actor HeldListCatalogSource: CatalogSource {
     private var answers: [Result<[CatalogEvent], any Error>] = []
     private var answerCount = 0
     private var hasNewerVersion = false
+    private var holdsConfigurations = false
+    private var heldConfigurations: [CheckedContinuation<Void, Never>] = []
     private(set) var configurations: [CatalogEvent] = []
 
     init(mode: CatalogDataMode, installed: [CatalogEvent], base: CatalogDataSourceConfiguration) {
@@ -272,6 +290,9 @@ private actor HeldListCatalogSource: CatalogSource {
         progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
     ) async throws -> CatalogDataSourceConfiguration {
         configurations.append(event)
+        if holdsConfigurations {
+            await withCheckedContinuation { heldConfigurations.append($0) }
+        }
         return CatalogDataSourceConfiguration(
             eventID: event.id,
             eventNumber: event.number,
@@ -290,6 +311,14 @@ private actor HeldListCatalogSource: CatalogSource {
         } else {
             waiting.removeFirst().resume(with: answer)
         }
+    }
+
+    func holdConfigurations() { holdsConfigurations = true }
+
+    func releaseConfigurations() {
+        holdsConfigurations = false
+        heldConfigurations.forEach { $0.resume() }
+        heldConfigurations = []
     }
 
     func publishNewerVersion() { hasNewerVersion = true }
