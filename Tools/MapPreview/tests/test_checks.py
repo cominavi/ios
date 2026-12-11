@@ -869,6 +869,12 @@ class OpenPartitionTests(unittest.TestCase):
         self.registration["openPartitions"][0]["partition"] = "hall.w2"
         self.assertTrue(any("is not a partition" in e for e in self.run_check()))
 
+    def test_partition_without_halls_does_not_stop_the_check(self) -> None:
+        partition = next(f for f in self.base["features"] if f["properties"]["id"] == "partition.w1-w2")
+        del partition["properties"]["halls"]
+        self.assertTrue(any("which openPartitions does not list" in e for e in self.run_check()))
+        self.assertTrue(any("halls" in e for e in messages(checks.check_basemap(self.base))))
+
     def test_blocks_across_a_closed_partition_fail(self) -> None:
         del self.registration["openPartitions"]
         errors = self.run_check()
@@ -934,6 +940,12 @@ class StyleTests(unittest.TestCase):
         paint = {l["id"]: l.get("paint") for l in self.light["layers"]}
         self.assertEqual(paint["venue-hall-partition-closed"], paint["venue-hall-outline"])
         self.assertIn("line-dasharray", paint["venue-hall-partition-open"])
+
+    def test_other_levels_show_only_their_closed_partitions(self) -> None:
+        other = {l["id"]: l for l in self.light["layers"] if l["metadata"].get("cominavi:level") == "off"}
+        self.assertEqual(other["venue-hall-other-level-outline"]["metadata"]["cominavi:filter"], ["==", ["get", "class"], "wall"])
+        self.assertEqual(other["venue-hall-other-level-partition"]["metadata"]["cominavi:partition"], "closed")
+        self.assertEqual(other["venue-hall-other-level-partition"]["paint"], other["venue-hall-other-level-outline"]["paint"])
 
     def test_other_level_layers_negate_the_level(self) -> None:
         layer = next(l for l in self.light["layers"] if l["id"] == "venue-hall-other-level-outline")

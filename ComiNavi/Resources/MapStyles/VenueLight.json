@@ -887,6 +887,69 @@
       }
     },
     {
+      "id": "venue-hall-other-level-partition",
+      "type": "line",
+      "source": "venue-base",
+      "minzoom": 14,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "partition"
+        ],
+        "cominavi:level": "off",
+        "cominavi:partition": "closed"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "partition"
+        ],
+        [
+          "!",
+          [
+            "in",
+            1,
+            [
+              "get",
+              "levels"
+            ]
+          ]
+        ],
+        [
+          "!",
+          [
+            "in",
+            [
+              "get",
+              "id"
+            ],
+            [
+              "literal",
+              []
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "hsl(220, 8%, 55%)",
+        "line-width": 1,
+        "line-dasharray": [
+          3,
+          2
+        ],
+        "line-opacity": 0.7
+      }
+    },
+    {
       "id": "venue-event-area-fill",
       "type": "fill",
       "source": "venue-event",

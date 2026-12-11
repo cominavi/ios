@@ -324,6 +324,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         return result
 
     wall_paint = {"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.8, 18, 2]}
+    other_level_paint = {"line-color": c["otherLevel"], "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.7}
     walkway_polygon = ["all", is_class("walkway"), is_geometry("Polygon")]
     facility_station = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], True, False]]
     facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
@@ -381,7 +382,8 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         # 15.5: the fixed pieces on a partition line, walls even when it is open.
         layer("venue-hall-pillar-fill", "fill", "venue-base", 15.5, is_class("pillar"), paint={"fill-color": c["building"]}),
         layer("venue-hall-pillar-outline", "line", "venue-base", 15.5, is_class("pillar"), paint={"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 0.6, 18, 1.4]}),
-        # Without the partitions: their dashes would run beside an open one's.
+        # Of another level's partitions only the closed ones: an open one's
+        # dashes would run beside those of the level shown.
         layer(
             "venue-hall-other-level-outline",
             "line",
@@ -389,8 +391,9 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             14,
             is_class("wall"),
             level="off",
-            paint={"line-color": c["otherLevel"], "line-width": 1, "line-dasharray": [3, 2], "line-opacity": 0.7},
+            paint=other_level_paint,
         ),
+        layer("venue-hall-other-level-partition", "line", "venue-base", 14, is_class("partition"), level="off", partition="closed", paint=other_level_paint),
         # 16.5: event areas; 15.5: queue areas.
         layer(
             "venue-event-area-fill",

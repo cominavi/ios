@@ -735,7 +735,7 @@ def check_registration(document: Any, file: str = "registration", basemap: Any =
         if basemap is not None and (feature is None or _props(feature).get("class") != "partition"):
             problems.append(Problem(file, entry["partition"], "is not a partition in the base map"))
         elif feature is not None:
-            open_pairs.add(frozenset(_props(feature)["halls"]))
+            open_pairs.add(frozenset(_props(feature).get("halls") or []))
     for hall in document.get("halls", []):
         if not isinstance(hall, dict):
             continue
