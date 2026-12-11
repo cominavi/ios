@@ -406,6 +406,11 @@ struct SQLiteMapCatalog: MapCatalog {
                 throw MapCatalogError.missingMap(mapID)
             }
 
+            // `ComiketLayoutWC` lists the tables of every day. A block that is
+            // not set up on this day has no mapping for it, and the official
+            // map of the day leaves it out. Circles cannot tell: the official
+            // map still draws most tables without a circle. A catalog with no
+            // mapping for the day keeps every table, not an empty map.
             let tables = try Row.fetchAll(
                 database,
                 sql: """
@@ -421,9 +426,13 @@ struct SQLiteMapCatalog: MapCatalog {
                     JOIN ComiketBlockWC block ON block.id = layout.blockId
                     LEFT JOIN ComiketAreaWC area ON area.id = layout.hallId
                     WHERE layout.mapId = ?
+                      AND (
+                          layout.blockId IN (SELECT blockId FROM ComiketMappingWC WHERE day = ?)
+                          OR NOT EXISTS (SELECT 1 FROM ComiketMappingWC WHERE day = ?)
+                      )
                     ORDER BY layout.ypos2, layout.xpos2
                     """,
-                arguments: [mapID]
+                arguments: [mapID, day, day]
             ).compactMap { row -> CatalogMapTable? in
                 guard let blockID: Int = row["blockId"],
                       let spaceNumber: Int = row["spaceNo"],

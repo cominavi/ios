@@ -413,13 +413,14 @@ final class VenueTablePlacementTests: XCTestCase {
         )
     }
 
-    static func c104Campuses() async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
+    static func c104Campuses(day: Int = 1) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
         guard let directory = DemoCatalogSource.bundledResourceDirectory else {
             throw XCTSkip("The demo catalog is not bundled")
         }
         return try await campuses(
             database: directory.appendingPathComponent("demo-c104-main.sqlite"),
             comiketNo: 104,
+            day: day,
             maps: [(1, "\u{6771}123", "E123"), (2, "\u{6771}456", "E456"), (3, "\u{6771}7", "E7"), (4, "\u{897F}12", "W12")]
         )
     }
@@ -427,7 +428,7 @@ final class VenueTablePlacementTests: XCTestCase {
     /// The collector's C108 catalog seed in a folder above this checkout
     /// (`collector/out/catalog-seed`, as the preview tool's
     /// `default_catalog_path`); skipped without it.
-    static func c108Campuses(filePath: String = #filePath) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
+    static func c108Campuses(day: Int = 1, filePath: String = #filePath) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
         var directory = URL(fileURLWithPath: filePath).deletingLastPathComponent()
         var found: URL?
         while found == nil, directory.pathComponents.count > 2 {
@@ -439,6 +440,7 @@ final class VenueTablePlacementTests: XCTestCase {
         return try await campuses(
             database: database,
             comiketNo: 108,
+            day: day,
             maps: [(1, "\u{6771}123", "E123"), (2, "\u{6771}7", "E7"), (3, "\u{897F}12", "W12"), (4, "\u{5357}12", "S12")]
         )
     }
@@ -446,6 +448,7 @@ final class VenueTablePlacementTests: XCTestCase {
     static func campuses(
         database: URL,
         comiketNo: Int,
+        day: Int,
         maps: [(Int, String, String)]
     ) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
         guard let registration = TableRegistration.bundled(comiketNo: comiketNo) else {
@@ -459,11 +462,11 @@ final class VenueTablePlacementTests: XCTestCase {
         var scenes: [Int: CatalogMapScene] = [:]
         for (mapID, name, mapName) in maps {
             halls.append(.init(id: mapName, name: name, mapName: mapName, externalMapId: mapID, externalCorrespondingFloorId: mapID, areas: []))
-            scenes[mapID] = try await catalog.sceneWithoutArtwork(day: 1, mapID: mapID)
+            scenes[mapID] = try await catalog.sceneWithoutArtwork(day: day, mapID: mapID)
         }
-        let raster = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: comiketNo, day: 1, halls: halls, scenes: scenes))
+        let raster = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: comiketNo, day: day, halls: halls, scenes: scenes))
         let vector = try XCTUnwrap(
-            BigSightCampusLayout.make(eventNumber: comiketNo, day: 1, halls: halls, scenes: scenes, placement: .registration(registration))
+            BigSightCampusLayout.make(eventNumber: comiketNo, day: day, halls: halls, scenes: scenes, placement: .registration(registration))
         )
         return (raster, vector)
     }
