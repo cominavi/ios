@@ -3298,6 +3298,7 @@ final class UnifiedBigSightScene: SKScene {
         }
         if scope == .venue, let mapID = venueFitMapID ?? selectedMapID {
             focusVenue(mapID: mapID, animated: false)
+            if !hasFittedInitialCamera { hallBadgeFade.reset() }
             hasFittedInitialCamera = true
             applyLevelOfDetail()
             return
@@ -3308,6 +3309,7 @@ final class UnifiedBigSightScene: SKScene {
         mapCamera.zRotation = 0
         isShowingOverviewFit = true
         venueFitMapID = nil
+        if !hasFittedInitialCamera { hallBadgeFade.reset() }
         hasFittedInitialCamera = true
         applyLevelOfDetail()
     }

@@ -16,12 +16,18 @@ enum VectorVenueZoom {
 }
 
 /// The opacity of the scene's hall badges when the vector map draws the
-/// hall names: 1 where `VectorVenueZoom.showsHallBadges`, else 0. A change
-/// runs over `duration` rather than over a span of zoom, so no camera leaves
-/// the badges half transparent (the iPhone overview sat inside the old
-/// span, cominavi/cominavi#87).
+/// hall names: 1 where `VectorVenueZoom.showsHallBadges`, else 0, with no
+/// value in between at rest (the iPhone overview sat inside the old zoom
+/// span of the fade and showed them half transparent, cominavi/cominavi#87).
+///
+/// - The badges hide at once at `hallLabels`, where MapLibre draws the hall
+///   names, so a hall never shows its badge and its name in one frame.
+/// - Hidden badges show again only below `hallLabels - hysteresis`, so a
+///   slow pinch that hovers around `hallLabels` does not make them blink.
+///   They return over `duration`, with no fade under Reduce Motion.
 struct HallBadgeFade {
     static let duration: TimeInterval = 0.2
+    static let hysteresis = 0.1
 
     private(set) var opacity = 1.0
     private var target: Double?
@@ -29,27 +35,40 @@ struct HallBadgeFade {
 
     var isRunning: Bool { start != nil }
 
+    /// Makes the next `update` take its value at once, for the first camera
+    /// of a scene.
+    mutating func reset() {
+        target = nil
+        start = nil
+    }
+
     /// The opacity at `time` for the camera at `mapZoom`. The first call
-    /// takes its value at once, and so does every call with `animated` off
-    /// (Reduce Motion).
+    /// after `reset` takes its value at once, and so does every call with
+    /// `animated` off.
     mutating func update(mapZoom: Double, time: TimeInterval, animated: Bool) -> Double {
-        let newTarget = VectorVenueZoom.showsHallBadges(mapZoom: mapZoom) ? 1.0 : 0.0
+        let shows =
+            target == 0
+            ? mapZoom < VectorVenueZoom.hallLabels - Self.hysteresis
+            : VectorVenueZoom.showsHallBadges(mapZoom: mapZoom)
+        let newTarget = shows ? 1.0 : 0.0
         if newTarget != target {
-            let isFirst = target == nil
+            let fadesIn = animated && target != nil && newTarget > opacity
             target = newTarget
-            start = animated && !isFirst ? (opacity, time) : nil
-            if start == nil { opacity = newTarget }
+            start = fadesIn ? (opacity, time) : nil
         }
-        if let start {
-            // Within a microsecond of the end counts as the end: the time is
-            // a sum of floating-point seconds.
-            let elapsed = time - start.time
-            if elapsed >= Self.duration - 1e-6 {
-                opacity = newTarget
-                self.start = nil
-            } else {
-                opacity = start.opacity + (newTarget - start.opacity) * max(elapsed, 0) / Self.duration
-            }
+        guard animated, let start else {
+            start = nil
+            opacity = newTarget
+            return opacity
+        }
+        // Within a microsecond of the end counts as the end: the time is a
+        // sum of floating-point seconds.
+        let elapsed = time - start.time
+        if elapsed >= Self.duration - 1e-6 {
+            opacity = newTarget
+            self.start = nil
+        } else {
+            opacity = start.opacity + (newTarget - start.opacity) * max(elapsed, 0) / Self.duration
         }
         return opacity
     }

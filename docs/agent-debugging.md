@@ -199,8 +199,8 @@ xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write llc.mikunet.cominavi.debu
 With the switch on, MapLibre draws the venue under the SpriteKit scene. The
 scene hides the raster artwork, its floors, tables, table numbers and block
 letters, and the OpenStreetMap footways. The facility icons stay until the base
-map has facilities of its own. The hall badges show below zoom 15 and fade out
-in 0.2 s at zoom 15, where the vector hall names take over; their VoiceOver
+map has facilities of its own. The hall badges hide at zoom 15, where the vector
+hall names take over, and fade back in below zoom 14.9; their VoiceOver
 buttons stay.
 
 ### Event layer
