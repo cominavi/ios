@@ -264,8 +264,8 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   `Tools/MapPreview/make_styles.py` writes both files from one layer list; edit
   the script, not the JSON. `Scripts/check` fails when the files differ from it.
 - Sources the style names: `venue-base` (base map), `venue-event` (event layer),
-  `venue-tables` and `venue-block-labels` (made at run time from the catalog and
-  the registration), and `venue-hall-use` (base halls joined with the selected
+  `venue-tables`, `venue-space-numbers` and `venue-block-labels` (made at run
+  time from the catalog and the registration), and `venue-hall-use` (base halls joined with the selected
   day's `hallUse` features).
 - The current level is a filter on every venue layer:
   `["in", <level>, ["get", "levels"]]`. The app and the tool set it.
@@ -298,6 +298,11 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   tables stand, not from `acrossPartition`. A hall code goes in the hall's largest free
   spot, or just outside the hall when that spot is too small to read with the
   whole hall on screen.
+- Space numbers (`venue-space-number`, from zoom 19) are sized the same way.
+  Each one has two digits, as on the official map, and the largest em that
+  stays inside its table at any rotation. The app's overlays (circle images,
+  favourites, plans, search matches) draw above the whole vector map, so they
+  cover the numbers as they cover the ones printed on the raster map.
 - Other labels (facilities, stations, entrances, hall names) never cover a
   table, a dot or another label. MapLibre's collision index holds only
   symbols, and the tables are fills and the dots circles, so invisible

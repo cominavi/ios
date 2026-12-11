@@ -2,11 +2,13 @@ import CoreGraphics
 import Foundation
 
 /// The run-time sources of the vector venue (`docs/design/map-vector.md`,
-/// "Style"): `venue-tables` and `venue-block-labels`, made from the catalog's
-/// tables placed through the registration.
+/// "Style"): `venue-tables`, `venue-space-numbers` and `venue-block-labels`,
+/// made from the catalog's tables placed through the registration.
 ///
 /// - `venue-tables`: one polygon per table (`kind: table`) and the line
 ///   between its two spaces (`kind: divider`), on the levels of its hall.
+/// - `venue-space-numbers`: a point in the middle of each table with its space
+///   number ("07").
 /// - `venue-block-labels`: block letters (`kind: block`) beside each run of a
 ///   block's tables, the hall code (`kind: hallCode`, "E1") in the hall's
 ///   largest free spot, and the name of each hall without tables
@@ -21,10 +23,12 @@ import Foundation
 enum VenueTableFeatures {
     struct Output: Equatable, @unchecked Sendable {
         let tables: [String: Any]
+        let numbers: [String: Any]
         let labels: [String: Any]
 
         static func == (lhs: Output, rhs: Output) -> Bool {
             NSDictionary(dictionary: lhs.tables).isEqual(to: rhs.tables)
+                && NSDictionary(dictionary: lhs.numbers).isEqual(to: rhs.numbers)
                 && NSDictionary(dictionary: lhs.labels).isEqual(to: rhs.labels)
         }
     }
@@ -79,6 +83,7 @@ enum VenueTableFeatures {
     ) -> Output {
         let halls = BaseMapHalls(baseMap, language: language)
         var tableFeatures: [[String: Any]] = []
+        var numberFeatures: [[String: Any]] = []
         var labels: [LabelPlacement] = []
         var hallsWithTables: Set<String> = []
         // Hall codes of every venue: one placed outside its hall may lie
@@ -109,6 +114,8 @@ enum VenueTableFeatures {
                         levels: levels
                     ))
             }
+
+            numberFeatures += numbers(venue: venue, halls: halls)
 
             // Hall codes first: they need the most room. In the hall's
             // largest free spot; when that is too small to read with the
@@ -174,7 +181,8 @@ enum VenueTableFeatures {
                         "levels": halls.levels[hallID] ?? [VenueStyleFilter.defaultLevel],
                     ]))
         }
-        return Output(tables: collection(tableFeatures), labels: collection(labelFeatures))
+        return Output(
+            tables: collection(tableFeatures), numbers: collection(numberFeatures), labels: collection(labelFeatures))
     }
 
     /// The text of a block letter: catalog names use full-width Latin letters
@@ -187,6 +195,36 @@ enum VenueTableFeatures {
                     (0xFF01...0xFF5E).contains(scalar.value)
                         ? Unicode.Scalar(scalar.value - 0xFEE0) ?? scalar : scalar
                 }))
+    }
+
+    // MARK: Space numbers
+
+    /// The space number of each table as the official map prints it, with two
+    /// digits ("07"). Its em is the largest that keeps it inside its table at
+    /// every rotation of the map.
+    private static func numbers(venue: BigSightVenuePlacement, halls: BaseMapHalls) -> [[String: Any]] {
+        guard let registered = venue.registeredTables else { return [] }
+        let size = venue.scene.tableSize
+        return venue.scene.tables.compactMap { table in
+            guard let group = registered.groupByTable[table.id] else { return nil }
+            let transform = registered.transforms[group]
+            let rect = CGRect(origin: table.origin, size: size)
+            let center = CGPoint(x: rect.midX, y: rect.midY).applying(transform)
+            let ring = [
+                CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+            ].map { $0.applying(transform) }
+            let text = String(format: "%02d", table.id.spaceNumber)
+            // The clearance grows in proportion to the em.
+            let em = PlanarGeometry.distance(from: center, toRing: ring) / clearance(em: 1, characters: text.count)
+            return pointFeature(
+                at: center,
+                properties: [
+                    "label": text,
+                    "size": (Double(em) * 100).rounded(.down) / 100,
+                    "levels": halls.levels[registered.baseMapHallIDs[group]] ?? [VenueStyleFilter.defaultLevel],
+                ])
+        }
     }
 
     // MARK: Block letters

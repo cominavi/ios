@@ -86,6 +86,14 @@
         "features": []
       }
     },
+    "venue-space-numbers": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": []
+      },
+      "maxzoom": 20
+    },
     "venue-block-labels": {
       "type": "geojson",
       "data": {
@@ -1222,6 +1230,94 @@
       "paint": {
         "line-color": "hsl(220, 8%, 52%)",
         "line-width": 0.5
+      }
+    },
+    {
+      "id": "venue-space-number",
+      "type": "symbol",
+      "source": "venue-space-numbers",
+      "minzoom": 19,
+      "metadata": {
+        "cominavi:filter": true,
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        true,
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "label"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "exponential",
+            2
+          ],
+          [
+            "zoom"
+          ],
+          15,
+          [
+            "*",
+            [
+              "get",
+              "size"
+            ],
+            0.515071
+          ],
+          19,
+          [
+            "*",
+            [
+              "get",
+              "size"
+            ],
+            8.241132
+          ],
+          20,
+          [
+            "*",
+            [
+              "get",
+              "size"
+            ],
+            11.65472
+          ],
+          24,
+          [
+            "*",
+            [
+              "get",
+              "size"
+            ],
+            11.65472
+          ]
+        ],
+        "text-padding": 0,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+        "symbol-z-order": "source"
+      },
+      "paint": {
+        "text-color": "hsl(220, 18%, 18%)",
+        "text-halo-color": "hsl(220, 14%, 95%)",
+        "text-halo-width": 1.5
       }
     },
     {

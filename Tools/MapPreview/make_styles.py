@@ -46,7 +46,10 @@ import mapdata  # noqa: E402
 GLYPHS = "https://font.americanamap.org/{fontstack}/{range}.pbf"
 REGULAR = ["Americana-Regular"]
 BOLD = ["Americana-Bold"]
-SOURCES = ("venue-base", "venue-event", "venue-tables", "venue-block-labels", "venue-hall-use")
+SOURCES = ("venue-base", "venue-event", "venue-tables", "venue-space-numbers", "venue-block-labels", "venue-hall-use")
+# Tiled two zooms deeper than the GeoJSON default (18): a map tile that is
+# scaled up lays out all its numbers, also the many off screen.
+SOURCE_OPTIONS = {"venue-space-numbers": {"maxzoom": 20}}
 
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
@@ -176,6 +179,10 @@ GEO_TEXT_CAP_ZOOM = 19.5
 # Tables, block letters and hall codes appear from this zoom; hall names at
 # the hall's middle give way to them.
 TABLE_ZOOM = 16
+# The space numbers appear at 8 points (West 1 and 2's narrow tables) to 11
+# points (East), large enough to read. A map tile then holds a quarter of the tables that it holds half a zoom
+# earlier, where the numbers cost dropped frames in a fast pan or pinch.
+NUMBER_ZOOM = 19
 # The largest table edge in the registrations (C104 and C108: 1.9-2.4 m).
 TABLE_METERS = 2.4
 # A blocker's em, in table edges: the glyph's collision box is about 0.8 em
@@ -434,6 +441,23 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         # phone, so an opened hall shows its tables.
         layer("venue-table-fill", "fill", "venue-tables", TABLE_ZOOM, True, paint={"fill-color": ["coalesce", ["get", "color"], c["table"]]}),
         layer("venue-table-outline", "line", "venue-tables", TABLE_ZOOM, True, paint={"line-color": c["tableLine"], "line-width": 0.5}),
+        # Each table's space number, sized in metres to stay inside its table.
+        # The halo has the table's colour and opens the line between the two
+        # spaces behind the digits. The numbers take no part in the collision
+        # (a table holds its own box), so thousands of them cost no placement,
+        # and `source` order needs no sort when the map turns.
+        layer(
+            "venue-space-number",
+            "symbol",
+            "venue-space-numbers",
+            NUMBER_ZOOM,
+            True,
+            layout={
+                "text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0,
+                **upright, "text-allow-overlap": True, "text-ignore-placement": True, "symbol-z-order": "source",
+            },
+            paint={"text-color": c["text"], "text-halo-color": c["table"], "text-halo-width": 1.5},
+        ),
         # 15.5: routes; the coordinate order is the direction of travel.
         layer(
             "venue-event-route-line",
@@ -636,7 +660,7 @@ def style(theme: str) -> dict[str, Any]:
             },
         },
         "glyphs": GLYPHS,
-        "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}} for name in SOURCES},
+        "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, **SOURCE_OPTIONS.get(name, {})} for name in SOURCES},
         "layers": layers(PALETTES[theme]),
     }
 
@@ -697,6 +721,7 @@ def contrast_report() -> list[tuple[str, str, str, float, float]]:
             rows.append((theme, f"{layer_id} ({key})", "halo", contrast(c[key], c["halo"]), TEXT_ON_HALO))
             for fill in LABEL_FILLS:
                 rows.append((theme, f"{layer_id} ({key})", fill, contrast(c[key], c[fill]), TEXT_ON_FILL))
+        rows.append((theme, "venue-space-number (text)", "table", contrast(c["text"], c["table"]), TEXT_ON_HALO))
         rows.append((theme, "venue-vertical-letter (symbolText)", "vertical", contrast(c["symbolText"], c["vertical"]), TEXT_ON_HALO))
         for key in ROUTE_COLORS:
             for against in ("halo", *LABEL_FILLS):

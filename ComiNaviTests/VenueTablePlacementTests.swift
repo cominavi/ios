@@ -477,6 +477,46 @@ final class VenueTablePlacementTests: XCTestCase {
         }
     }
 
+    /// Every table of the C104 demo catalog has its number in its middle,
+    /// with two digits, and the number stays inside the table however the map
+    /// turns.
+    func testEveryTableHasItsSpaceNumberInsideIt() async throws {
+        let (_, vector) = try await Self.c104Campuses()
+        let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
+        let features = try XCTUnwrap(output.numbers["features"] as? [[String: Any]])
+        let tables = vector.venues.flatMap { venue in
+            venue.scene.tables.filter { venue.registeredTables?.groupByTable[$0.id] != nil }.map { (venue, $0) }
+        }
+        XCTAssertGreaterThan(tables.count, 5_000)
+        XCTAssertEqual(features.count, tables.count)
+        var smallest = CGFloat.infinity
+        for ((venue, table), feature) in zip(tables, features) {
+            let properties = try XCTUnwrap(feature["properties"] as? [String: Any])
+            let text = try XCTUnwrap(properties["label"] as? String)
+            XCTAssertEqual(Int(text), table.id.spaceNumber)
+            XCTAssertEqual(text.count, 2)
+            XCTAssertFalse(try XCTUnwrap(properties["levels"] as? [Int]).isEmpty)
+            let position = try XCTUnwrap((feature["geometry"] as? [String: Any])?["coordinates"] as? [Double])
+            let center = BigSightCampusLayout.project(GeographicCoordinate(latitude: position[1], longitude: position[0]))
+            let transform = try XCTUnwrap(venue.transform(for: table.id))
+            let rect = CGRect(origin: table.origin, size: venue.scene.tableSize)
+            let ring = [
+                CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+            ].map { $0.applying(transform) }
+            let em = CGFloat(try XCTUnwrap(properties["size"] as? Double))
+            smallest = min(smallest, em)
+            guard PlanarGeometry.contains(ring, center),
+                PlanarGeometry.distance(from: center, toRing: ring)
+                    >= VenueTableFeatures.clearance(em: em, characters: 2) - 0.02
+            else { return XCTFail("\(table.blockName)\(text) leaves its table") }
+        }
+        // Large enough to read at the zoom where the numbers appear. The
+        // smallest are on West 1 and 2's narrow tables (1.58 m); East's are
+        // about 11 points.
+        XCTAssertGreaterThan(VenueLabelSize.points(em: Double(smallest), zoom: 19), 7.5)
+    }
+
     /// On the C104 demo catalog: no letter or hall code overlaps a table,
     /// and nearly every block is named.
     func testC104LabelsNeverOverlapTables() async throws {

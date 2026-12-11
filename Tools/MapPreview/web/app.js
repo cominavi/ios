@@ -276,6 +276,21 @@ function tableFeatures() {
   return out;
 }
 
+// Each table's space number, in the middle of the table. `size` is the em in
+// metres: 0.95 fits the narrowest tables (West 1 and 2); the app computes it
+// per table.
+function spaceNumberFeatures() {
+  const [w, h] = state.config.catalog?.tableSize || [40, 40];
+  return registeredHalls().flatMap((hall) => {
+    const levels = baseHall(hall.hall)?.properties.levels || [1];
+    return state.tables.filter((t) => t.hallId === hall.areaId).map((t) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: applyTransform(tableTransform(hall, t.block, t.space), t.x + w / 2, t.y + h / 2) },
+      properties: { levels, size: 0.95, label: String(t.space).padStart(2, "0") },
+    }));
+  });
+}
+
 // Each block gets one letter per connected run of its tables.
 function blockLabelFeatures() {
   const [w, h] = state.config.catalog?.tableSize || [40, 40];
@@ -382,6 +397,7 @@ function venueData() {
     "venue-base": collection(baseFeatures()),
     "venue-event": collection(eventFeatures()),
     "venue-tables": collection(tableFeatures()),
+    "venue-space-numbers": collection(spaceNumberFeatures()),
     "venue-block-labels": collection([...hallLabelFeatures(), ...blockLabelFeatures()]),
     "venue-hall-use": collection(hallUseFeatures()),
   };

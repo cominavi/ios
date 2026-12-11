@@ -372,7 +372,7 @@ final class VectorBaseMapTests: XCTestCase {
     func testComposedStyleCarriesTheLabelledBaseMap() throws {
         let style = try composed(level: 1)
         let sources = try XCTUnwrap(style["sources"] as? [String: Any])
-        for id in ["venue-base", "venue-event", "venue-tables", "venue-block-labels", "venue-hall-use", "openmaptiles"] {
+        for id in ["venue-base", "venue-event", "venue-tables", "venue-space-numbers", "venue-block-labels", "venue-hall-use", "openmaptiles"] {
             XCTAssertNotNil(sources[id], id)
         }
         let base = try XCTUnwrap(sources[VectorVenueStyle.baseSourceID] as? [String: Any])
