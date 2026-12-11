@@ -297,18 +297,28 @@ final class VenueTablePlacementTests: XCTestCase {
     }
 
     /// The style sizes a label like the map: `VenueLabelSize` and
-    /// `geo_text_size` in `make_styles.py` agree.
+    /// `geo_text_size` in `make_styles.py` agree. Every stop is on a whole
+    /// zoom, because MapLibre drops the others from such a size.
     func testLabelSizeInTheStyleMatchesTheRuntime() throws {
-        let style = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
-        let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
-        let block = try XCTUnwrap(layers.first { $0["id"] as? String == "venue-block-label" })
-        let size = try XCTUnwrap((block["layout"] as? [String: Any])?["text-size"] as? [Any])
-        let stop = try XCTUnwrap(size[6] as? [Any])
-        XCTAssertEqual(size[5] as? Double, 19.5)
-        let factor = try XCTUnwrap(stop[2] as? Double)
-        XCTAssertEqual(factor, VenueLabelSize.points(em: 1, zoom: 19.5), accuracy: 0.001)
-        XCTAssertEqual(VenueLabelSize.points(em: 1, zoom: 21), VenueLabelSize.points(em: 1, zoom: 19.5))
+        for name in ["VenueLight", "VenueDark"] {
+            let style = try VectorVenueStyle.loadStyle(named: name, bundle: .main)
+            let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
+            let block = try XCTUnwrap(layers.first { $0["id"] as? String == "venue-block-label" })
+            let size = try XCTUnwrap((block["layout"] as? [String: Any])?["text-size"] as? [Any])
+            let zooms = try stride(from: 3, to: size.count, by: 2).map { try XCTUnwrap(size[$0] as? Double) }
+            XCTAssertEqual(zooms, [15, 19, 20, 24], name)
+            for (index, zoom) in zooms.enumerated() {
+                let stop = try XCTUnwrap(size[4 + 2 * index] as? [Any])
+                XCTAssertEqual(try XCTUnwrap(stop[2] as? Double), VenueLabelSize.points(em: 1, zoom: zoom), accuracy: 0.001, name)
+            }
+        }
         XCTAssertEqual(VenueLabelSize.points(em: 1, zoom: 17) * 2, VenueLabelSize.points(em: 1, zoom: 18), accuracy: 1e-9)
+        // Never larger than the ground it covers, and it never shrinks.
+        for zoom in stride(from: 15.0, to: 22, by: 0.1) {
+            let points = VenueLabelSize.points(em: 1, zoom: zoom)
+            XCTAssertLessThanOrEqual(points, VenueLabelSize.pointsPerMeterAtZoom0 * pow(2, zoom) + 1e-9)
+            XCTAssertGreaterThanOrEqual(points, VenueLabelSize.points(em: 1, zoom: zoom - 0.1))
+        }
     }
 
     func testALetterSitsBesideItsRunAndOffEveryTable() throws {

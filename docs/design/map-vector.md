@@ -277,8 +277,9 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   the catalog and the registration (`VenueTableFeatures`). Text stays upright on
   screen (`text-rotation-alignment: viewport`).
 - Hall codes and block letters are sized in metres: a `size` property holds the
-  em, and `text-size` grows with the map's own scale up to zoom 19.5 (hall
-  codes stop at 22 points). The app places each one in a circle that holds the
+  em, and `text-size` grows with the map's own scale up to zoom 19 and stops
+  at zoom 20 (hall codes stop at 22 points). The stops of such a size must be
+  on whole zooms: MapLibre drops the others, and `Scripts/check` rejects them. The app places each one in a circle that holds the
   text at any rotation and that no table or hall wall enters, so a label never
   overlaps a table at any zoom or rotation. A block letter goes beyond an end of
   each run of its block's tables (beside the run when no end has room), with one

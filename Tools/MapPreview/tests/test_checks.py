@@ -396,6 +396,34 @@ class EventLayerTests(unittest.TestCase):
         self.assertIn("area.ticket-exchange-rinkai: from 13:00 is not before until 12:30", self.check())
 
 
+class StyleSizeTests(unittest.TestCase):
+    SIZE = ["*", ["get", "size"], 2]
+
+    def problems(self, name: str, value: object) -> list[str]:
+        section = "layout" if name in ("text-size", "icon-size") else "paint"
+        return messages(checks.style_size_problems({"layers": [{"id": "layer", section: {name: value}}]}, "style"))
+
+    def test_fractional_stop_in_a_size_from_the_feature_fails(self) -> None:
+        for name in ("text-size", "icon-size", "line-width", "circle-radius"):
+            found = self.problems(name, ["interpolate", ["linear"], ["zoom"], 15, self.SIZE, 19.5, self.SIZE, 24, 30])
+            self.assertEqual(len(found), 1, name)
+            self.assertIn("19.5", found[0])
+        self.assertEqual(len(self.problems("text-size", ["step", ["zoom"], self.SIZE, 16.5, 12])), 1)
+
+    def test_whole_stops_pass(self) -> None:
+        self.assertEqual(self.problems("text-size", ["interpolate", ["linear"], ["zoom"], 15, self.SIZE, 20.0, 12]), [])
+
+    def test_fractional_stop_in_a_size_for_every_feature_passes(self) -> None:
+        self.assertEqual(self.problems("line-width", ["interpolate", ["linear"], ["zoom"], 15.5, 1, 19, 3]), [])
+
+    def test_label_size_grows_with_the_map_to_zoom_19(self) -> None:
+        for size in (make_styles.geo_text_size(), make_styles.geo_text_size(cap_points=22)):
+            stops = size[3::2]
+            self.assertEqual(stops, sorted(stops))
+            self.assertTrue({15, 19, 20} <= set(stops), stops)
+            self.assertEqual(size[-1], size[size.index(20) + 1])
+
+
 class FitTests(unittest.TestCase):
     def test_fit_reproduces_the_fixture(self) -> None:
         hall = load(mapdata.FIXTURE_REGISTRATION)["halls"][0]
