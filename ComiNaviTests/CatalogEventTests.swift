@@ -90,6 +90,12 @@ final class CatalogEventTests: XCTestCase {
         XCTAssertEqual(calendar.dateComponents([.year, .month, .day], from: dates.end), DateComponents(year: 2026, month: 8, day: 16))
     }
 
+    func testC109RunsForThreeDays() throws {
+        let range = try XCTUnwrap(CatalogEvent(id: 240, number: 109).scheduledDateRange)
+        XCTAssertEqual(range.start, DateComponents(year: 2026, month: 12, day: 29))
+        XCTAssertEqual(range.end, DateComponents(year: 2026, month: 12, day: 31))
+    }
+
     func testUnknownEventHasNoScheduledDateRange() {
         XCTAssertNil(CatalogEvent(id: 999, number: 999).scheduledDateRange)
     }
