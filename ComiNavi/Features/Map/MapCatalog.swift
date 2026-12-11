@@ -427,11 +427,8 @@ struct SQLiteMapCatalog: MapCatalog {
                     LEFT JOIN ComiketAreaWC area ON area.id = layout.hallId
                     WHERE layout.mapId = ?
                       AND (
-                          EXISTS (
-                              SELECT 1 FROM ComiketMappingWC mapping
-                              WHERE mapping.day = ? AND mapping.blockId = layout.blockId
-                          )
-                          OR NOT EXISTS (SELECT 1 FROM ComiketMappingWC mapping WHERE mapping.day = ?)
+                          layout.blockId IN (SELECT blockId FROM ComiketMappingWC WHERE day = ?)
+                          OR NOT EXISTS (SELECT 1 FROM ComiketMappingWC WHERE day = ?)
                       )
                     ORDER BY layout.ypos2, layout.xpos2
                     """,
