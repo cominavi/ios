@@ -364,23 +364,22 @@ enum VenueTableFeatures {
 
     /// Whether the circle lies in one room, or in several together: it may
     /// cross the line that two of them share, but no outer wall of theirs.
-    private static func isInside(_ circle: LabelCircle, rooms: [[CGPoint]]) -> Bool {
-        if rooms.contains(where: { ring in
-            PlanarGeometry.contains(ring, circle.center)
-                && PlanarGeometry.distance(from: circle.center, toRing: ring) >= circle.radius
-        }) {
-            return true
-        }
-        guard rooms.count > 1 else { return false }
-        // Points on the rim, about 0.3 m apart for the largest letter, and
-        // the centre. A wall corner between two points reaches in less.
-        let steps = 48
-        return rooms.contains { PlanarGeometry.contains($0, circle.center) }
-            && (0..<steps).allSatisfy { step in
-                let angle = 2 * CGFloat.pi * CGFloat(step) / CGFloat(steps)
-                let point = CGPoint(x: circle.center.x + circle.radius * cos(angle), y: circle.center.y + circle.radius * sin(angle))
-                return rooms.contains { PlanarGeometry.contains($0, point) }
+    /// The base map gives a shared line as one edge with the same two corners
+    /// in both outlines; any other edge counts as a wall.
+    static func isInside(_ circle: LabelCircle, rooms: [[CGPoint]]) -> Bool {
+        guard rooms.contains(where: { PlanarGeometry.contains($0, circle.center) }) else { return false }
+        for (number, ring) in rooms.enumerated() {
+            for index in ring.indices {
+                let a = ring[index]
+                let b = ring[(index + 1) % ring.count]
+                guard PlanarGeometry.distance(from: circle.center, toSegment: a, b) < circle.radius else { continue }
+                let isShared = rooms.enumerated().contains { other, room in
+                    other != number && PlanarGeometry.hasEdge(room, a, b)
+                }
+                if !isShared { return false }
             }
+        }
+        return true
     }
 
     private static func isFree(
@@ -703,6 +702,16 @@ enum PlanarGeometry {
             j = i
         }
         return inside
+    }
+
+    /// Whether the ring has the edge between these two corners, in either
+    /// direction.
+    static func hasEdge(_ ring: [CGPoint], _ a: CGPoint, _ b: CGPoint) -> Bool {
+        ring.indices.contains { index in
+            let start = ring[index]
+            let end = ring[(index + 1) % ring.count]
+            return (start == a && end == b) || (start == b && end == a)
+        }
     }
 
     static func distance(from point: CGPoint, toRing ring: [CGPoint]) -> CGFloat {

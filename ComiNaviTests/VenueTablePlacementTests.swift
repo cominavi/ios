@@ -427,6 +427,33 @@ final class VenueTablePlacementTests: XCTestCase {
         }
     }
 
+    /// A letter on a partition line keeps its whole circle off the outer
+    /// walls, also off a recess too narrow to see on the circle's rim.
+    func testALetterOnAPartitionLineStaysOffANarrowRecess() throws {
+        let left = [CGPoint(x: 0, y: 0), CGPoint(x: 20, y: 0), CGPoint(x: 20, y: 40), CGPoint(x: 0, y: 40)]
+        let right = [CGPoint(x: 20, y: 0), CGPoint(x: 40, y: 0), CGPoint(x: 40, y: 40), CGPoint(x: 20, y: 40)]
+        // 10 cm wide, from the outer wall to 1.4 m from the letter.
+        let recess = [CGPoint(x: 20.4, y: 0), CGPoint(x: 20.4, y: 1.6), CGPoint(x: 20.5, y: 1.6), CGPoint(x: 20.5, y: 0)]
+        let circle = LabelCircle(
+            center: CGPoint(x: 20.1, y: 3),
+            radius: VenueTableFeatures.clearance(em: VenueTableFeatures.blockMaximumEm, characters: 1))
+        XCTAssertTrue(VenueTableFeatures.isInside(circle, rooms: [left, right]))
+        XCTAssertFalse(VenueTableFeatures.isInside(circle, rooms: [left, [right[0]] + recess + right[1...]]))
+        XCTAssertFalse(VenueTableFeatures.isInside(circle, rooms: [right]))
+
+        // The check needs the two halls to have the same edge in the base map:
+        // a corner added to one outline only makes their line a wall.
+        func sharedEdges(_ one: [CGPoint], _ other: [CGPoint]) -> Int {
+            one.indices.filter { PlanarGeometry.hasEdge(other, one[$0], one[($0 + 1) % one.count]) }.count
+        }
+        XCTAssertEqual(sharedEdges(left, right), 1)
+        XCTAssertEqual(sharedEdges(left, right + [CGPoint(x: 20, y: 20)]), 0)
+        let rings = BaseMapHalls(try VenueBaseMap.load(), language: "en").rings
+        for (one, other) in [("hall.e1", "hall.e2"), ("hall.e2", "hall.e3")] {
+            XCTAssertEqual(sharedEdges(try XCTUnwrap(rings[one]), try XCTUnwrap(rings[other])), 1, "\(one) \(other)")
+        }
+    }
+
     /// ハ and ス stand across East 2's open partitions and have letters as
     /// large as the blocks beside them.
     func testC109LettersAcrossAPartitionAreFullSize() async throws {
