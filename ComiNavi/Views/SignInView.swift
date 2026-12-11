@@ -591,7 +591,7 @@ struct SignInView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
-    @ScaledMetric(relativeTo: .title) private var logoTileSize = 80.0
+    @ScaledMetric(relativeTo: .title) private var scaledLogoSize = 60.0
     /// Half the cap height of `.body`. It moves a row icon up from the text
     /// baseline to the middle of the first line.
     @ScaledMetric(relativeTo: .body) private var bodyCapHalfHeight = 6.0
@@ -643,10 +643,10 @@ struct SignInView: View {
         return Spacing.xxxLarge
     }
 
-    /// The logo tile grows with Dynamic Type up to 96 pt. Beyond that it only
+    /// The logo grows with Dynamic Type up to 72 pt. Beyond that it only
     /// pushes the sign-in button below the fold, so it stops growing.
-    private var brandTileSize: CGFloat {
-        min(logoTileSize, 96)
+    private var logoSize: CGFloat {
+        min(scaledLogoSize, 72)
     }
 
     var body: some View {
@@ -793,19 +793,10 @@ struct SignInView: View {
     }
 
     private var brandMark: some View {
-        let size = brandTileSize
-        return LogoShape()
-            .fill(Color.onAccentFill)
-            // The path bars are thin at tile size; a hairline stroke gives the
-            // mark the weight of the bold title next to it.
-            .overlay { LogoShape().stroke(Color.onAccentFill, lineWidth: size * 0.012) }
-            .padding(size * 0.16)
-            .frame(width: size, height: size)
-            .background(
-                Color.accentFill,
-                // App-icon proportion: the radius scales with the tile.
-                in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-            )
+        LogoShape()
+            .fill(.primary)
+            .frame(width: logoSize, height: logoSize)
+            // The gaps between the thin bars are part of the tap target too.
             .contentShape(.rect)
             .onTapGesture(perform: recordLogoTap)
             .accessibilityLabel("ComiNavi")
