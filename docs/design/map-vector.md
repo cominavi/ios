@@ -345,6 +345,13 @@ inferred routes, and the one-way rules and closures that only appear on the day.
 - The glyph server has no `-LocalCJK` stack, and a glyph range that fails to
   load hides every label of its tile. `BundledMapGlyphs` asks for a range that
   the bundle lacks in the Americana stack instead.
+- Neither Americana nor MapLibre's device-font set has 〜 (U+301C), 、 or 。,
+  so MapLibre leaves them out ("東4〜6" drew as "東46"). The text that the app
+  hands to MapLibre has ～, ､ and ｡ in their place
+  (`LocalCJKBaseline.drawableSubstitutes`); the data and the detail cards keep
+  the original text.
+- A floor change sets the "to 2F" text and its `text-font` together
+  (`VectorVenueStyle.verticalDestinationFont`).
 - Only the app's composed style does this; the style files and the web preview
   keep the Americana stacks, because GL JS has no such offset.
 
