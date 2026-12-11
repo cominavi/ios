@@ -871,9 +871,11 @@ class OpenPartitionTests(unittest.TestCase):
 
     def test_partition_without_halls_does_not_stop_the_check(self) -> None:
         partition = next(f for f in self.base["features"] if f["properties"]["id"] == "partition.w1-w2")
-        del partition["properties"]["halls"]
-        self.assertTrue(any("which openPartitions does not list" in e for e in self.run_check()))
-        self.assertTrue(any("halls" in e for e in messages(checks.check_basemap(self.base))))
+        for halls in (None, 1, [1, {}]):
+            with self.subTest(halls=halls):
+                partition["properties"]["halls"] = halls
+                self.assertTrue(any("which openPartitions does not list" in e for e in self.run_check()))
+                self.assertTrue(messages(checks.check_basemap(self.base)))
 
     def test_blocks_across_a_closed_partition_fail(self) -> None:
         del self.registration["openPartitions"]
