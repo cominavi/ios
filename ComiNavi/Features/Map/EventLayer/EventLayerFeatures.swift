@@ -469,6 +469,6 @@ enum EventLayerFeatures {
 
     /// The collection as GeoJSON bytes for `MLNShape(data:encoding:)`.
     static func data(_ collection: [String: Any]) -> Data {
-        (try? JSONSerialization.data(withJSONObject: collection)) ?? Data()
+        (try? JSONSerialization.data(withJSONObject: LocalCJKBaseline.flagged(collection))) ?? Data()
     }
 }

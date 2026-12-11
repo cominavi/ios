@@ -10,16 +10,20 @@ digit then stands above the kana like an exponent.
 
 Each of these font stacks is the bundled Americana stack of the same weight
 with every glyph moved down by that amount, so its Latin, digits and
-punctuation share the baseline of the local CJK glyphs. `VectorVenueStyle`
-gives them to the hall name layers and moves those labels up by the same
-half em. A label in Latin script then draws where it did before, and a
-label in kana and kanji draws where MapLibre GL JS draws it.
+punctuation share the baseline of the local CJK glyphs. `LocalCJKBaseline`
+gives them to every venue label with a kana or kanji, and moves that label
+up by the same half em. The label then draws where MapLibre GL JS draws it.
+A label without one keeps the plain stack.
 
 Run it again after the bundled Americana ranges change:
 
     python3 Tools/MapGlyphs/make_baseline_glyphs.py
 
-Standard library only. The files are a few kilobytes each.
+`--check` writes nothing and fails if a bundled file is not what the script
+writes. `Scripts/check` runs it.
+
+It leaves out the kana and kanji glyphs, which MapLibre never reads.
+Standard library only.
 """
 
 from __future__ import annotations
@@ -30,10 +34,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GLYPH_DIR = ROOT / "ComiNavi" / "Resources" / "MapGlyphs"
 SOURCE_STACKS = ("Americana-Bold", "Americana-Regular")
-# Keep in step with `VectorVenueStyle.localCJKFontStackSuffix`.
+# Keep in step with `LocalCJKBaseline.fontStackSuffix`.
 TARGET_SUFFIX = "-LocalCJK"
-# Glyph units are 1/24 em. Keep in step with
-# `VectorVenueStyle.localCJKBaselineShiftEm` (12 / 24 = 0.5).
+# Glyph units are 1/24 em. Keep in step with `LocalCJKBaseline.shiftEm`
+# (12 / 24 = 0.5).
 BASELINE_SHIFT = 12
 
 
@@ -106,6 +110,16 @@ def shifted_glyph(glyph: bytes) -> bytes:
     return bytes(out)
 
 
+def drawn_locally(glyph: bytes) -> bool:
+    """Whether MapLibre Native draws the glyph's character with the device's
+    font and never reads it: `LocalCJKBaseline.hasLocalGlyph`."""
+    for number, _, value in fields(glyph):
+        if number == 1:
+            return (0x3040 <= value <= 0x30FF or 0x4E00 <= value <= 0x9FFF
+                    or 0xAC00 <= value <= 0xD7AF)
+    return False
+
+
 def converted(data: bytes, target_stack: str) -> bytes:
     # glyphs: 1 fontstack. fontstack: 1 name, 2 range, 3 glyph.
     out = bytearray()
@@ -118,26 +132,61 @@ def converted(data: bytes, target_stack: str) -> bytes:
             if field == 1:
                 value = target_stack.encode()
             elif field == 3:
+                if drawn_locally(value):
+                    continue
                 value = shifted_glyph(value)
             body += encode(field, field_wire, value)
         out += encode(1, 2, bytes(body))
     return bytes(out)
 
 
-def main() -> int:
+def expected_files() -> dict[Path, bytes] | None:
+    """Each local-CJK file and its bytes, from the bundled Americana ranges."""
+    files: dict[Path, bytes] = {}
     for source_stack in SOURCE_STACKS:
         target_stack = source_stack + TARGET_SUFFIX
         sources = sorted(GLYPH_DIR.glob(f"{source_stack}.*.pbf"))
         if not sources:
             print(f"No {source_stack} ranges in {GLYPH_DIR}", file=sys.stderr)
-            return 1
+            return None
         for source in sources:
             glyph_range = source.name[len(source_stack) + 1:]
             target = GLYPH_DIR / f"{target_stack}.{glyph_range}"
-            target.write_bytes(converted(source.read_bytes(), target_stack))
+            files[target] = converted(source.read_bytes(), target_stack)
+    return files
+
+
+def main(argv: list[str]) -> int:
+    check = argv == ["--check"]
+    if argv and not check:
+        print("usage: make_baseline_glyphs.py [--check]", file=sys.stderr)
+        return 2
+    files = expected_files()
+    if files is None:
+        return 1
+    if not check:
+        for target, data in files.items():
+            target.write_bytes(data)
             print(target.relative_to(ROOT))
+        return 0
+    problems = []
+    for target, data in files.items():
+        if not target.exists():
+            problems.append(f"missing {target.relative_to(ROOT)}")
+        elif target.read_bytes() != data:
+            problems.append(f"stale {target.relative_to(ROOT)}")
+    for stack in SOURCE_STACKS:
+        for extra in sorted(GLYPH_DIR.glob(f"{stack}{TARGET_SUFFIX}.*.pbf")):
+            if extra not in files:
+                problems.append(f"no source range for {extra.relative_to(ROOT)}")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        print("Run python3 Tools/MapGlyphs/make_baseline_glyphs.py", file=sys.stderr)
+        return 1
+    print(f"{len(files)} local-CJK glyph files match their Americana ranges")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

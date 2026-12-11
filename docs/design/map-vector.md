@@ -325,16 +325,28 @@ inferred routes, and the one-way rules and closures that only appear on the day.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,
-  `8192-8447`, `65280-65535` of Americana Regular and Bold, `MapGlyphs/`) and
-  serves them offline (`BundledMapGlyphs`).
+  `8192-8447`, `8448-8703`, `12288-12543`, `65280-65535` of Americana Regular
+  and Bold, `MapGlyphs/`) and serves them offline (`BundledMapGlyphs`).
 - MapLibre Native 6 places a device-font glyph half an em lower than a PBF
-  glyph, so in "東4ホール" the digit stood above the kana. The three hall
-  name layers draw their PBF glyphs from `Americana-Bold-LocalCJK` or, on
-  other floors, `Americana-Regular-LocalCJK`: the bundled Americana stacks
-  moved down by that half em (`Tools/MapGlyphs/make_baseline_glyphs.py`). The
-  app moves those labels up by it (`VectorVenueStyle.localCJKBaselineLayerIDs`).
-  Only the app's composed style does this; the style files and the web
-  preview keep the Americana stacks, because GL JS has no such offset.
+  glyph, so in "東4ホール" the digit stood above the kana. Every venue label
+  whose text has a kana or kanji draws its PBF glyphs from
+  `Americana-Bold-LocalCJK` or `Americana-Regular-LocalCJK`: the bundled
+  Americana stacks moved down by that half em
+  (`Tools/MapGlyphs/make_baseline_glyphs.py`; `Scripts/check` runs it with
+  `--check`). A label in Latin script keeps the Americana stack. The choice is
+  per feature: the app flags each text property with a kana or kanji
+  (`label@localCJK`), and each layer's `text-font` tests the flags of the
+  properties its `text-field` reads (`LocalCJKBaseline`).
+- The labels keep their offsets. A collision box comes from the line height,
+  not from the glyphs, so it stays where it was, around the device-font
+  glyphs, and the moved digits join them inside it. Moving a label up by the
+  half em moved its box up too and hid station and entrance names behind the
+  blockers of their own dots.
+- The glyph server has no `-LocalCJK` stack, and a glyph range that fails to
+  load hides every label of its tile. `BundledMapGlyphs` asks for a range that
+  the bundle lacks in the Americana stack instead.
+- Only the app's composed style does this; the style files and the web preview
+  keep the Americana stacks, because GL JS has no such offset.
 
 ## Zoom rules
 

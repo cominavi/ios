@@ -604,7 +604,7 @@ enum VenueTableFeatures {
     }
 
     static func data(_ collection: [String: Any]) -> Data {
-        (try? JSONSerialization.data(withJSONObject: collection)) ?? Data(#"{"type":"FeatureCollection","features":[]}"#.utf8)
+        (try? JSONSerialization.data(withJSONObject: LocalCJKBaseline.flagged(collection))) ?? Data(#"{"type":"FeatureCollection","features":[]}"#.utf8)
     }
 }
 
