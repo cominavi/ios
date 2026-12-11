@@ -1049,6 +1049,7 @@ final class UnifiedMapHostView: UIView {
         guard usesVectorBaseMap, let style = basemapView.style, let venueTables else { return }
         for (id, collection) in [
             (VectorVenueStyle.tablesSourceID, venueTables.tables),
+            (VectorVenueStyle.spaceNumbersSourceID, venueTables.numbers),
             (VectorVenueStyle.blockLabelsSourceID, venueTables.labels),
         ] {
             guard let source = style.source(withIdentifier: id) as? MLNShapeSource,

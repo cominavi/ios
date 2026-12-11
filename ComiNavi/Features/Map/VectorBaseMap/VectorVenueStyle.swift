@@ -24,11 +24,12 @@ enum VectorVenueStyle {
     }
 
     /// Sources the venue style names (`docs/design/map-vector.md`, "Style").
-    /// `venue-base` is composed into the style; the map fills the tables
-    /// and block labels at run time (`VenueTableFeatures`), and the event
+    /// `venue-base` is composed into the style; the map fills the tables,
+    /// their numbers and the block labels at run time (`VenueTableFeatures`), and the event
     /// layer and hall use from the event layer (`EventLayerFeatures`).
     static let baseSourceID = "venue-base"
     static let tablesSourceID = "venue-tables"
+    static let spaceNumbersSourceID = "venue-space-numbers"
     static let blockLabelsSourceID = "venue-block-labels"
     static let venueLayerPrefix = "venue-"
     /// The "to 4F" text beside stairs, escalators and elevators
