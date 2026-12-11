@@ -522,6 +522,26 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertNotEqual(onFirst, json(VectorVenueStyle.verticalDestinationFont(level: 4)))
     }
 
+    /// The live floor change on a map whose style loaded on 4F installs the
+    /// 1F text and font of `venue-vertical-destination`.
+    @MainActor
+    func testAFloorChangeInstallsTheDestinationFontOfTheNewFloor() throws {
+        let json = try VectorVenueStyle.styleJSON(for: .light, level: 4, language: "ja")
+        // MapLibre parses an inline style while it creates the view.
+        let mapView = MLNMapView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), styleJSON: json)
+        let style = try XCTUnwrap(mapView.style)
+        func installed() throws -> String {
+            let layer = try XCTUnwrap(
+                style.layer(withIdentifier: VectorVenueStyle.verticalDestinationLayerID) as? MLNSymbolStyleLayer)
+            return self.json(try XCTUnwrap(layer.textFontNames?.mgl_jsonExpressionObject))
+        }
+        XCTAssertTrue(try installed().contains("toLevel4@localCJK"))
+        VectorVenueStyle.apply(level: 1, to: style)
+        let font = try installed()
+        XCTAssertTrue(font.contains("toLevel1@localCJK"), font)
+        XCTAssertFalse(font.contains("toLevel4"), font)
+    }
+
     func testComposeFailsWithoutASite() throws {
         let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
