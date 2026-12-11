@@ -2318,6 +2318,9 @@ final class UnifiedBigSightScene: SKScene {
         didSet {
             guard drawsVenueFromVectorMap != oldValue else { return }
             staticRoot.isHidden = drawsVenueFromVectorMap
+            // Without the vector map no pass advances the fade; a running
+            // one would make `update(_:)` run the pass on every frame.
+            if !drawsVenueFromVectorMap { hallBadgeFade.reset() }
             applyLevelOfDetail()
         }
     }
@@ -2333,6 +2336,11 @@ final class UnifiedBigSightScene: SKScene {
     /// Halls whose badge faded only because the vector map names them. They
     /// keep their VoiceOver button.
     private var vectorFadedVenueIDs: Set<Int> = []
+    /// The hall badges giving way to the vector hall names.
+    private var hallBadgeFade = HallBadgeFade()
+    /// A gesture or a camera animation is under way: from `beginGesture` or
+    /// the start of a camera animation to `endGesture`.
+    private var isCameraMoving = false
     var isRasterVenueHidden: Bool { staticRoot.isHidden }
     var onViewportChange: ((CatalogMapViewport) -> Void)?
     var onCameraChange: (() -> Void)?
@@ -2587,6 +2595,7 @@ final class UnifiedBigSightScene: SKScene {
     override func update(_ currentTime: TimeInterval) {
         super.update(currentTime)
         advancePanInertia(at: currentTime)
+        if hallBadgeFade.isRunning { applyLevelOfDetail() }
     }
 
     override func didFinishUpdate() {
@@ -2731,6 +2740,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func beginGesture() {
+        isCameraMoving = true
         isShowingOverviewFit = false
         venueFitMapID = nil
         mapCamera.removeAllActions()
@@ -2877,6 +2887,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func endGesture(updateSemanticScope shouldUpdateSemanticScope: Bool = true) {
+        isCameraMoving = false
         clampCamera()
         refreshVisibleTableLabels()
         scheduleViewportUpdate(immediate: true)
@@ -2887,6 +2898,9 @@ final class UnifiedBigSightScene: SKScene {
         // SpriteKit's next frame. Publish its final state now so compass
         // appearance and accessibility never remain one frame behind.
         publishCameraChangeIfNeeded()
+        // The camera is at rest: the hall badges take the plain zoom rule,
+        // also where the last frame did not move the camera.
+        if drawsVenueFromVectorMap { applyLevelOfDetail() }
     }
 
     func requestVenue(_ mapID: Int) {
@@ -3295,6 +3309,7 @@ final class UnifiedBigSightScene: SKScene {
         }
         if scope == .venue, let mapID = venueFitMapID ?? selectedMapID {
             focusVenue(mapID: mapID, animated: false)
+            if !hasFittedInitialCamera { hallBadgeFade.reset() }
             hasFittedInitialCamera = true
             applyLevelOfDetail()
             return
@@ -3305,6 +3320,7 @@ final class UnifiedBigSightScene: SKScene {
         mapCamera.zRotation = 0
         isShowingOverviewFit = true
         venueFitMapID = nil
+        if !hasFittedInitialCamera { hallBadgeFade.reset() }
         hasFittedInitialCamera = true
         applyLevelOfDetail()
     }
@@ -3528,6 +3544,7 @@ final class UnifiedBigSightScene: SKScene {
             SKAction.rotate(toAngle: rotation, duration: duration, shortestUnitArc: true),
         ])
         group.timingMode = .easeInEaseOut
+        isCameraMoving = true
         mapCamera.run(group) { [weak self] in
             self?.endGesture(updateSemanticScope: updatesSemanticScope)
         }
@@ -3566,7 +3583,14 @@ final class UnifiedBigSightScene: SKScene {
         // give way to the names.
         let vectorBadgeOpacity =
             drawsVenueFromVectorMap
-            ? CGFloat(VectorVenueZoom.hallBadgeOpacity(mapZoom: basemapCamera.zoomLevel)) : 1
+            ? CGFloat(
+                hallBadgeFade.update(
+                    mapZoom: basemapCamera.zoomLevel,
+                    time: CACurrentMediaTime(),
+                    animated: !reduceMotion,
+                    cameraIsMoving: isCameraMoving
+                )
+            ) : 1
         pedestrianRoot.alpha = UnifiedMapLevelOfDetail.opacity(
             at: zoom,
             minimumZoom: 0,
