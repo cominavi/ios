@@ -867,8 +867,14 @@ final class CominaviCatalogTests: XCTestCase {
             installer: installer,
             publicUserIDProvider: { "bound-account" }
         )
-        let offlineEvents = try await offlineSource.availableEvents()
+        let offlineEvents = try await offlineSource.installedEvents()
         XCTAssertEqual(offlineEvents, [CatalogEvent(id: 108, number: 108)])
+        do {
+            _ = try await offlineSource.availableEvents()
+            XCTFail("A failed list request must reach the library, not pass as a short list")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .notConnectedToInternet)
+        }
         let offlineConfiguration = try await offlineSource.configuration(
             for: CatalogEvent(id: 108, number: 108)
         )
@@ -879,12 +885,8 @@ final class CominaviCatalogTests: XCTestCase {
             installer: installer,
             publicUserIDProvider: { nil }
         )
-        do {
-            _ = try await unboundSource.availableEvents()
-            XCTFail("An unverified cached profile must not open the offline receipt")
-        } catch {
-            // Expected.
-        }
+        let unboundEvents = try await unboundSource.installedEvents()
+        XCTAssertTrue(unboundEvents.isEmpty, "An unverified cached profile must not open the offline receipt")
     }
 
     private func fixtureData() throws -> Data {

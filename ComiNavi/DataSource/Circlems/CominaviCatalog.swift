@@ -141,11 +141,12 @@ struct CominaviInstalledCatalog: Equatable, Sendable {
 private actor CominaviCatalogManifestCache {
     private var catalogsByComiket: [Int: CominaviCatalog] = [:]
 
-    func replace(with catalogs: [CominaviCatalog]) {
-        catalogsByComiket = Dictionary(
+    func merge(_ catalogs: [CominaviCatalog]) {
+        let newest = Dictionary(
             catalogs.map { ($0.comiketNo, $0) },
             uniquingKeysWith: { current, _ in current }
         )
+        catalogsByComiket.merge(newest) { _, new in new }
     }
 
     func catalog(comiketNo: Int) -> CominaviCatalog? {
@@ -181,24 +182,25 @@ struct CominaviCatalogSource: CatalogSource {
         self.publicUserIDProvider = publicUserIDProvider
     }
 
+    func installedEvents() async throws -> [CatalogEvent] {
+        guard let publicUserID = await publicUserIDProvider() else { return [] }
+        return await events(
+            from: try await installer.installedCatalogs(publicUserID: publicUserID).map(\.catalog)
+        )
+    }
+
     func availableEvents() async throws -> [CatalogEvent] {
-        let catalogs: [CominaviCatalog]
-        do {
-            catalogs = try await service.catalogs().map { try $0.validated() }
-        } catch {
-            guard let publicUserID = await publicUserIDProvider() else { throw error }
-            let installed = try await installer.installedCatalogs(
-                publicUserID: publicUserID
-            )
-            guard !installed.isEmpty else { throw error }
-            catalogs = installed.map(\.catalog)
-        }
-        await cache.replace(with: catalogs)
-        return Dictionary(
-            catalogs.map { ($0.comiketNo, CatalogEvent(id: $0.comiketNo, number: $0.comiketNo)) },
-            uniquingKeysWith: { current, _ in current }
-        ).values
-            .sorted { $0.number > $1.number }
+        await events(from: try await service.catalogs().map { try $0.validated() })
+    }
+
+    /// Keeps the manifests, so that a listed Comiket opens without another
+    /// request. An installed one that the service stops listing keeps its
+    /// manifest and still opens.
+    private func events(from catalogs: [CominaviCatalog]) async -> [CatalogEvent] {
+        await cache.merge(catalogs)
+        return Set(catalogs.map(\.comiketNo))
+            .sorted(by: >)
+            .map { CatalogEvent(id: $0, number: $0) }
     }
 
     func configuration(
