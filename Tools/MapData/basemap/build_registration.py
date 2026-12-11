@@ -13,8 +13,8 @@ Usage:
   python3 build_registration.py --event 108 --catalog webcatalog108.db \
       --out ../../../ComiNavi/Resources/MapData/BigSight/registration-c108.json
 
-A new Comiket can take an earlier one's control points and regions with
-`--like`, when its catalog draws every map and hall at the same size and place
+A new Comiket can take an earlier one's control points, regions and blocks
+across a partition with `--like`, when its catalog draws every map and hall at the same size and place
 (`MAP_LAYOUTS`) and has every block that a region names. `register_event.py`
 runs this and the checks in one command.
 """
@@ -490,7 +490,7 @@ def main():
     ap.add_argument("--event", type=int, required=True)
     ap.add_argument("--catalog", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--like", type=int, help="take this earlier event's control points and regions when the "
+    ap.add_argument("--like", type=int, help="take this earlier event's control points, regions and blocks across a partition when the "
                                              "catalog draws its maps the same way")
     args = ap.parse_args()
     data, missing = build(args.event, args.catalog, like=args.like)
