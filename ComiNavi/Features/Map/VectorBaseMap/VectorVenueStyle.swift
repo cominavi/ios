@@ -66,20 +66,6 @@ enum VectorVenueStyle {
     /// The base map facilities' icons, one per group (`FacilityIcons`).
     static let facilityIconLayerID = "venue-facility"
 
-    /// The hall names mix kana and kanji, which MapLibre Native draws with
-    /// the device's font, with digits from the PBF glyphs ("東4ホール").
-    /// MapLibre places a local glyph half an em lower than a PBF glyph, so
-    /// the digit stood above the kana. These layers draw their PBF glyphs
-    /// from their font stack with `localCJKFontStackSuffix`, the same glyphs
-    /// moved down by that half em (`Tools/MapGlyphs/make_baseline_glyphs.py`),
-    /// and move the whole label up by it, so the label keeps the place it has
-    /// in MapLibre GL JS.
-    static let localCJKBaselineLayerIDs: Set<String> = [
-        "venue-hall-label", "venue-hall-name-detail", "venue-hall-other-level-label",
-    ]
-    static let localCJKFontStackSuffix = "-LocalCJK"
-    static let localCJKBaselineShiftEm = 0.5
-
     // MARK: Composition (pure; tested)
 
     /// The merged style object. `baseMap` must already carry `label`s.
@@ -103,10 +89,10 @@ enum VectorVenueStyle {
             sources[id] = source
         }
         if var base = sources[baseSourceID] as? [String: Any] {
-            base["data"] = baseMap
+            base["data"] = LocalCJKBaseline.prepared(baseMap)
             sources[baseSourceID] = base
         } else {
-            sources[baseSourceID] = ["type": "geojson", "data": baseMap]
+            sources[baseSourceID] = ["type": "geojson", "data": LocalCJKBaseline.prepared(baseMap)]
         }
         // Tiled to the map's deepest zoom: an overzoomed tile scales the
         // closed-area hatch up with the map, to stripes too wide to read.
@@ -120,7 +106,7 @@ enum VectorVenueStyle {
         style["layers"] =
             maskingOpenStreetMapSymbols(americanaLayers, site: site)
             + withRuntimeLayers(venueLayers).map {
-                withLocalCJKBaseline(layer(layer: $0, level: level, day: day, time: time))
+                LocalCJKBaseline.applied(to: layer(layer: $0, level: level, day: day, time: time))
             }
         return style
     }
@@ -354,20 +340,6 @@ enum VectorVenueStyle {
         return result
     }
 
-    /// `layer` with the font stack and offset of `localCJKBaselineLayerIDs`,
-    /// or unchanged.
-    static func withLocalCJKBaseline(_ layer: [String: Any]) -> [String: Any] {
-        guard let id = layer["id"] as? String, localCJKBaselineLayerIDs.contains(id),
-            var layout = layer["layout"] as? [String: Any]
-        else { return layer }
-        let offset = (layout["text-offset"] as? [Double]) ?? [0, 0]
-        layout["text-font"] = ((layout["text-font"] as? [String]) ?? []).map { $0 + localCJKFontStackSuffix }
-        layout["text-offset"] = [offset[0], offset[1] - localCJKBaselineShiftEm]
-        var result = layer
-        result["layout"] = layout
-        return result
-    }
-
     /// The venue layers with `venue-vertical-destination` after the
     /// letters of the stairs, escalators and elevators, in their colour on
     /// the halo of the facility names.
@@ -386,7 +358,7 @@ enum VectorVenueStyle {
             "metadata": letter["metadata"] ?? [:],
             "layout": [
                 "text-field": verticalDestinationText(level: VenueStyleFilter.defaultLevel),
-                "text-font": ["Americana-Bold"],
+                "text-font": verticalDestinationFonts,
                 "text-size": 10,
                 "text-offset": [0, 1.1],
                 "text-anchor": "top",
@@ -408,6 +380,16 @@ enum VectorVenueStyle {
     /// that `VenueLevels.withVerticalDestinations` wrote, or none.
     static func verticalDestinationText(level: Int) -> [Any] {
         ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
+    }
+
+    static let verticalDestinationFonts = ["Americana-Bold"]
+
+    /// The font of `venue-vertical-destination` on `level`, which tests the
+    /// local-glyph flag of that level's property, as `LocalCJKBaseline`
+    /// gives it at composition. A floor change sets it with the text.
+    static func verticalDestinationFont(level: Int) -> Any {
+        LocalCJKBaseline.textFont(verticalDestinationFonts, field: verticalDestinationText(level: level))
+            ?? verticalDestinationFonts
     }
 
     /// Americana layers with every symbol layer kept out of the site.
@@ -529,6 +511,7 @@ enum VectorVenueStyle {
         }
         if let destination = style.layer(withIdentifier: verticalDestinationLayerID) as? MLNSymbolStyleLayer {
             destination.text = NSExpression(mglJSONObject: verticalDestinationText(level: level))
+            destination.textFontNames = NSExpression(mglJSONObject: verticalDestinationFont(level: level))
         }
     }
 }

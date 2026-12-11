@@ -10,8 +10,14 @@ import MapLibre
 /// built from Noto Sans (SIL Open Font License 1.1; the notice is
 /// `MapGlyphs/NOTO_SANS_LICENSE.txt` and the Licenses screen). They hold
 /// Basic Latin and Latin-1 (`0-255`), general punctuation such as the en
-/// dash (`8192-8447`), and full-width forms (`65280-65535`). Kana and kanji
-/// do not need them: MapLibre draws CJK with the device's font.
+/// dash (`8192-8447`), arrows (`8448-8703`), CJK punctuation (`12288-12543`)
+/// and full-width forms (`65280-65535`). Kana and kanji do not need them:
+/// MapLibre draws CJK with the device's font.
+///
+/// Each range also comes as the `-LocalCJK` stack (`LocalCJKBaseline`),
+/// which only this bundle has. A `-LocalCJK` range that the bundle lacks is
+/// asked for in the Americana stack instead: a range that fails to load
+/// takes every label of its tile with it.
 ///
 /// MapLibre asks from its own threads; the object never changes after
 /// `init`.
@@ -63,6 +69,20 @@ final class BundledMapGlyphs: NSObject, MLNOfflineStorageDelegate, @unchecked Se
         with url: URL
     ) -> URL {
         guard kind == .glyphs else { return url }
-        return bundledURL(forGlyphURL: url) ?? url
+        if let file = bundledURL(forGlyphURL: url) { return file }
+        guard let americana = Self.americanaURL(forLocalCJKGlyphURL: url) else { return url }
+        return bundledURL(forGlyphURL: americana) ?? americana
+    }
+
+    /// `https://font.americanamap.org/Americana-Bold/12288-12543.pbf` for
+    /// the same range of `Americana-Bold-LocalCJK`, or nil for another URL.
+    static func americanaURL(forLocalCJKGlyphURL url: URL) -> URL? {
+        guard url.host == glyphHost else { return nil }
+        let components = url.pathComponents.filter { $0 != "/" }
+        guard components.count == 2, components[0].hasSuffix(LocalCJKBaseline.fontStackSuffix) else { return nil }
+        let stack = String(components[0].dropLast(LocalCJKBaseline.fontStackSuffix.count))
+        var result = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        result?.percentEncodedPath = "/\(stack)/\(components[1])"
+        return result?.url
     }
 }

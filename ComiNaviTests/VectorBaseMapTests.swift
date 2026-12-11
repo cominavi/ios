@@ -381,34 +381,165 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertTrue(features.contains { ($0["properties"] as? [String: Any])?["label"] as? String == "East Hall 1" })
     }
 
-    func testHallNamesDrawTheirDigitsOnTheBaselineOfLocalCJKGlyphs() throws {
+    /// A label with a kana or kanji draws its digits from the PBF glyphs
+    /// moved down to the local glyphs' baseline. A label without one keeps
+    /// its font. Every label keeps its offset, so no collision box moves.
+    func testEveryVenueLabelPicksTheLocalCJKBaselineByItsText() throws {
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         let original = Dictionary(
-            uniqueKeysWithValues: try XCTUnwrap(venue["layers"] as? [[String: Any]]).compactMap { layer in
-                (layer["id"] as? String).map { ($0, layer) }
-            })
+            uniqueKeysWithValues: VectorVenueStyle.withRuntimeLayers(try XCTUnwrap(venue["layers"] as? [[String: Any]]))
+                .compactMap { layer in (layer["id"] as? String).map { ($0, layer) } })
         let layers = try XCTUnwrap(composed(level: 1)["layers"] as? [[String: Any]])
-        let hallNames = [
-            "venue-hall-label": "Americana-Bold-LocalCJK",
-            "venue-hall-name-detail": "Americana-Bold-LocalCJK",
-            "venue-hall-other-level-label": "Americana-Regular-LocalCJK",
+        func flag(_ key: String) -> [Any] { ["==", ["get", key + LocalCJKBaseline.flagSuffix], true] }
+        let labels: [String: (condition: [Any], font: String)] = [
+            "venue-hall-label": (flag("label"), "Americana-Bold"),
+            "venue-hall-name-detail": (flag("label"), "Americana-Bold"),
+            "venue-hall-other-level-label": (flag("label"), "Americana-Regular"),
+            "venue-block-label": (flag("label"), "Americana-Bold"),
+            "venue-facility-label": (["any", flag("groupLabel"), flag("label")], "Americana-Regular"),
+            "venue-station-label": (flag("label"), "Americana-Bold"),
+            // The tickets under an entrance name are a section of its text.
+            "venue-event-entrance-label": (
+                ["any", flag("label"), flag(EventLayerFeatures.ticketTextProperty)], "Americana-Bold"
+            ),
+            // Hall codes and table numbers are Latin, so they keep the
+            // Americana stack feature by feature.
+            "venue-hall-code": (flag("label"), "Americana-Bold"),
+            "venue-space-number": (flag("label"), "Americana-Bold"),
+            VectorVenueStyle.closedLabelLayerID: (
+                ["any", flag(EventLayerFeatures.closedTextProperty), flag("label")], "Americana-Bold"
+            ),
+            VectorVenueStyle.hallUseLabelLayerID: (flag("label"), "Americana-Bold"),
+            VectorVenueStyle.routeLinkLayerID: (flag("label"), "Americana-Bold"),
+            VectorVenueStyle.verticalDestinationLayerID: (flag(VenueLevels.destinationProperty(level: 1)), "Americana-Bold"),
         ]
-        XCTAssertEqual(VectorVenueStyle.localCJKBaselineLayerIDs, Set(hallNames.keys))
-        for (id, font) in hallNames {
+        for (id, label) in labels {
             let layout = try XCTUnwrap(layers.first { $0["id"] as? String == id }?["layout"] as? [String: Any], id)
-            XCTAssertEqual(layout["text-font"] as? [String], [font], id)
-            XCTAssertEqual(layout["text-offset"] as? [Double], [0, -VectorVenueStyle.localCJKBaselineShiftEm], id)
+            let font: [Any] = [
+                "case", label.condition,
+                ["literal", [label.font + LocalCJKBaseline.fontStackSuffix]], ["literal", [label.font]],
+            ]
+            XCTAssertEqual(json(layout["text-font"] ?? NSNull()), json(font), id)
         }
-        // Every other venue label keeps its font and offset. (The route
-        // arrows lose their text for an icon.)
-        for layer in layers {
-            guard let id = layer["id"] as? String, !VectorVenueStyle.localCJKBaselineLayerIDs.contains(id),
-                let before = original[id]?["layout"] as? [String: Any],
-                let layout = layer["layout"] as? [String: Any], layout["text-font"] != nil
-            else { continue }
+        // The blockers draw a fixed Latin letter and keep their font. (The
+        // route arrows lose their text for an icon.)
+        for id in ["venue-table-blocker", "venue-dot-blocker", "venue-station-blocker"] {
+            let layout = try XCTUnwrap(layers.first { $0["id"] as? String == id }?["layout"] as? [String: Any], id)
+            let before = try XCTUnwrap(original[id]?["layout"] as? [String: Any], id)
             XCTAssertEqual(json(layout["text-font"] ?? NSNull()), json(before["text-font"] ?? NSNull()), id)
             XCTAssertEqual(json(layout["text-offset"] ?? NSNull()), json(before["text-offset"] ?? NSNull()), id)
         }
+        // Every venue label with a font is one of the two kinds, and keeps
+        // its offset.
+        for layer in layers {
+            guard let id = layer["id"] as? String, original[id] != nil,
+                let layout = layer["layout"] as? [String: Any], let font = layout["text-font"]
+            else { continue }
+            let before = original[id]?["layout"] as? [String: Any]
+            XCTAssertEqual(json(layout["text-offset"] ?? NSNull()), json(before?["text-offset"] ?? NSNull()), id)
+            let reads = LocalCJKBaseline.textReads(layout["text-field"] ?? "")
+            if reads.properties.isEmpty {
+                XCTAssertEqual(json(font), json(before?["text-font"] ?? NSNull()), id)
+            } else {
+                XCTAssertEqual((font as? [Any])?.first as? String, "case", id)
+            }
+        }
+    }
+
+    func testOnlyTextWithLocalGlyphsIsFlagged() throws {
+        XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("東4ホール"))
+        XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("ひ"))
+        XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("한"))
+        // Full-width punctuation and the wave dash are PBF glyphs; the
+        // katakana middle dot is not.
+        XCTAssertFalse(LocalCJKBaseline.hasLocalGlyph("（）〜、。"))
+        XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("・"))
+        XCTAssertFalse(LocalCJKBaseline.hasLocalGlyph("East Hall 4"))
+        let collection: [String: Any] = [
+            "type": "FeatureCollection",
+            "features": [
+                ["type": "Feature", "properties": ["label": "東4ホール", "closedText": "閉鎖中", "id": "a"]],
+                ["type": "Feature", "properties": ["label": "E4", "closedText": "Closed", "size": 3]],
+            ],
+        ]
+        for data in [EventLayerFeatures.data(collection), VenueTableFeatures.data(collection)] {
+            let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let features = try XCTUnwrap(decoded["features"] as? [[String: Any]])
+            let japanese = try XCTUnwrap(features[0]["properties"] as? [String: Any])
+            let latin = try XCTUnwrap(features[1]["properties"] as? [String: Any])
+            XCTAssertEqual(japanese["label@localCJK"] as? Bool, true)
+            XCTAssertEqual(japanese["closedText@localCJK"] as? Bool, true)
+            XCTAssertNil(japanese["id@localCJK"])
+            XCTAssertEqual(Set(latin.keys), ["label", "closedText", "size"])
+        }
+    }
+
+    /// MapLibre has no glyph for 〜、。 in either font, so the map draws the
+    /// Americana glyph of the same shape; the data keeps its text.
+    func testTheMapDrawsTheWaveDashAndTheIdeographicPunctuation() throws {
+        XCTAssertEqual(LocalCJKBaseline.drawable("東4〜6ホール上部（改修工事のため閉鎖）"), "東4～6ホール上部（改修工事のため閉鎖）")
+        XCTAssertEqual(LocalCJKBaseline.drawable("ホール1000。朝は専用、帰り"), "ホール1000｡朝は専用､帰り")
+        XCTAssertEqual(LocalCJKBaseline.drawable("East Hall 4"), "East Hall 4")
+        let collection: [String: Any] = [
+            "type": "FeatureCollection",
+            "features": [
+                ["type": "Feature", "properties": ["label": "QRチケット引換所（当日 8:00〜12:30）", "id": "area.qr"]],
+                ["type": "Feature", "properties": ["label": "10:30〜", "id": "b"]],
+            ],
+        ]
+        for data in [EventLayerFeatures.data(collection), VenueTableFeatures.data(collection)] {
+            let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let features = try XCTUnwrap(decoded["features"] as? [[String: Any]])
+            let japanese = try XCTUnwrap(features[0]["properties"] as? [String: Any])
+            let latin = try XCTUnwrap(features[1]["properties"] as? [String: Any])
+            XCTAssertEqual(japanese["label"] as? String, "QRチケット引換所（当日 8:00～12:30）")
+            XCTAssertEqual(japanese["label@localCJK"] as? Bool, true)
+            XCTAssertEqual(japanese["id"] as? String, "area.qr")
+            // No kana or kanji: the Americana stack, with the tilde.
+            XCTAssertEqual(latin["label"] as? String, "10:30～")
+            XCTAssertNil(latin["label@localCJK"])
+        }
+        // The input is untouched.
+        let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
+        XCTAssertEqual((features[0]["properties"] as? [String: Any])?["label"] as? String, "QRチケット引換所（当日 8:00〜12:30）")
+    }
+
+    /// A floor change sets the "to 2F" text and its font together. A style
+    /// composed on 4F and then moved to 1F tests the 1F property's flag, as
+    /// a style composed on 1F does.
+    func testTheVerticalDestinationFontFollowsTheFloor() throws {
+        for level in VenueStyleFilter.levels {
+            let layers = try XCTUnwrap(composed(level: level)["layers"] as? [[String: Any]])
+            let layout = try XCTUnwrap(
+                layers.first { $0["id"] as? String == VectorVenueStyle.verticalDestinationLayerID }?["layout"]
+                    as? [String: Any])
+            XCTAssertEqual(json(layout["text-font"] ?? NSNull()), json(VectorVenueStyle.verticalDestinationFont(level: level)))
+            XCTAssertEqual(json(layout["text-field"] ?? NSNull()), json(VectorVenueStyle.verticalDestinationText(level: level)))
+        }
+        let onFirst = json(VectorVenueStyle.verticalDestinationFont(level: 1))
+        XCTAssertTrue(onFirst.contains("toLevel1@localCJK"), onFirst)
+        XCTAssertFalse(onFirst.contains("toLevel4"), onFirst)
+        XCTAssertNotEqual(onFirst, json(VectorVenueStyle.verticalDestinationFont(level: 4)))
+    }
+
+    /// The live floor change on a map whose style loaded on 4F installs the
+    /// 1F text and font of `venue-vertical-destination`.
+    @MainActor
+    func testAFloorChangeInstallsTheDestinationFontOfTheNewFloor() throws {
+        let json = try VectorVenueStyle.styleJSON(for: .light, level: 4, language: "ja")
+        // MapLibre parses an inline style while it creates the view.
+        let mapView = MLNMapView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), styleJSON: json)
+        let style = try XCTUnwrap(mapView.style)
+        func installed() throws -> String {
+            let layer = try XCTUnwrap(
+                style.layer(withIdentifier: VectorVenueStyle.verticalDestinationLayerID) as? MLNSymbolStyleLayer)
+            return self.json(try XCTUnwrap(layer.textFontNames?.mgl_jsonExpressionObject))
+        }
+        XCTAssertTrue(try installed().contains("toLevel4@localCJK"))
+        VectorVenueStyle.apply(level: 1, to: style)
+        let font = try installed()
+        XCTAssertTrue(font.contains("toLevel1@localCJK"), font)
+        XCTAssertFalse(font.contains("toLevel4"), font)
     }
 
     func testComposeFailsWithoutASite() throws {

@@ -556,7 +556,7 @@ final class VenueTablePlacementTests: XCTestCase {
     func testVenueGlyphRangesAreBundled() throws {
         let glyphs = BundledMapGlyphs.shared
         for font in ["Americana-Regular", "Americana-Bold"] {
-            for range in ["0-255", "8192-8447", "65280-65535"] {
+            for range in Self.bundledGlyphRanges {
                 let url = try XCTUnwrap(URL(string: "https://font.americanamap.org/\(font)/\(range).pbf"))
                 let file = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: url), "\(font) \(range)")
                 XCTAssertGreaterThan(try Data(contentsOf: file).count, 1_000)
@@ -570,16 +570,38 @@ final class VenueTablePlacementTests: XCTestCase {
         )
     }
 
+    static let bundledGlyphRanges = ["0-255", "8192-8447", "8448-8703", "12288-12543", "65280-65535"]
+
+    /// The glyph server has no `-LocalCJK` stack, so a range outside the
+    /// bundle comes from the Americana stack: a range that fails to load
+    /// hides every label of its tile.
+    func testAnUnbundledLocalCJKRangeComesFromAmericana() throws {
+        let glyphs = BundledMapGlyphs.shared
+        let bundled = try XCTUnwrap(URL(string: "https://font.americanamap.org/Americana-Bold-LocalCJK/12288-12543.pbf"))
+        XCTAssertEqual(
+            glyphs.offlineStorage(MLNOfflineStorage.shared, urlForResourceOf: .glyphs, with: bundled),
+            glyphs.bundledURL(forGlyphURL: bundled)
+        )
+        let unbundled = try XCTUnwrap(URL(string: "https://font.americanamap.org/Americana-Regular-LocalCJK/1024-1279.pbf"))
+        XCTAssertEqual(
+            glyphs.offlineStorage(MLNOfflineStorage.shared, urlForResourceOf: .glyphs, with: unbundled),
+            URL(string: "https://font.americanamap.org/Americana-Regular/1024-1279.pbf")
+        )
+        XCTAssertNil(
+            BundledMapGlyphs.americanaURL(
+                forLocalCJKGlyphURL: try XCTUnwrap(URL(string: "https://font.americanamap.org/Americana-Bold/0-255.pbf"))))
+    }
+
     /// `Tools/MapGlyphs/make_baseline_glyphs.py` wrote the local-CJK stacks
-    /// from the bundled Americana stacks, moved down by the shift that the
-    /// style takes back.
+    /// from the bundled Americana stacks, moved down onto the baseline of
+    /// MapLibre's local CJK glyphs.
     func testLocalCJKGlyphsAreTheBundledAmericanaMovedDown() throws {
         let glyphs = BundledMapGlyphs.shared
-        let shift = Int((VectorVenueStyle.localCJKBaselineShiftEm * 24).rounded())
+        let shift = Int((LocalCJKBaseline.shiftEm * 24).rounded())
         XCTAssertEqual(shift, 12)
-        for font in ["Americana-Bold", "Americana-Regular"] {
-            let target = font + VectorVenueStyle.localCJKFontStackSuffix
-            for range in ["0-255", "8192-8447", "65280-65535"] {
+        for font in LocalCJKBaseline.fontStacks.sorted() {
+            let target = font + LocalCJKBaseline.fontStackSuffix
+            for range in Self.bundledGlyphRanges {
                 let source = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
                     string: "https://font.americanamap.org/\(font)/\(range).pbf"))))
                 let moved = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
@@ -588,9 +610,30 @@ final class VenueTablePlacementTests: XCTestCase {
                 let movedTops = try GlyphTops.read(Data(contentsOf: moved))
                 XCTAssertEqual(movedTops.name, target)
                 XCTAssertFalse(sourceTops.tops.isEmpty)
-                XCTAssertEqual(Set(movedTops.tops.keys), Set(sourceTops.tops.keys), range)
-                for (id, top) in sourceTops.tops {
+                // The kana and kanji, which MapLibre draws locally, are left out.
+                let read = sourceTops.tops.filter {
+                    !LocalCJKBaseline.hasLocalGlyph(String(UnicodeScalar(UInt32($0.key)).map(Character.init) ?? " "))
+                }
+                XCTAssertEqual(Set(movedTops.tops.keys), Set(read.keys), range)
+                for (id, top) in read {
                     XCTAssertEqual(movedTops.tops[id], top - shift, "\(target) \(range) U+\(String(id, radix: 16))")
+                }
+            }
+        }
+    }
+
+    /// Each character that the map draws in place of 〜、。 has a glyph in
+    /// every bundled stack.
+    func testTheDrawableSubstitutesHaveGlyphs() throws {
+        let glyphs = BundledMapGlyphs.shared
+        for font in LocalCJKBaseline.fontStacks.sorted() {
+            for stack in [font, font + LocalCJKBaseline.fontStackSuffix] {
+                let url = try XCTUnwrap(URL(string: "https://font.americanamap.org/\(stack)/65280-65535.pbf"))
+                let tops = try GlyphTops.read(Data(contentsOf: try XCTUnwrap(glyphs.bundledURL(forGlyphURL: url))))
+                for (_, shown) in LocalCJKBaseline.drawableSubstitutes {
+                    let scalar = try XCTUnwrap(shown.unicodeScalars.first).value
+                    XCTAssertTrue((65280...65535).contains(scalar))
+                    XCTAssertNotNil(tops.tops[Int(scalar)], "\(stack) U+\(String(scalar, radix: 16))")
                 }
             }
         }

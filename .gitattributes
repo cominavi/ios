@@ -1,1 +1,2 @@
 ComiNavi/Resources/**/*.sqlite filter=lfs diff=lfs merge=lfs -text
+ComiNavi/Resources/MapGlyphs/*.pbf binary
