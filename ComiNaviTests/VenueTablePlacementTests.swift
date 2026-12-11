@@ -441,11 +441,16 @@ final class VenueTablePlacementTests: XCTestCase {
         XCTAssertFalse(VenueTableFeatures.isInside(circle, rooms: [left, [right[0]] + recess + right[1...]]))
         XCTAssertFalse(VenueTableFeatures.isInside(circle, rooms: [right]))
 
-        // The check needs the two halls to have the same edge in the base map.
+        // The check needs the two halls to have the same edge in the base map:
+        // a corner added to one outline only makes their line a wall.
+        func sharedEdges(_ one: [CGPoint], _ other: [CGPoint]) -> Int {
+            one.indices.filter { PlanarGeometry.hasEdge(other, one[$0], one[($0 + 1) % one.count]) }.count
+        }
+        XCTAssertEqual(sharedEdges(left, right), 1)
+        XCTAssertEqual(sharedEdges(left, right + [CGPoint(x: 20, y: 20)]), 0)
         let rings = BaseMapHalls(try VenueBaseMap.load(), language: "en").rings
         for (one, other) in [("hall.e1", "hall.e2"), ("hall.e2", "hall.e3")] {
-            let corners = Set(try XCTUnwrap(rings[one]).map { [$0.x, $0.y] })
-            XCTAssertEqual(try XCTUnwrap(rings[other]).filter { corners.contains([$0.x, $0.y]) }.count, 2, "\(one) \(other)")
+            XCTAssertEqual(sharedEdges(try XCTUnwrap(rings[one]), try XCTUnwrap(rings[other])), 1, "\(one) \(other)")
         }
     }
 
