@@ -108,6 +108,10 @@ protocol CatalogSource: Sendable {
         for event: CatalogEvent,
         progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
     ) async throws -> CatalogDataSourceConfiguration
+    /// Installs the listed version of `event` beside the open one, when it
+    /// is another version than `openDigest`. It does not change the open
+    /// files. Returns whether another version is now installed.
+    func installUpdate(for event: CatalogEvent, openDigest: String) async throws -> Bool
     func recoveryConfiguration(
         for event: CatalogEvent,
         progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
@@ -116,6 +120,8 @@ protocol CatalogSource: Sendable {
 
 extension CatalogSource {
     func installedEvents() async throws -> [CatalogEvent] { [] }
+
+    func installUpdate(for event: CatalogEvent, openDigest: String) async throws -> Bool { false }
 
     func configuration(for event: CatalogEvent) async throws -> CatalogDataSourceConfiguration {
         try await configuration(for: event, progress: nil)
@@ -345,20 +351,37 @@ final class CatalogLibrary {
     private(set) var eventListRefreshFailed = false
     /// A newer version of the open catalog is being installed beside it.
     private(set) var isInstallingUpdate = false
+    /// The list has not been requested yet, because an installed catalog is
+    /// opening first.
+    private var owesListRefresh = false
+
+    /// No request for the Comiket list runs or is still owed, so `events` is
+    /// the best answer for now.
+    var isEventListSettled: Bool { !isRefreshingEvents && !owesListRefresh }
 
     @ObservationIgnored private let sources: [CatalogDataMode: any CatalogSource]
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var operationTask: Task<Void, Never>?
     @ObservationIgnored private var pendingDataSource: CirclemsDataSource?
     @ObservationIgnored private var recoveryEvent: CatalogEvent?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var eventsRefreshedAt: Date?
     @ObservationIgnored private var updateTask: Task<Void, Never>?
-    /// The list has not been requested yet, because an installed catalog is
-    /// opening first.
-    @ObservationIgnored private var refreshesEventsAfterLoad = false
+    /// The newest update of each Comiket, kept after a cancellation: it may
+    /// still write its partial file until its task ends.
+    @ObservationIgnored private var updateTasks: [CatalogEvent: Task<Void, Never>] = [:]
+    /// The list was refreshed, or an update was cut short, and the open
+    /// catalog has not been compared with the listed version since.
+    @ObservationIgnored private var owesUpdateCheck = false
+    @ObservationIgnored private var failedUpdate: (event: CatalogEvent, at: Date)?
     /// The version of the open catalog, or nil once a newer one is installed
     /// beside it.
     @ObservationIgnored private var openDigest: String?
+
+    /// A return to the foreground asks for the list again after this time.
+    private static let eventListLifetime: TimeInterval = 5 * 60
+    private static let updateRetryDelay: TimeInterval = 30 * 60
 
     private static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "llc.mikunet.cominavi",
@@ -391,6 +414,7 @@ final class CatalogLibrary {
         #endif
         self.sources = sources
         self.defaults = defaults
+        now = Date.init
         mode = Self.initialMode(
             explicit: initialMode ?? heldMode,
             defaults: defaults,
@@ -401,12 +425,14 @@ final class CatalogLibrary {
     init(
         sources: [CatalogDataMode: any CatalogSource],
         defaults: UserDefaults,
-        initialMode: CatalogDataMode
+        initialMode: CatalogDataMode,
+        now: @escaping () -> Date = Date.init
     ) {
         precondition(sources[initialMode] != nil, "The initial catalog mode needs a source adapter.")
         self.sources = sources
         self.defaults = defaults
         mode = initialMode
+        self.now = now
     }
 
     var availableModes: [CatalogDataMode] {
@@ -454,7 +480,7 @@ final class CatalogLibrary {
                 guard let self else { return }
                 if let selected = installed.first(where: { $0.id == self.persistedEventID }) {
                     self.events = installed
-                    self.refreshesEventsAfterLoad = true
+                    self.owesListRefresh = true
                     self.load(selected)
                     return
                 }
@@ -464,6 +490,7 @@ final class CatalogLibrary {
                     availableEvents = try await Self.listedEvents(of: source)
                     try Task.checkCancellation()
                     self.eventListRefreshFailed = false
+                    self.eventsRefreshedAt = self.now()
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -509,12 +536,12 @@ final class CatalogLibrary {
         // The refresh that waits for the installed catalog covers this one.
         switch phase {
         case .loading, .downloading:
-            if refreshesEventsAfterLoad { return }
+            if owesListRefresh { return }
         default:
             break
         }
 
-        refreshesEventsAfterLoad = false
+        owesListRefresh = false
         isRefreshingEvents = true
         refreshTask = Task { [weak self, source] in
             let result: Result<[CatalogEvent], any Error>
@@ -536,6 +563,8 @@ final class CatalogLibrary {
                     .uniqued(on: \.id)
                     .sorted { $0.number > $1.number }
                 self.eventListRefreshFailed = false
+                self.eventsRefreshedAt = self.now()
+                self.owesUpdateCheck = true
                 self.installUpdateForOpenCatalog()
             case .failure(let error):
                 Self.logListFailure(error)
@@ -546,43 +575,72 @@ final class CatalogLibrary {
 
     /// Installs a newer version of the open catalog beside it. The open file
     /// does not change; the next time this Comiket opens, the new one is
-    /// used. The installer keeps the current and the previous file, so one
-    /// update for each opened catalog keeps the open file on disk.
+    /// used. It runs at most once for each refreshed list, one at a time.
     private func installUpdateForOpenCatalog() {
-        guard phase == .ready,
-              updateTask == nil,
+        guard owesUpdateCheck,
+              phase == .ready,
+              !isInstallingUpdate,
               let openDigest,
               let event = selectedEvent,
               let source = sources[mode]
         else { return }
 
+        owesUpdateCheck = false
+        if let failedUpdate,
+           failedUpdate.event == event,
+           isRecent(failedUpdate.at, within: Self.updateRetryDelay)
+        { return }
+
         isInstallingUpdate = true
-        updateTask = Task { [weak self, source] in
-            var installedDigest = openDigest
+        let previousUpdate = updateTasks[event]
+        let task = Task { [weak self, source] in
+            await previousUpdate?.value
+            guard !Task.isCancelled else { return }
+            var isInstalled = false
+            var hasFailed = false
             do {
-                // Returns at once when the open version is the newest.
-                installedDigest = try await source
-                    .configuration(for: event, progress: nil).main.digest
+                isInstalled = try await source.installUpdate(for: event, openDigest: openDigest)
             } catch {
-                Self.logger.error(
-                    "Catalog update failed: \(error.localizedDescription, privacy: .public)"
-                )
+                hasFailed = true
+                if !Task.isCancelled {
+                    Self.logger.error(
+                        "Catalog update failed: \(error.localizedDescription, privacy: .public)"
+                    )
+                }
             }
             guard !Task.isCancelled, let self else { return }
-            self.updateTask = nil
+            self.failedUpdate = hasFailed ? (event, self.now()) : nil
             self.isInstallingUpdate = false
-            if installedDigest != openDigest { self.openDigest = nil }
+            if isInstalled { self.openDigest = nil }
         }
+        updateTask = task
+        updateTasks[event] = task
     }
 
-    private func refreshEventsIfWaiting() {
-        if refreshesEventsAfterLoad { refreshEvents() }
+    /// For a return to the foreground: asks for the list unless a request
+    /// succeeded in the last few minutes.
+    func refreshEventsIfStale() {
+        if let eventsRefreshedAt,
+           isRecent(eventsRefreshedAt, within: Self.eventListLifetime)
+        { return }
+        refreshEvents()
+    }
+
+    private func isRecent(_ date: Date, within interval: TimeInterval) -> Bool {
+        // A clock that moved back makes the age unknown, not recent.
+        (0 ..< interval).contains(now().timeIntervalSince(date))
+    }
+
+    /// Starts the work that waited while a catalog was opening.
+    private func resumeBackgroundWork() {
+        if owesListRefresh { refreshEvents() } else { installUpdateForOpenCatalog() }
     }
 
     private func cancelUpdate() {
+        guard isInstallingUpdate else { return }
         updateTask?.cancel()
-        updateTask = nil
         isInstallingUpdate = false
+        owesUpdateCheck = true
     }
 
     /// Ends the work that runs behind an open catalog, for a sign-out or a
@@ -590,11 +648,14 @@ final class CatalogLibrary {
     private func cancelBackgroundWork() {
         refreshTask?.cancel()
         refreshTask = nil
-        refreshesEventsAfterLoad = false
+        owesListRefresh = false
         isRefreshingEvents = false
         eventListRefreshFailed = false
+        eventsRefreshedAt = nil
         openDigest = nil
         cancelUpdate()
+        owesUpdateCheck = false
+        failedUpdate = nil
     }
 
     private static func installedEvents(of source: any CatalogSource) async -> [CatalogEvent] {
@@ -712,6 +773,7 @@ final class CatalogLibrary {
         errorMessage = nil
         failureRecovery = .retry
         recoveryEvent = selectedEvent
+        resumeBackgroundWork()
     }
 
     func dismissError() {
@@ -749,9 +811,9 @@ final class CatalogLibrary {
         errorMessage = nil
         failureRecovery = .retry
         recoveryEvent = event
-        // Two installs of one Comiket would write the same partial file.
-        let previousUpdate = updateTask
         cancelUpdate()
+        // Two installs of one Comiket would write the same partial file.
+        let previousUpdate = updateTasks[event]
 
         operationTask = Task { [weak self, source] in
             var candidate: CirclemsDataSource?
@@ -780,6 +842,7 @@ final class CatalogLibrary {
                 if self.dataSource?.readiness != .ready {
                     self.dataSource = nextDataSource
                     self.selectedEvent = event
+                    self.openDigest = configuration.main.digest
                 }
 
                 try await nextDataSource.waitUntilReady()
@@ -800,7 +863,7 @@ final class CatalogLibrary {
                 self.openDigest = configuration.main.digest
                 self.phase = .ready
                 self.failureRecovery = .retry
-                self.refreshEventsIfWaiting()
+                self.resumeBackgroundWork()
             } catch is CancellationError {
                 candidate?.cancelPreparation()
                 if let self, self.pendingDataSource === candidate {
@@ -825,7 +888,7 @@ final class CatalogLibrary {
                 self.phase = self.dataSource?.readiness != .ready
                     ? .failed(error.localizedDescription)
                     : .ready
-                self.refreshEventsIfWaiting()
+                self.resumeBackgroundWork()
             }
         }
     }

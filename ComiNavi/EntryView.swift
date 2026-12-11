@@ -463,6 +463,8 @@ struct EntryView: View {
             String(localized: "No shared location found")
         case .unsupportedEvent:
             String(localized: "Catalog unavailable").withoutPhraseMarks
+        case .eventListUnavailable:
+            String(localized: "Could not refresh the Comiket list")
         case .locationUnavailable:
             String(localized: "Location unavailable")
         case nil:
@@ -479,6 +481,11 @@ struct EntryView: View {
         case .unsupportedEvent(let eventNumber):
             String.localizedStringWithFormat(
                 String(localized: "The C%d catalog is not available."),
+                eventNumber
+            )
+        case .eventListUnavailable(let eventNumber):
+            String.localizedStringWithFormat(
+                String(localized: "The C%d link could not open. Check your connection, then open the link again."),
                 eventNumber
             )
         case .locationUnavailable:

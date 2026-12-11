@@ -151,19 +151,20 @@ final class CatalogListRefreshTests: XCTestCase {
 
         await source.publishNewerVersion()
         await source.answerList(.success([c108]))
-        try await source.waitForConfigurations([c108, c108])
+        try await source.waitForUpdates([c108])
+        try await waitUntil("the update ends") { !library.isInstallingUpdate }
         XCTAssertTrue(library.dataSource === open)
         XCTAssertEqual(library.phase, .ready)
-        try await waitUntil("the update ends") { !library.isInstallingUpdate }
 
-        // The installer keeps only the current and the previous file. A second
-        // update in one session would delete the file that is open.
+        // One update for each opened catalog.
         library.refreshEvents()
         await source.answerList(.success([c108]))
         try await waitUntil("the second refresh ends") { !library.isRefreshingEvents }
         XCTAssertFalse(library.isInstallingUpdate)
+        let updates = await source.updates
+        XCTAssertEqual(updates, [c108])
         let configurations = await source.configurations
-        XCTAssertEqual(configurations, [c108, c108])
+        XCTAssertEqual(configurations, [c108], "An update does not open a catalog")
     }
 
     func testAForegroundRefreshWaitsForTheInstalledCatalogToOpen() async throws {
@@ -192,6 +193,205 @@ final class CatalogListRefreshTests: XCTestCase {
         XCTAssertFalse(library.isRefreshingEvents)
     }
 
+    func testAnUpdateMissedDuringASwitchRunsAfterIt() async throws {
+        let source = try await makeSource(installed: [c109, c108])
+        let library = makeLibrary(source, selected: c108)
+        library.start()
+        try await source.waitForListRequest()
+        try await source.waitForConfigurations([c108])
+        await source.publishNewerVersion()
+
+        // The list answers while C109 opens. The user then stays on C108.
+        await source.holdConfigurations()
+        library.select(c109)
+        try await source.waitForConfigurations([c108, c109])
+        await source.answerList(.success([c109, c108]))
+        try await waitUntil("the list refreshes") { !library.isRefreshingEvents }
+        library.cancelPendingLoad()
+        try await source.waitForUpdates([c108])
+        await source.releaseConfigurations()
+    }
+
+    func testAnUpdateMissedDuringASwitchRunsForTheNewCatalog() async throws {
+        let source = try await makeSource(installed: [c109, c108])
+        let library = makeLibrary(source, selected: c108)
+        library.start()
+        try await source.waitForListRequest()
+        await source.holdConfigurations()
+        library.select(c109)
+        try await source.waitForConfigurations([c108, c109])
+        await source.answerList(.success([c109, c108]))
+        try await waitUntil("the list refreshes") { !library.isRefreshingEvents }
+        await source.releaseConfigurations()
+        try await source.waitForUpdates([c109])
+    }
+
+    func testASwitchWaitsOnlyForAnUpdateOfTheSameComiket() async throws {
+        let source = try await makeSource(installed: [c109, c108])
+        let library = makeLibrary(source, selected: c108)
+        await source.publishNewerVersion()
+        await source.holdUpdates()
+        library.start()
+        await source.answerList(.success([c109, c108]))
+        try await source.waitForUpdates([c108])
+
+        library.select(c109)
+        try await waitUntil("C109 opens beside the stuck C108 update") {
+            library.phase == .ready && library.selectedEvent == self.c109
+        }
+
+        library.select(c108)
+        for _ in 0 ..< 20 { await Task.yield() }
+        var configurations = await source.configurations
+        XCTAssertEqual(configurations, [c108, c109], "Two C108 installs would share one partial file")
+        await source.releaseUpdates()
+        try await waitUntil("C108 opens") {
+            library.phase == .ready && library.selectedEvent == self.c108
+        }
+        configurations = await source.configurations
+        XCTAssertEqual(configurations, [c108, c109, c108])
+    }
+
+    func testAForegroundReturnWaitsAfterARecentRefresh() async throws {
+        let clock = TestClock()
+        let source = try await makeSource(installed: [c108])
+        let library = makeLibrary(source, selected: c108, clock: clock)
+        library.start()
+        await source.answerList(.success([c108]))
+        try await source.waitForListAnswers(1)
+        try await waitUntil("the list refreshes") { library.isEventListSettled && library.phase == .ready }
+
+        clock.now += 60
+        library.refreshEventsIfStale()
+        XCTAssertFalse(library.isRefreshingEvents)
+
+        clock.now += 300
+        library.refreshEventsIfStale()
+        XCTAssertTrue(library.isRefreshingEvents)
+        await source.answerList(.failure(URLError(.timedOut)))
+        try await waitUntil("the failure shows") { library.eventListRefreshFailed }
+
+        library.refreshEventsIfStale()
+        XCTAssertTrue(library.isRefreshingEvents, "Only a success starts the limit")
+        await source.answerList(.success([c108]))
+        try await waitUntil("the list refreshes") { !library.isRefreshingEvents }
+
+        library.refreshEvents()
+        XCTAssertTrue(library.isRefreshingEvents, "Try Again has no limit")
+        library.reset()
+    }
+
+    func testAFailedUpdateIsNotTriedAgainSoon() async throws {
+        let clock = TestClock()
+        let source = try await makeSource(installed: [c108])
+        let library = makeLibrary(source, selected: c108, clock: clock)
+        await source.publishNewerVersion()
+        await source.failUpdates()
+        library.start()
+        await source.answerList(.success([c108]))
+        try await source.waitForUpdates([c108])
+        try await waitUntil("the update fails") { !library.isInstallingUpdate }
+        XCTAssertNil(library.errorMessage)
+
+        clock.now += 600
+        library.refreshEvents()
+        await source.answerList(.success([c108]))
+        try await waitUntil("the list refreshes") { !library.isRefreshingEvents }
+        for _ in 0 ..< 20 { await Task.yield() }
+        let updates = await source.updates
+        XCTAssertEqual(updates, [c108])
+
+        clock.now += 1_800
+        library.refreshEvents()
+        await source.answerList(.success([c108]))
+        try await source.waitForUpdates([c108, c108])
+    }
+
+    // MARK: - Shared links
+
+    func testALinkWaitsWhileTheLaunchStillOwesTheListRequest() async throws {
+        let source = try await makeSource(installed: [c108])
+        let library = makeLibrary(source, selected: c108)
+        await source.holdConfigurations()
+        library.start()
+        try await source.waitForConfigurations([c108])
+        var routing = SharedLocationRouting()
+        let link = try makeLink(109)
+
+        XCTAssertEqual(step(&routing, link, open: 108, library), .wait)
+        await source.releaseConfigurations()
+        await source.answerList(.success([c109, c108]))
+        try await waitUntil("the list refreshes") { library.events == [self.c109, self.c108] }
+        XCTAssertEqual(step(&routing, link, open: 108, library, .eventListSettled), .open(c109))
+    }
+
+    func testACancelledOrFailedLinkSwitchStaysStopped() async throws {
+        let source = try await makeSource(installed: [c109, c108])
+        let library = makeLibrary(source, selected: c108)
+        library.start()
+        try await source.waitForListRequest()
+        var routing = SharedLocationRouting()
+        let link = try makeLink(109)
+
+        XCTAssertEqual(step(&routing, link, open: 108, library), .open(c109))
+        XCTAssertEqual(step(&routing, link, open: 108, library, .eventListSettled), .wait)
+        XCTAssertEqual(step(&routing, link, open: 104, library), .wait)
+        XCTAssertEqual(step(&routing, link, open: 109, library), .show, "The user opened it")
+        XCTAssertEqual(
+            step(&routing, link, open: 109, library, .eventListSettled), .wait,
+            "A refresh must not move the map again"
+        )
+        XCTAssertEqual(step(&routing, try makeLink(109), open: 108, library), .open(c109))
+        library.reset()
+    }
+
+    func testALinkToAnUnlistedComiketAsksOnceAndGetsAClearResult() async throws {
+        for (answer, issue) in [
+            (Result<[CatalogEvent], any Error>.success([c108]), SharedLocationInbox.Issue.unsupportedEvent(109)),
+            (.failure(URLError(.timedOut)), .eventListUnavailable(109)),
+        ] {
+            let source = try await makeSource(installed: [c108])
+            let library = makeLibrary(source, selected: c108)
+            library.start()
+            await source.answerList(.success([c108]))
+            try await source.waitForListAnswers(1)
+            try await waitUntil("the list settles") { library.isEventListSettled && library.phase == .ready }
+            var routing = SharedLocationRouting()
+            let link = try makeLink(109)
+
+            XCTAssertEqual(step(&routing, link, open: 108, library), .wait, "The list may be old")
+            XCTAssertTrue(library.isRefreshingEvents)
+            await source.answerList(answer)
+            try await waitUntil("the list settles") { library.isEventListSettled }
+            XCTAssertEqual(
+                step(&routing, link, open: 108, library, .eventListSettled), .fail(issue)
+            )
+            library.reset()
+        }
+    }
+
+    private func makeLink(_ number: Int) throws -> SharedLocationInbox.Request {
+        let location = try XCTUnwrap(
+            SharedComiketLocation(
+                eventNumber: number,
+                sceneID: .init(day: 1, mapID: 1),
+                tableID: .init(blockID: 1, spaceNumber: 1),
+                subspace: nil
+            )
+        )
+        return SharedLocationInbox.Request(id: UUID(), location: location, source: .url)
+    }
+
+    private func step(
+        _ routing: inout SharedLocationRouting,
+        _ link: SharedLocationInbox.Request,
+        open number: Int,
+        _ library: CatalogLibrary,
+        _ trigger: SharedLocationRouting.Trigger = .requestOrCatalogChanged
+    ) -> SharedLocationRouting.Step {
+        routing.step(for: link, openEventNumber: number, library: library, trigger: trigger)
+    }
+
     // MARK: - Helpers
 
     private func makeSource(
@@ -209,7 +409,8 @@ final class CatalogListRefreshTests: XCTestCase {
 
     private func makeLibrary(
         _ source: HeldListCatalogSource,
-        selected: CatalogEvent?
+        selected: CatalogEvent?,
+        clock: TestClock = TestClock()
     ) -> CatalogLibrary {
         let suiteName = "net.cominavi.tests.catalog-list-refresh.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -224,7 +425,8 @@ final class CatalogListRefreshTests: XCTestCase {
         return CatalogLibrary(
             sources: [source.mode: source],
             defaults: defaults,
-            initialMode: source.mode
+            initialMode: source.mode,
+            now: { clock.now }
         )
     }
 
@@ -256,6 +458,11 @@ private func pollUntil(
     }
 }
 
+@MainActor
+private final class TestClock {
+    var now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+}
+
 /// A source whose list request waits for the test to answer it, as a request
 /// on a bad network does. It ignores cancellation, so a late answer reaches
 /// the library.
@@ -269,7 +476,11 @@ private actor HeldListCatalogSource: CatalogSource {
     private var hasNewerVersion = false
     private var holdsConfigurations = false
     private var heldConfigurations: [CheckedContinuation<Void, Never>] = []
+    private var holdsUpdates = false
+    private var heldUpdates: [CheckedContinuation<Void, Never>] = []
+    private var failsUpdates = false
     private(set) var configurations: [CatalogEvent] = []
+    private(set) var updates: [CatalogEvent] = []
 
     init(mode: CatalogDataMode, installed: [CatalogEvent], base: CatalogDataSourceConfiguration) {
         self.mode = mode
@@ -305,6 +516,22 @@ private actor HeldListCatalogSource: CatalogSource {
         )
     }
 
+    func installUpdate(for event: CatalogEvent, openDigest: String) async throws -> Bool {
+        updates.append(event)
+        if holdsUpdates { await withCheckedContinuation { heldUpdates.append($0) } }
+        if failsUpdates { throw URLError(.networkConnectionLost) }
+        return hasNewerVersion
+    }
+
+    func holdUpdates() { holdsUpdates = true }
+    func failUpdates() { failsUpdates = true }
+
+    func releaseUpdates() {
+        holdsUpdates = false
+        heldUpdates.forEach { $0.resume() }
+        heldUpdates = []
+    }
+
     func answerList(_ answer: Result<[CatalogEvent], any Error>) {
         if waiting.isEmpty {
             answers.append(answer)
@@ -331,6 +558,10 @@ private actor HeldListCatalogSource: CatalogSource {
 
     nonisolated func waitForListAnswers(_ count: Int) async throws {
         try await pollUntil("the list request ends") { await self.answerCount >= count }
+    }
+
+    nonisolated func waitForUpdates(_ events: [CatalogEvent]) async throws {
+        try await pollUntil("the update starts") { await self.updates == events }
     }
 
     nonisolated func waitForConfigurations(_ events: [CatalogEvent]) async throws {

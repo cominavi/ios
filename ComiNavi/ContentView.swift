@@ -29,8 +29,7 @@ struct ContentView: View {
     @State private var selectedDay = 1
     @State private var showsCatalogSettings = false
     @State private var exploreColumnWidth: CGFloat?
-    /// The shared link that already asked for a new Comiket list.
-    @State private var listRefreshRequestID: UUID?
+    @State private var sharedLocationRouting = SharedLocationRouting()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -153,7 +152,7 @@ struct ContentView: View {
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
-                catalogLibrary.refreshEvents()
+                catalogLibrary.refreshEventsIfStale()
             }
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
@@ -184,8 +183,8 @@ struct ContentView: View {
         .onChange(of: sharedLocationInbox.pending?.id, initial: true) {
             handlePendingSharedLocation()
         }
-        .onChange(of: catalogLibrary.isRefreshingEvents) { _, isRefreshing in
-            if !isRefreshing { handlePendingSharedLocation() }
+        .onChange(of: catalogLibrary.isEventListSettled) { _, isSettled in
+            if isSettled { handlePendingSharedLocation(trigger: .eventListSettled) }
         }
         .sheet(isPresented: $showsCatalogSettings) {
             CatalogEventDaySheet(
@@ -263,36 +262,28 @@ struct ContentView: View {
         selectedDay = rememberedDay
     }
 
-    private func handlePendingSharedLocation() {
+    private func handlePendingSharedLocation(
+        trigger: SharedLocationRouting.Trigger = .requestOrCatalogChanged
+    ) {
         guard let request = sharedLocationInbox.pending,
               let circle = readyDataSource
         else { return }
-        let location = request.location
-
-        guard circle.comiket.number == location.eventNumber else {
-            guard
-                let event = catalogLibrary.events.first(where: {
-                    $0.number == location.eventNumber
-                })
-            else {
-                // The list may be older than the link. One refresh decides.
-                if catalogLibrary.eventListRefreshFailed, listRefreshRequestID != request.id {
-                    listRefreshRequestID = request.id
-                    catalogLibrary.refreshEvents()
-                }
-                guard !catalogLibrary.isRefreshingEvents else { return }
-                sharedLocationInbox.fail(
-                    request.id,
-                    with: .unsupportedEvent(location.eventNumber)
-                )
-                return
-            }
+        switch sharedLocationRouting.step(
+            for: request,
+            openEventNumber: circle.comiket.number,
+            library: catalogLibrary,
+            trigger: trigger
+        ) {
+        case .show:
+            selectedDay = request.location.sceneID.day
+            selection.wrappedValue = .map
+        case .open(let event):
             catalogLibrary.select(event)
-            return
+        case .wait:
+            break
+        case .fail(let issue):
+            sharedLocationInbox.fail(request.id, with: issue)
         }
-
-        selectedDay = location.sceneID.day
-        selection.wrappedValue = .map
     }
 
     /// iPhone uses the same one-line capsule and fitting rule as the Explore

@@ -224,6 +224,17 @@ struct CominaviCatalogSource: CatalogSource {
         return makeConfiguration(installed: installed, publicUserID: publicUserID)
     }
 
+    func installUpdate(for event: CatalogEvent, openDigest: String) async throws -> Bool {
+        guard let catalog = await cache.catalog(comiketNo: event.number),
+              catalog.artifact.sha256 != openDigest
+        else { return false }
+        guard let publicUserID = await publicUserIDProvider() else {
+            throw CominaviCatalogError.invalidAccount
+        }
+        try await installer.installUpdate(catalog, publicUserID: publicUserID)
+        return true
+    }
+
     func recoveryConfiguration(
         for event: CatalogEvent,
         progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
@@ -287,10 +298,16 @@ protocol CominaviCatalogInstalling: Sendable {
         publicUserID: String,
         progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
     ) async throws -> CominaviInstalledCatalog
+    /// Installs `catalog` while another version of the same Comiket is open.
+    func installUpdate(_ catalog: CominaviCatalog, publicUserID: String) async throws
     func installedCatalogs(publicUserID: String) async throws -> [CominaviInstalledCatalog]
 }
 
 extension CominaviCatalogInstalling {
+    func installUpdate(_ catalog: CominaviCatalog, publicUserID: String) async throws {
+        _ = try await install(catalog, publicUserID: publicUserID, progress: nil)
+    }
+
     func redownload(
         _ catalog: CominaviCatalog,
         publicUserID: String,
@@ -428,6 +445,15 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
         self.fileManager = fileManager
     }
 
+    private enum InstallPurpose {
+        /// The catalog opens next, and an older version is better than none.
+        case open
+        case freshDownload
+        /// Another version is open. Its file must stay, so the cleanup waits
+        /// for the next open, and a failure is reported as one.
+        case update
+    }
+
     func install(
         _ unvalidatedCatalog: CominaviCatalog,
         publicUserID: String,
@@ -436,7 +462,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
         try await install(
             unvalidatedCatalog,
             publicUserID: publicUserID,
-            startsFreshDownload: false,
+            purpose: .open,
             progress: progress
         )
     }
@@ -449,15 +475,19 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
         try await install(
             unvalidatedCatalog,
             publicUserID: publicUserID,
-            startsFreshDownload: true,
+            purpose: .freshDownload,
             progress: progress
         )
+    }
+
+    func installUpdate(_ catalog: CominaviCatalog, publicUserID: String) async throws {
+        _ = try await install(catalog, publicUserID: publicUserID, purpose: .update, progress: nil)
     }
 
     private func install(
         _ unvalidatedCatalog: CominaviCatalog,
         publicUserID: String,
-        startsFreshDownload: Bool,
+        purpose: InstallPurpose,
         progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
     ) async throws -> CominaviInstalledCatalog {
         let catalog = try unvalidatedCatalog.validated()
@@ -470,7 +500,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
         let checkpointURL = partialURL.appendingPathExtension("json")
 
         do {
-            if startsFreshDownload {
+            if purpose == .freshDownload {
                 try removeCatalogDirectory(directory)
                 if let progress {
                     await progress(Readiness.Progress(
@@ -494,7 +524,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                         verifiedFile: verifiedFile,
                         in: directory
                     )
-                    try? garbageCollect(in: directory, keeping: destinationURL)
+                    if purpose != .update {
+                        try? garbageCollect(in: directory, keeping: destinationURL)
+                    }
                     return CominaviInstalledCatalog(
                         catalog: catalog,
                         url: destinationURL,
@@ -551,7 +583,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                 in: directory
             )
             try? discardPartial(partialURL, checkpointURL: checkpointURL)
-            try? garbageCollect(in: directory, keeping: destinationURL)
+            if purpose != .update {
+                try? garbageCollect(in: directory, keeping: destinationURL)
+            }
             return CominaviInstalledCatalog(
                 catalog: catalog,
                 url: destinationURL,
@@ -560,7 +594,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            guard !startsFreshDownload else { throw error }
+            guard purpose == .open else { throw error }
             if let fallback = try? await validatedFallback(in: directory) {
                 return CominaviInstalledCatalog(
                     catalog: fallback.catalog,

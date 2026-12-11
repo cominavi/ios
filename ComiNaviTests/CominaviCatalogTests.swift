@@ -506,6 +506,99 @@ final class CominaviCatalogTests: XCTestCase {
         XCTAssertEqual(notModifiedFallback.url, first.url)
     }
 
+    func testUpdatesLeaveTheOpenVersionInPlaceUntilTheNextOpen() async throws {
+        let root = try temporaryDirectory(named: "open-update")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func source(_ versionID: String) throws -> (CominaviCatalogSource, CominaviCatalog) {
+            let fixture = try makeCatalogDatabase(in: root, versionID: versionID)
+            let installer = CominaviCatalogInstaller(
+                authorizer: CatalogAuthorizerStub(),
+                transport: CatalogTransportStub(
+                    artifact: try Data(contentsOf: fixture.databaseURL),
+                    catalog: fixture.catalog
+                ),
+                rootDirectory: root.appendingPathComponent("installed"),
+                chunkBytes: 64 * 1_024,
+                retryDelay: .zero
+            )
+            return (
+                CominaviCatalogSource(
+                    service: CatalogServiceStub(catalog: fixture.catalog),
+                    installer: installer,
+                    publicUserIDProvider: { "account-a" }
+                ),
+                fixture.catalog
+            )
+        }
+        func version(_ database: DatabaseQueue) throws -> String? {
+            try database.read { try String.fetchOne($0, sql: "SELECT version_id FROM catalog_metadata") }
+        }
+        func openURL(_ configuration: CatalogDataSourceConfiguration) throws -> URL {
+            guard case .local(let url) = configuration.main.origin else {
+                throw CominaviCatalogError.invalidDatabase
+            }
+            return url
+        }
+        let event = CatalogEvent(id: 108, number: 108)
+
+        let (first, firstCatalog) = try source("c108-open-v1")
+        _ = try await first.availableEvents()
+        let opened = try await first.configuration(for: event, progress: nil)
+        let openedURL = try openURL(opened)
+        let bytes = try Data(contentsOf: openedURL)
+        let database = try DatabaseQueue(path: openedURL.path)
+        let sameVersion = try await first.installUpdate(for: event, openDigest: firstCatalog.artifact.sha256)
+        XCTAssertFalse(sameVersion)
+
+        // Two updates: the receipt names only the newest two versions, and
+        // the open one is then not among them.
+        var newest = first
+        for versionID in ["c108-open-v2", "c108-open-v3"] {
+            let (next, _) = try source(versionID)
+            _ = try await next.availableEvents()
+            let isInstalled = try await next.installUpdate(
+                for: event,
+                openDigest: firstCatalog.artifact.sha256
+            )
+            XCTAssertTrue(isInstalled)
+            XCTAssertEqual(try? Data(contentsOf: openedURL), bytes, "\(versionID) changed the open file")
+            XCTAssertEqual(try version(database), "c108-open-v1")
+            newest = next
+        }
+
+        try database.close()
+        let reopened = try openURL(try await newest.configuration(for: event, progress: nil))
+        XCTAssertEqual(try version(DatabaseQueue(path: reopened.path)), "c108-open-v3")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: openedURL.path), "The next open cleans up")
+    }
+
+    func testAFailedUpdateReportsItsErrorAndKeepsTheOpenVersion() async throws {
+        let root = try temporaryDirectory(named: "failed-update")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func installer(_ fixture: (databaseURL: URL, catalog: CominaviCatalog), _ steps: [CatalogTransportStub.Step]) throws -> CominaviCatalogInstaller {
+            CominaviCatalogInstaller(
+                authorizer: CatalogAuthorizerStub(),
+                transport: CatalogTransportStub(
+                    artifact: try Data(contentsOf: fixture.databaseURL),
+                    catalog: fixture.catalog,
+                    steps: steps
+                ),
+                rootDirectory: root.appendingPathComponent("installed"),
+                chunkBytes: 64 * 1_024,
+                retryDelay: .zero
+            )
+        }
+        let old = try makeCatalogDatabase(in: root, versionID: "c108-kept-v1")
+        let opened = try await installer(old, []).install(old.catalog, publicUserID: "account-a", progress: nil)
+        let new = try makeCatalogDatabase(in: root, versionID: "c108-failed-v2")
+        do {
+            try await installer(new, [.status(304)]).installUpdate(new.catalog, publicUserID: "account-a")
+            XCTFail("A failed update must not look like an installed one")
+        } catch {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: opened.url.path))
+        }
+    }
+
     func testCatalogIsGloballyDeduplicatedWhileUserPlansUseProviderNeutralPublicUserID() async throws {
         let root = try temporaryDirectory(named: "accounts")
         defer { try? FileManager.default.removeItem(at: root) }

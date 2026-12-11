@@ -265,6 +265,8 @@ final class SharedLocationInbox {
     case invalidLink
     case clipboardDoesNotContainLocation
     case unsupportedEvent(Int)
+    /// The Comiket is not listed, and the list could not be refreshed.
+    case eventListUnavailable(Int)
     case locationUnavailable
   }
 
