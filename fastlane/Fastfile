@@ -420,6 +420,8 @@ platform :ios do
       message: "Uploading and processing the external TestFlight build."
     )
 
+    # The same harmless resume-file error as in upload_ipa.
+    AltoolOutput.ignore_resume_file_noise!
     upload_to_testflight(
       api_key: asc_api_key,
       app_identifier: APP_IDENTIFIER,
@@ -482,6 +484,8 @@ platform :ios do
       api_key: asc_api_key,
       app_identifier: APP_IDENTIFIER,
       distribute_only: true,
+      # Without an IPA, Pilot cannot read the platform and would ask for it.
+      app_platform: "ios",
       app_version: app_version,
       build_number: build_number,
       localized_build_info: localized_testflight_build_info(options),

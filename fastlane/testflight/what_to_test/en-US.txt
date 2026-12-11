@@ -1,8 +1,11 @@
 What's new in this build:
+- Comic Market 109 (December 29–31): the catalog and the hall maps for East 1–3, East 7, West and South.
+- A downloaded catalog opens at once, also with a slow connection.
 - Invite-only entries offer Sign in with Apple beside Google. If an account is not on the invite list, the app explains why.
 - Shared Plans sync safely after a member is removed and added again. Edits made in between are kept for export.
 - Large Shared Plans open faster.
 - Map: combined booths show their exact halls, each hall shows its match count, and markers stay clear of the map controls.
+- Profile: clearer pages to copy favorites to Circle.ms and to delete an account.
 - Explore: no loading flash when you switch days, and buttons and chips have consistent sizes.
 - Catalog downloads are more reliable, and the app uses less power in Low Power Mode.
 
