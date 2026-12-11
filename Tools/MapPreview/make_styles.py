@@ -169,6 +169,9 @@ def by_kind(colors: dict[str, str], key: str, kinds: list[str], fallback: str) -
 # Screen points per metre at zoom 0 at the venue's latitude: MapLibre draws the
 # world 512 points wide at zoom 0. `VenueLabelSize` in the app is the same.
 POINTS_PER_METER_Z0 = 512 / (40_075_016.686 * math.cos(math.radians(35.6304)))
+# Such a label follows the map's scale up to the first zoom, and one zoom
+# later stops at the size it would have at the second.
+GEO_TEXT_FULL_ZOOM = 19
 GEO_TEXT_CAP_ZOOM = 19.5
 # Tables, block letters and hall codes appear from this zoom; hall names at
 # the hall's middle give way to them.
@@ -182,31 +185,35 @@ TABLE_BLOCKER_EM = 1.8
 HALL_CODE_CAP_POINTS = 22
 
 
-def geo_text_size(zoom_from: float = 15, cap_points: float | None = None) -> list[Any]:
+def geo_text_size(zoom_from: int = 15, cap_points: float | None = None) -> list[Any]:
     """`text-size` for a label whose `size` property is its em in metres.
 
-    The label covers the same ground at every zoom up to GEO_TEXT_CAP_ZOOM
+    The label covers the same ground at every zoom up to GEO_TEXT_FULL_ZOOM
     (exponential base 2 between two stops whose values differ by 2^Δzoom is
-    exactly the map's own scale), and stops growing after it. The runtime
-    places such labels so that they never overlap a table at that size.
-    With `cap_points`, the text also stops at that many points: smaller
-    still covers less ground, so it stays clear of the tables.
+    exactly the map's own scale), grows more slowly for one zoom, and then
+    stops at the size of GEO_TEXT_CAP_ZOOM. The runtime places such labels so
+    that they never overlap a table at that size. With `cap_points`, the text
+    also stops at that many points: smaller still covers less ground, so it
+    stays clear of the tables.
     """
     def at(zoom: float) -> list[Any]:
         size = ["*", ["get", "size"], round(POINTS_PER_METER_Z0 * 2**zoom, 6)]
         return size if cap_points is None else ["min", size, cap_points]
 
-    # The zoom must be the input of the top-level interpolate, so a cap goes
-    # into each stop. Between two stops the curve then bends to the cap
-    # early; stops every half zoom keep that bend short. It only makes the
-    # text smaller, never larger than the ground it covers.
-    zooms = [zoom_from, GEO_TEXT_CAP_ZOOM]
+    # MapLibre drops a stop between two whole zooms when the size depends on
+    # the feature (`checks.style_size_problems`), so the bend at the cap sits
+    # on whole zooms. The zoom must be the input of the top-level interpolate,
+    # so `cap_points` goes into each stop, and the curve bends to it early;
+    # a stop at every whole zoom keeps that bend short. Both bends only make
+    # the text smaller, never larger than the ground it covers.
+    zooms = [zoom_from, GEO_TEXT_FULL_ZOOM]
     if cap_points is not None:
-        zooms = [zoom_from + 0.5 * step for step in range(int((GEO_TEXT_CAP_ZOOM - zoom_from) * 2) + 1)]
+        zooms = list(range(zoom_from, GEO_TEXT_FULL_ZOOM + 1))
     stops: list[Any] = []
     for zoom in zooms:
         stops += [zoom, at(zoom)]
-    return ["interpolate", ["exponential", 2], ["zoom"], *stops, 24, at(GEO_TEXT_CAP_ZOOM)]
+    cap = at(GEO_TEXT_CAP_ZOOM)
+    return ["interpolate", ["exponential", 2], ["zoom"], *stops, GEO_TEXT_FULL_ZOOM + 1, cap, 24, cap]
 
 
 # The base map's facility kinds and their icons: the app's marker glyphs

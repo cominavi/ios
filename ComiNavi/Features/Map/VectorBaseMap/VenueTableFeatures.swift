@@ -571,16 +571,24 @@ enum VenueTableFeatures {
 }
 
 /// The size of a label in a style whose `size` property is its em in
-/// metres: at every zoom the label covers the same ground, up to
-/// `capZoom`, after which it stops growing. A port of `geo_text_size` in
-/// `Tools/MapPreview/make_styles.py`.
+/// metres: the label covers the same ground at every zoom up to `fullZoom`,
+/// grows more slowly for one zoom, and then stops at the size of `capZoom`.
+/// A port of `geo_text_size` in `Tools/MapPreview/make_styles.py`.
 enum VenueLabelSize {
     /// Screen points per metre at zoom 0, at the venue's latitude: MapLibre
     /// draws the world 512 points wide at zoom 0.
     static let pointsPerMeterAtZoom0 = 512 / (40_075_016.686 * cos(35.6304 * .pi / 180))
 
-    static func points(em: Double, zoom: Double, capZoom: Double = 19.5) -> Double {
-        em * pointsPerMeterAtZoom0 * pow(2, min(zoom, capZoom))
+    static let fullZoom = 19.0
+    static let capZoom = 19.5
+
+    static func points(em: Double, zoom: Double) -> Double {
+        let full = pow(2, fullZoom)
+        let scale =
+            zoom <= fullZoom
+            ? pow(2, zoom)
+            : full + (pow(2, capZoom) - full) * (pow(2, min(zoom - fullZoom, 1)) - 1)
+        return em * pointsPerMeterAtZoom0 * scale
     }
 }
 
