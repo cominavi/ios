@@ -570,7 +570,93 @@ final class VenueTablePlacementTests: XCTestCase {
         )
     }
 
+    /// `Tools/MapGlyphs/make_baseline_glyphs.py` wrote the local-CJK stack
+    /// from the bundled `Americana-Bold`, moved down by the shift that the
+    /// style takes back.
+    func testLocalCJKGlyphsAreAmericanaBoldMovedDown() throws {
+        let glyphs = BundledMapGlyphs.shared
+        let shift = Int((VectorVenueStyle.localCJKBaselineShiftEm * 24).rounded())
+        XCTAssertEqual(shift, 12)
+        for range in ["0-255", "8192-8447", "65280-65535"] {
+            let source = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
+                string: "https://font.americanamap.org/Americana-Bold/\(range).pbf"))))
+            let moved = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
+                string: "https://font.americanamap.org/\(VectorVenueStyle.localCJKFontStack)/\(range).pbf"))), range)
+            let sourceTops = try GlyphTops.read(Data(contentsOf: source))
+            let movedTops = try GlyphTops.read(Data(contentsOf: moved))
+            XCTAssertEqual(movedTops.name, VectorVenueStyle.localCJKFontStack)
+            XCTAssertFalse(sourceTops.tops.isEmpty)
+            XCTAssertEqual(Set(movedTops.tops.keys), Set(sourceTops.tops.keys), range)
+            for (id, top) in sourceTops.tops {
+                XCTAssertEqual(movedTops.tops[id], top - shift, "\(range) U+\(String(id, radix: 16))")
+            }
+        }
+    }
+
     // MARK: Fixtures
+
+    /// The font stack name and each glyph's `top` of a glyph PBF.
+    private struct GlyphTops {
+        var name = ""
+        var tops: [Int: Int] = [:]
+
+        struct Malformed: Error {}
+
+        static func read(_ data: Data) throws -> GlyphTops {
+            var result = GlyphTops()
+            for (number, value) in try fields(Array(data)) where number == 1 {
+                guard case .bytes(let stack) = value else { throw Malformed() }
+                for (field, entry) in try fields(stack) {
+                    switch (field, entry) {
+                    case (1, .bytes(let name)): result.name = String(decoding: name, as: UTF8.self)
+                    case (3, .bytes(let glyph)):
+                        var id: Int?
+                        var top = 0
+                        for (key, part) in try fields(glyph) {
+                            guard case .varint(let raw) = part else { continue }
+                            if key == 1 { id = raw }
+                            if key == 6 { top = (raw >> 1) ^ -(raw & 1) }
+                        }
+                        if let id { result.tops[id] = top }
+                    default: continue
+                    }
+                }
+            }
+            return result
+        }
+
+        enum Value { case varint(Int), bytes([UInt8]) }
+
+        private static func fields(_ bytes: [UInt8]) throws -> [(Int, Value)] {
+            var index = 0
+            func varint() throws -> Int {
+                var result = 0
+                var shift = 0
+                while true {
+                    guard index < bytes.count, shift < 64 else { throw Malformed() }
+                    let byte = bytes[index]
+                    index += 1
+                    result |= Int(byte & 0x7F) << shift
+                    shift += 7
+                    if byte < 0x80 { return result }
+                }
+            }
+            var result: [(Int, Value)] = []
+            while index < bytes.count {
+                let key = try varint()
+                switch key & 7 {
+                case 0: result.append((key >> 3, .varint(try varint())))
+                case 2:
+                    let length = try varint()
+                    guard index + length <= bytes.count else { throw Malformed() }
+                    result.append((key >> 3, .bytes(Array(bytes[index..<index + length]))))
+                    index += length
+                default: throw Malformed()
+                }
+            }
+            return result
+        }
+    }
 
     private struct Label {
         let kind: String

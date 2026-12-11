@@ -381,6 +381,30 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertTrue(features.contains { ($0["properties"] as? [String: Any])?["label"] as? String == "East Hall 1" })
     }
 
+    func testHallNamesDrawTheirDigitsOnTheBaselineOfLocalCJKGlyphs() throws {
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let original = Dictionary(
+            uniqueKeysWithValues: try XCTUnwrap(venue["layers"] as? [[String: Any]]).compactMap { layer in
+                (layer["id"] as? String).map { ($0, layer) }
+            })
+        let layers = try XCTUnwrap(composed(level: 1)["layers"] as? [[String: Any]])
+        for id in VectorVenueStyle.localCJKBaselineLayerIDs {
+            let layout = try XCTUnwrap(layers.first { $0["id"] as? String == id }?["layout"] as? [String: Any], id)
+            XCTAssertEqual(layout["text-font"] as? [String], [VectorVenueStyle.localCJKFontStack], id)
+            XCTAssertEqual(layout["text-offset"] as? [Double], [0, -VectorVenueStyle.localCJKBaselineShiftEm], id)
+        }
+        // Every other venue label keeps its font and offset. (The route
+        // arrows lose their text for an icon.)
+        for layer in layers {
+            guard let id = layer["id"] as? String, !VectorVenueStyle.localCJKBaselineLayerIDs.contains(id),
+                let before = original[id]?["layout"] as? [String: Any],
+                let layout = layer["layout"] as? [String: Any], layout["text-font"] != nil
+            else { continue }
+            XCTAssertEqual(json(layout["text-font"] ?? NSNull()), json(before["text-font"] ?? NSNull()), id)
+            XCTAssertEqual(json(layout["text-offset"] ?? NSNull()), json(before["text-offset"] ?? NSNull()), id)
+        }
+    }
+
     func testComposeFailsWithoutASite() throws {
         let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
