@@ -372,6 +372,7 @@ function venueFilter(metadata, level, day, time, openPartitions = []) {
   if (metadata["cominavi:partition"]) {
     const isOpen = ["in", ["get", "id"], ["literal", [...openPartitions].sort()]];
     parts.push(metadata["cominavi:partition"] === "open" ? isOpen : ["!", isOpen]);
+    if (metadata["cominavi:level"] === "off") parts.push(["!", ["in", level, ["get", "coveredOn"]]]);
   }
   return parts;
 }

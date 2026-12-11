@@ -123,7 +123,7 @@ There is no level 3 in our data: no hall in use is on it.
 | `site` | Polygon | — | The venue boundary. One feature. Everything from OpenStreetMap inside it is covered. |
 | `building` | Polygon | `building`: `east`, `west`, `south`, `conference`, `other` | Footprint. All levels. |
 | `hall` | Polygon | `hall`: `E1`…`E8`, `W1`…`W4`, `S1`…`S4`; `name` required | The hall's inner walls. Tables must lie inside it. |
-| `partition` | LineString | `halls`: the two hall `id`s | A movable partition: the edge that two halls share. Whether a Comiket opens it is in its registration (`openPartitions`). |
+| `partition` | LineString | `halls`: the two hall `id`s; `coveredOn`: levels on which another partition lies in the same place, where the faint outline leaves this one out | A movable partition: the edge that two halls share. Whether a Comiket opens it is in its registration (`openPartitions`). |
 | `wall` | LineString | `hall`: a hall `id` | A hall's outline without its partitions. The map draws this and not the `hall` polygon, so an open partition has no wall under it. Together with its partitions it is exactly the hall's ring (`check.py`). |
 | `pillar` | Polygon | — | A fixed piece on a partition line: the block at each end and the short wall in the middle. It stays when the partition is open. |
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |

@@ -154,6 +154,8 @@ def venue_filter(metadata: dict[str, Any], level: int, day: int | None = None, t
     if "cominavi:partition" in metadata:
         is_open: list[Any] = ["in", ["get", "id"], ["literal", sorted(open_partitions)]]
         parts.append(is_open if metadata["cominavi:partition"] == "open" else ["!", is_open])
+        if metadata.get("cominavi:level") == "off":
+            parts.append(["!", ["in", level, ["get", "coveredOn"]]])
     return parts
 
 
@@ -383,7 +385,8 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         layer("venue-hall-pillar-fill", "fill", "venue-base", 15.5, is_class("pillar"), paint={"fill-color": c["building"]}),
         layer("venue-hall-pillar-outline", "line", "venue-base", 15.5, is_class("pillar"), paint={"line-color": c["hallLine"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 0.6, 18, 1.4]}),
         # Of another level's partitions only the closed ones: an open one's
-        # dashes would run beside those of the level shown.
+        # dashes would run beside those of the level shown. Nor a closed one
+        # where the level shown has a partition in the same place (`coveredOn`).
         layer(
             "venue-hall-other-level-outline",
             "line",

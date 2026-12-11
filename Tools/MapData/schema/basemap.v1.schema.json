@@ -205,7 +205,8 @@
               },
               "properties": {
                 "required": [
-                  "halls"
+                  "halls",
+                  "coveredOn"
                 ],
                 "properties": {
                   "halls": {
@@ -216,6 +217,18 @@
                     },
                     "minItems": 2,
                     "maxItems": 2,
+                    "uniqueItems": true
+                  },
+                  "coveredOn": {
+                    "description": "Levels on which another partition lies in the same place; the outline of this one is not drawn there",
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        1,
+                        2,
+                        4
+                      ]
+                    },
                     "uniqueItems": true
                   }
                 }

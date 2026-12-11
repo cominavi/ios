@@ -55,7 +55,7 @@ def join_by_partition(base: dict[str, Any]) -> list[dict[str, Any]]:
     wall["geometry"]["coordinates"] = [[east, north], [west, north], [west, south], [east, south]]
     partition = copy.deepcopy(wall)
     del partition["properties"]["hall"]
-    partition["properties"].update({"id": "partition.w1-w2", "class": "partition", "halls": ["hall.w1", "hall.w2"]})
+    partition["properties"].update({"id": "partition.w1-w2", "class": "partition", "halls": ["hall.w1", "hall.w2"], "coveredOn": []})
     partition["geometry"]["coordinates"] = [[east, south], [east, north]]
     # check_basemap wants each hall's corners as the ring gives them.
     second["geometry"]["coordinates"][0] = [[east, south], [far, south], [far, north], [east, north], [east, south]]
@@ -948,6 +948,12 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(other["venue-hall-other-level-outline"]["metadata"]["cominavi:filter"], ["==", ["get", "class"], "wall"])
         self.assertEqual(other["venue-hall-other-level-partition"]["metadata"]["cominavi:partition"], "closed")
         self.assertEqual(other["venue-hall-other-level-partition"]["paint"], other["venue-hall-other-level-outline"]["paint"])
+        # South 3|4 lies over South 1|2: on 4F its own line is enough.
+        metadata = other["venue-hall-other-level-partition"]["metadata"]
+        self.assertEqual(make_styles.venue_filter(metadata, 4)[-1], ["!", ["in", 4, ["get", "coveredOn"]]])
+        covered = {f["properties"]["id"]: f["properties"]["coveredOn"] for f in load(mapdata.BASE_MAP_PATH)["features"]
+                   if f["properties"]["class"] == "partition" and f["properties"]["coveredOn"]}
+        self.assertEqual(covered, {"partition.s1-s2": [4], "partition.s3-s4": [1]})
 
     def test_other_level_layers_negate_the_level(self) -> None:
         layer = next(l for l in self.light["layers"] if l["id"] == "venue-hall-other-level-outline")
