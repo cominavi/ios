@@ -484,6 +484,8 @@ platform :ios do
       api_key: asc_api_key,
       app_identifier: APP_IDENTIFIER,
       distribute_only: true,
+      # Without an IPA, Pilot cannot read the platform and would ask for it.
+      app_platform: "ios",
       app_version: app_version,
       build_number: build_number,
       localized_build_info: localized_testflight_build_info(options),
