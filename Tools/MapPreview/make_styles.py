@@ -443,7 +443,8 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
         layer("venue-table-outline", "line", "venue-tables", TABLE_ZOOM, True, paint={"line-color": c["tableLine"], "line-width": 0.5}),
         # Each table's space number, sized in metres to stay inside its table.
         # The halo has the table's colour and opens the line between the two
-        # spaces behind the digits. The numbers take no part in the collision
+        # spaces behind the digits. It starts thin: at zoom 19 the narrowest
+        # table has 0.4 points of room around its digits when the map turns. The numbers take no part in the collision
         # (a table holds its own box), so thousands of them cost no placement,
         # and `source` order needs no sort when the map turns.
         layer(
@@ -456,7 +457,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
                 "text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0,
                 **upright, "text-allow-overlap": True, "text-ignore-placement": True, "symbol-z-order": "source",
             },
-            paint={"text-color": c["text"], "text-halo-color": c["table"], "text-halo-width": 1.5},
+            paint={"text-color": c["text"], "text-halo-color": c["table"], "text-halo-width": ["interpolate", ["linear"], ["zoom"], 19, 0.4, 19.5, 1.5]},
         ),
         # 15.5: routes; the coordinate order is the direction of travel.
         layer(
