@@ -39,6 +39,7 @@ struct CatalogEvent: Identifiable, Hashable, Sendable {
         106: .init(start: (2025, 8, 16), end: (2025, 8, 17)),
         107: .init(start: (2025, 12, 30), end: (2025, 12, 31)),
         108: .init(start: (2026, 8, 15), end: (2026, 8, 16)),
+        109: .init(start: (2026, 12, 29), end: (2026, 12, 31)),
     ]
 
     static func available(from response: CirclemsAPI.EventListResponseData) -> [CatalogEvent] {

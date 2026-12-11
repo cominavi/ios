@@ -125,6 +125,30 @@ final class VenueTablePlacementTests: XCTestCase {
         XCTAssertFalse(scene.tables.isEmpty)
     }
 
+    /// C109 draws its maps at C108's size, so the raster map places every
+    /// hall as for C108, South included.
+    func testTheRasterMapPlacesC109AsC108() throws {
+        let (halls, scenes) = Self.c108Scenes()
+        let c108 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes))
+        let c109 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 109, day: 1, halls: halls, scenes: scenes))
+        XCTAssertEqual(c109.venues.map(\.kind), [.east123, .east7, .west, .south])
+        XCTAssertEqual(c109.venues.map(\.transform), c108.venues.map(\.transform))
+    }
+
+    /// East 4–6 had no tables in C108. A later Comiket with them still opens.
+    func testALaterComiketWithEast456UsesTheC104Placement() throws {
+        let name = "\u{6771}456"
+        let hall = UFDSchema.DayHall(
+            id: "E456", name: name, mapName: "E456", externalMapId: 1, externalCorrespondingFloorId: 1, areas: [])
+        let scene = CatalogMapScene(
+            id: .init(day: 1, mapID: 1), name: name, size: CGSize(width: 4_680, height: 1_680),
+            tableSize: CGSize(width: 40, height: 40), tables: [])
+        let c104 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 104, day: 1, halls: [hall], scenes: [1: scene]))
+        let c110 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 110, day: 1, halls: [hall], scenes: [1: scene]))
+        XCTAssertEqual(c110.venues.map(\.kind), [.east456])
+        XCTAssertEqual(c110.venues.map(\.transform), c104.venues.map(\.transform))
+    }
+
     // MARK: Taps
 
     /// For a sample in every C108 hall, a tap on the table where each map

@@ -1033,8 +1033,10 @@ enum BigSightCampusLayout {
         kind: BigSightVenuePlacement.Kind,
         sceneSize: CGSize
     ) -> VenueCalibration? {
-        if eventNumber == 108 {
-            return c108VenueCalibration(for: kind, sceneSize: sceneSize)
+        // C109 draws its maps at C108's size. The C104 placement has no South
+        // Halls, so a later Comiket uses it only for a hall C108 did not have.
+        if eventNumber >= 108, let calibration = c108VenueCalibration(for: kind, sceneSize: sceneSize) {
+            return calibration
         }
         return c104VenueCalibration(for: kind, sceneSize: sceneSize)
     }
