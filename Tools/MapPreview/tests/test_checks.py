@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -602,6 +603,20 @@ class ReuseTests(unittest.TestCase):
         self.add("UPDATE ComiketMapWC SET h2 = 2560")
         differences = self.build.layout_differences(mapdata.open_catalog(self.path), 108)
         self.assertTrue(any(d.startswith("map W12 is (3600, 2560, 0)") for d in differences), differences)
+
+    def test_the_blocks_across_a_partition_come_with_the_points(self) -> None:
+        path = Path(self.directory.name) / "c110.sqlite"
+        make_catalog(path, [(100, 100)], comiket_no=110)
+        with sqlite3.connect(path) as connection:
+            connection.execute("ALTER TABLE ComiketAreaWC ADD COLUMN comiketNo INTEGER DEFAULT 110")
+        with mock.patch.dict(self.build.REGIONS, {108: {}}), mock.patch.dict(
+            self.build.ACROSS_PARTITION, {108: {"W1": [("ア", "W2", "open partition")]}}
+        ):
+            registration, _ = self.build.build(110, path, like=108)
+        self.assertEqual(
+            registration["halls"][0]["acrossPartition"],
+            [{"blocks": ["ア"], "hall": "hall.w2", "note": "open partition"}],
+        )
 
     def test_a_region_block_in_another_hall_does_not_count(self) -> None:
         # Block ふ has tables in 西２ only; a 西１ region that names it is missing them.
