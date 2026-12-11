@@ -940,51 +940,60 @@ def overlapping_tables(placed: Sequence[tuple[Any, Sequence[Sequence[float]]]]) 
     return sorted(found, key=lambda item: (-item[0], item[1].label, item[2].label))
 
 
-# What makes an expression depend on the feature.
-DATA_OPERATORS = {"get", "has", "feature-state", "properties", "id", "geometry-type"}
+# What makes an expression depend on the feature. `get` and `has` read it only
+# without an object of their own.
+DATA_OPERATORS = {"get", "has", "feature-state", "properties", "id", "geometry-type", "within", "distance"}
+SYMBOL_SIZES = {"text-size", "icon-size"}
 SIZE_SUFFIXES = ("-size", "-width", "-radius")
 
 
 def _uses_data(expression: Any) -> bool:
     if not isinstance(expression, list) or not expression or expression[0] == "literal":
         return False
-    return expression[0] in DATA_OPERATORS or any(_uses_data(part) for part in expression)
+    if expression[0] in DATA_OPERATORS and not (expression[0] in ("get", "has") and len(expression) > 2):
+        return True
+    return any(_uses_data(part) for part in expression)
 
 
-def _zoom_stops(expression: Any) -> list[float]:
+def _zoom_curves(expression: Any) -> list[list[float]]:
     """The stops of every `interpolate` and `step` on the zoom."""
-    if not isinstance(expression, list) or not expression:
+    if not isinstance(expression, list) or not expression or expression[0] == "literal":
         return []
-    stops: list[float] = []
+    curves: list[list[float]] = []
     if str(expression[0]).startswith("interpolate") and expression[2] == ["zoom"]:
-        stops = expression[3::2]
+        curves = [expression[3::2]]
     elif expression[0] == "step" and expression[1] == ["zoom"]:
-        stops = expression[3::2]
+        curves = [expression[3::2]]
     for part in expression:
-        stops = stops + _zoom_stops(part)
-    return stops
+        curves = curves + _zoom_curves(part)
+    return curves
 
 
 def style_size_problems(style: Any, file: str) -> list[Problem]:
-    """Sizes that depend on the feature and on the zoom, with a stop between
-    two whole zooms.
+    """Sizes that MapLibre stores per map tile, with a stop between two whole
+    zooms: `text-size` and `icon-size`, and any size that depends on the
+    feature.
 
-    MapLibre stores such a size per map tile, at the two stops around the
-    tile's whole zoom and the next one, and drops every stop between them. A
-    bend at 19.5 gave block letters a twelfth of their size from zoom 19 to
-    20 (cominavi/cominavi#95).
+    It stores such a size at the two stops around the tile's whole zoom and
+    the next one, and drops every stop between them. A bend at 19.5 gave block
+    letters a twelfth of their size from zoom 19 to 20
+    (cominavi/cominavi#95). The first and the last stop of a text or icon size
+    that is the same for every feature may lie anywhere: nothing is beyond
+    them to take their place.
     """
     problems = []
     for layer in style.get("layers", []):
         for section in ("layout", "paint"):
             for name, value in layer.get(section, {}).items():
-                if not name.endswith(SIZE_SUFFIXES) or not _uses_data(value):
+                uses_data = _uses_data(value)
+                if not name.endswith(SIZE_SUFFIXES) or not (uses_data or name in SYMBOL_SIZES):
                     continue
-                fractions = [stop for stop in _zoom_stops(value) if stop != int(stop)]
+                stops = [stop for curve in _zoom_curves(value) for stop in (curve if uses_data else curve[1:-1])]
+                fractions = [stop for stop in stops if stop != int(stop)]
                 if fractions:
                     problems.append(Problem(
                         file, f"{layer.get('id')} {name}",
-                        f"has zoom stops {', '.join(map(str, fractions))} in a size that depends on the feature; "
+                        f"has zoom stops {', '.join(map(str, fractions))}; "
                         "MapLibre drops them, so put every stop on a whole zoom",
                     ))
     return problems
