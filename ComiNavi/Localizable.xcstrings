@@ -9764,6 +9764,34 @@
         }
       }
     },
+    "Could not refresh the Comiket list" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミケの一覧を更新できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코미케 목록을 업데이트할 수 없습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更新 Comiket 列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新 Comiket 列表"
+          }
+        }
+      }
+    },
     "Could not save circle" : {
       "localizations" : {
         "ja" : {

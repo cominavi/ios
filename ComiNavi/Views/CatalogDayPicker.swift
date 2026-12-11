@@ -754,6 +754,48 @@ private struct CatalogSwitchProgress: View {
     }
 }
 
+/// Says that the Comiket list may be incomplete, and asks for it again.
+private struct CatalogListRefreshFailure: View {
+    let catalogLibrary: CatalogLibrary
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if catalogLibrary.eventListRefreshFailed {
+            // At accessibility sizes the message gets the full width and the
+            // button moves below it.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xSmall))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.medium))
+
+            layout {
+                Text("Could not refresh the Comiket list")
+                    .font(.rowSubtitle)
+                    .foregroundStyle(.secondary)
+                    .wrapsFully()
+                    .layoutPriority(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                if catalogLibrary.isRefreshingEvents {
+                    ProgressView()
+                } else {
+                    Button("Try Again") {
+                        catalogLibrary.refreshEvents()
+                    }
+                    .buttonStyle(.tertiaryAction)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityIdentifier("catalog-list-try-again")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .surface(.card)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("catalog-list-refresh-failed")
+        }
+    }
+}
+
 private struct CatalogEventSelectionView: View {
     let catalogLibrary: CatalogLibrary
 
@@ -797,6 +839,8 @@ private struct CatalogEventSelectionView: View {
                     )
                     .accessibilityIdentifier("catalog-event-\(event.id)")
                 }
+
+                CatalogListRefreshFailure(catalogLibrary: catalogLibrary)
             }
             .padding(.horizontal, Spacing.screenGutter)
             .padding(.vertical, Spacing.xLarge)
