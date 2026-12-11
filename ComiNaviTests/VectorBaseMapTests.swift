@@ -304,6 +304,12 @@ final class VectorBaseMapTests: XCTestCase {
                 metadata: metadata, level: 1, openPartitions: ["partition.b", "partition.a"])
             XCTAssertEqual(json(filter.last as Any), json(expected), side)
         }
+        let other: [String: Any] = [
+            "cominavi:filter": true, "cominavi:level": "off", "cominavi:partition": "closed",
+        ]
+        XCTAssertEqual(
+            json(VenueStyleFilter.filter(metadata: other, level: 4).last as Any),
+            json(["!", ["in", 4, ["get", "coveredOn"]]]))
     }
 
     /// Every partition a bundled Comiket opens is in the base map, so it

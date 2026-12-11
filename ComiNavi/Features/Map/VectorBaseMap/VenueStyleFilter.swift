@@ -39,6 +39,10 @@ enum VenueStyleFilter {
         if let side = metadata["cominavi:partition"] as? String {
             let isOpen: [Any] = ["in", ["get", "id"], ["literal", openPartitions.sorted()]]
             parts.append(side == "open" ? isOpen : ["!", isOpen])
+            // One line where the shown level has a partition in the same place.
+            if levelMode == "off" {
+                parts.append(["!", ["in", level, ["get", "coveredOn"]] as [Any]])
+            }
         }
         return parts
     }

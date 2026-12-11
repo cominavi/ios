@@ -317,6 +317,20 @@ PILLARS = [
 ]
 
 
+def covered_on(partition, partitions):
+    """The levels on which another partition lies within 2 m of this one, as
+    S3|S4 over S1|S2: there the map draws that one's line only."""
+    def ends(feature):
+        # Metres, on a plane at the venue's latitude.
+        return sorted((x * 111_320 * math.cos(math.radians(35.63)), y * 110_950)
+                      for x, y in feature["geometry"]["coordinates"])
+
+    return sorted({
+        level for other in partitions
+        if other is not partition and all(math.dist(a, b) < 2 for a, b in zip(ends(partition), ends(other)))
+        for level in other["properties"]["levels"]})
+
+
 def hall_walls(ring, shared):
     """A hall's ring without the edges in `shared`: the runs of wall between them."""
     edges = [(a, b) for a, b in zip(ring, ring[1:] + ring[:1])]
@@ -1088,6 +1102,9 @@ def build(osm_path, paths_path, node_shifts=True):
             halls=[f"hall.{first.lower()}", f"hall.{second.lower()}"], levels=levels,
             source=plan_source(1, "Movable partition" + ("; 4F inset of page 1" if inset4f else "")),
             checkedOn=PARTITIONS_CHECKED_ON))
+    partitions = [f for f in features if f["properties"]["class"] == "partition"]
+    for partition in partitions:
+        partition["properties"]["coveredOn"] = covered_on(partition, partitions)
     for code, (levels, building, inset4f, ring) in halls.items():
         runs = hall_walls(ring, {edge for pair, edge in shared.items() if code in pair})
         for index, run in enumerate(runs, 1):

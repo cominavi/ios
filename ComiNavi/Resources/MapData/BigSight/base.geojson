@@ -2275,7 +2275,8 @@
      "page": 1,
      "note": "Movable partition"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": []
    }
   },
   {
@@ -2309,7 +2310,8 @@
      "page": 1,
      "note": "Movable partition"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": []
    }
   },
   {
@@ -2343,7 +2345,8 @@
      "page": 1,
      "note": "Movable partition"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": []
    }
   },
   {
@@ -2377,7 +2380,8 @@
      "page": 1,
      "note": "Movable partition"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": []
    }
   },
   {
@@ -2411,7 +2415,8 @@
      "page": 1,
      "note": "Movable partition; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": []
    }
   },
   {
@@ -2445,7 +2450,10 @@
      "page": 1,
      "note": "Movable partition"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": [
+     4
+    ]
    }
   },
   {
@@ -2479,7 +2487,10 @@
      "page": 1,
      "note": "Movable partition; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-11"
+    "checkedOn": "2026-12-11",
+    "coveredOn": [
+     1
+    ]
    }
   },
   {
