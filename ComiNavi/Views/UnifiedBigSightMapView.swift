@@ -2318,6 +2318,9 @@ final class UnifiedBigSightScene: SKScene {
         didSet {
             guard drawsVenueFromVectorMap != oldValue else { return }
             staticRoot.isHidden = drawsVenueFromVectorMap
+            // Without the vector map no pass advances the fade; a running
+            // one would make `update(_:)` run the pass on every frame.
+            if !drawsVenueFromVectorMap { hallBadgeFade.reset() }
             applyLevelOfDetail()
         }
     }
@@ -2335,6 +2338,9 @@ final class UnifiedBigSightScene: SKScene {
     private var vectorFadedVenueIDs: Set<Int> = []
     /// The hall badges giving way to the vector hall names.
     private var hallBadgeFade = HallBadgeFade()
+    /// A gesture or a camera animation is under way: from `beginGesture` or
+    /// the start of a camera animation to `endGesture`.
+    private var isCameraMoving = false
     var isRasterVenueHidden: Bool { staticRoot.isHidden }
     var onViewportChange: ((CatalogMapViewport) -> Void)?
     var onCameraChange: (() -> Void)?
@@ -2734,6 +2740,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func beginGesture() {
+        isCameraMoving = true
         isShowingOverviewFit = false
         venueFitMapID = nil
         mapCamera.removeAllActions()
@@ -2880,6 +2887,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func endGesture(updateSemanticScope shouldUpdateSemanticScope: Bool = true) {
+        isCameraMoving = false
         clampCamera()
         refreshVisibleTableLabels()
         scheduleViewportUpdate(immediate: true)
@@ -2890,6 +2898,9 @@ final class UnifiedBigSightScene: SKScene {
         // SpriteKit's next frame. Publish its final state now so compass
         // appearance and accessibility never remain one frame behind.
         publishCameraChangeIfNeeded()
+        // The camera is at rest: the hall badges take the plain zoom rule,
+        // also where the last frame did not move the camera.
+        if drawsVenueFromVectorMap { applyLevelOfDetail() }
     }
 
     func requestVenue(_ mapID: Int) {
@@ -3533,6 +3544,7 @@ final class UnifiedBigSightScene: SKScene {
             SKAction.rotate(toAngle: rotation, duration: duration, shortestUnitArc: true),
         ])
         group.timingMode = .easeInEaseOut
+        isCameraMoving = true
         mapCamera.run(group) { [weak self] in
             self?.endGesture(updateSemanticScope: updatesSemanticScope)
         }
@@ -3573,7 +3585,11 @@ final class UnifiedBigSightScene: SKScene {
             drawsVenueFromVectorMap
             ? CGFloat(
                 hallBadgeFade.update(
-                    mapZoom: basemapCamera.zoomLevel, time: CACurrentMediaTime(), animated: !reduceMotion)
+                    mapZoom: basemapCamera.zoomLevel,
+                    time: CACurrentMediaTime(),
+                    animated: !reduceMotion,
+                    cameraIsMoving: isCameraMoving
+                )
             ) : 1
         pedestrianRoot.alpha = UnifiedMapLevelOfDetail.opacity(
             at: zoom,

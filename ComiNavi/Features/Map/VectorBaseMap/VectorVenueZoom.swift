@@ -22,9 +22,12 @@ enum VectorVenueZoom {
 ///
 /// - The badges hide at once at `hallLabels`, where MapLibre draws the hall
 ///   names, so a hall never shows its badge and its name in one frame.
-/// - Hidden badges show again only below `hallLabels - hysteresis`, so a
-///   slow pinch that hovers around `hallLabels` does not make them blink.
-///   They return over `duration`, with no fade under Reduce Motion.
+/// - While the camera moves, hidden badges show again only below
+///   `hallLabels - hysteresis`, so a slow pinch that hovers around
+///   `hallLabels` does not make them blink. At rest the plain rule applies:
+///   the vector names also hide below `hallLabels`, so a camera that stops
+///   between the two would leave the halls with no name.
+/// - They return over `duration`, with no fade under Reduce Motion.
 struct HallBadgeFade {
     static let duration: TimeInterval = 0.2
     static let hysteresis = 0.1
@@ -44,10 +47,11 @@ struct HallBadgeFade {
 
     /// The opacity at `time` for the camera at `mapZoom`. The first call
     /// after `reset` takes its value at once, and so does every call with
-    /// `animated` off.
-    mutating func update(mapZoom: Double, time: TimeInterval, animated: Bool) -> Double {
+    /// `animated` off. `cameraIsMoving`: a gesture or a camera animation is
+    /// under way.
+    mutating func update(mapZoom: Double, time: TimeInterval, animated: Bool, cameraIsMoving: Bool) -> Double {
         let shows =
-            target == 0
+            target == 0 && cameraIsMoving
             ? mapZoom < VectorVenueZoom.hallLabels - Self.hysteresis
             : VectorVenueZoom.showsHallBadges(mapZoom: mapZoom)
         let newTarget = shows ? 1.0 : 0.0

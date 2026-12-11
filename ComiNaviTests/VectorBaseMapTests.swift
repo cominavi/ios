@@ -446,9 +446,9 @@ final class VectorBaseMapTests: XCTestCase {
     /// runs over a short time instead.
     func testHallBadgesAreNeverHalfTransparentAtRest() {
         var fade = HallBadgeFade()
-        XCTAssertEqual(fade.update(mapZoom: 14.75, time: 10, animated: true), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14.75, time: 10, animated: true, cameraIsMoving: true), 1)
         XCTAssertFalse(fade.isRunning)
-        XCTAssertEqual(fade.update(mapZoom: 14.75, time: 60, animated: true), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14.75, time: 60, animated: true, cameraIsMoving: true), 1)
     }
 
     /// The badges hide at once at zoom 15, where MapLibre draws the hall
@@ -456,27 +456,27 @@ final class VectorBaseMapTests: XCTestCase {
     /// They return with a short fade.
     func testHallBadgesHideAtOnceAndFadeBackIn() {
         var fade = HallBadgeFade()
-        _ = fade.update(mapZoom: 14, time: 0, animated: true)
-        XCTAssertEqual(fade.update(mapZoom: 15.2, time: 1, animated: true), 0)
+        _ = fade.update(mapZoom: 14, time: 0, animated: true, cameraIsMoving: true)
+        XCTAssertEqual(fade.update(mapZoom: 15.2, time: 1, animated: true, cameraIsMoving: true), 0)
         XCTAssertFalse(fade.isRunning)
-        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 5, animated: true), 0)
+        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 5, animated: true, cameraIsMoving: true), 0)
         XCTAssertTrue(fade.isRunning)
-        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 5 + HallBadgeFade.duration / 2, animated: true), 0.5, accuracy: 0.001)
+        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 5 + HallBadgeFade.duration / 2, animated: true, cameraIsMoving: true), 0.5, accuracy: 0.001)
         // Zoom 15 during the fade-in hides them at once too.
-        XCTAssertEqual(fade.update(mapZoom: 15.1, time: 5 + HallBadgeFade.duration * 0.75, animated: true), 0)
+        XCTAssertEqual(fade.update(mapZoom: 15.1, time: 5 + HallBadgeFade.duration * 0.75, animated: true, cameraIsMoving: true), 0)
         XCTAssertFalse(fade.isRunning)
-        _ = fade.update(mapZoom: 14.5, time: 8, animated: true)
-        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 8 + HallBadgeFade.duration, animated: true), 1)
+        _ = fade.update(mapZoom: 14.5, time: 8, animated: true, cameraIsMoving: true)
+        XCTAssertEqual(fade.update(mapZoom: 14.5, time: 8 + HallBadgeFade.duration, animated: true, cameraIsMoving: true), 1)
         XCTAssertFalse(fade.isRunning)
     }
 
     /// Reduce Motion turned on during a fade ends it at once.
     func testAnUnanimatedUpdateEndsARunningFade() {
         var fade = HallBadgeFade()
-        _ = fade.update(mapZoom: 15.5, time: 0, animated: true)
-        _ = fade.update(mapZoom: 14, time: 1, animated: true)
+        _ = fade.update(mapZoom: 15.5, time: 0, animated: true, cameraIsMoving: true)
+        _ = fade.update(mapZoom: 14, time: 1, animated: true, cameraIsMoving: true)
         XCTAssertTrue(fade.isRunning)
-        XCTAssertEqual(fade.update(mapZoom: 14, time: 1.05, animated: false), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14, time: 1.05, animated: false, cameraIsMoving: true), 1)
         XCTAssertFalse(fade.isRunning)
     }
 
@@ -485,9 +485,9 @@ final class VectorBaseMapTests: XCTestCase {
     /// fitted iPhone overview fade in from nothing.
     func testAResetTakesTheNextCameraAtOnce() {
         var fade = HallBadgeFade()
-        XCTAssertEqual(fade.update(mapZoom: 15.96, time: 0, animated: true), 0)
+        XCTAssertEqual(fade.update(mapZoom: 15.96, time: 0, animated: true, cameraIsMoving: true), 0)
         fade.reset()
-        XCTAssertEqual(fade.update(mapZoom: 14.7, time: 0.01, animated: true), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14.7, time: 0.01, animated: true, cameraIsMoving: true), 1)
         XCTAssertFalse(fade.isRunning)
     }
 
@@ -495,25 +495,42 @@ final class VectorBaseMapTests: XCTestCase {
     /// blink: they hide at 15 and show again only below 14.9.
     func testHallBadgesDoNotBlinkAroundZoom15() {
         var fade = HallBadgeFade()
-        _ = fade.update(mapZoom: 14.95, time: 0, animated: false)
-        XCTAssertEqual(fade.update(mapZoom: 14.95, time: 0, animated: false), 1)
-        XCTAssertEqual(fade.update(mapZoom: 15.0, time: 1, animated: false), 0)
+        _ = fade.update(mapZoom: 14.95, time: 0, animated: false, cameraIsMoving: true)
+        XCTAssertEqual(fade.update(mapZoom: 14.95, time: 0, animated: false, cameraIsMoving: true), 1)
+        XCTAssertEqual(fade.update(mapZoom: 15.0, time: 1, animated: false, cameraIsMoving: true), 0)
         for (step, zoom) in [14.95, 14.91, 15.02, 14.9, 14.97].enumerated() {
-            XCTAssertEqual(fade.update(mapZoom: zoom, time: 2 + Double(step), animated: true), 0, "zoom \(zoom)")
+            XCTAssertEqual(fade.update(mapZoom: zoom, time: 2 + Double(step), animated: true, cameraIsMoving: true), 0, "zoom \(zoom)")
             XCTAssertFalse(fade.isRunning, "zoom \(zoom)")
         }
-        XCTAssertEqual(fade.update(mapZoom: 14.89, time: 10, animated: false), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14.89, time: 10, animated: false, cameraIsMoving: true), 1)
         // Showing again, the badges stay until zoom 15 itself.
-        XCTAssertEqual(fade.update(mapZoom: 14.99, time: 11, animated: false), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14.99, time: 11, animated: false, cameraIsMoving: true), 1)
+    }
+
+    /// The hysteresis holds only while the camera moves: a pinch released
+    /// at 14.95 after crossing zoom 15 shows the badges again, because the
+    /// vector names also hide below 15 and the halls would have no name.
+    func testAZoomOutThatRestsBelow15ShowsTheBadgesAgain() {
+        var fade = HallBadgeFade()
+        _ = fade.update(mapZoom: 14.5, time: 0, animated: true, cameraIsMoving: false)
+        XCTAssertEqual(fade.update(mapZoom: 15.2, time: 1, animated: true, cameraIsMoving: true), 0)
+        XCTAssertEqual(fade.update(mapZoom: 14.95, time: 2, animated: true, cameraIsMoving: true), 0)
+        // The pinch ends here.
+        XCTAssertEqual(fade.update(mapZoom: 14.95, time: 3, animated: true, cameraIsMoving: false), 0)
+        XCTAssertTrue(fade.isRunning)
+        XCTAssertEqual(
+            fade.update(mapZoom: 14.95, time: 3 + HallBadgeFade.duration, animated: true, cameraIsMoving: false), 1)
+        // At rest at 15 itself they stay hidden.
+        XCTAssertEqual(fade.update(mapZoom: 15, time: 4, animated: true, cameraIsMoving: false), 0)
     }
 
     /// The first value is the one for the first camera, with no fade: the
     /// iPad opens above zoom 15 and never shows the badges.
     func testTheFirstCameraAndReduceMotionTakeNoTime() {
         var fade = HallBadgeFade()
-        XCTAssertEqual(fade.update(mapZoom: 15.4, time: 0, animated: true), 0)
+        XCTAssertEqual(fade.update(mapZoom: 15.4, time: 0, animated: true, cameraIsMoving: true), 0)
         XCTAssertFalse(fade.isRunning)
-        XCTAssertEqual(fade.update(mapZoom: 14, time: 1, animated: false), 1)
+        XCTAssertEqual(fade.update(mapZoom: 14, time: 1, animated: false, cameraIsMoving: true), 1)
         XCTAssertFalse(fade.isRunning)
     }
 
