@@ -142,8 +142,9 @@ final class WhereAmIVectorMapTests: XCTestCase {
             rotation: 0,
             metersPerMapPoint: 0.1
         )
-        XCTAssertFalse(venue.placesTables(inHall: "hall.w1"))
-        XCTAssertNil(venue.nearestTable(toCampus: .zero, inHall: "hall.w1"))
+        for hall in footprints.halls {
+            XCTAssertNil(venue.nearestTable(toCampus: venue.center, in: hall), hall.id)
+        }
         let user = WhereAmIResolver.gpsLocatedUser(
             from: Fixture.reading(at: venue.center),
             headingDegrees: nil,

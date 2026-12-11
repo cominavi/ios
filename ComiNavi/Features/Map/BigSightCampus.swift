@@ -484,19 +484,38 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
         return registeredTables.nearestTable(toCampus: point, in: scene, level: level)
     }
 
-    /// Whether the vector map places a table of the venue in the base map
-    /// hall `hallID` (`hall.w3`). Always false on the raster map.
-    func placesTables(inHall hallID: String) -> Bool {
-        registeredTables?.baseMapHallIDs.contains(hallID) ?? false
+    /// The table nearest a campus point of those that answer for `hall`,
+    /// with the point in that table's map units; nil on the raster map or
+    /// when none does.
+    ///
+    /// A table answers for the hall the catalog gives it to, and for a hall
+    /// on the same floor that it reaches into: C109's block ハ is East 2's
+    /// and stands across an open partition, in East 3. A table behind a wall
+    /// does not reach into the hall, nor one on another floor.
+    func nearestTable(
+        toCampus point: CGPoint,
+        in hall: VenueHallFootprints.Hall
+    ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
+        guard let registeredTables else { return nil }
+        return registeredTables.nearestTable(toCampus: point, in: scene) { table, group in
+            if registeredTables.baseMapHallIDs[group] == hall.id { return true }
+            guard !Set(registeredTables.levelsByGroup[group]).isDisjoint(with: hall.levels) else { return false }
+            let rect = CGRect(origin: table.origin, size: scene.tableSize)
+            return [
+                CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+            ].contains { corner in
+                let corner = corner.applying(registeredTables.transforms[group])
+                return hall.contains(corner)
+                    && PlanarGeometry.distance(from: corner, toRing: hall.ring) > Self.reachTolerance
+            }
+        }
     }
 
-    /// The table of the base map hall `hallID` nearest a campus point, with
-    /// the point in that table's map units; nil on the raster map or when
-    /// the venue places no table in that hall.
-    func nearestTable(toCampus point: CGPoint, inHall hallID: String) -> (table: CatalogMapTable, localPoint: CGPoint)? {
-        guard let registeredTables else { return nil }
-        return registeredTables.nearestTable(toCampus: point, in: scene) { registeredTables.baseMapHallIDs[$0] == hallID }
-    }
+    /// How far a corner must lie in a hall to reach into it, in metres. The
+    /// registration may place a table at a wall up to 5 cm past it
+    /// (`INSIDE_TOLERANCE_METERS` in `Tools/MapPreview/checks.py`).
+    private static let reachTolerance: CGFloat = 0.1
 
     /// The map-unit rectangle that covers a campus polygon in the frame of
     /// every table: what a catalog query for those tables needs.
@@ -642,26 +661,28 @@ struct RegisteredVenueTables: Equatable, Sendable {
     ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
         // On a table, the table a tap takes there, also where two overlap.
         if let hit = table(atCampus: point, in: scene, level: level) { return hit }
-        return nearestTable(toCampus: point, in: scene) { isGroup($0, on: level) }
+        return nearestTable(toCampus: point, in: scene) { _, group in isGroup(group, on: level) }
     }
 
-    /// The table nearest a campus point of the groups that `includes` takes.
+    /// The table nearest a campus point of those that `includes` takes, given
+    /// the table and its group. It is asked only for a table nearer than the
+    /// best so far.
     func nearestTable(
         toCampus point: CGPoint,
         in scene: CatalogMapScene,
-        where includes: (Int) -> Bool
+        where includes: (CatalogMapTable, Int) -> Bool
     ) -> (table: CatalogMapTable, localPoint: CGPoint)? {
         let locals = transforms.map { point.applying($0.inverted()) }
         let scales = transforms.map { TablePlacementFrame($0).metersPerMapPoint }
         var nearest: (table: CatalogMapTable, localPoint: CGPoint, distance: CGFloat)?
         for table in scene.tables {
-            guard let group = groupByTable[table.id], includes(group) else { continue }
+            guard let group = groupByTable[table.id] else { continue }
             let rect = CGRect(origin: table.origin, size: scene.tableSize)
             let local = locals[group]
             let dx = max(rect.minX - local.x, 0, local.x - rect.maxX)
             let dy = max(rect.minY - local.y, 0, local.y - rect.maxY)
             let distance = hypot(dx, dy) * scales[group]
-            if distance < nearest?.distance ?? .infinity {
+            if distance < nearest?.distance ?? .infinity, includes(table, group) {
                 nearest = (table, local, distance)
             }
         }

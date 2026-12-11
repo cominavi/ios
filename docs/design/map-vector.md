@@ -189,7 +189,7 @@ halls looked crooked.)
 | `halls[].controlPoints[]` | `{label, map: [x, y], lngLat: [lng, lat], residualMeters}` | |
 | `halls[].transform` | `[a, b, c, d, e, f]` | |
 | `halls[].rmsMeters` | number | `0.42` |
-| `halls[].acrossPartition[]` (optional) | `{blocks: [name], hall, note}`: blocks that the catalog gives to this hall and that stand across an open partition, in the hall beside it. `check.py` lets their tables lie in either hall; the app does not read it | `{"blocks": ["ハ"], "hall": "hall.e3", …}` |
+| `halls[].acrossPartition[]` (optional) | `{blocks: [name], hall, note}`: blocks that the catalog gives to this hall and that stand across an open partition, in the hall beside it. `check.py` lets their tables lie in either hall; the app does not read it, and finds such tables by where they stand (Where Am I) | `{"blocks": ["ハ"], "hall": "hall.e3", …}` |
 | `halls[].regions[]` (optional) | `{note?, blocks: [name], spaces?: [first, last], controlPoints (3 or more), transform, rmsMeters}` | `{"blocks": ["め"], "spaces": [58, 73], …}` |
 
 ## Event layer
