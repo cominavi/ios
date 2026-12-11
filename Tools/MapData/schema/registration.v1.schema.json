@@ -76,6 +76,39 @@
           "checkedOn": {
             "$ref": "common.v1.schema.json#/$defs/date"
           },
+          "acrossPartition": {
+            "description": "Blocks that the catalog gives to this hall and that stand on the far side of an open partition, partly or wholly in the neighbouring hall. Their tables may lie in either hall; every other table lies in its own.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "blocks",
+                "hall",
+                "note"
+              ],
+              "properties": {
+                "blocks": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Block names as in ComiketBlockWC.name"
+                },
+                "hall": {
+                  "$ref": "common.v1.schema.json#/$defs/id",
+                  "description": "The base map hall on the other side"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "regions": {
             "description": "Parts of the hall whose tables need their own transform, because the official map is not to scale there. A table uses the first region that lists its block (and, with `spaces`, its space number); every other table uses the hall's transform.",
             "type": "array",

@@ -33,7 +33,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "MapPreview"))
 import build_basemap  # noqa: E402
 import mapdata  # noqa: E402
 
-CHECKED_ON = "2026-12-06"
+# When each event's points were read.
+CHECKED_ON = {104: "2026-12-06", 108: "2026-12-06", 109: "2026-12-11"}
 
 
 # Inner wall corners on the official maps, read off the C108 images
@@ -81,6 +82,35 @@ _E7 = [
     ("where the outer walls would meet beyond the cut", (2415.5, 2595.5), (160.5, 484.5)),
 ]
 OFFICIAL_CORNERS = {}
+# C109, read 2026-12-11 from `LWMP1E123` (4680×1760; days 2 and 3 draw the
+# same building). The map draws the campus plan's columns, so the points are
+# centres of the 23-unit column squares, paired with the same columns' centres
+# in the plan's vectors. E1-E3 are one open room drawn to one scale: they share
+# the points, and a table keeps its size across the partitions. The partition
+# lines (plan x 347.7 and 406.68) run through the pillars at their ends and
+# the short bar at y 882. The map draws the north pillars 3.5 plan units too
+# short, so their points sit on the column row and only their x counts.
+_E123_COLUMNS = [
+    ("north column 1, E3", (302.5, 103.5), (297.57, 404.85)),
+    ("north column 8, E3", (1385.5, 103.5), (338.85, 404.85)),
+    ("north column 1, E2", (1781.5, 103.5), (356.55, 404.85)),
+    ("north column 8, E2", (2901.5, 103.5), (397.83, 404.85)),
+    ("north column 1, E1", (3298.5, 103.5), (415.54, 404.85)),
+    ("north column 8, E1", (4379.5, 103.5), (456.82, 404.85)),
+    ("galleria-side column 3, E3", (578.5, 1689), (309.37, 460.29)),
+    ("galleria-side column 6, E3", (1044.5, 1689), (327.07, 460.29)),
+    ("galleria-side column 3, E1", (3638.5, 1689), (427.32, 460.29)),
+    ("galleria-side column 8, E1", (4406.5, 1689), (456.81, 460.29)),
+    *[(f"{side} end column at y {y}", (x, y), (px, py))
+      for y, py in ((796.5, 429.38), (972.5, 435.83), (1212.5, 443.7), (1432.5, 451.0))
+      for side, x, px in (("E3", 85.5, 290.41), ("E1", 4593.5, 463.97))],
+    ("partition E3-E2, north pillar on the column row", (1584.5, 103.5), (347.7, 404.85)),
+    ("partition E3-E2, bar", (1595, 882.5), (347.7, 432.6)),
+    ("partition E3-E2, galleria-side pillar's end", (1591.5, 1588), (347.7, 456.5)),
+    ("partition E2-E1, north pillar on the column row", (3100, 103.5), (406.68, 404.85)),
+    ("partition E2-E1, bar", (3086, 882.5), (406.68, 432.6)),
+    ("partition E2-E1, galleria-side pillar's end", (3090.5, 1588), (406.68, 456.5)),
+]
 # C104 (`LWMP1E123` and `LWMP1E456` 4680×1680, `LWMP1E7` 2440×2640,
 # `LWMP1W12` 3600×2560), read 2026-12-06. E123 and E456: the inner walls are
 # the thin lines at y 25 and 1609; the partitions are not drawn, and lie in
@@ -122,6 +152,22 @@ OFFICIAL_CORNERS[108] = {
     "E7": _E7,
 }
 
+
+# C109's E7, W12 and S12 maps are C108's pixel for pixel (day 1), and every
+# table on them has C108's place, so they keep C108's points.
+OFFICIAL_CORNERS[109] = {
+    **{code: _E123_COLUMNS for code in ("E1", "E2", "E3")},
+    **{code: OFFICIAL_CORNERS[108][code] for code in ("E7", "W1", "W2", "S1", "S2")},
+}
+
+# Blocks that the catalog gives to one hall and that stand on the other side of
+# an open partition. Event -> hall code -> [(block, the neighbouring hall, note)].
+# `check.py` lets only these blocks, and only into that hall, and fails when
+# a block listed here does not need it.
+ACROSS_PARTITION = {109: {"E2": [
+    ("ハ", "E3", "On the E3 side of the open partition's pillars on the official map; the catalog gives it to 東２"),
+    ("ス", "E1", "On the E1 side of the open partition's pillars on the official map; the catalog gives it to 東２"),
+]}}
 
 # Where the official map is not to scale along a wall, the tables against that
 # wall get their own transform (`regions`). Every fit has no shear (see
@@ -250,6 +296,15 @@ REGIONS = {104: {
 # reads from `ComiketAreaWC` and its tables, `mapdata.hall_box`). A catalog
 # with the same layout draws its halls where these points expect them.
 MAP_LAYOUTS = {
+    109: {
+        "maps": {"E123": (4680, 1760, 0), "E7": (2440, 2640, 0), "W12": (3600, 2680, 0), "S12": (2480, 1360, 0)},
+        "halls": {
+            "E1": ("E123", 3200, 0, 1480, 1760), "E2": ("E123", 1480, 0, 1720, 1760),
+            "E3": ("E123", 0, 0, 1480, 1760), "E7": ("E7", 0, 0, 2440, 2560),
+            "W1": ("W12", 0, 0, 1800, 2680), "W2": ("W12", 1800, 0, 1800, 2680),
+            "S1": ("S12", 0, 0, 1260, 1360), "S2": ("S12", 1260, 0, 1220, 1360),
+        },
+    },
     104: {
         "maps": {"E123": (4680, 1680, 0), "E456": (4680, 1680, 1), "E7": (2440, 2640, 0), "W12": (3600, 2560, 0)},
         "halls": {
@@ -309,6 +364,32 @@ def missing_region_tables(catalog, code, regions):
     return missing
 
 
+
+# C109 E2 and E3: the map draws the locker room in the middle of the north side
+# west of its place on the plan (its east side fits to plan x 378.59 and
+# 318.15, where the plan has 380.45 and 321.46; E1's is right, within 0.5). The
+# wall tables just east of it, in the next bay, would stand in the room. They
+# keep their gap to it and the hall's scale and turn, so they move 2.8 m and
+# 5.0 m along the wall. The other two points of each are 400 map units away
+# along the hall's axes, placed with the hall's fit.
+def _beside_lockers(spaces, map_x, plan_x):
+    return [{
+        "note": "Wall tables in the bay east of the locker room, which the map draws too far west",
+        "blocks": ["ア"], "spaces": spaces,
+        "points": [
+            ("locker room's east side on the column row", (map_x, 103.5), (plan_x, 404.98)),
+            ("400 units east of it", (map_x + 400, 103.5), (plan_x + 15.46, 404.98)),
+            ("400 units into the hall from it", (map_x, 503.5), (plan_x, 418.94)),
+        ],
+    }]
+
+
+REGIONS[109] = {
+    **{code: REGIONS[108][code] for code in ("E7", "W1", "W2")},
+    "E2": _beside_lockers([47, 49], 2377, 380.45),
+    "E3": _beside_lockers([64, 66], 813, 321.46),
+}
+
 HALL_BUILDING = {code: (building, inset4f) for code, _, building, inset4f, _ in build_basemap.HALLS}
 
 # Catalog area names use full-width digits: 東１ -> E1.
@@ -343,7 +424,7 @@ def build(event, catalog_path, like=None):
     if catalog_events != {event}:
         raise SystemExit(f"{catalog_path} is for C{sorted(catalog_events)}, not C{event}")
     corners, regions_by_hall = OFFICIAL_CORNERS.get(event), REGIONS.get(event, {})
-    checked_on = CHECKED_ON
+    checked_on = CHECKED_ON.get(event)
     if corners is None and like is not None:
         if like not in OFFICIAL_CORNERS:
             raise SystemExit(f"no control points for C{like} ({sorted(OFFICIAL_CORNERS)})")
@@ -383,6 +464,12 @@ def build(event, catalog_path, like=None):
         ]
         if regions:
             entry["regions"] = regions
+        across = [
+            {"blocks": [block], "hall": f"hall.{neighbour.lower()}", "note": note}
+            for block, neighbour, note in ACROSS_PARTITION.get(event, {}).get(code, [])
+        ]
+        if across:
+            entry["acrossPartition"] = across
         halls.append(entry)
     if not halls:
         raise SystemExit(f"no hall of {catalog_path} has control points")

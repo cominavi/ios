@@ -745,7 +745,12 @@ def hall_use_problems(registration: Any, event_layer: Any, file: str = "registra
 
 def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file: str = "tables") -> list[Problem]:
     """Every table of a registered hall lies inside that hall's polygon, and
-    no two tables of a hall overlap."""
+    no two tables on one official map overlap, across halls too.
+
+    A block that the registration lists in `acrossPartition` may also lie in
+    the neighbouring hall it names. That hall must touch its own, and the
+    block must need it.
+    """
     problems: list[Problem] = []
     if schema_problems("registration", registration, file) or schema_problems("basemap", basemap, file):
         return [Problem(file, "tables", "skipped: fix the registration and base map first")]
@@ -767,6 +772,7 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
         )
     base_halls = _ids(basemap, "hall")
     registered = set()
+    placed_by_map: dict[Any, list[Any]] = {}
     for hall in registration.get("halls", []):
         area_id = hall.get("areaId")
         registered.add(area_id)
@@ -780,7 +786,19 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
         if not tables:
             problems.append(Problem(file, where, f"the catalog has no tables with hallId {area_id}", "warning"))
         outside = []
-        placed = []
+        placed = placed_by_map.setdefault(hall.get("mapId"), [])
+        across: dict[str, Any] = {}
+        for entry in hall.get("acrossPartition") or []:
+            neighbour = base_halls.get(entry["hall"])
+            label = "/".join(entry["blocks"])
+            if neighbour is None or neighbour is feature:
+                problems.append(Problem(file, where, f"block {label} crosses to {entry['hall']!r}, which is not another hall in the base map"))
+            elif set(_props(feature).get("levels") or []).isdisjoint(_props(neighbour).get("levels") or []) or \
+                    _space_distance(feature["geometry"], neighbour["geometry"]) > INSIDE_TOLERANCE_METERS:
+                problems.append(Problem(file, where, f"block {label} crosses to {entry['hall']!r}, which shares no partition with it"))
+            else:
+                across.update({block: neighbour["geometry"]["coordinates"] for block in entry["blocks"]})
+        crossing = set()
         for table in tables:
             worst = 0.0
             transform = mapdata.table_transform(hall, table.block_name, table.space_no)
@@ -790,10 +808,18 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
             ]
             for lng_lat in corners:
                 if not mapdata.point_in_polygon(lng_lat, rings):
-                    worst = max(worst, mapdata.distance_to_rings_meters(lng_lat, rings))
+                    distance = mapdata.distance_to_rings_meters(lng_lat, rings)
+                    other = across.get(table.block_name)
+                    if other is not None and distance > INSIDE_TOLERANCE_METERS:
+                        crossing.add(table.block_name)
+                        distance = 0.0 if mapdata.point_in_polygon(lng_lat, other) else \
+                            min(distance, mapdata.distance_to_rings_meters(lng_lat, other))
+                    worst = max(worst, distance)
             if worst > INSIDE_TOLERANCE_METERS:
                 outside.append((worst, table))
             placed.append((table, corners))
+        for block in sorted(across.keys() - crossing):
+            problems.append(Problem(file, where, f"block {block} lies inside its own hall; remove it from acrossPartition"))
         for index, region in enumerate(hall.get("regions") or []):
             if not any(mapdata.region_for(hall, t.block_name, t.space_no) is region for t in tables):
                 problems.append(Problem(file, where, f"region {index + 1} holds none of the hall's tables", "warning"))
@@ -801,6 +827,8 @@ def check_tables(registration: Any, basemap: Any, catalog: mapdata.Catalog, file
             problems.append(Problem(file, where, f"table {table.label} lies {worst:.2f} m outside the hall"))
         if len(outside) > 10:
             problems.append(Problem(file, where, f"{len(outside) - 10} more tables lie outside the hall"))
+    for map_id, placed in placed_by_map.items():
+        where = " and ".join(f"{h.get('area')} ({h.get('hall')})" for h in registration["halls"] if h.get("mapId") == map_id)
         overlaps = overlapping_tables(placed)
         for depth, first, second in overlaps[:10]:
             problems.append(Problem(file, where, f"tables {first.label} and {second.label} overlap by {depth:.2f} m"))

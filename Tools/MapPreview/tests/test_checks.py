@@ -640,6 +640,47 @@ class TableTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertRegex(errors[0], r"^西１ \(hall\.w1\): table ア02 lies \d+\.\d\d m outside the hall$")
 
+    def _across_to(self, hall_id: str, shift: float = 0.0007, levels: tuple[int, ...] = (1,)) -> None:
+        """A second hall `shift` degrees east of hall.w1 (0.0007: they share a
+        wall), and block ア of 西１ allowed into it."""
+        hall = copy.deepcopy(feature(self.base, "hall.w1"))
+        hall["properties"].update(id=hall_id, hall="W2", levels=list(levels))
+        hall["geometry"]["coordinates"] = [[[x + shift, y] for x, y in hall["geometry"]["coordinates"][0]]]
+        self.base["features"].append(hall)
+        self.registration["halls"][0]["acrossPartition"] = [{"blocks": ["ア"], "hall": hall_id, "note": "open partition"}]
+
+    def test_listed_block_may_cross_the_open_partition(self) -> None:
+        self._across_to("hall.w2")
+        # One table across the wall (x 1800) and one past it.
+        self.assertEqual(self.run_check([(100, 100), (1790, 100), (2000, 100)]), [])
+
+    def test_unlisted_block_may_not_cross(self) -> None:
+        self._across_to("hall.w2")
+        self.registration["halls"][0]["acrossPartition"][0]["blocks"] = ["イ"]
+        errors = messages(self.run_check([(100, 100), (2000, 100)]))
+        self.assertTrue(any("ア02 lies" in e for e in errors), errors)
+
+    def test_listed_block_outside_both_halls_fails(self) -> None:
+        self._across_to("hall.w2")
+        errors = messages(self.run_check([(2000, 100), (4000, 100)]))
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("table ア02 lies", errors[0])
+
+    def test_crossing_needs_a_shared_partition(self) -> None:
+        for shift, levels in ((0.0008, (1,)), (0.0007, (4,))):
+            with self.subTest(shift=shift, levels=levels):
+                self.base = load(mapdata.FIXTURE_BASE_MAP)
+                self._across_to("hall.w2", shift, levels)
+                self.path.unlink(missing_ok=True)
+                errors = messages(self.run_check([(2000, 100)]))
+                self.assertTrue(any("shares no partition" in e for e in errors), errors)
+                self.assertTrue(any("ア01 lies" in e for e in errors), errors)
+
+    def test_crossing_that_no_table_needs_fails(self) -> None:
+        self._across_to("hall.w2")
+        errors = messages(self.run_check([(100, 100)]))
+        self.assertTrue(any("remove it from acrossPartition" in e for e in errors), errors)
+
     def _region_for_table_two(self) -> None:
         # Table ア02's region halves its map units, so x = 2000 lands at 1000.
         hall = self.registration["halls"][0]

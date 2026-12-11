@@ -227,8 +227,8 @@ PLAN_BUILDINGS = [
      [(291.2, 397.3), (463.3, 397.3), (463.3, 401.3), (467.6, 401.3), (467.6, 405.2), (468.5, 405.2),
       (468.5, 458.5), (466.3, 458.5), (466.3, 480.3), (461.5, 480.3), (461.5, 489.0), (437.6, 489.0),
       (437.6, 549.2), (432.2, 549.2), (432.2, 555.6), (261.0, 555.6), (261.0, 548.7), (258.3, 548.7),
-      (258.3, 465.3), (262.0, 465.3), (262.0, 459.7), (285.4, 459.7), (285.4, 406.0), (288.0, 406.0),
-      (288.0, 401.0), (291.2, 401.0)]),
+      (258.3, 465.3), (262.0, 465.3), (262.0, 459.7), (285.4, 459.7), (285.4, 406.0), (286.5, 406.0),
+      (286.5, 401.0), (291.2, 401.0)]),
     ("building.conference-low-wing", "conference", "conference-2f", [1],
      {"ja": "会議棟 低層部（レセプションホール）", "en": "Conference Tower low wing (Reception Hall)"},
      [(555.0, 465.0), (612.0, 465.0), (612.0, 494.0), (591.0, 494.0), (591.0, 523.0), (557.0, 523.0),
@@ -238,10 +238,36 @@ PLAN_BUILDINGS = [
 # --- Halls: inner walls on the official plan --------------------------------
 # (code, levels, building transform, inset4f, plan ring). The id is
 # "hall.<code>"; the names come from HALL_NAMES and the code.
+#
+# E1-E3: the walls stand behind the columns. Between the column line (y 405.25,
+# x 290.75 and 463.75) and the walls are open bays, where the official hall
+# maps put the wall circles. The rooms between the bays are left out: the
+# entrance blocks in the end walls, the lockers in the middle of each north
+# side, and the blocks at the ends of the partitions. E4-E6 are still drawn to
+# their column line.
+_BAY_NORTH = 401.6
+_BAY_ROOMS = {"E3": (314.95, 321.46), "E2": (373.95, 380.45), "E1": (432.92, 439.43)}
+
+
+def _north_bays(x0, x1, code):
+    """The north side of E1-E3, west to east: two bays, the lockers between them."""
+    room0, room1 = _BAY_ROOMS[code]
+    return [(x0, _BAY_NORTH), (room0, _BAY_NORTH), (room0, 405.25), (room1, 405.25), (room1, _BAY_NORTH),
+            (x1, _BAY_NORTH)]
+
+
 HALLS = [
-    ("E1", [1], "east", False, rect(406.68, 405.25, 463.75, 460.0)),
-    ("E2", [1], "east", False, rect(347.7, 405.25, 406.68, 460.0)),
-    ("E3", [1], "east", False, rect(290.75, 405.25, 347.7, 460.0)),
+    ("E1", [1], "east", False,
+     [(406.68, 405.25), (409.35, 405.25), *_north_bays(409.35, 467.6, "E1"), (467.6, 406.05), (468.5, 406.05),
+      (468.5, 429.9), (463.75, 429.9), (463.75, 435.54), (468.5, 435.54), (468.5, 458.5), (463.75, 458.5),
+      (463.75, 460.0), (406.68, 460.0)]),
+    ("E2", [1], "east", False,
+     [(347.7, 405.25), (350.36, 405.25), *_north_bays(350.36, 404.03, "E2"), (404.03, 405.25), (406.68, 405.25),
+      (406.68, 460.0), (347.7, 460.0)]),
+    ("E3", [1], "east", False,
+     [(286.62, 406.05), *_north_bays(286.62, 345.05, "E3"), (345.05, 405.25), (347.7, 405.25), (347.7, 460.0),
+      (290.75, 460.0), (290.75, 459.17), (285.7, 459.17), (285.7, 435.54), (290.75, 435.54), (290.75, 429.9),
+      (285.7, 429.9), (285.7, 406.05)]),
     ("E4", [1], "east", False, rect(377.2, 493.75, 434.25, 548.5)),
     ("E5", [1], "east", False, rect(318.2, 493.75, 377.2, 548.5)),
     ("E6", [1], "east", False, rect(261.25, 493.75, 318.2, 548.5)),
