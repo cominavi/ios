@@ -17,8 +17,8 @@ mode.
 
 ## Test build tools
 
-The Profile **Test Build** section (the vector map preview and the event
-layer preview) is for internal testers only. App Review installs a build in
+The Profile **Test Build** section (the event layer preview) is for
+internal testers only. App Review installs a build in
 the StoreKit sandbox, which the app cannot tell from TestFlight, so a build
 for App Review must not contain the section at all (App Review Guideline 2.2).
 
@@ -34,9 +34,16 @@ to its Swift conditions, and the Fastlane lanes set that setting:
 | `fastlane ios replace_app_review` | Never; the lane stops if you pass `test_build_tools:true` |
 | Xcode **Product > Archive**, the `xcodebuild` commands below, Xcode Cloud | No |
 
-Without the condition, the vector map and the event layer preview are always
-off in a TestFlight build, whatever StoreKit reports. Debug and Staging builds
-always have the tools.
+Without the condition, the event layer preview is always off in a TestFlight
+build, whatever StoreKit reports. Debug and Staging builds always have the
+tools.
+
+The vector map is not a test tool. It is a user setting in every build, App
+Store included: Profile > **Map** > **New Map (Beta)**, off by default. It takes
+effect the next time ComiNavi opens. One binary serves internal and external
+TestFlight and App Review, and App Review sees the setting, so its name and
+text never say test, preview or debug (App Review Guideline 2.2). A catalog
+whose Comiket has no bundled registration keeps the raster map.
 
 `beta` exports with `Configuration/FastlaneInternalExportOptions.plist`
 (`testFlightInternalTestingOnly`), so App Store Connect never offers that

@@ -34,15 +34,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         RemoteImagePipeline.configureCaches()
         // The map's layer filter, removed in 2026-12, stored its choice here.
         UserDefaults.standard.removeObject(forKey: "map.visibleLayers")
-        // The Settings choice for the vector map takes effect here, before
-        // any view reads the switch.
+        // The Profile choices take effect here, before any view reads them:
+        // the vector map setting in every build, and the Test Build
+        // section's event layer where the build has the test tools.
         VectorBaseMapSwitch.applyRequest()
+        TestBuildTools.applyRequests()
         if AppEnvironment.current.build == .testFlight {
             Task { @MainActor in
                 // Remembers whether TestFlight or the App Store installed
                 // this binary, for Profile and for the next launch.
                 if await AppDistribution.resolve() == .appStore {
-                    VectorBaseMapSwitch.applyRequest()
+                    TestBuildTools.applyRequests()
                 }
             }
         }

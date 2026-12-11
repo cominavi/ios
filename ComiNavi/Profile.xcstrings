@@ -1738,70 +1738,138 @@
         }
       }
     },
-    "Vector Map (Preview)" : {
+    "Map" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vector Map (Preview)"
+            "value" : "Map"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ベクターマップ（プレビュー）"
+            "value" : "地図"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "벡터 지도(미리 보기)"
+            "value" : "지도"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "矢量地图（预览）"
+            "value" : "地图"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "向量地圖（預覽）"
+            "value" : "地圖"
           }
         }
       }
     },
-    "Vector Map draws the venue from ComiNavi's own map. Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again." : {
+    "New Map (Beta)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vector Map draws the venue from ComiNavi's own map. Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again."
+            "value" : "New Map (Beta)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ベクターマップは ComiNavi 独自の地図で会場を表示します。イベントレイヤーは、そのコミケの選んだ日の入場口、待機列、順路を、どのカタログのベクターマップにも表示します。Appスイッチャーで ComiNavi を閉じて、もう一度開くと変更が反映されます。"
+            "value" : "新しい地図（ベータ）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "벡터 지도는 ComiNavi 자체 지도로 행사장을 표시합니다. 이벤트 레이어는 해당 Comiket의 선택한 날짜의 입구, 대기열, 동선을 모든 카탈로그의 벡터 지도에 표시합니다. 앱 전환기에서 ComiNavi를 닫았다가 다시 열면 변경 사항이 적용됩니다."
+            "value" : "새 지도(베타)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "矢量地图用 ComiNavi 自己的地图显示会场。活动图层在任何目录的矢量地图上显示该届 Comiket 所选日期的入口、排队区和路线。在 App 切换器中关闭 ComiNavi 并重新打开后，更改生效"
+            "value" : "新地图（Beta）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "向量地圖以 ComiNavi 自己的地圖顯示會場。活動圖層在任何目錄的向量地圖上顯示該屆 Comiket 所選日期的入口、排隊區和路線。在 App 切換器中關閉 ComiNavi 並重新開啟後，變更生效"
+            "value" : "新地圖（Beta）"
+          }
+        }
+      }
+    },
+    "Shows the venue floor by floor with ComiNavi's own map. Events that the new map does not cover yet keep the current map. Changes take effect after you close ComiNavi in the App Switcher and open it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the venue floor by floor with ComiNavi's own map. Events that the new map does not cover yet keep the current map. Changes take effect after you close ComiNavi in the App Switcher and open it again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 独自の地図で会場をフロアごとに表示します。新しい地図にまだ対応していないイベントは、これまでの地図で表示します。Appスイッチャーで ComiNavi を閉じて、もう一度開くと変更が反映されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 자체 지도로 행사장을 층별로 표시합니다. 새 지도를 아직 지원하지 않는 행사는 기존 지도로 표시합니다. 앱 전환기에서 ComiNavi를 닫았다가 다시 열면 변경 사항이 적용됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 ComiNavi 自己的地图按楼层显示会场。新地图尚未支持的活动仍显示原来的地图。在 App 切换器中关闭 ComiNavi 并重新打开后，更改生效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 ComiNavi 自己的地圖按樓層顯示會場。新地圖尚未支援的活動仍顯示原本的地圖。在 App 切換器中關閉 ComiNavi 並重新開啟後，變更生效"
+          }
+        }
+      }
+    },
+    "Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イベントレイヤーは、そのコミケの選んだ日の入場口、待機列、順路を、どのカタログのベクターマップにも表示します。Appスイッチャーで ComiNavi を閉じて、もう一度開くと変更が反映されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트 레이어는 해당 Comiket의 선택한 날짜의 입구, 대기열, 동선을 모든 카탈로그의 벡터 지도에 표시합니다. 앱 전환기에서 ComiNavi를 닫았다가 다시 열면 변경 사항이 적용됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动图层在任何目录的矢量地图上显示该届 Comiket 所选日期的入口、排队区和路线。在 App 切换器中关闭 ComiNavi 并重新打开后，更改生效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活動圖層在任何目錄的向量地圖上顯示該屆 Comiket 所選日期的入口、排隊區和路線。在 App 切換器中關閉 ComiNavi 並重新開啟後，變更生效"
           }
         }
       }
