@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write the bundled `Americana-Bold-LocalCJK` glyph ranges.
+"""Write the bundled `Americana-Bold-LocalCJK` and `Americana-Regular-LocalCJK`
+glyph ranges.
 
 MapLibre Native 6 draws kana and kanji with the device's font and every
 other character from the PBF glyphs. It places a local glyph lower than a
@@ -7,13 +8,14 @@ PBF glyph: the local baseline is about 12 of the 24 glyph units below the
 PBF one, half an em. In a label that mixes both, such as "東4ホール", the
 digit then stands above the kana like an exponent.
 
-This font stack is `Americana-Bold` with every glyph moved down by that
-amount, so its Latin, digits and punctuation share the baseline of the
-local CJK glyphs. `VectorVenueStyle` gives it to the venue labels that mix
-the two scripts and moves those labels up by the same half em, so a label
-keeps its place.
+Each of these font stacks is the bundled Americana stack of the same weight
+with every glyph moved down by that amount, so its Latin, digits and
+punctuation share the baseline of the local CJK glyphs. `VectorVenueStyle`
+gives them to the hall name layers and moves those labels up by the same
+half em. A label in Latin script then draws where it did before, and a
+label in kana and kanji draws where MapLibre GL JS draws it.
 
-Run it again after the bundled `Americana-Bold` ranges change:
+Run it again after the bundled Americana ranges change:
 
     python3 Tools/MapGlyphs/make_baseline_glyphs.py
 
@@ -27,8 +29,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GLYPH_DIR = ROOT / "ComiNavi" / "Resources" / "MapGlyphs"
-SOURCE_STACK = "Americana-Bold"
-TARGET_STACK = "Americana-Bold-LocalCJK"
+SOURCE_STACKS = ("Americana-Bold", "Americana-Regular")
+# Keep in step with `VectorVenueStyle.localCJKFontStackSuffix`.
+TARGET_SUFFIX = "-LocalCJK"
 # Glyph units are 1/24 em. Keep in step with
 # `VectorVenueStyle.localCJKBaselineShiftEm` (12 / 24 = 0.5).
 BASELINE_SHIFT = 12
@@ -103,7 +106,7 @@ def shifted_glyph(glyph: bytes) -> bytes:
     return bytes(out)
 
 
-def converted(data: bytes) -> bytes:
+def converted(data: bytes, target_stack: str) -> bytes:
     # glyphs: 1 fontstack. fontstack: 1 name, 2 range, 3 glyph.
     out = bytearray()
     for number, wire, stack in fields(data):
@@ -113,7 +116,7 @@ def converted(data: bytes) -> bytes:
         body = bytearray()
         for field, field_wire, value in fields(stack):
             if field == 1:
-                value = TARGET_STACK.encode()
+                value = target_stack.encode()
             elif field == 3:
                 value = shifted_glyph(value)
             body += encode(field, field_wire, value)
@@ -122,15 +125,17 @@ def converted(data: bytes) -> bytes:
 
 
 def main() -> int:
-    sources = sorted(GLYPH_DIR.glob(f"{SOURCE_STACK}.*.pbf"))
-    if not sources:
-        print(f"No {SOURCE_STACK} ranges in {GLYPH_DIR}", file=sys.stderr)
-        return 1
-    for source in sources:
-        glyph_range = source.name[len(SOURCE_STACK) + 1:]
-        target = GLYPH_DIR / f"{TARGET_STACK}.{glyph_range}"
-        target.write_bytes(converted(source.read_bytes()))
-        print(target.relative_to(ROOT))
+    for source_stack in SOURCE_STACKS:
+        target_stack = source_stack + TARGET_SUFFIX
+        sources = sorted(GLYPH_DIR.glob(f"{source_stack}.*.pbf"))
+        if not sources:
+            print(f"No {source_stack} ranges in {GLYPH_DIR}", file=sys.stderr)
+            return 1
+        for source in sources:
+            glyph_range = source.name[len(source_stack) + 1:]
+            target = GLYPH_DIR / f"{target_stack}.{glyph_range}"
+            target.write_bytes(converted(source.read_bytes(), target_stack))
+            print(target.relative_to(ROOT))
     return 0
 
 

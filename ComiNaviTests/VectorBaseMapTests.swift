@@ -388,9 +388,15 @@ final class VectorBaseMapTests: XCTestCase {
                 (layer["id"] as? String).map { ($0, layer) }
             })
         let layers = try XCTUnwrap(composed(level: 1)["layers"] as? [[String: Any]])
-        for id in VectorVenueStyle.localCJKBaselineLayerIDs {
+        let hallNames = [
+            "venue-hall-label": "Americana-Bold-LocalCJK",
+            "venue-hall-name-detail": "Americana-Bold-LocalCJK",
+            "venue-hall-other-level-label": "Americana-Regular-LocalCJK",
+        ]
+        XCTAssertEqual(VectorVenueStyle.localCJKBaselineLayerIDs, Set(hallNames.keys))
+        for (id, font) in hallNames {
             let layout = try XCTUnwrap(layers.first { $0["id"] as? String == id }?["layout"] as? [String: Any], id)
-            XCTAssertEqual(layout["text-font"] as? [String], [VectorVenueStyle.localCJKFontStack], id)
+            XCTAssertEqual(layout["text-font"] as? [String], [font], id)
             XCTAssertEqual(layout["text-offset"] as? [Double], [0, -VectorVenueStyle.localCJKBaselineShiftEm], id)
         }
         // Every other venue label keeps its font and offset. (The route

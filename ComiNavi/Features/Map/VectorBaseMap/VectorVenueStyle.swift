@@ -70,11 +70,14 @@ enum VectorVenueStyle {
     /// the device's font, with digits from the PBF glyphs ("東4ホール").
     /// MapLibre places a local glyph half an em lower than a PBF glyph, so
     /// the digit stood above the kana. These layers draw their PBF glyphs
-    /// from `localCJKFontStack`, the same glyphs moved down by that half em
-    /// (`Tools/MapGlyphs/make_baseline_glyphs.py`), and move the whole label
-    /// up by it, so the label keeps the place it has in MapLibre GL JS.
-    static let localCJKBaselineLayerIDs: Set<String> = ["venue-hall-label", "venue-hall-name-detail"]
-    static let localCJKFontStack = "Americana-Bold-LocalCJK"
+    /// from their font stack with `localCJKFontStackSuffix`, the same glyphs
+    /// moved down by that half em (`Tools/MapGlyphs/make_baseline_glyphs.py`),
+    /// and move the whole label up by it, so the label keeps the place it has
+    /// in MapLibre GL JS.
+    static let localCJKBaselineLayerIDs: Set<String> = [
+        "venue-hall-label", "venue-hall-name-detail", "venue-hall-other-level-label",
+    ]
+    static let localCJKFontStackSuffix = "-LocalCJK"
     static let localCJKBaselineShiftEm = 0.5
 
     // MARK: Composition (pure; tested)
@@ -358,7 +361,7 @@ enum VectorVenueStyle {
             var layout = layer["layout"] as? [String: Any]
         else { return layer }
         let offset = (layout["text-offset"] as? [Double]) ?? [0, 0]
-        layout["text-font"] = [localCJKFontStack]
+        layout["text-font"] = ((layout["text-font"] as? [String]) ?? []).map { $0 + localCJKFontStackSuffix }
         layout["text-offset"] = [offset[0], offset[1] - localCJKBaselineShiftEm]
         var result = layer
         result["layout"] = layout

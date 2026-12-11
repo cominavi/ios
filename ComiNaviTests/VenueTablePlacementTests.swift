@@ -570,25 +570,28 @@ final class VenueTablePlacementTests: XCTestCase {
         )
     }
 
-    /// `Tools/MapGlyphs/make_baseline_glyphs.py` wrote the local-CJK stack
-    /// from the bundled `Americana-Bold`, moved down by the shift that the
+    /// `Tools/MapGlyphs/make_baseline_glyphs.py` wrote the local-CJK stacks
+    /// from the bundled Americana stacks, moved down by the shift that the
     /// style takes back.
-    func testLocalCJKGlyphsAreAmericanaBoldMovedDown() throws {
+    func testLocalCJKGlyphsAreTheBundledAmericanaMovedDown() throws {
         let glyphs = BundledMapGlyphs.shared
         let shift = Int((VectorVenueStyle.localCJKBaselineShiftEm * 24).rounded())
         XCTAssertEqual(shift, 12)
-        for range in ["0-255", "8192-8447", "65280-65535"] {
-            let source = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
-                string: "https://font.americanamap.org/Americana-Bold/\(range).pbf"))))
-            let moved = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
-                string: "https://font.americanamap.org/\(VectorVenueStyle.localCJKFontStack)/\(range).pbf"))), range)
-            let sourceTops = try GlyphTops.read(Data(contentsOf: source))
-            let movedTops = try GlyphTops.read(Data(contentsOf: moved))
-            XCTAssertEqual(movedTops.name, VectorVenueStyle.localCJKFontStack)
-            XCTAssertFalse(sourceTops.tops.isEmpty)
-            XCTAssertEqual(Set(movedTops.tops.keys), Set(sourceTops.tops.keys), range)
-            for (id, top) in sourceTops.tops {
-                XCTAssertEqual(movedTops.tops[id], top - shift, "\(range) U+\(String(id, radix: 16))")
+        for font in ["Americana-Bold", "Americana-Regular"] {
+            let target = font + VectorVenueStyle.localCJKFontStackSuffix
+            for range in ["0-255", "8192-8447", "65280-65535"] {
+                let source = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
+                    string: "https://font.americanamap.org/\(font)/\(range).pbf"))))
+                let moved = try XCTUnwrap(glyphs.bundledURL(forGlyphURL: try XCTUnwrap(URL(
+                    string: "https://font.americanamap.org/\(target)/\(range).pbf"))), "\(target) \(range)")
+                let sourceTops = try GlyphTops.read(Data(contentsOf: source))
+                let movedTops = try GlyphTops.read(Data(contentsOf: moved))
+                XCTAssertEqual(movedTops.name, target)
+                XCTAssertFalse(sourceTops.tops.isEmpty)
+                XCTAssertEqual(Set(movedTops.tops.keys), Set(sourceTops.tops.keys), range)
+                for (id, top) in sourceTops.tops {
+                    XCTAssertEqual(movedTops.tops[id], top - shift, "\(target) \(range) U+\(String(id, radix: 16))")
+                }
             }
         }
     }
