@@ -9764,6 +9764,34 @@
         }
       }
     },
+    "Could not refresh the Comiket list" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミケの一覧を更新できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코미케 목록을 업데이트할 수 없습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更新 Comiket 列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新 Comiket 列表"
+          }
+        }
+      }
+    },
     "Could not save circle" : {
       "localizations" : {
         "ja" : {
@@ -28155,6 +28183,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C%d 目錄無法使用"
+          }
+        }
+      }
+    },
+    "The C%d link could not open. Check your connection, then open the link again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C%dのリンクを開けませんでした。接続を確認して、もう一度リンクを開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C%d 링크를 열 수 없습니다. 연결을 확인한 후 링크를 다시 열어 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开 C%d 的链接。请检查网络连接，然后重新打开链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟 C%d 的連結。請檢查網路連線，然後重新開啟連結"
           }
         }
       }
