@@ -348,6 +348,11 @@ final class VenueTablePlacementTests: XCTestCase {
         try checkLabels(vector)
     }
 
+    func testC109LabelsNeverOverlapTables() async throws {
+        let (_, vector) = try await Self.c109Campuses()
+        try checkLabels(vector)
+    }
+
     private func checkLabels(_ vector: BigSightCampusScene) throws {
         let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
         let labels = try labelPlacements(output)
@@ -425,24 +430,38 @@ final class VenueTablePlacementTests: XCTestCase {
         )
     }
 
-    /// The collector's C108 catalog seed in a folder above this checkout
-    /// (`collector/out/catalog-seed`, as the preview tool's
-    /// `default_catalog_path`); skipped without it.
-    static func c108Campuses(day: Int = 1, filePath: String = #filePath) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
-        var directory = URL(fileURLWithPath: filePath).deletingLastPathComponent()
-        var found: URL?
-        while found == nil, directory.pathComponents.count > 2 {
-            directory.deleteLastPathComponent()
-            let candidate = directory.appendingPathComponent("collector/out/catalog-seed/webcatalog108.db")
-            if FileManager.default.fileExists(atPath: candidate.path) { found = candidate }
-        }
-        guard let database = found else { throw XCTSkip("No C108 catalog seed beside the checkout") }
-        return try await campuses(
-            database: database,
+    /// The collector's C108 catalog seed; skipped without it.
+    static func c108Campuses(day: Int = 1) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
+        try await campuses(
+            database: catalogSeed(comiketNo: 108),
             comiketNo: 108,
             day: day,
             maps: [(1, "\u{6771}123", "E123"), (2, "\u{6771}7", "E7"), (3, "\u{897F}12", "W12"), (4, "\u{5357}12", "S12")]
         )
+    }
+
+    /// The C109 catalog seed; skipped without it. It is never in the
+    /// repository.
+    static func c109Campuses(day: Int = 1) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
+        try await campuses(
+            database: catalogSeed(comiketNo: 109),
+            comiketNo: 109,
+            day: day,
+            maps: [(1, "\u{6771}123", "E123"), (2, "\u{6771}7", "E7"), (3, "\u{897F}12", "W12"), (4, "\u{5357}12", "S12")]
+        )
+    }
+
+    /// `webcatalog<N>.db` in a folder above this checkout
+    /// (`collector/out/catalog-seed`, as the preview tool's
+    /// `default_catalog_path`).
+    private static func catalogSeed(comiketNo: Int, filePath: String = #filePath) throws -> URL {
+        var directory = URL(fileURLWithPath: filePath).deletingLastPathComponent()
+        while directory.pathComponents.count > 2 {
+            directory.deleteLastPathComponent()
+            let candidate = directory.appendingPathComponent("collector/out/catalog-seed/webcatalog\(comiketNo).db")
+            if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+        }
+        throw XCTSkip("No C\(comiketNo) catalog seed beside the checkout")
     }
 
     static func campuses(

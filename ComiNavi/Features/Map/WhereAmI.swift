@@ -525,7 +525,8 @@ enum WhereAmIResolver {
     /// so the marker sits where the fix is.
     ///
     /// With the vector map, a fix inside a base map hall takes a table of
-    /// that hall (`VenueHallFootprints`). Where a hall on 4F lies above one
+    /// that hall (`VenueHallFootprints`), or one that the catalog gives to
+    /// the hall beside it and that stands across their open partition. Where a hall on 4F lies above one
     /// on 1F, the hall on `shownLevel` comes first: the phone reports no
     /// floor, and the attendee can say which floor they are on with the
     /// level switcher. A fix outside every hall keeps to the tables of
@@ -578,7 +579,8 @@ enum WhereAmIResolver {
         return user
     }
 
-    /// The nearest table of the base map hall that holds the fix, trying the
+    /// The nearest table that answers for the base map hall that holds the fix
+    /// (`BigSightVenuePlacement.nearestTable(toCampus:in:)`), trying the
     /// halls there in `VenueHallFootprints` order; nil on the raster map,
     /// outside every hall, or when no venue places a table in those halls.
     ///
@@ -594,8 +596,8 @@ enum WhereAmIResolver {
     ) -> (venue: WhereAmIVenueOption, table: CatalogMapTable, localPoint: CGPoint, hallID: String)? {
         guard venues.contains(where: { $0.placement.registeredTables != nil }) else { return nil }
         for hall in halls.halls(containing: campusPoint, shownLevel: shownLevel) {
-            for venue in venues where venue.placement.placesTables(inHall: hall.id) {
-                if let hit = venue.placement.nearestTable(toCampus: campusPoint, inHall: hall.id) {
+            for venue in venues {
+                if let hit = venue.placement.nearestTable(toCampus: campusPoint, in: hall) {
                     return (venue, hit.table, hit.localPoint, hall.id)
                 }
             }
