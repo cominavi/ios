@@ -136,43 +136,64 @@ large offset there needs a look at the photo before a correction.
 
 ## Table registration
 
-### C109: one command when the catalog arrives (#89)
+### A new Comiket: one command
 
 ```sh
-python3 Tools/MapData/basemap/register_event.py --event 109 --catalog webcatalog109.db --like 108
+python3 Tools/MapData/basemap/register_event.py --event 109 --catalog webcatalog109.db
+python3 Tools/MapData/basemap/register_event.py --event 110 --catalog webcatalog110.db --like 109
 ```
 
-C109 gives circles the same eight halls as C108: 東１–３, 東７, 西１–２ and
-南１–２ (the bundled event layer: corporate on 4F in 西３–４ and 南３–４,
-cosplay in 東８, 東４–６ closed). `register_event.py` stops at the first
-step that fails:
+`register_event.py` stops at the first step that fails:
 
-1. It builds `registration-c109.json` in a scratch folder with C108's
-   control points and regions (`build_registration.py --like 108`). First
-   it checks that the C109 catalog draws every map and hall at the same size
-   and place as C108 (`MAP_LAYOUTS`), and that every block and space a
-   region names is in that region's hall. If not, read the corners
-   (`OFFICIAL_CORNERS[109]`) and regions (`REGIONS[109]`) from the C109 maps,
-   as for C104 and C108 below.
+1. It builds `registration-c<N>.json` in a scratch folder from
+   `OFFICIAL_CORNERS[N]` and `REGIONS[N]`. With `--like M` it takes event M's
+   points and regions, after it checks that the catalog draws every map and
+   hall at the same size and place (`MAP_LAYOUTS`), and that every block and
+   space a region names is in that region's hall. If not, read the points from
+   the new maps. The sizes do not show a block that moved, so compare the
+   table coordinates and the images with event M's too.
 2. The registered halls (the catalog's halls with tables) must be the halls
-   that the C109 event layer gives to circles. `check.py` checks this too,
-   for every registration with an event layer of its Comiket.
-3. `check.py --event 109 --catalog`: every table inside its hall's walls,
-   and no two tables overlapping.
+   that the event layer gives to circles. `check.py` checks this too, for
+   every registration with an event layer of its Comiket.
+3. `check.py --event N --catalog`: every table inside its hall's walls, and no
+   two tables of a map overlapping, across halls too.
 4. `Scripts/test`, with the file in
    `ComiNavi/Resources/MapData/BigSight/`: the app's tests load every bundled
    registration.
 
 Only a run that passes all four steps leaves the file in the app; a failed
-run keeps the earlier file as it was, or none. The event layer must be
-C109's.
+run keeps the earlier file as it was, or none. The event layer must be the
+event's own. Then look at every hall next to its official map before the
+commit.
 
-Then open every hall in the preview tool and in the app, and compare the
-tables with the official hall maps, before the commit.
+### C109
 
-Dry run, 2026-12-06: a copy of the C108 catalog with `comiketNo` set to 109
-passed all four steps (8 halls, 5,759 tables); the C104 points stop at step
-1, because C104's maps are 1680 high and C108's 1760.
+2026-12-11: all eight halls are registered (東１–３, 東７, 西１–２, 南１–２), and
+all 5,549 tables pass the check. The E7, W12 and S12 maps are C108's pixel for
+pixel on day 1, and every table on them has C108's place, so those halls keep
+C108's points and regions.
+
+The E123 map draws the building as in C108, with new tables. 東１–３ are fitted
+to the building's columns, not to the corners of the image: the map draws the
+campus plan's columns, the pillars at the ends of both partitions and the bar
+in their middle (24 points, RMS 1.06 m, at most 2.2 m). The three halls share
+one transform, so a table has one size (2.36 × 2.29 m) in all of them. What
+that fit shows:
+
+- The wall circles (ア) stand in the bays behind the columns, up to 6.5 m past
+  the column line. So the base map's E1–E3 now run to the walls of those bays.
+  E4–E6 are still drawn to their column line.
+- ハ and ス are 東２ in the catalog, and stand on the E3 and the E1 side of the
+  partitions' pillars. The partitions are open. `ACROSS_PARTITION` lists the
+  two blocks; `check.py` lets them, and no other block, lie in the hall beside.
+- The map draws the locker rooms in the middle of the north side too far west
+  in 東２ and 東３. ア47–49 and ア64–66, just east of them, take a region that
+  keeps their gap to the room (2.8 m and 5.0 m along the wall).
+
+Not certain: the map puts its tables on a 40-unit grid (2.4 m), and its own
+partition marks differ by up to 15 units, so ハ and ス can be about 1 m off
+across the partition. C104 and C108 still use the corner fit, which draws the
+ends of 東１ and 東３ up to about 6.5 m further in than this one.
 
 ### How the points are read
 
