@@ -20,7 +20,7 @@ import Foundation
 ///
 /// A label without a local glyph keeps its font stack, so a Latin label
 /// does not move. MapLibre's expressions cannot look inside a string, so
-/// each feature carries a flag per text property (`flagged`), and a layer
+/// each feature carries a flag per text property (`prepared`), and a layer
 /// tests the flags of the properties its `text-field` reads (`applied`).
 enum LocalCJKBaseline {
     static let fontStackSuffix = "-LocalCJK"
@@ -44,9 +44,27 @@ enum LocalCJKBaseline {
         }
     }
 
-    /// A copy of the feature collection in which every string property with
-    /// a local glyph has its flag.
-    static func flagged(_ collection: [String: Any]) -> [String: Any] {
+    /// Characters that neither the Americana glyphs nor MapLibre's local
+    /// glyphs have, so MapLibre leaves them out ("東4〜6ホール" drew as
+    /// "東46ホール"), and the Americana glyph that draws each one. The
+    /// event layer's data keeps its official text; only the text that the
+    /// map draws changes.
+    static let drawableSubstitutes: [Character: Character] = [
+        "\u{301C}": "\u{FF5E}",  // 〜 WAVE DASH → ～ FULLWIDTH TILDE
+        "\u{3001}": "\u{FF64}",  // 、 → ､ HALFWIDTH IDEOGRAPHIC COMMA
+        "\u{3002}": "\u{FF61}",  // 。 → ｡ HALFWIDTH IDEOGRAPHIC FULL STOP
+    ]
+
+    /// `text` with each character of `drawableSubstitutes` replaced.
+    static func drawable(_ text: String) -> String {
+        guard text.contains(where: { drawableSubstitutes[$0] != nil }) else { return text }
+        return String(text.map { drawableSubstitutes[$0] ?? $0 })
+    }
+
+    /// A copy of the feature collection as MapLibre should draw it: every
+    /// string property is `drawable`, and every one with a local glyph has
+    /// its flag.
+    static func prepared(_ collection: [String: Any]) -> [String: Any] {
         guard let features = collection["features"] as? [Any] else { return collection }
         var result = collection
         result["features"] = features.map { item -> Any in
@@ -55,9 +73,16 @@ enum LocalCJKBaseline {
             else { return item }
             var changed = false
             for (key, value) in properties {
-                guard let text = value as? String, hasLocalGlyph(text) else { continue }
-                properties[key + flagSuffix] = true
-                changed = true
+                guard let text = value as? String else { continue }
+                let shown = drawable(text)
+                if shown != text {
+                    properties[key] = shown
+                    changed = true
+                }
+                if hasLocalGlyph(shown) {
+                    properties[key + flagSuffix] = true
+                    changed = true
+                }
             }
             guard changed else { return item }
             feature["properties"] = properties
@@ -71,23 +96,27 @@ enum LocalCJKBaseline {
     static func applied(to layer: [String: Any]) -> [String: Any] {
         guard var layout = layer["layout"] as? [String: Any],
             let fonts = layout["text-font"] as? [String],
-            !fonts.isEmpty, fonts.allSatisfy(fontStacks.contains),
-            let field = layout["text-field"]
+            let field = layout["text-field"],
+            let font = textFont(fonts, field: field)
         else { return layer }
-        let localFonts = fonts.map { $0 + fontStackSuffix }
-        let reads = textReads(field)
-        if reads.literalHasLocalGlyph {
-            layout["text-font"] = localFonts
-        } else if !reads.properties.isEmpty {
-            let flags: [Any] = reads.properties.sorted().map { ["==", ["get", $0 + flagSuffix], true] as [Any] }
-            let condition: Any = flags.count == 1 ? flags[0] : ["any"] + flags
-            layout["text-font"] = ["case", condition, ["literal", localFonts], ["literal", fonts]] as [Any]
-        } else {
-            return layer
-        }
+        layout["text-font"] = font
         var result = layer
         result["layout"] = layout
         return result
+    }
+
+    /// The `text-font` of a label in `fonts` that draws `field`: the
+    /// `-LocalCJK` stacks where the text has a local glyph. Nil where it
+    /// cannot have one, or where `fonts` has no `-LocalCJK` copy.
+    static func textFont(_ fonts: [String], field: Any) -> Any? {
+        guard !fonts.isEmpty, fonts.allSatisfy(fontStacks.contains) else { return nil }
+        let localFonts = fonts.map { $0 + fontStackSuffix }
+        let reads = textReads(field)
+        if reads.literalHasLocalGlyph { return localFonts }
+        guard !reads.properties.isEmpty else { return nil }
+        let flags: [Any] = reads.properties.sorted().map { ["==", ["get", $0 + flagSuffix], true] as [Any] }
+        let condition: Any = flags.count == 1 ? flags[0] : ["any"] + flags
+        return ["case", condition, ["literal", localFonts], ["literal", fonts]] as [Any]
     }
 
     /// The properties that a `text-field` expression reads with `get`, and

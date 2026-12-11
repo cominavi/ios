@@ -474,6 +474,54 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
+    /// MapLibre has no glyph for 〜、。 in either font, so the map draws the
+    /// Americana glyph of the same shape; the data keeps its text.
+    func testTheMapDrawsTheWaveDashAndTheIdeographicPunctuation() throws {
+        XCTAssertEqual(LocalCJKBaseline.drawable("東4〜6ホール上部（改修工事のため閉鎖）"), "東4～6ホール上部（改修工事のため閉鎖）")
+        XCTAssertEqual(LocalCJKBaseline.drawable("ホール1000。朝は専用、帰り"), "ホール1000｡朝は専用､帰り")
+        XCTAssertEqual(LocalCJKBaseline.drawable("East Hall 4"), "East Hall 4")
+        let collection: [String: Any] = [
+            "type": "FeatureCollection",
+            "features": [
+                ["type": "Feature", "properties": ["label": "QRチケット引換所（当日 8:00〜12:30）", "id": "area.qr"]],
+                ["type": "Feature", "properties": ["label": "10:30〜", "id": "b"]],
+            ],
+        ]
+        for data in [EventLayerFeatures.data(collection), VenueTableFeatures.data(collection)] {
+            let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let features = try XCTUnwrap(decoded["features"] as? [[String: Any]])
+            let japanese = try XCTUnwrap(features[0]["properties"] as? [String: Any])
+            let latin = try XCTUnwrap(features[1]["properties"] as? [String: Any])
+            XCTAssertEqual(japanese["label"] as? String, "QRチケット引換所（当日 8:00～12:30）")
+            XCTAssertEqual(japanese["label@localCJK"] as? Bool, true)
+            XCTAssertEqual(japanese["id"] as? String, "area.qr")
+            // No kana or kanji: the Americana stack, with the tilde.
+            XCTAssertEqual(latin["label"] as? String, "10:30～")
+            XCTAssertNil(latin["label@localCJK"])
+        }
+        // The input is untouched.
+        let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
+        XCTAssertEqual((features[0]["properties"] as? [String: Any])?["label"] as? String, "QRチケット引換所（当日 8:00〜12:30）")
+    }
+
+    /// A floor change sets the "to 2F" text and its font together. A style
+    /// composed on 4F and then moved to 1F tests the 1F property's flag, as
+    /// a style composed on 1F does.
+    func testTheVerticalDestinationFontFollowsTheFloor() throws {
+        for level in VenueStyleFilter.levels {
+            let layers = try XCTUnwrap(composed(level: level)["layers"] as? [[String: Any]])
+            let layout = try XCTUnwrap(
+                layers.first { $0["id"] as? String == VectorVenueStyle.verticalDestinationLayerID }?["layout"]
+                    as? [String: Any])
+            XCTAssertEqual(json(layout["text-font"] ?? NSNull()), json(VectorVenueStyle.verticalDestinationFont(level: level)))
+            XCTAssertEqual(json(layout["text-field"] ?? NSNull()), json(VectorVenueStyle.verticalDestinationText(level: level)))
+        }
+        let onFirst = json(VectorVenueStyle.verticalDestinationFont(level: 1))
+        XCTAssertTrue(onFirst.contains("toLevel1@localCJK"), onFirst)
+        XCTAssertFalse(onFirst.contains("toLevel4"), onFirst)
+        XCTAssertNotEqual(onFirst, json(VectorVenueStyle.verticalDestinationFont(level: 4)))
+    }
+
     func testComposeFailsWithoutASite() throws {
         let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)

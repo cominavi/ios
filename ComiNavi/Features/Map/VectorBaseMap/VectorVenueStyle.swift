@@ -89,10 +89,10 @@ enum VectorVenueStyle {
             sources[id] = source
         }
         if var base = sources[baseSourceID] as? [String: Any] {
-            base["data"] = LocalCJKBaseline.flagged(baseMap)
+            base["data"] = LocalCJKBaseline.prepared(baseMap)
             sources[baseSourceID] = base
         } else {
-            sources[baseSourceID] = ["type": "geojson", "data": LocalCJKBaseline.flagged(baseMap)]
+            sources[baseSourceID] = ["type": "geojson", "data": LocalCJKBaseline.prepared(baseMap)]
         }
         // Tiled to the map's deepest zoom: an overzoomed tile scales the
         // closed-area hatch up with the map, to stripes too wide to read.
@@ -358,7 +358,7 @@ enum VectorVenueStyle {
             "metadata": letter["metadata"] ?? [:],
             "layout": [
                 "text-field": verticalDestinationText(level: VenueStyleFilter.defaultLevel),
-                "text-font": ["Americana-Bold"],
+                "text-font": verticalDestinationFonts,
                 "text-size": 10,
                 "text-offset": [0, 1.1],
                 "text-anchor": "top",
@@ -380,6 +380,16 @@ enum VectorVenueStyle {
     /// that `VenueLevels.withVerticalDestinations` wrote, or none.
     static func verticalDestinationText(level: Int) -> [Any] {
         ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
+    }
+
+    static let verticalDestinationFonts = ["Americana-Bold"]
+
+    /// The font of `venue-vertical-destination` on `level`, which tests the
+    /// local-glyph flag of that level's property, as `LocalCJKBaseline`
+    /// gives it at composition. A floor change sets it with the text.
+    static func verticalDestinationFont(level: Int) -> Any {
+        LocalCJKBaseline.textFont(verticalDestinationFonts, field: verticalDestinationText(level: level))
+            ?? verticalDestinationFonts
     }
 
     /// Americana layers with every symbol layer kept out of the site.
@@ -501,6 +511,7 @@ enum VectorVenueStyle {
         }
         if let destination = style.layer(withIdentifier: verticalDestinationLayerID) as? MLNSymbolStyleLayer {
             destination.text = NSExpression(mglJSONObject: verticalDestinationText(level: level))
+            destination.textFontNames = NSExpression(mglJSONObject: verticalDestinationFont(level: level))
         }
     }
 }

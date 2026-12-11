@@ -11,9 +11,9 @@ digit then stands above the kana like an exponent.
 Each of these font stacks is the bundled Americana stack of the same weight
 with every glyph moved down by that amount, so its Latin, digits and
 punctuation share the baseline of the local CJK glyphs. `LocalCJKBaseline`
-gives them to every venue label with a kana or kanji, and moves that label
-up by the same half em. The label then draws where MapLibre GL JS draws it.
-A label without one keeps the plain stack.
+gives them to every venue label with a kana or kanji. The label keeps its
+offset, so its collision box and its local glyphs stay where they were and
+the moved glyphs join them. A label without one keeps the plain stack.
 
 Run it again after the bundled Americana ranges change:
 
