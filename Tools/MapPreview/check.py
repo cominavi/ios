@@ -32,8 +32,9 @@ What it checks:
   seed. Without a catalog (as in CI) this check is skipped.
 - The venue styles: `VenueLight.json` and `VenueDark.json` are what
   `make_styles.py` writes, so both have the same layer ids.
-- Every bundled map style: a size that depends on the feature has its zoom
-  stops on whole zooms, because MapLibre drops the others.
+- Every bundled map style: a text or icon size, and any size that depends on
+  the feature, has its zoom stops on whole zooms, because MapLibre drops the
+  others.
 
 Exit status 1 when any check finds an error. Warnings print and pass unless
 `--strict`.

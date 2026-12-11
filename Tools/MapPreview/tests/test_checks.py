@@ -454,6 +454,24 @@ class StyleSizeTests(unittest.TestCase):
     def test_fractional_stop_in_a_size_for_every_feature_passes(self) -> None:
         self.assertEqual(self.problems("line-width", ["interpolate", ["linear"], ["zoom"], 15.5, 1, 19, 3]), [])
 
+    def test_bend_in_a_symbol_size_for_every_feature_fails(self) -> None:
+        for name in ("text-size", "icon-size"):
+            self.assertEqual(len(self.problems(name, ["interpolate", ["linear"], ["zoom"], 15, 8, 19.5, 20, 24, 20])), 1)
+            self.assertEqual(self.problems(name, ["interpolate", ["linear"], ["zoom"], 16.5, 8, 18.5, 20]), [])
+
+    def test_literal_data_is_not_an_expression(self) -> None:
+        for data in (["step"], ["interpolate"], ["get"]):
+            size = ["*", ["get", "size"], ["length", ["literal", data]]]
+            self.assertEqual(self.problems("text-size", ["interpolate", ["linear"], ["zoom"], 15, size, 19, size]), [])
+
+    def test_what_depends_on_the_feature(self) -> None:
+        def width(value: object) -> object:
+            return ["interpolate", ["linear"], ["zoom"], 15, value, 18.5, value, 20, value]
+
+        inside = ["case", ["within", {"type": "Polygon", "coordinates": []}], 2, 1]
+        self.assertEqual(len(self.problems("line-width", width(inside))), 1)
+        self.assertEqual(self.problems("line-width", width(["get", "size", ["literal", {"size": 12}]])), [])
+
     def test_label_size_grows_with_the_map_to_zoom_19(self) -> None:
         for size in (make_styles.geo_text_size(), make_styles.geo_text_size(cap_points=22)):
             stops = size[3::2]
