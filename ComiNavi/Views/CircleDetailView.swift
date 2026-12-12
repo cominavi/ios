@@ -1248,6 +1248,9 @@ private struct CircleUserPlanSection: View {
                 }
             }
         }
+        // `.contain` keeps the identifiers inside (the status row, the
+        // private note) instead of giving every child the section's.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("circle-user-plan-section")
         .onDisappear {
             model.flushMemo()
@@ -1522,6 +1525,9 @@ private struct CircleDetailTagsSection: View {
                 }
             }
         }
+        // `.contain` keeps the section's identifier on the section instead
+        // of giving it to every chip.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("circle-tags-section")
     }
 }
