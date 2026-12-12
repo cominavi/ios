@@ -179,6 +179,11 @@ xcrun simctl status_bar "${udid}" override --time 9:41 --dataNetwork wifi --wifi
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 trap 'xcrun simctl status_bar "${udid}" clear >/dev/null 2>&1 || true' EXIT
 
+# A new simulator covers its first keyboard with the slide-to-type
+# introduction; mark it as shown so focused states get the keyboard.
+xcrun simctl spawn "${udid}" defaults write com.apple.keyboard.preferences \
+  DidShowContinuousPathIntroduction -bool true
+
 only=()
 if [[ ${#tests[@]} -eq 0 ]]; then
   only=(-only-testing:ComiNaviUITests/BaselineCaptureUITests)
