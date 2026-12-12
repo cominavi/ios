@@ -107,6 +107,8 @@ struct BaselineConfiguration {
 final class BaselineEngine {
     private let configuration: BaselineConfiguration
     private var app: XCUIApplication?
+    /// Taps and drags are offset from the window, not the app (`coordinate`).
+    private var windowAnchored: Bool?
     /// The state the running app is at, when it was reached without error.
     private var position: String?
     private var language = BaselineLanguage.english
@@ -223,6 +225,7 @@ final class BaselineEngine {
         let app = XCUIApplication.cominavi(arguments, language: language.testLanguage, initialTab: launch.tab)
         app.launchEnvironment.merge(launch.environment) { _, new in new }
         self.app = app
+        windowAnchored = nil
         app.launch()
         for selector in launch.ready {
             _ = try resolve(selector, timeout: launch.readyTimeout)
@@ -242,10 +245,10 @@ final class BaselineEngine {
         switch step {
         case .tap(let selector):
             let frame = try resolve(selector, timeout: 20)
-            driver.tap(at: CGPoint(x: frame.midX, y: frame.midY))
+            try coordinate(CGPoint(x: frame.midX, y: frame.midY)).tap()
         case .longPress(let selector):
             let frame = try resolve(selector, timeout: 20)
-            driver.coordinate(CGPoint(x: frame.midX, y: frame.midY)).press(forDuration: 1.0)
+            try coordinate(CGPoint(x: frame.midX, y: frame.midY)).press(forDuration: 1.0)
         case .type(let text):
             try requireKeyboard()
             driver.app.typeText(text)
@@ -289,9 +292,9 @@ final class BaselineEngine {
         case .dragSheetToTop(let selector):
             let frame = try resolve(selector, timeout: 20)
             let start = CGPoint(x: frame.midX, y: frame.minY + 8)
-            driver.coordinate(start).press(
+            try coordinate(start).press(
                 forDuration: 0.1,
-                thenDragTo: driver.coordinate(CGPoint(x: frame.midX, y: 80)),
+                thenDragTo: coordinate(CGPoint(x: frame.midX, y: 80)),
                 withVelocity: .slow,
                 thenHoldForDuration: 0.5
             )
@@ -340,7 +343,7 @@ final class BaselineEngine {
         hold: TimeInterval = 0.3
     ) throws {
         let driver = try self.driver
-        let area = try container.map { try resolve($0, timeout: 20) } ?? driver.app.frame
+        let area = try container.map { try resolve($0, timeout: 20) } ?? appFrame(in: driver.snapshot())
         let center = CGPoint(x: area.midX, y: area.midY)
         let distance: CGVector = switch direction {
         case .up: CGVector(dx: 0, dy: -area.height * fraction)
@@ -350,9 +353,9 @@ final class BaselineEngine {
         }
         // A horizontal flick starts off centre so it stays inside the area.
         let start = CGPoint(x: center.x - distance.dx / 2, y: center.y - distance.dy / 2)
-        driver.coordinate(fraction > 0.5 ? start : center).press(
+        try coordinate(fraction > 0.5 ? start : center).press(
             forDuration: 0.05,
-            thenDragTo: driver.coordinate(
+            thenDragTo: coordinate(
                 fraction > 0.5
                     ? CGPoint(x: start.x + distance.dx, y: start.y + distance.dy)
                     : CGPoint(x: center.x + distance.dx, y: center.y + distance.dy)
@@ -365,14 +368,45 @@ final class BaselineEngine {
     /// Between the navigation bar and the tab bar: the frame fits, or, when
     /// it is taller than that, its top is in it.
     private func isVisible(_ frame: CGRect, in root: any XCUIElementSnapshot) -> Bool {
-        guard let app, !frame.isEmpty else { return false }
+        guard app != nil, !frame.isEmpty else { return false }
         let elements = (try? driver.allElements(in: root)) ?? []
+        let screen = appFrame(in: root)
         let top = elements.filter { $0.elementType == .navigationBar }.map(\.frame.maxY).max()
-            ?? app.frame.minY + 60
+            ?? screen.minY + 60
         let bottom = elements.filter { $0.elementType == .tabBar }.map(\.frame.minY).min()
-            ?? app.frame.maxY - 34
+            ?? screen.maxY - 34
         guard frame.minY >= top - 1 else { return false }
         return frame.maxY <= bottom + 1 || (frame.height > bottom - top && frame.minY < bottom)
+    }
+
+    /// The app's frame in the space of the element frames. On the unfolded
+    /// iPhone Duo `XCUIApplication.frame` stays portrait (669 × 951) while
+    /// the app and every element frame lie landscape (951 × 669) on the
+    /// inner display; its window has the landscape frame. Everywhere else
+    /// this is the app's frame.
+    private func appFrame(in root: any XCUIElementSnapshot) -> CGRect {
+        let frame = root.frame
+        guard !XCUIDevice.shared.orientation.isLandscape, frame.height > frame.width,
+              let window = root.children.first(where: { $0.elementType == .window }),
+              window.frame.width > window.frame.height
+        else { return frame }
+        return window.frame
+    }
+
+    /// A point in the element frames' space. On the unfolded iPhone Duo a
+    /// point offset from the app (`SnapshotDriver.coordinate`) never reaches
+    /// it, because the app's frame is portrait there, so the point is offset
+    /// from the window instead. Everywhere else it is offset from the app.
+    /// Whether it is the window is read once per launch.
+    private func coordinate(_ point: CGPoint) throws -> XCUICoordinate {
+        let driver = try self.driver
+        if windowAnchored == nil {
+            let root = try driver.snapshot()
+            windowAnchored = appFrame(in: root) != root.frame
+        }
+        guard windowAnchored == true else { return driver.coordinate(point) }
+        return driver.app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: point.x, dy: point.y))
     }
 
     /// The frames of every identified element: unchanged after a drag means
@@ -411,7 +445,8 @@ final class BaselineEngine {
     /// The masked rectangles in points, from a fresh snapshot.
     private func maskRects(_ mask: BaselineMask) throws -> [MaskRect] {
         let driver = try self.driver
-        let elements = driver.allElements(in: try driver.snapshot()).filter { !$0.frame.isEmpty }
+        let root = try driver.snapshot()
+        let elements = driver.allElements(in: root).filter { !$0.frame.isEmpty }
         var result: [MaskRect] = []
         if mask.canvas != .none {
             var canvases = elements.filter { Self.canvasIDs.contains($0.identifier) }.map(\.frame)
@@ -421,8 +456,8 @@ final class BaselineEngine {
             // the whole screen outside the sheet is masked, chrome included
             // (M01 and the other states without a sheet compare that chrome).
             let hidden = canvases.isEmpty && sheet != nil
-            if hidden, let app {
-                canvases = [app.frame]
+            if hidden {
+                canvases = [appFrame(in: root)]
             }
             // With the map hidden, the screen beside and below the sheet is
             // map too, so the whole screen minus the sheet stays masked.
@@ -615,7 +650,7 @@ final class BaselineEngine {
         var report = message + "\n\nArguments: \(app?.launchArguments.joined(separator: " ") ?? "-")\n\nTree:\n"
         if let app, app.state == .runningForeground {
             report += ((try? SnapshotDriver(app: app).treeLines()) ?? []).joined(separator: "\n")
-            try? app.screenshot().pngRepresentation
+            try? BaselineShot(app).png
                 .write(to: folder.appendingPathComponent(state.id + ".failed.png"), options: .atomic)
         }
         try? Data(report.utf8).write(to: folder.appendingPathComponent(state.id + ".failed.txt"), options: .atomic)
@@ -627,6 +662,11 @@ final class BaselineEngine {
 /// In landscape `XCUIApplication.screenshot()` crops the landscape screen
 /// with the portrait frame, so a landscape shot is taken of the whole
 /// screen and turned to match the element frames, which are in landscape.
+///
+/// On the unfolded iPhone Duo the app is on the inner display, which is not
+/// `XCUIScreen.main` (the cover display), and `XCUIApplication.screenshot()`
+/// is black there. That display is shot instead, drawn upright: its
+/// framebuffer is portrait and the app and its element frames are landscape.
 struct BaselineShot {
     let image: UIImage
     let png: Data
@@ -634,6 +674,18 @@ struct BaselineShot {
     @MainActor
     init(_ app: XCUIApplication) {
         let orientation = XCUIDevice.shared.orientation
+        if !orientation.isLandscape, let screen = Self.otherScreen(showing: app) {
+            let raw = screen.screenshot().image
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = raw.scale
+            format.opaque = true
+            let upright = UIGraphicsImageRenderer(size: raw.size, format: format).image { _ in
+                raw.draw(at: .zero)
+            }
+            image = upright
+            png = upright.pngData() ?? Data()
+            return
+        }
         guard orientation.isLandscape else {
             let shot = app.screenshot()
             image = shot.image
@@ -662,6 +714,29 @@ struct BaselineShot {
         image = upright
         png = upright.pngData() ?? Data()
     }
+
+    /// The display the app is on when that is not `XCUIScreen.main`: the
+    /// one whose screenshot has the app's size, in either orientation.
+    /// Chosen once per test run; the posture does not change during one.
+    @MainActor
+    private static func otherScreen(showing app: XCUIApplication) -> XCUIScreen? {
+        if let chosen = chosenScreen { return chosen.screen }
+        let screens = XCUIScreen.screens
+        var chosen: XCUIScreen?
+        if screens.count > 1 {
+            func dimensions(_ size: CGSize) -> [Int] {
+                [Int(size.width.rounded()), Int(size.height.rounded())].sorted()
+            }
+            let appSize = dimensions(app.frame.size)
+            let showing = screens.first { dimensions($0.screenshot().image.size) == appSize }
+            if let showing, showing != XCUIScreen.main { chosen = showing }
+        }
+        chosenScreen = ChosenScreen(screen: chosen)
+        return chosen
+    }
+
+    private struct ChosenScreen { let screen: XCUIScreen? }
+    @MainActor private static var chosenScreen: ChosenScreen?
 }
 
 /// A screenshot's RGBA pixels with the masked rectangles cleared, so two
