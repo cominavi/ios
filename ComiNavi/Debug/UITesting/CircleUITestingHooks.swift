@@ -1,0 +1,114 @@
+#if DEBUG
+import Foundation
+import os
+
+/// Debug launch flags that put circle details in one state at launch, so the
+/// screenshot baseline (docs/uikit-baseline.md) can photograph it without
+/// typing into Explore search. Every flag is opt-in: without it the app
+/// behaves as in a release build. A malformed value stops the app, so a typo
+/// in a capture script cannot photograph the wrong state.
+///
+/// - `-cominavi-ui-testing-open-circle <catalog circle id>[,<id>]`: once
+///   Explore has loaded, push the details of the circle with that catalog ID
+///   (for a combined a+b space, either member's ID opens the pair). It
+///   implies the Explore tab unless `-cominavi-ui-testing-initial-tab` names
+///   another one.
+/// - `-cominavi-ui-testing-circle-load hold|fail-image`: `hold` keeps every
+///   circle details and circle cut read waiting, so the loading state stays
+///   on screen; `fail-image` makes every circle cut read fail.
+///
+/// Both read the catalog data source, so they hold for the SwiftUI page and
+/// for any other page built on the same data source.
+enum CircleUITestingHooks {
+    static let openCircleArgument = "-cominavi-ui-testing-open-circle"
+    static let circleLoadArgument = "-cominavi-ui-testing-circle-load"
+
+    enum CircleLoad: String, CaseIterable, Sendable {
+        case hold
+        case failImage = "fail-image"
+    }
+
+    /// The catalog circle IDs to open, parsed once; empty without the flag.
+    static let openCircleIDs = parseOpenCircleIDs(arguments: ProcessInfo.processInfo.arguments)
+
+    /// How circle reads behave, parsed once; nil without the flag.
+    static let circleLoad = parseCircleLoad(arguments: ProcessInfo.processInfo.arguments)
+
+    private static let log = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "llc.mikunet.cominavi",
+        category: "ui-testing"
+    )
+
+    static func parseOpenCircleIDs(arguments: [String]) -> [Int] {
+        guard let rawValue = value(of: openCircleArgument, in: arguments) else { return [] }
+        let ids = rawValue.split(separator: ",").map {
+            Int($0.trimmingCharacters(in: .whitespaces))
+        }
+        guard !ids.isEmpty, ids.allSatisfy({ ($0 ?? 0) > 0 }) else {
+            invalid(openCircleArgument, rawValue, expected: "catalog circle IDs such as 9719 or 57,58")
+        }
+        return ids.compactMap { $0 }
+    }
+
+    static func parseCircleLoad(arguments: [String]) -> CircleLoad? {
+        guard let rawValue = value(of: circleLoadArgument, in: arguments) else { return nil }
+        guard let mode = CircleLoad(rawValue: rawValue) else {
+            invalid(
+                circleLoadArgument,
+                rawValue,
+                expected: CircleLoad.allCases.map(\.rawValue).joined(separator: " or ")
+            )
+        }
+        return mode
+    }
+
+    // MARK: Opening a circle (hook E)
+
+    @MainActor private static var didOpenCircle = false
+
+    /// The Explore circle to push, once per launch: a later Explore appearance
+    /// (after the person goes back) does not push it again.
+    @MainActor
+    static func takeCircleToOpen(from circles: [ExploreCircle]) -> ExploreCircle? {
+        guard !didOpenCircle, let firstID = openCircleIDs.first else { return nil }
+        didOpenCircle = true
+        guard let circle = circles.first(where: { candidate in
+            candidate.circles.contains { $0.id == firstID }
+        }) else {
+            log.error("No Explore circle has catalog ID \(firstID, privacy: .public)")
+            return nil
+        }
+        let missing = openCircleIDs.filter { id in !circle.circles.contains { $0.id == id } }
+        if !missing.isEmpty {
+            log.error("Catalog IDs \(missing.map(String.init).joined(separator: ","), privacy: .public) are not in the same space as \(firstID, privacy: .public)")
+        }
+        return circle
+    }
+
+    // MARK: Circle loading (hook G)
+
+    /// Waits until the calling task is cancelled while `hold` is set;
+    /// returns at once otherwise.
+    static func holdCircleReadIfRequested() async {
+        guard circleLoad == .hold else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3_600))
+        }
+    }
+
+    static var failsCircleImage: Bool {
+        circleLoad == .failImage
+    }
+
+    // MARK: Parsing
+
+    private static func value(of flag: String, in arguments: [String]) -> String? {
+        guard let index = arguments.lastIndex(of: flag) else { return nil }
+        return arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
+    }
+
+    private static func invalid(_ flag: String, _ value: String, expected: String) -> Never {
+        fatalError("Invalid value '\(value)' for \(flag). Use \(expected).")
+    }
+}
+#endif
