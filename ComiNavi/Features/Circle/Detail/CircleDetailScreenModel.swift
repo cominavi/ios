@@ -23,6 +23,8 @@ final class CircleDetailScreenModel {
     var isShowingDataSources = false
     /// The sign-in sheet, from the signed-out plan button.
     var isShowingSignIn = false
+    /// The item list post whose match confidence sheet is up.
+    var confidencePost: CatalogShinagakiPost?
 
     init(title: String) {
         self.title = title

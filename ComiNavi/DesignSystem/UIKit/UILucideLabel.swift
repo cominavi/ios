@@ -84,6 +84,32 @@ final class UILucideLabel: UIView {
 
     override var forFirstBaselineLayout: UIView { label }
     override var forLastBaselineLayout: UIView { label }
+
+    /// The title's first baseline, from this view's top, after layout.
+    var firstBaselineY: CGFloat { label.frame.minY + label.font.ascender }
+
+    /// The glyph and the gap after it, which do not shrink.
+    var fixedWidth: CGFloat { Self.iconDimension + Spacing.small }
+
+    /// The size at most `size.width` wide; the title wraps to fit.
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let text = label.sizeThatFits(CGSize(width: max(0, size.width - fixedWidth), height: .greatestFiniteMagnitude))
+        let firstLine = label.font.lineHeight
+        // The glyph is centered on the first line and may reach above it.
+        let iconTop = min(0, firstLine / 2 - Self.iconDimension / 2)
+        let iconBottom = firstLine / 2 + Self.iconDimension / 2
+        let height = max(text.height, iconBottom) - iconTop
+        return CGSize(width: fixedWidth + text.width, height: height)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = max(0, bounds.width - fixedWidth)
+        if label.preferredMaxLayoutWidth != width {
+            label.preferredMaxLayoutWidth = width
+            invalidateIntrinsicContentSize()
+        }
+    }
 }
 
 /// `StatusBadge` with the warning tone in UIKit: orange caption text on a
@@ -165,6 +191,22 @@ final class UITertiaryLinkButton: UIControl {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// The glyph and the gap after it, which do not shrink.
+    var fixedWidth: CGFloat { content.fixedWidth }
+
+    /// The size at most `size.width` wide: the title wraps, 8 pt above and
+    /// below it, at least 44 pt tall.
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let content = content.sizeThatFits(size)
+        return CGSize(width: content.width, height: max(HitArea.minimum, content.height + 2 * Spacing.small))
+    }
+
+    /// The title's first baseline, from this view's top, after layout.
+    var titleBaselineY: CGFloat {
+        layoutIfNeeded()
+        return content.frame.minY + content.firstBaselineY
     }
 
     override var isHighlighted: Bool {

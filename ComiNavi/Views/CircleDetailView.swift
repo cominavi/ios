@@ -125,7 +125,8 @@ struct CircleDetailView: View {
                 onOpenMap: openOnMap,
                 sections: sectionsContent(
                     onShowDataSources: { screenModel.isShowingDataSources = true },
-                    onOpenTag: { screenModel.openTag($0) }
+                    onOpenTag: { screenModel.openTag($0) },
+                    onShowConfidence: { screenModel.confidencePost = $0 }
                 )
             )
             .ignoresSafeArea()
@@ -146,6 +147,11 @@ struct CircleDetailView: View {
                     dataSource: dataSource,
                     favoriteColorLabelStore: favoriteColorLabelStore
                 )
+            }
+            // From SwiftUI, so the sheet keeps the system's glass.
+            .sheet(item: Bindable(screenModel).confidencePost) { post in
+                ShinagakiConfidenceSheet(post: post)
+                    .presentationDetents([.medium])
             },
             isShowingDataSources: Bindable(screenModel).isShowingDataSources,
             isShowingSignIn: Bindable(screenModel).isShowingSignIn
@@ -274,7 +280,8 @@ struct CircleDetailView: View {
     /// (`CircleDetailSectionsView`), in the order of `sections`.
     private func sectionsContent(
         onShowDataSources: @escaping () -> Void,
-        onOpenTag: @escaping (String) -> Void
+        onOpenTag: @escaping (String) -> Void,
+        onShowConfidence: @escaping (CatalogShinagakiPost) -> Void
     ) -> CircleDetailSectionsContent {
         CircleDetailSectionsContent(
             sharedPlans: showsSharedPlans ? sharedPlans.map { AnyView(SharedPlanCircleDetailSections(model: $0)) } : nil,
@@ -284,7 +291,8 @@ struct CircleDetailView: View {
                 ? (planModel, favoriteColorLabelStore)
                 : nil,
             withdrawal: withdrawalClaims,
-            shinagaki: shinagakiPosts.isEmpty ? nil : AnyView(CircleDetailShinagakiSection(posts: shinagakiPosts)),
+            shinagaki: shinagakiPosts,
+            onShowConfidence: onShowConfidence,
             about: hasAboutInformation
                 ? CircleDetailAbout(
                     publication: circle.bookName.nonBlank,
@@ -2018,12 +2026,30 @@ private struct ShinagakiConfidenceIndicator: View {
     }
 }
 
-private struct ShinagakiConfidenceSheet: View {
+struct ShinagakiConfidenceSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let postConfidence: CatalogConfidence
     let placementConfidence: CatalogConfidence
     let overallConfidence: CatalogConfidence
+
+    init(
+        postConfidence: CatalogConfidence,
+        placementConfidence: CatalogConfidence,
+        overallConfidence: CatalogConfidence
+    ) {
+        self.postConfidence = postConfidence
+        self.placementConfidence = placementConfidence
+        self.overallConfidence = overallConfidence
+    }
+
+    init(post: CatalogShinagakiPost) {
+        self.init(
+            postConfidence: post.postConfidence,
+            placementConfidence: post.placementConfidence,
+            overallConfidence: post.overallConfidence
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -2094,7 +2120,14 @@ private struct ShinagakiConfidenceSheet: View {
     }
 }
 
-private extension CatalogConfidence {
+extension CatalogShinagakiPost {
+    /// The lower of the post and placement confidences.
+    var overallConfidence: CatalogConfidence {
+        [postConfidence, placementConfidence].min { $0.indicatorRank < $1.indicatorRank } ?? .unmatched
+    }
+}
+
+extension CatalogConfidence {
     var indicatorColor: Color {
         switch self {
         case .high:
@@ -2300,7 +2333,7 @@ enum CircleHallGloss {
     }
 }
 
-private extension Optional where Wrapped == String {
+extension Optional where Wrapped == String {
     var nonBlank: String? {
         guard let value = self?.trimmingCharacters(in: .whitespacesAndNewlines),
               !value.isEmpty

@@ -12,7 +12,10 @@ struct CircleDetailSectionsContent {
     /// Public reports that the circle will not attend; the notice shows the
     /// first.
     var withdrawal: [CatalogAttendanceClaim]
-    var shinagaki: AnyView?
+    /// The item list posts.
+    var shinagaki: [CatalogShinagakiPost]
+    /// Shows a post's match confidence sheet.
+    var onShowConfidence: (CatalogShinagakiPost) -> Void
     var about: CircleDetailAbout?
     var showsEmptyState: Bool
     var onShowDataSources: () -> Void
@@ -29,14 +32,20 @@ struct CircleDetailAbout: Equatable {
 /// `CircleDetailSectionStack` and its bottom padding).
 @MainActor
 final class CircleDetailSectionsView: UIView {
-    var wrapEnvironment: (AnyView) -> AnyView = { $0 }
+    var wrapEnvironment: (AnyView) -> AnyView = { $0 } {
+        didSet { shinagaki.wrapEnvironment = wrapEnvironment }
+    }
+    /// Presents the item list's sheets.
+    var present: (UIViewController) -> Void = { _ in } {
+        didSet { shinagaki.present = present }
+    }
 
     private let stack = UIStackView()
     private let sharedPlans = SwiftUIIsland()
     private let tags = CircleDetailTagsSection()
     private let userPlan = CircleFavoriteSettingsSection()
     private let withdrawal = CircleWithdrawalNoticeView()
-    private let shinagaki = SwiftUIIsland()
+    private let shinagaki = CircleShinagakiSectionView()
     private let about = CircleDetailAboutSection()
     private let emptyState = UIInlineBanner(
         message: String(localized: "No item list or tags for this circle yet."),
@@ -62,12 +71,12 @@ final class CircleDetailSectionsView: UIView {
         // A plain UIControl sends touchUpInside, never primaryActionTriggered.
         dataSources.addAction(UIAction { [weak self] _ in self?.onShowDataSources() }, for: .touchUpInside)
         for view in [
-            sharedPlans.view, tags, userPlan, withdrawal, shinagaki.view,
+            sharedPlans.view, tags, userPlan, withdrawal, shinagaki,
             about, emptyState, dataSources,
         ] {
             stack.addArrangedSubview(view)
         }
-        for island in [sharedPlans, shinagaki] {
+        for island in [sharedPlans] {
             setUpSpacing(island)
         }
     }
@@ -79,7 +88,7 @@ final class CircleDetailSectionsView: UIView {
 
     /// Adds the islands' controllers to `parent`.
     func attach(to parent: UIViewController) {
-        for island in [sharedPlans, shinagaki] {
+        for island in [sharedPlans] {
             island.attach(to: parent)
         }
     }
@@ -92,7 +101,9 @@ final class CircleDetailSectionsView: UIView {
         if let plan = content.userPlan { userPlan.update(model: plan.model, labels: plan.labels) }
         withdrawal.isHidden = content.withdrawal.isEmpty
         if let claim = content.withdrawal.first { withdrawal.update(claim) }
-        show(content.shinagaki, in: shinagaki)
+        shinagaki.isHidden = content.shinagaki.isEmpty
+        shinagaki.onShowConfidence = content.onShowConfidence
+        shinagaki.update(posts: content.shinagaki)
         about.isHidden = content.about == nil
         if let text = content.about { about.update(text) }
         emptyState.isHidden = !content.showsEmptyState
@@ -434,10 +445,15 @@ final class UISelectableText: UILabel, UIEditMenuInteractionDelegate {
 /// message, in a card.
 @MainActor
 final class UIInlineBanner: UICardView {
-    init(message: String, icon: String) {
+    enum Tone {
+        case info
+        case warning
+    }
+
+    init(message: String, icon: String, tone: Tone = .info) {
         super.init(frame: .zero)
         let iconView = UIImageView(image: LucideIcon.uiImage(for: icon))
-        iconView.tintColor = .secondaryLabel
+        iconView.tintColor = tone == .warning ? .systemOrange : .secondaryLabel
         iconView.contentMode = .scaleAspectFit
         let label = UILabel()
         label.text = message
