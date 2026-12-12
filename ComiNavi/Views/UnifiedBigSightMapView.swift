@@ -663,7 +663,6 @@ final class UnifiedMapHostView: UIView {
     private var eventClock: Timer?
     /// The clock of the time windows; tests replace it.
     var now: () -> Date = Date.init
-    private let eventInformationChip = MapStatusChip(text: "")
     private var venueTablesCampusID: BigSightCampusScene.ID?
     private var venueTablesTask: Task<Void, Never>?
     let mapView = SKView(frame: .zero)
@@ -845,23 +844,7 @@ final class UnifiedMapHostView: UIView {
             : "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
         dataAttributionButton.accessibilityIdentifier = "map-data-attribution-button"
         dataAttributionButton.translatesAutoresizingMaskIntoConstraints = false
-        dataAttributionButton.menu = UIMenu(
-            title: String(localized: "Map data attribution"),
-            children: [
-                attributionAction(
-                    title: "OpenStreetMap US Tileservice",
-                    url: "https://tiles.openstreetmap.us"
-                ),
-                attributionAction(
-                    title: "OpenStreetMap contributors",
-                    url: "https://www.openstreetmap.org/copyright"
-                ),
-                attributionAction(title: "OpenMapTiles", url: "https://www.openmaptiles.org"),
-                attributionAction(title: "MapLibre", url: "https://maplibre.org"),
-            ] + (self.usesVectorBaseMap
-                ? [attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL)]
-                : [])
-        )
+        updateAttributionMenu()
         dataAttributionButton.showsMenuAsPrimaryAction = true
         addSubview(dataAttributionButton)
 
@@ -873,13 +856,10 @@ final class UnifiedMapHostView: UIView {
         statusChipStack.alignment = .leading
         statusChipStack.spacing = MapChromeLayout.controlSpacing
         statusChipStack.isUserInteractionEnabled = false
-        // The chips stack up from the bottom of the map; past AX1 the
-        // information line alone reaches under the top panel.
+        // The chips stack up from the bottom of the map; past AX1 they
+        // reach under the top panel.
         statusChipStack.maximumContentSizeCategory = .accessibilityMedium
         statusChipStack.translatesAutoresizingMaskIntoConstraints = false
-        eventInformationChip.accessibilityIdentifier = "map-event-layer-information"
-        eventInformationChip.isHidden = true
-        statusChipStack.addArrangedSubview(eventInformationChip)
         statusChipStack.addArrangedSubview(campusHintChip)
         statusChipStack.addArrangedSubview(basemapStatusChip)
         addSubview(statusChipStack)
@@ -1129,7 +1109,7 @@ final class UnifiedMapHostView: UIView {
         if layerChanged {
             eventLayerObject =
                 layer.flatMap { try? JSONSerialization.jsonObject(with: $0.data) as? [String: Any] } ?? [:]
-            updateEventInformation()
+            updateAttributionMenu()
         }
         eventTime = layer.flatMap { EventLayerFeatures.filterTime(layer: $0, day: eventDay, now: now()) }
         applyEventLayer()
@@ -1260,26 +1240,35 @@ final class UnifiedMapHostView: UIView {
         updateAccessibility(renderer: renderer, scope: renderer.scope)
     }
 
-    /// The fixed line under the map's chrome: the date of the official
-    /// information and that staff directions on the day take priority.
-    private func updateEventInformation() {
-        guard let eventLayer else {
-            eventInformationChip.text = ""
-            updateEventInformationVisibility()
-            return
+    /// The credits of the map data. With the event layer, the menu also
+    /// states the date of its official information and that staff
+    /// directions on the day take priority.
+    private func updateAttributionMenu() {
+        let credits = [
+            attributionAction(
+                title: "OpenStreetMap US Tileservice",
+                url: "https://tiles.openstreetmap.us"
+            ),
+            attributionAction(
+                title: "OpenStreetMap contributors",
+                url: "https://www.openstreetmap.org/copyright"
+            ),
+            attributionAction(title: "OpenMapTiles", url: "https://www.openmaptiles.org"),
+            attributionAction(title: "MapLibre", url: "https://maplibre.org"),
+        ] + (usesVectorBaseMap
+            ? [attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL)]
+            : [])
+        var children: [UIMenuElement] = [UIMenu(options: .displayInline, children: credits)]
+        if let eventLayer {
+            // Enabled, so that it reads at full contrast; a tap leaves the
+            // menu open on it.
+            let information = UIAction(
+                title: EventLayerFeatures.informationText(asOf: eventLayer.informationAsOf),
+                attributes: .keepsMenuPresented
+            ) { _ in }
+            children.append(UIMenu(options: .displayInline, children: [information]))
         }
-        eventInformationChip.text = EventLayerFeatures.informationText(asOf: eventLayer.informationAsOf)
-        updateEventInformationVisibility()
-    }
-
-    /// The line shows with the event layer, from the zoom at which its
-    /// entrances appear (`docs/design/map-vector.md`, "Zoom rules").
-    private func updateEventInformationVisibility() {
-        let zoom = requestedBasemapCamera?.zoomLevel ?? 0
-        let isHidden = eventLayer == nil || zoom < EventLayerFeatures.informationMinimumZoom
-        guard eventInformationChip.isHidden != isHidden else { return }
-        eventInformationChip.isHidden = isHidden
-        setNeedsLayout()
+        dataAttributionButton.menu = UIMenu(title: String(localized: "Map data attribution"), children: children)
     }
 
     /// The event layer feature drawn under `point`: an entrance or a route
@@ -1502,7 +1491,6 @@ final class UnifiedMapHostView: UIView {
     func updateBasemap(camera: UnifiedBasemapCamera) {
         requestedBasemapCamera = camera
         applyRequestedBasemapCamera()
-        updateEventInformationVisibility()
     }
 
     private func synchronizeBasemapFromScene() {

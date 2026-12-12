@@ -373,18 +373,16 @@ enum EventLayerFeatures {
         }
     }
 
-    // MARK: Information line
-
-    /// The zoom from which the information line shows, with the entrances.
-    static let informationMinimumZoom = 15.0
+    // MARK: Information statement
 
     /// "Official information as of Dec 4, 2026 · Staff directions on the day
-    /// take priority".
+    /// take priority". An event feature's callout and the map's data
+    /// attribution menu state it; the map canvas does not.
     static func informationText(asOf date: String, locale: Locale = .current) -> String {
         let shown = dateText(date, locale: locale)
         return String(
             localized: "Official information as of \(shown) · Staff directions on the day take priority",
-            comment: "A fixed line on the event map: the date of the official information it shows, and that staff on the day override it"
+            comment: "In an event map feature's detail and the map data credits: the date of the official information the event map shows, and that staff on the day override it"
         )
     }
 

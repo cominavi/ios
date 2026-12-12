@@ -212,7 +212,7 @@ The file is a GeoJSON FeatureCollection with these members at the top:
 | `schemaVersion` | integer | `1` | The app ignores a file with a higher version than it knows. |
 | `comiketNo` | integer | `109` | |
 | `publishedAt` | date-time | `"2026-12-20T09:00:00+09:00"` | When this version of the file was made. Used to pick the newer of cache and snapshot. |
-| `informationAsOf` | date | `"2026-12-18"` | The date of the newest official information in the file. The map shows it with "Staff directions on the day take priority". |
+| `informationAsOf` | date | `"2026-12-18"` | The date of the newest official information in the file. An event feature's callout and the map data credits show it with "Staff directions on the day take priority"; the map canvas does not. |
 | `days` | `[{day, date}]` | `[{"day": 1, "date": "2026-12-29"}]` | |
 | `tickets` | `[{id, name, entryTime?, source, checkedOn}]` | `{"id": "am", "name": {"ja": "午前入場券", "en": "Morning entry"}, "entryTime": "10:30"}` | The ticket types that features refer to. |
 | `pending` | `[{what, expectedBy?}]` | `{"what": "Station-to-queue routes", "expectedBy": "2026-12-20"}` | What is not yet published. Not drawn. |
@@ -362,7 +362,7 @@ The whole venue fits a phone screen at about zoom 15.5.
 | From zoom | What appears |
 |---|---|
 | 14 | Venue boundary (covers OpenStreetMap), buildings, hall outlines, stations |
-| 15 | Hall names (until 16, where tables replace them), entrances, the date line of the event layer |
+| 15 | Hall names (until 16, where tables replace them), entrances |
 | 15.5 | Walkways, queue areas, routes with direction arrows, hall purposes |
 | 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17) |
 | 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas |

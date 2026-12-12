@@ -363,6 +363,17 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(cosplay.when, "Day 3 · 10:30–16:00")
     }
 
+    func testEventFeatureDetailStatesTheInformationDate() throws {
+        let layer = try EventLayer.decode(fixtureData())
+        let entrance = try XCTUnwrap(layer.features.first { $0.featureClass == .entrance })
+        let detail = try XCTUnwrap(EventLayerFeatureDetail(
+            featureID: entrance.id, layer: layer, language: "en", locale: Locale(identifier: "en_US")))
+        let information = try XCTUnwrap(detail.information)
+        XCTAssertTrue(information.contains(EventLayerFeatures.dateText(layer.informationAsOf, locale: Locale(identifier: "en_US"))), information)
+        XCTAssertTrue(information.contains("Staff directions on the day take priority"), information)
+        XCTAssertFalse(information.contains(":"), "The statement names a date, not a time of day: \(information)")
+    }
+
     func testInformationLineNamesTheDate() {
         let text = EventLayerFeatures.informationText(asOf: "2026-12-04", locale: Locale(identifier: "en_US"))
         XCTAssertTrue(text.contains("Dec 4, 2026"), text)
