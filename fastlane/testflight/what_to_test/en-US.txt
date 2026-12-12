@@ -1,5 +1,6 @@
 What's new in this build:
 - Comic Market 109 (December 29–31): the catalog and the hall maps for East 1–3, East 7, West and South.
+- New Map (Beta): turn it on in Profile > Map and open ComiNavi again to try the new floor-by-floor venue map.
 - A downloaded catalog opens at once, also with a slow connection.
 - Invite-only entries offer Sign in with Apple beside Google. If an account is not on the invite list, the app explains why.
 - Shared Plans sync safely after a member is removed and added again. Edits made in between are kept for export.
