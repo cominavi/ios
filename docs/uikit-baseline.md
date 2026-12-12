@@ -136,6 +136,8 @@ builds it with optimizations into `build/uikit-baseline/`.
 | `overlay-keep` | `canvas`, but the manual compass overlay is compared |
 | `+kbd` | also the system keyboard. The focused field (`map-search-field`, `circle-private-note`) stays compared: placeholder, typed text and focus styling. Its caret blinks, which the settle loop's 1000-pixel allowance and the comparison's 0.1 % absorb. |
 
+The comparison masks the union of both sidecars' rectangles. Shots taken before the focused field stayed compared carry a `focused-field` rectangle in their sidecar, which would hide that field again; retake such a reference before comparing the `+kbd` states against it.
+
 Glass and material chrome blurs the canvas behind it, so chrome pixels over
 the map can vary with the tiles even when the chrome is right. Measure that
 noise on M01 across a few captures of one commit before choosing a per-state
