@@ -616,53 +616,7 @@ struct MapTrailingChrome: View {
     var body: some View {
         @Bindable var state = state
         VStack(alignment: .trailing, spacing: Spacing.small) {
-            if model.phase == .ready, model.scope == .venue, model.showsGenreOverlay {
-                MapLegendView(
-                    genrePlacements: model.genrePlacements,
-                    isExpanded: $state.isMapLegendExpanded
-                )
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    state.chromeFrames.legend = $0
-                }
-            }
-
-            if let facility = state.selectedFacility, model.phase == .ready {
-                MapFacilityCallout(facility: facility) {
-                    state.selectedFacility = nil
-                }
-            }
-
-            if !state.selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
-                let details = state.selectedVenueFacilities
-                if !details.isEmpty {
-                    MapEventFeatureCallout(
-                        details: details,
-                        maxHeight: state.chromeFrames.calloutMaxHeight(
-                            showsLegend: model.scope == .venue && model.showsGenreOverlay
-                        )
-                    ) {
-                        state.selectedVenueFacilityIDs = []
-                    }
-                }
-            }
-
-            if !state.selectedEventFeatureIDs.isEmpty, model.phase == .ready {
-                // Rechecked as the clock passes a time window, like the
-                // map: a detail shows only while its feature draws.
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    let details = state.selectedEventFeatures(at: context.date)
-                    if !details.isEmpty {
-                        MapEventFeatureCallout(
-                            details: details,
-                            maxHeight: state.chromeFrames.calloutMaxHeight(
-                                showsLegend: model.scope == .venue && model.showsGenreOverlay
-                            )
-                        ) {
-                            state.selectedEventFeatureIDs = []
-                        }
-                    }
-                }
-            }
+            MapTrailingCallouts(state: state)
 
             VStack(alignment: .trailing, spacing: Spacing.small) {
                 // Every level, whatever part of the venue is on screen, so
@@ -704,6 +658,66 @@ struct MapTrailingChrome: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
             state.chromeFrames.trailingColumn = $0
+        }
+    }
+}
+
+/// The genre legend and the open callouts at the top of the trailing
+/// column, above the level switcher and the location buttons. Several
+/// views, not one stack: the column's own spacing goes between them.
+struct MapTrailingCallouts: View {
+    let state: MapScreenState
+
+    private var model: MapScreenModel { state.model }
+
+    var body: some View {
+        @Bindable var state = state
+        if model.phase == .ready, model.scope == .venue, model.showsGenreOverlay {
+            MapLegendView(
+                genrePlacements: model.genrePlacements,
+                isExpanded: $state.isMapLegendExpanded
+            )
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                state.chromeFrames.legend = $0
+            }
+        }
+
+        if let facility = state.selectedFacility, model.phase == .ready {
+            MapFacilityCallout(facility: facility) {
+                state.selectedFacility = nil
+            }
+        }
+
+        if !state.selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
+            let details = state.selectedVenueFacilities
+            if !details.isEmpty {
+                MapEventFeatureCallout(
+                    details: details,
+                    maxHeight: state.chromeFrames.calloutMaxHeight(
+                        showsLegend: model.scope == .venue && model.showsGenreOverlay
+                    )
+                ) {
+                    state.selectedVenueFacilityIDs = []
+                }
+            }
+        }
+
+        if !state.selectedEventFeatureIDs.isEmpty, model.phase == .ready {
+            // Rechecked as the clock passes a time window, like the
+            // map: a detail shows only while its feature draws.
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                let details = state.selectedEventFeatures(at: context.date)
+                if !details.isEmpty {
+                    MapEventFeatureCallout(
+                        details: details,
+                        maxHeight: state.chromeFrames.calloutMaxHeight(
+                            showsLegend: model.scope == .venue && model.showsGenreOverlay
+                        )
+                    ) {
+                        state.selectedEventFeatureIDs = []
+                    }
+                }
+            }
         }
     }
 }

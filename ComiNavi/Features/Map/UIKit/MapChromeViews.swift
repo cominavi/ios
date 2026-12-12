@@ -71,9 +71,10 @@ extension LucideIcon {
 }
 
 /// A 44 pt round map control with one glyph (`MapChromeIconLabel`): primary,
-/// accent while active, tertiary while disabled.
+/// accent while active, tertiary while disabled. A button, so it can hold a
+/// menu that a touch and hold opens.
 @MainActor
-final class MapChromeIconButton: UIControl {
+final class MapChromeIconButton: UIButton {
     private let surface = MapChromeSurfaceView(shape: .circle)
     private let glyph = UIImageView()
     private var glyphSize: [NSLayoutConstraint] = []
@@ -132,6 +133,12 @@ final class MapChromeIconButton: UIControl {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// The constraints size the button; UIButton's own size comes from its
+    /// unused title.
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
     }
 
     private func updateColor() {
@@ -234,7 +241,7 @@ final class MapVenueMenuButton: UIButton {
 
 /// A stack view that takes no touches itself, only through its controls, so
 /// the map gets the gaps between them.
-final class MapPassthroughStackView: UIStackView {
+class MapPassthroughStackView: UIStackView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let view = super.hitTest(point, with: event)
         return view === self ? nil : view
