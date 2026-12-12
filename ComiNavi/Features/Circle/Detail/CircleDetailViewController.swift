@@ -94,6 +94,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     func update(sections content: CircleDetailSectionsContent) {
         loadViewIfNeeded()
         sections.wrapEnvironment = wrapEnvironment
+        sections.present = { [weak self] in self?.present($0, animated: true) }
         sections.update(content)
     }
 
@@ -105,6 +106,9 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemGroupedBackground
+        // SwiftUI keeps tints while a sheet or dialog is up; UIKit would dim
+        // them to grey.
+        view.tintAdjustmentMode = .normal
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.backgroundColor = .clear

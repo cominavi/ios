@@ -22,12 +22,19 @@ final class CircleXProfileCardView: UIControl {
     private var profile: CircleXProfile?
     private var prefersHandle = false
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .secondarySystemGroupedBackground
-        layer.cornerRadius = Radius.control
-        layer.cornerCurve = .continuous
-        layer.borderWidth = 0.5
+    /// Without chrome, the row alone: no fill, no hairline, no padding, as
+    /// above an item list post.
+    private let hasChrome: Bool
+
+    init(chrome: Bool = true) {
+        hasChrome = chrome
+        super.init(frame: .zero)
+        if chrome {
+            backgroundColor = .secondarySystemGroupedBackground
+            layer.cornerRadius = Radius.control
+            layer.cornerCurve = .continuous
+            layer.borderWidth = 0.5
+        }
 
         avatar.contentMode = .scaleAspectFill
         avatar.clipsToBounds = true
@@ -78,12 +85,23 @@ final class CircleXProfileCardView: UIControl {
         badgeSize = badge.widthAnchor.constraint(equalToConstant: 16)
         badgeIconSize = badgeIcon.widthAnchor.constraint(equalToConstant: 9)
         chevronSize = chevron.widthAnchor.constraint(equalToConstant: IconSize.caption)
+        if chrome {
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Spacing.medium),
+                trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: Spacing.medium),
+                row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Spacing.small),
+                row.centerYAnchor.constraint(equalTo: centerYAnchor),
+                heightAnchor.constraint(greaterThanOrEqualToConstant: HitArea.minimum),
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: trailingAnchor),
+                row.topAnchor.constraint(equalTo: topAnchor),
+                row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+        }
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Spacing.medium),
-            trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: Spacing.medium),
-            row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Spacing.small),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: HitArea.minimum),
             avatarSize,
             placeholderSize,
             avatar.heightAnchor.constraint(equalTo: avatar.widthAnchor),
@@ -105,7 +123,7 @@ final class CircleXProfileCardView: UIControl {
         isAccessibilityElement = true
         accessibilityTraits = .link
         accessibilityHint = String(localized: "Opens in your browser")
-        accessibilityIdentifier = "circle-x-profile-row"
+        if chrome { accessibilityIdentifier = "circle-x-profile-row" }
         addAction(UIAction { [weak self] _ in
             guard let url = self?.profile?.url else { return }
             self?.onOpen(url)
@@ -159,7 +177,7 @@ final class CircleXProfileCardView: UIControl {
         badgeIconSize.constant = LucideIcon.scaledDimension(9, scale: bodyScale)
         chevronSize.constant = LucideIcon.scaledDimension(IconSize.caption, scale: bodyScale)
         let hairline = UIColor.hairline.resolvedColor(with: traitCollection).cgColor
-        layer.borderColor = hairline
+        if hasChrome { layer.borderColor = hairline }
         avatar.layer.borderColor = hairline
         badge.layer.borderColor = hairline
         if let profile, !prefersHandle {
