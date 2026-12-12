@@ -38,11 +38,13 @@ struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
     }
 }
 
-/// The parts of the header that are still SwiftUI.
+/// The parts of the header that are still SwiftUI, and the actions.
 struct CircleDetailHeaderIslands {
     var xProfile: AnyView?
     var links: AnyView?
-    var actions: AnyView
+    var actions: CircleDetailActionsView.Content
+    var onToggleFavorite: () -> Void
+    var onSignIn: () -> Void
 }
 
 /// Circle details in UIKit (cominavi/cominavi#102). For now the content is
@@ -62,7 +64,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     private let header: CircleDetailHeaderView
     private let xProfileIsland = SwiftUIIsland()
     private let linksIsland = SwiftUIIsland()
-    private let actionsIsland = SwiftUIIsland()
+    private let actions = CircleDetailActionsView()
     private let content = UIHostingController(rootView: AnyView(EmptyView()))
     private var contentHeight: NSLayoutConstraint!
     private var contentLeading: NSLayoutConstraint!
@@ -74,7 +76,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             dataSource: dataSource,
             xProfile: xProfileIsland.view,
             links: linksIsland.view,
-            actions: actionsIsland.view
+            actions: actions
         )
         super.init(nibName: nil, bundle: nil)
     }
@@ -89,7 +91,9 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             linksIsland.setContent(wrapEnvironment(links))
         }
         header.setIslandVisibility(xProfile: islands.xProfile != nil, links: islands.links != nil)
-        actionsIsland.setContent(wrapEnvironment(islands.actions))
+        actions.onToggleFavorite = islands.onToggleFavorite
+        actions.onSignIn = islands.onSignIn
+        actions.update(islands.actions)
     }
 
     @available(*, unavailable)
@@ -115,7 +119,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         scrollView.accessibilityIdentifier = "circle-detail-screen"
         view.addSubview(scrollView)
 
-        for island in [xProfileIsland, linksIsland, actionsIsland] {
+        for island in [xProfileIsland, linksIsland] {
             island.attach(to: self)
         }
         header.onOpenMap = { [weak self] in self?.onOpenMap() }

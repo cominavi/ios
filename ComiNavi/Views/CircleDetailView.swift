@@ -306,15 +306,20 @@ struct CircleDetailView: View {
                 ))
             },
             links: otherLinks.isEmpty ? nil : AnyView(CircleDetailExternalLinksRow(links: otherLinks)),
-            actions: AnyView(
-                CircleDetailActionRow(
-                    isFavorite: planModel.isFavorite,
-                    isFavoriteUnavailable: isFavoriteUnavailable,
-                    sharedPlanAvailability: sharedPlanAvailability,
-                    onToggleFavorite: { planModel.toggleFavorite() },
-                    onSignIn: onSignIn
-                )
-            )
+            actions: CircleDetailActionsView.Content(
+                isFavorite: planModel.isFavorite,
+                isFavoriteUnavailable: isFavoriteUnavailable,
+                plan: {
+                    switch sharedPlanAvailability {
+                    case .available(let model): .available(model)
+                    case .unavailable: .unavailable
+                    case .signedOut: .signedOut
+                    case .hidden: .hidden
+                    }
+                }()
+            ),
+            onToggleFavorite: { planModel.toggleFavorite() },
+            onSignIn: onSignIn
         )
     }
 

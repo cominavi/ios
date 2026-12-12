@@ -61,6 +61,9 @@ final class CircleDetailHeaderView: UIView {
         super.init(frame: .zero)
 
         accessibilityIdentifier = "circle-detail-header"
+        // SwiftUI keeps the accent while a menu or a dialog is up; UIKit
+        // would dim every tint in the header to gray.
+        tintAdjustmentMode = .normal
 
         rootStack.axis = .vertical
         rootStack.alignment = .fill
