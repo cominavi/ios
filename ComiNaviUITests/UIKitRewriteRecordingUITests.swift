@@ -110,7 +110,7 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
             // Opening a circle always shows the sheet at the 0.62 detent.
             // From there to the large detent and back, each drag ending on
             // a detent's position.
-            let screenHeight = app.frame.height
+            let screenHeight = app.windows.firstMatch.frame.height
             let sheetFrame = app.descendants(matching: .any)
                 .matching(identifier: "map-circle-sheet").firstMatch.frame
             let detentTop = sheetFrame.minY
@@ -339,9 +339,12 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
     /// The screen point at the centre of `element`, resolved now, so that a
     /// tap on it in an interval queries nothing.
     @MainActor
+    /// Points are offset from the app's window, not from the app: on an
+    /// unfolded iPhone Duo the app element's frame is the cover display's,
+    /// and taps offset from it do not land (docs/uikit-baseline.md).
     private func center(_ app: XCUIApplication, _ element: XCUIElement) -> XCUICoordinate {
         let frame = element.frame
-        return app.coordinate(withNormalizedOffset: .zero)
+        return app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.midX, dy: frame.midY))
     }
 
@@ -370,7 +373,7 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
     /// the end so that the sheet stays where the finger stops.
     @MainActor
     private func drag(_ app: XCUIApplication, x: CGFloat, from: CGFloat, to: CGFloat) {
-        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: x, dy: from)).press(
             forDuration: 0.1,
             thenDragTo: origin.withOffset(CGVector(dx: x, dy: to)),
@@ -383,7 +386,7 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
     /// pause for the scroll to settle.
     @MainActor
     private func swipeUp(_ app: XCUIApplication, _ frame: CGRect) {
-        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.75)).press(
             forDuration: 0.05,
             thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.25)),
