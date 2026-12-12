@@ -13,12 +13,36 @@ import XCTest
 /// Interest' --all-processes`. Each interval is also printed as
 /// `RECORDING begin|end <action> #<n> <wall clock>`.
 ///
+/// Every query of the accessibility tree costs the app main-thread time, in
+/// proportion to the size of its tree, which the rewrite changes. So an
+/// interval holds only gestures at coordinates resolved before it begins and
+/// the wait for its end condition, one specific identifier. Everything that
+/// finds an element or puts the screen back into the same state for the next
+/// repetition runs between intervals.
+///
+/// Needs a build in which `DEBUG` is defined (the scenario and UI testing
+/// launch flags exist only there); for the device, Staging with
+/// `SWIFT_ACTIVE_COMPILATION_CONDITIONS='COMINAVI_STAGING DEBUG'`.
+///
 /// Opt-in: without `COMINAVI_RECORDING` every method is skipped (pass
 /// `TEST_RUNNER_COMINAVI_RECORDING=1` to xcodebuild), and UISmoke lists the
 /// class in `skippedTests`. The pauses are part of the input, like a
 /// person's between actions, not waits for a result.
 final class UIKitRewriteRecordingUITests: XCTestCase {
     private let signposter = OSSignposter(subsystem: "app.cominavi.recording", category: .pointsOfInterest)
+
+    /// Typed into map search. In the demo catalog (C104) it is a space code
+    /// with four results: on day 1 table 西あ01, smycke (a, circle 9719) and
+    /// GLOOMY SUNDAY (b, 9720), two circles and so two cards in the circle
+    /// sheet; on day 2 みずきちゃんくらぶ at a+b. While it is typed, "あ"
+    /// matches thousands of circles and "あ0" none, and neither lists 9719,
+    /// so the row of 9719 appears only for the whole query.
+    private static let searchQuery = "あ01"
+    private static let searchResult = "map-search-result-1-circle-9719"
+
+    /// The circle sheet's smaller detent, `.fraction(0.62)` of the large
+    /// detent's height (MapView).
+    private static let sheetDetentFraction: CGFloat = 0.62
 
     override func setUpWithError() throws {
         guard ProcessInfo.processInfo.environment["COMINAVI_RECORDING"] != nil else {
@@ -48,38 +72,62 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         // Before the circle sheet: closing it leaves the map on the table,
         // away from the campus where the tower is.
         let tower = app.buttons["map-facility-conference-tower"]
+        let calloutClose = app.buttons["map-facility-callout-close"]
         for n in 1...3 {
+            XCTAssertTrue(tower.waitForExistence(timeout: 10))
+            let towerPoint = center(app, tower)
             try action("facility-callout", n) {
-                XCTAssertTrue(tower.waitForExistence(timeout: 10))
-                tower.tap()
-                XCTAssertTrue(element(app, "map-facility-callout").waitForExistence(timeout: 10))
+                towerPoint.tap()
+                XCTAssertTrue(calloutClose.waitForExistence(timeout: 10))
                 pause(1.5)
-                app.buttons["map-facility-callout-close"].tap()
-                XCTAssertTrue(element(app, "map-facility-callout").waitForNonExistence(timeout: 10))
+                calloutClose.tap()
+                XCTAssertTrue(calloutClose.waitForNonExistence(timeout: 10))
                 pause(1)
             }
             pause(1)
         }
 
-        let sheet = element(app, "map-circle-sheet")
+        let searchButton = app.buttons["map-search-button"]
+        XCTAssertTrue(searchButton.waitForExistence(timeout: 10))
+        resetSearch(app)
+        let searchButtonPoint = center(app, searchButton)
+        let result = app.buttons[Self.searchResult]
+        let sheetClose = app.buttons["map-circle-sheet-close"]
         for n in 1...3 {
+            // Each repetition starts with search closed and its query empty.
             try action("search", n) {
-                try search(app, "あ01")
+                searchButtonPoint.tap()
+                app.typeText(Self.searchQuery)
+                XCTAssertTrue(result.waitForExistence(timeout: 30))
                 pause(1)
             }
+            let resultPoint = center(app, result)
             try action("open-circle-sheet", n) {
-                firstSearchResult(app).tap()
-                XCTAssertTrue(sheet.waitForExistence(timeout: 60))
+                resultPoint.tap()
+                XCTAssertTrue(sheetClose.waitForExistence(timeout: 60))
                 pause(2)
             }
+            // Opening a circle always shows the sheet at the 0.62 detent.
+            // From there to the large detent and back, each drag ending on
+            // a detent's position.
+            let screenHeight = app.frame.height
+            let sheetFrame = app.descendants(matching: .any)
+                .matching(identifier: "map-circle-sheet").firstMatch.frame
+            let detentTop = sheetFrame.minY
+            XCTAssertTrue(
+                (screenHeight * 0.2...screenHeight * 0.5).contains(detentTop),
+                "The circle sheet's top, \(detentTop) of \(screenHeight), is not at the 0.62 detent"
+            )
+            let largeTop = screenHeight - (screenHeight - detentTop) / Self.sheetDetentFraction
             try action("sheet-detent", n) {
-                dragSheet(app, sheet, toY: 80)
+                drag(app, x: sheetFrame.midX, from: detentTop + 8, to: largeTop + 8)
                 pause(1.5)
-                dragSheet(app, sheet, toY: app.frame.height * 0.45)
+                drag(app, x: sheetFrame.midX, from: largeTop + 8, to: detentTop + 8)
                 pause(1.5)
             }
-            app.buttons["map-circle-sheet-close"].tap()
-            XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+            sheetClose.tap()
+            XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 10))
+            resetSearch(app)
             pause(2)
         }
 
@@ -89,11 +137,17 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         vector.launch()
         XCTAssertTrue(element(vector, "map-level-switcher").waitForExistence(timeout: 120))
         pause(5)
+        let level2 = vector.buttons["map-level-2"]
+        let level1 = vector.buttons["map-level-1"]
+        XCTAssertTrue(level2.waitForExistence(timeout: 10))
+        XCTAssertTrue(level1.waitForExistence(timeout: 10))
+        let level2Point = center(vector, level2)
+        let level1Point = center(vector, level1)
         for n in 1...3 {
             try action("change-level", n) {
-                vector.buttons["map-level-2"].tap()
+                level2Point.tap()
                 pause(2)
-                vector.buttons["map-level-1"].tap()
+                level1Point.tap()
                 pause(2)
             }
             pause(1)
@@ -111,6 +165,7 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
             [
                 "-cominavi-scenario", "signed-in",
                 "-cominavi-scenario-enrichment", "YES",
+                "-cominavi-ui-testing-hide-debugger",
                 "-cominavi-ui-testing-day", "1",
                 "-cominavi-ui-testing-open-circle", "9721",
                 "-cominavi.map.venueLevel", "1",
@@ -123,9 +178,19 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 120))
         pause(3)
 
+        // Swipes on the middle of the page, at coordinates. How many reach
+        // the end is counted once, outside the intervals, and printed so
+        // two builds' inputs can be compared.
+        let pageFrame = page.frame
+        let swipesToEnd = countSwipesToEnd(app, pageFrame)
+        print("RECORDING scroll-to-end swipes \(swipesToEnd + 1)")
+        scrollToTop(app, page)
+        pause(1)
         for n in 1...3 {
             try action("scroll-to-end", n) {
-                scrollToEnd(app, page)
+                for _ in 0...swipesToEnd {
+                    swipeUp(app, pageFrame)
+                }
                 pause(1)
             }
             scrollToTop(app, page)
@@ -134,17 +199,20 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
 
         let gallery = element(app, "shinagaki-media-gallery")
         let lightbox = element(app, "shinagaki-lightbox")
+        let lightboxClose = app.buttons["shinagaki-lightbox-close"]
+        let preview = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "shinagaki-image-preview-")
+        ).firstMatch
         for n in 1...3 {
             scroll(page, until: gallery)
             pause(1)
+            XCTAssertTrue(preview.waitForExistence(timeout: 10))
+            let previewPoint = center(app, preview)
             try action("open-gallery", n) {
-                let preview = app.descendants(matching: .any).matching(
-                    NSPredicate(format: "identifier BEGINSWITH %@", "shinagaki-image-preview-")
-                ).firstMatch
-                preview.tap()
+                previewPoint.tap()
                 XCTAssertTrue(lightbox.waitForExistence(timeout: 10))
                 pause(1.5)
-                app.buttons["shinagaki-lightbox-close"].tap()
+                lightboxClose.tap()
                 XCTAssertTrue(lightbox.waitForNonExistence(timeout: 10))
                 pause(1)
             }
@@ -157,13 +225,14 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         scrollToTop(app, page)
         pause(1)
         let favorite = app.buttons["circle-favorite-action"]
+        XCTAssertTrue(favorite.waitForExistence(timeout: 10))
+        let favoritePoint = center(app, favorite)
         for n in 1...3 {
             try action("toggle-favorite", n) {
-                XCTAssertTrue(favorite.waitForExistence(timeout: 10))
-                favorite.tap()
+                favoritePoint.tap()
                 XCTAssertTrue(favorite.wait(for: \.isSelected, toEqual: true, timeout: 10))
                 pause(2)
-                favorite.tap()
+                favoritePoint.tap()
                 XCTAssertTrue(favorite.wait(for: \.isSelected, toEqual: false, timeout: 10))
                 pause(2)
             }
@@ -174,11 +243,12 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         let cell = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "explore-gallery-circle-")
         ).firstMatch
-        XCTAssertTrue(cell.waitForExistence(timeout: 30))
         pause(2)
         for n in 1...3 {
+            XCTAssertTrue(cell.waitForExistence(timeout: 30))
+            let cellPoint = center(app, cell)
             try action("open-from-explore", n) {
-                cell.tap()
+                cellPoint.tap()
                 XCTAssertTrue(page.waitForExistence(timeout: 10))
                 pause(2)
             }
@@ -190,21 +260,35 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         let mapTab = app.tabBars.buttons["Map"]
         mapTab.tap()
         XCTAssertTrue(mapTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
-        XCTAssertTrue(element(app, "map-search-button").waitForExistence(timeout: 120))
+        let searchButton = app.buttons["map-search-button"]
+        XCTAssertTrue(searchButton.waitForExistence(timeout: 120))
         pause(5)
-        try search(app, "あ01")
-        firstSearchResult(app).tap()
-        let artwork = app.descendants(matching: .any)["map-circle-artwork-a"]
-        XCTAssertTrue(artwork.waitForExistence(timeout: 60))
-        pause(2)
+        resetSearch(app)
+        // Card a of 西あ01, smycke: one circle, so the card opens its page
+        // only when tapped (a combined a+b card opens it by itself).
+        let artwork = app.buttons["map-circle-artwork-a"]
+        let sheetClose = app.buttons["map-circle-sheet-close"]
         for n in 1...3 {
+            // Each repetition opens a new circle sheet, which starts at the
+            // 0.62 detent; opening the page then expands it to large.
+            searchButton.tap()
+            app.typeText(Self.searchQuery)
+            let result = app.buttons[Self.searchResult]
+            XCTAssertTrue(result.waitForExistence(timeout: 30))
+            result.tap()
+            XCTAssertTrue(artwork.waitForExistence(timeout: 60))
+            pause(2)
+            let artworkPoint = center(app, artwork)
             try action("open-from-map-sheet", n) {
-                artwork.tap()
+                artworkPoint.tap()
                 XCTAssertTrue(page.waitForExistence(timeout: 10))
                 pause(2)
             }
             back(app)
-            XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+            XCTAssertTrue(sheetClose.waitForExistence(timeout: 10))
+            sheetClose.tap()
+            XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 10))
+            resetSearch(app)
             pause(2)
         }
     }
@@ -216,6 +300,7 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
     private static func mapArguments(vector: Bool) -> [String] {
         [
             "-cominavi-scenario", "team",
+            "-cominavi-ui-testing-hide-debugger",
             "-cominavi.map.vectorBaseMap", vector ? "YES" : "NO",
             "-cominavi.map.venueLevel", "1",
             "-cominavi-ui-testing-day", "1",
@@ -251,60 +336,75 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         app.descendants(matching: .any)[identifier]
     }
 
-    /// Opens the map search, empties the field and types `text` until the
-    /// results are listed.
+    /// The screen point at the centre of `element`, resolved now, so that a
+    /// tap on it in an interval queries nothing.
     @MainActor
-    private func search(_ app: XCUIApplication, _ text: String) throws {
-        app.buttons["map-search-button"].tap()
-        let field = element(app, "map-search-field")
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+    private func center(_ app: XCUIApplication, _ element: XCUIElement) -> XCUICoordinate {
+        let frame = element.frame
+        return app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+    }
+
+    /// Puts map search into the state each repetition starts from: closed,
+    /// with an empty query. Closing search keeps its query and opening it
+    /// restores the query, so the query is cleared with search open.
+    @MainActor
+    private func resetSearch(_ app: XCUIApplication) {
+        let button = app.buttons["map-search-button"]
+        let field = app.textFields["map-search-field"]
         let clear = app.buttons["map-search-clear"]
-        if clear.exists, clear.isHittable {
+        if !field.exists {
+            button.tap()
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        // The field shows the kept query a moment after it appears.
+        if clear.waitForExistence(timeout: 3) {
             clear.tap()
+            XCTAssertTrue(clear.waitForNonExistence(timeout: 10))
         }
-        if !app.keyboards.firstMatch.exists {
-            field.tap()
-        }
-        field.typeText(text)
-        XCTAssertTrue(element(app, "map-search-results").waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10))
     }
 
+    /// Drags at `x` from `from` to `to` in screen points, slowly, holding at
+    /// the end so that the sheet stays where the finger stops.
     @MainActor
-    private func firstSearchResult(_ app: XCUIApplication) -> XCUIElement {
-        let result = app.buttons.matching(
-            NSPredicate(
-                format: "identifier BEGINSWITH %@ AND NOT identifier BEGINSWITH %@",
-                "map-search-result-", "map-search-result-level-"
-            )
-        ).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 30))
-        return result
-    }
-
-    /// Drags the sheet by its top edge to `y` in screen points.
-    @MainActor
-    private func dragSheet(_ app: XCUIApplication, _ sheet: XCUIElement, toY y: CGFloat) {
-        let frame = sheet.frame
+    private func drag(_ app: XCUIApplication, x: CGFloat, from: CGFloat, to: CGFloat) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 8)).press(
+        origin.withOffset(CGVector(dx: x, dy: from)).press(
             forDuration: 0.1,
-            thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: y)),
+            thenDragTo: origin.withOffset(CGVector(dx: x, dy: to)),
             withVelocity: .slow,
             thenHoldForDuration: 0.3
         )
     }
 
-    /// Swipes up until the data sources button, near the page's end, is on
-    /// screen, then once more to the end.
+    /// One fast upward swipe over the middle half of `frame`, then a fixed
+    /// pause for the scroll to settle.
     @MainActor
-    private func scrollToEnd(_ app: XCUIApplication, _ page: XCUIElement) {
+    private func swipeUp(_ app: XCUIApplication, _ frame: CGRect) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.75)).press(
+            forDuration: 0.05,
+            thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.25)),
+            withVelocity: .fast,
+            thenHoldForDuration: 0
+        )
+        pause(0.5)
+    }
+
+    /// The swipes from the top of the page until the data sources button,
+    /// near its end, is on screen.
+    @MainActor
+    private func countSwipesToEnd(_ app: XCUIApplication, _ frame: CGRect) -> Int {
         let end = app.buttons["circle-data-sources-button"]
         var swipes = 0
         while !(end.exists && end.isHittable), swipes < 15 {
-            page.swipeUp()
+            swipeUp(app, frame)
             swipes += 1
         }
-        page.swipeUp()
+        XCTAssertTrue(end.isHittable, "The data sources button is not on screen after \(swipes) swipes")
+        return swipes
     }
 
     @MainActor
@@ -327,14 +427,12 @@ final class UIKitRewriteRecordingUITests: XCTestCase {
         }
     }
 
-    /// The navigation bar's back button of the frontmost page.
+    /// The navigation bar's back button of the frontmost page. Fails rather
+    /// than tap another button when there is none.
     @MainActor
     private func back(_ app: XCUIApplication) {
         let button = app.navigationBars.buttons["BackButton"].firstMatch
-        if button.waitForExistence(timeout: 5) {
-            button.tap()
-        } else {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No navigation bar back button (BackButton)")
+        button.tap()
     }
 }
