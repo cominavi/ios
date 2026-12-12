@@ -55,7 +55,10 @@ status bar to 9:41 with full battery and bars, runs the tests with timeouts
 off once per appearance (setting the simulator to it with
 `xcrun simctl ui <udid> appearance` first), clears the status bar, and prints each state's reach and settle times
 and the shots and failures per folder. It
-exits 1 when a state failed. `--help` lists every option.
+exits 1 when a state failed or a run wrote no shots. A watchdog stops the build,
+or an appearance's test run, after `COMINAVI_BASELINE_WATCHDOG` seconds
+(default 7200), and stops an xcodebuild that stays alive 60 s after its tests
+ended, as `Scripts/test` does. `--help` lists every option.
 
 Inside the test, these variables (passed as `TEST_RUNNER_<name>`) choose the
 run: `BASELINE_DIR`, `BASELINE_STATES` (ids or prefixes; `@layout`),
@@ -122,7 +125,7 @@ the sizes differ, or when the candidate lacks the shot. Masks are the union of
 both sidecars; a missing or unreadable sidecar adds none, and the table says so. The tool writes `<state>.diff.png` (candidate in grey,
 differences red, masks blue) and `index.html` into
 `<candidate>/_compare-<baseline name>/`, prints a table, and exits 1 on any
-failure. It is a Swift program using only ImageIO and CoreGraphics; the wrapper
+failure or when no baseline shot is selected, and 2 when a folder is missing. It is a Swift program using only ImageIO and CoreGraphics; the wrapper
 builds it with optimizations into `build/uikit-baseline/`.
 
 ## Masks
