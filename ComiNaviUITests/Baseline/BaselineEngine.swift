@@ -13,7 +13,12 @@ struct BaselineConfiguration {
     /// Empty: every state.
     let stateFilter: [String]
     let languages: [BaselineLanguage]
-    let appearances: [BaselineAppearance]
+    /// `BASELINE_APPEARANCES`: the one appearance of this run, `light` or
+    /// `dark` (unset: `light`). The host sets the simulator to it before the
+    /// run (`xcrun simctl ui <udid> appearance`); the engine never switches
+    /// it and fails the run when the simulator is in the other appearance.
+    /// Scripts/uikit-baseline/capture runs one xcodebuild per appearance.
+    let appearance: BaselineAppearance
     /// `BASELINE_CONTENT_SIZE`: a `UIContentSizeCategory` name such as
     /// `UICTContentSizeCategoryAccessibilityXL` (or `AccessibilityXL`).
     /// Unset: `UICTContentSizeCategoryL`, passed explicitly.
@@ -44,13 +49,15 @@ struct BaselineConfiguration {
                 return language
             }
         let appearanceTokens = list("BASELINE_APPEARANCES")
-        let appearances = try (appearanceTokens.isEmpty ? BaselineAppearance.allCases.map(\.rawValue) : appearanceTokens)
-            .map { token in
-                guard let appearance = BaselineAppearance(rawValue: token) else {
-                    throw SnapshotDriver.Failure("BASELINE_APPEARANCES: unknown appearance \(token); use light, dark")
-                }
-                return appearance
-            }
+        guard appearanceTokens.count <= 1 else {
+            throw SnapshotDriver.Failure(
+                "BASELINE_APPEARANCES: one appearance per run, not \(appearanceTokens.joined(separator: ","))"
+            )
+        }
+        let appearanceToken = appearanceTokens.first ?? BaselineAppearance.light.rawValue
+        guard let appearance = BaselineAppearance(rawValue: appearanceToken) else {
+            throw SnapshotDriver.Failure("BASELINE_APPEARANCES: unknown appearance \(appearanceToken); use light or dark")
+        }
         let contentSize = environment["BASELINE_CONTENT_SIZE"].flatMap { name -> String? in
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty { return nil }
@@ -61,7 +68,7 @@ struct BaselineConfiguration {
             directory: URL(fileURLWithPath: path),
             stateFilter: list("BASELINE_STATES"),
             languages: languages,
-            appearances: appearances,
+            appearance: appearance,
             contentSize: contentSize,
             extraArguments: (environment["BASELINE_EXTRA_ARGS"] ?? "").split(separator: " ").map(String.init),
             commit: environment["BASELINE_COMMIT"] ?? "unknown",
@@ -77,7 +84,7 @@ struct BaselineConfiguration {
     }
 
     /// `<device>/<lang>-<appearance>[-<content size>]`
-    func folder(_ language: BaselineLanguage, _ appearance: BaselineAppearance) -> URL {
+    func folder(_ language: BaselineLanguage) -> URL {
         var name = "\(language.rawValue)-\(appearance.rawValue)"
         if let contentSize {
             name += "-" + contentSize.replacingOccurrences(of: "UICTContentSizeCategory", with: "")
@@ -92,13 +99,10 @@ struct BaselineConfiguration {
 }
 
 /// Launches, drives, settles and shoots the states of one group, in every
-/// language and appearance of the configuration.
+/// language of the configuration and in its one appearance.
 ///
 /// Launches are kept few: a state that starts `.after` the state just shot
-/// continues in the same app, and a state is shot in the other appearance by
-/// switching `XCUIDevice.shared.appearance` in place (unless it says that is
-/// unsafe). Whatever is left is shot in a later pass that launches in that
-/// appearance.
+/// continues in the same app.
 @MainActor
 final class BaselineEngine {
     private let configuration: BaselineConfiguration
@@ -124,49 +128,42 @@ final class BaselineEngine {
 
     func run(_ group: BaselineGroup) throws {
         let states = BaselineCatalog.all.filter { $0.group == group && configuration.selects($0) }
+        let filter = configuration.stateFilter.isEmpty ? "all" : configuration.stateFilter.joined(separator: ",")
+        print("BASELINE \(group.rawValue): BASELINE_STATES \(filter) selects \(states.count) states: "
+            + (states.isEmpty ? "none" : states.map(\.id).joined(separator: " ")))
         guard !states.isEmpty else {
             throw XCTSkip("BASELINE_STATES selects no state of \(group.rawValue)")
         }
-        var done = Set<String>()
-        func key(_ state: BaselineState, _ language: BaselineLanguage, _ appearance: BaselineAppearance) -> String {
-            "\(state.id)|\(language.rawValue)|\(appearance.rawValue)"
+        // Apps launched right after an in-test appearance switch can still
+        // come up in the old appearance, so the host sets it before the run
+        // and the engine only checks it. A simulator that never had its
+        // appearance set reports `unspecified`, which is light.
+        let device = XCUIDevice.shared.appearance
+        guard device == configuration.appearance.device
+            || (device == .unspecified && configuration.appearance == .light)
+        else {
+            throw SnapshotDriver.Failure(
+                "the simulator is not in \(configuration.appearance.rawValue) appearance; "
+                    + "set it with xcrun simctl ui <udid> appearance \(configuration.appearance.rawValue)"
+            )
         }
-        defer {
-            XCUIDevice.shared.appearance = .light
-            XCUIDevice.shared.orientation = .portrait
-        }
-        let appearances = configuration.appearances
-        for (pass, appearance) in appearances.enumerated() {
-            XCUIDevice.shared.appearance = appearance.device
-            for language in configuration.languages {
-                self.language = language
-                position = nil
-                app?.terminate()
-                app = nil
-                for state in states where !done.contains(key(state, language, appearance)) {
-                    // Later appearances this state can switch to in place.
-                    let inPlace = state.switchesAppearanceInPlace
-                        ? appearances[(pass + 1)...].filter { !done.contains(key(state, language, $0)) }
-                        : []
-                    let targets = [appearance] + inPlace
-                    do {
-                        let reachStarted = Date()
-                        try reach(state)
-                        let reachSeconds = Date().timeIntervalSince(reachStarted)
-                        for (index, target) in targets.enumerated() {
-                            if index > 0 { XCUIDevice.shared.appearance = target.device }
-                            try shoot(state, appearance: target, reachSeconds: index == 0 ? reachSeconds : 0)
-                            done.insert(key(state, language, target))
-                        }
-                        if targets.count > 1 { XCUIDevice.shared.appearance = appearance.device }
-                        position = state.id
-                    } catch {
-                        fail(state, appearance: appearance, error: error)
-                        position = nil
-                        app?.terminate()
-                        app = nil
-                        if targets.count > 1 { XCUIDevice.shared.appearance = appearance.device }
-                    }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for language in configuration.languages {
+            self.language = language
+            position = nil
+            app?.terminate()
+            app = nil
+            for state in states {
+                do {
+                    let reachStarted = Date()
+                    try reach(state)
+                    try shoot(state, reachSeconds: Date().timeIntervalSince(reachStarted))
+                    position = state.id
+                } catch {
+                    fail(state, error: error)
+                    position = nil
+                    app?.terminate()
+                    app = nil
                 }
             }
         }
@@ -224,6 +221,7 @@ final class BaselineEngine {
         ]
         arguments += configuration.extraArguments
         let app = XCUIApplication.cominavi(arguments, language: language.testLanguage, initialTab: launch.tab)
+        app.launchEnvironment.merge(launch.environment) { _, new in new }
         self.app = app
         app.launch()
         for selector in launch.ready {
@@ -253,6 +251,14 @@ final class BaselineEngine {
             driver.app.typeText(text)
         case .wait(let selector, let timeout):
             _ = try resolve(selector, timeout: timeout)
+        case .waitKeyboardGone(let timeout):
+            let deadline = Date().addingTimeInterval(timeout)
+            while try driver.firstMatch(in: driver.snapshot(), where: { $0.elementType == .keyboard }) != nil {
+                guard Date() < deadline else {
+                    throw SnapshotDriver.Failure("the keyboard is still up after \(timeout)s")
+                }
+                Thread.sleep(forTimeInterval: 0.2)
+            }
         case .waitGone(let selector, let timeout):
             let deadline = Date().addingTimeInterval(timeout)
             while try find(selector, in: driver.snapshot()) != nil {
@@ -396,7 +402,6 @@ final class BaselineEngine {
     ]
     private static let canvasIDs: Set<String> = ["unified-map-canvas", "campus-map-canvas"]
     private static let sheetIDs = ["map-circle-sheet", "where-am-i-flow", "current-location-sheet"]
-    private static let focusedFieldIDs: Set<String> = ["map-search-field", "circle-private-note"]
 
     struct MaskRect {
         let rect: CGRect
@@ -444,10 +449,6 @@ final class BaselineEngine {
         }
         if mask.keyboard {
             result += elements.filter { $0.elementType == .keyboard }.map { MaskRect(rect: $0.frame, reason: "keyboard") }
-            // 12 pt beyond the field: a Liquid Glass panel next to it
-            // refracts the blinking caret along its near edge.
-            result += elements.filter { Self.focusedFieldIDs.contains($0.identifier) }
-                .map { MaskRect(rect: $0.frame.insetBy(dx: 0, dy: -12), reason: "focused-field") }
         }
         return result
     }
@@ -485,12 +486,17 @@ final class BaselineEngine {
         let seconds: TimeInterval
     }
 
-    /// `reachSeconds`: how long the launch and the steps to this state took
-    /// (0 when the shot only switched the appearance), for the sidecar.
-    private func shoot(_ state: BaselineState, appearance: BaselineAppearance, reachSeconds: TimeInterval) throws {
+    /// `reachSeconds`: how long the launch and the steps to this state took,
+    /// for the sidecar.
+    private func shoot(_ state: BaselineState, reachSeconds: TimeInterval) throws {
         let app = try driver.app
-        let folder = configuration.folder(language, appearance)
+        let folder = configuration.folder(language)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A state with a keyboard mask shows the keyboard. Before it is up
+        // the screen can hold still long enough to settle.
+        if state.mask.keyboard { try requireKeyboard() }
+        // The focused field's caret blinks in a state with a keyboard.
+        let allowedPixels = state.mask.keyboard ? BaselineSettle.caretPixels : 0
         let started = Date()
         var captures: [Capture] = []
         var masks = try maskRects(state.mask)
@@ -506,7 +512,7 @@ final class BaselineEngine {
                 let shot = BaselineShot(app)
                 var pixels = MaskedPixels(shot.image, masking: masks.map(\.rect))
                 let now = Date()
-                if let previous, previous.matches(pixels, tolerance: 2) {
+                if let previous, previous.matches(pixels, tolerance: 2, allowedPixels: allowedPixels) {
                     if now.timeIntervalSince(lastChange) >= state.settle.stableFor {
                         result = Capture(shot: shot, settled: true, seconds: now.timeIntervalSince(started))
                     }
@@ -543,7 +549,8 @@ final class BaselineEngine {
             "group": state.group.rawValue,
             "device": configuration.device,
             "language": language.rawValue,
-            "appearance": appearance.rawValue,
+            "appearance": configuration.appearance.rawValue,
+            "timeZone": app.launchEnvironment["TZ"] ?? "",
             "contentSize": configuration.contentSize ?? BaselineConfiguration.defaultContentSize,
             "commit": configuration.commit,
             "extraArguments": configuration.extraArguments,
@@ -592,10 +599,10 @@ final class BaselineEngine {
 
     // MARK: - Failures
 
-    private func fail(_ state: BaselineState, appearance: BaselineAppearance, error: Error) {
-        let message = "\(state.id) [\(language.rawValue)-\(appearance.rawValue)]: \(error)"
+    private func fail(_ state: BaselineState, error: Error) {
+        let message = "\(state.id) [\(language.rawValue)-\(configuration.appearance.rawValue)]: \(error)"
         failures.append(message)
-        let folder = configuration.folder(language, appearance)
+        let folder = configuration.folder(language)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // A shot of this state from an earlier run into the same folder
         // would otherwise be compared as if this run had taken it.
@@ -690,11 +697,14 @@ struct MaskedPixels: Equatable {
         bytes = buffer
     }
 
-    /// Equal, or no channel differs by more than `tolerance`. Liquid Glass
-    /// over an animating map (a search highlight under a results list)
-    /// shifts chrome pixels by a level or two forever; the comparison
-    /// allows 8, so a screen that only does that has settled.
-    func matches(_ other: MaskedPixels, tolerance: UInt8) -> Bool {
+    /// Equal, or at most `allowedPixels` pixels have a channel that differs
+    /// by more than `tolerance`. The settle loop passes a tolerance of 2/255:
+    /// Liquid Glass over an animating map (a search highlight under a
+    /// results list) shifts chrome pixels by a level or two forever, so a
+    /// screen that only does that has settled. It passes
+    /// `BaselineSettle.caretPixels` for a state with a keyboard, where the
+    /// caret blinks, and 0 otherwise.
+    func matches(_ other: MaskedPixels, tolerance: UInt8, allowedPixels: Int = 0) -> Bool {
         if bytes == other.bytes { return true }
         guard bytes.count == other.bytes.count, !bytes.isEmpty else { return false }
         let count = bytes.count
@@ -702,6 +712,23 @@ struct MaskedPixels: Equatable {
         var rhs = [Float](repeating: 0, count: count)
         bytes.withUnsafeBytes { vDSP.convertElements(of: $0.bindMemory(to: UInt8.self), to: &lhs) }
         other.bytes.withUnsafeBytes { vDSP.convertElements(of: $0.bindMemory(to: UInt8.self), to: &rhs) }
-        return vDSP.maximumMagnitude(vDSP.subtract(lhs, rhs)) <= Float(tolerance)
+        let difference = vDSP.absolute(vDSP.subtract(lhs, rhs))
+        if allowedPixels == 0 { return vDSP.maximum(difference) <= Float(tolerance) }
+        // The largest channel difference of each RGBA pixel.
+        let pixelCount = count / 4
+        var largest = [Float](repeating: 0, count: pixelCount)
+        difference.withUnsafeBufferPointer { channels in
+            largest.withUnsafeMutableBufferPointer { out in
+                let base = channels.baseAddress!, result = out.baseAddress!
+                vDSP_vmax(base, 4, base + 1, 4, result, 1, vDSP_Length(pixelCount))
+                vDSP_vmax(result, 1, base + 2, 4, result, 1, vDSP_Length(pixelCount))
+                vDSP_vmax(result, 1, base + 3, 4, result, 1, vDSP_Length(pixelCount))
+            }
+        }
+        // The differences are whole numbers: clipping to tolerance...tolerance+1
+        // and subtracting the tolerance leaves 1 for each differing pixel.
+        let limit = Float(tolerance)
+        let differing = vDSP.sum(vDSP.add(-limit, vDSP.clip(largest, to: limit ... limit + 1)))
+        return Int(differing.rounded()) <= allowedPixels
     }
 }

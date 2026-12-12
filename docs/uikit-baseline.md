@@ -30,7 +30,7 @@ _runs/<time>/build.log, test.log, result.xcresult            the run
 ```
 
 The sidecar records the state id, device, language, appearance, content size,
-commit, launch arguments, whether the screen settled, how long reaching the
+time zone, commit, launch arguments, whether the screen settled, how long reaching the
 state (`reachSeconds`: launch and steps) and settling (`settleSeconds`) took,
 and the masked rectangles in pixels.
 
@@ -52,7 +52,8 @@ COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --label uikit --extra-ar
 
 The script builds the Debug app once into `build/BaselineDerivedData`, sets the
 status bar to 9:41 with full battery and bars, runs the tests with timeouts
-off, clears the status bar, and prints each state's reach and settle times
+off once per appearance (setting the simulator to it with
+`xcrun simctl ui <udid> appearance` first), clears the status bar, and prints each state's reach and settle times
 and the shots and failures per folder. It
 exits 1 when a state failed. `--help` lists every option.
 
@@ -61,22 +62,39 @@ run: `BASELINE_DIR`, `BASELINE_STATES` (ids or prefixes; `@layout`),
 `BASELINE_LANGUAGES`, `BASELINE_APPEARANCES`, `BASELINE_CONTENT_SIZE`,
 `BASELINE_EXTRA_ARGS`, `BASELINE_COMMIT`, `BASELINE_DEVICE`. Without
 `BASELINE_DIR` every method is skipped; UISmoke also lists the class in
-`skippedTests`.
+`skippedTests`. Each test method prints the states its filter selects
+(`BASELINE <group>: BASELINE_STATES <filter> selects <n> states: <ids>`) and
+is skipped when that is none.
+
+`BASELINE_APPEARANCES` names one appearance, `light` or `dark` (unset:
+`light`); a list of two fails the run. The tests never switch the appearance:
+apps launched in the first minute after an in-test switch can still come up
+in the old appearance. The host sets the simulator's appearance before the
+run, and each test method fails before it shoots anything when
+`XCUIDevice.shared.appearance` is not the one named (a simulator whose
+appearance was never set reports `unspecified`, which counts as light).
 
 ### How a state is shot
 
 1. **Launch** through `XCUIApplication.cominavi` with the state's launch
    profile, the language, `-UIPreferredContentSizeCategoryName` (L unless
    `BASELINE_CONTENT_SIZE` says otherwise), the GPS-warning onboarding marked
-   done (except M38), and `BASELINE_EXTRA_ARGS` last. Portrait. Wait for the
+   done (M38 passes it as NO), and `BASELINE_EXTRA_ARGS` last, with the
+   environment `TZ=Asia/Tokyo`, so dates the app formats in the local time
+   zone (the enrichment fixture's post dates) do not depend on the simulator.
+   Portrait. Wait for the
    profile's ready elements (up to 180 s: the first launch builds the map index).
 2. **Steps** by accessibility identifier, each resolved from one accessibility
    snapshot and tapped by coordinate (`SnapshotDriver`, shared with the agent
    driver), because XCUITest's idle waits take tens of seconds next to the live
    map. Drags are slow and held at the end, so they never fling.
-3. **Settle**: screenshots until two in a row match outside the masks (no
-   channel differs by more than 2/255: Liquid Glass over an animating map
-   shifts chrome by a level or two forever) and the screen has not changed
+3. **Settle**: a state with the keyboard mask first waits up to 30 s for the
+   keyboard and fails when it does not come up. Then screenshots until two
+   in a row match outside the masks (no channel differs by more than 2/255:
+   Liquid Glass over an animating map shifts chrome by a level or two
+   forever; with the keyboard mask, up to 1000 pixels may differ, for the
+   focused field's blinking caret, about 432 pixels at 3x, and its refraction
+   in the glass panel beside the field) and the screen has not changed
    for 0.5 s (2 s on the map, where the team
    scenario seeds favourites a moment late), capped at 10 s (20 s on the map).
    A state with a spinner (M28, M43) never holds still and is shot after a
@@ -89,13 +107,7 @@ run: `BASELINE_DIR`, `BASELINE_STATES` (ids or prefixes; `@layout`),
 4. **Write** the PNG and the sidecar.
 
 Launches are kept few. A state that starts after another continues in the same
-app when that state was shot just before it. Each state is shot in the other
-appearance by switching `XCUIDevice.shared.appearance` in place, unless the
-switch could end the state (open menus) or the state does not last (C30);
-those are shot in a second pass that launches in dark.
-The capture script also sets the first requested appearance with
-`simctl ui appearance` before the tests run: right after an in-test switch,
-apps launched in the first minute can still come up in the old appearance.
+app when that state was shot just before it.
 
 ## Compare
 
@@ -122,7 +134,7 @@ builds it with optimizations into `build/uikit-baseline/`.
 | `canvas+sheet` | `canvas`, limited to the strip above the top edge of the sheet (`map-circle-sheet`, `where-am-i-flow`, `current-location-sheet`) |
 | `canvas` or `canvas+sheet` while a modal sheet is up | A modal sheet takes the map, its canvas and its chrome out of the accessibility tree, so their frames are unknown. The whole screen outside the sheet is masked, top panel included; the states without a sheet (M01, M05) compare that chrome. The sidecar gives the reason `… (map hidden by the sheet)`. |
 | `overlay-keep` | `canvas`, but the manual compass overlay is compared |
-| `+kbd` | also the system keyboard and the focused field (`map-search-field`, `circle-private-note`) and 12 pt above and below it: its caret blinks, and the glass panel under the field refracts the caret along its top edge |
+| `+kbd` | also the system keyboard. The focused field (`map-search-field`, `circle-private-note`) stays compared: placeholder, typed text and focus styling. Its caret blinks, which the settle loop's 1000-pixel allowance and the comparison's 0.1 % absorb. |
 
 Glass and material chrome blurs the canvas behind it, so chrome pixels over
 the map can vary with the tiles even when the chrome is right. Measure that
@@ -131,7 +143,8 @@ allowance.
 
 ## Launch profiles
 
-Every profile passes `-cominavi-ui-testing-day 1` (hook F).
+Every profile passes `-cominavi-ui-testing-day 1` (hook F) and sets the
+environment `TZ=Asia/Tokyo` (`BaselineLaunch.environment`).
 
 | Profile | Arguments | Tab | Ready when |
 |---|---|---|---|
@@ -176,7 +189,7 @@ accessibility identifiers.
 | M15-map-search-empty-focused | team raster | tap `map-search-button` | canvas +kbd | yes |
 | M16-map-search-searching | team raster, `-cominavi-ui-testing-map-latency 600000` | M15, type `smycke` | canvas +kbd | |
 | M17-map-search-results | after M15 | type `あ01`, wait `map-search-results` | canvas +kbd | yes |
-| M18-map-search-results-scrolled | after M15 | type `あ` (M17's four rows fit and do not scroll), wait `map-search-results`, drag up in it; the keyboard stays up | canvas +kbd | |
+| M18-map-search-results-scrolled | after M15 | type `あ` (M17's four rows fit and do not scroll), wait `map-search-results`, drag up in it, wait for the keyboard to go (the list dismisses it when it scrolls) | canvas | |
 | M19-map-search-other-day | after M15 | type `ESSENTIA`, wait `map-search-empty` | canvas +kbd | yes |
 | M20-map-search-no-result | after M15 | type `zzqxzz`, wait `map-search-empty` | canvas +kbd | |
 | M21-map-search-other-level | team vector, `-cominavi.map.venueLevel 4` | M15, type `smycke`, wait `map-search-result-level-*` | canvas +kbd | yes |
@@ -196,7 +209,7 @@ accessibility identifiers.
 | M35-map-whereami-sheet | team raster | tap `where-am-i-button`, wait `where-am-i-flow` | canvas+sheet | |
 | M36-map-current-location-sheet | after M35 | tap `where-am-i-venue-4`, `-character-あ`, `-digit-0`, `-digit-1`, `where-am-i-locate`; wait `current-location-sheet` | canvas+sheet | |
 | M37-map-located-manual | after M36 | tap `current-location-close`, wait `current-location-button` | canvas | |
-| M38-map-gps-warning-alert | team raster, GPS warning not marked done | M34, tap `location-mode-gps` ("GPS Mode"), wait `gps-location-warning-confirm` | canvas | yes |
+| M38-map-gps-warning-alert | team raster, `-cominavi.onboarding.completed.gps-location-mode-warning-v1 NO` | M34, tap `location-mode-gps` ("GPS Mode"), wait `gps-location-warning-confirm` | canvas | yes |
 | M39-map-gps-permission-overlay | team raster, `-cominavi-ui-testing-location-authorization denied -cominavi-ui-testing-location-mode gps` | wait `gps-location-permission-recovery` | canvas | yes |
 | M40-map-gps-located | team raster, `-cominavi-ui-testing-location 35.63085,139.79740,10`, authorization when-in-use, mode gps; ready on `current-location-button` | — | canvas | |
 | M41-map-compass-overlay-waiting | team raster | M34, tap `manual-compass-overlay-toggle` ("Show Compass Overlay"), wait `manual-compass-overlay` | overlay-keep | |
