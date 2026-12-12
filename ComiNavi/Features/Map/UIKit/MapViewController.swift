@@ -17,9 +17,11 @@ struct MapHostedPage: UIViewControllerRepresentable {
         // the app root injects (ComiNaviApp) do not reach it.
         let haptics = context.environment.appHapticFeedback
         let powerPolicy = powerPolicy
-        return MapViewController(state: state) { view in
+        let controller = MapViewController(state: state) { view in
             AnyView(view.environment(\.appHapticFeedback, haptics).environment(powerPolicy))
         }
+        controller.haptics = haptics
+        return controller
     }
 
     func updateUIViewController(_ controller: MapViewController, context: Context) {
@@ -35,18 +37,27 @@ struct MapHostedPage: UIViewControllerRepresentable {
 final class MapViewController: UIViewController {
     let state: MapScreenState
     var onOpenSettings: () -> Void = {}
+    var haptics: AppHapticFeedback? {
+        get { trailingControls.haptics }
+        set { trailingControls.haptics = newValue }
+    }
 
     private let wrapEnvironment: (AnyView) -> AnyView
     private let topChrome: MapTopChromeView
     private let canvas = UIHostingController(rootView: AnyView(EmptyView()))
     private let compass = MapChromeIsland()
-    private let trailingChrome = MapChromeIsland()
+    private let trailingControls: MapTrailingControlsView
+    /// The legend and the callouts, above `trailingControls`.
+    private let trailingCallouts = MapChromeIsland()
+    private let calloutsInset = MapTrailingCalloutsInset()
+    private var calloutsFrame: CGRect = .zero
     private let permission = MapChromeIsland()
 
     init(state: MapScreenState, wrapEnvironment: @escaping (AnyView) -> AnyView) {
         self.state = state
         self.wrapEnvironment = wrapEnvironment
         topChrome = MapTopChromeView(state: state)
+        trailingControls = MapTrailingControlsView(state: state)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -71,16 +82,18 @@ final class MapViewController: UIViewController {
         view.addSubview(topChrome)
         topChrome.attach(to: self, wrapEnvironment: wrapEnvironment)
         topChrome.onGoToSpace = { [weak self] in self?.state.showsDestinationPicker = true }
-        [trailingChrome, permission].forEach { island in
-            view.addSubview(island)
-            island.attach(to: self)
-        }
+        view.addSubview(trailingCallouts)
+        trailingCallouts.attach(to: self)
+        view.addSubview(trailingControls)
+        view.addSubview(permission)
+        permission.attach(to: self)
+        trailingControls.onFramesChange = { [weak self] in self?.reportTrailingFrames() }
         // The overlay is a picture, not a control.
         compass.isUserInteractionEnabled = false
 
         // Each layer covers the screen and places itself, as in the SwiftUI
         // screen's ZStack.
-        let layers: [UIView] = [canvas.view!, compass, trailingChrome, permission]
+        let layers: [UIView] = [canvas.view!, compass, trailingCallouts, permission]
         NSLayoutConstraint.activate(layers.flatMap { layer in
             [
                 layer.topAnchor.constraint(equalTo: view.topAnchor),
@@ -97,16 +110,48 @@ final class MapViewController: UIViewController {
             topChrome.topAnchor.constraint(equalTo: safe.topAnchor, constant: Spacing.small),
             topChrome.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: MapChromeLayout.edgeInset),
             topChrome.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -MapChromeLayout.edgeInset),
+            // `mapTrailingChromePlacement()`: the edge inset from the
+            // trailing and bottom safe area, which leaves out the keyboard,
+            // as the UIKit compass beside the buttons does.
+            trailingControls.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -MapChromeLayout.edgeInset),
+            trailingControls.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -MapChromeLayout.edgeInset),
+            trailingControls.topAnchor.constraint(greaterThanOrEqualTo: safe.topAnchor),
+            trailingControls.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor),
         ])
 
         let state = state
         canvas.rootView = wrapEnvironment(AnyView(MapCanvasLayer(state: state)))
         let wrap = wrapEnvironment
         compass.setContent(MapCompassIslandContent(state: state)) { wrap(AnyView($0.mapCompassPlacement())) }
-        trailingChrome.setContent(MapTrailingChrome(state: state)) { wrap(AnyView($0.mapTrailingChromePlacement())) }
+        let inset = calloutsInset
+        trailingCallouts.setContent(
+            MapTrailingCalloutsIslandContent(state: state) { [weak self] frame in
+                self?.calloutsFrame = frame
+                self?.reportTrailingFrames()
+            }
+        ) { wrap(AnyView(MapTrailingCalloutsPlacement(inset: inset, content: $0))) }
         permission.setContent(
             MapPermissionIslandContent(state: state) { [weak self] in self?.onOpenSettings() }
         ) { wrap($0) }
+    }
+
+    /// The trailing column's frames for the map's insets and obstacles, and
+    /// the room the callouts keep above the buttons.
+    private func reportTrailingFrames() {
+        let controls = trailingControls.locationControlsFrame
+        let below = trailingControls.columnFrame
+        guard !below.isEmpty else { return }
+        var frames = state.chromeFrames
+        frames.locationControls = controls
+        frames.belowCallouts = below
+        frames.trailingColumn = calloutsFrame.isEmpty ? below : below.union(calloutsFrame)
+        if frames != state.chromeFrames {
+            state.chromeFrames = frames
+        }
+        let bottom = view.bounds.maxY - view.safeAreaInsets.bottom - below.minY + Spacing.small
+        if abs(calloutsInset.bottom - bottom) > 0.5 {
+            calloutsInset.bottom = bottom
+        }
     }
 
     /// The top chrome takes the day banner from the SwiftUI parent.
@@ -135,6 +180,45 @@ private struct MapPermissionIslandContent: View {
     var body: some View {
         if state.requiresLocationPermissionRecovery {
             MapPermissionLayer(state: state, onOpenSettings: onOpenSettings)
+        }
+    }
+}
+
+/// How far above the bottom of the safe area the callouts end: over the
+/// level switcher and the location buttons, 8 pt apart.
+@MainActor
+@Observable
+private final class MapTrailingCalloutsInset {
+    var bottom: CGFloat = 0
+}
+
+/// `mapTrailingChromePlacement()` for the callouts alone: they end where the
+/// UIKit buttons start.
+private struct MapTrailingCalloutsPlacement: View {
+    let inset: MapTrailingCalloutsInset
+    let content: AnyView
+
+    var body: some View {
+        content
+            .padding(.trailing, MapChromeLayout.edgeInset)
+            .safeAreaPadding(.bottom, inset.bottom)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+}
+
+/// The legend and the open callouts in the trailing column's stack, which
+/// reports its frame.
+private struct MapTrailingCalloutsIslandContent: View {
+    let state: MapScreenState
+    let onFrameChange: (CGRect) -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Spacing.small) {
+            MapTrailingCallouts(state: state)
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            onFrameChange(frame)
         }
     }
 }
