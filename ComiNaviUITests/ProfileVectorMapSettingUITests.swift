@@ -10,8 +10,15 @@ final class ProfileVectorMapSettingUITests: XCTestCase {
 
     @MainActor
     func testTheNewMapSettingIsOffByDefaultAndChanges() throws {
+        // `Scripts/test --vector-map` puts `-cominavi.map.vectorBaseMap YES`
+        // in front of every launch. This test's own arguments come later and
+        // the last one wins, so NO gives the default-off state in every run.
         let app = XCUIApplication.cominavi(
-            ["-cominavi-scenario", "signed-out", "-cominavi-ui-testing-hide-debugger"],
+            [
+                "-cominavi-scenario", "signed-out",
+                "-cominavi-ui-testing-hide-debugger",
+                "-cominavi.map.vectorBaseMap", "NO",
+            ],
             initialTab: .profile
         )
         app.launch()
