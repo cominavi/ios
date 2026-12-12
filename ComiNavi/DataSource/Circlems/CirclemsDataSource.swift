@@ -1215,6 +1215,9 @@ final class CirclemsDataSource {
     }
 
     func getCircleDetails(circleID: Int) async -> CatalogCircleDetails {
+        #if DEBUG
+            await CircleUITestingHooks.holdCircleReadIfRequested()
+        #endif
         let comiketNumber = Int(comiketId) ?? 0
         let extensionRecord = try? await sqliteMain.read { database in
             try CirclemsDataSchema.ComiketCircleExtend.fetchOne(
@@ -1250,10 +1253,19 @@ final class CirclemsDataSource {
         } else {
             realtimeEnrichment
         }
-        return CatalogCircleDetails(
+        let details = CatalogCircleDetails(
             extensionRecord: extensionRecord,
             enrichment: enrichment
         )
+        #if DEBUG
+            return await ScenarioEnrichment.decorate(
+                details,
+                circleID: circleID,
+                comiketNumber: comiketNumber
+            )
+        #else
+            return details
+        #endif
     }
 
     func getCircleEnrichments() async -> [Int: CatalogCircleEnrichment] {
@@ -1287,7 +1299,11 @@ final class CirclemsDataSource {
                 }
             }
         }
-        return result
+        #if DEBUG
+            return await ScenarioEnrichment.decorate(result, comiketNumber: Int(comiketId) ?? 0)
+        #else
+            return result
+        #endif
     }
 
     func getDemoCircle() -> CirclemsDataSchema.ComiketCircleWC! {
@@ -1318,6 +1334,10 @@ final class CirclemsDataSource {
     }
     
     func getCircleImage(circleId: Int) async -> Data? {
+        #if DEBUG
+            await CircleUITestingHooks.holdCircleReadIfRequested()
+            if CircleUITestingHooks.failsCircleImage { return nil }
+        #endif
         let comiketId = comiketId
         do {
             let image = try await self.sqliteImage.read { db in

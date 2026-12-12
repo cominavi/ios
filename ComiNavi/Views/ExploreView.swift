@@ -194,6 +194,14 @@ struct ExploreView<EventDayHeader: View>: View {
             applyAccessibilityLayoutIfNeeded()
             model.select(day: selectedDay)
             await model.load()
+            #if DEBUG
+                if let circle = CircleUITestingHooks.takeCircleToOpen(
+                    from: model.allCircles,
+                    loaded: model.hasLoaded
+                ) {
+                    selectedCircle = circle
+                }
+            #endif
             presentGalleryZoomOnboardingIfNeeded()
         }
         .onAppear {

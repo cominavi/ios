@@ -383,8 +383,9 @@ struct EntryView: View {
     /// the app on that tab, so screenshot scripts reach a tab without a
     /// tap. Taps from simulator tools do not reach the app on every device.
     ///
-    /// Any other test launch (demo data or another `-cominavi-ui-testing-…`
-    /// argument) opens on Map. The tab is scene storage, so without this a
+    /// `-cominavi-ui-testing-open-circle` implies Explore. Any other test
+    /// launch (demo data or another `-cominavi-ui-testing-…` argument) opens
+    /// on Map. The tab is scene storage, so without this a
     /// test starts on the tab where an earlier test left the simulator.
     private func applyUITestingInitialTab() {
         #if DEBUG
@@ -394,6 +395,9 @@ struct EntryView: View {
                let tab = AppTab(rawValue: arguments[index + 1])
             {
                 selectedTab = tab
+            } else if !CircleUITestingHooks.openCircleIDs.isEmpty {
+                // The circle opens from Explore.
+                selectedTab = .explore
             } else if ScenarioLaunch.usesDemoData
                 || arguments.contains(where: { $0.hasPrefix("-cominavi-ui-testing") })
             {
