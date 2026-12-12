@@ -301,3 +301,12 @@ them matter:
 
 XCUITest also drives the Duo. The 2026-09 audit ran its UI tests there; see
 `docs/audits/iphone-duo/README.md`.
+
+Unfolded, XCUITest sees two screens. `XCUIScreen.main` is still the black
+cover display, and `XCUIApplication.screenshot()` returns a black frame;
+`XCUIScreen.screens[1].screenshot()` shows the inner display. The app's
+`frame` reads 669 × 951 (portrait) while its window and every element frame
+are 951 × 669 (landscape), and a coordinate offset from the app never reaches
+it: offset from `app.windows.firstMatch` instead, or tap the element itself.
+The screenshot baseline shoots that screen and offsets from the window
+(`docs/uikit-baseline.md`).

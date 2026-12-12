@@ -46,7 +46,11 @@ enum BaselineCircleStates {
         // title never appears there; 2832's long description is long enough.
         BaselineState(
             "C02-circle-bare-scrolled-title", .circleBasics, .launch(circle("signed-out", 2832)),
-            steps: [.swipe(.up), .swipe(.up)],
+            // Two drags take the header away at the default size; the bar
+            // shows the title only once the whole header, the action row
+            // included, is under it, which takes more at the accessibility
+            // sizes and on the unfolded iPhone Duo.
+            steps: [.swipe(.up), .swipe(.up), .scrollUntilAbove(.id("circle-detail-header"))],
             mask: .none, settle: scrolled, layoutSensitive: true,
             note: "假面特攻隊, signed out, header scrolled away: principal title and subtitle, scroll-edge bar"
         ),
@@ -125,7 +129,14 @@ enum BaselineCircleStates {
         ),
         BaselineState(
             "C07-circle-in-plan-menu", .circlePlans, .after("C05-circle-in-plan"),
-            steps: [.tap(.id("circle-in-plan-action"))],
+            // At AccessibilityXL the action is below the tab bar. It arrives
+            // a moment after the page, and a scroll that does not find it
+            // yet would drag.
+            steps: [
+                .wait(.id("circle-in-plan-action")),
+                .scrollUntilVisible(.id("circle-in-plan-action")),
+                .tap(.id("circle-in-plan-action")),
+            ],
             mask: .none, layoutSensitive: true,
             note: "Add an Item, Open in <plan>, Remove from Plan… (disabled: smycke has a bought item)"
         ),
@@ -176,7 +187,14 @@ enum BaselineCircleStates {
         ),
         BaselineState(
             "C10-circle-favorite-note-focused", .circleFavorites, .after("C09-circle-favorite-settings"),
-            steps: [.tap(.id("circle-private-note")), .type("memo")],
+            steps: [
+                // A no-op where C09 leaves the note in view; at
+                // AccessibilityXL in Japanese the favourite section is taller
+                // than the screen, C09 stops at its top, and the note is below.
+                .scrollUntilVisible(.id("circle-private-note")),
+                .tap(.id("circle-private-note")),
+                .type("memo"),
+            ],
             mask: BaselineMask.none.withKeyboard, layoutSensitive: true,
             note: "The note above the keyboard"
         ),
@@ -228,6 +246,9 @@ enum BaselineCircleStates {
         BaselineState(
             "C21-circle-confidence-sheet", .circleEnrichment, .after("C18-circle-shinagaki"),
             steps: [
+                // A no-op where C18 leaves the indicator in view; on the
+                // unfolded iPhone Duo it is under the navigation bar.
+                .scrollUntilVisible(.prefix("shinagaki-confidence-indicator-")),
                 .tap(.prefix("shinagaki-confidence-indicator-")),
                 .wait(.id("shinagaki-confidence-sheet")),
             ],
@@ -245,7 +266,12 @@ enum BaselineCircleStates {
         ),
         BaselineState(
             "C24-circle-tags", .circleEnrichment, .launch(circle("signed-in", 9732, enrichment: true)),
-            steps: [.scrollUntilVisible(.id("circle-tags-section"))],
+            // At AccessibilityXL the 18 chips are taller than the screen:
+            // bring the section's top up instead of stopping at its heading.
+            steps: [
+                .scrollUntilVisible(.id("circle-tags-section")),
+                .showTopOfTall(.id("circle-tags-section")),
+            ],
             mask: .none, settle: scrolled, layoutSensitive: true,
             note: "18 tags in a flow layout"
         ),
