@@ -205,6 +205,17 @@ map has facilities of its own. The hall badges hide at zoom 15, where the vector
 hall names take over, and fade back in below zoom 14.9; their VoiceOver
 buttons stay.
 
+### Blank street basemap
+
+`-cominavi-ui-testing-blank-basemap` (Debug) draws one flat background in
+place of the OpenStreetMap streets under the raster venue map, so a screenshot
+does not depend on which network tiles have loaded. The venue artwork is
+unchanged. The New Map keeps its style, because its venue is part of it.
+
+```sh
+$S scenario team map -cominavi-ui-testing-blank-basemap
+```
+
 ### Event layer
 
 With the switch on, the map also draws the Comiket's event layer

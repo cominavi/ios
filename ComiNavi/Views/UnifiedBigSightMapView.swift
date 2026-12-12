@@ -743,7 +743,7 @@ final class UnifiedMapHostView: UIView {
             basemapView = MLNMapView(frame: .zero, styleJSON: json)
         } else {
             self.usesVectorBaseMap = false
-            basemapView = MLNMapView(frame: .zero, styleURL: Self.styleURL(for: appearance))
+            basemapView = MLNMapView(frame: .zero, styleURL: Self.rasterBasemapStyleURL(for: appearance))
         }
         super.init(frame: frame)
         backgroundColor = appearance.palette.mapBackground
@@ -999,7 +999,7 @@ final class UnifiedMapHostView: UIView {
         if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: venueLevel) {
             basemapView.styleJSON = json
         } else {
-            basemapView.styleURL = Self.styleURL(for: appearance)
+            basemapView.styleURL = Self.rasterBasemapStyleURL(for: appearance)
         }
         beginBasemapLoad()
         lastBasemapCamera = nil
@@ -1560,6 +1560,15 @@ final class UnifiedMapHostView: UIView {
             )
             return nil
         }
+    }
+
+    /// The street basemap under the raster venue map. A Debug launch switch
+    /// blanks it for screenshots (`BlankBasemapForUITesting`).
+    private static func rasterBasemapStyleURL(for appearance: UnifiedMapAppearance) -> URL {
+        #if DEBUG
+        if let blank = BlankBasemapForUITesting.styleURL(for: appearance) { return blank }
+        #endif
+        return styleURL(for: appearance)
     }
 
     private static func styleURL(for appearance: UnifiedMapAppearance) -> URL {
