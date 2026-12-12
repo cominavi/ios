@@ -240,12 +240,12 @@ Mask `none` unless stated.
 | Id | Arguments | Steps | Mask | LS |
 |---|---|---|---|---|
 | C01-circle-bare-signed-out | circle signed-out 9719 | — | | yes |
-| C02-circle-bare-scrolled-title | circle signed-out 2832 (9719's page is too short to scroll its header away) | drag up twice; settle 2 s | | yes |
+| C02-circle-bare-scrolled-title | circle signed-out 2832 (9719's page is too short to scroll its header away) | drag up twice, then on until `circle-detail-header` is under the navigation bar (the title shows only then; more drags at AccessibilityXL and on the unfolded Duo); settle 2 s | | yes |
 | C03-circle-links-signed-in | circle signed-in 9732 | — | | yes |
 | C04-circle-links-signed-in-end | after C03 | drag up to the end; settle 2 s | | yes |
 | C05-circle-in-plan | circle summer-run 9719 | — | | yes |
 | C06-circle-in-plan-section | after C05 | drag until `circle-plan-open`; settle 2 s | | yes |
-| C07-circle-in-plan-menu | after C05 | tap `circle-in-plan-action` (Remove is disabled: smycke has a bought item) | | yes |
+| C07-circle-in-plan-menu | after C05 | wait `circle-in-plan-action`, drag until it, tap it (Remove is disabled: smycke has a bought item) | | yes |
 | C08-circle-remove-from-plan-dialog | circle summer-run 9724 (nobody buying, so Remove is enabled) | tap `circle-in-plan-action`, tap "Remove from Plan…", wait "Remove from Plan" | | |
 | C09-circle-favorite-settings | circle team 9720 | wait `circle-plan-open` (the plan section arrives late, above), drag until `circle-user-plan-section`; settle 2 s | | yes |
 | C10-circle-favorite-note-focused | after C09 | tap `circle-private-note`, type `memo` | +kbd | yes |
@@ -262,7 +262,7 @@ Mask `none` unless stated.
 | C21-circle-confidence-sheet | after C18 | drag until the first `shinagaki-confidence-indicator-*` (already in view except on the unfolded Duo), tap it, wait `shinagaki-confidence-sheet` | | yes |
 | C22-circle-shinagaki-lightbox | after C18 | tap the first `shinagaki-image-preview-*`, wait `shinagaki-lightbox` | | yes |
 | C23-circle-cover-lightbox | after C03 | tap `circle-cover-lightbox-button`, wait `shinagaki-lightbox` | | |
-| C24-circle-tags | circle signed-in 9732 +enrich | drag until `circle-tags-section`; settle 2 s | | yes |
+| C24-circle-tags | circle signed-in 9732 +enrich | drag until `circle-tags-section`; when it is taller than the screen (AccessibilityXL), drag its top up to the navigation bar; settle 2 s | | yes |
 | C25-circle-withdrawn | circle signed-in 9728 +enrich | drag until `circle-withdrawal-notice`; settle 2 s | | yes |
 | C26-circle-data-sources-medium | circle signed-in 9721 +enrich | drag until `circle-data-sources-button`, tap it, wait `circle-data-sources-sheet` | | yes |
 | C27-circle-data-sources-large | after C26 | drag the sheet's top edge to the top | | |

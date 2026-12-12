@@ -105,6 +105,14 @@ enum BaselineStep: Sendable {
     /// Drags up until the element is fully between the navigation bar and
     /// the tab bar (or its top is, when it is taller than that).
     case scrollUntilVisible(BaselineSelector, in: BaselineSelector? = nil, maxSwipes: Int = 12)
+    /// When the element is taller than the band between the bars, drags up
+    /// until its top is at the top of the band, so as much of it shows as
+    /// fits. Does nothing to an element that fits the band.
+    case showTopOfTall(BaselineSelector)
+    /// Drags up until the element's bottom has gone under the navigation
+    /// bar (or the element has left the accessibility tree). Does nothing
+    /// when it already has.
+    case scrollUntilAbove(BaselineSelector, maxSwipes: Int = 12)
     /// Drags up until the frames on screen stop moving.
     case scrollToEnd(in: BaselineSelector? = nil, maxSwipes: Int = 15)
     /// Drags a sheet's top edge (its grabber) to the top of the screen.

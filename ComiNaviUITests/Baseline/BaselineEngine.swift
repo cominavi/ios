@@ -288,6 +288,30 @@ final class BaselineEngine {
                 try swipe(.up, in: container)
             }
             throw SnapshotDriver.Failure("not visible after \(maxSwipes) swipes: \(selector)")
+        case .showTopOfTall(let selector):
+            // Drags of at most 35 % of the app, as `swipe` makes, so a drag
+            // from the centre stays on screen.
+            for _ in 0 ..< 4 {
+                let root = try driver.snapshot()
+                guard let node = try find(selector, in: root) else {
+                    throw SnapshotDriver.Failure("not found: \(selector)")
+                }
+                let (top, bottom) = visibleBand(in: root)
+                let frame = node.frame
+                // More than 12 pt, so the drag is never taken for a tap.
+                guard frame.height > bottom - top, frame.minY > top + 12 else { return }
+                let limit = appFrame(in: root).height * 0.35
+                try swipe(.up, in: nil, distance: min(frame.minY - top, limit))
+            }
+        case .scrollUntilAbove(let selector, let declaredSwipes):
+            let maxSwipes = swipeBudget(declaredSwipes)
+            for _ in 0 ... maxSwipes {
+                let root = try driver.snapshot()
+                guard let node = try find(selector, in: root) else { return }
+                if node.frame.maxY < visibleBand(in: root).top { return }
+                try swipe(.up, in: nil)
+            }
+            throw SnapshotDriver.Failure("not above the navigation bar after \(maxSwipes) swipes: \(selector)")
         case .scrollToEnd(let container, let declaredSwipes):
             var last = try layoutSignature()
             for _ in 0 ..< swipeBudget(declaredSwipes) {
