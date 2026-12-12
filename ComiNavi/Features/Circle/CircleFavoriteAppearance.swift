@@ -36,6 +36,11 @@ extension BookmarkColor {
         }
     }
 
+    /// The text color of a label badge in this color.
+    var favoriteLabelForegroundColor: UIColor {
+        UIColor(favoriteLabelForegroundStyle)
+    }
+
     fileprivate var favoriteLabelForegroundStyle: Color {
         switch self {
         case .orange, .yellow, .cyan, .lime:
