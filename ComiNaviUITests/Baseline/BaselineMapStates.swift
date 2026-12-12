@@ -145,7 +145,7 @@ enum BaselineMapStates {
         BaselineState(
             "M07-map-venue-menu", .mapScope, .launch(teamRaster),
             steps: [.tap(.id("map-venue-selector"))],
-            mask: .canvas, settle: .map, layoutSensitive: true, switchesAppearanceInPlace: false,
+            mask: .canvas, settle: .map, layoutSensitive: true,
             note: "Hall menu of toggles with subtitles; rows have no ids"
         ),
         BaselineState(
@@ -232,10 +232,14 @@ enum BaselineMapStates {
         BaselineState(
             "M18-map-search-results-scrolled", .mapSearch, .after("M15-map-search-empty-focused"),
             // The four rows of M17 fit, so nothing scrolls: the whole あ
-            // block does not.
-            steps: [.type("あ"), .wait(.id("map-search-results")), .swipe(.up, in: .id("map-search-results"))],
-            mask: BaselineMask.canvas.withKeyboard, settle: .map, layoutSensitive: false,
-            note: "Pinned day header over the rows; the keyboard stays up"
+            // block does not. The results list dismisses the keyboard when
+            // it scrolls (`.scrollDismissesKeyboard(.immediately)`).
+            steps: [
+                .type("あ"), .wait(.id("map-search-results")), .swipe(.up, in: .id("map-search-results")),
+                .waitKeyboardGone(),
+            ],
+            mask: .canvas, settle: .map, layoutSensitive: false,
+            note: "Pinned day header over the scrolled rows; the drag dismissed the keyboard"
         ),
         BaselineState(
             "M19-map-search-other-day", .mapSearch, .after("M15-map-search-empty-focused"),
@@ -356,7 +360,7 @@ enum BaselineMapStates {
         BaselineState(
             "M34-map-location-menu", .mapLocation, .launch(teamRaster),
             steps: longPressLocation,
-            mask: .canvas, settle: .map, layoutSensitive: true, switchesAppearanceInPlace: false,
+            mask: .canvas, settle: .map, layoutSensitive: true,
             note: "Manual/GPS picker, compass overlay, Set My Location…"
         ),
         BaselineState(

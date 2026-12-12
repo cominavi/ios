@@ -21,7 +21,8 @@ enum BaselineLanguage: String, CaseIterable, Sendable {
     }
 }
 
-/// The system appearance a shot is taken in (`XCUIDevice.shared.appearance`).
+/// The system appearance a shot is taken in. The host sets it on the
+/// simulator before the run (`xcrun simctl ui <udid> appearance`).
 enum BaselineAppearance: String, CaseIterable, Sendable {
     case light
     case dark
@@ -93,6 +94,8 @@ enum BaselineStep: Sendable {
     case type(String)
     case wait(BaselineSelector, timeout: TimeInterval = 20)
     case waitGone(BaselineSelector, timeout: TimeInterval = 20)
+    /// Waits until no keyboard is on screen.
+    case waitKeyboardGone(timeout: TimeInterval = 20)
     /// A slow drag across 35 % of the element (or the app), held at the end
     /// so the scroll view does not fling: the same drag gives the same offset.
     case swipe(BaselineDirection, in: BaselineSelector? = nil)
@@ -125,8 +128,10 @@ struct BaselineMask: Sendable, CustomStringConvertible {
     }
 
     var canvas: Canvas
-    /// Also masks the system keyboard and the inside of the focused field
-    /// (the caret blinks).
+    /// Also masks the system keyboard. The state must show it: the engine
+    /// waits for it before settling and fails the state when it never comes.
+    /// The focused field stays compared; its blinking caret is within the
+    /// settle loop's `BaselineSettle.caretPixels`.
     var keyboard = false
 
     static let none = BaselineMask(canvas: .none)
@@ -160,6 +165,12 @@ struct BaselineSettle: Sendable {
     /// The map: the team scenario seeds favourites a moment after the map is
     /// up, and tiles keep arriving under the mask.
     static let map = BaselineSettle(stableFor: 2, cap: 20)
+    /// How many pixels may differ between two shots that count as the same
+    /// in a state with a keyboard, where the focused field's caret blinks.
+    /// The caret is about 2 x 24 pt (6 x 72 = 432 pixels at 3x), and a glass
+    /// panel next to the field refracts it along its near edge; 1000 covers
+    /// both. Other states allow no differing pixel.
+    static let caretPixels = 1000
     static func immediate(_ shots: Int) -> BaselineSettle {
         BaselineSettle(immediateShots: shots)
     }
@@ -175,6 +186,10 @@ struct BaselineLaunch: Sendable {
     /// Passes `-cominavi.onboarding.completed.gps-location-mode-warning-v1
     /// YES`, so choosing GPS mode does not show the outdoor warning.
     var skipsGPSWarning = true
+    /// The app's environment. `TZ` fixes the time zone, so the dates the
+    /// app formats in the local time zone (the post dates of the circle
+    /// enrichment fixture) are the same whatever the simulator uses.
+    var environment = ["TZ": "Asia/Tokyo"]
 
     func adding(_ more: [String]) -> BaselineLaunch {
         var launch = self
@@ -189,8 +204,10 @@ struct BaselineLaunch: Sendable {
         return launch
     }
 
+    /// Passes the GPS warning's onboarding key as NO, so the warning shows
+    /// whatever an earlier run stored.
     func showingGPSWarning() -> BaselineLaunch {
-        var launch = self
+        var launch = self.adding(["-cominavi.onboarding.completed.gps-location-mode-warning-v1", "NO"])
         launch.skipsGPSWarning = false
         return launch
     }
@@ -222,10 +239,6 @@ struct BaselineState: Sendable {
     let settle: BaselineSettle
     /// Also shot on the iPhone Duo and at accessibility text sizes.
     let layoutSensitive: Bool
-    /// False when a change of appearance could end the state (an open menu)
-    /// or it does not last (a "Copied" mark): the other appearance is then
-    /// shot from its own launch instead of by switching in place.
-    let switchesAppearanceInPlace: Bool
     let note: String
 
     init(
@@ -236,7 +249,6 @@ struct BaselineState: Sendable {
         mask: BaselineMask,
         settle: BaselineSettle = .standard,
         layoutSensitive: Bool,
-        switchesAppearanceInPlace: Bool = true,
         note: String = ""
     ) {
         self.id = id
@@ -246,7 +258,6 @@ struct BaselineState: Sendable {
         self.mask = mask
         self.settle = settle
         self.layoutSensitive = layoutSensitive
-        self.switchesAppearanceInPlace = switchesAppearanceInPlace
         self.note = note
     }
 }

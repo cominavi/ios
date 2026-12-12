@@ -67,7 +67,6 @@ enum BaselineCircleStates {
             // The checkmark fades in for about 0.35 s and reverts after 2 s:
             // a short settle shoots it in between.
             mask: .none, settle: BaselineSettle(stableFor: 0.3, cap: 1.5), layoutSensitive: false,
-            switchesAppearanceInPlace: false,
             note: "Copied: green checkmark, shot before it reverts after 2 s"
         ),
         BaselineState(
@@ -127,7 +126,7 @@ enum BaselineCircleStates {
         BaselineState(
             "C07-circle-in-plan-menu", .circlePlans, .after("C05-circle-in-plan"),
             steps: [.tap(.id("circle-in-plan-action"))],
-            mask: .none, layoutSensitive: true, switchesAppearanceInPlace: false,
+            mask: .none, layoutSensitive: true,
             note: "Add an Item, Open in <plan>, Remove from Plan… (disabled: smycke has a bought item)"
         ),
         // smycke has a bought item, so its "Remove from Plan…" is disabled;
@@ -139,7 +138,7 @@ enum BaselineCircleStates {
                 .tap(.localized(en: "Remove from Plan…", ja: "プランから外す…", zhHans: "移出计划…")),
                 .wait(.localized(en: "Remove from Plan", ja: "プランから外す", zhHans: "移出计划")),
             ],
-            mask: .none, layoutSensitive: false, switchesAppearanceInPlace: false,
+            mask: .none, layoutSensitive: false,
             note: "Remove サボタージェスト from Summer Run?"
         ),
         BaselineState(
@@ -282,7 +281,6 @@ enum BaselineCircleStates {
             // a 3 s cap, after the push has finished. Only the spokes differ
             // between runs, inside the default allowance.
             mask: .none, settle: BaselineSettle(stableFor: 0.5, cap: 3), layoutSensitive: false,
-            switchesAppearanceInPlace: false,
             note: "Cut spinner while details are held"
         ),
         BaselineState(
