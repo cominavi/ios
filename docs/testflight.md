@@ -39,7 +39,8 @@ build, whatever StoreKit reports. Debug and Staging builds always have the
 tools.
 
 The vector map is not a test tool. It is a user setting in every build, App
-Store included: Profile > **Map** > **New Map (Beta)**, off by default. It takes
+Store included: Profile > **Map** > **New Map (Beta)**, on by default
+(cominavi/cominavi#87). A user who turns it off keeps the raster map. It takes
 effect the next time ComiNavi opens. One binary serves internal and external
 TestFlight and App Review, and App Review sees the setting, so its name and
 text never say test, preview or debug (App Review Guideline 2.2). A catalog
