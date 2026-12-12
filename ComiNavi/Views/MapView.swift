@@ -3,10 +3,7 @@ import SwiftUI
 import UIKit
 
 struct MapView: View {
-    private static let currentLocationSheetHeight: CGFloat = 430
-
     @Environment(\.openURL) private var openURL
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppPowerPolicy.self) private var powerPolicy
     @State private var state: MapScreenState
     private var model: MapScreenModel { state.model }
@@ -15,14 +12,6 @@ struct MapView: View {
     private let eventDaySelector: CatalogEventDayBanner?
     private let sharedLocationInbox: SharedLocationInbox?
     private let sharedPlanStore: SharedPlanStore?
-
-    /// On iPhone the location sheet covers the bottom of the map, so the
-    /// map keeps the user above it. On iPad the sheet is a centered form
-    /// sheet; a token 1 pt inset still asks the canvas to refocus.
-    private var currentLocationMapBottomInset: CGFloat {
-        guard state.showsCurrentLocation else { return 0 }
-        return horizontalSizeClass == .regular ? 1 : Self.currentLocationSheetHeight
-    }
 
     @MainActor
     init(
@@ -80,155 +69,16 @@ struct MapView: View {
         @Bindable var model = model
         @Bindable var state = state
 
-        ZStack(alignment: .topLeading) {
-            mapContent
-                // The cached file or the bundled snapshot, before any
-                // network: `ContentView` refreshes it at launch and on each
-                // return to the foreground.
-                .task(id: state.eventLayerComiketNo) {
-                    guard state.usesVectorMap else { return }
-                    EventLayerStore.shared.load(comiketNo: state.eventLayerComiketNo)
-                }
-                .onChange(of: state.eventLayer?.publishedAt) {
-                    // A new file may no longer hold the open features.
-                    state.selectedEventFeatureIDs.removeAll { state.eventLayer?.feature(id: $0) == nil }
-                }
+        Group {
+            if MapUIKitSwitch.isEnabled {
+                MapHostedPage(
+                    state: state,
+                    eventDaySelector: eventDaySelector,
+                    onOpenSettings: openSettings
+                )
                 .ignoresSafeArea()
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    state.chromeFrames.map = $0
-                }
-
-            if state.locationMode == .manual, state.isManualCompassEnabled {
-                ManualCompassOverlay(
-                    headingDegrees: state.locationService.headingDegrees,
-                    mapRotation: state.mapRotation
-                )
-                    .frame(maxWidth: 280, maxHeight: 280)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            }
-
-            MapControlPanel(
-                model: model,
-                eventDaySelector: eventDaySelector,
-                onGoToSpace: {
-                    state.showsDestinationPicker = true
-                },
-                onSelectorsFrameChange: { state.chromeFrames.selectors = $0 }
-            )
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                state.chromeFrames.panel = $0
-            }
-            .padding(.horizontal, MapChromeLayout.edgeInset)
-            .safeAreaPadding(.top, Spacing.small)
-
-            VStack(alignment: .trailing, spacing: Spacing.small) {
-                if model.phase == .ready, model.scope == .venue, model.showsGenreOverlay {
-                    MapLegendView(
-                        genrePlacements: model.genrePlacements,
-                        isExpanded: $state.isMapLegendExpanded
-                    )
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                        state.chromeFrames.legend = $0
-                    }
-                }
-
-                if let facility = state.selectedFacility, model.phase == .ready {
-                    MapFacilityCallout(facility: facility) {
-                        state.selectedFacility = nil
-                    }
-                }
-
-                if !state.selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
-                    let details = state.selectedVenueFacilities
-                    if !details.isEmpty {
-                        MapEventFeatureCallout(
-                            details: details,
-                            maxHeight: state.chromeFrames.calloutMaxHeight(
-                                showsLegend: model.scope == .venue && model.showsGenreOverlay
-                            )
-                        ) {
-                            state.selectedVenueFacilityIDs = []
-                        }
-                    }
-                }
-
-                if !state.selectedEventFeatureIDs.isEmpty, model.phase == .ready {
-                    // Rechecked as the clock passes a time window, like the
-                    // map: a detail shows only while its feature draws.
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        let details = state.selectedEventFeatures(at: context.date)
-                        if !details.isEmpty {
-                            MapEventFeatureCallout(
-                                details: details,
-                                maxHeight: state.chromeFrames.calloutMaxHeight(
-                                    showsLegend: model.scope == .venue && model.showsGenreOverlay
-                                )
-                            ) {
-                                state.selectedEventFeatureIDs = []
-                            }
-                        }
-                    }
-                }
-
-                VStack(alignment: .trailing, spacing: Spacing.small) {
-                    // Every level, whatever part of the venue is on screen, so
-                    // no hall is ever out of reach (cominavi/cominavi#70
-                    // decision 7). Only the vector map has levels.
-                    if model.showsLevelControl, model.campusScene != nil {
-                        MapLevelSwitcher(selectedLevel: model.venueLevel) { level in
-                            model.select(level: level)
-                        }
-                    }
-
-                    MapLocationControls(
-                        location: model.locatedUser,
-                        destination: model.destination,
-                        eventNumber: model.eventNumber,
-                        mode: state.locationMode,
-                        isManualCompassEnabled: state.isManualCompassEnabled,
-                        onLocate: state.locateOrRecenter,
-                        onSetLocation: state.presentManualLocationPicker,
-                        onSelectManualMode: state.selectManualLocationMode,
-                        onSelectGPSMode: state.requestGPSLocationMode,
-                        onToggleManualCompass: {
-                            state.isManualCompassEnabled.toggle()
-                        },
-                        onFindTable: {
-                            state.showsDestinationPicker = true
-                        },
-                        onClearDestination: {
-                            model.clearDestination()
-                        }
-                    )
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                        state.chromeFrames.locationControls = $0
-                    }
-                }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    state.chromeFrames.belowCallouts = $0
-                }
-            }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                state.chromeFrames.trailingColumn = $0
-            }
-            .padding(.trailing, MapChromeLayout.edgeInset)
-            .safeAreaPadding(.bottom, MapChromeLayout.edgeInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-            // The UIKit compass beside these controls ignores the keyboard,
-            // so the column must too or the row splits apart while typing.
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-
-            if state.requiresLocationPermissionRecovery {
-                LocationPermissionRecoveryOverlay(
-                    onOpenSettings: {
-                        openURL(URL(string: UIApplication.openSettingsURLString)!)
-                    },
-                    onUseManualMode: {
-                        state.presentManualLocationPicker()
-                    }
-                )
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                .zIndex(10)
+            } else {
+                swiftUIScreen
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -409,6 +259,34 @@ struct MapView: View {
         }
     }
 
+    /// The screen in SwiftUI, with `MapUIKitSwitch` off.
+    private var swiftUIScreen: some View {
+        ZStack(alignment: .topLeading) {
+            MapCanvasLayer(state: state)
+
+            if state.locationMode == .manual, state.isManualCompassEnabled {
+                MapManualCompassLayer(state: state)
+                    .mapCompassPlacement()
+            }
+
+            MapTopChrome(state: state, eventDaySelector: eventDaySelector)
+                .mapTopChromePlacement()
+
+            MapTrailingChrome(state: state)
+                .mapTrailingChromePlacement()
+
+            if state.requiresLocationPermissionRecovery {
+                MapPermissionLayer(state: state, onOpenSettings: openSettings)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .zIndex(10)
+            }
+        }
+    }
+
+    private func openSettings() {
+        openURL(URL(string: UIApplication.openSettingsURLString)!)
+    }
+
     @MainActor
     private func openPendingSharedLocation() async {
         guard let sharedLocationInbox,
@@ -444,8 +322,126 @@ struct MapView: View {
         }
     }
 
+    private var sharedPlanCircleSignature: String {
+        guard let sharedPlanStore else { return "" }
+        return sharedPlanStore.plans.lazy.filter {
+            $0.comiketNo == model.eventNumber && $0.lifecycle == .active
+        }.map { plan in
+            let circleIDs = plan.circleKeys.lazy.map(\.wcID).sorted().map(String.init)
+                .joined(separator: ",")
+            return "\(plan.id):\(plan.revision):\(circleIDs)"
+        }.sorted().joined(separator: "|")
+    }
+
+    @MainActor
+    private static func makeLocationService() -> WhereAmILocationService {
+        #if DEBUG
+            if let service = MapUITestingHooks.makeLocationService() {
+                return service
+            }
+        #endif
+        return WhereAmILocationService()
+    }
+
+    private static func mapCatalog(of dataSource: CirclemsDataSource) -> any MapCatalog {
+        #if DEBUG
+            MapUITestingHooks.mapCatalog(wrapping: dataSource.mapCatalog)
+        #else
+            dataSource.mapCatalog
+        #endif
+    }
+
+    #if DEBUG
+        /// `-cominavi-ui-testing-map-open`: opens the circle sheet as a search
+        /// result does. A circle on another day first switches the map to that
+        /// day; the sheet opens once that day's map is ready, so the campus,
+        /// the day and the sheet agree. A failed map load opens nothing.
+        private func openUITestingCircle() async {
+            guard let dataSource,
+                let location = await MapUITestingHooks.circleToOpen(in: dataSource)
+            else { return }
+            if model.selectedDay != location.day {
+                // The launch flag's day is not saved as the remembered day.
+                MapUITestingHooks.skipRemembering(day: location.day)
+                model.select(day: location.day)
+            }
+            while model.phase != .ready || model.selectedDay != location.day {
+                if case .failed = model.phase { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(100))
+                } catch {
+                    return
+                }
+            }
+            try? await model.open(location)
+        }
+    #endif
+}
+
+// MARK: - Layers
+
+/// Where the Map screen's ZStack places each layer; `MapViewController`
+/// places its islands with the same modifiers.
+extension View {
+    func mapCompassPlacement() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+
+    func mapTopChromePlacement() -> some View {
+        padding(.horizontal, MapChromeLayout.edgeInset)
+            .safeAreaPadding(.top, Spacing.small)
+    }
+
+    func mapTrailingChromePlacement() -> some View {
+        padding(.trailing, MapChromeLayout.edgeInset)
+            .safeAreaPadding(.bottom, MapChromeLayout.edgeInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            // The UIKit compass beside these controls ignores the keyboard,
+            // so the column must too or the row splits apart while typing.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+}
+
+/// The map, or its loading and failure states, under the chrome. The same
+/// view in the SwiftUI screen and in `MapViewController`.
+struct MapCanvasLayer: View {
+    private static let currentLocationSheetHeight: CGFloat = 430
+
+    let state: MapScreenState
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var model: MapScreenModel { state.model }
+
+    var body: some View {
+        content
+            // The cached file or the bundled snapshot, before any
+            // network: `ContentView` refreshes it at launch and on each
+            // return to the foreground.
+            .task(id: state.eventLayerComiketNo) {
+                guard state.usesVectorMap else { return }
+                EventLayerStore.shared.load(comiketNo: state.eventLayerComiketNo)
+            }
+            .onChange(of: state.eventLayer?.publishedAt) {
+                // A new file may no longer hold the open features.
+                state.selectedEventFeatureIDs.removeAll { state.eventLayer?.feature(id: $0) == nil }
+            }
+            .ignoresSafeArea()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                state.chromeFrames.map = $0
+            }
+    }
+
+    /// On iPhone the location sheet covers the bottom of the map, so the
+    /// map keeps the user above it. On iPad the sheet is a centered form
+    /// sheet; a token 1 pt inset still asks the canvas to refocus.
+    private var currentLocationMapBottomInset: CGFloat {
+        guard state.showsCurrentLocation else { return 0 }
+        return horizontalSizeClass == .regular ? 1 : Self.currentLocationSheetHeight
+    }
+
     @ViewBuilder
-    private var mapContent: some View {
+    private var content: some View {
         ZStack {
             if let campus = model.campusScene {
                 UnifiedBigSightMapView(
@@ -573,61 +569,158 @@ struct MapView: View {
 
         }
     }
+}
 
-    private var sharedPlanCircleSignature: String {
-        guard let sharedPlanStore else { return "" }
-        return sharedPlanStore.plans.lazy.filter {
-            $0.comiketNo == model.eventNumber && $0.lifecycle == .active
-        }.map { plan in
-            let circleIDs = plan.circleKeys.lazy.map(\.wcID).sorted().map(String.init)
-                .joined(separator: ",")
-            return "\(plan.id):\(plan.revision):\(circleIDs)"
-        }.sorted().joined(separator: "|")
+/// The compass drawn over the map in manual mode, at most 280 pt.
+struct MapManualCompassLayer: View {
+    let state: MapScreenState
+
+    var body: some View {
+        ManualCompassOverlay(
+            headingDegrees: state.locationService.headingDegrees,
+            mapRotation: state.mapRotation
+        )
+        .frame(maxWidth: 280, maxHeight: 280)
     }
+}
 
-    @MainActor
-    private static func makeLocationService() -> WhereAmILocationService {
-        #if DEBUG
-            if let service = MapUITestingHooks.makeLocationService() {
-                return service
-            }
-        #endif
-        return WhereAmILocationService()
+/// The day banner, the hall and tool row, and search, at the top.
+struct MapTopChrome: View {
+    let state: MapScreenState
+    let eventDaySelector: CatalogEventDayBanner?
+
+    private var model: MapScreenModel { state.model }
+
+    var body: some View {
+        MapControlPanel(
+            model: model,
+            eventDaySelector: eventDaySelector,
+            onGoToSpace: {
+                state.showsDestinationPicker = true
+            },
+            onSelectorsFrameChange: { state.chromeFrames.selectors = $0 }
+        )
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            state.chromeFrames.panel = $0
+        }
     }
+}
 
-    private static func mapCatalog(of dataSource: CirclemsDataSource) -> any MapCatalog {
-        #if DEBUG
-            MapUITestingHooks.mapCatalog(wrapping: dataSource.mapCatalog)
-        #else
-            dataSource.mapCatalog
-        #endif
-    }
+/// The legend, the callouts, the level switcher and the location buttons,
+/// in the bottom trailing corner.
+struct MapTrailingChrome: View {
+    let state: MapScreenState
 
-    #if DEBUG
-        /// `-cominavi-ui-testing-map-open`: opens the circle sheet as a search
-        /// result does. A circle on another day first switches the map to that
-        /// day; the sheet opens once that day's map is ready, so the campus,
-        /// the day and the sheet agree. A failed map load opens nothing.
-        private func openUITestingCircle() async {
-            guard let dataSource,
-                let location = await MapUITestingHooks.circleToOpen(in: dataSource)
-            else { return }
-            if model.selectedDay != location.day {
-                // The launch flag's day is not saved as the remembered day.
-                MapUITestingHooks.skipRemembering(day: location.day)
-                model.select(day: location.day)
-            }
-            while model.phase != .ready || model.selectedDay != location.day {
-                if case .failed = model.phase { return }
-                do {
-                    try await Task.sleep(for: .milliseconds(100))
-                } catch {
-                    return
+    private var model: MapScreenModel { state.model }
+
+    var body: some View {
+        @Bindable var state = state
+        VStack(alignment: .trailing, spacing: Spacing.small) {
+            if model.phase == .ready, model.scope == .venue, model.showsGenreOverlay {
+                MapLegendView(
+                    genrePlacements: model.genrePlacements,
+                    isExpanded: $state.isMapLegendExpanded
+                )
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    state.chromeFrames.legend = $0
                 }
             }
-            try? await model.open(location)
+
+            if let facility = state.selectedFacility, model.phase == .ready {
+                MapFacilityCallout(facility: facility) {
+                    state.selectedFacility = nil
+                }
+            }
+
+            if !state.selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
+                let details = state.selectedVenueFacilities
+                if !details.isEmpty {
+                    MapEventFeatureCallout(
+                        details: details,
+                        maxHeight: state.chromeFrames.calloutMaxHeight(
+                            showsLegend: model.scope == .venue && model.showsGenreOverlay
+                        )
+                    ) {
+                        state.selectedVenueFacilityIDs = []
+                    }
+                }
+            }
+
+            if !state.selectedEventFeatureIDs.isEmpty, model.phase == .ready {
+                // Rechecked as the clock passes a time window, like the
+                // map: a detail shows only while its feature draws.
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    let details = state.selectedEventFeatures(at: context.date)
+                    if !details.isEmpty {
+                        MapEventFeatureCallout(
+                            details: details,
+                            maxHeight: state.chromeFrames.calloutMaxHeight(
+                                showsLegend: model.scope == .venue && model.showsGenreOverlay
+                            )
+                        ) {
+                            state.selectedEventFeatureIDs = []
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .trailing, spacing: Spacing.small) {
+                // Every level, whatever part of the venue is on screen, so
+                // no hall is ever out of reach (cominavi/cominavi#70
+                // decision 7). Only the vector map has levels.
+                if model.showsLevelControl, model.campusScene != nil {
+                    MapLevelSwitcher(selectedLevel: model.venueLevel) { level in
+                        model.select(level: level)
+                    }
+                }
+
+                MapLocationControls(
+                    location: model.locatedUser,
+                    destination: model.destination,
+                    eventNumber: model.eventNumber,
+                    mode: state.locationMode,
+                    isManualCompassEnabled: state.isManualCompassEnabled,
+                    onLocate: state.locateOrRecenter,
+                    onSetLocation: state.presentManualLocationPicker,
+                    onSelectManualMode: state.selectManualLocationMode,
+                    onSelectGPSMode: state.requestGPSLocationMode,
+                    onToggleManualCompass: {
+                        state.isManualCompassEnabled.toggle()
+                    },
+                    onFindTable: {
+                        state.showsDestinationPicker = true
+                    },
+                    onClearDestination: {
+                        model.clearDestination()
+                    }
+                )
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    state.chromeFrames.locationControls = $0
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                state.chromeFrames.belowCallouts = $0
+            }
         }
-    #endif
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            state.chromeFrames.trailingColumn = $0
+        }
+    }
+}
+
+/// What GPS mode shows when location access is off.
+struct MapPermissionLayer: View {
+    let state: MapScreenState
+    let onOpenSettings: () -> Void
+
+    var body: some View {
+        LocationPermissionRecoveryOverlay(
+            onOpenSettings: onOpenSettings,
+            onUseManualMode: {
+                state.presentManualLocationPicker()
+            }
+        )
+    }
 }
 
 private struct MapControlPanel: View {
