@@ -47,6 +47,15 @@ struct MapEventFeatureCallout: View {
                 if index > 0 { Divider() }
                 FeatureDetail(detail: detail)
             }
+            // The event features of one callout come from one layer, so
+            // the statement shows once, under their sources.
+            if let information = details.lazy.compactMap(\.information).first {
+                Text(verbatim: information)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .wrapsFully()
+                    .accessibilityIdentifier("map-event-feature-information")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

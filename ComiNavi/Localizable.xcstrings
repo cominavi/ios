@@ -2649,7 +2649,7 @@
       }
     },
     "Official information as of %@ · Staff directions on the day take priority" : {
-      "comment" : "A fixed line on the event map: the date of the official information it shows, and that staff on the day override it",
+      "comment" : "In an event map feature's detail and the map data credits: the date of the official information the event map shows, and that staff on the day override it",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

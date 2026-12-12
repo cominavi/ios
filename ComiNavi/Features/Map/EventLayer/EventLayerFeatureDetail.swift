@@ -22,6 +22,10 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
     let checkedOn: String
     /// `checkedOn` for people, e.g. "Dec 6, 2026" or "2026/12/06".
     let checkedOnText: String
+    /// For an event layer feature: the date of the layer's official
+    /// information and that staff directions on the day take priority
+    /// (`EventLayerFeatures.informationText`). Nil for a base map facility.
+    let information: String?
 
     init(
         id: String,
@@ -33,7 +37,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         sourceNote: String?,
         sourceURL: URL?,
         checkedOn: String,
-        checkedOnText: String
+        checkedOnText: String,
+        information: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -45,6 +50,7 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         self.sourceURL = sourceURL
         self.checkedOn = checkedOn
         self.checkedOnText = checkedOnText
+        self.information = information
     }
 
     init?(
@@ -68,6 +74,7 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         sourceURL = feature.source.link
         checkedOn = feature.checkedOn
         checkedOnText = EventLayerFeatures.dateText(feature.checkedOn, locale: locale)
+        information = EventLayerFeatures.informationText(asOf: layer.informationAsOf, locale: locale)
     }
 
     static func kindText(_ feature: EventLayer.Feature, language: String) -> String {
