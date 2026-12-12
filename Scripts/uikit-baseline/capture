@@ -168,6 +168,11 @@ xcrun simctl boot "${udid}" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "${udid}" -b >/dev/null 2>&1 || true
 
 watchdog="${COMINAVI_BASELINE_WATCHDOG:-7200}"
+if [[ ! "${watchdog}" =~ ^[0-9]+$ ]]; then
+  echo "COMINAVI_BASELINE_WATCHDOG must be a number of seconds, not ${watchdog}." >&2
+  exit 3
+fi
+watchdog=$((10#${watchdog}))  # "08" is 8, not an invalid octal number
 
 # Stop a process and its children: TERM, then KILL whatever is still alive
 # 10 s later.
@@ -237,7 +242,7 @@ if [[ "${build}" -eq 1 ]]; then
   rm -f "${build_stamp}"
   if ! run_watched "" "" xcodebuild "${common[@]}" build-for-testing >"${run_dir}/build.log" 2>&1; then
     echo "BUILD FAILED. Log: ${run_dir}/build.log"
-    grep -E '(error|fatal error):' "${run_dir}/build.log" | sort -u | head -40
+    grep -E '(error|fatal error):' "${run_dir}/build.log" | sort -u | head -40 || true
     exit 2
   fi
   echo "${source_id}" >"${build_stamp}"
