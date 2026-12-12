@@ -278,13 +278,8 @@ struct CircleDetailView: View {
     ) -> CircleDetailSectionsContent {
         CircleDetailSectionsContent(
             sharedPlans: showsSharedPlans ? sharedPlans.map { AnyView(SharedPlanCircleDetailSections(model: $0)) } : nil,
-            tags: combinedTags.isEmpty ? nil : AnyView(CircleDetailTagsSection(
-                tags: combinedTags,
-                day: circle.day ?? 1,
-                dataSource: dataSource,
-                favoriteColorLabelStore: favoriteColorLabelStore,
-                onOpenTag: onOpenTag
-            )),
+            tags: combinedTags,
+            onOpenTag: onOpenTag,
             userPlan: details?.extensionRecord?.WCId != nil && planModel.isFavorite
                 ? AnyView(CircleUserPlanSection(model: planModel, colorLabelStore: favoriteColorLabelStore))
                 : nil,
