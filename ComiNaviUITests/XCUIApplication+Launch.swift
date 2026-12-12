@@ -7,11 +7,13 @@ import XCTest
 enum UITestLanguage {
     case english
     case japanese
+    case simplifiedChinese
 
     var launchArguments: [String] {
         switch self {
         case .english: ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         case .japanese: ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        case .simplifiedChinese: ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         }
     }
 }

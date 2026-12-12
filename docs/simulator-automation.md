@@ -232,7 +232,7 @@ Commands:
 | `xcui-launch [args...]` | Relaunch through `XCUIApplication.launch()` (slower; waits for the app to idle) |
 | `activate`, `terminate`, `state` | App lifecycle |
 | `url <url>` | `XCUIApplication.open`: deep links without the SpringBoard sheet |
-| `tap id\|label\|text <value>` | Tap the first matching element (`text` matches a label substring) |
+| `tap id\|prefix\|label\|text <value>` | Tap the first matching element (`prefix` matches the start of an identifier, `text` a label substring) |
 | `tap-point <x> <y>`, `long-press <selector>` | Point tap; one-second press |
 | `type <text>`, `key return\|delete\|escape\|tab` | Keyboard input; fails unless a field has keyboard focus |
 | `swipe up\|down\|left\|right` | Drag across the middle of the app |
