@@ -93,10 +93,6 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         scrollView.addSubview(content.view)
         content.didMove(toParent: self)
 
-        // With the keyboard down the scroll view reaches the bottom edge,
-        // under the tab bar; with it up, the scroll view ends at its top.
-        view.keyboardLayoutGuide.usesBottomSafeArea = false
-
         let guide = scrollView.contentLayoutGuide
         contentHeight = content.view.heightAnchor.constraint(equalToConstant: 0)
         contentLeading = content.view.leadingAnchor.constraint(equalTo: guide.leadingAnchor)
@@ -105,7 +101,11 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            // The scroll view reaches the bottom edge, under the tab bar.
+            // The keyboard layout guide is not used: inside the hosting
+            // controller it sometimes had no frame, and the scroll view
+            // then collapsed to zero height and the page showed nothing.
+            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             guide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             content.view.topAnchor.constraint(equalTo: guide.topAnchor),
             content.view.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
@@ -114,6 +114,12 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             contentHeight,
         ])
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillChangeFrame),
+            name: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(keyboardDidShow),
@@ -175,8 +181,18 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
 
     // MARK: Keyboard
 
+    /// Insets the content by the part of the keyboard that covers the
+    /// scroll view beyond its safe area.
+    @objc private func keyboardWillChangeFrame(_ notification: Notification) {
+        guard let screenFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = view.window else { return }
+        let keyboard = view.convert(window.convert(screenFrame, from: nil), from: window)
+        let overlap = max(0, view.bounds.maxY - keyboard.minY - view.safeAreaInsets.bottom)
+        scrollView.contentInset.bottom = overlap
+        scrollView.verticalScrollIndicatorInsets.bottom = overlap
+    }
+
     /// Scrolls the focused field (the private note) above the keyboard.
-    /// The scroll view has already moved its bottom to the keyboard's top.
     @objc private func keyboardDidShow(_ notification: Notification) {
         guard let responder = Self.firstResponder(in: content.view) else { return }
         let frame = responder.convert(responder.bounds, to: scrollView)
