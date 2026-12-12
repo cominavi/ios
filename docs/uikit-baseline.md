@@ -50,6 +50,16 @@ COMINAVI_SIM_UDID=<duo-udid> Scripts/uikit-baseline/capture --states @layout --a
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --label uikit --extra-args "<debug switch> YES"
 ```
 
+On the iPhone Duo the capture runs in whichever posture the simulator is in;
+the script does not change it. Folded (the boot state) the app is on the
+cover display, 466 × 678 pt. To shoot the inner display, unfold it first with
+`COMINAVI_SIM_UDID=<duo-udid> Scripts/sim/cominavi-sim hinge 180` and give the
+capture its own `--out` or `--label` (both postures write to `iPhone-Duo/`).
+Unfolded, the app lies landscape at 951 × 669 pt while `XCUIScreen.main` is
+still the cover display and `XCUIApplication.screenshot()` is black, so the
+engine shoots the inner display and drives the app from its window (see
+`BaselineShot` and `coordinate` in `BaselineEngine.swift`).
+
 The script builds the Debug app once into `build/BaselineDerivedData`, sets the
 status bar to 9:41 with full battery and bars, runs the tests with timeouts
 off once per appearance (setting the simulator to it with
