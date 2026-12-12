@@ -109,7 +109,7 @@ final class CircleXProfileCardView: UIControl {
         addAction(UIAction { [weak self] _ in
             guard let url = self?.profile?.url else { return }
             self?.onOpen(url)
-        }, for: .primaryActionTriggered)
+        }, for: .touchUpInside)
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self]) {
             (view: CircleXProfileCardView, _) in
@@ -227,7 +227,7 @@ final class CircleLinkChipsView: UIView {
         chips.forEach { $0.removeFromSuperview() }
         chips = links.map { link in
             let chip = CircleLinkChip(link: link)
-            chip.addAction(UIAction { [weak self] _ in self?.onOpen(link.url) }, for: .primaryActionTriggered)
+            chip.addAction(UIAction { [weak self] _ in self?.onOpen(link.url) }, for: .touchUpInside)
             addSubview(chip)
             return chip
         }
