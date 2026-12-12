@@ -83,7 +83,7 @@ enum VectorVenueStyle {
         guard let venueSources = venue["sources"] as? [String: Any],
             let venueLayers = venue["layers"] as? [[String: Any]]
         else { throw ComposeError.malformedStyle("venue") }
-        guard let site = VenueBaseMap.siteGeometry(in: baseMap) else { throw ComposeError.missingSite }
+        guard VenueBaseMap.siteGeometry(in: baseMap) != nil else { throw ComposeError.missingSite }
 
         for (id, source) in venueSources {
             sources[id] = source
@@ -104,7 +104,7 @@ enum VectorVenueStyle {
         var style = americana
         style["sources"] = sources
         style["layers"] =
-            maskingOpenStreetMapSymbols(americanaLayers, site: site)
+            withoutOpenStreetMapSymbols(americanaLayers)
             + withRuntimeLayers(venueLayers).map {
                 LocalCJKBaseline.applied(to: layer(layer: $0, level: level, day: day, time: time))
             }
@@ -392,19 +392,15 @@ enum VectorVenueStyle {
             ?? verticalDestinationFonts
     }
 
-    /// Americana layers with every symbol layer kept out of the site.
-    static func maskingOpenStreetMapSymbols(_ layers: [[String: Any]], site: [String: Any]) -> [[String: Any]] {
-        let outsideSite: [Any] = ["!", ["within", site]]
-        return layers.map { layer in
-            guard layer["type"] as? String == "symbol" else { return layer }
-            var masked = layer
-            if let filter = layer["filter"] {
-                masked["filter"] = ["all", filter, outsideSite]
-            } else {
-                masked["filter"] = outsideSite
-            }
-            return masked
-        }
+    /// Americana layers without its symbol layers: the street map draws no
+    /// labels, icons or shields on the New Map; the venue's own symbol
+    /// layers name what the map shows. MapLibre 6 dropped the street
+    /// map's Japanese labels (a glyph range failed to load), and the owner
+    /// chose to keep that look when 7.1 drew them; every symbol on screen
+    /// also costs main-thread time in each frame's placement
+    /// (cominavi/cominavi#100, finding 3).
+    static func withoutOpenStreetMapSymbols(_ layers: [[String: Any]]) -> [[String: Any]] {
+        layers.filter { $0["type"] as? String != "symbol" }
     }
 
     /// A venue layer with its filter for `level`, `day` and `time`.
