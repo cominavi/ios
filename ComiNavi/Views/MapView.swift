@@ -146,7 +146,7 @@ struct MapView: View {
             days: dataSource.comiket.days,
             eventNumber: dataSource.comiket.number,
             selectedDay: selectedDay.wrappedValue,
-            catalog: dataSource.mapCatalog,
+            catalog: Self.mapCatalog(of: dataSource),
             detailArtworkLoader: CircleDetailArtworkLoader(),
             userPlanStore: dataSource.userPlanStore,
             bookmarkSyncCoordinator: dataSource.bookmarkSyncCoordinator,
@@ -163,6 +163,9 @@ struct MapView: View {
         self.sharedLocationInbox = sharedLocationInbox
         self.sharedPlanStore = sharedPlanStore
         onboardingStore = FeatureOnboardingStore(defaults: onboardingDefaults)
+        #if DEBUG
+            applyUITestingLocationMode()
+        #endif
     }
 
     @MainActor
@@ -178,6 +181,9 @@ struct MapView: View {
         sharedLocationInbox = nil
         sharedPlanStore = nil
         onboardingStore = FeatureOnboardingStore(defaults: onboardingDefaults)
+        #if DEBUG
+            applyUITestingLocationMode()
+        #endif
     }
 
     var body: some View {
@@ -340,6 +346,9 @@ struct MapView: View {
             if model.scene == nil, model.campusScene == nil {
                 model.load()
             }
+            #if DEBUG
+                await openUITestingCircle()
+            #endif
         }
         .onAppear {
             configureLocationService()
@@ -461,6 +470,11 @@ struct MapView: View {
         }
         .onChange(of: model.selection?.id) {
             circleSheetDetent = .fraction(0.62)
+            #if DEBUG
+                if let detent = MapUITestingHooks.takeSheetDetent() {
+                    circleSheetDetent = detent
+                }
+            #endif
         }
         .sheet(
             isPresented: $showsCurrentLocation,
@@ -802,6 +816,9 @@ struct MapView: View {
             )
         case .gps:
             locationService.start(locationUpdates: true, headingUpdates: true)
+            #if DEBUG
+                MapUITestingHooks.refreshSimulatedReading(of: locationService)
+            #endif
         }
     }
 
@@ -863,8 +880,59 @@ struct MapView: View {
 
     @MainActor
     private static func makeLocationService() -> WhereAmILocationService {
+        #if DEBUG
+            if let service = MapUITestingHooks.makeLocationService() {
+                return service
+            }
+        #endif
         return WhereAmILocationService()
     }
+
+    private static func mapCatalog(of dataSource: CirclemsDataSource) -> any MapCatalog {
+        #if DEBUG
+            MapUITestingHooks.mapCatalog(wrapping: dataSource.mapCatalog)
+        #else
+            dataSource.mapCatalog
+        #endif
+    }
+
+    #if DEBUG
+        /// `-cominavi-ui-testing-location-mode`: the Map starts in that mode,
+        /// in GPS mode as if the user had just chosen it.
+        private mutating func applyUITestingLocationMode() {
+            switch MapUITestingHooks.initialLocationMode {
+            case nil, .manual:
+                break
+            case .gps:
+                _locationMode = State(initialValue: .gps)
+                _gpsSession = State(initialValue: GPSLocationSession(startedAt: .now))
+            }
+        }
+
+        /// `-cominavi-ui-testing-map-open`: opens the circle sheet as a search
+        /// result does. A circle on another day first switches the map to that
+        /// day; the sheet opens once that day's map is ready, so the campus,
+        /// the day and the sheet agree. A failed map load opens nothing.
+        private func openUITestingCircle() async {
+            guard let dataSource,
+                let location = await MapUITestingHooks.circleToOpen(in: dataSource)
+            else { return }
+            if model.selectedDay != location.day {
+                // The launch flag's day is not saved as the remembered day.
+                MapUITestingHooks.skipRemembering(day: location.day)
+                model.select(day: location.day)
+            }
+            while model.phase != .ready || model.selectedDay != location.day {
+                if case .failed = model.phase { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(100))
+                } catch {
+                    return
+                }
+            }
+            try? await model.open(location)
+        }
+    #endif
 }
 
 private struct MapControlPanel: View {

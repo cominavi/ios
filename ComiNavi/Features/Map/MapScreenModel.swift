@@ -958,6 +958,28 @@ final class MapScreenModel {
         select(table: table, preferredSubspace: preferredSubspace)
     }
 
+    #if DEBUG
+        /// Opens the circle sheet for a catalog location on the selected day,
+        /// as a search result does (`-cominavi-ui-testing-map-open`,
+        /// `MapUITestingHooks`). The launch request is consumed only when
+        /// the hall loads and the sheet opens.
+        func open(_ location: CatalogBookmarkLocation) async throws {
+            precondition(location.day == selectedDay, "-cominavi-ui-testing-map-open: switch the day first")
+            let scene = try await loadScene(day: location.day, mapID: location.mapID)
+            guard let table = scene.tableByID[location.tableID] else {
+                fatalError("-cominavi-ui-testing-map-open: no table \(location.tableID) on map \(location.mapID)")
+            }
+            guard selectedDay == location.day else { throw CancellationError() }
+            MapUITestingHooks.didOpenCircle()
+            open(
+                table: table,
+                mapID: location.mapID,
+                day: location.day,
+                preferredSubspace: location.subspace
+            )
+        }
+    #endif
+
     /// Pins the space in the open circle sheet as the walking destination.
     func pinSelectionAsDestination() {
         guard let selection else { return }
