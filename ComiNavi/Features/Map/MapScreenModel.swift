@@ -1234,6 +1234,9 @@ final class MapScreenModel {
                     self.hasAttemptedInitialBookmarkSync = true
                     self.scheduleBookmarkSync(delay: .zero)
                 }
+            } catch is CancellationError {
+                // A newer load (another day) replaced this one.
+                return
             } catch {
                 guard let self else { return }
                 self.bookmarkError = error.localizedDescription
