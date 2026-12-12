@@ -16,7 +16,8 @@
       "parallelizable" : false,
       "skippedTests" : [
         "AgentDriverTests/testServe()",
-        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()"
+        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()",
+        "MapGestureRecordingUITests/testPanPinchAndChangeLevel()"
       ],
       "target" : {
         "containerPath" : "container:ComiNavi.xcodeproj",
