@@ -174,6 +174,10 @@ struct ContentView: View {
         }
         .onChange(of: selectedDay) { _, day in
             guard let circle = readyDataSource else { return }
+            #if DEBUG
+                // The day of `-cominavi-ui-testing-day` is not remembered.
+                guard MapUITestingHooks.shouldRemember(day: day) else { return }
+            #endif
             catalogLibrary.rememberSelectedDay(
                 day,
                 forEventNumber: circle.comiket.number,
@@ -266,6 +270,11 @@ struct ContentView: View {
             }
         #endif
         guard rememberedDay != selectedDay else { return }
+        #if DEBUG
+            if rememberedDay == MapUITestingHooks.forcedDay {
+                MapUITestingHooks.skipRemembering(day: rememberedDay)
+            }
+        #endif
 
         selectedDay = rememberedDay
     }
