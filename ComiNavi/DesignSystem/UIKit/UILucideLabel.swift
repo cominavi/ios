@@ -116,14 +116,27 @@ final class UILucideLabel: UIView {
 /// pale orange capsule, one line at its full width.
 @MainActor
 final class UIStatusBadge: UIView {
+    enum Tone {
+        /// Grey fill, secondary text.
+        case neutral
+        /// Orange text on a pale orange fill.
+        case warning
+    }
+
     private let label = UILabel()
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = UIColor.systemOrange.withAlphaComponent(0.14)
+    init(tone: Tone = .warning) {
+        super.init(frame: .zero)
+        switch tone {
+        case .neutral:
+            backgroundColor = .tertiarySystemFill
+            label.textColor = .secondaryLabel
+        case .warning:
+            backgroundColor = UIColor.systemOrange.withAlphaComponent(0.14)
+            label.textColor = .systemOrange
+        }
         label.font = .textStyle(.caption2, weight: .semibold)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = .systemOrange
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setContentCompressionResistancePriority(.required, for: .horizontal)
         label.setContentHuggingPriority(.required, for: .horizontal)

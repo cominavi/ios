@@ -3,8 +3,7 @@ import UIKit
 
 /// The top of the Map screen in UIKit (`MapTopChrome`): the day banner, the
 /// hall selector and the tools, and search under them. The day banner is
-/// the app's shared SwiftUI component and the search panel is not ported
-/// yet, so both are hosted.
+/// the app's shared SwiftUI component, so it is hosted.
 ///
 /// One row in iPhone landscape (compact width and height), two rows
 /// otherwise; at accessibility sizes the hall selector takes its own row and
@@ -18,7 +17,7 @@ final class MapTopChromeView: MapPassthroughView {
 
     private let state: MapScreenState
     private var model: MapScreenModel { state.model }
-    /// The SwiftUI search panel asks for the Go to Space sheet.
+    /// The search panel asks for the Go to Space sheet.
     var onGoToSpace: () -> Void = {}
 
     private let column = MapPassthroughStackView()
@@ -31,8 +30,11 @@ final class MapTopChromeView: MapPassthroughView {
     private let venueMenu = MapVenueMenuButton()
     private let genreButton = MapChromeIconButton(icon: "paintbrush")
     private let searchButton = MapChromeIconButton(icon: "magnifyingglass")
-    private let search = SwiftUIIsland()
+    private let search = MapPassthroughView()
     private var regularWidth: NSLayoutConstraint!
+    /// In the single row, the banner's ideal width: the row gives it that
+    /// and the hall selector takes what is left.
+    private var bannerIdealWidth: NSLayoutConstraint!
     private var wrapEnvironment: (AnyView) -> AnyView = { $0 }
     private var isSearchShown = false
 
@@ -52,6 +54,7 @@ final class MapTopChromeView: MapPassthroughView {
         banner.view.backgroundColor = .clear
         banner.view.translatesAutoresizingMaskIntoConstraints = false
         bannerRow.addSubview(banner.view)
+        bannerIdealWidth = bannerRow.widthAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             banner.view.topAnchor.constraint(equalTo: bannerRow.topAnchor),
             banner.view.bottomAnchor.constraint(equalTo: bannerRow.bottomAnchor),
@@ -76,7 +79,7 @@ final class MapTopChromeView: MapPassthroughView {
         searchButton.accessibilityIdentifier = "map-search-button"
         searchButton.addTarget(self, action: #selector(toggleSearch), for: .touchUpInside)
 
-        search.view.isHidden = true
+        search.isHidden = true
 
         regularWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.regularColumnWidth)
         let fullWidth = column.widthAnchor.constraint(equalTo: widthAnchor)
@@ -110,7 +113,6 @@ final class MapTopChromeView: MapPassthroughView {
         self.wrapEnvironment = wrapEnvironment
         parent.addChild(banner)
         banner.didMove(toParent: parent)
-        search.attach(to: parent)
     }
 
     /// The day banner from the SwiftUI parent.
@@ -122,6 +124,11 @@ final class MapTopChromeView: MapPassthroughView {
         // Two statuses at most in the single row: "Past event" and "Demo".
         let selector = isSingleRow ? eventDaySelector.style(.inline(statusLimit: 2)) : eventDaySelector
         banner.rootView = wrapEnvironment(AnyView(selector))
+        if isSingleRow {
+            let unlimited = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+            bannerIdealWidth.constant = banner.sizeThatFits(in: unlimited).width
+        }
+        bannerIdealWidth.isActive = isSingleRow
         lastSelector = eventDaySelector
     }
 
@@ -167,7 +174,7 @@ final class MapTopChromeView: MapPassthroughView {
         selectors.addArrangedSubview(bannerRow)
         selectors.addArrangedSubview(bar)
         column.addArrangedSubview(selectors)
-        column.addArrangedSubview(search.view)
+        column.addArrangedSubview(search)
         regularWidth.isActive = traitCollection.horizontalSizeClass == .regular
         if let lastSelector { update(eventDaySelector: lastSelector) }
     }
@@ -237,16 +244,17 @@ final class MapTopChromeView: MapPassthroughView {
     /// A new panel each time search opens, as SwiftUI's `if` makes one: it
     /// takes the kept query and focuses the field when it appears.
     private func showSearch(_ isShown: Bool) {
-        search.view.isHidden = !isShown
-        if isShown {
-            let model = model
-            search.setContent(wrapEnvironment(AnyView(
-                MapSearchField(model: model) { [weak self] in self?.onGoToSpace() }
-                    .id(UUID())
-            )))
-        } else {
-            search.setContent(EmptyView())
-        }
+        search.subviews.forEach { $0.removeFromSuperview() }
+        search.isHidden = !isShown
+        guard isShown else { return }
+        let panel = MapSearchPanelView(model: model) { [weak self] in self?.onGoToSpace() }
+        search.addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.topAnchor.constraint(equalTo: search.topAnchor),
+            panel.bottomAnchor.constraint(equalTo: search.bottomAnchor),
+            panel.leadingAnchor.constraint(equalTo: search.leadingAnchor),
+            panel.trailingAnchor.constraint(equalTo: search.trailingAnchor),
+        ])
     }
 
     private var selectedHallName: String {
