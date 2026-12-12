@@ -1,7 +1,7 @@
 import XCTest
 
 /// Profile's "New Map (Beta)" setting: a user setting in every build, not
-/// a test tool. It is off by default and stores the user's choice, which
+/// a test tool. It is on by default and stores the user's choice, which
 /// the next launch applies (`VectorBaseMapSwitch`).
 final class ProfileVectorMapSettingUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -9,17 +9,14 @@ final class ProfileVectorMapSettingUITests: XCTestCase {
     }
 
     @MainActor
-    func testTheNewMapSettingIsOffByDefaultAndChanges() throws {
-        // `Scripts/test --vector-map` puts `-cominavi.map.vectorBaseMap YES`
-        // in front of every launch. This test's own arguments come later and
-        // the last one wins, so NO gives the default-off state in every run.
+    func testTheNewMapSettingIsOnByDefaultAndChanges() throws {
+        // `Scripts/test --raster-map` puts `-cominavi.map.vectorBaseMap NO` in
+        // front of every launch. This test checks the default, so it leaves
+        // the run's arguments out.
         let app = XCUIApplication.cominavi(
-            [
-                "-cominavi-scenario", "signed-out",
-                "-cominavi-ui-testing-hide-debugger",
-                "-cominavi.map.vectorBaseMap", "NO",
-            ],
-            initialTab: .profile
+            ["-cominavi-scenario", "signed-out", "-cominavi-ui-testing-hide-debugger"],
+            initialTab: .profile,
+            usesRunArguments: false
         )
         app.launch()
 
@@ -28,16 +25,17 @@ final class ProfileVectorMapSettingUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(setting.waitForExistence(timeout: 30))
-        XCTAssertEqual(setting.value as? String, "0")
-        // The stored choice outlives this test: leave it off for the others.
+        XCTAssertEqual(setting.value as? String, "1")
+        // The stored choice outlives this test: leave it on, the default,
+        // for the others.
         addTeardownBlock { @MainActor in
-            if setting.exists, setting.value as? String == "1" {
+            if setting.exists, setting.value as? String == "0" {
                 setting.switches.firstMatch.tap()
             }
         }
 
         setting.switches.firstMatch.tap()
-        let on = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: setting)
-        wait(for: [on], timeout: 5)
+        let off = expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: setting)
+        wait(for: [off], timeout: 5)
     }
 }

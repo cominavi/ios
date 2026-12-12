@@ -5,6 +5,13 @@ import XCTest
 @testable import ComiNavi
 
 final class UnifiedBigSightMapTests: XCTestCase {
+    /// These tests cover the raster venue map: its artwork, calibration
+    /// and style.
+    override func setUp() {
+        super.setUp()
+        useRasterVenueMap()
+    }
+
     @MainActor
     func testPrimarySharedPlanCircleOverlayRendersWithoutFavorite() throws {
         let campus = makeSingleVenueCampus()

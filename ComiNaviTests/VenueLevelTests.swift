@@ -116,9 +116,11 @@ final class VenueLevelTests: XCTestCase {
         XCTAssertEqual(try Self.model(defaults: defaults).venueLevel, 1)
     }
 
-    func testTheRasterMapHasNoLevelSwitcher() {
-        // The test host runs with `VectorBaseMapSwitch` off.
-        XCTAssertFalse(MapScreenModel.fixture().showsLevelControl)
+    /// Only the vector map has levels: a catalog without a bundled
+    /// registration keeps the raster map and no level switcher (#87, #91).
+    func testOnlyARegisteredCatalogHasALevelSwitcher() {
+        XCTAssertNotNil(VenueLevelResolver.current(eventNumber: 104))
+        XCTAssertNil(VenueLevelResolver.current(eventNumber: 105))
     }
 
     // MARK: Vertical features
