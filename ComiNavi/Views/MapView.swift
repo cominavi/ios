@@ -1232,7 +1232,7 @@ private struct MapSelectorBar: View {
 
 }
 
-private struct MapSearchField: View {
+struct MapSearchField: View {
     let model: MapScreenModel
     let onGoToSpace: () -> Void
     @State private var text = ""
