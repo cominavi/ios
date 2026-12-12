@@ -176,7 +176,14 @@ enum BaselineCircleStates {
         ),
         BaselineState(
             "C10-circle-favorite-note-focused", .circleFavorites, .after("C09-circle-favorite-settings"),
-            steps: [.tap(.id("circle-private-note")), .type("memo")],
+            steps: [
+                // A no-op where C09 leaves the note in view; at
+                // AccessibilityXL in Japanese the favourite section is taller
+                // than the screen, C09 stops at its top, and the note is below.
+                .scrollUntilVisible(.id("circle-private-note")),
+                .tap(.id("circle-private-note")),
+                .type("memo"),
+            ],
             mask: BaselineMask.none.withKeyboard, layoutSensitive: true,
             note: "The note above the keyboard"
         ),
