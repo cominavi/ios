@@ -23,6 +23,8 @@ struct CircleDetailView: View {
     @State private var isShowingSignIn = false
     @State private var headerHeight: CGFloat = 0
     @State private var isHeaderScrolledAway = false
+    /// The bar and the sheets with `CircleDetailUIKitSwitch` on.
+    @State private var screenModel: CircleDetailScreenModel
 
     init(
         circle: CirclemsDataSchema.ComiketCircleWC,
@@ -41,6 +43,7 @@ struct CircleDetailView: View {
             circle: circle,
             dataSource: dataSource
         ))
+        _screenModel = State(initialValue: CircleDetailScreenModel(title: Self.title(of: circle)))
     }
 
     init(
@@ -61,223 +64,302 @@ struct CircleDetailView: View {
             circles: circles,
             dataSource: dataSource
         ))
+        _screenModel = State(initialValue: CircleDetailScreenModel(title: Self.title(of: self.circles[0])))
     }
 
     private var circle: CirclemsDataSchema.ComiketCircleWC { circles[0] }
     private var isCombinedAB: Bool { circles.count == 2 }
 
+    private static func title(of circle: CirclemsDataSchema.ComiketCircleWC) -> String {
+        circle.circleName.nonBlank ?? String(localized: "Circle")
+    }
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Spacing.sectionGap) {
-                CircleDetailHeader(
-                    circle: circle,
-                    dataSource: dataSource,
-                    spaceLabel: spaceLabel,
-                    favoriteColor: planModel.selectedColor,
-                    address: circleAddress,
-                    dayDateText: dayDateText,
-                    hallGloss: hallGloss,
-                    canOpenMap: circle.updateId != nil,
-                    isOpeningMap: isOpeningMap,
-                    onOpenMap: openOnMap,
-                    externalLinks: externalLinks,
-                    xProfile: xProfile
-                ) {
-                    CircleDetailActionRow(
-                        isFavorite: planModel.isFavorite,
-                        isFavoriteUnavailable: isFavoriteUnavailable,
-                        sharedPlanAvailability: sharedPlanAvailability,
-                        onToggleFavorite: { planModel.toggleFavorite() },
+        if CircleDetailUIKitSwitch.isEnabled {
+            hostedBody
+        } else {
+            pageBehavior(
+                ScrollView {
+                    sections(
+                        onShowDataSources: { isShowingDataSources = true },
                         onSignIn: { isShowingSignIn = true }
                     )
                 }
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                } action: { height in
-                    headerHeight = height
+                // The header already shows the name and address, so the bar repeats
+                // them only once the header has scrolled out of view.
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    headerHeight > 0
+                        && geometry.contentOffset.y + geometry.contentInsets.top > headerHeight
+                } action: { _, isScrolledAway in
+                    isHeaderScrolledAway = isScrolledAway
                 }
-
-                if showsSharedPlans, let sharedPlans {
-                    SharedPlanCircleDetailSections(model: sharedPlans)
-                }
-
-                if !combinedTags.isEmpty {
-                    CircleDetailTagsSection(
-                        tags: combinedTags,
-                        day: circle.day ?? 1,
-                        dataSource: dataSource,
-                        favoriteColorLabelStore: favoriteColorLabelStore
+                .background(Color(uiColor: .systemGroupedBackground))
+                .modifier(
+                    CircleDetailNavigationTitle(
+                        title: Self.title(of: circle),
+                        subtitle: navigationSubtitle,
+                        isVisible: isHeaderScrolledAway
                     )
-                }
+                )
+                // The labeled Favorite button under the header is the one favorite
+                // control on this screen, so the bar does not repeat it as a star.
+                .navigationBarTitleDisplayMode(.inline),
+                isShowingDataSources: $isShowingDataSources,
+                isShowingSignIn: $isShowingSignIn
+            )
+            .accessibilityIdentifier("circle-detail-screen")
+        }
+    }
 
-                if details?.extensionRecord?.WCId != nil, planModel.isFavorite {
-                    CircleUserPlanSection(
-                        model: planModel,
-                        colorLabelStore: favoriteColorLabelStore
-                    )
-                }
+    /// The page with `CircleDetailUIKitSwitch` on: the same chrome, sheets
+    /// and loads around `CircleDetailViewController`, which hosts the same
+    /// sections. The controller sets the screen's identifier itself.
+    private var hostedBody: some View {
+        let screenModel = screenModel
+        return pageBehavior(
+            CircleDetailHostedPage(
+                model: screenModel,
+                headerHeight: headerHeight,
+                content: sections(
+                    onShowDataSources: { screenModel.isShowingDataSources = true },
+                    onSignIn: { screenModel.isShowingSignIn = true },
+                    onOpenTag: { screenModel.openTag($0) }
+                )
+            )
+            .ignoresSafeArea()
+            .modifier(
+                CircleDetailNavigationTitle(
+                    title: screenModel.title,
+                    subtitle: screenModel.subtitle,
+                    isVisible: screenModel.isHeaderScrolledAway
+                )
+            )
+            .navigationBarTitleDisplayMode(.inline)
+            // The hosted sections are outside this NavigationStack, so a tag
+            // chip cannot push with a NavigationLink; it sets the model.
+            .navigationDestination(item: Bindable(screenModel).openedTag) { tag in
+                ExploreTagPage(
+                    tag: tag,
+                    day: circle.day ?? 1,
+                    dataSource: dataSource,
+                    favoriteColorLabelStore: favoriteColorLabelStore
+                )
+            },
+            isShowingDataSources: Bindable(screenModel).isShowingDataSources,
+            isShowingSignIn: Bindable(screenModel).isShowingSignIn
+        )
+        .onChange(of: navigationSubtitle, initial: true) { _, subtitle in
+            screenModel.subtitle = subtitle
+        }
+    }
 
-                if !withdrawalClaims.isEmpty {
-                    CircleWithdrawalNotice(claims: withdrawalClaims)
-                }
+    /// The scrolling content of the page, top to bottom. `onOpenTag` nil
+    /// pushes a tag's page with a NavigationLink.
+    private func sections(
+        onShowDataSources: @escaping () -> Void,
+        onSignIn: @escaping () -> Void,
+        onOpenTag: ((String) -> Void)? = nil
+    ) -> some View {
+        LazyVStack(alignment: .leading, spacing: Spacing.sectionGap) {
+            CircleDetailHeader(
+                circle: circle,
+                dataSource: dataSource,
+                spaceLabel: spaceLabel,
+                favoriteColor: planModel.selectedColor,
+                address: circleAddress,
+                dayDateText: dayDateText,
+                hallGloss: hallGloss,
+                canOpenMap: circle.updateId != nil,
+                isOpeningMap: isOpeningMap,
+                onOpenMap: openOnMap,
+                externalLinks: externalLinks,
+                xProfile: xProfile
+            ) {
+                CircleDetailActionRow(
+                    isFavorite: planModel.isFavorite,
+                    isFavoriteUnavailable: isFavoriteUnavailable,
+                    sharedPlanAvailability: sharedPlanAvailability,
+                    onToggleFavorite: { planModel.toggleFavorite() },
+                    onSignIn: onSignIn
+                )
+            }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                headerHeight = height
+            }
 
-                if !shinagakiPosts.isEmpty {
-                    CircleDetailShinagakiSection(posts: shinagakiPosts)
-                }
+            if showsSharedPlans, let sharedPlans {
+                SharedPlanCircleDetailSections(model: sharedPlans)
+            }
 
-                if hasAboutInformation {
-                    CircleDetailSection("About") {
-                        VStack(alignment: .leading, spacing: Spacing.medium) {
-                            if let bookName = circle.bookName.nonBlank {
-                                LabeledContent("Publication", value: bookName)
-                            }
-                            if let description = circle.description.nonBlank {
-                                Text(description)
-                                    .font(.body)
-                                    .wrapsFully()
-                                    .textSelection(.enabled)
-                            }
-                            if let memo = circle.memo.nonBlank {
-                                Text(memo)
-                                    .font(.rowSubtitle)
-                                    .foregroundStyle(.secondary)
-                                    .wrapsFully()
-                                    .textSelection(.enabled)
-                            }
+            if !combinedTags.isEmpty {
+                CircleDetailTagsSection(
+                    tags: combinedTags,
+                    day: circle.day ?? 1,
+                    dataSource: dataSource,
+                    favoriteColorLabelStore: favoriteColorLabelStore,
+                    onOpenTag: onOpenTag
+                )
+            }
+
+            if details?.extensionRecord?.WCId != nil, planModel.isFavorite {
+                CircleUserPlanSection(
+                    model: planModel,
+                    colorLabelStore: favoriteColorLabelStore
+                )
+            }
+
+            if !withdrawalClaims.isEmpty {
+                CircleWithdrawalNotice(claims: withdrawalClaims)
+            }
+
+            if !shinagakiPosts.isEmpty {
+                CircleDetailShinagakiSection(posts: shinagakiPosts)
+            }
+
+            if hasAboutInformation {
+                CircleDetailSection("About") {
+                    VStack(alignment: .leading, spacing: Spacing.medium) {
+                        if let bookName = circle.bookName.nonBlank {
+                            LabeledContent("Publication", value: bookName)
+                        }
+                        if let description = circle.description.nonBlank {
+                            Text(description)
+                                .font(.body)
+                                .wrapsFully()
+                                .textSelection(.enabled)
+                        }
+                        if let memo = circle.memo.nonBlank {
+                            Text(memo)
+                                .font(.rowSubtitle)
+                                .foregroundStyle(.secondary)
+                                .wrapsFully()
+                                .textSelection(.enabled)
                         }
                     }
                 }
+            }
 
-                if isMissingCommunityDetails {
-                    InlineBanner("No item list or tags for this circle yet.", icon: "info.circle", tone: .info)
-                        .accessibilityIdentifier("circle-detail-empty-state")
-                }
+            if isMissingCommunityDetails {
+                InlineBanner("No item list or tags for this circle yet.", icon: "info.circle", tone: .info)
+                    .accessibilityIdentifier("circle-detail-empty-state")
+            }
 
-                // A page footer link. It uses its own glyph, so it does not
-                // repeat the info icon of the notice banner above it.
-                Button {
-                    isShowingDataSources = true
-                } label: {
-                    HStack(spacing: Spacing.xSmall) {
-                        LucideIcon("database", size: IconSize.caption)
-                        Text("Data sources")
+            // A page footer link. It uses its own glyph, so it does not
+            // repeat the info icon of the notice banner above it.
+            Button {
+                onShowDataSources()
+            } label: {
+                HStack(spacing: Spacing.xSmall) {
+                    LucideIcon("database", size: IconSize.caption)
+                    Text("Data sources")
+                }
+                .font(.meta)
+            }
+            .buttonStyle(.tertiaryAction)
+            .frame(maxWidth: .infinity)
+            .accessibilityHint("Shows where this circle's information came from")
+            .accessibilityIdentifier("circle-data-sources-button")
+        }
+        .readableWidth()
+        .padding(.horizontal, Spacing.screenGutter)
+        .padding(.vertical, Spacing.xLarge)
+    }
+
+    /// What the page does around its content whichever view draws it: the
+    /// save error toast, the sheets, and the loads.
+    private func pageBehavior(
+        _ page: some View,
+        isShowingDataSources: Binding<Bool>,
+        isShowingSignIn: Binding<Bool>
+    ) -> some View {
+        page
+            // Observed here rather than in the favorite settings section, which
+            // only exists after a favorite succeeds, so a failed first toggle
+            // still reports why the star reverted.
+            .onChange(of: planModel.saveState) { _, state in
+                guard case .failed(let message) = state else { return }
+                AppToast.showError(
+                    String(localized: "Could not save circle"),
+                    subtitle: message
+                )
+                planModel.dismissSaveError()
+            }
+            .sheet(isPresented: isShowingDataSources) {
+                CircleDetailDataSourcesSheet(
+                    details: details,
+                    officialCatalogLinks: officialCatalogLinks
+                )
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: isShowingSignIn) {
+                SignInSheet()
+            }
+            .onChange(of: AppData.profileStore.isIdentityVerified) { _, isVerified in
+                if isVerified {
+                    isShowingSignIn.wrappedValue = false
+                }
+            }
+            .sharedPlanCircleDetail(showsSharedPlans ? sharedPlans : nil)
+            .task(id: sharedPlansTaskID) {
+                guard showsSharedPlans,
+                      let key = sharedPlanCircleKey,
+                      AppData.profileStore.isIdentityVerified,
+                      let me = AppData.profileStore.profile?.id
+                else {
+                    sharedPlans = nil
+                    return
+                }
+                let model = SharedPlanCircleDetailModel(
+                    store: AppData.sharedPlanStore,
+                    me: me,
+                    key: key,
+                    circleName: circle.circleName.nonBlank ?? "",
+                    catalogDataSource: dataSource
+                )
+                sharedPlans = model
+                await model.load()
+            }
+            .task(id: circle.id) {
+                circleAddress = nil
+                circleHallMapName = nil
+                await loadCircleAddress()
+            }
+            .task(id: circle.id) {
+                let loadedDetails = await withTaskGroup(
+                    of: (Int, CatalogCircleDetails).self,
+                    returning: [Int: CatalogCircleDetails].self
+                ) { group in
+                    for member in circles {
+                        group.addTask { [dataSource] in
+                            (member.id, await dataSource.getCircleDetails(circleID: member.id))
+                        }
                     }
-                    .font(.meta)
+                    var result: [Int: CatalogCircleDetails] = [:]
+                    for await (circleID, detail) in group { result[circleID] = detail }
+                    return result
                 }
-                .buttonStyle(.tertiaryAction)
-                .frame(maxWidth: .infinity)
-                .accessibilityHint("Shows where this circle's information came from")
-                .accessibilityIdentifier("circle-data-sources-button")
-            }
-            .readableWidth()
-            .padding(.horizontal, Spacing.screenGutter)
-            .padding(.vertical, Spacing.xLarge)
-        }
-        // The header already shows the name and address, so the bar repeats
-        // them only once the header has scrolled out of view.
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            headerHeight > 0
-                && geometry.contentOffset.y + geometry.contentInsets.top > headerHeight
-        } action: { _, isScrolledAway in
-            isHeaderScrolledAway = isScrolledAway
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .modifier(
-            CircleDetailNavigationTitle(
-                title: circle.circleName.nonBlank ?? String(localized: "Circle"),
-                subtitle: navigationSubtitle,
-                isVisible: isHeaderScrolledAway
-            )
-        )
-        // The labeled Favorite button under the header is the one favorite
-        // control on this screen, so the bar does not repeat it as a star.
-        .navigationBarTitleDisplayMode(.inline)
-        // Observed here rather than in the favorite settings section, which
-        // only exists after a favorite succeeds, so a failed first toggle
-        // still reports why the star reverted.
-        .onChange(of: planModel.saveState) { _, state in
-            guard case .failed(let message) = state else { return }
-            AppToast.showError(
-                String(localized: "Could not save circle"),
-                subtitle: message
-            )
-            planModel.dismissSaveError()
-        }
-        .sheet(isPresented: $isShowingDataSources) {
-            CircleDetailDataSourcesSheet(
-                details: details,
-                officialCatalogLinks: officialCatalogLinks
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $isShowingSignIn) {
-            SignInSheet()
-        }
-        .onChange(of: AppData.profileStore.isIdentityVerified) { _, isVerified in
-            if isVerified {
-                isShowingSignIn = false
-            }
-        }
-        .sharedPlanCircleDetail(showsSharedPlans ? sharedPlans : nil)
-        .task(id: sharedPlansTaskID) {
-            guard showsSharedPlans,
-                  let key = sharedPlanCircleKey,
-                  AppData.profileStore.isIdentityVerified,
-                  let me = AppData.profileStore.profile?.id
-            else {
-                sharedPlans = nil
-                return
-            }
-            let model = SharedPlanCircleDetailModel(
-                store: AppData.sharedPlanStore,
-                me: me,
-                key: key,
-                circleName: circle.circleName.nonBlank ?? "",
-                catalogDataSource: dataSource
-            )
-            sharedPlans = model
-            await model.load()
-        }
-        .task(id: circle.id) {
-            circleAddress = nil
-            circleHallMapName = nil
-            await loadCircleAddress()
-        }
-        .task(id: circle.id) {
-            let loadedDetails = await withTaskGroup(
-                of: (Int, CatalogCircleDetails).self,
-                returning: [Int: CatalogCircleDetails].self
-            ) { group in
-                for member in circles {
-                    group.addTask { [dataSource] in
-                        (member.id, await dataSource.getCircleDetails(circleID: member.id))
+                let primaryDetails = loadedDetails[circle.id]
+                extensionsByCircleID = loadedDetails.compactMapValues(\.extensionRecord)
+                let enrichments = loadedDetails.values.compactMap(\.enrichment)
+                details = CatalogCircleDetails(
+                    extensionRecord: primaryDetails?.extensionRecord,
+                    enrichment: enrichments.isEmpty
+                        ? nil
+                        : CatalogCircleEnrichment(
+                            posts: uniquePosts(enrichments.flatMap(\.posts)),
+                            attendanceClaims: enrichments.flatMap(\.attendanceClaims),
+                            tags: enrichments.flatMap(\.tags)
+                        )
+                )
+                await planModel.load(publicCircleIDsByCatalogID: loadedDetails.reduce(into: [:]) {
+                    if let publicCircleID = $1.value.extensionRecord?.WCId {
+                        $0[$1.key] = publicCircleID
                     }
-                }
-                var result: [Int: CatalogCircleDetails] = [:]
-                for await (circleID, detail) in group { result[circleID] = detail }
-                return result
+                })
             }
-            let primaryDetails = loadedDetails[circle.id]
-            extensionsByCircleID = loadedDetails.compactMapValues(\.extensionRecord)
-            let enrichments = loadedDetails.values.compactMap(\.enrichment)
-            details = CatalogCircleDetails(
-                extensionRecord: primaryDetails?.extensionRecord,
-                enrichment: enrichments.isEmpty
-                    ? nil
-                    : CatalogCircleEnrichment(
-                        posts: uniquePosts(enrichments.flatMap(\.posts)),
-                        attendanceClaims: enrichments.flatMap(\.attendanceClaims),
-                        tags: enrichments.flatMap(\.tags)
-                    )
-            )
-            await planModel.load(publicCircleIDsByCatalogID: loadedDetails.reduce(into: [:]) {
-                if let publicCircleID = $1.value.extensionRecord?.WCId {
-                    $0[$1.key] = publicCircleID
-                }
-            })
-        }
-        .accessibilityIdentifier("circle-detail-screen")
     }
 
     /// Disables favorite controls only once details have loaded, so the
@@ -1496,6 +1578,9 @@ private struct CircleDetailTagsSection: View {
     let day: Int
     let dataSource: CirclemsDataSource
     let favoriteColorLabelStore: FavoriteColorLabelStore
+    /// Opens a tag's page from outside this view's NavigationStack (the
+    /// UIKit page). Nil pushes it with a NavigationLink.
+    var onOpenTag: ((String) -> Void)?
 
     var body: some View {
         CircleDetailSection("Tags") {
@@ -1503,21 +1588,24 @@ private struct CircleDetailTagsSection: View {
             // extra line spacing.
             CircleTagFlowLayout(spacing: Spacing.small, lineSpacing: 0) {
                 ForEach(tags, id: \.self) { tag in
-                    NavigationLink {
-                        ExploreTagPage(
-                            tag: tag,
-                            day: day,
-                            dataSource: dataSource,
-                            favoriteColorLabelStore: favoriteColorLabelStore
-                        )
-                    } label: {
-                        // A tag is a data value: one line, truncated in the
-                        // middle when it is wider than the card. The accent
-                        // tint keeps the chips visible on the card fill.
-                        HStack(spacing: Spacing.xSmall) {
-                            LucideIcon("tag", size: IconSize.caption)
-                            Text(verbatim: tag)
-                                .truncationMode(.middle)
+                    Group {
+                        if let onOpenTag {
+                            Button {
+                                onOpenTag(tag)
+                            } label: {
+                                chipLabel(tag)
+                            }
+                        } else {
+                            NavigationLink {
+                                ExploreTagPage(
+                                    tag: tag,
+                                    day: day,
+                                    dataSource: dataSource,
+                                    favoriteColorLabelStore: favoriteColorLabelStore
+                                )
+                            } label: {
+                                chipLabel(tag)
+                            }
                         }
                     }
                     .buttonStyle(.chip(tone: .accentTint))
@@ -1529,6 +1617,17 @@ private struct CircleDetailTagsSection: View {
         // of giving it to every chip.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("circle-tags-section")
+    }
+
+    /// A tag is a data value: one line, truncated in the middle when it is
+    /// wider than the card. The accent tint keeps the chips visible on the
+    /// card fill.
+    private func chipLabel(_ tag: String) -> some View {
+        HStack(spacing: Spacing.xSmall) {
+            LucideIcon("tag", size: IconSize.caption)
+            Text(verbatim: tag)
+                .truncationMode(.middle)
+        }
     }
 }
 

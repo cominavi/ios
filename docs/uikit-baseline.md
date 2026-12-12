@@ -46,9 +46,19 @@ COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --test testMapSearch --n
 # Layout extras: light only, layout-sensitive states only
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states @layout --appearances light --content-size AccessibilityXL
 COMINAVI_SIM_UDID=<duo-udid> Scripts/uikit-baseline/capture --states @layout --appearances light
-# The UIKit versions, later, behind their debug switches
-COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --label uikit --extra-args "<debug switch> YES"
+# The UIKit versions, behind their debug switches
+COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --label uikit-circle --states C --extra-args "-cominavi-uikit-circle-detail YES"
 ```
+
+The debug switches, each Debug-only and off by default:
+
+| Switch | Turns on | Also changes |
+|---|---|---|
+| `-cominavi-uikit-circle-detail YES` (`CircleDetailUIKitSwitch`) | the UIKit circle details page (`CircleDetailViewController`) | M29 and M30, which push circle details inside the map's circle sheet |
+
+`--extra-args` reaches the app through `BASELINE_EXTRA_ARGS`, after every
+other argument, and each sidecar records it in `extraArguments`, so a
+capture shows which page it shot.
 
 On the iPhone Duo the capture runs in whichever posture the simulator is in;
 the script does not change it. Folded (the boot state) the app is on the
