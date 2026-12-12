@@ -283,7 +283,7 @@ struct CircleDetailView: View {
             userPlan: details?.extensionRecord?.WCId != nil && planModel.isFavorite
                 ? (planModel, favoriteColorLabelStore)
                 : nil,
-            withdrawal: withdrawalClaims.isEmpty ? nil : AnyView(CircleWithdrawalNotice(claims: withdrawalClaims)),
+            withdrawal: withdrawalClaims,
             shinagaki: shinagakiPosts.isEmpty ? nil : AnyView(CircleDetailShinagakiSection(posts: shinagakiPosts)),
             about: hasAboutInformation
                 ? CircleDetailAbout(

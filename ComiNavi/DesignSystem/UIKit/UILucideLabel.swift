@@ -1,0 +1,173 @@
+import UIKit
+
+extension NSLayoutConstraint {
+    /// The constraint at `priority`, for building it inline.
+    func withPriority(_ priority: UILayoutPriority) -> NSLayoutConstraint {
+        self.priority = priority
+        return self
+    }
+}
+
+/// `LucideLabel` in UIKit: a 17 pt Lucide glyph, scaled with Dynamic Type,
+/// 8 pt before a title that wraps. The glyph is centered on the title's
+/// first line. One accessibility element whose label is the title.
+@MainActor
+final class UILucideLabel: UIView {
+    private let icon = UIImageView()
+    private let label = UILabel()
+    private var iconSize: NSLayoutConstraint!
+    private var iconCenter: NSLayoutConstraint!
+
+    init(icon name: String, font: UIFont) {
+        super.init(frame: .zero)
+        icon.image = LucideIcon.uiImage(for: name)
+        icon.contentMode = .scaleAspectFit
+        label.font = font
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        for view in [icon, label] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        iconSize = icon.widthAnchor.constraint(equalToConstant: Self.iconDimension)
+        iconCenter = icon.centerYAnchor.constraint(equalTo: label.topAnchor, constant: label.font.lineHeight / 2)
+        NSLayoutConstraint.activate([
+            iconSize,
+            icon.heightAnchor.constraint(equalTo: icon.widthAnchor),
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor),
+            iconCenter,
+            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Spacing.small),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor),
+            icon.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            label.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            icon.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            label.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+        ])
+        // Whichever reaches higher sets the top, lower the bottom.
+        for view in [icon, label] {
+            view.topAnchor.constraint(equalTo: topAnchor).withPriority(.defaultLow).isActive = true
+            view.bottomAnchor.constraint(equalTo: bottomAnchor).withPriority(.defaultLow).isActive = true
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UILucideLabel, _) in
+            view.iconSize.constant = Self.iconDimension
+            view.iconCenter.constant = view.label.font.lineHeight / 2
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private static var iconDimension: CGFloat {
+        LucideIcon.scaledDimension(LucideIcon.defaultSize, scale: UIFontMetrics(forTextStyle: .body).scaledValue(for: 1))
+    }
+
+    var text: String? {
+        get { label.text }
+        set {
+            label.text = newValue
+            accessibilityLabel = newValue
+        }
+    }
+
+    var textColor: UIColor {
+        get { label.textColor }
+        set { label.textColor = newValue }
+    }
+
+    override var tintColor: UIColor! {
+        didSet { icon.tintColor = tintColor }
+    }
+
+    override var forFirstBaselineLayout: UIView { label }
+    override var forLastBaselineLayout: UIView { label }
+}
+
+/// `StatusBadge` with the warning tone in UIKit: orange caption text on a
+/// pale orange capsule, one line at its full width.
+@MainActor
+final class UIStatusBadge: UIView {
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor.systemOrange.withAlphaComponent(0.14)
+        label.font = .textStyle(.caption2, weight: .semibold)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .systemOrange
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
+        label.setContentHuggingPriority(.required, for: .horizontal)
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: topAnchor, constant: Spacing.xxSmall),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Spacing.xxSmall),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+        ])
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func update(title: String) {
+        label.text = title
+        accessibilityLabel = title
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
+
+    override var forFirstBaselineLayout: UIView { label }
+    override var forLastBaselineLayout: UIView { label }
+}
+
+/// A `.tertiaryAction` link in UIKit: an accent `LucideLabel` in the
+/// control font, 8 pt above and below, at least 44 pt tall, no fill.
+@MainActor
+final class UITertiaryLinkButton: UIControl {
+    private let content: UILucideLabel
+
+    init(title: String, icon: String) {
+        content = UILucideLabel(icon: icon, font: UIActionButton.controlFont)
+        super.init(frame: .zero)
+        let accent = UIColor(named: "AccentColor") ?? .tintColor
+        content.text = title
+        content.textColor = accent
+        content.tintColor = accent
+        content.isUserInteractionEnabled = false
+        content.isAccessibilityElement = false
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.centerYAnchor.constraint(equalTo: centerYAnchor),
+            content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Spacing.small),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: HitArea.minimum),
+            heightAnchor.constraint(equalTo: content.heightAnchor, constant: 2 * Spacing.small).withPriority(.defaultLow),
+        ])
+        tintAdjustmentMode = .normal
+        isAccessibilityElement = true
+        accessibilityTraits = .link
+        accessibilityLabel = title
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted ? 0.7 : 1 }
+    }
+}
