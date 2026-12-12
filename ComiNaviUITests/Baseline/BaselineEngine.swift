@@ -275,9 +275,20 @@ final class BaselineEngine {
         case .flick(let direction, let container):
             try swipe(direction, in: container, fraction: 0.7, velocity: .fast, hold: 0)
         case .scrollUntilVisible(let selector, let container, let maxSwipes):
+            var below = false
             for _ in 0 ... maxSwipes {
                 let root = try driver.snapshot()
-                if let node = try find(selector, in: root), isVisible(node.frame, in: root) { return }
+                if let node = try find(selector, in: root) {
+                    if isVisible(node.frame, in: root) { return }
+                    if below, let distance = overshoot(of: node.frame, in: root) {
+                        try swipe(.down, in: container, distance: distance)
+                        below = false
+                        continue
+                    }
+                    below = node.frame.minY > visibleBand(in: root).top
+                } else {
+                    below = false
+                }
                 try swipe(.up, in: container)
             }
             throw SnapshotDriver.Failure("not visible after \(maxSwipes) swipes: \(selector)")
@@ -340,16 +351,19 @@ final class BaselineEngine {
         in container: BaselineSelector?,
         fraction: CGFloat = 0.35,
         velocity: XCUIGestureVelocity = .slow,
-        hold: TimeInterval = 0.3
+        hold: TimeInterval = 0.3,
+        distance points: CGFloat? = nil
     ) throws {
         let driver = try self.driver
         let area = try container.map { try resolve($0, timeout: 20) } ?? appFrame(in: driver.snapshot())
         let center = CGPoint(x: area.midX, y: area.midY)
+        let vertical = points ?? area.height * fraction
+        let horizontal = points ?? area.width * fraction
         let distance: CGVector = switch direction {
-        case .up: CGVector(dx: 0, dy: -area.height * fraction)
-        case .down: CGVector(dx: 0, dy: area.height * fraction)
-        case .left: CGVector(dx: -area.width * fraction, dy: 0)
-        case .right: CGVector(dx: area.width * fraction, dy: 0)
+        case .up: CGVector(dx: 0, dy: -vertical)
+        case .down: CGVector(dx: 0, dy: vertical)
+        case .left: CGVector(dx: -horizontal, dy: 0)
+        case .right: CGVector(dx: horizontal, dy: 0)
         }
         // A horizontal flick starts off centre so it stays inside the area.
         let start = CGPoint(x: center.x - distance.dx / 2, y: center.y - distance.dy / 2)
@@ -369,14 +383,35 @@ final class BaselineEngine {
     /// it is taller than that, its top is in it.
     private func isVisible(_ frame: CGRect, in root: any XCUIElementSnapshot) -> Bool {
         guard app != nil, !frame.isEmpty else { return false }
+        let (top, bottom) = visibleBand(in: root)
+        guard frame.minY >= top - 1 else { return false }
+        return frame.maxY <= bottom + 1 || (frame.height > bottom - top && frame.minY < bottom)
+    }
+
+    /// The band `isVisible` checks against: below the navigation bar, above
+    /// the tab bar.
+    private func visibleBand(in root: any XCUIElementSnapshot) -> (top: CGFloat, bottom: CGFloat) {
         let elements = (try? driver.allElements(in: root)) ?? []
         let screen = appFrame(in: root)
         let top = elements.filter { $0.elementType == .navigationBar }.map(\.frame.maxY).max()
             ?? screen.minY + 60
         let bottom = elements.filter { $0.elementType == .tabBar }.map(\.frame.minY).min()
             ?? screen.maxY - 34
-        guard frame.minY >= top - 1 else { return false }
-        return frame.maxY <= bottom + 1 || (frame.height > bottom - top && frame.minY < bottom)
+        return (top, bottom)
+    }
+
+    /// How far to drag back down when the last swipe carried an element
+    /// that fits the band from below it to above it, after which no swipe
+    /// up would ever show it. That happens on a short screen: the unfolded
+    /// iPhone Duo is 669 pt tall, its band 553 pt, and a swipe moves 234 pt,
+    /// so the 516 pt shinagaki gallery is skipped over. The drag centres the
+    /// element in the band. Nil when the element is not above the band or
+    /// does not fit it, so runs that never overshoot scroll as before.
+    private func overshoot(of frame: CGRect, in root: any XCUIElementSnapshot) -> CGFloat? {
+        let (top, bottom) = visibleBand(in: root)
+        guard frame.height <= bottom - top, frame.minY < top - 1 else { return nil }
+        // At least 12 pt, so the drag is never taken for a tap.
+        return max((top + bottom) / 2 - frame.midY, 12)
     }
 
     /// The app's frame in the space of the element frames. On the unfolded
