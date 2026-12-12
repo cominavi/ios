@@ -274,7 +274,8 @@ final class BaselineEngine {
             try swipe(direction, in: container)
         case .flick(let direction, let container):
             try swipe(direction, in: container, fraction: 0.7, velocity: .fast, hold: 0)
-        case .scrollUntilVisible(let selector, let container, let maxSwipes):
+        case .scrollUntilVisible(let selector, let container, let declaredSwipes):
+            let maxSwipes = swipeBudget(declaredSwipes)
             for _ in 0 ... maxSwipes {
                 let root = try driver.snapshot()
                 if let node = try find(selector, in: root) {
@@ -287,9 +288,9 @@ final class BaselineEngine {
                 try swipe(.up, in: container)
             }
             throw SnapshotDriver.Failure("not visible after \(maxSwipes) swipes: \(selector)")
-        case .scrollToEnd(let container, let maxSwipes):
+        case .scrollToEnd(let container, let declaredSwipes):
             var last = try layoutSignature()
-            for _ in 0 ..< maxSwipes {
+            for _ in 0 ..< swipeBudget(declaredSwipes) {
                 try swipe(.up, in: container)
                 let next = try layoutSignature()
                 if next == last { return }
@@ -307,6 +308,16 @@ final class BaselineEngine {
         case .orientation(let orientation):
             XCUIDevice.shared.orientation = orientation
         }
+    }
+
+    /// The swipes a scroll step may take. The declared counts fit the default
+    /// text size; at the accessibility sizes the pages are several times as
+    /// long (C16's description is 18 screens at AccessibilityXL, C26's page 7),
+    /// so 12 swipes of 35 % stop short of the element, and `scrollToEnd` would
+    /// stop short of the end without failing. Those sizes get five times as many.
+    private func swipeBudget(_ declared: Int) -> Int {
+        let accessibilitySize = configuration.contentSize?.hasPrefix("UICTContentSizeCategoryAccessibility") ?? false
+        return accessibilitySize ? declared * 5 : declared
     }
 
     private func find(_ selector: BaselineSelector, in root: any XCUIElementSnapshot) throws -> (any XCUIElementSnapshot)? {
