@@ -46,7 +46,10 @@ enum CircleUITestingHooks {
         let ids = rawValue.split(separator: ",", omittingEmptySubsequences: false).map {
             Int($0.trimmingCharacters(in: .whitespaces))
         }
-        guard (1...2).contains(ids.count), ids.allSatisfy({ ($0 ?? 0) > 0 }) else {
+        // A repeated ID ("57,57") fails too: a pair names two circles.
+        guard (1...2).contains(ids.count), ids.allSatisfy({ ($0 ?? 0) > 0 }),
+              Set(ids).count == ids.count
+        else {
             invalid(openCircleArgument, rawValue, expected: "catalog circle IDs such as 9719 or 57,58")
         }
         return ids.compactMap { $0 }
@@ -69,12 +72,13 @@ enum CircleUITestingHooks {
     @MainActor private static var didOpenCircle = false
 
     /// The Explore circle to push, once per launch: a later Explore appearance
-    /// (after the person goes back) does not push it again. An empty list
-    /// (Explore has not loaded) consumes nothing. The app stops when no
-    /// Explore entry holds every requested ID.
+    /// (after the person goes back) does not push it again. Before Explore
+    /// has loaded (`loaded` false), it consumes nothing. Once it has loaded,
+    /// the app stops when no Explore entry holds every requested ID, an
+    /// empty catalog included.
     @MainActor
-    static func takeCircleToOpen(from circles: [ExploreCircle]) -> ExploreCircle? {
-        guard !didOpenCircle, !openCircleIDs.isEmpty, !circles.isEmpty else {
+    static func takeCircleToOpen(from circles: [ExploreCircle], loaded: Bool) -> ExploreCircle? {
+        guard !didOpenCircle, !openCircleIDs.isEmpty, loaded else {
             return nil
         }
         didOpenCircle = true
