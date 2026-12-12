@@ -265,11 +265,27 @@ func selected(_ path: String, _ filter: [String]) -> Bool {
 // MARK: - Main
 
 let options = parseOptions()
+for (name, folder) in [("baseline", options.baseline), ("candidate", options.candidate)] {
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue,
+          FileManager.default.isReadableFile(atPath: folder.path)
+    else {
+        FileHandle.standardError.write(Data("compare: the \(name) folder \(folder.path) is missing or unreadable\n".utf8))
+        exit(2)
+    }
+}
 let out = options.out ?? options.candidate.appendingPathComponent("_compare-\(options.baseline.lastPathComponent)")
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
 let baselinePaths = pngs(in: options.baseline, skipping: out).filter { selected($0, options.states) }
 let candidatePaths = Set(pngs(in: options.candidate, skipping: out).filter { selected($0, options.states) })
+// A comparison without baseline shots tests no pixels; it fails rather than
+// passing with every candidate shot listed as extra.
+guard !baselinePaths.isEmpty else {
+    let filter = options.states.isEmpty ? "" : " matching \(options.states.joined(separator: ","))"
+    FileHandle.standardError.write(Data("compare: no baseline shots\(filter) in \(options.baseline.path)\n".utf8))
+    exit(1)
+}
 var rows: [Row] = []
 
 for path in baselinePaths {
