@@ -918,6 +918,8 @@ struct MapView: View {
                 let location = await MapUITestingHooks.circleToOpen(in: dataSource)
             else { return }
             if model.selectedDay != location.day {
+                // The launch flag's day is not saved as the remembered day.
+                MapUITestingHooks.skipRemembering(day: location.day)
                 model.select(day: location.day)
             }
             while model.phase != .ready || model.selectedDay != location.day {

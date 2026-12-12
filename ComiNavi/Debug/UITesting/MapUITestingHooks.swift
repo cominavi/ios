@@ -37,7 +37,8 @@ enum MapUITestingHooks {
 
     @MainActor private static var unrememberedDay: Int?
 
-    /// Called when the launch sets the selected day to `forcedDay`, so that
+    /// Called when a launch flag sets the selected day (`forcedDay`, or the
+    /// day of the circle that `-cominavi-ui-testing-map-open` opens), so that
     /// change is not saved as the remembered day.
     @MainActor
     static func skipRemembering(day: Int) {
