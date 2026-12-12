@@ -249,7 +249,10 @@ func pngs(in root: URL, skipping skipped: URL?) -> [String] {
     let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
     for case let url as URL in enumerator {
         let path = url.standardizedFileURL.path
-        if url.lastPathComponent.hasPrefix("_") || (skipped.map { path.hasPrefix($0.path) } ?? false) {
+        // The report folder and what is inside it, matched by whole path
+        // components: "baseline" does not skip a sibling "baseline-before".
+        let inSkipped = skipped.map { path == $0.path || path.hasPrefix($0.path + "/") } ?? false
+        if url.lastPathComponent.hasPrefix("_") || inSkipped {
             enumerator.skipDescendants()
             continue
         }
