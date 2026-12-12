@@ -169,40 +169,62 @@ xcrun simctl bootstatus "${udid}" -b >/dev/null 2>&1 || true
 
 watchdog="${COMINAVI_BASELINE_WATCHDOG:-7200}"
 
-# Run a command under the watchdog, as Scripts/test does: the tests run with
-# XCTest timeouts off, so this budget is what ends a stalled runner.
-run_with_watchdog() {
-  "$@" &
-  local pid=$!
-  local stopped="${run_dir}/watchdog-$$-${RANDOM}"
-  ( sleep "${watchdog}" && kill -TERM "${pid}" 2>/dev/null && touch "${stopped}" ) &
-  local guard=$!
-  local status=0
-  wait "${pid}" || status=$?
-  kill "${guard}" 2>/dev/null || true
-  wait "${guard}" 2>/dev/null || true
-  if [[ -f "${stopped}" ]]; then
-    echo "Watchdog stopped the run after ${watchdog}s." >&2
-    return 124
-  fi
-  return "${status}"
+# Stop a process and its children: TERM, then KILL whatever is still alive
+# 10 s later.
+stop_process() {
+  local children
+  children="$(pgrep -P "$1" | tr '\n' ' ')"
+  kill -TERM "$1" ${children} 2>/dev/null || return 0
+  local i process alive
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    alive=0
+    for process in "$1" ${children}; do
+      kill -0 "${process}" 2>/dev/null && alive=1
+    done
+    [[ "${alive}" -eq 1 ]] || return 0
+    sleep 1
+  done
+  kill -KILL "$1" ${children} 2>/dev/null || true
 }
 
-# xcodebuild 27 sometimes stays alive after its final "** TEST EXECUTE ... **"
-# line although the result bundle is complete (Scripts/test has the same
-# guard). Wait for that line, give xcodebuild 60 s, then stop it.
-stop_lingering_xcodebuild() {
-  local log="$1" result="$2" note="$3"
-  until grep -qE '^\*\* TEST EXECUTE (SUCCEEDED|FAILED) \*\*' "${log}" 2>/dev/null; do
-    sleep 5
+# run_watched <test log or ""> <note file or ""> <command...>
+# Runs the command and polls it once a second, as Scripts/test guards its
+# runs, with no timer left behind when it ends:
+# - The watchdog: the tests run with XCTest timeouts off, so this budget
+#   (COMINAVI_BASELINE_WATCHDOG) is what ends a stalled build or runner. It
+#   returns 124.
+# - With a test log: xcodebuild 27 sometimes stays alive after its final
+#   "** TEST EXECUTE ... **" line although the result bundle is complete.
+#   60 s after that line it is stopped, the note file says so, and the run
+#   keeps the tests' verdict.
+run_watched() {
+  local test_log="$1" note="$2"
+  shift 2
+  "$@" &
+  local pid=$! deadline=$((SECONDS + watchdog)) ended_at="" status=0
+  while kill -0 "${pid}" 2>/dev/null; do
+    if (( SECONDS >= deadline )); then
+      stop_process "${pid}"
+      wait "${pid}" 2>/dev/null || true
+      echo "The watchdog stopped xcodebuild after ${watchdog}s." >&2
+      return 124
+    fi
+    if [[ -n "${test_log}" ]]; then
+      if [[ -z "${ended_at}" ]] && grep -qE '^\*\* TEST EXECUTE (SUCCEEDED|FAILED) \*\*' "${test_log}" 2>/dev/null; then
+        ended_at=$SECONDS
+      fi
+      if [[ -n "${ended_at}" ]] && (( SECONDS - ended_at >= 60 )); then
+        stop_process "${pid}"
+        wait "${pid}" 2>/dev/null || true
+        echo "xcodebuild did not exit 60 s after the tests ended; the capture stopped it." >"${note}"
+        grep -q '^\*\* TEST EXECUTE SUCCEEDED \*\*' "${test_log}"
+        return
+      fi
+    fi
+    sleep 1
   done
-  sleep 60
-  if pgrep -f -- "-resultBundlePath ${result}" >/dev/null; then
-    # Write the note first: the capture stops this guard as soon as
-    # xcodebuild exits.
-    echo "xcodebuild did not exit 60 s after the tests ended; the capture stopped it." >"${note}"
-    pkill -TERM -f -- "-resultBundlePath ${result}" 2>/dev/null || true
-  fi
+  wait "${pid}" || status=$?
+  return "${status}"
 }
 
 # The source a build came from: HEAD plus a digest of uncommitted changes.
@@ -213,7 +235,7 @@ build_stamp="${derived}/baseline-build-source"
 if [[ "${build}" -eq 1 ]]; then
   started=$SECONDS
   rm -f "${build_stamp}"
-  if ! run_with_watchdog xcodebuild "${common[@]}" build-for-testing >"${run_dir}/build.log" 2>&1; then
+  if ! run_watched "" "" xcodebuild "${common[@]}" build-for-testing >"${run_dir}/build.log" 2>&1; then
     echo "BUILD FAILED. Log: ${run_dir}/build.log"
     grep -E '(error|fatal error):' "${run_dir}/build.log" | sort -u | head -40
     exit 2
@@ -271,10 +293,8 @@ for appearance in "${appearance_list[@]}"; do
   # Test timeouts are off: one method shoots its group in every language,
   # which takes longer than any per-test allowance. The watchdog bounds the
   # whole run instead.
-  stop_lingering_xcodebuild "${run_dir}/test-${appearance}.log" \
-    "${run_dir}/result-${appearance}.xcresult" "${run_dir}/lingered-${appearance}" &
-  linger_guard=$!
-  run_with_watchdog xcodebuild "${common[@]}" \
+  run_watched "${run_dir}/test-${appearance}.log" "${run_dir}/lingered-${appearance}" \
+    xcodebuild "${common[@]}" \
     -testPlan UIFull \
     "${only[@]}" \
     -resultBundlePath "${run_dir}/result-${appearance}.xcresult" \
@@ -283,14 +303,8 @@ for appearance in "${appearance_list[@]}"; do
     -parallel-testing-enabled NO \
     -test-timeouts-enabled NO \
     test-without-building >"${run_dir}/test-${appearance}.log" 2>&1 || pass_status=$?
-  kill "${linger_guard}" 2>/dev/null || true
-  wait "${linger_guard}" 2>/dev/null || true
-  # A run that the guard stopped after it finished keeps its tests' verdict.
   if [[ -f "${run_dir}/lingered-${appearance}" ]]; then
     cat "${run_dir}/lingered-${appearance}"
-    if grep -q '^\*\* TEST EXECUTE SUCCEEDED \*\*' "${run_dir}/test-${appearance}.log"; then
-      pass_status=0
-    fi
   fi
   # The shots this run wrote: PNGs newer than the marker, without failure
   # screenshots and alternates.
