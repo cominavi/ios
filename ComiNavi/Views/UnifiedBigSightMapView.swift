@@ -665,7 +665,7 @@ final class UnifiedMapHostView: UIView {
     var now: () -> Date = Date.init
     private var venueTablesCampusID: BigSightCampusScene.ID?
     private var venueTablesTask: Task<Void, Never>?
-    let mapView = SKView(frame: .zero)
+    let mapView = MapCanvasView(frame: .zero)
     let compassButton = MapCompassButton(type: .system)
     private let dataAttributionButton = MapAttributionButton(type: .system)
     private let campusAccessibilityProxy = UIView(frame: .zero)
@@ -681,7 +681,14 @@ final class UnifiedMapHostView: UIView {
         text: String(localized: "Tap a hall to open its floor map")
     )
     private let statusChipStack = UIStackView()
-    private let venueAccessibilityContainer = UIView(frame: .zero)
+    private let venueAccessibilityContainer = MapAccessibilityContainerView(frame: .zero)
+    /// The renderer and scope that the VoiceOver buttons describe, kept
+    /// for when an assistive technology reads them.
+    private weak var accessibilityRenderer: UnifiedBigSightScene?
+    private var accessibilityScope: MapScreenModel.Scope?
+    /// Rebuilds the VoiceOver buttons once the camera has settled, while
+    /// VoiceOver or Switch Control runs.
+    private var accessibilitySettle: DispatchWorkItem?
     private var venueAccessibilityElements: [Int: MapVenueAccessibilityElement] = [:]
     private var basemapTimeoutWorkItem: DispatchWorkItem?
     /// Opens a hall from its VoiceOver button, matching a tap on the badge.
@@ -769,6 +776,13 @@ final class UnifiedMapHostView: UIView {
         mapView.isOpaque = false
         mapView.isAccessibilityElement = true
         mapView.accessibilityIdentifier = "unified-map-canvas"
+        mapView.accessibilityHint = String(
+            localized:
+                "Drag to move, pinch to zoom, rotate with two fingers, or tap a venue or table."
+        )
+        mapView.accessibilityValueProvider = { [weak self] in
+            self?.accessibilityRenderer?.accessibilitySummary
+        }
         addSubview(mapView)
 
         // Holds one button element per visible hall badge, read right after
@@ -777,7 +791,16 @@ final class UnifiedMapHostView: UIView {
         venueAccessibilityContainer.backgroundColor = .clear
         venueAccessibilityContainer.isUserInteractionEnabled = false
         venueAccessibilityContainer.isAccessibilityElement = false
+        venueAccessibilityContainer.rebuild = { [weak self] in
+            self?.rebuildAccessibilityElements(announcesChanges: false)
+        }
         addSubview(venueAccessibilityContainer)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(assistiveTechnologyStatusDidChange),
+            name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(assistiveTechnologyStatusDidChange),
+            name: UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
 
         for proxy in [campusAccessibilityProxy, venueAccessibilityProxy] {
             proxy.translatesAutoresizingMaskIntoConstraints = false
@@ -1615,22 +1638,63 @@ final class UnifiedMapHostView: UIView {
         )
     }
 
+    /// Marks the map's accessibility out of date after a camera, scope or
+    /// content change. This runs on every camera frame, so it does no work
+    /// itself: the hall, facility and event buttons are built when an
+    /// assistive technology or UI automation reads them
+    /// (`MapAccessibilityContainerView`), and, while VoiceOver or Switch
+    /// Control runs, once the camera has settled. Asking MapLibre for the
+    /// rendered features on every frame cost half the main thread on a
+    /// device (cominavi/cominavi#100).
     func updateAccessibility(renderer: UnifiedBigSightScene, scope: MapScreenModel.Scope) {
-        mapView.accessibilityLabel =
-            scope == .campus
-            ? String(localized: "Tokyo Big Sight unified campus map")
-            : String(localized: "Interactive unified venue map")
-        mapView.accessibilityHint = String(
-            localized:
-                "Drag to move, pinch to zoom, rotate with two fingers, or tap a venue or table."
-        )
-        mapView.accessibilityValue = renderer.accessibilitySummary
-        // The proxies only mark the scope for UI automation. They carry no
-        // label, so assistive technology meets one map canvas, not two.
-        campusAccessibilityProxy.isHidden = scope != .campus
-        venueAccessibilityProxy.isHidden = scope != .venue
-        updateVenueAccessibilityElements(renderer: renderer, scope: scope)
+        accessibilityRenderer = renderer
+        if scope != accessibilityScope {
+            accessibilityScope = scope
+            mapView.accessibilityLabel =
+                scope == .campus
+                ? String(localized: "Tokyo Big Sight unified campus map")
+                : String(localized: "Interactive unified venue map")
+            // The proxies only mark the scope for UI automation. They carry
+            // no label, so assistive technology meets one map canvas, not two.
+            campusAccessibilityProxy.isHidden = scope != .campus
+            venueAccessibilityProxy.isHidden = scope != .venue
+        }
+        venueAccessibilityContainer.markStale()
         updateCampusHint(scope: scope, isSearchActive: renderer.isSearchModeActive)
+        scheduleSettledAccessibilityRebuild()
+    }
+
+    /// Whether an assistive technology that follows the screen without
+    /// being asked runs. Others, and UI automation, read the buttons on
+    /// demand.
+    private static var assistiveTechnologyIsRunning: Bool {
+        UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    }
+
+    private func scheduleSettledAccessibilityRebuild() {
+        guard Self.assistiveTechnologyIsRunning else { return }
+        accessibilitySettle?.cancel()
+        let settle = DispatchWorkItem { [weak self] in
+            self?.rebuildAccessibilityElements(announcesChanges: true)
+        }
+        accessibilitySettle = settle
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.accessibilitySettleDelay, execute: settle)
+    }
+
+    /// How long the camera stays still before VoiceOver's buttons follow it.
+    static let accessibilitySettleDelay: TimeInterval = 0.25
+
+    @objc private func assistiveTechnologyStatusDidChange() {
+        venueAccessibilityContainer.markStale()
+        scheduleSettledAccessibilityRebuild()
+    }
+
+    private func rebuildAccessibilityElements(announcesChanges: Bool) {
+        accessibilitySettle?.cancel()
+        accessibilitySettle = nil
+        guard let renderer = accessibilityRenderer, let scope = accessibilityScope else { return }
+        venueAccessibilityContainer.markFresh()
+        updateVenueAccessibilityElements(renderer: renderer, scope: scope, announcesChanges: announcesChanges)
     }
 
     /// Exposes each visible hall badge as a button so VoiceOver users can open
@@ -1638,7 +1702,8 @@ final class UnifiedMapHostView: UIView {
     /// visible facility icon as a button that shows its callout.
     private func updateVenueAccessibilityElements(
         renderer: UnifiedBigSightScene,
-        scope: MapScreenModel.Scope
+        scope: MapScreenModel.Scope,
+        announcesChanges: Bool
     ) {
         let targets = scope == .campus ? renderer.venueBadgeTargets() : []
         let minimumSide = MapChromeLayout.controlSize
@@ -1695,10 +1760,12 @@ final class UnifiedMapHostView: UIView {
             }
             return left.midX < right.midX
         }
-        let currentIDs = (venueAccessibilityContainer.accessibilityElements ?? [])
+        let currentIDs = venueAccessibilityContainer.storedElements
             .map { ($0 as? MapVenueAccessibilityElement)?.accessibilityIdentifier }
-        venueAccessibilityContainer.accessibilityElements = elements
-        if currentIDs != elements.map(\.accessibilityIdentifier) {
+        venueAccessibilityContainer.storedElements = elements
+        // A reader that asked for the buttons has them already; VoiceOver,
+        // which follows the screen, hears that they changed.
+        if announcesChanges, currentIDs != elements.map(\.accessibilityIdentifier) {
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
     }
@@ -1769,6 +1836,43 @@ final class UnifiedMapHostView: UIView {
             guard let url = URL(string: url) else { return }
             UIApplication.shared.open(url)
         }
+    }
+}
+
+/// The SpriteKit canvas of the map. Its VoiceOver value, a summary of
+/// what is on the map, is made when it is read, not on every camera frame.
+final class MapCanvasView: SKView {
+    var accessibilityValueProvider: (() -> String?)?
+
+    override var accessibilityValue: String? {
+        get { accessibilityValueProvider?() ?? super.accessibilityValue }
+        set { super.accessibilityValue = newValue }
+    }
+}
+
+/// Holds the map's hall, facility and event buttons. They depend on the
+/// camera, and finding the features on screen asks MapLibre for its
+/// rendered features, so the host only marks them stale while the map
+/// moves; the container builds them when an assistive technology or UI
+/// automation reads them.
+final class MapAccessibilityContainerView: UIView {
+    /// Builds the buttons into `storedElements`.
+    var rebuild: (() -> Void)?
+    var storedElements: [Any] = []
+    private var isStale = true
+
+    func markStale() { isStale = true }
+    func markFresh() { isStale = false }
+
+    override var accessibilityElements: [Any]? {
+        get {
+            if isStale {
+                isStale = false
+                rebuild?()
+            }
+            return storedElements
+        }
+        set { storedElements = newValue ?? [] }
     }
 }
 
