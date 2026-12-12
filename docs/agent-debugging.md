@@ -188,14 +188,15 @@ builds only.
 
 The interactive map can draw the venue from our vector base map
 (`docs/design/map-vector.md`, cominavi/cominavi#79) instead of the official
-raster artwork. The switch (`VectorBaseMapSwitch`) is off by default; users
-turn it on with Profile > Map > New Map (Beta), in every build, and it takes
-effect at the next launch. In Debug and Staging, the launch argument below
-turns it on for one launch. The map reads it when it is created.
+raster artwork. The switch (`VectorBaseMapSwitch`) is on by default
+(cominavi/cominavi#87). Users turn it off with Profile > Map > New Map (Beta),
+in every build, and it takes effect at the next launch. In Debug and Staging,
+the launch argument below draws the raster map for one launch. The map reads
+the switch when it is created.
 
 ```sh
-$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap YES
-xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write llc.mikunet.cominavi.debug cominavi.map.vectorBaseMap -bool YES   # every launch
+$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap NO
+xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write llc.mikunet.cominavi.debug cominavi.map.vectorBaseMap -bool NO   # every launch
 ```
 
 With the switch on, MapLibre draws the venue under the SpriteKit scene. The
@@ -216,7 +217,7 @@ the service again at launch and on each return to the foreground. Only C109
 has a layer, so the C104 demo shows nothing unless it borrows C109's:
 
 ```sh
-$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap YES -cominavi.map.eventLayerComiket 109
+$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.eventLayerComiket 109
 ```
 
 To try a changed file, run the server locally (`docs/local-service.md`), edit

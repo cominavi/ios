@@ -16,9 +16,11 @@ final class VectorBaseMapTests: XCTestCase {
         (.testFlight, .appStore, false), (.testFlight, .xcode, true), (.testFlight, nil, false),
     ]
 
-    func testSwitchIsOffByDefault() throws {
-        XCTAssertFalse(VectorBaseMapSwitch.defaultValue)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: try makeDefaults()))
+    /// On by default once acceptance round 2 (cominavi/cominavi#86) passes
+    /// (cominavi/cominavi#87).
+    func testSwitchIsOnByDefault() throws {
+        XCTAssertTrue(VectorBaseMapSwitch.defaultValue)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: try makeDefaults()))
     }
 
     /// The owner's decision: one binary for internal and external testers
@@ -29,36 +31,55 @@ final class VectorBaseMapTests: XCTestCase {
         for (build, distribution, tools) in Self.installations {
             let name = "\(build) \(String(describing: distribution)) tools \(tools)"
             let defaults = try makeDefaults()
-            defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
-            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), "not before launch, \(name)")
             Self.launch(build, distribution, tools, defaults)
-            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
-            // A second launch keeps it.
-            Self.launch(build, distribution, tools, defaults)
-            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
+            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), "default, \(name)")
 
             defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
+            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), "not before launch, \(name)")
             Self.launch(build, distribution, tools, defaults)
             XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
+            // A second launch keeps it.
+            Self.launch(build, distribution, tools, defaults)
+            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
+
+            defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
+            Self.launch(build, distribution, tools, defaults)
+            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
         }
     }
 
     /// The App Store build (a TestFlight build without the tools, installed
-    /// from the App Store): off by default, on after the user turns the
-    /// setting on and opens the app again, and then the vector map for C109
-    /// and the raster map for a catalog without a registration (#91).
-    func testTheAppStoreBuildDefaultsOffAndHonoursTheSetting() throws {
+    /// from the App Store): on by default, with the vector map for C109 and
+    /// the raster map for a catalog without a registration (#91), and off
+    /// after the user turns the setting off and opens the app again.
+    func testTheAppStoreBuildDefaultsOnAndHonoursTheSetting() throws {
         let defaults = try makeDefaults()
-        Self.launch(.testFlight, .appStore, false, defaults)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults))
-
-        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
         Self.launch(.testFlight, .appStore, false, defaults)
         let switchIsOn = VectorBaseMapSwitch.isEnabled(defaults: defaults)
         XCTAssertTrue(switchIsOn)
         let registered = { (comiketNo: Int) in TableRegistration.bundled(comiketNo: comiketNo) != nil }
         XCTAssertTrue(VectorBaseMapSwitch.isEnabled(forComiket: 109, switchIsOn: switchIsOn, hasRegistration: registered))
         XCTAssertFalse(VectorBaseMapSwitch.isEnabled(forComiket: 105, switchIsOn: switchIsOn, hasRegistration: registered))
+
+        defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
+        Self.launch(.testFlight, .appStore, false, defaults)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults))
+    }
+
+    /// The new default does not override a choice that a user made in an
+    /// earlier build (2026121203, default off): a user who turned the map
+    /// on and then off again keeps it off, and a user who never touched the
+    /// setting gets the vector map.
+    func testAChoiceFromAnEarlierBuildOutlivesTheNewDefault() throws {
+        let turnedOff = try makeDefaults()
+        turnedOff.set(false, forKey: VectorBaseMapSwitch.requestKey)
+        turnedOff.set(false, forKey: VectorBaseMapSwitch.defaultsKey)
+        Self.launch(.testFlight, .appStore, false, turnedOff)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: turnedOff))
+
+        let untouched = try makeDefaults()
+        Self.launch(.testFlight, .appStore, false, untouched)
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: untouched))
     }
 
     /// The Test Build section (the event layer preview) stays a test tool: it

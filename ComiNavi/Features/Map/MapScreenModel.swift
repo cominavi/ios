@@ -642,8 +642,8 @@ final class MapScreenModel {
     // MARK: Levels
 
     /// Whether the map shows the level switcher: only the vector map has
-    /// levels. The shipping raster map keeps its look until acceptance
-    /// round 1 (cominavi/cominavi#70 decision 12).
+    /// levels. The raster map keeps its look (cominavi/cominavi#70
+    /// decision 12).
     var showsLevelControl: Bool { levelResolver != nil }
 
     func select(level: Int) {
