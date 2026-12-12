@@ -38,10 +38,10 @@ struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
     }
 }
 
-/// The parts of the header that are still SwiftUI, and the actions.
+/// The header's links and actions.
 struct CircleDetailHeaderIslands {
-    var xProfile: AnyView?
-    var links: AnyView?
+    var xProfile: (profile: CircleXProfile, prefersHandle: Bool)?
+    var links: [CircleExternalLink]
     var actions: CircleDetailActionsView.Content
     var onToggleFavorite: () -> Void
     var onSignIn: () -> Void
@@ -62,8 +62,8 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     /// The header and the sections, in the readable column.
     private let column = UIStackView()
     private let header: CircleDetailHeaderView
-    private let xProfileIsland = SwiftUIIsland()
-    private let linksIsland = SwiftUIIsland()
+    private let xProfile = CircleXProfileCardView()
+    private let links = CircleLinkChipsView()
     private let actions = CircleDetailActionsView()
     private let content = UIHostingController(rootView: AnyView(EmptyView()))
     private var contentHeight: NSLayoutConstraint!
@@ -74,8 +74,8 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         self.model = model
         header = CircleDetailHeaderView(
             dataSource: dataSource,
-            xProfile: xProfileIsland.view,
-            links: linksIsland.view,
+            xProfile: xProfile,
+            links: links,
             actions: actions
         )
         super.init(nibName: nil, bundle: nil)
@@ -84,13 +84,11 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     func update(header content: CircleDetailHeaderContent, islands: CircleDetailHeaderIslands) {
         loadViewIfNeeded()
         header.update(content)
-        if let xProfile = islands.xProfile {
-            xProfileIsland.setContent(wrapEnvironment(xProfile))
+        if let profile = islands.xProfile {
+            xProfile.update(profile: profile.profile, prefersHandle: profile.prefersHandle)
         }
-        if let links = islands.links {
-            linksIsland.setContent(wrapEnvironment(links))
-        }
-        header.setIslandVisibility(xProfile: islands.xProfile != nil, links: islands.links != nil)
+        links.update(links: islands.links)
+        header.setIslandVisibility(xProfile: islands.xProfile != nil, links: !islands.links.isEmpty)
         actions.onToggleFavorite = islands.onToggleFavorite
         actions.onSignIn = islands.onSignIn
         actions.update(islands.actions)
@@ -119,9 +117,8 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         scrollView.accessibilityIdentifier = "circle-detail-screen"
         view.addSubview(scrollView)
 
-        for island in [xProfileIsland, linksIsland] {
-            island.attach(to: self)
-        }
+        xProfile.onOpen = { UIApplication.shared.open($0) }
+        links.onOpen = { UIApplication.shared.open($0) }
         header.onOpenMap = { [weak self] in self?.onOpenMap() }
         header.onCopy = { [weak self] in self?.onCopyLocation() }
         header.onOpenLightbox = { [weak self] image, label in

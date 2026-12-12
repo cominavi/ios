@@ -300,12 +300,9 @@ struct CircleDetailView: View {
         let otherLinks = externalLinks.filter { $0.kind != .xProfile }
         return CircleDetailHeaderIslands(
             xProfile: xProfile.map { profile in
-                AnyView(CircleXProfileLink(
-                    profile: profile,
-                    prefersHandle: profile.displayName == circle.penName.nonBlank
-                ))
+                (profile, profile.displayName == circle.penName.nonBlank)
             },
-            links: otherLinks.isEmpty ? nil : AnyView(CircleDetailExternalLinksRow(links: otherLinks)),
+            links: otherLinks,
             actions: CircleDetailActionsView.Content(
                 isFavorite: planModel.isFavorite,
                 isFavoriteUnavailable: isFavoriteUnavailable,
@@ -635,7 +632,7 @@ struct CircleDetailView: View {
     }
 }
 
-private struct CircleXProfile {
+struct CircleXProfile {
     let url: URL
     let displayName: String
     let handle: String
@@ -793,7 +790,7 @@ private struct CircleXProfileAvatar: View {
     }
 }
 
-private extension URL {
+extension URL {
     var highResolutionXProfileImageURL: URL {
         guard host?.lowercased() == "pbs.twimg.com",
               path.contains("/profile_images/")
