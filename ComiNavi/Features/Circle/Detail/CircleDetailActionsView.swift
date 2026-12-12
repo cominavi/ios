@@ -50,7 +50,7 @@ final class CircleDetailActionsView: UIView {
         stack.addArrangedSubview(row)
 
         unavailableNote.text = String(localized: "Favorites aren't available for this circle.")
-        unavailableNote.font = CircleDetailHeaderView.scaledFont(.footnote, size: 13, weight: .regular)
+        unavailableNote.font = UIFont.textStyle(.footnote, weight: .regular)
         unavailableNote.adjustsFontForContentSizeCategory = true
         unavailableNote.textColor = .secondaryLabel
         unavailableNote.numberOfLines = 0

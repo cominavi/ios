@@ -15,6 +15,7 @@ final class CircleXProfileCardView: UIControl {
     private let handleLabel = UILabel()
     private let chevron = UIImageView()
     private var avatarSize: NSLayoutConstraint!
+    private var placeholderSize: NSLayoutConstraint!
     private var badgeSize: NSLayoutConstraint!
     private var badgeIconSize: NSLayoutConstraint!
     private var chevronSize: NSLayoutConstraint!
@@ -73,6 +74,7 @@ final class CircleXProfileCardView: UIControl {
         badge.isUserInteractionEnabled = false
 
         avatarSize = avatar.widthAnchor.constraint(equalToConstant: 40)
+        placeholderSize = avatarPlaceholder.widthAnchor.constraint(equalToConstant: 25)
         badgeSize = badge.widthAnchor.constraint(equalToConstant: 16)
         badgeIconSize = badgeIcon.widthAnchor.constraint(equalToConstant: 9)
         chevronSize = chevron.widthAnchor.constraint(equalToConstant: IconSize.caption)
@@ -83,10 +85,10 @@ final class CircleXProfileCardView: UIControl {
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: HitArea.minimum),
             avatarSize,
+            placeholderSize,
             avatar.heightAnchor.constraint(equalTo: avatar.widthAnchor),
             avatarPlaceholder.centerXAnchor.constraint(equalTo: avatar.centerXAnchor),
             avatarPlaceholder.centerYAnchor.constraint(equalTo: avatar.centerYAnchor),
-            avatarPlaceholder.widthAnchor.constraint(equalTo: avatar.widthAnchor, multiplier: 0.62),
             avatarPlaceholder.heightAnchor.constraint(equalTo: avatarPlaceholder.widthAnchor),
             badgeSize,
             badge.heightAnchor.constraint(equalTo: badge.widthAnchor),
@@ -152,6 +154,8 @@ final class CircleXProfileCardView: UIControl {
         avatar.layer.cornerRadius = size / 2
         badge.layer.cornerRadius = size * 0.2
         let bodyScale = UIFontMetrics(forTextStyle: .body).scaledValue(for: 1)
+        // `LucideIcon(size:)` scales its size with Dynamic Type again.
+        placeholderSize.constant = LucideIcon.scaledDimension(size * 0.62, scale: bodyScale)
         badgeIconSize.constant = LucideIcon.scaledDimension(9, scale: bodyScale)
         chevronSize.constant = LucideIcon.scaledDimension(IconSize.caption, scale: bodyScale)
         let hairline = UIColor.hairline.resolvedColor(with: traitCollection).cgColor

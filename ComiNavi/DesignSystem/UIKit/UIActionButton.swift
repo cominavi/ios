@@ -151,7 +151,7 @@ final class UIActionButton: UIButton {
 
     /// `Font.control`: subheadline, semibold.
     static var controlFont: UIFont {
-        UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
+        .textStyle(.subheadline, weight: .semibold)
     }
 
     /// `LucideIcon`'s default 17 pt, scaled with Dynamic Type.
