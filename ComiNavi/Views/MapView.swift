@@ -2,133 +2,25 @@ import Combine
 import SwiftUI
 import UIKit
 
-private enum MapLocationMode: Hashable {
-    case manual
-    case gps
-
-    var title: LocalizedStringResource {
-        switch self {
-        case .manual: "Manual Mode"
-        case .gps: "GPS Mode"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .manual: "hand.tap.fill"
-        case .gps: "location.fill"
-        }
-    }
-}
-
-private struct GPSLocationTaskID: Equatable {
-    let mode: MapLocationMode
-    let day: Int
-    let sessionID: UUID?
-}
-
-/// Frames of the map and of its SwiftUI chrome, in global coordinates.
-/// They give the unified map its measured chrome insets and obstacles, in
-/// place of an estimate from the safe area.
-private struct MapChromeFrames: Equatable {
-    var map: CGRect = .zero
-    /// The day banner and the hall and tool row, without the search panel.
-    var selectors: CGRect = .zero
-    /// Everything at the top, including the search field and results.
-    var panel: CGRect = .zero
-    /// The location buttons at the bottom trailing corner.
-    var locationControls: CGRect = .zero
-    /// The location buttons plus the genre legend above them.
-    var trailingColumn: CGRect = .zero
-    /// The genre legend at the top of the trailing column.
-    var legend: CGRect = .zero
-    /// The level switcher and the location buttons, under the callouts.
-    var belowCallouts: CGRect = .zero
-
-    /// The tallest a callout in the trailing column can be: the space
-    /// between the top panel and the controls under it, less the legend.
-    /// Nil until the frames are known.
-    func calloutMaxHeight(showsLegend: Bool) -> CGFloat? {
-        guard !panel.isEmpty, !belowCallouts.isEmpty else { return nil }
-        let legendHeight = showsLegend && !legend.isEmpty ? legend.height + Spacing.small : 0
-        return max(HitArea.minimum * 2, belowCallouts.minY - Spacing.small - panel.maxY - Spacing.small - legendHeight)
-    }
-
-    private var hasMap: Bool { map.width > 1 && map.height > 1 }
-
-    private func local(_ rect: CGRect) -> CGRect {
-        rect.offsetBy(dx: -map.minX, dy: -map.minY)
-    }
-
-    /// The area of the map that no control covers, as edge insets. The top
-    /// edge follows the selectors only, so opening search does not refit the
-    /// campus overview.
-    var viewportInsets: MapViewportInsets? {
-        guard hasMap, !selectors.isEmpty, !locationControls.isEmpty else { return nil }
-        let selectors = local(self.selectors)
-        let controls = local(locationControls)
-        return MapViewportInsets(
-            top: (selectors.maxY + Spacing.small).rounded(),
-            left: max(0, selectors.minX).rounded(),
-            bottom: max(0, map.height - controls.minY + Spacing.small).rounded(),
-            right: max(0, map.width - controls.maxX).rounded()
-        )
-    }
-
-    /// Rects that markers must not sit under, in map coordinates.
-    var obstacles: [CGRect] {
-        guard hasMap else { return [] }
-        return [panel, trailingColumn].filter { !$0.isEmpty }.map { local($0).integral }
-    }
-}
-
-private struct GPSLocationSession {
-    let id = UUID()
-    let startedAt: Date
-    var venueDay: Int?
-    var venues: [WhereAmIVenueOption] = []
-    var hasAcceptedReading = false
-}
-
 struct MapView: View {
     private static let currentLocationSheetHeight: CGFloat = 430
 
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppPowerPolicy.self) private var powerPolicy
-    @State private var model: MapScreenModel
-    @State private var showsWhereAmI = false
-    @State private var showsDestinationPicker = false
-    @State private var showsCurrentLocation = false
-    @State private var opensWhereAmIAfterSheet = false
-    @State private var locationMode: MapLocationMode = .manual
-    @State private var locationService: WhereAmILocationService
-    @State private var showsGPSLocationWarning = false
-    @State private var isManualCompassEnabled = false
-    @State private var mapRotation: CGFloat = 0
-    @State private var gpsSession: GPSLocationSession?
-    @State private var locationBeforeManualPicker: LocatedMapUser?
-    @State private var isMapLegendExpanded = true
-    @State private var selectedFacility: BigSightFacilityLocation?
-    @State private var selectedEventFeatureIDs: [String] = []
-    /// The base map facility group that the user tapped on the vector map.
-    @State private var selectedVenueFacilityIDs: [String] = []
-    /// The base map facilities that a closed area hides now.
-    @State private var hiddenVenueFacilityIDs: Set<String> = []
-    @State private var chromeFrames = MapChromeFrames()
-    @State private var circleSheetDetent: PresentationDetent = .fraction(0.62)
+    @State private var state: MapScreenState
+    private var model: MapScreenModel { state.model }
     @Binding private var selectedDay: Int
     private let dataSource: CirclemsDataSource?
     private let eventDaySelector: CatalogEventDayBanner?
     private let sharedLocationInbox: SharedLocationInbox?
     private let sharedPlanStore: SharedPlanStore?
-    private let onboardingStore: FeatureOnboardingStore
 
     /// On iPhone the location sheet covers the bottom of the map, so the
     /// map keeps the user above it. On iPad the sheet is a centered form
     /// sheet; a token 1 pt inset still asks the canvas to refocus.
     private var currentLocationMapBottomInset: CGFloat {
-        guard showsCurrentLocation else { return 0 }
+        guard state.showsCurrentLocation else { return 0 }
         return horizontalSizeClass == .regular ? 1 : Self.currentLocationSheetHeight
     }
 
@@ -155,17 +47,16 @@ struct MapView: View {
                 currentUserID: currentUserID
             )
         )
-        _model = State(initialValue: model)
-        _locationService = State(initialValue: Self.makeLocationService())
+        _state = State(initialValue: MapScreenState(
+            model: model,
+            locationService: Self.makeLocationService(),
+            onboardingStore: FeatureOnboardingStore(defaults: onboardingDefaults)
+        ))
         _selectedDay = selectedDay
         self.dataSource = dataSource
         self.eventDaySelector = eventDaySelector
         self.sharedLocationInbox = sharedLocationInbox
         self.sharedPlanStore = sharedPlanStore
-        onboardingStore = FeatureOnboardingStore(defaults: onboardingDefaults)
-        #if DEBUG
-            applyUITestingLocationMode()
-        #endif
     }
 
     @MainActor
@@ -173,44 +64,44 @@ struct MapView: View {
         model: MapScreenModel,
         onboardingDefaults: UserDefaults = .standard
     ) {
-        _model = State(initialValue: model)
-        _locationService = State(initialValue: Self.makeLocationService())
+        _state = State(initialValue: MapScreenState(
+            model: model,
+            locationService: Self.makeLocationService(),
+            onboardingStore: FeatureOnboardingStore(defaults: onboardingDefaults)
+        ))
         _selectedDay = .constant(model.selectedDay)
         dataSource = nil
         eventDaySelector = nil
         sharedLocationInbox = nil
         sharedPlanStore = nil
-        onboardingStore = FeatureOnboardingStore(defaults: onboardingDefaults)
-        #if DEBUG
-            applyUITestingLocationMode()
-        #endif
     }
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var state = state
 
         ZStack(alignment: .topLeading) {
             mapContent
                 // The cached file or the bundled snapshot, before any
                 // network: `ContentView` refreshes it at launch and on each
                 // return to the foreground.
-                .task(id: eventLayerComiketNo) {
-                    guard usesVectorMap else { return }
-                    EventLayerStore.shared.load(comiketNo: eventLayerComiketNo)
+                .task(id: state.eventLayerComiketNo) {
+                    guard state.usesVectorMap else { return }
+                    EventLayerStore.shared.load(comiketNo: state.eventLayerComiketNo)
                 }
-                .onChange(of: eventLayer?.publishedAt) {
+                .onChange(of: state.eventLayer?.publishedAt) {
                     // A new file may no longer hold the open features.
-                    selectedEventFeatureIDs.removeAll { eventLayer?.feature(id: $0) == nil }
+                    state.selectedEventFeatureIDs.removeAll { state.eventLayer?.feature(id: $0) == nil }
                 }
                 .ignoresSafeArea()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    chromeFrames.map = $0
+                    state.chromeFrames.map = $0
                 }
 
-            if locationMode == .manual, isManualCompassEnabled {
+            if state.locationMode == .manual, state.isManualCompassEnabled {
                 ManualCompassOverlay(
-                    headingDegrees: locationService.headingDegrees,
-                    mapRotation: mapRotation
+                    headingDegrees: state.locationService.headingDegrees,
+                    mapRotation: state.mapRotation
                 )
                     .frame(maxWidth: 280, maxHeight: 280)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -220,12 +111,12 @@ struct MapView: View {
                 model: model,
                 eventDaySelector: eventDaySelector,
                 onGoToSpace: {
-                    showsDestinationPicker = true
+                    state.showsDestinationPicker = true
                 },
-                onSelectorsFrameChange: { chromeFrames.selectors = $0 }
+                onSelectorsFrameChange: { state.chromeFrames.selectors = $0 }
             )
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                chromeFrames.panel = $0
+                state.chromeFrames.panel = $0
             }
             .padding(.horizontal, MapChromeLayout.edgeInset)
             .safeAreaPadding(.top, Spacing.small)
@@ -234,46 +125,46 @@ struct MapView: View {
                 if model.phase == .ready, model.scope == .venue, model.showsGenreOverlay {
                     MapLegendView(
                         genrePlacements: model.genrePlacements,
-                        isExpanded: $isMapLegendExpanded
+                        isExpanded: $state.isMapLegendExpanded
                     )
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                        chromeFrames.legend = $0
+                        state.chromeFrames.legend = $0
                     }
                 }
 
-                if let selectedFacility, model.phase == .ready {
-                    MapFacilityCallout(facility: selectedFacility) {
-                        self.selectedFacility = nil
+                if let facility = state.selectedFacility, model.phase == .ready {
+                    MapFacilityCallout(facility: facility) {
+                        state.selectedFacility = nil
                     }
                 }
 
-                if !selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
-                    let details = selectedVenueFacilities
+                if !state.selectedVenueFacilityIDs.isEmpty, model.phase == .ready {
+                    let details = state.selectedVenueFacilities
                     if !details.isEmpty {
                         MapEventFeatureCallout(
                             details: details,
-                            maxHeight: chromeFrames.calloutMaxHeight(
+                            maxHeight: state.chromeFrames.calloutMaxHeight(
                                 showsLegend: model.scope == .venue && model.showsGenreOverlay
                             )
                         ) {
-                            selectedVenueFacilityIDs = []
+                            state.selectedVenueFacilityIDs = []
                         }
                     }
                 }
 
-                if !selectedEventFeatureIDs.isEmpty, model.phase == .ready {
+                if !state.selectedEventFeatureIDs.isEmpty, model.phase == .ready {
                     // Rechecked as the clock passes a time window, like the
                     // map: a detail shows only while its feature draws.
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        let details = selectedEventFeatures(at: context.date)
+                        let details = state.selectedEventFeatures(at: context.date)
                         if !details.isEmpty {
                             MapEventFeatureCallout(
                                 details: details,
-                                maxHeight: chromeFrames.calloutMaxHeight(
+                                maxHeight: state.chromeFrames.calloutMaxHeight(
                                     showsLegend: model.scope == .venue && model.showsGenreOverlay
                                 )
                             ) {
-                                selectedEventFeatureIDs = []
+                                state.selectedEventFeatureIDs = []
                             }
                         }
                     }
@@ -293,32 +184,32 @@ struct MapView: View {
                         location: model.locatedUser,
                         destination: model.destination,
                         eventNumber: model.eventNumber,
-                        mode: locationMode,
-                        isManualCompassEnabled: isManualCompassEnabled,
-                        onLocate: locateOrRecenter,
-                        onSetLocation: presentManualLocationPicker,
-                        onSelectManualMode: selectManualLocationMode,
-                        onSelectGPSMode: requestGPSLocationMode,
+                        mode: state.locationMode,
+                        isManualCompassEnabled: state.isManualCompassEnabled,
+                        onLocate: state.locateOrRecenter,
+                        onSetLocation: state.presentManualLocationPicker,
+                        onSelectManualMode: state.selectManualLocationMode,
+                        onSelectGPSMode: state.requestGPSLocationMode,
                         onToggleManualCompass: {
-                            isManualCompassEnabled.toggle()
+                            state.isManualCompassEnabled.toggle()
                         },
                         onFindTable: {
-                            showsDestinationPicker = true
+                            state.showsDestinationPicker = true
                         },
                         onClearDestination: {
                             model.clearDestination()
                         }
                     )
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                        chromeFrames.locationControls = $0
+                        state.chromeFrames.locationControls = $0
                     }
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    chromeFrames.belowCallouts = $0
+                    state.chromeFrames.belowCallouts = $0
                 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                chromeFrames.trailingColumn = $0
+                state.chromeFrames.trailingColumn = $0
             }
             .padding(.trailing, MapChromeLayout.edgeInset)
             .safeAreaPadding(.bottom, MapChromeLayout.edgeInset)
@@ -327,13 +218,13 @@ struct MapView: View {
             // so the column must too or the row splits apart while typing.
             .ignoresSafeArea(.keyboard, edges: .bottom)
 
-            if requiresLocationPermissionRecovery {
+            if state.requiresLocationPermissionRecovery {
                 LocationPermissionRecoveryOverlay(
                     onOpenSettings: {
                         openURL(URL(string: UIApplication.openSettingsURLString)!)
                     },
                     onUseManualMode: {
-                        presentManualLocationPicker()
+                        state.presentManualLocationPicker()
                     }
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -351,45 +242,45 @@ struct MapView: View {
             #endif
         }
         .onAppear {
-            configureLocationService()
+            state.configureLocationService()
         }
         .onChange(of: powerPolicy.isLowPowerModeEnabled, initial: true) { _, isEnabled in
-            locationService.updatePowerPolicy(isLowPowerModeEnabled: isEnabled)
+            state.locationService.updatePowerPolicy(isLowPowerModeEnabled: isEnabled)
         }
         .onDisappear {
-            locationService.stop()
+            state.locationService.stop()
         }
-        .onChange(of: locationMode) {
-            configureLocationService()
-            if locationMode == .manual {
-                gpsSession = nil
+        .onChange(of: state.locationMode) {
+            state.configureLocationService()
+            if state.locationMode == .manual {
+                state.gpsSession = nil
             }
         }
-        .onChange(of: isManualCompassEnabled) {
-            configureLocationService()
+        .onChange(of: state.isManualCompassEnabled) {
+            state.configureLocationService()
         }
         .task(
             id: GPSLocationTaskID(
-                mode: locationMode,
+                mode: state.locationMode,
                 day: model.selectedDay,
-                sessionID: gpsSession?.id
+                sessionID: state.gpsSession?.id
             )
         ) {
-            await loadGPSVenuesIfNeeded()
+            await state.loadGPSVenuesIfNeeded()
         }
-        .onChange(of: locationService.latestReading, initial: true) {
-            updateGPSLocation()
+        .onChange(of: state.locationService.latestReading, initial: true) {
+            state.updateGPSLocation()
         }
-        .onChange(of: locationService.headingDegrees, initial: true) {
-            updateGPSLocation()
+        .onChange(of: state.locationService.headingDegrees, initial: true) {
+            state.updateGPSLocation()
         }
         // Where a hall on 4F lies above one on 1F, the shown level says which
         // hall the fix is in, so a level change places the marker again.
         .onChange(of: model.venueLevel) {
-            updateGPSLocation()
+            state.updateGPSLocation()
             // A facility group closes with its level and opens again only
             // with a new tap.
-            selectedVenueFacilityIDs = []
+            state.selectedVenueFacilityIDs = []
         }
         .task(id: sharedPlanCircleSignature) {
             model.refreshPrimarySharedPlanCircles()
@@ -408,8 +299,8 @@ struct MapView: View {
             }
         }
         .onChange(of: model.selectedDay) { _, day in
-            gpsSession?.venues = []
-            gpsSession?.venueDay = nil
+            state.gpsSession?.venues = []
+            state.gpsSession?.venueDay = nil
             if selectedDay != day {
                 selectedDay = day
             }
@@ -430,10 +321,10 @@ struct MapView: View {
             )
             model.dismissSceneError()
         }
-        .alert("GPS works best outdoors", isPresented: $showsGPSLocationWarning) {
+        .alert("GPS works best outdoors", isPresented: $state.showsGPSLocationWarning) {
             Button("Use GPS Mode") {
-                onboardingStore.markCompleted(.gpsLocationModeWarning)
-                activateGPSLocationMode()
+                state.onboardingStore.markCompleted(.gpsLocationModeWarning)
+                state.activateGPSLocationMode()
             }
             .accessibilityIdentifier("gps-location-warning-confirm")
 
@@ -456,32 +347,32 @@ struct MapView: View {
                 onOpenDetail: { circle, shouldExpandSheet in
                     model.select(circle: circle)
                     if shouldExpandSheet {
-                        circleSheetDetent = .large
+                        state.circleSheetDetent = .large
                     } else {
-                        circleSheetDetent = .fraction(0.62)
+                        state.circleSheetDetent = .fraction(0.62)
                     }
                 }
             )
             .presentationDetents(
                 [.fraction(0.62), .large],
-                selection: $circleSheetDetent
+                selection: $state.circleSheetDetent
             )
             .presentationDragIndicator(.visible)
         }
         .onChange(of: model.selection?.id) {
-            circleSheetDetent = .fraction(0.62)
+            state.circleSheetDetent = .fraction(0.62)
             #if DEBUG
                 if let detent = MapUITestingHooks.takeSheetDetent() {
-                    circleSheetDetent = detent
+                    state.circleSheetDetent = detent
                 }
             #endif
         }
         .sheet(
-            isPresented: $showsCurrentLocation,
+            isPresented: $state.showsCurrentLocation,
             onDismiss: {
-                guard opensWhereAmIAfterSheet else { return }
-                opensWhereAmIAfterSheet = false
-                presentManualLocationPicker()
+                guard state.opensWhereAmIAfterSheet else { return }
+                state.opensWhereAmIAfterSheet = false
+                state.presentManualLocationPicker()
             }
         ) {
             if let location = model.locatedUser {
@@ -489,21 +380,21 @@ struct MapView: View {
                     location: location,
                     eventNumber: model.eventNumber
                 ) {
-                    locationMode = .manual
-                    opensWhereAmIAfterSheet = true
+                    state.locationMode = .manual
+                    state.opensWhereAmIAfterSheet = true
                 }
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
             }
         }
         .sheet(
-            isPresented: $showsWhereAmI,
+            isPresented: $state.showsWhereAmI,
             onDismiss: {
-                defer { locationBeforeManualPicker = nil }
+                defer { state.locationBeforeManualPicker = nil }
                 if let locatedUser = model.locatedUser,
-                    locatedUser != locationBeforeManualPicker
+                    locatedUser != state.locationBeforeManualPicker
                 {
-                    showsCurrentLocation = true
+                    state.showsCurrentLocation = true
                 }
             }
         ) {
@@ -511,7 +402,7 @@ struct MapView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $showsDestinationPicker) {
+        .sheet(isPresented: $state.showsDestinationPicker) {
             DestinationPickerView(mapModel: model)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -553,73 +444,20 @@ struct MapView: View {
         }
     }
 
-    /// The Comiket whose event layer the map draws (`EventLayerComiket`).
-    /// The event day the event layer draws (`EventLayerComiket.day`).
-    private var eventLayerDay: Int {
-        EventLayerComiket.day(forCatalogDay: model.selectedDay)
-    }
-
-    private var eventLayerComiketNo: Int {
-        EventLayerComiket.number(forCatalog: model.eventNumber)
-    }
-
-    /// Whether the map draws this catalog's venue from the vector map; a
-    /// catalog without a bundled registration keeps the raster map.
-    private var usesVectorMap: Bool {
-        VectorBaseMapSwitch.isEnabled(forComiket: model.eventNumber)
-    }
-
-    /// The event layer, only on the vector map: the shipping map stays as
-    /// it is until acceptance round 1 (cominavi/cominavi#70 decision 12).
-    private var eventLayer: EventLayer? {
-        guard usesVectorMap else { return nil }
-        return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
-    }
-
-    /// The details of the open base map facility group, without the ones
-    /// that a closed area hides.
-    private var selectedVenueFacilities: [EventLayerFeatureDetail] {
-        VenueFacilityDetails.details(
-            ids: selectedVenueFacilityIDs,
-            level: model.venueLevel,
-            hidden: hiddenVenueFacilityIDs,
-            language: VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
-        )
-    }
-
-    /// The details of the open features that the map draws at `date` on
-    /// the selected day and level; a feature that the filters hide closes.
-    private func selectedEventFeatures(at date: Date) -> [EventLayerFeatureDetail] {
-        guard let eventLayer else { return [] }
-        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
-        let time = EventLayerFeatures.filterTime(layer: eventLayer, day: eventLayerDay, now: date)
-        return selectedEventFeatureIDs.compactMap { id in
-            guard let feature = eventLayer.feature(id: id),
-                EventLayerFeatures.isShown(feature, level: model.venueLevel, day: eventLayerDay, time: time)
-            else { return nil }
-            return EventLayerFeatureDetail(
-                featureID: id,
-                layer: eventLayer,
-                hallNames: VenueBaseMap.bundledHallNames,
-                language: language
-            )
-        }
-    }
-
     @ViewBuilder
     private var mapContent: some View {
         ZStack {
             if let campus = model.campusScene {
                 UnifiedBigSightMapView(
-                    usesVectorBaseMap: usesVectorMap,
+                    usesVectorBaseMap: state.usesVectorMap,
                     campus: campus,
                     scope: model.scope,
                     selectedMapID: model.selectedMapID,
                     selectedTableID: model.selection?.table.id,
                     circlePlacements: model.visibleCirclePlacements,
                     circleArtwork: model.visibleCircleArtwork,
-                    searchMatches: isSearchHighlightActive ? model.searchMatches : [],
-                    searchActive: isSearchHighlightActive,
+                    searchMatches: state.isSearchHighlightActive ? model.searchMatches : [],
+                    searchActive: state.isSearchHighlightActive,
                     genrePlacements: model.genrePlacements,
                     bookmarks: Array(model.favoriteBookmarks.values),
                     primarySharedPlanCircles: model.primarySharedPlanCircles,
@@ -628,29 +466,29 @@ struct MapView: View {
                     locationFocusBottomInset: currentLocationMapBottomInset,
                     venueLevel: model.venueLevel,
                     openPartitions: TableRegistration.bundled(comiketNo: model.eventNumber)?.openPartitions ?? [],
-                    eventLayer: eventLayer,
-                    eventDay: eventLayerDay,
+                    eventLayer: state.eventLayer,
+                    eventDay: state.eventLayerDay,
                     onSelectEventFeature: { ids in
-                        selectedEventFeatureIDs = ids
-                        if !ids.isEmpty { selectedFacility = nil }
+                        state.selectedEventFeatureIDs = ids
+                        if !ids.isEmpty { state.selectedFacility = nil }
                     },
                     onSelectVenueFacilities: { ids in
-                        selectedVenueFacilityIDs = ids
-                        if !ids.isEmpty { selectedFacility = nil }
+                        state.selectedVenueFacilityIDs = ids
+                        if !ids.isEmpty { state.selectedFacility = nil }
                     },
-                    onHiddenVenueFacilitiesChange: { hiddenVenueFacilityIDs = $0 },
+                    onHiddenVenueFacilitiesChange: { state.hiddenVenueFacilityIDs = $0 },
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
-                        mapRotation = rotation
+                        state.mapRotation = rotation
                     },
                     onSelectVenue: model.select(mapID:),
                     onShowCampus: model.showCampus,
                     onSelectTable: model.select(table:preferredSubspace:),
                     onSelectLocatedUser: {
-                        showsCurrentLocation = true
+                        state.showsCurrentLocation = true
                     },
                     onSelectFacility: { facility in
-                        selectedFacility = facility
+                        state.selectedFacility = facility
                         if facility != nil {
                             // The callout sits where the keyboard would
                             // cover it, so close the search keyboard.
@@ -661,22 +499,22 @@ struct MapView: View {
                         }
                     },
                     onLocate: { mapID, point, table, subspace in
-                        activateManualLocationModeForMapPress()
+                        state.activateManualLocationModeForMapPress()
                         if model.locateUser(
                             at: point,
                             nearest: table,
                             subspace: subspace,
                             mapID: mapID
                         ) != nil {
-                            showsCurrentLocation = true
+                            state.showsCurrentLocation = true
                         }
                     },
-                    overviewChromeInsets: chromeFrames.viewportInsets,
-                    chromeObstacles: chromeFrames.obstacles
+                    overviewChromeInsets: state.chromeFrames.viewportInsets,
+                    chromeObstacles: state.chromeFrames.obstacles
                 )
                 // The map reads the mode when it is created, so a catalog
                 // with the other mode gets a new map.
-                .id(usesVectorMap)
+                .id(state.usesVectorMap)
                 .allowsHitTesting(model.phase == .ready)
             } else if let scene = model.scene {
                 InteractiveMapCanvas(
@@ -684,10 +522,10 @@ struct MapView: View {
                     selectedTableID: model.selection?.table.id,
                     circlePlacements: model.visibleCirclePlacements,
                     circleArtwork: model.visibleCircleArtwork,
-                    searchMatches: isSearchHighlightActive
+                    searchMatches: state.isSearchHighlightActive
                         ? model.searchMatches.filter { $0.mapID == scene.id.mapID }
                         : [],
-                    searchActive: isSearchHighlightActive,
+                    searchActive: state.isSearchHighlightActive,
                     genrePlacements: model.genrePlacements,
                     bookmarks: Array(model.favoriteBookmarks.values),
                     primarySharedPlanCircles: model.primarySharedPlanCircles,
@@ -695,20 +533,20 @@ struct MapView: View {
                     locationFocusBottomInset: currentLocationMapBottomInset,
                     onViewportChange: model.updateViewport,
                     onCameraRotationChange: { rotation in
-                        mapRotation = rotation
+                        state.mapRotation = rotation
                     },
                     onSelect: model.select(table:preferredSubspace:),
                     onSelectLocatedUser: {
-                        showsCurrentLocation = true
+                        state.showsCurrentLocation = true
                     },
                     onLocate: { point, table, subspace in
-                        activateManualLocationModeForMapPress()
+                        state.activateManualLocationModeForMapPress()
                         if model.locateUser(
                             at: point,
                             nearest: table,
                             subspace: subspace
                         ) != nil {
-                            showsCurrentLocation = true
+                            state.showsCurrentLocation = true
                         }
                     }
                 )
@@ -736,12 +574,6 @@ struct MapView: View {
         }
     }
 
-    /// The query survives closing search, but matches only highlight the
-    /// map while search is open.
-    private var isSearchHighlightActive: Bool {
-        model.isSearchPresented && !model.searchQuery.isEmpty
-    }
-
     private var sharedPlanCircleSignature: String {
         guard let sharedPlanStore else { return "" }
         return sharedPlanStore.plans.lazy.filter {
@@ -751,131 +583,6 @@ struct MapView: View {
                 .joined(separator: ",")
             return "\(plan.id):\(plan.revision):\(circleIDs)"
         }.sorted().joined(separator: "|")
-    }
-
-    private func selectManualLocationMode() {
-        locationMode = .manual
-    }
-
-    /// The location button's tap: show the user's position when there is
-    /// one, otherwise start the way the current mode finds it.
-    private func locateOrRecenter() {
-        if model.locatedUser != nil {
-            // Presenting the location sheet focuses the map on the user.
-            showsCurrentLocation = true
-        } else if locationMode == .gps {
-            updateGPSLocation()
-        } else {
-            presentManualLocationPicker()
-        }
-    }
-
-    private func presentManualLocationPicker() {
-        locationMode = .manual
-        locationBeforeManualPicker = model.locatedUser
-        showsWhereAmI = true
-    }
-
-    private func activateManualLocationModeForMapPress() {
-        locationMode = .manual
-    }
-
-    private func requestGPSLocationMode() {
-        guard locationMode != .gps else { return }
-        if onboardingStore.shouldPresent(.gpsLocationModeWarning) {
-            showsGPSLocationWarning = true
-        } else {
-            activateGPSLocationMode()
-        }
-    }
-
-    private func activateGPSLocationMode() {
-        gpsSession = GPSLocationSession(startedAt: .now)
-        locationMode = .gps
-        updateGPSLocation()
-    }
-
-    private var requiresLocationPermissionRecovery: Bool {
-        guard locationMode == .gps else { return false }
-        return switch locationService.authorizationStatus {
-        case .denied, .restricted:
-            true
-        case .authorizedAlways, .authorizedWhenInUse, .notDetermined:
-            false
-        @unknown default:
-            false
-        }
-    }
-
-    private func configureLocationService() {
-        switch locationMode {
-        case .manual:
-            locationService.start(
-                locationUpdates: false,
-                headingUpdates: isManualCompassEnabled
-            )
-        case .gps:
-            locationService.start(locationUpdates: true, headingUpdates: true)
-            #if DEBUG
-                MapUITestingHooks.refreshSimulatedReading(of: locationService)
-            #endif
-        }
-    }
-
-    @MainActor
-    private func loadGPSVenuesIfNeeded() async {
-        guard locationMode == .gps, let sessionID = gpsSession?.id else { return }
-        let day = model.selectedDay
-        gpsSession?.venues = []
-        gpsSession?.venueDay = nil
-        do {
-            let venues = try await model.whereAmIVenues()
-            try Task.checkCancellation()
-            guard locationMode == .gps,
-                model.selectedDay == day,
-                gpsSession?.id == sessionID
-            else { return }
-            gpsSession?.venues = venues
-            gpsSession?.venueDay = day
-            updateGPSLocation()
-        } catch is CancellationError {
-            return
-        } catch {
-            guard locationMode == .gps,
-                model.selectedDay == day,
-                gpsSession?.id == sessionID
-            else { return }
-            AppToast.showError(
-                String(localized: "Could not update map"),
-                subtitle: error.localizedDescription
-            )
-        }
-    }
-
-    private func updateGPSLocation() {
-        guard locationMode == .gps,
-            var session = gpsSession,
-            let reading = locationService.latestReading
-        else { return }
-
-        guard session.hasAcceptedReading || reading.isLive() else { return }
-        if !session.hasAcceptedReading {
-            session.hasAcceptedReading = true
-            gpsSession = session
-        }
-
-        guard session.venueDay == model.selectedDay,
-            let user = WhereAmIResolver.gpsLocatedUser(
-                from: reading,
-                headingDegrees: locationService.headingDegrees,
-                venues: session.venues,
-                shownLevel: model.venueLevel,
-                placedAt: session.startedAt
-            )
-        else { return }
-
-        guard user.sceneID.day == model.selectedDay else { return }
-        model.updateGPSLocatedUser(user)
     }
 
     @MainActor
@@ -897,18 +604,6 @@ struct MapView: View {
     }
 
     #if DEBUG
-        /// `-cominavi-ui-testing-location-mode`: the Map starts in that mode,
-        /// in GPS mode as if the user had just chosen it.
-        private mutating func applyUITestingLocationMode() {
-            switch MapUITestingHooks.initialLocationMode {
-            case nil, .manual:
-                break
-            case .gps:
-                _locationMode = State(initialValue: .gps)
-                _gpsSession = State(initialValue: GPSLocationSession(startedAt: .now))
-            }
-        }
-
         /// `-cominavi-ui-testing-map-open`: opens the circle sheet as a search
         /// result does. A circle on another day first switches the map to that
         /// day; the sheet opens once that day's map is ready, so the campus,
