@@ -228,6 +228,9 @@ enum BaselineCircleStates {
         BaselineState(
             "C21-circle-confidence-sheet", .circleEnrichment, .after("C18-circle-shinagaki"),
             steps: [
+                // A no-op where C18 leaves the indicator in view; on the
+                // unfolded iPhone Duo it is under the navigation bar.
+                .scrollUntilVisible(.prefix("shinagaki-confidence-indicator-")),
                 .tap(.prefix("shinagaki-confidence-indicator-")),
                 .wait(.id("shinagaki-confidence-sheet")),
             ],

@@ -275,19 +275,14 @@ final class BaselineEngine {
         case .flick(let direction, let container):
             try swipe(direction, in: container, fraction: 0.7, velocity: .fast, hold: 0)
         case .scrollUntilVisible(let selector, let container, let maxSwipes):
-            var below = false
             for _ in 0 ... maxSwipes {
                 let root = try driver.snapshot()
                 if let node = try find(selector, in: root) {
                     if isVisible(node.frame, in: root) { return }
-                    if below, let distance = overshoot(of: node.frame, in: root) {
+                    if let distance = dragDown(toShow: node.frame, in: root) {
                         try swipe(.down, in: container, distance: distance)
-                        below = false
                         continue
                     }
-                    below = node.frame.minY > visibleBand(in: root).top
-                } else {
-                    below = false
                 }
                 try swipe(.up, in: container)
             }
@@ -400,14 +395,15 @@ final class BaselineEngine {
         return (top, bottom)
     }
 
-    /// How far to drag back down when the last swipe carried an element
-    /// that fits the band from below it to above it, after which no swipe
-    /// up would ever show it. That happens on a short screen: the unfolded
-    /// iPhone Duo is 669 pt tall, its band 553 pt, and a swipe moves 234 pt,
-    /// so the 516 pt shinagaki gallery is skipped over. The drag centres the
-    /// element in the band. Nil when the element is not above the band or
-    /// does not fit it, so runs that never overshoot scroll as before.
-    private func overshoot(of frame: CGRect, in root: any XCUIElementSnapshot) -> CGFloat? {
+    /// How far to drag down to show an element that fits the band but lies
+    /// above it, where no swipe up would ever show it. A swipe can carry an
+    /// element there from below on a short screen: the unfolded iPhone Duo
+    /// is 669 pt tall, its band 553 pt, and a swipe moves 234 pt, so the
+    /// 516 pt shinagaki gallery is skipped over. The drag centres the element
+    /// in the band. Nil when the element is not above the band or does not
+    /// fit it; a step that met that case failed before, so steps that passed
+    /// scroll as they did.
+    private func dragDown(toShow frame: CGRect, in root: any XCUIElementSnapshot) -> CGFloat? {
         let (top, bottom) = visibleBand(in: root)
         guard frame.height <= bottom - top, frame.minY < top - 1 else { return nil }
         // At least 12 pt, so the drag is never taken for a tap.

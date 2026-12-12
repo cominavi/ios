@@ -259,7 +259,7 @@ Mask `none` unless stated.
 | C18-circle-shinagaki | circle signed-in 9721 +enrich | drag until `shinagaki-media-gallery` (the first post's photos); settle 2 s | | yes |
 | C19-circle-shinagaki-expanded | after C18 | drag until the first `shinagaki-post-expand-*`, tap it, drag until it ("Show less") again; settle 2 s | | yes |
 | C20-circle-shinagaki-gallery-page-2 | after C18 | flick left in `shinagaki-media-gallery` (a slow drag snaps back); settle 2 s | | |
-| C21-circle-confidence-sheet | after C18 | tap the first `shinagaki-confidence-indicator-*`, wait `shinagaki-confidence-sheet` | | yes |
+| C21-circle-confidence-sheet | after C18 | drag until the first `shinagaki-confidence-indicator-*` (already in view except on the unfolded Duo), tap it, wait `shinagaki-confidence-sheet` | | yes |
 | C22-circle-shinagaki-lightbox | after C18 | tap the first `shinagaki-image-preview-*`, wait `shinagaki-lightbox` | | yes |
 | C23-circle-cover-lightbox | after C03 | tap `circle-cover-lightbox-button`, wait `shinagaki-lightbox` | | |
 | C24-circle-tags | circle signed-in 9732 +enrich | drag until `circle-tags-section`; settle 2 s | | yes |
