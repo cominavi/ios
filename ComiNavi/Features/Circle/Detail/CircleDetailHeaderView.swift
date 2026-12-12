@@ -439,6 +439,7 @@ private final class CircleLocationCardView: UIView {
         pin.tintColor = accent
         pin.contentMode = .scaleAspectFit
         pin.isAccessibilityElement = false
+        pin.accessibilityElementsHidden = true
 
         spaceLabel.font = .textStyle(.headline, weight: .semibold, monospacedDigits: true)
         spaceLabel.textColor = .label
@@ -462,6 +463,7 @@ private final class CircleLocationCardView: UIView {
         addressBlock.addArrangedSubview(addressCaption)
         addressBlock.addArrangedSubview(addressLabel)
         addressBlock.isAccessibilityElement = true
+        addressBlock.accessibilityTraits = .staticText
         addressBlock.accessibilityIdentifier = "circle-location-japanese-address"
         // The block's top padding: an empty view of Spacing.xSmall above it.
         let addressSpacer = UIView()
@@ -471,6 +473,7 @@ private final class CircleLocationCardView: UIView {
         // A label of its own rather than the button's title: the title label
         // sat 1 pt lower than the SwiftUI text in the same 44 pt frame.
         mapTitle.numberOfLines = 0
+        mapTitle.isAccessibilityElement = false
         mapTitle.translatesAutoresizingMaskIntoConstraints = false
         mapButton.addSubview(mapTitle)
         NSLayoutConstraint.activate([

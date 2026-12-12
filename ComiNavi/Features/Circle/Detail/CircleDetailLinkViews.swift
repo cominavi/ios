@@ -211,6 +211,16 @@ final class CircleLinkChipsView: UIView {
     private var chips: [CircleLinkChip] = []
     private var links: [CircleExternalLink] = []
 
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityIdentifier = "circle-external-links"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
     func update(links: [CircleExternalLink]) {
         guard links != self.links else { return }
         self.links = links

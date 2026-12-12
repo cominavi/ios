@@ -110,6 +110,9 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         // view for its scroll edge appearance.
         scrollView.contentInsetAdjustmentBehavior = .automatic
         scrollView.alwaysBounceVertical = true
+        // A vertical page, as SwiftUI's ScrollView: no horizontal bar for
+        // VoiceOver to find.
+        scrollView.showsHorizontalScrollIndicator = false
         scrollView.keyboardDismissMode = .interactive
         scrollView.delegate = self
         // The SwiftUI page puts the identifier on its scroll view; UI tests
