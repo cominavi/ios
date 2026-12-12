@@ -3,18 +3,19 @@ import Foundation
 /// Puts the PBF glyphs of a venue label on the baseline of the kana and
 /// kanji next to them.
 ///
-/// MapLibre Native draws CJK ideographs, kana and Hangul with the device's
-/// font (`LocalGlyphRasterizer`), and the rest of the label (digits, Latin
-/// letters, punctuation) from the PBF glyphs. It places a local glyph half an
-/// em lower than a PBF glyph, so in "東4ホール" the 4 stood above the kana.
+/// MapLibre Native draws CJK ideographs, kana, Hangul and CJK punctuation
+/// with the device's font (`LocalGlyphRasterizer`), and the rest of the
+/// label (digits, Latin letters) from the PBF glyphs. Version 7.1 places a
+/// local glyph's baseline about 5/24 em below a PBF glyph's (6.27: half an
+/// em), so in "東4ホール" the 4 stood above the kana.
 ///
 /// A label with a local glyph draws its PBF glyphs from its font stack with
-/// `fontStackSuffix`: the same glyphs moved down by that half em
-/// (`Tools/MapGlyphs/make_baseline_glyphs.py`), onto the baseline of the
+/// `fontStackSuffix`: the same glyphs moved down by that amount (`shiftEm`;
+/// `Tools/MapGlyphs/make_baseline_glyphs.py`), onto the baseline of the
 /// local glyphs. The label keeps its offset. Its collision box comes from the
 /// line height, not from the glyphs, so the box and the local glyphs stay
 /// where they were, and the moved digits land inside the box with them.
-/// (Moving the label up by the half em would move its box up too, into the
+/// (Moving the label up instead would move its box up too, into the
 /// boxes above it: the label of a station or an entrance then hid behind
 /// the blocker of its own dot.)
 ///
@@ -24,8 +25,11 @@ import Foundation
 /// tests the flags of the properties its `text-field` reads (`applied`).
 enum LocalCJKBaseline {
     static let fontStackSuffix = "-LocalCJK"
-    /// How far the `-LocalCJK` glyphs sit below the Americana glyphs.
-    static let shiftEm = 0.5
+    /// How far the `-LocalCJK` glyphs sit below the Americana glyphs. Measured
+    /// on screen against the kanji of "議棟1階" with MapLibre 7.1, whose
+    /// local glyphs share one baseline (`glyphTop` minus a fixed
+    /// `kLocalGlyphTopAdjustment`).
+    static let shiftEm = 5.0 / 24
     /// The font stacks that have bundled `-LocalCJK` copies.
     static let fontStacks: Set<String> = ["Americana-Bold", "Americana-Regular"]
     /// `<property>` + this is `true` on a feature whose `<property>` has a
@@ -33,37 +37,48 @@ enum LocalCJKBaseline {
     static let flagSuffix = "@localCJK"
 
     /// Whether MapLibre Native draws a character of `text` with the device's
-    /// font: `util::i18n::allowsFixedWidthGlyphGeneration` in 6.27, the CJK
-    /// unified ideographs, hiragana, katakana and Hangul syllables.
+    /// font: `util::i18n::allowsFixedWidthGlyphGeneration` in 7.1, every
+    /// CJK-related block of the Basic Multilingual Plane (`localRanges`).
     static func hasLocalGlyph(_ text: String) -> Bool {
-        text.unicodeScalars.contains {
-            switch $0.value {
-            case 0x3040...0x30FF, 0x4E00...0x9FFF, 0xAC00...0xD7AF: true
-            default: false
-            }
-        }
+        text.unicodeScalars.contains { scalar in localRanges.contains { $0.contains(scalar.value) } }
     }
 
-    /// Characters that neither the Americana glyphs nor MapLibre's local
-    /// glyphs have, so MapLibre leaves them out ("東4〜6ホール" drew as
-    /// "東46ホール"), and the Americana glyph that draws each one. The
-    /// event layer's data keeps its official text; only the text that the
-    /// map draws changes.
-    static let drawableSubstitutes: [Character: Character] = [
-        "\u{301C}": "\u{FF5E}",  // 〜 WAVE DASH → ～ FULLWIDTH TILDE
-        "\u{3001}": "\u{FF64}",  // 、 → ､ HALFWIDTH IDEOGRAPHIC COMMA
-        "\u{3002}": "\u{FF61}",  // 。 → ｡ HALFWIDTH IDEOGRAPHIC FULL STOP
+    /// The code points that MapLibre Native 7.1 draws with the device's
+    /// font. `Tools/MapGlyphs/make_baseline_glyphs.py` has the same list.
+    static let localRanges: [ClosedRange<UInt32>] = [
+        0x02EA...0x02EB,
+        0x1100...0x11FF,
+        0x2E80...0x2EFF,
+        0x2F00...0x2FDF,
+        0x3000...0x303F,
+        0x3040...0x309F,
+        0x30A0...0x30FF,
+        0x3105...0x312F,
+        0x3131...0x318E,
+        0x31A0...0x31BF,
+        0x31C0...0x31EF,
+        0x31F0...0x31FF,
+        0x3200...0x32FF,
+        0x3300...0x33FF,
+        0x3400...0x4DBF,
+        0x4E00...0x9FFF,
+        0xA000...0xA48C,
+        0xA490...0xA4C6,
+        0xA960...0xA97C,
+        0xAC00...0xD7AF,
+        0xD7B0...0xD7C6,
+        0xD7CB...0xD7FB,
+        0xF900...0xFA6D,
+        0xFA70...0xFAD9,
+        0xFE10...0xFE1F,
+        0xFE30...0xFE4F,
+        0xFF00...0xFFEF,
     ]
 
-    /// `text` with each character of `drawableSubstitutes` replaced.
-    static func drawable(_ text: String) -> String {
-        guard text.contains(where: { drawableSubstitutes[$0] != nil }) else { return text }
-        return String(text.map { drawableSubstitutes[$0] ?? $0 })
-    }
-
     /// A copy of the feature collection as MapLibre should draw it: every
-    /// string property is `drawable`, and every one with a local glyph has
-    /// its flag.
+    /// string property with a local glyph has its flag. (MapLibre 6 had no
+    /// glyph for 〜、。 and the app drew Americana lookalikes in their place;
+    /// 7.1 draws them with the device's font.)
     static func prepared(_ collection: [String: Any]) -> [String: Any] {
         guard let features = collection["features"] as? [Any] else { return collection }
         var result = collection
@@ -74,12 +89,7 @@ enum LocalCJKBaseline {
             var changed = false
             for (key, value) in properties {
                 guard let text = value as? String else { continue }
-                let shown = drawable(text)
-                if shown != text {
-                    properties[key] = shown
-                    changed = true
-                }
-                if hasLocalGlyph(shown) {
+                if hasLocalGlyph(text) {
                     properties[key + flagSuffix] = true
                     changed = true
                 }

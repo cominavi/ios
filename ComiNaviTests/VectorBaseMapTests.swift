@@ -346,7 +346,7 @@ final class VectorBaseMapTests: XCTestCase {
 
     // MARK: Composition
 
-    func testComposedStyleCoversOpenStreetMapInsideTheSite() throws {
+    func testComposedStyleDrawsTheVenueOverAStreetMapWithoutLabels() throws {
         let style = try composed(level: 4)
         let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
         let ids = layers.compactMap { $0["id"] as? String }
@@ -356,13 +356,11 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertTrue(ids[firstVenue...].allSatisfy { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
         XCTAssertFalse(ids[..<firstVenue].contains { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
 
-        let symbols = layers[..<firstVenue].filter { $0["type"] as? String == "symbol" }
-        XCTAssertFalse(symbols.isEmpty)
-        for layer in symbols {
-            XCTAssertTrue(json(try XCTUnwrap(layer["filter"])).contains(#"["!",["within",{"#), "\(layer["id"] ?? "")")
-        }
-        let nonSymbols = layers[..<firstVenue].filter { $0["type"] as? String != "symbol" }
-        XCTAssertFalse(nonSymbols.contains { json($0["filter"] ?? []).contains("within") })
+        // The street map draws no labels, icons or shields.
+        XCTAssertFalse(layers[..<firstVenue].contains { $0["type"] as? String == "symbol" })
+        let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
+        let americanaLayers = try XCTUnwrap(americana["layers"] as? [[String: Any]])
+        XCTAssertEqual(firstVenue, americanaLayers.filter { $0["type"] as? String != "symbol" }.count)
 
         let fill = layers[firstVenue]
         XCTAssertEqual(json(try XCTUnwrap(fill["filter"])), json(["all", ["==", ["get", "class"], "site"], ["in", 4, ["get", "levels"]]]))
@@ -449,10 +447,12 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("東4ホール"))
         XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("ひ"))
         XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("한"))
-        // Full-width punctuation and the wave dash are PBF glyphs; the
-        // katakana middle dot is not.
-        XCTAssertFalse(LocalCJKBaseline.hasLocalGlyph("（）〜、。"))
-        XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph("・"))
+        // MapLibre 7.1 draws CJK punctuation and the full-width forms with
+        // the device's font too.
+        for character in ["（", "）", "〜", "、", "。", "・", "～", "㎡"] {
+            XCTAssertTrue(LocalCJKBaseline.hasLocalGlyph(character), character)
+        }
+        XCTAssertFalse(LocalCJKBaseline.hasLocalGlyph("–—·•"))
         XCTAssertFalse(LocalCJKBaseline.hasLocalGlyph("East Hall 4"))
         let collection: [String: Any] = [
             "type": "FeatureCollection",
@@ -473,34 +473,28 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
-    /// MapLibre has no glyph for 〜、。 in either font, so the map draws the
-    /// Americana glyph of the same shape; the data keeps its text.
-    func testTheMapDrawsTheWaveDashAndTheIdeographicPunctuation() throws {
-        XCTAssertEqual(LocalCJKBaseline.drawable("東4〜6ホール上部（改修工事のため閉鎖）"), "東4～6ホール上部（改修工事のため閉鎖）")
-        XCTAssertEqual(LocalCJKBaseline.drawable("ホール1000。朝は専用、帰り"), "ホール1000｡朝は専用､帰り")
-        XCTAssertEqual(LocalCJKBaseline.drawable("East Hall 4"), "East Hall 4")
+    /// MapLibre 7.1 draws 〜、。 with the device's font, so the map gets the
+    /// official text, and a label whose only CJK character is 〜 moves its
+    /// digits onto the local baseline too.
+    func testTheMapKeepsTheWaveDashAndTheIdeographicPunctuation() throws {
         let collection: [String: Any] = [
             "type": "FeatureCollection",
             "features": [
                 ["type": "Feature", "properties": ["label": "QRチケット引換所（当日 8:00〜12:30）", "id": "area.qr"]],
                 ["type": "Feature", "properties": ["label": "10:30〜", "id": "b"]],
+                ["type": "Feature", "properties": ["label": "10:30", "id": "c"]],
             ],
         ]
         for data in [EventLayerFeatures.data(collection), VenueTableFeatures.data(collection)] {
             let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             let features = try XCTUnwrap(decoded["features"] as? [[String: Any]])
-            let japanese = try XCTUnwrap(features[0]["properties"] as? [String: Any])
-            let latin = try XCTUnwrap(features[1]["properties"] as? [String: Any])
-            XCTAssertEqual(japanese["label"] as? String, "QRチケット引換所（当日 8:00～12:30）")
-            XCTAssertEqual(japanese["label@localCJK"] as? Bool, true)
-            XCTAssertEqual(japanese["id"] as? String, "area.qr")
-            // No kana or kanji: the Americana stack, with the tilde.
-            XCTAssertEqual(latin["label"] as? String, "10:30～")
-            XCTAssertNil(latin["label@localCJK"])
+            let properties = try features.map { try XCTUnwrap($0["properties"] as? [String: Any]) }
+            XCTAssertEqual(properties[0]["label"] as? String, "QRチケット引換所（当日 8:00〜12:30）")
+            XCTAssertEqual(properties[0]["label@localCJK"] as? Bool, true)
+            XCTAssertEqual(properties[1]["label"] as? String, "10:30〜")
+            XCTAssertEqual(properties[1]["label@localCJK"] as? Bool, true)
+            XCTAssertNil(properties[2]["label@localCJK"])
         }
-        // The input is untouched.
-        let features = try XCTUnwrap(collection["features"] as? [[String: Any]])
-        XCTAssertEqual((features[0]["properties"] as? [String: Any])?["label"] as? String, "QRチケット引換所（当日 8:00〜12:30）")
     }
 
     /// A floor change sets the "to 2F" text and its font together. A style
