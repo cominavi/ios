@@ -5,7 +5,8 @@ import UIKit
 /// arrive as SwiftUI views and are shown in islands.
 struct CircleDetailSectionsContent {
     var sharedPlans: AnyView?
-    var tags: AnyView?
+    var tags: [String]
+    var onOpenTag: (String) -> Void
     var userPlan: AnyView?
     var withdrawal: AnyView?
     var shinagaki: AnyView?
@@ -29,7 +30,7 @@ final class CircleDetailSectionsView: UIView {
 
     private let stack = UIStackView()
     private let sharedPlans = SwiftUIIsland()
-    private let tags = SwiftUIIsland()
+    private let tags = CircleDetailTagsSection()
     private let userPlan = SwiftUIIsland()
     private let withdrawal = SwiftUIIsland()
     private let shinagaki = SwiftUIIsland()
@@ -58,12 +59,12 @@ final class CircleDetailSectionsView: UIView {
         // A plain UIControl sends touchUpInside, never primaryActionTriggered.
         dataSources.addAction(UIAction { [weak self] _ in self?.onShowDataSources() }, for: .touchUpInside)
         for view in [
-            sharedPlans.view, tags.view, userPlan.view, withdrawal.view, shinagaki.view,
+            sharedPlans.view, tags, userPlan.view, withdrawal.view, shinagaki.view,
             about, emptyState, dataSources,
         ] {
             stack.addArrangedSubview(view)
         }
-        for island in [sharedPlans, tags, userPlan, withdrawal, shinagaki] {
+        for island in [sharedPlans, userPlan, withdrawal, shinagaki] {
             setUpSpacing(island)
         }
     }
@@ -75,14 +76,15 @@ final class CircleDetailSectionsView: UIView {
 
     /// Adds the islands' controllers to `parent`.
     func attach(to parent: UIViewController) {
-        for island in [sharedPlans, tags, userPlan, withdrawal, shinagaki] {
+        for island in [sharedPlans, userPlan, withdrawal, shinagaki] {
             island.attach(to: parent)
         }
     }
 
     func update(_ content: CircleDetailSectionsContent) {
         show(content.sharedPlans, in: sharedPlans)
-        show(content.tags, in: tags)
+        tags.isHidden = content.tags.isEmpty
+        tags.update(tags: content.tags, onOpen: content.onOpenTag)
         show(content.userPlan, in: userPlan)
         show(content.withdrawal, in: withdrawal)
         show(content.shinagaki, in: shinagaki)
@@ -193,6 +195,44 @@ class UICardView: UIView {
             view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
         ])
+    }
+}
+
+// MARK: - Tags
+
+/// The circle's tags as accent-tinted chips that wrap. A tag opens the
+/// page of circles with it.
+@MainActor
+private final class CircleDetailTagsSection: UICardSection {
+    private let flow = UIChipFlowView()
+    private var tags: [String] = []
+    private var onOpen: (String) -> Void = { _ in }
+
+    init() {
+        super.init(title: String(localized: "Tags"))
+        card.setContent(flow)
+        accessibilityIdentifier = "circle-tags-section"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func update(tags: [String], onOpen: @escaping (String) -> Void) {
+        self.onOpen = onOpen
+        guard tags != self.tags else { return }
+        self.tags = tags
+        let image = LucideIcon.uiImage(for: "tag")
+        flow.setChips(tags.map { tag in
+            // A tag is a data value: one line, cut in the middle.
+            let chip = UIChip(title: tag, image: image, iconSize: IconSize.caption, tone: .accentTint)
+            chip.truncation = .byTruncatingMiddle
+            chip.accessibilityTraits = .button
+            chip.accessibilityHint = String(localized: "Shows circles with this tag")
+            chip.addAction(UIAction { [weak self] _ in self?.onOpen(tag) }, for: .touchUpInside)
+            return chip
+        })
     }
 }
 
