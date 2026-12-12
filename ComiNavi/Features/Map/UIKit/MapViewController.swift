@@ -37,15 +37,16 @@ final class MapViewController: UIViewController {
     var onOpenSettings: () -> Void = {}
 
     private let wrapEnvironment: (AnyView) -> AnyView
+    private let topChrome: MapTopChromeView
     private let canvas = UIHostingController(rootView: AnyView(EmptyView()))
     private let compass = MapChromeIsland()
-    private let topChrome = MapChromeIsland()
     private let trailingChrome = MapChromeIsland()
     private let permission = MapChromeIsland()
 
     init(state: MapScreenState, wrapEnvironment: @escaping (AnyView) -> AnyView) {
         self.state = state
         self.wrapEnvironment = wrapEnvironment
+        topChrome = MapTopChromeView(state: state)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -65,7 +66,12 @@ final class MapViewController: UIViewController {
         view.addSubview(canvas.view)
         canvas.didMove(toParent: self)
 
-        [compass, topChrome, trailingChrome, permission].forEach { island in
+        view.addSubview(compass)
+        compass.attach(to: self)
+        view.addSubview(topChrome)
+        topChrome.attach(to: self, wrapEnvironment: wrapEnvironment)
+        topChrome.onGoToSpace = { [weak self] in self?.state.showsDestinationPicker = true }
+        [trailingChrome, permission].forEach { island in
             view.addSubview(island)
             island.attach(to: self)
         }
@@ -74,7 +80,7 @@ final class MapViewController: UIViewController {
 
         // Each layer covers the screen and places itself, as in the SwiftUI
         // screen's ZStack.
-        let layers: [UIView] = [canvas.view!, compass, topChrome, trailingChrome, permission]
+        let layers: [UIView] = [canvas.view!, compass, trailingChrome, permission]
         NSLayoutConstraint.activate(layers.flatMap { layer in
             [
                 layer.topAnchor.constraint(equalTo: view.topAnchor),
@@ -83,6 +89,15 @@ final class MapViewController: UIViewController {
                 layer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             ]
         })
+
+        // `mapTopChromePlacement()`: the screen's edge inset, 8 pt under the
+        // top of the safe area.
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            topChrome.topAnchor.constraint(equalTo: safe.topAnchor, constant: Spacing.small),
+            topChrome.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: MapChromeLayout.edgeInset),
+            topChrome.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -MapChromeLayout.edgeInset),
+        ])
 
         let state = state
         canvas.rootView = wrapEnvironment(AnyView(MapCanvasLayer(state: state)))
@@ -97,10 +112,7 @@ final class MapViewController: UIViewController {
     /// The top chrome takes the day banner from the SwiftUI parent.
     func update(eventDaySelector: CatalogEventDayBanner?) {
         loadViewIfNeeded()
-        let wrap = wrapEnvironment
-        topChrome.setContent(MapTopChrome(state: state, eventDaySelector: eventDaySelector)) {
-            wrap(AnyView($0.mapTopChromePlacement()))
-        }
+        topChrome.update(eventDaySelector: eventDaySelector)
     }
 }
 
