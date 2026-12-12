@@ -26,7 +26,7 @@ data and artwork that are not ours. Inside a capture:
 <device>/<lang>-<appearance>[-<content size>]/<state>.png    the shot
 <device>/<lang>-<appearance>[-<content size>]/<state>.json   its sidecar
 <device>/.../<state>.failed.txt, .failed.png                 a state that could not be reached
-_runs/<time>/build.log, test.log, result.xcresult            the run
+_runs/<time>/build.log, test-<appearance>.log, result-<appearance>.xcresult
 ```
 
 The sidecar records the state id, device, language, appearance, content size,
