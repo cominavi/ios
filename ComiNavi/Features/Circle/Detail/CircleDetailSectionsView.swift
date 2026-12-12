@@ -9,7 +9,9 @@ struct CircleDetailSectionsContent {
     var onOpenTag: (String) -> Void
     /// Favorite settings, for a favorite circle.
     var userPlan: (model: CircleUserPlanModel, labels: FavoriteColorLabelStore)?
-    var withdrawal: AnyView?
+    /// Public reports that the circle will not attend; the notice shows the
+    /// first.
+    var withdrawal: [CatalogAttendanceClaim]
     var shinagaki: AnyView?
     var about: CircleDetailAbout?
     var showsEmptyState: Bool
@@ -33,7 +35,7 @@ final class CircleDetailSectionsView: UIView {
     private let sharedPlans = SwiftUIIsland()
     private let tags = CircleDetailTagsSection()
     private let userPlan = CircleFavoriteSettingsSection()
-    private let withdrawal = SwiftUIIsland()
+    private let withdrawal = CircleWithdrawalNoticeView()
     private let shinagaki = SwiftUIIsland()
     private let about = CircleDetailAboutSection()
     private let emptyState = UIInlineBanner(
@@ -60,12 +62,12 @@ final class CircleDetailSectionsView: UIView {
         // A plain UIControl sends touchUpInside, never primaryActionTriggered.
         dataSources.addAction(UIAction { [weak self] _ in self?.onShowDataSources() }, for: .touchUpInside)
         for view in [
-            sharedPlans.view, tags, userPlan, withdrawal.view, shinagaki.view,
+            sharedPlans.view, tags, userPlan, withdrawal, shinagaki.view,
             about, emptyState, dataSources,
         ] {
             stack.addArrangedSubview(view)
         }
-        for island in [sharedPlans, withdrawal, shinagaki] {
+        for island in [sharedPlans, shinagaki] {
             setUpSpacing(island)
         }
     }
@@ -77,7 +79,7 @@ final class CircleDetailSectionsView: UIView {
 
     /// Adds the islands' controllers to `parent`.
     func attach(to parent: UIViewController) {
-        for island in [sharedPlans, withdrawal, shinagaki] {
+        for island in [sharedPlans, shinagaki] {
             island.attach(to: parent)
         }
     }
@@ -88,7 +90,8 @@ final class CircleDetailSectionsView: UIView {
         tags.update(tags: content.tags, onOpen: content.onOpenTag)
         userPlan.isHidden = content.userPlan == nil
         if let plan = content.userPlan { userPlan.update(model: plan.model, labels: plan.labels) }
-        show(content.withdrawal, in: withdrawal)
+        withdrawal.isHidden = content.withdrawal.isEmpty
+        if let claim = content.withdrawal.first { withdrawal.update(claim) }
         show(content.shinagaki, in: shinagaki)
         about.isHidden = content.about == nil
         if let text = content.about { about.update(text) }
@@ -536,5 +539,117 @@ private final class CircleDetailDataSourcesButton: UIControl {
 
     override var isHighlighted: Bool {
         didSet { alpha = isHighlighted ? 0.7 : 1 }
+    }
+}
+
+// MARK: - Withdrawal notice
+
+/// A public report that the circle will not attend, in a red-tinted card:
+/// the title with the report's confidence, what it means, and a link to
+/// the post.
+@MainActor
+private final class CircleWithdrawalNoticeView: UIView {
+    private let title = UILucideLabel(icon: "person.crop.circle.badge.xmark", font: .textStyle(.headline))
+    private let confidence = UIStatusBadge()
+    private let message = UILabel()
+    private let evidence = UITertiaryLinkButton(
+        title: String(localized: "View attendance evidence on X"),
+        icon: "arrow.up.right"
+    )
+    private let border = CAShapeLayer()
+    private var postURL: URL?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        // A destructive-status card: the red tint replaces the grouped fill.
+        backgroundColor = UIColor.systemRed.withAlphaComponent(0.08)
+        layer.cornerRadius = Radius.card
+        layer.cornerCurve = .continuous
+        border.fillColor = nil
+        border.lineWidth = 0.5
+        layer.addSublayer(border)
+
+        title.text = String(localized: "Reported not attending")
+        title.tintColor = .systemRed
+        title.textColor = .systemRed
+        message.text = String(localized: "A public X post says this allocated circle will not attend. Its official catalog placement remains shown.")
+        message.font = .textStyle(.subheadline)
+        message.adjustsFontForContentSizeCategory = true
+        message.textColor = .secondaryLabel
+        message.numberOfLines = 0
+        evidence.accessibilityHint = String(localized: "Opens the original public post")
+        evidence.addAction(UIAction { [weak self] _ in
+            if let url = self?.postURL { UIApplication.shared.open(url) }
+        }, for: .touchUpInside)
+
+        let header = UIView()
+        for view in [title, confidence] as [UIView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            header.addSubview(view)
+        }
+        confidence.setContentCompressionResistancePriority(.required, for: .horizontal)
+        confidence.setContentHuggingPriority(.required, for: .horizontal)
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            confidence.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: Spacing.small),
+            confidence.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor),
+            // The title takes the free width, so the badge sits at the end.
+            confidence.trailingAnchor.constraint(equalTo: header.trailingAnchor).withPriority(.defaultHigh),
+            confidence.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
+        ])
+        for view in [title, confidence] as [UIView] {
+            view.topAnchor.constraint(greaterThanOrEqualTo: header.topAnchor).isActive = true
+            view.bottomAnchor.constraint(lessThanOrEqualTo: header.bottomAnchor).isActive = true
+            view.topAnchor.constraint(equalTo: header.topAnchor).withPriority(.defaultLow).isActive = true
+            view.bottomAnchor.constraint(equalTo: header.bottomAnchor).withPriority(.defaultLow).isActive = true
+        }
+
+        let linkRow = UIView()
+        evidence.translatesAutoresizingMaskIntoConstraints = false
+        linkRow.addSubview(evidence)
+        NSLayoutConstraint.activate([
+            evidence.topAnchor.constraint(equalTo: linkRow.topAnchor),
+            evidence.bottomAnchor.constraint(equalTo: linkRow.bottomAnchor),
+            evidence.leadingAnchor.constraint(equalTo: linkRow.leadingAnchor),
+            evidence.trailingAnchor.constraint(lessThanOrEqualTo: linkRow.trailingAnchor),
+        ])
+
+        let column = UIStackView(arrangedSubviews: [header, message, linkRow])
+        column.axis = .vertical
+        column.alignment = .fill
+        column.spacing = Spacing.small
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+        NSLayoutConstraint.activate([
+            column.topAnchor.constraint(equalTo: topAnchor, constant: Spacing.cardPadding),
+            column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Spacing.cardPadding),
+            trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: Spacing.cardPadding),
+            bottomAnchor.constraint(equalTo: column.bottomAnchor, constant: Spacing.cardPadding),
+        ])
+        accessibilityIdentifier = "circle-withdrawal-notice"
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: CircleWithdrawalNoticeView, _) in
+            view.setNeedsLayout()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func update(_ claim: CatalogAttendanceClaim) {
+        postURL = claim.postURL
+        confidence.update(title: String(localized: claim.confidence.title))
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // A stroke inside the edge, as `strokeBorder`.
+        border.frame = bounds
+        border.path = UIBezierPath(
+            roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25),
+            cornerRadius: Radius.card - 0.25
+        ).cgPath
+        border.strokeColor = UIColor.systemRed.withAlphaComponent(0.24).resolvedColor(with: traitCollection).cgColor
     }
 }
