@@ -236,6 +236,30 @@ To try a changed file, run the server locally (`docs/local-service.md`), edit
 background and back. An unreachable origin shows the offline first launch: the
 bundled snapshot. The store logs under the category `EventLayer`.
 
+## Map states at launch
+
+Debug builds read these arguments to put the Map in one state without
+gestures, for the screenshot baseline (`docs/uikit-baseline.md`) and for
+looking at a state by hand. Each one is opt-in, and a malformed value stops
+the app. They live in `ComiNavi/Debug/UITesting/MapUITestingHooks.swift`.
+
+| Argument | Effect |
+| --- | --- |
+| `-cominavi-ui-testing-day <n>` | Opens on event day `n` instead of the remembered day. |
+| `-cominavi-ui-testing-location <lat>,<lon>[,<accuracy m>]` | The location service reports this fix (accuracy 5 m by default), stamped fresh whenever GPS mode starts. |
+| `-cominavi-ui-testing-heading <degrees>` | The location service reports this compass heading. |
+| `-cominavi-ui-testing-location-authorization denied\|restricted\|not-determined\|when-in-use` | The location permission the service reports. Any of these three location arguments replaces Core Location with the simulated service (permission `when-in-use` unless given). |
+| `-cominavi-ui-testing-location-mode manual\|gps` | The Map starts in that mode. GPS mode skips the "GPS works best outdoors" alert. |
+| `-cominavi-ui-testing-map-open <catalog circle id>` | Opens that circle's sheet once the map is ready, as its search result does (switching day and hall). |
+| `-cominavi-ui-testing-map-sheet-detent medium\|large` | The detent of that sheet; medium is its usual height. |
+| `-cominavi-ui-testing-map-phase loading\|loading-after-first\|failed` | `loading` holds every map load ("Loading campus…"); `loading-after-first` lets the first day's scenes load and holds any other day's ("Loading venue…" after a day change inside a hall); `failed` fails every load ("Map unavailable"). |
+| `-cominavi-ui-testing-map-latency <ms>` | Delays the circle sheet's circle read and map search, so "Loading circles…" stays on screen. |
+
+```sh
+$S scenario team map -cominavi-ui-testing-day 1 -cominavi-ui-testing-map-open 9719 -cominavi-ui-testing-map-sheet-detent large
+$S scenario team map -cominavi-ui-testing-location 35.63085,139.79740,10 -cominavi-ui-testing-location-authorization when-in-use -cominavi-ui-testing-location-mode gps
+```
+
 ## Logs
 
 ```sh

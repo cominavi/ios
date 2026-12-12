@@ -252,12 +252,20 @@ struct ContentView: View {
 
     private func restoreRememberedDay() {
         guard let circle = readyDataSource,
-              let rememberedDay = catalogLibrary.preferredDay(
+              var rememberedDay = catalogLibrary.preferredDay(
                   forEventNumber: circle.comiket.number,
                   availableDayIndices: circle.comiket.days.map(\.dayIndex)
-              ),
-              rememberedDay != selectedDay
+              )
         else { return }
+        #if DEBUG
+            // `-cominavi-ui-testing-day <n>` wins over the remembered day.
+            if let forcedDay = MapUITestingHooks.forcedDay,
+               circle.comiket.days.contains(where: { $0.dayIndex == forcedDay })
+            {
+                rememberedDay = forcedDay
+            }
+        #endif
+        guard rememberedDay != selectedDay else { return }
 
         selectedDay = rememberedDay
     }
