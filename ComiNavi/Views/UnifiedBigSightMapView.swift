@@ -1260,9 +1260,11 @@ final class UnifiedMapHostView: UIView {
             : [])
         var children: [UIMenuElement] = [UIMenu(options: .displayInline, children: credits)]
         if let eventLayer {
+            // Enabled, so that it reads at full contrast; a tap leaves the
+            // menu open on it.
             let information = UIAction(
                 title: EventLayerFeatures.informationText(asOf: eventLayer.informationAsOf),
-                attributes: .disabled
+                attributes: .keepsMenuPresented
             ) { _ in }
             children.append(UIMenu(options: .displayInline, children: [information]))
         }

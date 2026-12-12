@@ -362,7 +362,7 @@ The whole venue fits a phone screen at about zoom 15.5.
 | From zoom | What appears |
 |---|---|
 | 14 | Venue boundary (covers OpenStreetMap), buildings, hall outlines, stations |
-| 15 | Hall names (until 16, where tables replace them), entrances, the date line of the event layer |
+| 15 | Hall names (until 16, where tables replace them), entrances |
 | 15.5 | Walkways, queue areas, routes with direction arrows, hall purposes |
 | 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17) |
 | 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas |

@@ -52,7 +52,7 @@ struct MapEventFeatureCallout: View {
             if let information = details.lazy.compactMap(\.information).first {
                 Text(verbatim: information)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .wrapsFully()
                     .accessibilityIdentifier("map-event-feature-information")
             }
