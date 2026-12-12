@@ -35,6 +35,23 @@ enum MapUITestingHooks {
         return day
     }
 
+    @MainActor private static var unrememberedDay: Int?
+
+    /// Called when the launch sets the selected day to `forcedDay`, so that
+    /// change is not saved as the remembered day.
+    @MainActor
+    static func skipRemembering(day: Int) {
+        unrememberedDay = day
+    }
+
+    /// False once, for the day change that `skipRemembering(day:)`
+    /// announced; true for every other day change.
+    @MainActor
+    static func shouldRemember(day: Int) -> Bool {
+        defer { unrememberedDay = nil }
+        return unrememberedDay != day
+    }
+
     // MARK: Location (hook B)
 
     enum LocationMode: String {
@@ -76,15 +93,21 @@ enum MapUITestingHooks {
 
     private static func freshReading() -> WhereAmILocationReading? {
         guard let value = value(of: "-cominavi-ui-testing-location") else { return nil }
-        let parts = value.split(separator: ",").map {
-            Double($0.trimmingCharacters(in: .whitespaces))
-        }
-        guard (2...3).contains(parts.count), parts.allSatisfy({ $0 != nil }) else {
+        // Empty fields are kept, so "35.6,,139.7" has an empty field and fails.
+        let fields = value.split(separator: ",", omittingEmptySubsequences: false)
+        let parts = fields.compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard (2...3).contains(fields.count),
+            parts.count == fields.count,
+            parts.allSatisfy(\.isFinite),
+            (-90...90).contains(parts[0]),
+            (-180...180).contains(parts[1]),
+            parts.count == 2 || parts[2] >= 0
+        else {
             invalid("-cominavi-ui-testing-location", value)
         }
         return WhereAmILocationReading(
-            coordinate: GeographicCoordinate(latitude: parts[0]!, longitude: parts[1]!),
-            horizontalAccuracy: parts.count == 3 ? parts[2]! : 5,
+            coordinate: GeographicCoordinate(latitude: parts[0], longitude: parts[1]),
+            horizontalAccuracy: parts.count == 3 ? parts[2] : 5,
             timestamp: .now
         )
     }

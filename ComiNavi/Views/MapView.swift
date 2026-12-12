@@ -909,20 +909,25 @@ struct MapView: View {
             }
         }
 
-        /// `-cominavi-ui-testing-map-open`: opens the circle sheet once the
-        /// map is ready, as a search result does.
+        /// `-cominavi-ui-testing-map-open`: opens the circle sheet as a search
+        /// result does. A circle on another day first switches the map to that
+        /// day; the sheet opens once that day's map is ready, so the campus,
+        /// the day and the sheet agree. A failed map load opens nothing.
         private func openUITestingCircle() async {
             guard let dataSource,
                 let location = await MapUITestingHooks.circleToOpen(in: dataSource)
             else { return }
-            while model.phase != .ready {
+            if model.selectedDay != location.day {
+                model.select(day: location.day)
+            }
+            while model.phase != .ready || model.selectedDay != location.day {
+                if case .failed = model.phase { return }
                 do {
                     try await Task.sleep(for: .milliseconds(100))
                 } catch {
                     return
                 }
             }
-            MapUITestingHooks.didOpenCircle()
             try? await model.open(location)
         }
     #endif
