@@ -1,0 +1,707 @@
+import Accelerate
+import UIKit
+import XCTest
+
+/// What one capture run shoots and where it writes, from the environment.
+/// The host passes each variable with a `TEST_RUNNER_` prefix, which
+/// xcodebuild strips (Scripts/uikit-baseline/capture sets them).
+struct BaselineConfiguration {
+    /// `BASELINE_DIR`: the host directory the PNGs and sidecars go to.
+    let directory: URL
+    /// `BASELINE_STATES`: ids or id prefixes, comma-separated (`M22`, `C1`,
+    /// `M22-map-sheet-ab`); `@layout` selects the layout-sensitive states.
+    /// Empty: every state.
+    let stateFilter: [String]
+    let languages: [BaselineLanguage]
+    let appearances: [BaselineAppearance]
+    /// `BASELINE_CONTENT_SIZE`: a `UIContentSizeCategory` name such as
+    /// `UICTContentSizeCategoryAccessibilityXL` (or `AccessibilityXL`).
+    /// Unset: `UICTContentSizeCategoryL`, passed explicitly.
+    let contentSize: String?
+    /// `BASELINE_EXTRA_ARGS`: app arguments appended last (space-separated),
+    /// such as the debug switch that turns on a UIKit screen.
+    let extraArguments: [String]
+    let commit: String
+    let device: String
+
+    static let defaultContentSize = "UICTContentSizeCategoryL"
+
+    /// Nil when `BASELINE_DIR` is unset: the capture is opt-in.
+    static func fromEnvironment() throws -> BaselineConfiguration? {
+        let environment = ProcessInfo.processInfo.environment
+        guard let path = environment["BASELINE_DIR"], !path.isEmpty else { return nil }
+        func list(_ name: String) -> [String] {
+            (environment[name] ?? "").split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
+        let languageTokens = list("BASELINE_LANGUAGES")
+        let languages = try (languageTokens.isEmpty ? BaselineLanguage.allCases.map(\.rawValue) : languageTokens)
+            .map { token in
+                guard let language = BaselineLanguage(rawValue: token) else {
+                    throw SnapshotDriver.Failure("BASELINE_LANGUAGES: unknown language \(token); use en, ja, zh-Hans")
+                }
+                return language
+            }
+        let appearanceTokens = list("BASELINE_APPEARANCES")
+        let appearances = try (appearanceTokens.isEmpty ? BaselineAppearance.allCases.map(\.rawValue) : appearanceTokens)
+            .map { token in
+                guard let appearance = BaselineAppearance(rawValue: token) else {
+                    throw SnapshotDriver.Failure("BASELINE_APPEARANCES: unknown appearance \(token); use light, dark")
+                }
+                return appearance
+            }
+        let contentSize = environment["BASELINE_CONTENT_SIZE"].flatMap { name -> String? in
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty { return nil }
+            return trimmed.hasPrefix("UICTContentSizeCategory") ? trimmed : "UICTContentSizeCategory" + trimmed
+        }
+        let device = environment["BASELINE_DEVICE"] ?? environment["SIMULATOR_DEVICE_NAME"] ?? "device"
+        return BaselineConfiguration(
+            directory: URL(fileURLWithPath: path),
+            stateFilter: list("BASELINE_STATES"),
+            languages: languages,
+            appearances: appearances,
+            contentSize: contentSize,
+            extraArguments: (environment["BASELINE_EXTRA_ARGS"] ?? "").split(separator: " ").map(String.init),
+            commit: environment["BASELINE_COMMIT"] ?? "unknown",
+            device: Self.pathComponent(device)
+        )
+    }
+
+    func selects(_ state: BaselineState) -> Bool {
+        guard !stateFilter.isEmpty else { return true }
+        return stateFilter.contains { token in
+            token == "@layout" ? state.layoutSensitive : state.id == token || state.id.hasPrefix(token)
+        }
+    }
+
+    /// `<device>/<lang>-<appearance>[-<content size>]`
+    func folder(_ language: BaselineLanguage, _ appearance: BaselineAppearance) -> URL {
+        var name = "\(language.rawValue)-\(appearance.rawValue)"
+        if let contentSize {
+            name += "-" + contentSize.replacingOccurrences(of: "UICTContentSizeCategory", with: "")
+        }
+        return directory.appendingPathComponent(device).appendingPathComponent(name)
+    }
+
+    static func pathComponent(_ text: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
+        return String(text.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" })
+    }
+}
+
+/// Launches, drives, settles and shoots the states of one group, in every
+/// language and appearance of the configuration.
+///
+/// Launches are kept few: a state that starts `.after` the state just shot
+/// continues in the same app, and a state is shot in the other appearance by
+/// switching `XCUIDevice.shared.appearance` in place (unless it says that is
+/// unsafe). Whatever is left is shot in a later pass that launches in that
+/// appearance.
+@MainActor
+final class BaselineEngine {
+    private let configuration: BaselineConfiguration
+    private var app: XCUIApplication?
+    /// The state the running app is at, when it was reached without error.
+    private var position: String?
+    private var language = BaselineLanguage.english
+    private(set) var shots = 0
+    private(set) var failures: [String] = []
+
+    init(configuration: BaselineConfiguration) {
+        self.configuration = configuration
+    }
+
+    private var driver: SnapshotDriver {
+        get throws {
+            guard let app else { throw SnapshotDriver.Failure("the app is not running") }
+            return SnapshotDriver(app: app)
+        }
+    }
+
+    // MARK: - Run
+
+    func run(_ group: BaselineGroup) throws {
+        let states = BaselineCatalog.all.filter { $0.group == group && configuration.selects($0) }
+        guard !states.isEmpty else {
+            throw XCTSkip("BASELINE_STATES selects no state of \(group.rawValue)")
+        }
+        var done = Set<String>()
+        func key(_ state: BaselineState, _ language: BaselineLanguage, _ appearance: BaselineAppearance) -> String {
+            "\(state.id)|\(language.rawValue)|\(appearance.rawValue)"
+        }
+        defer {
+            XCUIDevice.shared.appearance = .light
+            XCUIDevice.shared.orientation = .portrait
+        }
+        let appearances = configuration.appearances
+        for (pass, appearance) in appearances.enumerated() {
+            XCUIDevice.shared.appearance = appearance.device
+            for language in configuration.languages {
+                self.language = language
+                position = nil
+                app?.terminate()
+                app = nil
+                for state in states where !done.contains(key(state, language, appearance)) {
+                    // Later appearances this state can switch to in place.
+                    let inPlace = state.switchesAppearanceInPlace
+                        ? appearances[(pass + 1)...].filter { !done.contains(key(state, language, $0)) }
+                        : []
+                    let targets = [appearance] + inPlace
+                    do {
+                        let reachStarted = Date()
+                        try reach(state)
+                        let reachSeconds = Date().timeIntervalSince(reachStarted)
+                        for (index, target) in targets.enumerated() {
+                            if index > 0 { XCUIDevice.shared.appearance = target.device }
+                            try shoot(state, appearance: target, reachSeconds: index == 0 ? reachSeconds : 0)
+                            done.insert(key(state, language, target))
+                        }
+                        if targets.count > 1 { XCUIDevice.shared.appearance = appearance.device }
+                        position = state.id
+                    } catch {
+                        fail(state, appearance: appearance, error: error)
+                        position = nil
+                        app?.terminate()
+                        app = nil
+                        if targets.count > 1 { XCUIDevice.shared.appearance = appearance.device }
+                    }
+                }
+            }
+        }
+        app?.terminate()
+        app = nil
+    }
+
+    // MARK: - Reaching a state
+
+    /// The states from the launch to this one, launch first.
+    private func chain(of state: BaselineState) throws -> [BaselineState] {
+        var chain = [state]
+        var current = state
+        while case .after(let parentID) = current.start {
+            guard let parent = BaselineCatalog.state(parentID) else {
+                throw SnapshotDriver.Failure("\(current.id) continues after \(parentID), which is not declared")
+            }
+            guard !chain.contains(where: { $0.id == parent.id }) else {
+                throw SnapshotDriver.Failure("\(state.id) has a cycle through \(parent.id)")
+            }
+            chain.insert(parent, at: 0)
+            current = parent
+        }
+        return chain
+    }
+
+    private func reach(_ state: BaselineState) throws {
+        let chain = try chain(of: state)
+        if let position, let app, app.state == .runningForeground,
+           let index = chain.firstIndex(where: { $0.id == position }), index < chain.count - 1 {
+            for link in chain[(index + 1)...] {
+                try perform(link.steps)
+            }
+            return
+        }
+        guard case .launch(let launch) = chain[0].start else {
+            throw SnapshotDriver.Failure("\(chain[0].id) has no launch")
+        }
+        try start(launch)
+        for link in chain {
+            try perform(link.steps)
+        }
+    }
+
+    private func start(_ launch: BaselineLaunch) throws {
+        app?.terminate()
+        XCUIDevice.shared.orientation = .portrait
+        var arguments = launch.arguments
+        if launch.skipsGPSWarning {
+            arguments += ["-cominavi.onboarding.completed.gps-location-mode-warning-v1", "YES"]
+        }
+        arguments += [
+            "-UIPreferredContentSizeCategoryName",
+            configuration.contentSize ?? BaselineConfiguration.defaultContentSize,
+        ]
+        arguments += configuration.extraArguments
+        let app = XCUIApplication.cominavi(arguments, language: language.testLanguage, initialTab: launch.tab)
+        self.app = app
+        app.launch()
+        for selector in launch.ready {
+            _ = try resolve(selector, timeout: launch.readyTimeout)
+        }
+    }
+
+    // MARK: - Steps
+
+    private func perform(_ steps: [BaselineStep]) throws {
+        for step in steps {
+            try perform(step)
+        }
+    }
+
+    private func perform(_ step: BaselineStep) throws {
+        let driver = try self.driver
+        switch step {
+        case .tap(let selector):
+            let frame = try resolve(selector, timeout: 20)
+            driver.tap(at: CGPoint(x: frame.midX, y: frame.midY))
+        case .longPress(let selector):
+            let frame = try resolve(selector, timeout: 20)
+            driver.coordinate(CGPoint(x: frame.midX, y: frame.midY)).press(forDuration: 1.0)
+        case .type(let text):
+            try requireKeyboard()
+            driver.app.typeText(text)
+        case .wait(let selector, let timeout):
+            _ = try resolve(selector, timeout: timeout)
+        case .waitGone(let selector, let timeout):
+            let deadline = Date().addingTimeInterval(timeout)
+            while try find(selector, in: driver.snapshot()) != nil {
+                guard Date() < deadline else {
+                    throw SnapshotDriver.Failure("still present after \(timeout)s: \(selector)")
+                }
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+        case .swipe(let direction, let container):
+            try swipe(direction, in: container)
+        case .flick(let direction, let container):
+            try swipe(direction, in: container, fraction: 0.7, velocity: .fast, hold: 0)
+        case .scrollUntilVisible(let selector, let container, let maxSwipes):
+            for _ in 0 ... maxSwipes {
+                let root = try driver.snapshot()
+                if let node = try find(selector, in: root), isVisible(node.frame, in: root) { return }
+                try swipe(.up, in: container)
+            }
+            throw SnapshotDriver.Failure("not visible after \(maxSwipes) swipes: \(selector)")
+        case .scrollToEnd(let container, let maxSwipes):
+            var last = try layoutSignature()
+            for _ in 0 ..< maxSwipes {
+                try swipe(.up, in: container)
+                let next = try layoutSignature()
+                if next == last { return }
+                last = next
+            }
+        case .dragSheetToTop(let selector):
+            let frame = try resolve(selector, timeout: 20)
+            let start = CGPoint(x: frame.midX, y: frame.minY + 8)
+            driver.coordinate(start).press(
+                forDuration: 0.1,
+                thenDragTo: driver.coordinate(CGPoint(x: frame.midX, y: 80)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.5
+            )
+        case .orientation(let orientation):
+            XCUIDevice.shared.orientation = orientation
+        }
+    }
+
+    private func find(_ selector: BaselineSelector, in root: any XCUIElementSnapshot) throws -> (any XCUIElementSnapshot)? {
+        let driver = try self.driver
+        for alternative in selector.alternatives(in: language) {
+            if let node = try driver.find(alternative, in: root) { return node }
+        }
+        return nil
+    }
+
+    private func resolve(_ selector: BaselineSelector, timeout: TimeInterval) throws -> CGRect {
+        let driver = try self.driver
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let node = try find(selector, in: driver.snapshot()) { return node.frame }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+        throw SnapshotDriver.Failure("not found after \(timeout)s: \(selector)")
+    }
+
+    private func requireKeyboard() throws {
+        // The first keyboard of a language can take over 10 s to come up
+        // (zh-Hans: M27 once missed it at 10 s).
+        let deadline = Date().addingTimeInterval(30)
+        repeat {
+            let root = try driver.snapshot()
+            if try driver.firstMatch(in: root, where: { $0.elementType == .keyboard }) != nil { return }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+        throw SnapshotDriver.Failure("no keyboard after 30s; nothing has keyboard focus")
+    }
+
+    /// A slow drag across 35 % of the container, held at the end so nothing
+    /// flings: the same drag leaves the same scroll offset.
+    private func swipe(
+        _ direction: BaselineDirection,
+        in container: BaselineSelector?,
+        fraction: CGFloat = 0.35,
+        velocity: XCUIGestureVelocity = .slow,
+        hold: TimeInterval = 0.3
+    ) throws {
+        let driver = try self.driver
+        let area = try container.map { try resolve($0, timeout: 20) } ?? driver.app.frame
+        let center = CGPoint(x: area.midX, y: area.midY)
+        let distance: CGVector = switch direction {
+        case .up: CGVector(dx: 0, dy: -area.height * fraction)
+        case .down: CGVector(dx: 0, dy: area.height * fraction)
+        case .left: CGVector(dx: -area.width * fraction, dy: 0)
+        case .right: CGVector(dx: area.width * fraction, dy: 0)
+        }
+        // A horizontal flick starts off centre so it stays inside the area.
+        let start = CGPoint(x: center.x - distance.dx / 2, y: center.y - distance.dy / 2)
+        driver.coordinate(fraction > 0.5 ? start : center).press(
+            forDuration: 0.05,
+            thenDragTo: driver.coordinate(
+                fraction > 0.5
+                    ? CGPoint(x: start.x + distance.dx, y: start.y + distance.dy)
+                    : CGPoint(x: center.x + distance.dx, y: center.y + distance.dy)
+            ),
+            withVelocity: velocity,
+            thenHoldForDuration: hold
+        )
+    }
+
+    /// Between the navigation bar and the tab bar: the frame fits, or, when
+    /// it is taller than that, its top is in it.
+    private func isVisible(_ frame: CGRect, in root: any XCUIElementSnapshot) -> Bool {
+        guard let app, !frame.isEmpty else { return false }
+        let elements = (try? driver.allElements(in: root)) ?? []
+        let top = elements.filter { $0.elementType == .navigationBar }.map(\.frame.maxY).max()
+            ?? app.frame.minY + 60
+        let bottom = elements.filter { $0.elementType == .tabBar }.map(\.frame.minY).min()
+            ?? app.frame.maxY - 34
+        guard frame.minY >= top - 1 else { return false }
+        return frame.maxY <= bottom + 1 || (frame.height > bottom - top && frame.minY < bottom)
+    }
+
+    /// The frames of every identified element: unchanged after a drag means
+    /// the scroll view is at its end.
+    private func layoutSignature() throws -> [String] {
+        let driver = try self.driver
+        return driver.allElements(in: try driver.snapshot())
+            .filter { !$0.identifier.isEmpty }
+            .map { "\($0.identifier)@\(Int($0.frame.minX)),\(Int($0.frame.minY))" }
+    }
+
+    // MARK: - Masks
+
+    /// Map chrome drawn over the canvas: compared, never masked.
+    private static let chromeIDs: Set<String> = [
+        "global-event-day-banner", "map-venue-selector", "map-genre-button", "map-search-button",
+        "map-search-field", "map-search-summary", "map-search-clear", "map-go-to-space-button",
+        "map-search-results", "map-search-empty", "map-level-switcher", "map-legend-toggle",
+        "map-legend-items", "map-facility-callout", "map-event-feature-callout", "where-am-i-button",
+        "current-location-button", "find-table-button", "map-compass-button", "map-data-attribution-button",
+        "map-campus-hint", "map-basemap-status", "gps-location-permission-recovery", "map-retry-button",
+        "copy-destination-button", "clear-destination-button", "gps-location-warning-confirm",
+    ]
+    private static let chromePrefixes = ["map-level-", "map-search-result-"]
+    private static let chromeTypes: Set<XCUIElement.ElementType> = [
+        .tabBar, .navigationBar, .alert, .sheet, .menu, .keyboard,
+    ]
+    private static let canvasIDs: Set<String> = ["unified-map-canvas", "campus-map-canvas"]
+    private static let sheetIDs = ["map-circle-sheet", "where-am-i-flow", "current-location-sheet"]
+    private static let focusedFieldIDs: Set<String> = ["map-search-field", "circle-private-note"]
+
+    struct MaskRect {
+        let rect: CGRect
+        let reason: String
+    }
+
+    /// The masked rectangles in points, from a fresh snapshot.
+    private func maskRects(_ mask: BaselineMask) throws -> [MaskRect] {
+        let driver = try self.driver
+        let elements = driver.allElements(in: try driver.snapshot()).filter { !$0.frame.isEmpty }
+        var result: [MaskRect] = []
+        if mask.canvas != .none {
+            var canvases = elements.filter { Self.canvasIDs.contains($0.identifier) }.map(\.frame)
+            let sheet = Self.sheetIDs.lazy.compactMap({ id in elements.first { $0.identifier == id } }).first
+            // A modal sheet takes the map out of the accessibility tree: the
+            // canvas and the chrome over it are gone from the snapshot. Then
+            // the whole screen outside the sheet is masked, chrome included
+            // (M01 and the other states without a sheet compare that chrome).
+            let hidden = canvases.isEmpty && sheet != nil
+            if hidden, let app {
+                canvases = [app.frame]
+            }
+            // With the map hidden, the screen beside and below the sheet is
+            // map too, so the whole screen minus the sheet stays masked.
+            if mask.canvas == .aboveSheet, !hidden, let sheet {
+                canvases = canvases.map { frame in
+                    var limited = frame
+                    limited.size.height = max(0, min(frame.maxY, sheet.frame.minY) - frame.minY)
+                    return limited
+                }.filter { !$0.isEmpty }
+            }
+            var holes = hidden ? [] : elements.filter { element in
+                Self.chromeIDs.contains(element.identifier)
+                    || Self.chromePrefixes.contains { element.identifier.hasPrefix($0) }
+                    || Self.chromeTypes.contains(element.elementType)
+            }.map(\.frame)
+            holes += elements.filter { Self.sheetIDs.contains($0.identifier) }.map(\.frame)
+            if mask.canvas == .keepCompassOverlay {
+                holes += elements.filter { $0.identifier == "manual-compass-overlay" }.map(\.frame)
+            }
+            let reason = mask.canvas.rawValue + (hidden ? " (map hidden by the sheet)" : "")
+            for canvas in canvases {
+                result += Self.subtract(holes, from: canvas).map { MaskRect(rect: $0, reason: reason) }
+            }
+        }
+        if mask.keyboard {
+            result += elements.filter { $0.elementType == .keyboard }.map { MaskRect(rect: $0.frame, reason: "keyboard") }
+            // 12 pt beyond the field: a Liquid Glass panel next to it
+            // refracts the blinking caret along its near edge.
+            result += elements.filter { Self.focusedFieldIDs.contains($0.identifier) }
+                .map { MaskRect(rect: $0.frame.insetBy(dx: 0, dy: -12), reason: "focused-field") }
+        }
+        return result
+    }
+
+    /// `base` minus every hole, as disjoint rectangles: the grid of all hole
+    /// edges, keeping the cells that no hole covers, merged along each row.
+    nonisolated static func subtract(_ holes: [CGRect], from base: CGRect) -> [CGRect] {
+        let holes = holes.map { $0.intersection(base) }.filter { !$0.isNull && !$0.isEmpty }
+        guard !holes.isEmpty else { return [base] }
+        let xs = Array(Set([base.minX, base.maxX] + holes.flatMap { [$0.minX, $0.maxX] })).sorted()
+        let ys = Array(Set([base.minY, base.maxY] + holes.flatMap { [$0.minY, $0.maxY] })).sorted()
+        var result: [CGRect] = []
+        for (top, bottom) in zip(ys, ys.dropFirst()) {
+            var run: CGRect?
+            for (left, right) in zip(xs, xs.dropFirst()) {
+                let cell = CGRect(x: left, y: top, width: right - left, height: bottom - top)
+                let center = CGPoint(x: cell.midX, y: cell.midY)
+                if holes.contains(where: { $0.contains(center) }) {
+                    if let finished = run { result.append(finished) }
+                    run = nil
+                } else {
+                    run = run.map { $0.union(cell) } ?? cell
+                }
+            }
+            if let finished = run { result.append(finished) }
+        }
+        return result
+    }
+
+    // MARK: - Shooting
+
+    private struct Capture {
+        let shot: BaselineShot
+        let settled: Bool
+        let seconds: TimeInterval
+    }
+
+    /// `reachSeconds`: how long the launch and the steps to this state took
+    /// (0 when the shot only switched the appearance), for the sidecar.
+    private func shoot(_ state: BaselineState, appearance: BaselineAppearance, reachSeconds: TimeInterval) throws {
+        let app = try driver.app
+        let folder = configuration.folder(language, appearance)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let started = Date()
+        var captures: [Capture] = []
+        var masks = try maskRects(state.mask)
+        if state.settle.immediateShots > 0 {
+            for _ in 0 ..< state.settle.immediateShots {
+                captures.append(Capture(shot: BaselineShot(app), settled: false, seconds: Date().timeIntervalSince(started)))
+            }
+        } else {
+            var previous: MaskedPixels?
+            var lastChange = Date()
+            var result: Capture?
+            while result == nil {
+                let shot = BaselineShot(app)
+                var pixels = MaskedPixels(shot.image, masking: masks.map(\.rect))
+                let now = Date()
+                if let previous, previous.matches(pixels, tolerance: 2) {
+                    if now.timeIntervalSince(lastChange) >= state.settle.stableFor {
+                        result = Capture(shot: shot, settled: true, seconds: now.timeIntervalSince(started))
+                    }
+                } else {
+                    lastChange = now
+                    // The frames under the masks may still be moving (the
+                    // keyboard rising, a sheet settling): read them again.
+                    let moved = try maskRects(state.mask)
+                    if moved.map(\.rect) != masks.map(\.rect) {
+                        masks = moved
+                        pixels = MaskedPixels(shot.image, masking: masks.map(\.rect))
+                    }
+                }
+                if result == nil, now.timeIntervalSince(started) >= state.settle.cap {
+                    result = Capture(shot: shot, settled: false, seconds: now.timeIntervalSince(started))
+                }
+                previous = pixels
+                if result == nil { Thread.sleep(forTimeInterval: 0.1) }
+            }
+            captures.append(result!)
+            // Frames can move while the screen settles (a sheet rising).
+            masks = try maskRects(state.mask)
+        }
+
+        let names = captures.indices.map { $0 == 0 ? state.id : "\(state.id).alt\($0)" }
+        for (capture, name) in zip(captures, names) {
+            try capture.shot.png.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
+        }
+        let image = captures[0].shot.image
+        let scale = image.scale
+        let pixelSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let sidecar: [String: Any] = [
+            "state": state.id,
+            "group": state.group.rawValue,
+            "device": configuration.device,
+            "language": language.rawValue,
+            "appearance": appearance.rawValue,
+            "contentSize": configuration.contentSize ?? BaselineConfiguration.defaultContentSize,
+            "commit": configuration.commit,
+            "extraArguments": configuration.extraArguments,
+            "launchArguments": app.launchArguments,
+            "mask": state.mask.description,
+            "masks": masks.map { mask in
+                let rect = Self.pixelRect(mask.rect, scale: scale, within: pixelSize)
+                return [
+                    "x": Int(rect.minX), "y": Int(rect.minY),
+                    "width": Int(rect.width), "height": Int(rect.height),
+                    "reason": mask.reason,
+                ] as [String: Any]
+            }.filter { ($0["width"] as? Int ?? 0) > 0 && ($0["height"] as? Int ?? 0) > 0 },
+            "pixelWidth": Int(pixelSize.width),
+            "pixelHeight": Int(pixelSize.height),
+            "scale": scale,
+            "settled": captures[0].settled,
+            "settleSeconds": (captures[0].seconds * 10).rounded() / 10,
+            "reachSeconds": (reachSeconds * 10).rounded() / 10,
+            "alternates": names.dropFirst().map { $0 + ".png" },
+            "layoutSensitive": state.layoutSensitive,
+            "note": state.note,
+            "capturedAt": ISO8601DateFormatter().string(from: Date()),
+        ]
+        let data = try JSONSerialization.data(withJSONObject: sidecar, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: folder.appendingPathComponent(state.id + ".json"), options: .atomic)
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent(state.id + ".failed.txt"))
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent(state.id + ".failed.png"))
+        shots += captures.count
+    }
+
+    /// Points to whole pixels, rounded outward and clipped to the image.
+    /// A rectangle wholly outside the image (an element off screen, or a
+    /// portrait frame in a landscape shot) comes back empty, never null:
+    /// a null rectangle's infinite origin would trap in `Int(_:)`.
+    nonisolated static func pixelRect(_ rect: CGRect, scale: CGFloat, within size: CGSize) -> CGRect {
+        guard !rect.isNull, !rect.isInfinite,
+              [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
+        else { return .zero }
+        let minX = (rect.minX * scale).rounded(.down), minY = (rect.minY * scale).rounded(.down)
+        let maxX = (rect.maxX * scale).rounded(.up), maxY = (rect.maxY * scale).rounded(.up)
+        let clipped = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+            .intersection(CGRect(origin: .zero, size: size))
+        return clipped.isNull ? .zero : clipped
+    }
+
+    // MARK: - Failures
+
+    private func fail(_ state: BaselineState, appearance: BaselineAppearance, error: Error) {
+        let message = "\(state.id) [\(language.rawValue)-\(appearance.rawValue)]: \(error)"
+        failures.append(message)
+        let folder = configuration.folder(language, appearance)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A shot of this state from an earlier run into the same folder
+        // would otherwise be compared as if this run had taken it.
+        let stale = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { name in
+            name == state.id + ".png" || name == state.id + ".json" || name.hasPrefix(state.id + ".alt")
+        }
+        for name in stale {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+        var report = message + "\n\nArguments: \(app?.launchArguments.joined(separator: " ") ?? "-")\n\nTree:\n"
+        if let app, app.state == .runningForeground {
+            report += ((try? SnapshotDriver(app: app).treeLines()) ?? []).joined(separator: "\n")
+            try? app.screenshot().pngRepresentation
+                .write(to: folder.appendingPathComponent(state.id + ".failed.png"), options: .atomic)
+        }
+        try? Data(report.utf8).write(to: folder.appendingPathComponent(state.id + ".failed.txt"), options: .atomic)
+    }
+}
+
+/// One screenshot of the app, upright.
+///
+/// In landscape `XCUIApplication.screenshot()` crops the landscape screen
+/// with the portrait frame, so a landscape shot is taken of the whole
+/// screen and turned to match the element frames, which are in landscape.
+struct BaselineShot {
+    let image: UIImage
+    let png: Data
+
+    @MainActor
+    init(_ app: XCUIApplication) {
+        let orientation = XCUIDevice.shared.orientation
+        guard orientation.isLandscape else {
+            let shot = app.screenshot()
+            image = shot.image
+            png = shot.pngRepresentation
+            return
+        }
+        let raw = XCUIScreen.main.screenshot().image
+        guard let cgImage = raw.cgImage, cgImage.height > cgImage.width else {
+            image = raw
+            png = raw.pngData() ?? Data()
+            return
+        }
+        // The framebuffer stays portrait: with the device in landscape left
+        // the content lies a quarter turn clockwise in it.
+        let turned = UIImage(
+            cgImage: cgImage,
+            scale: raw.scale,
+            orientation: orientation == .landscapeLeft ? .left : .right
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = raw.scale
+        format.opaque = true
+        let upright = UIGraphicsImageRenderer(size: turned.size, format: format).image { _ in
+            turned.draw(at: .zero)
+        }
+        image = upright
+        png = upright.pngData() ?? Data()
+    }
+}
+
+/// A screenshot's RGBA pixels with the masked rectangles cleared, so two
+/// shots compare equal when only masked pixels differ.
+struct MaskedPixels: Equatable {
+    private let bytes: Data
+
+    init(_ image: UIImage, masking rects: [CGRect]) {
+        guard let cgImage = image.cgImage else {
+            bytes = Data()
+            return
+        }
+        let width = cgImage.width, height = cgImage.height
+        var buffer = Data(count: width * height * 4)
+        let scale = CGFloat(width) / max(image.size.width, 1)
+        buffer.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(
+                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let size = CGSize(width: width, height: height)
+            for rect in rects {
+                let pixels = BaselineEngine.pixelRect(rect, scale: scale, within: size)
+                guard !pixels.isEmpty else { continue }
+                for row in Int(pixels.minY) ..< Int(pixels.maxY) {
+                    let start = (row * width + Int(pixels.minX)) * 4
+                    memset(raw.baseAddress! + start, 0, Int(pixels.width) * 4)
+                }
+            }
+        }
+        bytes = buffer
+    }
+
+    /// Equal, or no channel differs by more than `tolerance`. Liquid Glass
+    /// over an animating map (a search highlight under a results list)
+    /// shifts chrome pixels by a level or two forever; the comparison
+    /// allows 8, so a screen that only does that has settled.
+    func matches(_ other: MaskedPixels, tolerance: UInt8) -> Bool {
+        if bytes == other.bytes { return true }
+        guard bytes.count == other.bytes.count, !bytes.isEmpty else { return false }
+        let count = bytes.count
+        var lhs = [Float](repeating: 0, count: count)
+        var rhs = [Float](repeating: 0, count: count)
+        bytes.withUnsafeBytes { vDSP.convertElements(of: $0.bindMemory(to: UInt8.self), to: &lhs) }
+        other.bytes.withUnsafeBytes { vDSP.convertElements(of: $0.bindMemory(to: UInt8.self), to: &rhs) }
+        return vDSP.maximumMagnitude(vDSP.subtract(lhs, rhs)) <= Float(tolerance)
+    }
+}

@@ -16,6 +16,7 @@
       "parallelizable" : false,
       "skippedTests" : [
         "AgentDriverTests/testServe()",
+        "BaselineCaptureUITests",
         "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()"
       ],
       "target" : {
