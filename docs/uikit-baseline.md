@@ -190,7 +190,7 @@ accessibility identifiers.
 | M01-map-campus-raster | team raster | — | canvas | yes |
 | M02-map-campus-vector | team vector | — | canvas | yes |
 | M03-map-campus-signed-out | signed-out raster | — | canvas | |
-| M04-map-campus-landscape | team raster | landscape left, wait `global-event-day-banner` | canvas | |
+| M04-map-campus-landscape | team raster | landscape left, wait `global-event-day-banner`; fails on the unfolded iPhone Duo, whose app is on a second display | canvas | |
 | M05-map-hall-raster | team raster | tap `map-venue-badge-4`, wait `map-genre-button` | canvas | yes |
 | M06-map-hall-vector | team vector | as M05 | canvas | |
 | M07-map-venue-menu | team raster | tap `map-venue-selector` | canvas | yes |
@@ -248,7 +248,7 @@ Mask `none` unless stated.
 | C07-circle-in-plan-menu | after C05 | wait `circle-in-plan-action`, drag until it, tap it (Remove is disabled: smycke has a bought item) | | yes |
 | C08-circle-remove-from-plan-dialog | circle summer-run 9724 (nobody buying, so Remove is enabled) | tap `circle-in-plan-action`, tap "Remove from Plan…", wait "Remove from Plan" | | |
 | C09-circle-favorite-settings | circle team 9720 | wait `circle-plan-open` (the plan section arrives late, above), drag until `circle-user-plan-section`; settle 2 s | | yes |
-| C10-circle-favorite-note-focused | after C09 | tap `circle-private-note`, type `memo` | +kbd | yes |
+| C10-circle-favorite-note-focused | after C09 | scroll `circle-private-note` into view, tap it, type `memo` | +kbd | yes |
 | C11-circle-favorite-custom-label | circle team 9720, `-cominavi.favorite-color-labels.v1 '{ 1 = "Must buy"; }'` | as C09 | | |
 | C12-circle-plan-unavailable | circle team 9723 +enrich | — | | yes |
 | C13-circle-combined-ab | circle team 57 | — | | yes |

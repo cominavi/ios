@@ -330,6 +330,14 @@ final class BaselineEngine {
                 thenHoldForDuration: 0.5
             )
         case .orientation(let orientation):
+            // On a device whose app is on a second display (the unfolded
+            // iPhone Duo), a landscape shot would come from the main display,
+            // which is the cover. Such a state fails instead.
+            if orientation.isLandscape, let app, BaselineShot.otherScreen(showing: app) != nil {
+                throw SnapshotDriver.Failure(
+                    "rotating is not supported while the app is on a second display (the unfolded iPhone Duo)"
+                )
+            }
             XCUIDevice.shared.orientation = orientation
         }
     }
@@ -785,7 +793,7 @@ struct BaselineShot {
     /// one whose screenshot has the app's size, in either orientation.
     /// Chosen once per test run; the posture does not change during one.
     @MainActor
-    private static func otherScreen(showing app: XCUIApplication) -> XCUIScreen? {
+    static func otherScreen(showing app: XCUIApplication) -> XCUIScreen? {
         if let chosen = chosenScreen { return chosen.screen }
         let screens = XCUIScreen.screens
         var chosen: XCUIScreen?
