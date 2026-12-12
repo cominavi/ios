@@ -30,7 +30,8 @@
 #                           debug switch that turns on a UIKit screen
 #   --test <method>         one BaselineCaptureUITests method, such as
 #                           testMapSearch (repeatable); default: all
-#   --no-build              reuse the last build in build/BaselineDerivedData
+#   --no-build              reuse the last build in build/BaselineDerivedData;
+#                           stops if it was built from other source
 #   -h, --help              this text
 #
 # Environment:
@@ -204,14 +205,24 @@ stop_lingering_xcodebuild() {
   fi
 }
 
+# The source a build came from: HEAD plus a digest of uncommitted changes.
+# --no-build reuses a build only when it came from the same source, so shots
+# are never labeled with a commit their app was not built from.
+source_id="$(git rev-parse HEAD) $(git diff HEAD | shasum | cut -c1-12)"
+build_stamp="${derived}/baseline-build-source"
 if [[ "${build}" -eq 1 ]]; then
   started=$SECONDS
+  rm -f "${build_stamp}"
   if ! run_with_watchdog xcodebuild "${common[@]}" build-for-testing >"${run_dir}/build.log" 2>&1; then
     echo "BUILD FAILED. Log: ${run_dir}/build.log"
     grep -E '(error|fatal error):' "${run_dir}/build.log" | sort -u | head -40
     exit 2
   fi
+  echo "${source_id}" >"${build_stamp}"
   echo "Built in $((SECONDS - started))s"
+elif [[ "$(cat "${build_stamp}" 2>/dev/null)" != "${source_id}" ]]; then
+  echo "The build in ${derived} is not of this source (HEAD and uncommitted changes); run without --no-build." >&2
+  exit 3
 fi
 
 # A fixed status bar: the clock and the battery are in every shot.
@@ -245,6 +256,7 @@ export TEST_RUNNER_BASELINE_DEVICE="${device}"
 
 status=0
 empty=()
+run_started="$(date +%s)"
 # One test run per appearance, each set from the host first and passed as the
 # run's only BASELINE_APPEARANCES. The tests set it too
 # (XCUIDevice.shared.appearance), but on iOS 27.2 apps launched in the first
@@ -294,12 +306,13 @@ for appearance in "${appearance_list[@]}"; do
 done
 
 empty_list="$(IFS=','; echo "${empty[*]-}")"
-python3 -I - "${out}" "${status}" "${empty_list}" <<'PY'
+python3 -I - "${out}" "${status}" "${empty_list}" "${run_started}" <<'PY'
 import json, sys
 from pathlib import Path
 
 out, status = Path(sys.argv[1]), int(sys.argv[2])
 empty = [a for a in sys.argv[3].split(",") if a]
+run_started = int(sys.argv[4])
 rows, failed, unsettled, timings = [], [], [], []
 for folder in sorted(p for p in out.glob("*/*") if p.is_dir() and not p.parts[-2].startswith("_")):
     shots = [p for p in folder.glob("*.png") if ".failed" not in p.name and ".alt" not in p.name]
@@ -312,7 +325,10 @@ for folder in sorted(p for p in out.glob("*/*") if p.is_dir() and not p.parts[-2
         if not meta.get("settled", True) and not meta.get("alternates"):
             unsettled.append(f"{folder.relative_to(out)}/{sidecar.stem}")
     rows.append((str(folder.relative_to(out)), len(shots), len(failures)))
-    failed += [f"{folder.relative_to(out)}/{p.name.removesuffix('.failed.txt')}" for p in failures]
+    # The folder may hold failures of earlier runs; only this run's decide
+    # the exit status, and the table counts them all.
+    failed += [(f"{folder.relative_to(out)}/{p.name.removesuffix('.failed.txt')}", p.stat().st_mtime >= run_started)
+               for p in failures]
 
 print()
 if timings:
@@ -332,11 +348,11 @@ if unsettled:
     print(f"\nNot settled within the cap ({len(unsettled)}): " + ", ".join(sorted(unsettled)))
 if failed:
     print(f"\nFailed states ({len(failed)}); see <state>.failed.txt and .failed.png:")
-    for name in sorted(failed):
-        print(f"  {name}")
+    for name, now in sorted(failed):
+        print(f"  {name}" + ("" if now else " (an earlier run)"))
 if empty:
     print(f"\nNo shots were written in {', '.join(empty)}. Check --states, --test and the test log.")
-sys.exit(1 if failed or empty or status != 0 else 0)
+sys.exit(1 if any(now for _, now in failed) or empty or status != 0 else 0)
 PY
 
 }
