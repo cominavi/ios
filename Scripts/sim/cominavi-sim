@@ -261,7 +261,7 @@ Usage: Scripts/sim/cominavi-sim <command> [args]
 
 Driver commands: ping | launch [app args...] | attach | xcui-launch [app args...] |
 activate | terminate | state |
-url <url> | tap id|label|text <value> | tap-point <x> <y> | long-press <selector> |
+url <url> | tap id|prefix|label|text <value> | tap-point <x> <y> | long-press <selector> |
 type <text> | key return|delete|escape|tab | swipe up|down|left|right |
 wait [--timeout s] <selector> | gone [--timeout s] <selector> | tree [--all] |
 shot <host path> | alert | alert-tap <button label> | orientation portrait|left|right |
