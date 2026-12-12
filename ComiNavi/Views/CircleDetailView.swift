@@ -281,7 +281,7 @@ struct CircleDetailView: View {
             tags: combinedTags,
             onOpenTag: onOpenTag,
             userPlan: details?.extensionRecord?.WCId != nil && planModel.isFavorite
-                ? AnyView(CircleUserPlanSection(model: planModel, colorLabelStore: favoriteColorLabelStore))
+                ? (planModel, favoriteColorLabelStore)
                 : nil,
             withdrawal: withdrawalClaims.isEmpty ? nil : AnyView(CircleWithdrawalNotice(claims: withdrawalClaims)),
             shinagaki: shinagakiPosts.isEmpty ? nil : AnyView(CircleDetailShinagakiSection(posts: shinagakiPosts)),

@@ -170,12 +170,6 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             name: UIResponder.keyboardWillChangeFrameNotification,
             object: nil
         )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(keyboardDidShow),
-            name: UIResponder.keyboardDidShowNotification,
-            object: nil
-        )
     }
 
     /// `view` centered in a row with a gutter on each side, at most the
@@ -257,20 +251,5 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         let overlap = max(0, view.bounds.maxY - keyboard.minY - view.safeAreaInsets.bottom)
         scrollView.contentInset.bottom = overlap
         scrollView.verticalScrollIndicatorInsets.bottom = overlap
-    }
-
-    /// Scrolls the focused field (the private note) above the keyboard.
-    @objc private func keyboardDidShow(_ notification: Notification) {
-        guard let responder = Self.firstResponder(in: sections) else { return }
-        let frame = responder.convert(responder.bounds, to: scrollView)
-        scrollView.scrollRectToVisible(frame.insetBy(dx: 0, dy: -Spacing.medium), animated: true)
-    }
-
-    private static func firstResponder(in view: UIView) -> UIView? {
-        if view.isFirstResponder { return view }
-        for subview in view.subviews {
-            if let responder = firstResponder(in: subview) { return responder }
-        }
-        return nil
     }
 }

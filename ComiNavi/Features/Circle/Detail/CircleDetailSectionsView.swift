@@ -7,7 +7,8 @@ struct CircleDetailSectionsContent {
     var sharedPlans: AnyView?
     var tags: [String]
     var onOpenTag: (String) -> Void
-    var userPlan: AnyView?
+    /// Favorite settings, for a favorite circle.
+    var userPlan: (model: CircleUserPlanModel, labels: FavoriteColorLabelStore)?
     var withdrawal: AnyView?
     var shinagaki: AnyView?
     var about: CircleDetailAbout?
@@ -31,7 +32,7 @@ final class CircleDetailSectionsView: UIView {
     private let stack = UIStackView()
     private let sharedPlans = SwiftUIIsland()
     private let tags = CircleDetailTagsSection()
-    private let userPlan = SwiftUIIsland()
+    private let userPlan = CircleFavoriteSettingsSection()
     private let withdrawal = SwiftUIIsland()
     private let shinagaki = SwiftUIIsland()
     private let about = CircleDetailAboutSection()
@@ -59,12 +60,12 @@ final class CircleDetailSectionsView: UIView {
         // A plain UIControl sends touchUpInside, never primaryActionTriggered.
         dataSources.addAction(UIAction { [weak self] _ in self?.onShowDataSources() }, for: .touchUpInside)
         for view in [
-            sharedPlans.view, tags, userPlan.view, withdrawal.view, shinagaki.view,
+            sharedPlans.view, tags, userPlan, withdrawal.view, shinagaki.view,
             about, emptyState, dataSources,
         ] {
             stack.addArrangedSubview(view)
         }
-        for island in [sharedPlans, userPlan, withdrawal, shinagaki] {
+        for island in [sharedPlans, withdrawal, shinagaki] {
             setUpSpacing(island)
         }
     }
@@ -76,7 +77,7 @@ final class CircleDetailSectionsView: UIView {
 
     /// Adds the islands' controllers to `parent`.
     func attach(to parent: UIViewController) {
-        for island in [sharedPlans, userPlan, withdrawal, shinagaki] {
+        for island in [sharedPlans, withdrawal, shinagaki] {
             island.attach(to: parent)
         }
     }
@@ -85,7 +86,8 @@ final class CircleDetailSectionsView: UIView {
         show(content.sharedPlans, in: sharedPlans)
         tags.isHidden = content.tags.isEmpty
         tags.update(tags: content.tags, onOpen: content.onOpenTag)
-        show(content.userPlan, in: userPlan)
+        userPlan.isHidden = content.userPlan == nil
+        if let plan = content.userPlan { userPlan.update(model: plan.model, labels: plan.labels) }
         show(content.withdrawal, in: withdrawal)
         show(content.shinagaki, in: shinagaki)
         about.isHidden = content.about == nil
