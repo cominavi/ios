@@ -119,8 +119,12 @@ struct CircleDetailView: View {
         return pageBehavior(
             CircleDetailHostedPage(
                 model: screenModel,
-                headerHeight: headerHeight,
+                dataSource: dataSource,
+                header: headerContent,
+                headerIslands: headerIslands(onSignIn: { screenModel.isShowingSignIn = true }),
+                onOpenMap: openOnMap,
                 content: sections(
+                    includesHeader: false,
                     onShowDataSources: { screenModel.isShowingDataSources = true },
                     onSignIn: { screenModel.isShowingSignIn = true },
                     onOpenTag: { screenModel.openTag($0) }
@@ -156,37 +160,43 @@ struct CircleDetailView: View {
     /// The scrolling content of the page, top to bottom. `onOpenTag` nil
     /// pushes a tag's page with a NavigationLink.
     private func sections(
+        includesHeader: Bool = true,
         onShowDataSources: @escaping () -> Void,
         onSignIn: @escaping () -> Void,
         onOpenTag: ((String) -> Void)? = nil
     ) -> some View {
-        LazyVStack(alignment: .leading, spacing: Spacing.sectionGap) {
-            CircleDetailHeader(
-                circle: circle,
-                dataSource: dataSource,
-                spaceLabel: spaceLabel,
-                favoriteColor: planModel.selectedColor,
-                address: circleAddress,
-                dayDateText: dayDateText,
-                hallGloss: hallGloss,
-                canOpenMap: circle.updateId != nil,
-                isOpeningMap: isOpeningMap,
-                onOpenMap: openOnMap,
-                externalLinks: externalLinks,
-                xProfile: xProfile
-            ) {
-                CircleDetailActionRow(
-                    isFavorite: planModel.isFavorite,
-                    isFavoriteUnavailable: isFavoriteUnavailable,
-                    sharedPlanAvailability: sharedPlanAvailability,
-                    onToggleFavorite: { planModel.toggleFavorite() },
-                    onSignIn: onSignIn
-                )
-            }
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-            } action: { height in
-                headerHeight = height
+        // Lazy only in the SwiftUI ScrollView. Hosted in the UIKit scroll
+        // view, a LazyVStack sized a row that appeared after a load (the
+        // empty-state banner) but never drew it.
+        CircleDetailSectionStack(isLazy: includesHeader) {
+            if includesHeader {
+                CircleDetailHeader(
+                    circle: circle,
+                    dataSource: dataSource,
+                    spaceLabel: spaceLabel,
+                    favoriteColor: planModel.selectedColor,
+                    address: circleAddress,
+                    dayDateText: dayDateText,
+                    hallGloss: hallGloss,
+                    canOpenMap: circle.updateId != nil,
+                    isOpeningMap: isOpeningMap,
+                    onOpenMap: openOnMap,
+                    externalLinks: externalLinks,
+                    xProfile: xProfile
+                ) {
+                    CircleDetailActionRow(
+                        isFavorite: planModel.isFavorite,
+                        isFavoriteUnavailable: isFavoriteUnavailable,
+                        sharedPlanAvailability: sharedPlanAvailability,
+                        onToggleFavorite: { planModel.toggleFavorite() },
+                        onSignIn: onSignIn
+                    )
+                }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    headerHeight = height
+                }
             }
 
             if showsSharedPlans, let sharedPlans {
@@ -264,7 +274,48 @@ struct CircleDetailView: View {
         }
         .readableWidth()
         .padding(.horizontal, Spacing.screenGutter)
-        .padding(.vertical, Spacing.xLarge)
+        .padding(.top, includesHeader ? Spacing.xLarge : 0)
+        .padding(.bottom, Spacing.xLarge)
+    }
+
+    /// What the UIKit header shows (`CircleDetailHeaderView`).
+    private var headerContent: CircleDetailHeaderContent {
+        CircleDetailHeaderContent(
+            circleID: circle.id,
+            displayName: circle.circleName.nonBlank ?? String(localized: "Unnamed circle"),
+            penName: circle.penName.nonBlank,
+            favoriteColor: planModel.selectedColor,
+            spaceLabel: spaceLabel,
+            address: circleAddress,
+            day: circle.day,
+            dayDateText: dayDateText,
+            hallGloss: hallGloss,
+            canOpenMap: circle.updateId != nil,
+            isOpeningMap: isOpeningMap
+        )
+    }
+
+    /// The parts of the header that are still SwiftUI in the UIKit page.
+    private func headerIslands(onSignIn: @escaping () -> Void) -> CircleDetailHeaderIslands {
+        let otherLinks = externalLinks.filter { $0.kind != .xProfile }
+        return CircleDetailHeaderIslands(
+            xProfile: xProfile.map { profile in
+                AnyView(CircleXProfileLink(
+                    profile: profile,
+                    prefersHandle: profile.displayName == circle.penName.nonBlank
+                ))
+            },
+            links: otherLinks.isEmpty ? nil : AnyView(CircleDetailExternalLinksRow(links: otherLinks)),
+            actions: AnyView(
+                CircleDetailActionRow(
+                    isFavorite: planModel.isFavorite,
+                    isFavoriteUnavailable: isFavoriteUnavailable,
+                    sharedPlanAvailability: sharedPlanAvailability,
+                    onToggleFavorite: { planModel.toggleFavorite() },
+                    onSignIn: onSignIn
+                )
+            )
+        )
     }
 
     /// What the page does around its content whichever view draws it: the
@@ -633,6 +684,42 @@ private struct CircleXProfileRow: View {
     }
 }
 
+/// The page's sections, 24 pt apart.
+private struct CircleDetailSectionStack<Content: View>: View {
+    let isLazy: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if isLazy {
+            LazyVStack(alignment: .leading, spacing: Spacing.sectionGap) { content }
+        } else {
+            VStack(alignment: .leading, spacing: Spacing.sectionGap) { content }
+        }
+    }
+}
+
+/// The X profile row as a link card, under the pen name in the header.
+private struct CircleXProfileLink: View {
+    let profile: CircleXProfile
+    let prefersHandle: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        Link(destination: profile.url) {
+            CircleXProfileRow(profile: profile, prefersHandle: prefersHandle)
+                .padding(.horizontal, Spacing.medium)
+                .padding(.vertical, Spacing.small)
+                .frame(minHeight: HitArea.minimum)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+                .overlay { shape.strokeBorder(Color.hairline, lineWidth: 0.5) }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens in your browser")
+        .accessibilityIdentifier("circle-x-profile-row")
+    }
+}
+
 private struct DimmedCircleDisplayName: View {
     let displayName: String
 
@@ -913,22 +1000,10 @@ private struct CircleDetailHeader<Actions: View>: View {
             }
 
             if let xProfile {
-                let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                Link(destination: xProfile.url) {
-                    CircleXProfileRow(
-                        profile: xProfile,
-                        prefersHandle: xProfile.displayName == circle.penName.nonBlank
-                    )
-                    .padding(.horizontal, Spacing.medium)
-                    .padding(.vertical, Spacing.small)
-                    .frame(minHeight: HitArea.minimum)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
-                    .overlay { shape.strokeBorder(Color.hairline, lineWidth: 0.5) }
-                    .contentShape(shape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens in your browser")
-                .accessibilityIdentifier("circle-x-profile-row")
+                CircleXProfileLink(
+                    profile: xProfile,
+                    prefersHandle: xProfile.displayName == circle.penName.nonBlank
+                )
             }
 
             if !otherExternalLinks.isEmpty {

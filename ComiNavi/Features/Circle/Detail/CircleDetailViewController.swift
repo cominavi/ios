@@ -8,27 +8,41 @@ import UIKit
 /// UIKit then owns every inset, the keyboard included.
 struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
     let model: CircleDetailScreenModel
-    /// The header's height, which SwiftUI measures in the hosted sections.
-    let headerHeight: CGFloat
+    let dataSource: CirclemsDataSource
+    let header: CircleDetailHeaderContent
+    let headerIslands: CircleDetailHeaderIslands
+    let onOpenMap: () -> Void
+    /// The sections under the header.
     let content: Content
 
     @Environment(AppPowerPolicy.self) private var powerPolicy: AppPowerPolicy?
 
     func makeUIViewController(context: Context) -> CircleDetailViewController {
-        CircleDetailViewController(model: model)
+        CircleDetailViewController(model: model, dataSource: dataSource)
     }
 
     func updateUIViewController(_ controller: CircleDetailViewController, context: Context) {
-        controller.headerHeight = headerHeight
         // A hosted SwiftUI tree starts from a fresh environment: the values
         // the app root injects (ComiNaviApp) do not reach it. The haptics
         // instance must be the root's own, because the root plays its cues.
-        controller.setContent(
-            content
-                .environment(\.appHapticFeedback, context.environment.appHapticFeedback)
-                .environment(powerPolicy)
-        )
+        let haptics = context.environment.appHapticFeedback
+        let powerPolicy = powerPolicy
+        let environment: (AnyView) -> AnyView = { view in
+            AnyView(view.environment(\.appHapticFeedback, haptics).environment(powerPolicy))
+        }
+        controller.wrapEnvironment = environment
+        controller.onOpenMap = onOpenMap
+        controller.onCopyLocation = { haptics?.play(.copyConfirmation) }
+        controller.update(header: header, islands: headerIslands)
+        controller.setContent(environment(AnyView(content)))
     }
+}
+
+/// The parts of the header that are still SwiftUI.
+struct CircleDetailHeaderIslands {
+    var xProfile: AnyView?
+    var links: AnyView?
+    var actions: AnyView
 }
 
 /// Circle details in UIKit (cominavi/cominavi#102). For now the content is
@@ -38,25 +52,44 @@ struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
 /// header scroll-away reporting, and keyboard handling for the private note.
 final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     let model: CircleDetailScreenModel
-
-    /// The header's height; 0 until measured, which keeps the bar title
-    /// hidden.
-    var headerHeight: CGFloat = 0 {
-        didSet {
-            guard headerHeight != oldValue else { return }
-            updateHeaderScrolledAway()
-        }
-    }
+    var wrapEnvironment: (AnyView) -> AnyView = { $0 }
+    var onOpenMap: () -> Void = {}
+    var onCopyLocation: () -> Void = {}
 
     let scrollView = UIScrollView()
+    /// The header and the sections, in the readable column.
+    private let column = UIStackView()
+    private let header: CircleDetailHeaderView
+    private let xProfileIsland = SwiftUIIsland()
+    private let linksIsland = SwiftUIIsland()
+    private let actionsIsland = SwiftUIIsland()
     private let content = UIHostingController(rootView: AnyView(EmptyView()))
     private var contentHeight: NSLayoutConstraint!
     private var contentLeading: NSLayoutConstraint!
     private var contentTrailing: NSLayoutConstraint!
 
-    init(model: CircleDetailScreenModel) {
+    init(model: CircleDetailScreenModel, dataSource: CirclemsDataSource) {
         self.model = model
+        header = CircleDetailHeaderView(
+            dataSource: dataSource,
+            xProfile: xProfileIsland.view,
+            links: linksIsland.view,
+            actions: actionsIsland.view
+        )
         super.init(nibName: nil, bundle: nil)
+    }
+
+    func update(header content: CircleDetailHeaderContent, islands: CircleDetailHeaderIslands) {
+        loadViewIfNeeded()
+        header.update(content)
+        if let xProfile = islands.xProfile {
+            xProfileIsland.setContent(wrapEnvironment(xProfile))
+        }
+        if let links = islands.links {
+            linksIsland.setContent(wrapEnvironment(links))
+        }
+        header.setIslandVisibility(xProfile: islands.xProfile != nil, links: islands.links != nil)
+        actionsIsland.setContent(wrapEnvironment(islands.actions))
     }
 
     @available(*, unavailable)
@@ -82,6 +115,15 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         scrollView.accessibilityIdentifier = "circle-detail-screen"
         view.addSubview(scrollView)
 
+        for island in [xProfileIsland, linksIsland, actionsIsland] {
+            island.attach(to: self)
+        }
+        header.onOpenMap = { [weak self] in self?.onOpenMap() }
+        header.onCopy = { [weak self] in self?.onCopyLocation() }
+        header.onOpenLightbox = { [weak self] image, label in
+            self?.presentLightbox(image: image, label: label)
+        }
+
         addChild(content)
         // The scroll view's insets already hold the bars, and the scroll
         // view moves above the keyboard, so the hosted sections take no
@@ -90,13 +132,41 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         content.safeAreaRegions = []
         content.view.backgroundColor = .clear
         content.view.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(content.view)
+        contentHeight = content.view.heightAnchor.constraint(equalToConstant: 0)
+        contentHeight.isActive = true
+
+        // The SwiftUI page's column: a gutter on each side, at most the
+        // readable width, 20 pt above the header and 24 pt between sections.
+        // The sections draw their own side padding and bottom padding.
+        let headerRow = UIView()
+        header.translatesAutoresizingMaskIntoConstraints = false
+        headerRow.addSubview(header)
+        let readable = header.widthAnchor.constraint(
+            equalTo: headerRow.widthAnchor,
+            constant: -2 * Spacing.screenGutter
+        )
+        readable.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: headerRow.topAnchor, constant: Spacing.xLarge),
+            header.bottomAnchor.constraint(equalTo: headerRow.bottomAnchor),
+            header.centerXAnchor.constraint(equalTo: headerRow.centerXAnchor),
+            header.widthAnchor.constraint(lessThanOrEqualToConstant: ReadableWidth.content),
+            header.leadingAnchor.constraint(greaterThanOrEqualTo: headerRow.leadingAnchor, constant: Spacing.screenGutter),
+            readable,
+        ])
+
+        column.axis = .vertical
+        column.alignment = .fill
+        column.spacing = Spacing.sectionGap
+        column.translatesAutoresizingMaskIntoConstraints = false
+        column.addArrangedSubview(headerRow)
+        column.addArrangedSubview(content.view)
+        scrollView.addSubview(column)
         content.didMove(toParent: self)
 
         let guide = scrollView.contentLayoutGuide
-        contentHeight = content.view.heightAnchor.constraint(equalToConstant: 0)
-        contentLeading = content.view.leadingAnchor.constraint(equalTo: guide.leadingAnchor)
-        contentTrailing = guide.trailingAnchor.constraint(equalTo: content.view.trailingAnchor)
+        contentLeading = column.leadingAnchor.constraint(equalTo: guide.leadingAnchor)
+        contentTrailing = guide.trailingAnchor.constraint(equalTo: column.trailingAnchor)
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -107,11 +177,10 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             // then collapsed to zero height and the page showed nothing.
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             guide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            content.view.topAnchor.constraint(equalTo: guide.topAnchor),
-            content.view.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
+            column.topAnchor.constraint(equalTo: guide.topAnchor),
+            column.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
             contentLeading,
             contentTrailing,
-            contentHeight,
         ])
 
         NotificationCenter.default.addObserver(
@@ -171,12 +240,34 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         updateHeaderScrolledAway()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateHeaderScrolledAway()
+    }
+
     /// The bar repeats the name and address once the header is under it:
     /// the same test as the SwiftUI page's `onScrollGeometryChange`.
     private func updateHeaderScrolledAway() {
         guard isViewLoaded else { return }
+        // The header's height without the padding above it, as the SwiftUI
+        // page measures it.
+        let headerHeight = header.bounds.height
         let scrolled = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         model.setHeaderScrolledAway(headerHeight > 0 && scrolled > headerHeight)
+    }
+
+    // MARK: Lightbox
+
+    private func presentLightbox(image: UIImage, label: String) {
+        let lightbox = UIHostingController(
+            rootView: wrapEnvironment(AnyView(
+                ShinagakiLightbox(image: image, accessibilityLabel: label)
+                    .dismissesOnDownwardDrag()
+            ))
+        )
+        lightbox.modalPresentationStyle = .overFullScreen
+        lightbox.view.backgroundColor = .clear
+        present(lightbox, animated: true)
     }
 
     // MARK: Keyboard
