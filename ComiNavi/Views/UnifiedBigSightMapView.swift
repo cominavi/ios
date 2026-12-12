@@ -982,10 +982,21 @@ final class UnifiedMapHostView: UIView {
         }
     }
 
+    /// The overlay and the basemap draw at the same rate: the screen's,
+    /// or the Low Power Mode cap. MapLibre's own default is at most 60
+    /// frames per second, so on a 120 Hz screen the venue, tables and
+    /// labels it draws moved at half the rate of the markers above them
+    /// (cominavi/cominavi#100, finding 2).
     private func applyPreferredFrameRate() {
         guard let screen = window?.windowScene?.screen else { return }
         let maximum = screen.maximumFramesPerSecond
-        mapView.preferredFramesPerSecond = frameRateCap.map { min(max(1, $0), maximum) } ?? maximum
+        let rate = frameRateCap.map { min(max(1, $0), maximum) } ?? maximum
+        if mapView.preferredFramesPerSecond != rate {
+            mapView.preferredFramesPerSecond = rate
+        }
+        if basemapView.preferredFramesPerSecond != MLNMapViewPreferredFramesPerSecond(rate) {
+            basemapView.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(rate)
+        }
     }
 
     override func layoutSubviews() {
