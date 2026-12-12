@@ -38,11 +38,13 @@ struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
     }
 }
 
-/// The parts of the header that are still SwiftUI.
+/// The header's links and actions.
 struct CircleDetailHeaderIslands {
-    var xProfile: AnyView?
-    var links: AnyView?
-    var actions: AnyView
+    var xProfile: (profile: CircleXProfile, prefersHandle: Bool)?
+    var links: [CircleExternalLink]
+    var actions: CircleDetailActionsView.Content
+    var onToggleFavorite: () -> Void
+    var onSignIn: () -> Void
 }
 
 /// Circle details in UIKit (cominavi/cominavi#102). For now the content is
@@ -60,9 +62,9 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     /// The header and the sections, in the readable column.
     private let column = UIStackView()
     private let header: CircleDetailHeaderView
-    private let xProfileIsland = SwiftUIIsland()
-    private let linksIsland = SwiftUIIsland()
-    private let actionsIsland = SwiftUIIsland()
+    private let xProfile = CircleXProfileCardView()
+    private let links = CircleLinkChipsView()
+    private let actions = CircleDetailActionsView()
     private let content = UIHostingController(rootView: AnyView(EmptyView()))
     private var contentHeight: NSLayoutConstraint!
     private var contentLeading: NSLayoutConstraint!
@@ -72,9 +74,9 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         self.model = model
         header = CircleDetailHeaderView(
             dataSource: dataSource,
-            xProfile: xProfileIsland.view,
-            links: linksIsland.view,
-            actions: actionsIsland.view
+            xProfile: xProfile,
+            links: links,
+            actions: actions
         )
         super.init(nibName: nil, bundle: nil)
     }
@@ -82,14 +84,14 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     func update(header content: CircleDetailHeaderContent, islands: CircleDetailHeaderIslands) {
         loadViewIfNeeded()
         header.update(content)
-        if let xProfile = islands.xProfile {
-            xProfileIsland.setContent(wrapEnvironment(xProfile))
+        if let profile = islands.xProfile {
+            xProfile.update(profile: profile.profile, prefersHandle: profile.prefersHandle)
         }
-        if let links = islands.links {
-            linksIsland.setContent(wrapEnvironment(links))
-        }
-        header.setIslandVisibility(xProfile: islands.xProfile != nil, links: islands.links != nil)
-        actionsIsland.setContent(wrapEnvironment(islands.actions))
+        links.update(links: islands.links)
+        header.setIslandVisibility(xProfile: islands.xProfile != nil, links: !islands.links.isEmpty)
+        actions.onToggleFavorite = islands.onToggleFavorite
+        actions.onSignIn = islands.onSignIn
+        actions.update(islands.actions)
     }
 
     @available(*, unavailable)
@@ -108,6 +110,9 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         // view for its scroll edge appearance.
         scrollView.contentInsetAdjustmentBehavior = .automatic
         scrollView.alwaysBounceVertical = true
+        // A vertical page, as SwiftUI's ScrollView: no horizontal bar for
+        // VoiceOver to find.
+        scrollView.showsHorizontalScrollIndicator = false
         scrollView.keyboardDismissMode = .interactive
         scrollView.delegate = self
         // The SwiftUI page puts the identifier on its scroll view; UI tests
@@ -115,9 +120,8 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         scrollView.accessibilityIdentifier = "circle-detail-screen"
         view.addSubview(scrollView)
 
-        for island in [xProfileIsland, linksIsland, actionsIsland] {
-            island.attach(to: self)
-        }
+        xProfile.onOpen = { UIApplication.shared.open($0) }
+        links.onOpen = { UIApplication.shared.open($0) }
         header.onOpenMap = { [weak self] in self?.onOpenMap() }
         header.onCopy = { [weak self] in self?.onCopyLocation() }
         header.onOpenLightbox = { [weak self] image, label in

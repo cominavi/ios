@@ -61,6 +61,9 @@ final class CircleDetailHeaderView: UIView {
         super.init(frame: .zero)
 
         accessibilityIdentifier = "circle-detail-header"
+        // SwiftUI keeps the accent while a menu or a dialog is up; UIKit
+        // would dim every tint in the header to gray.
+        tintAdjustmentMode = .normal
 
         rootStack.axis = .vertical
         rootStack.alignment = .fill
@@ -84,12 +87,12 @@ final class CircleDetailHeaderView: UIView {
         identityColumn.alignment = .fill
         identityColumn.spacing = Spacing.large
 
-        nameLabel.font = Self.scaledFont(.title2, size: 22, weight: .bold)
+        nameLabel.font = UIFont.textStyle(.title2, weight: .bold)
         nameLabel.adjustsFontForContentSizeCategory = true
         nameLabel.numberOfLines = 0
         nameLabel.textColor = .label
 
-        penNameLabel.font = Self.scaledFont(.body, size: 17, weight: .regular)
+        penNameLabel.font = UIFont.textStyle(.body, weight: .regular)
         penNameLabel.adjustsFontForContentSizeCategory = true
         penNameLabel.numberOfLines = 0
         penNameLabel.textColor = .secondaryLabel
@@ -219,11 +222,6 @@ final class CircleDetailHeaderView: UIView {
         if !showsActionsInIdentityColumn {
             rootStack.addArrangedSubview(actionsView)
         }
-    }
-
-    /// A system font at `size` (its Large size) that scales like `style`.
-    static func scaledFont(_ style: UIFont.TextStyle, size: CGFloat, weight: UIFont.Weight) -> UIFont {
-        UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
     }
 }
 
@@ -441,14 +439,14 @@ private final class CircleLocationCardView: UIView {
         pin.tintColor = accent
         pin.contentMode = .scaleAspectFit
         pin.isAccessibilityElement = false
+        pin.accessibilityElementsHidden = true
 
-        spaceLabel.font = UIFontMetrics(forTextStyle: .headline)
-            .scaledFont(for: .monospacedDigitSystemFont(ofSize: 17, weight: .semibold))
+        spaceLabel.font = .textStyle(.headline, weight: .semibold, monospacedDigits: true)
         spaceLabel.textColor = .label
         spaceLabel.accessibilityIdentifier = "circle-location-venue"
 
         for label in [dayLabel, hallLabel, addressCaption] {
-            label.font = CircleDetailHeaderView.scaledFont(.footnote, size: 13, weight: .regular)
+            label.font = UIFont.textStyle(.footnote, weight: .regular)
             label.textColor = .secondaryLabel
         }
         dayLabel.accessibilityIdentifier = "circle-location-day"
@@ -465,6 +463,7 @@ private final class CircleLocationCardView: UIView {
         addressBlock.addArrangedSubview(addressCaption)
         addressBlock.addArrangedSubview(addressLabel)
         addressBlock.isAccessibilityElement = true
+        addressBlock.accessibilityTraits = .staticText
         addressBlock.accessibilityIdentifier = "circle-location-japanese-address"
         // The block's top padding: an empty view of Spacing.xSmall above it.
         let addressSpacer = UIView()
@@ -474,6 +473,7 @@ private final class CircleLocationCardView: UIView {
         // A label of its own rather than the button's title: the title label
         // sat 1 pt lower than the SwiftUI text in the same 44 pt frame.
         mapTitle.numberOfLines = 0
+        mapTitle.isAccessibilityElement = false
         mapTitle.translatesAutoresizingMaskIntoConstraints = false
         mapButton.addSubview(mapTitle)
         NSLayoutConstraint.activate([
@@ -588,8 +588,8 @@ private final class CircleLocationCardView: UIView {
                 .map { NonBreaking.unit(String($0)) }
                 .joined(separator: " ")
             addressLabel.font = isJapaneseLocale
-                ? CircleDetailHeaderView.scaledFont(.footnote, size: 13, weight: .regular)
-                : CircleDetailHeaderView.scaledFont(.subheadline, size: 15, weight: .regular)
+                ? UIFont.textStyle(.footnote, weight: .regular)
+                : UIFont.textStyle(.subheadline, weight: .regular)
             addressLabel.textColor = isJapaneseLocale ? .secondaryLabel : .label
             addressBlock.accessibilityLabel = [
                 isJapaneseLocale ? nil : addressCaption.text,
@@ -610,7 +610,7 @@ private final class CircleLocationCardView: UIView {
     }
 
     private func updateMapButton(isOpening: Bool) {
-        let font = CircleDetailHeaderView.scaledFont(.subheadline, size: 15, weight: .semibold)
+        let font = UIFont.textStyle(.subheadline, weight: .semibold)
         let accent = mapButton.tintColor ?? .tintColor
         let title = NSMutableAttributedString(
             string: String(localized: "Show on map"),

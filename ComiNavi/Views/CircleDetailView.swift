@@ -300,21 +300,23 @@ struct CircleDetailView: View {
         let otherLinks = externalLinks.filter { $0.kind != .xProfile }
         return CircleDetailHeaderIslands(
             xProfile: xProfile.map { profile in
-                AnyView(CircleXProfileLink(
-                    profile: profile,
-                    prefersHandle: profile.displayName == circle.penName.nonBlank
-                ))
+                (profile, profile.displayName == circle.penName.nonBlank)
             },
-            links: otherLinks.isEmpty ? nil : AnyView(CircleDetailExternalLinksRow(links: otherLinks)),
-            actions: AnyView(
-                CircleDetailActionRow(
-                    isFavorite: planModel.isFavorite,
-                    isFavoriteUnavailable: isFavoriteUnavailable,
-                    sharedPlanAvailability: sharedPlanAvailability,
-                    onToggleFavorite: { planModel.toggleFavorite() },
-                    onSignIn: onSignIn
-                )
-            )
+            links: otherLinks,
+            actions: CircleDetailActionsView.Content(
+                isFavorite: planModel.isFavorite,
+                isFavoriteUnavailable: isFavoriteUnavailable,
+                plan: {
+                    switch sharedPlanAvailability {
+                    case .available(let model): .available(model)
+                    case .unavailable: .unavailable
+                    case .signedOut: .signedOut
+                    case .hidden: .hidden
+                    }
+                }()
+            ),
+            onToggleFavorite: { planModel.toggleFavorite() },
+            onSignIn: onSignIn
         )
     }
 
@@ -630,7 +632,7 @@ struct CircleDetailView: View {
     }
 }
 
-private struct CircleXProfile {
+struct CircleXProfile {
     let url: URL
     let displayName: String
     let handle: String
@@ -788,7 +790,7 @@ private struct CircleXProfileAvatar: View {
     }
 }
 
-private extension URL {
+extension URL {
     var highResolutionXProfileImageURL: URL {
         guard host?.lowercased() == "pbs.twimg.com",
               path.contains("/profile_images/")
