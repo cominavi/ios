@@ -233,6 +233,11 @@ struct Row {
     let unmasked: Int
     let fraction: Double
     let note: String
+    // The images this run compared (the winning pair when there are
+    // alternates) and the overlay it wrote; nil when there is none.
+    var baselineImage: URL? = nil
+    var candidateImage: URL? = nil
+    var overlay: URL? = nil
     var failed: Bool { status != "pass" && status != "extra" }
 }
 
@@ -292,7 +297,10 @@ for path in baselinePaths {
     let baseURL = options.baseline.appendingPathComponent(path + ".png")
     let candidateURL = options.candidate.appendingPathComponent(path + ".png")
     guard candidatePaths.contains(path) else {
-        rows.append(Row(path: path, status: "missing", differing: 0, unmasked: 0, fraction: 1, note: "no candidate image"))
+        rows.append(Row(
+            path: path, status: "missing", differing: 0, unmasked: 0, fraction: 1, note: "no candidate image",
+            baselineImage: baseURL
+        ))
         continue
     }
     let baseSidecar = loadSidecar(baseURL), candidateSidecar = loadSidecar(candidateURL)
@@ -300,6 +308,7 @@ for path in baselinePaths {
     let shotsA = [baseURL] + baseSidecar.alternates.map { folderA.appendingPathComponent($0) }
     let shotsB = [candidateURL] + candidateSidecar.alternates.map { folderB.appendingPathComponent($0) }
     var best: Difference?
+    var bestPair: (URL, URL)?
     var note = ""
     var sizeMismatch = false
     var unreadable = false
@@ -317,13 +326,17 @@ for path in baselinePaths {
                 rects: baseSidecar.masks + candidateSidecar.masks
             )
             let result = difference(bitmapA, bitmapB, mask: mask, delta: options.delta)
-            if best == nil || result.fraction < best!.fraction { best = result }
+            if best == nil || result.fraction < best!.fraction {
+                best = result
+                bestPair = (a, b)
+            }
         }
     }
     guard let best else {
         rows.append(Row(
             path: path, status: sizeMismatch ? "size" : "unreadable", differing: 0, unmasked: 0, fraction: 1,
-            note: sizeMismatch ? note : "could not read an image"
+            note: sizeMismatch ? note : "could not read an image",
+            baselineImage: baseURL, candidateImage: candidateURL
         ))
         continue
     }
@@ -334,14 +347,19 @@ for path in baselinePaths {
     }
     if !baseSidecar.settled && baseSidecar.alternates.isEmpty { note += (note.isEmpty ? "" : "; ") + "baseline did not settle" }
     if !candidateSidecar.settled && candidateSidecar.alternates.isEmpty { note += (note.isEmpty ? "" : "; ") + "candidate did not settle" }
-    try writePNG(best.image, to: out.appendingPathComponent(path + ".diff.png"))
+    let overlay = out.appendingPathComponent(path + ".diff.png")
+    try writePNG(best.image, to: overlay)
     rows.append(Row(
         path: path, status: best.fraction <= options.maxFraction ? "pass" : "FAIL",
-        differing: best.differing, unmasked: best.unmasked, fraction: best.fraction, note: note
+        differing: best.differing, unmasked: best.unmasked, fraction: best.fraction, note: note,
+        baselineImage: bestPair?.0, candidateImage: bestPair?.1, overlay: overlay
     ))
 }
 for path in candidatePaths.subtracting(baselinePaths).sorted() {
-    rows.append(Row(path: path, status: "extra", differing: 0, unmasked: 0, fraction: 0, note: "not in the baseline"))
+    rows.append(Row(
+        path: path, status: "extra", differing: 0, unmasked: 0, fraction: 0, note: "not in the baseline",
+        candidateImage: options.candidate.appendingPathComponent(path + ".png")
+    ))
 }
 
 // MARK: - Report
@@ -390,17 +408,18 @@ img { width: 180px; border: 1px solid #ccc; }
 
 """
 for row in rows.sorted(by: { ($0.failed ? 0 : 1, $0.path) < ($1.failed ? 0 : 1, $1.path) }) {
-    func image(_ url: URL) -> String {
-        FileManager.default.fileExists(atPath: url.path)
+    func image(_ url: URL?) -> String {
+        guard let url else { return "" }
+        return FileManager.default.fileExists(atPath: url.path)
             ? "<a href=\"\(escape(url.absoluteString))\"><img loading=\"lazy\" src=\"\(escape(url.absoluteString))\"></a>"
             : ""
     }
     html += "<tr class=\"\(row.failed ? "fail" : "")\"><td>\(escape(row.path))</td>"
         + "<td class=\"status-\(row.status)\">\(row.status)</td>"
         + "<td class=\"number\">\(row.differing)</td><td class=\"number\">\(percent(row.fraction))</td>"
-        + "<td>\(image(options.baseline.appendingPathComponent(row.path + ".png")))</td>"
-        + "<td>\(image(options.candidate.appendingPathComponent(row.path + ".png")))</td>"
-        + "<td>\(image(out.appendingPathComponent(row.path + ".diff.png")))</td>"
+        + "<td>\(image(row.baselineImage))</td>"
+        + "<td>\(image(row.candidateImage))</td>"
+        + "<td>\(image(row.overlay))</td>"
         + "<td>\(escape(row.note))</td></tr>\n"
 }
 html += "</table></body></html>\n"
