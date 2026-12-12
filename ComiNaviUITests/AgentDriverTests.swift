@@ -304,9 +304,7 @@ final class AgentDriverTests: XCTestCase {
             } while Date() < deadline
             throw DriverError("still present after \(timeout)s: \(selector.joined(separator: " "))")
         case "tree":
-            var lines: [String] = []
-            flatten(try snapshot(), into: &lines, all: rest.first == "--all")
-            return lines.joined(separator: "\n")
+            return try driver.treeLines(all: rest.first == "--all").joined(separator: "\n")
         case "shot":
             let path = tail(after: 1)
             guard !path.isEmpty else { throw DriverError("usage: shot <host path>") }
@@ -347,49 +345,34 @@ final class AgentDriverTests: XCTestCase {
 
     // MARK: - Element resolution
 
+    /// Snapshot lookups and coordinate taps, shared with the screenshot
+    /// baseline (`SnapshotDriver.swift`).
+    @MainActor
+    private var driver: SnapshotDriver { SnapshotDriver(app: app) }
+
     @MainActor
     private func snapshot() throws -> any XCUIElementSnapshot {
-        try app.snapshot()
+        try driver.snapshot()
     }
 
-    /// Selector forms: `id <identifier>`, `label <label>`, `text <substring>`.
-    /// The remainder after the kind keeps its spaces.
     @MainActor
     private func find(_ selector: some Collection<String>, in root: any XCUIElementSnapshot) throws -> (any XCUIElementSnapshot)? {
-        guard let kind = selector.first, selector.count >= 2 else {
-            throw DriverError("selector must be id|label|text <value>")
-        }
-        let value = selector.dropFirst().joined(separator: " ")
-        let matches: (any XCUIElementSnapshot) -> Bool = switch kind {
-        case "id": { $0.identifier == value }
-        case "label": { $0.label == value }
-        case "text": { $0.label.localizedCaseInsensitiveContains(value) }
-        default: throw DriverError("selector kind must be id, label or text")
-        }
-        var stack: [any XCUIElementSnapshot] = [root]
-        var fallback: (any XCUIElementSnapshot)?
-        while let node = stack.popLast() {
-            if matches(node), !node.frame.isEmpty {
-                // Prefer a hittable-looking element on screen.
-                if app.frame.intersects(node.frame) { return node }
-                fallback = fallback ?? node
-            }
-            stack.append(contentsOf: node.children.reversed())
-        }
-        return fallback
+        try driver.find(selector, in: root)
     }
 
     @MainActor
     private func resolve(_ selector: some Collection<String>, timeout: TimeInterval) throws -> (CGRect, String) {
-        let deadline = Date().addingTimeInterval(timeout)
-        let text = selector.joined(separator: " ")
-        repeat {
-            if let node = try find(selector, in: snapshot()) {
-                return (node.frame, "\(name(of: node.elementType)) \(text)")
-            }
-            Thread.sleep(forTimeInterval: 0.2)
-        } while Date() < deadline
-        throw DriverError("not found after \(timeout)s: \(text)")
+        try driver.resolve(selector, timeout: timeout)
+    }
+
+    @MainActor
+    private func coordinate(_ point: CGPoint) -> XCUICoordinate {
+        driver.coordinate(point)
+    }
+
+    @MainActor
+    private func tap(at point: CGPoint) {
+        driver.tap(at: point)
     }
 
     /// Takes an explicit `--timeout <seconds>` prefix, so a selector whose
@@ -400,17 +383,6 @@ final class AgentDriverTests: XCTestCase {
             throw DriverError("usage: --timeout <seconds> <selector>")
         }
         return (Array(words.dropFirst(2)), seconds)
-    }
-
-    @MainActor
-    private func coordinate(_ point: CGPoint) -> XCUICoordinate {
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: point.x, dy: point.y))
-    }
-
-    @MainActor
-    private func tap(at point: CGPoint) {
-        coordinate(point).tap()
     }
 
     // MARK: - Multi-touch
@@ -514,59 +486,5 @@ final class AgentDriverTests: XCTestCase {
             }
         }
         throw DriverError("no alert button labelled \(label)")
-    }
-
-    // MARK: - Tree output
-
-    /// Same line shape as Scripts/sim/ax-flatten.py, so agents read one format.
-    @MainActor
-    private func flatten(_ node: any XCUIElementSnapshot, into lines: inout [String], all: Bool) {
-        let interactive: Set<XCUIElement.ElementType> = [
-            .button, .textField, .searchField, .secureTextField, .switch, .slider,
-            .cell, .link, .tab, .radioButton, .toggle, .popUpButton, .menuItem,
-        ]
-        let value = (node.value as? CustomStringConvertible)?.description ?? ""
-        let frame = node.frame
-        let interesting = !node.label.isEmpty || !value.isEmpty || !node.identifier.isEmpty
-            || interactive.contains(node.elementType)
-        if all || (interesting && frame.width > 0 && frame.height > 0) {
-            var parts = [name(of: node.elementType)]
-            if !node.label.isEmpty { parts.append(quoted(node.label)) }
-            if !value.isEmpty { parts.append("value=" + quoted(value)) }
-            if !node.identifier.isEmpty { parts.append("id=" + node.identifier) }
-            if node.isSelected { parts.append("selected") }
-            if !node.isEnabled { parts.append("disabled") }
-            parts.append(String(
-                format: "@ %g,%g %gx%g  center=(%g,%g)",
-                frame.minX.rounded(), frame.minY.rounded(), frame.width.rounded(), frame.height.rounded(),
-                frame.midX.rounded(), frame.midY.rounded()
-            ))
-            lines.append(parts.joined(separator: " "))
-        }
-        for child in node.children {
-            flatten(child, into: &lines, all: all)
-        }
-    }
-
-    private func quoted(_ text: String) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: [text], options: [.withoutEscapingSlashes])) ?? Data()
-        let array = String(data: data, encoding: .utf8) ?? "[\"\"]"
-        return String(array.dropFirst().dropLast())
-    }
-
-    private func name(of type: XCUIElement.ElementType) -> String {
-        let names: [XCUIElement.ElementType: String] = [
-            .application: "Application", .window: "Window", .other: "Other", .group: "Group",
-            .button: "Button", .staticText: "StaticText", .textField: "TextField",
-            .searchField: "SearchField", .secureTextField: "SecureTextField", .image: "Image",
-            .cell: "Cell", .link: "Link", .switch: "Switch", .toggle: "Toggle", .slider: "Slider",
-            .scrollView: "ScrollView", .table: "Table", .collectionView: "CollectionView",
-            .navigationBar: "NavigationBar", .tabBar: "TabBar", .tab: "Tab", .toolbar: "Toolbar",
-            .alert: "Alert", .sheet: "Sheet", .radioButton: "RadioButton", .popUpButton: "PopUpButton",
-            .menuItem: "MenuItem", .map: "Map", .keyboard: "Keyboard", .key: "Key",
-            .progressIndicator: "ProgressIndicator", .activityIndicator: "ActivityIndicator",
-            .webView: "WebView", .segmentedControl: "SegmentedControl", .picker: "Picker",
-        ]
-        return names[type] ?? "Element\(type.rawValue)"
     }
 }
