@@ -246,10 +246,11 @@ final class EventLayerStore {
 }
 
 /// Which Comiket's event layer the map draws: the open catalog's, or
-/// where `VectorBaseMapSwitch` is changeable the one that `defaultsKey`
-/// names, so the C104 demo can show the C109 layer. The launch argument
+/// where `TestBuildTools.isAvailable` the one that `defaultsKey` names, so
+/// the C104 demo can show the C109 layer. The launch argument
 /// `-cominavi.map.eventLayerComiket 109` sets it in Debug and Staging, and
-/// the Profile "Test Build" section in a TestFlight install. The event layer draws only with `VectorBaseMapSwitch` on.
+/// the Profile "Test Build" section in a TestFlight install with the tools.
+/// The event layer draws only on the vector map.
 enum EventLayerComiket {
     static let defaultsKey = "cominavi.map.eventLayerComiket"
     /// The Comiket whose event layer the Profile "Test Build" section can
@@ -257,9 +258,8 @@ enum EventLayerComiket {
     /// before that Comiket's catalog is out. It sets `defaultsKey`.
     static let previewComiket = 109
     /// The event day of `previewComiket` that the Test Build section asks
-    /// for, 0 for none. `applyPreviewRequest` applies it at launch, like the
-    /// vector map switch, so a choice changes nothing until the app opens
-    /// again.
+    /// for, 0 for none. `applyPreviewRequest` applies it at launch, so a
+    /// choice changes nothing until the app opens again.
     static let previewRequestKey = "cominavi.map.eventLayerPreview.requested"
     /// The event day the layer draws in place of the catalog's selected day,
     /// so a catalog with fewer days can show every day of another Comiket's
@@ -275,7 +275,7 @@ enum EventLayerComiket {
     }
 
     static func day(forCatalogDay day: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
-        guard VectorBaseMapSwitch.isChangeable(in: build, distribution: AppDistribution.atLaunch) else {
+        guard TestBuildTools.isAvailable(in: build, distribution: AppDistribution.atLaunch) else {
             return day
         }
         let override = defaults.integer(forKey: dayDefaultsKey)
@@ -296,7 +296,7 @@ enum EventLayerComiket {
     }
 
     static func number(forCatalog eventNumber: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
-        guard VectorBaseMapSwitch.isChangeable(in: build, distribution: AppDistribution.atLaunch) else {
+        guard TestBuildTools.isAvailable(in: build, distribution: AppDistribution.atLaunch) else {
             return eventNumber
         }
         let override = defaults.integer(forKey: defaultsKey)

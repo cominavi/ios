@@ -7,80 +7,96 @@ import XCTest
 final class VectorBaseMapTests: XCTestCase {
     // MARK: Switch
 
-    func testSwitchIsOffByDefaultInEveryBuild() throws {
-        let defaults = try makeDefaults()
+    /// The builds and channels a binary can run as, App Review included (a
+    /// TestFlight build without the tools, which StoreKit reports as
+    /// TestFlight).
+    private static let installations: [(AppBuildEnvironment, AppDistributionChannel?, Bool)] = [
+        (.debug, nil, false), (.staging, nil, false),
+        (.testFlight, .testFlight, true), (.testFlight, .testFlight, false),
+        (.testFlight, .appStore, false), (.testFlight, .xcode, true), (.testFlight, nil, false),
+    ]
+
+    func testSwitchIsOffByDefault() throws {
         XCTAssertFalse(VectorBaseMapSwitch.defaultValue)
-        for build in [AppBuildEnvironment.debug, .staging, .testFlight] {
-            for distribution in Self.distributions {
-                XCTAssertFalse(
-                    VectorBaseMapSwitch.isEnabled(build: build, distribution: distribution, defaults: defaults),
-                    "\(build) \(String(describing: distribution))"
-                )
-            }
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: try makeDefaults()))
+    }
+
+    /// The owner's decision: one binary for internal and external testers
+    /// and the App Store, with the vector map as a user setting in every
+    /// build. The Profile setting takes effect at the next launch in every
+    /// build and channel, App Store included, and no launch forgets it.
+    func testEveryBuildAndChannelHonoursTheSettingAtTheNextLaunch() throws {
+        for (build, distribution, tools) in Self.installations {
+            let name = "\(build) \(String(describing: distribution)) tools \(tools)"
+            let defaults = try makeDefaults()
+            defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
+            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), "not before launch, \(name)")
+            Self.launch(build, distribution, tools, defaults)
+            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
+            // A second launch keeps it.
+            Self.launch(build, distribution, tools, defaults)
+            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
+
+            defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
+            Self.launch(build, distribution, tools, defaults)
+            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
         }
     }
 
-    func testDebugAndStagingCanTurnTheSwitchOn() throws {
+    /// The App Store build (a TestFlight build without the tools, installed
+    /// from the App Store): off by default, on after the user turns the
+    /// setting on and opens the app again, and then the vector map for C109
+    /// and the raster map for a catalog without a registration (#91).
+    func testTheAppStoreBuildDefaultsOffAndHonoursTheSetting() throws {
         let defaults = try makeDefaults()
-        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
-        for build in [AppBuildEnvironment.debug, .staging] {
-            for distribution in Self.distributions {
-                XCTAssertTrue(VectorBaseMapSwitch.isChangeable(in: build, distribution: distribution))
-                XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: build, distribution: distribution, defaults: defaults))
-            }
-        }
+        Self.launch(.testFlight, .appStore, false, defaults)
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults))
+
+        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
+        Self.launch(.testFlight, .appStore, false, defaults)
+        let switchIsOn = VectorBaseMapSwitch.isEnabled(defaults: defaults)
+        XCTAssertTrue(switchIsOn)
+        let registered = { (comiketNo: Int) in TableRegistration.bundled(comiketNo: comiketNo) != nil }
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(forComiket: 109, switchIsOn: switchIsOn, hasRegistration: registered))
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(forComiket: 105, switchIsOn: switchIsOn, hasRegistration: registered))
     }
 
-    /// The TestFlight binary is the one the App Store ships (#87): only a
-    /// build with the test build tools, installed from TestFlight (or Xcode),
-    /// shows and honours the switch. App Review runs in the sandbox, which
-    /// StoreKit reports as TestFlight, so a build without the tools must stay
-    /// off there too.
-    func testTestFlightBuildHonoursTheSwitchOnlyWithTheToolsAndFromTestFlight() throws {
-        let defaults = try makeDefaults()
-        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
+    /// The Test Build section (the event layer preview) stays a test tool: it
+    /// shows only in a build with the tools that TestFlight or Xcode
+    /// installed. App Review runs in the sandbox, which StoreKit reports as
+    /// TestFlight, so a build without the tools must not show it there.
+    func testTheEventLayerPreviewNeedsTheToolsAndTestFlight() {
         let expected: [AppDistributionChannel?: Bool] = [.testFlight: true, .xcode: true, .appStore: false, nil: false]
         for tools in [true, false] {
             for (distribution, isOn) in expected {
-                let name = "tools \(tools) \(String(describing: distribution))"
                 XCTAssertEqual(
-                    VectorBaseMapSwitch.isChangeable(in: .testFlight, distribution: distribution, testBuildTools: tools),
+                    TestBuildTools.isAvailable(in: .testFlight, distribution: distribution, testBuildTools: tools),
                     isOn && tools,
-                    name
-                )
-                XCTAssertEqual(
-                    VectorBaseMapSwitch.isEnabled(
-                        build: .testFlight, distribution: distribution, defaults: defaults, testBuildTools: tools),
-                    isOn && tools,
-                    name
+                    "tools \(tools) \(String(describing: distribution))"
                 )
             }
         }
-        // Debug and Staging keep the tools without the condition.
         for build in [AppBuildEnvironment.debug, .staging] {
-            XCTAssertTrue(VectorBaseMapSwitch.isChangeable(in: build, distribution: nil, testBuildTools: false))
+            XCTAssertTrue(TestBuildTools.isAvailable(in: build, distribution: nil, testBuildTools: false))
         }
     }
 
-    /// A build without the tools forgets every choice a TestFlight build
-    /// with them stored, even where StoreKit says TestFlight (App Review).
-    func testABuildWithoutTheToolsForgetsTheTestBuildChoices() throws {
+    /// A build without the tools forgets the event layer choices that a
+    /// TestFlight build with them stored, even where StoreKit says
+    /// TestFlight, and keeps the vector map setting.
+    func testABuildWithoutTheToolsForgetsOnlyTheEventLayerChoices() throws {
         let defaults = try makeDefaults()
         defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
         defaults.set(2, forKey: EventLayerComiket.previewRequestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
-        XCTAssertTrue(defaults.bool(forKey: VectorBaseMapSwitch.defaultsKey))
+        Self.launch(.testFlight, .testFlight, true, defaults)
         XCTAssertEqual(defaults.integer(forKey: EventLayerComiket.defaultsKey), EventLayerComiket.previewComiket)
 
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: false)
-        for key in [
-            VectorBaseMapSwitch.requestKey, VectorBaseMapSwitch.defaultsKey,
-            EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey,
-        ] {
+        Self.launch(.testFlight, .testFlight, false, defaults)
+        for key in [EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey] {
             XCTAssertNil(defaults.object(forKey: key), key)
         }
-        XCTAssertFalse(
-            VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: false))
+        XCTAssertTrue(defaults.bool(forKey: VectorBaseMapSwitch.requestKey))
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults))
     }
 
     /// The unit tests run the Debug build, which never sets the condition.
@@ -104,32 +120,9 @@ final class VectorBaseMapTests: XCTestCase {
     func testLaunchArgumentStringsTurnTheSwitchOnAndOff() throws {
         let defaults = try makeDefaults()
         defaults.set("YES", forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .debug, distribution: nil, defaults: defaults))
+        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults))
         defaults.set("NO", forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .debug, distribution: nil, defaults: defaults))
-    }
-
-    /// The Settings toggle stores a request; launch copies it to the switch,
-    /// and an App Store install forgets both.
-    func testSettingsRequestTakesEffectAtLaunch() throws {
-        let defaults = try makeDefaults()
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
-        XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey), "no request leaves the switch alone")
-
-        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true))
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true))
-
-        defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true))
-
-        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .appStore, defaults: defaults)
-        XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.requestKey))
-        XCTAssertNil(defaults.object(forKey: VectorBaseMapSwitch.defaultsKey))
+        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults))
     }
 
     /// The Test Build section's event layer day takes effect at launch: the
@@ -142,7 +135,7 @@ final class VectorBaseMapTests: XCTestCase {
 
         defaults.set(3, forKey: EventLayerComiket.previewRequestKey)
         XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2, "not before launch")
-        VectorBaseMapSwitch.applyRequest(build: .debug, distribution: nil, defaults: defaults)
+        Self.launch(.debug, nil, false, defaults)
         XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 109)
         XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 3)
         // A TestFlight build whose channel is unknown at launch (as in this
@@ -151,16 +144,24 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .testFlight, defaults: defaults), 2)
 
         defaults.set(0, forKey: EventLayerComiket.previewRequestKey)
-        VectorBaseMapSwitch.applyRequest(build: .debug, distribution: nil, defaults: defaults)
+        Self.launch(.debug, nil, false, defaults)
         XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 108)
         XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2)
 
         defaults.set(1, forKey: EventLayerComiket.previewRequestKey)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .testFlight, defaults: defaults, testBuildTools: true)
-        VectorBaseMapSwitch.applyRequest(build: .testFlight, distribution: .appStore, defaults: defaults)
+        Self.launch(.testFlight, .testFlight, true, defaults)
+        Self.launch(.testFlight, .appStore, false, defaults)
         for key in [EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey] {
             XCTAssertNil(defaults.object(forKey: key), key)
         }
+    }
+
+    /// What `ComiNaviApp` does at launch.
+    private static func launch(
+        _ build: AppBuildEnvironment, _ distribution: AppDistributionChannel?, _ tools: Bool, _ defaults: UserDefaults
+    ) {
+        VectorBaseMapSwitch.applyRequest(defaults: defaults)
+        TestBuildTools.applyRequests(build: build, distribution: distribution, defaults: defaults, testBuildTools: tools)
     }
 
     /// The remembered channel belongs to one installation: an App Store
@@ -180,8 +181,6 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual(AppDistributionChannel(.sandbox), .testFlight)
         XCTAssertEqual(AppDistributionChannel(.xcode), .xcode)
     }
-
-    private static let distributions: [AppDistributionChannel?] = [.appStore, .testFlight, .xcode, nil]
 
     // MARK: Base map and labels
 

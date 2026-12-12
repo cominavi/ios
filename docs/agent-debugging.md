@@ -188,8 +188,10 @@ builds only.
 
 The interactive map can draw the venue from our vector base map
 (`docs/design/map-vector.md`, cominavi/cominavi#79) instead of the official
-raster artwork. The switch is off by default, and only Debug and Staging
-builds read it (`VectorBaseMapSwitch`). The map reads it when it is created.
+raster artwork. The switch (`VectorBaseMapSwitch`) is off by default; users
+turn it on with Profile > Map > New Map (Beta), in every build, and it takes
+effect at the next launch. In Debug and Staging, the launch argument below
+turns it on for one launch. The map reads it when it is created.
 
 ```sh
 $S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap YES

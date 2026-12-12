@@ -25,7 +25,7 @@ struct ProfileRootScreen: View {
     @State private var notificationsLoadedFor: String?
     @AppStorage(SharedLocationClipboardImporter.enabledDefaultsKey)
     private var checksClipboard = false
-    @State private var showsVectorMapPreview = VectorBaseMapSwitch.isChangeable
+    @State private var showsTestBuildSection = TestBuildTools.isAvailable
 
     private let colorLabels = AppData.favoriteColorLabelStore
 
@@ -123,6 +123,7 @@ struct ProfileRootScreen: View {
             notificationsSection
             favoritesSection
             toolsSection
+            VectorMapSettingSection()
             generalSection
             Section {
                 NavigationLink {
@@ -140,8 +141,8 @@ struct ProfileRootScreen: View {
                 }
                 .accessibilityIdentifier("profile-storage")
             }
-            if showsVectorMapPreview {
-                VectorMapPreviewSection()
+            if showsTestBuildSection {
+                TestBuildSection()
             }
             supportSection
         }
@@ -186,7 +187,7 @@ struct ProfileRootScreen: View {
             await resumeCirclemsLink()
         }
         .task {
-            showsVectorMapPreview = await VectorMapPreviewSection.isShown()
+            showsTestBuildSection = await TestBuildSection.isShown()
         }
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
