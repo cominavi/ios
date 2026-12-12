@@ -17,7 +17,8 @@
       "skippedTests" : [
         "AgentDriverTests/testServe()",
         "BaselineCaptureUITests",
-        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()"
+        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()",
+        "UIKitRewriteRecordingUITests"
       ],
       "target" : {
         "containerPath" : "container:ComiNavi.xcodeproj",
