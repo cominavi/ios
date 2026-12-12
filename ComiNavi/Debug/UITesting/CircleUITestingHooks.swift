@@ -10,7 +10,8 @@ import os
 ///
 /// - `-cominavi-ui-testing-open-circle <catalog circle id>[,<id>]`: once
 ///   Explore has loaded, push the details of the circle with that catalog ID
-///   (for a combined a+b space, either member's ID opens the pair). It
+///   (for a combined a+b space, either member's ID opens the pair; two IDs
+///   must both belong to that one pair). It
 ///   implies the Explore tab unless `-cominavi-ui-testing-initial-tab` names
 ///   another one.
 /// - `-cominavi-ui-testing-circle-load hold|fail-image`: `hold` keeps every
@@ -41,10 +42,11 @@ enum CircleUITestingHooks {
 
     static func parseOpenCircleIDs(arguments: [String]) -> [Int] {
         guard let rawValue = value(of: openCircleArgument, in: arguments) else { return [] }
-        let ids = rawValue.split(separator: ",").map {
+        // Empty components are kept, so "57,,58" has an empty ID and fails.
+        let ids = rawValue.split(separator: ",", omittingEmptySubsequences: false).map {
             Int($0.trimmingCharacters(in: .whitespaces))
         }
-        guard !ids.isEmpty, ids.allSatisfy({ ($0 ?? 0) > 0 }) else {
+        guard (1...2).contains(ids.count), ids.allSatisfy({ ($0 ?? 0) > 0 }) else {
             invalid(openCircleArgument, rawValue, expected: "catalog circle IDs such as 9719 or 57,58")
         }
         return ids.compactMap { $0 }
@@ -67,20 +69,21 @@ enum CircleUITestingHooks {
     @MainActor private static var didOpenCircle = false
 
     /// The Explore circle to push, once per launch: a later Explore appearance
-    /// (after the person goes back) does not push it again.
+    /// (after the person goes back) does not push it again. An empty list
+    /// (Explore has not loaded) consumes nothing. The app stops when no
+    /// Explore entry holds every requested ID.
     @MainActor
     static func takeCircleToOpen(from circles: [ExploreCircle]) -> ExploreCircle? {
-        guard !didOpenCircle, let firstID = openCircleIDs.first else { return nil }
-        didOpenCircle = true
-        guard let circle = circles.first(where: { candidate in
-            candidate.circles.contains { $0.id == firstID }
-        }) else {
-            log.error("No Explore circle has catalog ID \(firstID, privacy: .public)")
+        guard !didOpenCircle, !openCircleIDs.isEmpty, !circles.isEmpty else {
             return nil
         }
-        let missing = openCircleIDs.filter { id in !circle.circles.contains { $0.id == id } }
-        if !missing.isEmpty {
-            log.error("Catalog IDs \(missing.map(String.init).joined(separator: ","), privacy: .public) are not in the same space as \(firstID, privacy: .public)")
+        didOpenCircle = true
+        guard let circle = circles.first(where: { candidate in
+            openCircleIDs.allSatisfy { id in candidate.circles.contains { $0.id == id } }
+        }) else {
+            let ids = openCircleIDs.map(String.init).joined(separator: ",")
+            log.error("No Explore circle holds catalog IDs \(ids, privacy: .public)")
+            fatalError("\(openCircleArgument): no Explore circle holds catalog IDs \(ids)")
         }
         return circle
     }
