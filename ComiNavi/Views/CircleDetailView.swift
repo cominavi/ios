@@ -23,6 +23,8 @@ struct CircleDetailView: View {
     @State private var isShowingSignIn = false
     @State private var headerHeight: CGFloat = 0
     @State private var isHeaderScrolledAway = false
+    /// The bar and the sheets with `CircleDetailUIKitSwitch` on.
+    @State private var screenModel: CircleDetailScreenModel
 
     init(
         circle: CirclemsDataSchema.ComiketCircleWC,
@@ -41,6 +43,7 @@ struct CircleDetailView: View {
             circle: circle,
             dataSource: dataSource
         ))
+        _screenModel = State(initialValue: CircleDetailScreenModel(title: Self.title(of: circle)))
     }
 
     init(
@@ -61,6 +64,7 @@ struct CircleDetailView: View {
             circles: circles,
             dataSource: dataSource
         ))
+        _screenModel = State(initialValue: CircleDetailScreenModel(title: Self.title(of: self.circles[0])))
     }
 
     private var circle: CirclemsDataSchema.ComiketCircleWC { circles[0] }
@@ -71,36 +75,82 @@ struct CircleDetailView: View {
     }
 
     var body: some View {
-        pageBehavior(
-            ScrollView {
-                sections(
-                    onShowDataSources: { isShowingDataSources = true },
-                    onSignIn: { isShowingSignIn = true }
+        if CircleDetailUIKitSwitch.isEnabled {
+            hostedBody
+        } else {
+            pageBehavior(
+                ScrollView {
+                    sections(
+                        onShowDataSources: { isShowingDataSources = true },
+                        onSignIn: { isShowingSignIn = true }
+                    )
+                }
+                // The header already shows the name and address, so the bar repeats
+                // them only once the header has scrolled out of view.
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    headerHeight > 0
+                        && geometry.contentOffset.y + geometry.contentInsets.top > headerHeight
+                } action: { _, isScrolledAway in
+                    isHeaderScrolledAway = isScrolledAway
+                }
+                .background(Color(uiColor: .systemGroupedBackground))
+                .modifier(
+                    CircleDetailNavigationTitle(
+                        title: Self.title(of: circle),
+                        subtitle: navigationSubtitle,
+                        isVisible: isHeaderScrolledAway
+                    )
                 )
-            }
-            // The header already shows the name and address, so the bar repeats
-            // them only once the header has scrolled out of view.
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                headerHeight > 0
-                    && geometry.contentOffset.y + geometry.contentInsets.top > headerHeight
-            } action: { _, isScrolledAway in
-                isHeaderScrolledAway = isScrolledAway
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .modifier(
-                CircleDetailNavigationTitle(
-                    title: Self.title(of: circle),
-                    subtitle: navigationSubtitle,
-                    isVisible: isHeaderScrolledAway
+                // The labeled Favorite button under the header is the one favorite
+                // control on this screen, so the bar does not repeat it as a star.
+                .navigationBarTitleDisplayMode(.inline),
+                isShowingDataSources: $isShowingDataSources,
+                isShowingSignIn: $isShowingSignIn
+            )
+            .accessibilityIdentifier("circle-detail-screen")
+        }
+    }
+
+    /// The page with `CircleDetailUIKitSwitch` on: the same chrome, sheets
+    /// and loads around `CircleDetailViewController`, which hosts the same
+    /// sections. The controller sets the screen's identifier itself.
+    private var hostedBody: some View {
+        let screenModel = screenModel
+        return pageBehavior(
+            CircleDetailHostedPage(
+                model: screenModel,
+                headerHeight: headerHeight,
+                content: sections(
+                    onShowDataSources: { screenModel.isShowingDataSources = true },
+                    onSignIn: { screenModel.isShowingSignIn = true },
+                    onOpenTag: { screenModel.openTag($0) }
                 )
             )
-            // The labeled Favorite button under the header is the one favorite
-            // control on this screen, so the bar does not repeat it as a star.
-            .navigationBarTitleDisplayMode(.inline),
-            isShowingDataSources: $isShowingDataSources,
-            isShowingSignIn: $isShowingSignIn
+            .ignoresSafeArea()
+            .modifier(
+                CircleDetailNavigationTitle(
+                    title: screenModel.title,
+                    subtitle: screenModel.subtitle,
+                    isVisible: screenModel.isHeaderScrolledAway
+                )
+            )
+            .navigationBarTitleDisplayMode(.inline)
+            // The hosted sections are outside this NavigationStack, so a tag
+            // chip cannot push with a NavigationLink; it sets the model.
+            .navigationDestination(item: Bindable(screenModel).openedTag) { tag in
+                ExploreTagPage(
+                    tag: tag,
+                    day: circle.day ?? 1,
+                    dataSource: dataSource,
+                    favoriteColorLabelStore: favoriteColorLabelStore
+                )
+            },
+            isShowingDataSources: Bindable(screenModel).isShowingDataSources,
+            isShowingSignIn: Bindable(screenModel).isShowingSignIn
         )
-        .accessibilityIdentifier("circle-detail-screen")
+        .onChange(of: navigationSubtitle, initial: true) { _, subtitle in
+            screenModel.subtitle = subtitle
+        }
     }
 
     /// The scrolling content of the page, top to bottom. `onOpenTag` nil
