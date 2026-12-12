@@ -6,8 +6,8 @@
 #
 # It builds the Debug app and the UI tests once into build/BaselineDerivedData,
 # fixes the simulator's status bar (9:41, full battery, full bars), runs
-# ComiNaviUITests/BaselineCaptureUITests with test timeouts off, and prints a
-# summary. The PNGs and their sidecar JSON files go to
+# ComiNaviUITests/BaselineCaptureUITests with test timeouts off once per
+# appearance, and prints a summary. The PNGs and their sidecar JSON files go to
 #
 #   <out>/<device>/<lang>-<appearance>[-<content size>]/<state>.png
 #
@@ -41,8 +41,9 @@
 #   DEVELOPER_DIR            Xcode to use (default: the newest in /Applications)
 #
 # Exit status: 0 when every selected state was shot, 1 when a state failed
-# (see <state>.failed.txt and .failed.png next to the PNGs), 2 on a build
-# failure, 3 on a usage problem.
+# (see <state>.failed.txt and .failed.png next to the PNGs) or an appearance's
+# test run wrote no shot (the state and test filters selected nothing), 2 on a
+# build failure, 3 on a usage problem.
 
 set -euo pipefail
 {
@@ -77,6 +78,14 @@ while [[ $# -gt 0 ]]; do
     --no-build) build=0; shift ;;
     -h|--help) usage 0 ;;
     *) echo "Unknown option: $1" >&2; usage ;;
+  esac
+done
+
+IFS=',' read -r -a appearance_list <<<"${appearances:-light,dark}"
+for appearance in "${appearance_list[@]}"; do
+  case "${appearance}" in
+    light|dark) ;;
+    *) echo "Unknown appearance '${appearance}'; use light, dark." >&2; exit 3 ;;
   esac
 done
 
@@ -170,12 +179,6 @@ xcrun simctl status_bar "${udid}" override --time 9:41 --dataNetwork wifi --wifi
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 trap 'xcrun simctl status_bar "${udid}" clear >/dev/null 2>&1 || true' EXIT
 
-# The first appearance, set from the host. The tests set it too
-# (XCUIDevice.shared.appearance), but on iOS 27.2 apps launched in the first
-# minute after that switch still came up in the old appearance.
-first_appearance="${appearances%%,*}"
-xcrun simctl ui "${udid}" appearance "${first_appearance:-light}"
-
 only=()
 if [[ ${#tests[@]} -eq 0 ]]; then
   only=(-only-testing:ComiNaviUITests/BaselineCaptureUITests)
@@ -190,33 +193,55 @@ fi
 export TEST_RUNNER_BASELINE_DIR="${out}"
 export TEST_RUNNER_BASELINE_STATES="${states}"
 export TEST_RUNNER_BASELINE_LANGUAGES="${languages}"
-export TEST_RUNNER_BASELINE_APPEARANCES="${appearances}"
 export TEST_RUNNER_BASELINE_CONTENT_SIZE="${content_size}"
 export TEST_RUNNER_BASELINE_EXTRA_ARGS="${extra_args}"
 export TEST_RUNNER_BASELINE_COMMIT="${commit}"
 export TEST_RUNNER_BASELINE_DEVICE="${device}"
 
-started=$SECONDS
 status=0
-# Test timeouts are off: one method shoots its group in every language and
-# appearance, which takes longer than any per-test allowance.
-xcodebuild "${common[@]}" \
-  -testPlan UIFull \
-  "${only[@]}" \
-  -resultBundlePath "${run_dir}/result.xcresult" \
-  -enableCodeCoverage NO \
-  -collect-test-diagnostics never \
-  -parallel-testing-enabled NO \
-  -test-timeouts-enabled NO \
-  test-without-building >"${run_dir}/test.log" 2>&1 || status=$?
+empty=()
+# One test run per appearance, each set from the host first and passed as the
+# run's only BASELINE_APPEARANCES. The tests set it too
+# (XCUIDevice.shared.appearance), but on iOS 27.2 apps launched in the first
+# minute after that switch still came up in the old appearance.
+for appearance in "${appearance_list[@]}"; do
+  xcrun simctl ui "${udid}" appearance "${appearance}"
+  export TEST_RUNNER_BASELINE_APPEARANCES="${appearance}"
+  marker="${run_dir}/${appearance}.started"
+  touch "${marker}"
+  started=$SECONDS
+  pass_status=0
+  # Test timeouts are off: one method shoots its group in every language,
+  # which takes longer than any per-test allowance.
+  xcodebuild "${common[@]}" \
+    -testPlan UIFull \
+    "${only[@]}" \
+    -resultBundlePath "${run_dir}/result-${appearance}.xcresult" \
+    -enableCodeCoverage NO \
+    -collect-test-diagnostics never \
+    -parallel-testing-enabled NO \
+    -test-timeouts-enabled NO \
+    test-without-building >"${run_dir}/test-${appearance}.log" 2>&1 || pass_status=$?
+  # The shots this run wrote: PNGs newer than the marker, without failure
+  # screenshots and alternates.
+  shots="$(find "${out}" -path "${out}/_runs" -prune -o -type f -name '*.png' \
+    ! -name '*.failed*' ! -name '*.alt*' -newer "${marker}" -print | wc -l | tr -d ' ')"
+  echo "${appearance}: tests ran in $((SECONDS - started))s (xcodebuild exit ${pass_status}), ${shots} shots. Log: ${run_dir}/test-${appearance}.log"
+  if [[ "${pass_status}" -ne 0 ]]; then
+    status="${pass_status}"
+  fi
+  if [[ "${shots}" -eq 0 ]]; then
+    empty+=("${appearance}")
+  fi
+done
 
-echo "Tests ran in $((SECONDS - started))s (xcodebuild exit ${status}). Log: ${run_dir}/test.log"
-
-python3 -I - "${out}" "${status}" <<'PY'
+empty_list="$(IFS=','; echo "${empty[*]-}")"
+python3 -I - "${out}" "${status}" "${empty_list}" <<'PY'
 import json, sys
 from pathlib import Path
 
 out, status = Path(sys.argv[1]), int(sys.argv[2])
+empty = [a for a in sys.argv[3].split(",") if a]
 rows, failed, unsettled, timings = [], [], [], []
 for folder in sorted(p for p in out.glob("*/*") if p.is_dir() and not p.parts[-2].startswith("_")):
     shots = [p for p in folder.glob("*.png") if ".failed" not in p.name and ".alt" not in p.name]
@@ -251,9 +276,9 @@ if failed:
     print(f"\nFailed states ({len(failed)}); see <state>.failed.txt and .failed.png:")
     for name in sorted(failed):
         print(f"  {name}")
-if not rows and status != 0:
-    print("\nNo shots were written. Check the test log.")
-sys.exit(1 if failed or status != 0 else 0)
+if empty:
+    print(f"\nNo shots were written in {', '.join(empty)}. Check --states, --test and the test log.")
+sys.exit(1 if failed or empty or status != 0 else 0)
 PY
 
 }
