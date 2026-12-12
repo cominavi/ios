@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Compare two screenshot baselines (docs/uikit-baseline.md), state by state.
+#
+#   Scripts/uikit-baseline/compare <baseline-dir> <candidate-dir> [options]
+#
+# The comparison is Scripts/uikit-baseline/compare.swift (ImageIO and
+# CoreGraphics, no other dependencies). This wrapper builds it with
+# optimizations into build/uikit-baseline/ when the source is newer, because
+# an interpreted run is far too slow for hundreds of full-screen images.
+# Run with --help for the options, the thresholds and the defaults
+# (per-channel delta 8/255, at most 0.1 % of unmasked pixels).
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source_file="${root}/Scripts/uikit-baseline/compare.swift"
+binary="${root}/build/uikit-baseline/compare"
+
+if [[ ! -x "${binary}" || "${source_file}" -nt "${binary}" ]]; then
+  mkdir -p "$(dirname "${binary}")"
+  xcrun swiftc -O -o "${binary}.tmp" "${source_file}" >&2
+  mv "${binary}.tmp" "${binary}"
+fi
+exec "${binary}" "$@"

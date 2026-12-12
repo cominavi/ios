@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# Shoot the screenshot baseline of the Map screen and the circle details page
+# (docs/uikit-baseline.md) on one simulator.
+#
+#   COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture [options]
+#
+# It builds the Debug app and the UI tests once into build/BaselineDerivedData,
+# fixes the simulator's status bar (9:41, full battery, full bars), runs
+# ComiNaviUITests/BaselineCaptureUITests with test timeouts off, and prints a
+# summary. The PNGs and their sidecar JSON files go to
+#
+#   <out>/<device>/<lang>-<appearance>[-<content size>]/<state>.png
+#
+# The default <out> is build/uikit-rewrite/baseline/<git short sha>[-<label>]
+# next to the main checkout (the folder that holds this repository's main
+# working tree), never inside the repository: the images contain catalog
+# artwork, and this repository is public.
+#
+# Options:
+#   --label <label>         appended to the default output folder name
+#   --out <dir>             output folder (overrides the default)
+#   --states <list>         comma-separated ids or id prefixes (M22, C1,
+#                           M22-map-sheet-ab), or @layout for the
+#                           layout-sensitive states; default: all 77
+#   --languages <list>      en,ja,zh-Hans (default: all three)
+#   --appearances <list>    light,dark (default: both)
+#   --content-size <name>   a UIContentSizeCategory name, such as
+#                           AccessibilityXL; default: L, passed explicitly
+#   --extra-args "<args>"   app launch arguments appended last, such as the
+#                           debug switch that turns on a UIKit screen
+#   --test <method>         one BaselineCaptureUITests method, such as
+#                           testMapSearch (repeatable); default: all
+#   --no-build              reuse the last build in build/BaselineDerivedData
+#   -h, --help              this text
+#
+# Environment:
+#   COMINAVI_SIM_UDID        the simulator to shoot on (required). Use your
+#                            own; the script boots it but never deletes it.
+#   COMINAVI_BASELINE_ROOT   parent of the default output folders
+#   COMINAVI_BASELINE_DERIVED  DerivedData (default: build/BaselineDerivedData)
+#   DEVELOPER_DIR            Xcode to use (default: the newest in /Applications)
+#
+# Exit status: 0 when every selected state was shot, 1 when a state failed
+# (see <state>.failed.txt and .failed.png next to the PNGs), 2 on a build
+# failure, 3 on a usage problem.
+
+set -euo pipefail
+{
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "${root}"
+
+usage() {
+  awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
+  exit "${1:-3}"
+}
+
+label=""
+out=""
+states=""
+languages=""
+appearances=""
+content_size=""
+extra_args=""
+tests=()
+build=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --label) label="${2:?--label needs a value}"; shift 2 ;;
+    --out) out="${2:?--out needs a folder}"; shift 2 ;;
+    --states) states="${2:?--states needs a list}"; shift 2 ;;
+    --languages) languages="${2:?--languages needs a list}"; shift 2 ;;
+    --appearances) appearances="${2:?--appearances needs a list}"; shift 2 ;;
+    --content-size) content_size="${2:?--content-size needs a name}"; shift 2 ;;
+    --extra-args) extra_args="${2?--extra-args needs a value}"; shift 2 ;;
+    --test) tests+=("${2:?--test needs a method name}"); shift 2 ;;
+    --no-build) build=0; shift ;;
+    -h|--help) usage 0 ;;
+    *) echo "Unknown option: $1" >&2; usage ;;
+  esac
+done
+
+udid="${COMINAVI_SIM_UDID:-}"
+if [[ -z "${udid}" ]]; then
+  echo "Set COMINAVI_SIM_UDID to the simulator to shoot on." >&2
+  exit 3
+fi
+
+if [[ -z "${DEVELOPER_DIR:-}" ]]; then
+  newest="$(
+    for app in /Applications/Xcode*.app; do
+      plist="${app}/Contents/Info.plist"
+      [[ -f "${plist}" && -d "${app}/Contents/Developer" ]] || continue
+      echo "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${plist}") ${app}"
+    done | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 | cut -d' ' -f2-
+  )"
+  if [[ -n "${newest}" ]]; then
+    export DEVELOPER_DIR="${newest}/Contents/Developer"
+  fi
+fi
+
+# The device type's name, such as iPhone-17-Pro, names the device folder.
+device="$(
+  xcrun simctl list -j devices devicetypes | python3 -I -c '
+import json, re, sys
+data = json.load(sys.stdin)
+udid = sys.argv[1]
+names = {t["identifier"]: t["name"] for t in data["devicetypes"]}
+for devices in data["devices"].values():
+    for device in devices:
+        if device["udid"] == udid:
+            name = names.get(device.get("deviceTypeIdentifier", ""), device["name"])
+            print(re.sub(r"[^A-Za-z0-9._-]+", "-", name))
+            sys.exit(0)
+sys.exit(1)
+' "${udid}"
+)" || { echo "No simulator with UDID ${udid}." >&2; exit 3; }
+
+sha="$(git rev-parse --short HEAD)"
+commit="${sha}"
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  commit="${sha}-dirty"
+fi
+if [[ -z "${out}" ]]; then
+  common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  baseline_root="${COMINAVI_BASELINE_ROOT:-$(dirname "$(dirname "${common_dir}")")/build/uikit-rewrite/baseline}"
+  out="${baseline_root}/${sha}${label:+-${label}}"
+fi
+mkdir -p "${out}/_runs"
+out="$(cd "${out}" && pwd)"
+stamp="$(date +%Y%m%d-%H%M%S)"
+run_dir="${out}/_runs/${stamp}"
+mkdir -p "${run_dir}"
+
+derived="${COMINAVI_BASELINE_DERIVED:-${root}/build/BaselineDerivedData}"
+packages="${root}/build/SourcePackages"
+common=(
+  -project ComiNavi.xcodeproj
+  -scheme ComiNavi
+  -configuration Debug
+  -destination "platform=iOS Simulator,id=${udid}"
+  -derivedDataPath "${derived}"
+  -clonedSourcePackagesDirPath "${packages}"
+  -onlyUsePackageVersionsFromResolvedFile
+  -skipPackagePluginValidation
+  -skipMacroValidation
+  CODE_SIGN_IDENTITY=-
+)
+
+echo "Xcode:   $(xcodebuild -version | head -1)"
+echo "Device:  ${device} (${udid})"
+echo "Commit:  ${commit}"
+echo "Output:  ${out}"
+
+xcrun simctl boot "${udid}" >/dev/null 2>&1 || true
+xcrun simctl bootstatus "${udid}" -b >/dev/null 2>&1 || true
+
+if [[ "${build}" -eq 1 ]]; then
+  started=$SECONDS
+  if ! xcodebuild "${common[@]}" build-for-testing >"${run_dir}/build.log" 2>&1; then
+    echo "BUILD FAILED. Log: ${run_dir}/build.log"
+    grep -E '(error|fatal error):' "${run_dir}/build.log" | sort -u | head -40
+    exit 2
+  fi
+  echo "Built in $((SECONDS - started))s"
+fi
+
+# A fixed status bar: the clock and the battery are in every shot.
+xcrun simctl status_bar "${udid}" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+  --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+trap 'xcrun simctl status_bar "${udid}" clear >/dev/null 2>&1 || true' EXIT
+
+# The first appearance, set from the host. The tests set it too
+# (XCUIDevice.shared.appearance), but on iOS 27.2 apps launched in the first
+# minute after that switch still came up in the old appearance.
+first_appearance="${appearances%%,*}"
+xcrun simctl ui "${udid}" appearance "${first_appearance:-light}"
+
+only=()
+if [[ ${#tests[@]} -eq 0 ]]; then
+  only=(-only-testing:ComiNaviUITests/BaselineCaptureUITests)
+else
+  for method in "${tests[@]}"; do
+    only+=("-only-testing:ComiNaviUITests/BaselineCaptureUITests/${method}")
+  done
+fi
+
+# xcodebuild passes a TEST_RUNNER_ variable to the test runner without the
+# prefix (BaselineConfiguration reads them).
+export TEST_RUNNER_BASELINE_DIR="${out}"
+export TEST_RUNNER_BASELINE_STATES="${states}"
+export TEST_RUNNER_BASELINE_LANGUAGES="${languages}"
+export TEST_RUNNER_BASELINE_APPEARANCES="${appearances}"
+export TEST_RUNNER_BASELINE_CONTENT_SIZE="${content_size}"
+export TEST_RUNNER_BASELINE_EXTRA_ARGS="${extra_args}"
+export TEST_RUNNER_BASELINE_COMMIT="${commit}"
+export TEST_RUNNER_BASELINE_DEVICE="${device}"
+
+started=$SECONDS
+status=0
+# Test timeouts are off: one method shoots its group in every language and
+# appearance, which takes longer than any per-test allowance.
+xcodebuild "${common[@]}" \
+  -testPlan UIFull \
+  "${only[@]}" \
+  -resultBundlePath "${run_dir}/result.xcresult" \
+  -enableCodeCoverage NO \
+  -collect-test-diagnostics never \
+  -parallel-testing-enabled NO \
+  -test-timeouts-enabled NO \
+  test-without-building >"${run_dir}/test.log" 2>&1 || status=$?
+
+echo "Tests ran in $((SECONDS - started))s (xcodebuild exit ${status}). Log: ${run_dir}/test.log"
+
+python3 -I - "${out}" "${status}" <<'PY'
+import json, sys
+from pathlib import Path
+
+out, status = Path(sys.argv[1]), int(sys.argv[2])
+rows, failed, unsettled, timings = [], [], [], []
+for folder in sorted(p for p in out.glob("*/*") if p.is_dir() and not p.parts[-2].startswith("_")):
+    shots = [p for p in folder.glob("*.png") if ".failed" not in p.name and ".alt" not in p.name]
+    failures = sorted(folder.glob("*.failed.txt"))
+    for sidecar in sorted(folder.glob("*.json")):
+        meta = json.loads(sidecar.read_text())
+        timings.append((f"{folder.relative_to(out)}/{sidecar.stem}", meta.get("reachSeconds"), meta.get("settleSeconds"),
+                        meta.get("settled", True), meta.get("capturedAt", "")))
+        # A state shot without the settle loop has alternates instead.
+        if not meta.get("settled", True) and not meta.get("alternates"):
+            unsettled.append(f"{folder.relative_to(out)}/{sidecar.stem}")
+    rows.append((str(folder.relative_to(out)), len(shots), len(failures)))
+    failed += [f"{folder.relative_to(out)}/{p.name.removesuffix('.failed.txt')}" for p in failures]
+
+print()
+if timings:
+    # Reach: the launch (if any) and the steps; settle: the settle loop.
+    width = max(len(t[0]) for t in timings)
+    print(f"{'state':<{width}} {'reach s':>8} {'settle s':>9}  captured")
+    for name, reach, settle, settled, captured in timings:
+        reach = "-" if reach is None else f"{reach:.1f}"
+        settle = "-" if settle is None else f"{settle:.1f}" + ("" if settled else " (cap)")
+        print(f"{name:<{width}} {reach:>8} {settle:>9}  {captured}")
+    print()
+print(f"{'folder':<40} {'shots':>6} {'failed':>7}")
+for name, shots, failures in rows:
+    print(f"{name:<40} {shots:>6} {failures:>7}")
+print(f"{'total':<40} {sum(r[1] for r in rows):>6} {sum(r[2] for r in rows):>7}")
+if unsettled:
+    print(f"\nNot settled within the cap ({len(unsettled)}): " + ", ".join(sorted(unsettled)))
+if failed:
+    print(f"\nFailed states ({len(failed)}); see <state>.failed.txt and .failed.png:")
+    for name in sorted(failed):
+        print(f"  {name}")
+if not rows and status != 0:
+    print("\nNo shots were written. Check the test log.")
+sys.exit(1 if failed or status != 0 else 0)
+PY
+
+}
