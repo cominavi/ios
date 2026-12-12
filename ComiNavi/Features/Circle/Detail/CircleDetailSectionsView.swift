@@ -1,0 +1,498 @@
+import SwiftUI
+import UIKit
+
+/// The circle page's sections under the header. The ones not yet in UIKit
+/// arrive as SwiftUI views and are shown in islands.
+struct CircleDetailSectionsContent {
+    var sharedPlans: AnyView?
+    var tags: AnyView?
+    var userPlan: AnyView?
+    var withdrawal: AnyView?
+    var shinagaki: AnyView?
+    var about: CircleDetailAbout?
+    var showsEmptyState: Bool
+    var onShowDataSources: () -> Void
+}
+
+/// The About section's text: the publication, the description, the memo.
+struct CircleDetailAbout: Equatable {
+    var publication: String?
+    var description: String?
+    var memo: String?
+}
+
+/// The sections, 24 pt apart, with 20 pt under the last (the SwiftUI page's
+/// `CircleDetailSectionStack` and its bottom padding).
+@MainActor
+final class CircleDetailSectionsView: UIView {
+    var wrapEnvironment: (AnyView) -> AnyView = { $0 }
+
+    private let stack = UIStackView()
+    private let sharedPlans = SwiftUIIsland()
+    private let tags = SwiftUIIsland()
+    private let userPlan = SwiftUIIsland()
+    private let withdrawal = SwiftUIIsland()
+    private let shinagaki = SwiftUIIsland()
+    private let about = CircleDetailAboutSection()
+    private let emptyState = UIInlineBanner(
+        message: String(localized: "No item list or tags for this circle yet."),
+        icon: "info.circle"
+    )
+    private let dataSources = CircleDetailDataSourcesButton()
+    private var onShowDataSources: () -> Void = {}
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.spacing = Spacing.sectionGap
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            bottomAnchor.constraint(equalTo: stack.bottomAnchor, constant: Spacing.xLarge),
+        ])
+        emptyState.accessibilityIdentifier = "circle-detail-empty-state"
+        // A plain UIControl sends touchUpInside, never primaryActionTriggered.
+        dataSources.addAction(UIAction { [weak self] _ in self?.onShowDataSources() }, for: .touchUpInside)
+        for view in [
+            sharedPlans.view, tags.view, userPlan.view, withdrawal.view, shinagaki.view,
+            about, emptyState, dataSources,
+        ] {
+            stack.addArrangedSubview(view)
+        }
+        for island in [sharedPlans, tags, userPlan, withdrawal, shinagaki] {
+            setUpSpacing(island)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Adds the islands' controllers to `parent`.
+    func attach(to parent: UIViewController) {
+        for island in [sharedPlans, tags, userPlan, withdrawal, shinagaki] {
+            island.attach(to: parent)
+        }
+    }
+
+    func update(_ content: CircleDetailSectionsContent) {
+        show(content.sharedPlans, in: sharedPlans)
+        show(content.tags, in: tags)
+        show(content.userPlan, in: userPlan)
+        show(content.withdrawal, in: withdrawal)
+        show(content.shinagaki, in: shinagaki)
+        about.isHidden = content.about == nil
+        if let text = content.about { about.update(text) }
+        emptyState.isHidden = !content.showsEmptyState
+        onShowDataSources = content.onShowDataSources
+    }
+
+    /// An island whose SwiftUI draws nothing (the shared plan sections of a
+    /// circle in no plan) has no height and, as in a VStack, no gap after it.
+    private func setUpSpacing(_ island: SwiftUIIsland) {
+        // Islands start with no height.
+        stack.setCustomSpacing(0, after: island.view)
+        island.onHeightChange = { [weak self, weak island] height in
+            guard let self, let island else { return }
+            stack.setCustomSpacing(height < 0.5 ? 0 : Spacing.sectionGap, after: island.view)
+        }
+    }
+
+    private func show(_ view: AnyView?, in island: SwiftUIIsland) {
+        island.view.isHidden = view == nil
+        if let view { island.setContent(wrapEnvironment(view)) }
+    }
+}
+
+// MARK: - Section
+
+/// `CircleDetailSection` in UIKit: a title over a card.
+@MainActor
+class UICardSection: UIView {
+    let card = UICardView()
+    private let titleLabel = UILabel()
+
+    init(title: String, contentPadding: CGFloat = Spacing.cardPadding) {
+        super.init(frame: .zero)
+        titleLabel.text = title
+        titleLabel.font = .textStyle(.title3, weight: .semibold)
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.numberOfLines = 0
+        titleLabel.accessibilityTraits = .header
+        card.padding = contentPadding
+        let stack = UIStackView(arrangedSubviews: [titleLabel, card])
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.spacing = Spacing.medium
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+}
+
+/// `.surface(.card)` in UIKit: the grouped fill, a 16 pt continuous corner,
+/// a hairline, and padding around `content`.
+@MainActor
+class UICardView: UIView {
+    let content = UIView()
+    var padding: CGFloat = Spacing.cardPadding {
+        didSet { insets.forEach { $0.constant = padding } }
+    }
+
+    private var insets: [NSLayoutConstraint] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .secondarySystemGroupedBackground
+        layer.cornerRadius = Radius.card
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 0.5
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        insets = [
+            content.topAnchor.constraint(equalTo: topAnchor, constant: padding),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding),
+            trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: padding),
+            bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: padding),
+        ]
+        NSLayoutConstraint.activate(insets)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UICardView, _) in
+            view.layer.borderColor = UIColor.hairline.resolvedColor(with: view.traitCollection).cgColor
+        }
+        layer.borderColor = UIColor.hairline.resolvedColor(with: traitCollection).cgColor
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Pins `view` to the padded content area.
+    func setContent(_ view: UIView) {
+        content.subviews.forEach { $0.removeFromSuperview() }
+        view.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: content.topAnchor),
+            view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+        ])
+    }
+}
+
+// MARK: - About
+
+/// The About section: the publication as a labeled value, then the
+/// description and the memo, which can be selected and copied.
+@MainActor
+private final class CircleDetailAboutSection: UICardSection {
+    private let rows = UIStackView()
+    private let publication = UILabeledValueView(label: String(localized: "Publication"))
+    private let descriptionText = UISelectableText()
+    private let memoText = UISelectableText()
+    private var current: CircleDetailAbout?
+
+    init() {
+        super.init(title: String(localized: "About"))
+        rows.axis = .vertical
+        rows.alignment = .fill
+        rows.spacing = Spacing.medium
+        descriptionText.font = .textStyle(.body)
+        descriptionText.textColor = .label
+        memoText.font = .textStyle(.subheadline)
+        memoText.textColor = .secondaryLabel
+        for view in [publication, descriptionText, memoText] {
+            rows.addArrangedSubview(view)
+        }
+        card.setContent(rows)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func update(_ about: CircleDetailAbout) {
+        guard about != current else { return }
+        current = about
+        publication.isHidden = about.publication == nil
+        publication.value = about.publication ?? ""
+        descriptionText.isHidden = about.description == nil
+        descriptionText.text = about.description
+        memoText.isHidden = about.memo == nil
+        memoText.text = about.memo
+    }
+}
+
+/// `LabeledContent` outside a form: the label on the leading side, the
+/// value in secondary color on the trailing side. When both do not fit on
+/// one line, the narrower takes at most half the width, as an HStack shares
+/// it, and both wrap.
+@MainActor
+final class UILabeledValueView: UIView {
+    private let labelView = UILabel()
+    private let valueView = UILabel()
+    /// The gap between the label and the value: the spacer's minimum length.
+    private let gap: CGFloat = 8
+
+    var value: String {
+        get { valueView.text ?? "" }
+        set {
+            valueView.text = newValue
+            accessibilityLabel = "\(labelView.text ?? ""), \(newValue)"
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+    }
+
+    init(label: String) {
+        super.init(frame: .zero)
+        for view in [labelView, valueView] {
+            view.font = .textStyle(.body)
+            view.adjustsFontForContentSizeCategory = true
+            view.numberOfLines = 0
+            addSubview(view)
+        }
+        labelView.attributedText = Self.hyphenated(label)
+        labelView.textColor = .label
+        valueView.textColor = .secondaryLabel
+        // The value sits at the trailing edge; its lines align leading,
+        // as `Text` does by default.
+        valueView.textAlignment = .natural
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: layout(width: bounds.width).height)
+    }
+
+    private var lastWidth: CGFloat = -1
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let result = layout(width: bounds.width)
+        labelView.frame = result.label
+        valueView.frame = result.value
+        if bounds.width != lastWidth {
+            lastWidth = bounds.width
+            invalidateIntrinsicContentSize()
+        }
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        invalidateIntrinsicContentSize()
+    }
+
+    private func layout(width: CGFloat) -> (label: CGRect, value: CGRect, height: CGFloat) {
+        guard width > 0 else { return (.zero, .zero, 0) }
+        let unlimited = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        let labelIdeal = labelView.sizeThatFits(unlimited).width
+        let valueIdeal = valueView.sizeThatFits(unlimited).width
+        let available = width - gap
+        var labelWidth = labelIdeal
+        var valueWidth = valueIdeal
+        if labelIdeal + valueIdeal > available {
+            // The less flexible child is offered half first and keeps what
+            // it needs of it; the other takes the rest.
+            if labelIdeal <= valueIdeal {
+                labelWidth = min(labelIdeal, available / 2)
+                valueWidth = available - labelWidth
+            } else {
+                valueWidth = min(valueIdeal, available / 2)
+                labelWidth = available - valueWidth
+            }
+        }
+        let labelHeight = labelView.sizeThatFits(CGSize(width: labelWidth, height: .greatestFiniteMagnitude)).height
+        let valueFits = valueView.sizeThatFits(CGSize(width: valueWidth, height: .greatestFiniteMagnitude))
+        let valueX = width - valueFits.width
+        // An HStack centers its children vertically.
+        let height = max(labelHeight, valueFits.height)
+        return (
+            CGRect(x: 0, y: (height - labelHeight) / 2, width: labelWidth, height: labelHeight),
+            CGRect(x: valueX, y: (height - valueFits.height) / 2, width: valueFits.width, height: valueFits.height),
+            height
+        )
+    }
+
+    private static func hyphenated(_ text: String) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.usesDefaultHyphenation = true
+        return NSAttributedString(string: text, attributes: [.paragraphStyle: style])
+    }
+}
+
+/// Text that offers Copy on a long press, as `.textSelection(.enabled)`
+/// does on iOS. A label, not a text view, so it draws and measures as
+/// SwiftUI's `Text` does.
+@MainActor
+final class UISelectableText: UILabel, UIEditMenuInteractionDelegate {
+    private lazy var editMenu = UIEditMenuInteraction(delegate: self)
+
+    init() {
+        super.init(frame: .zero)
+        numberOfLines = 0
+        adjustsFontForContentSizeCategory = true
+        isUserInteractionEnabled = true
+        addInteraction(editMenu)
+        addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(showMenu(_:))))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        action == #selector(copy(_:))
+    }
+
+    override func copy(_ sender: Any?) {
+        UIPasteboard.general.string = text
+    }
+
+    @objc private func showMenu(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        becomeFirstResponder()
+        let point = gesture.location(in: self)
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
+    }
+}
+
+// MARK: - Banner and footer
+
+/// `InlineBanner` in UIKit: an icon on the first line of a secondary
+/// message, in a card.
+@MainActor
+final class UIInlineBanner: UICardView {
+    init(message: String, icon: String) {
+        super.init(frame: .zero)
+        let iconView = UIImageView(image: LucideIcon.uiImage(for: icon))
+        iconView.tintColor = .secondaryLabel
+        iconView.contentMode = .scaleAspectFit
+        let label = UILabel()
+        label.text = message
+        label.font = .textStyle(.subheadline)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.numberOfLines = 0
+        let row = UIView()
+        for view in [iconView, label] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            row.addSubview(view)
+        }
+        let size = iconView.widthAnchor.constraint(equalToConstant: Self.iconDimension)
+        NSLayoutConstraint.activate([
+            size,
+            iconView.heightAnchor.constraint(equalTo: iconView.widthAnchor),
+            iconView.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            // The icon's bottom sits on the message's first baseline.
+            iconView.bottomAnchor.constraint(equalTo: label.firstBaselineAnchor),
+            iconView.topAnchor.constraint(greaterThanOrEqualTo: row.topAnchor),
+            label.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Spacing.iconToText),
+            label.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            label.topAnchor.constraint(greaterThanOrEqualTo: row.topAnchor),
+            label.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+        ])
+        // Whichever of the two reaches higher sets the row's top.
+        for view in [iconView, label] {
+            let snug = view.topAnchor.constraint(equalTo: row.topAnchor)
+            snug.priority = .defaultLow
+            snug.isActive = true
+        }
+        setContent(row)
+        isAccessibilityElement = true
+        accessibilityLabel = message
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (_: UIInlineBanner, _) in
+            size.constant = Self.iconDimension
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private static var iconDimension: CGFloat {
+        LucideIcon.scaledDimension(IconSize.inline, scale: UIFontMetrics(forTextStyle: .body).scaledValue(for: 1))
+    }
+}
+
+/// The page's footer link to where the circle's information came from: a
+/// tertiary action with a database glyph, centered.
+@MainActor
+private final class CircleDetailDataSourcesButton: UIControl {
+    private let row = UIStackView()
+
+    init() {
+        super.init(frame: .zero)
+        let accent = UIColor(named: "AccentColor") ?? .tintColor
+        let icon = UIImageView(image: LucideIcon.uiImage(for: "database"))
+        icon.tintColor = accent
+        icon.contentMode = .scaleAspectFit
+        let dimension = LucideIcon.scaledDimension(
+            IconSize.caption,
+            scale: UIFontMetrics(forTextStyle: .body).scaledValue(for: 1)
+        )
+        let label = UILabel()
+        label.text = String(localized: "Data sources")
+        label.font = .textStyle(.footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = accent
+        row.addArrangedSubview(icon)
+        row.addArrangedSubview(label)
+        row.spacing = Spacing.xSmall
+        row.alignment = .center
+        row.isUserInteractionEnabled = false
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            icon.widthAnchor.constraint(equalToConstant: dimension),
+            icon.heightAnchor.constraint(equalToConstant: dimension),
+            row.centerXAnchor.constraint(equalTo: centerXAnchor),
+            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            row.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Spacing.small),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: HitArea.minimum),
+            heightAnchor.constraint(greaterThanOrEqualTo: row.heightAnchor, constant: 2 * Spacing.small),
+        ])
+        tintAdjustmentMode = .normal
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityLabel = String(localized: "Data sources")
+        accessibilityHint = String(localized: "Shows where this circle's information came from")
+        accessibilityIdentifier = "circle-data-sources-button"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted ? 0.7 : 1 }
+    }
+}

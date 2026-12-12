@@ -123,10 +123,8 @@ struct CircleDetailView: View {
                 header: headerContent,
                 headerIslands: headerIslands(onSignIn: { screenModel.isShowingSignIn = true }),
                 onOpenMap: openOnMap,
-                content: sections(
-                    includesHeader: false,
+                sections: sectionsContent(
                     onShowDataSources: { screenModel.isShowingDataSources = true },
-                    onSignIn: { screenModel.isShowingSignIn = true },
                     onOpenTag: { screenModel.openTag($0) }
                 )
             )
@@ -160,43 +158,37 @@ struct CircleDetailView: View {
     /// The scrolling content of the page, top to bottom. `onOpenTag` nil
     /// pushes a tag's page with a NavigationLink.
     private func sections(
-        includesHeader: Bool = true,
         onShowDataSources: @escaping () -> Void,
         onSignIn: @escaping () -> Void,
         onOpenTag: ((String) -> Void)? = nil
     ) -> some View {
-        // Lazy only in the SwiftUI ScrollView. Hosted in the UIKit scroll
-        // view, a LazyVStack sized a row that appeared after a load (the
-        // empty-state banner) but never drew it.
-        CircleDetailSectionStack(isLazy: includesHeader) {
-            if includesHeader {
-                CircleDetailHeader(
-                    circle: circle,
-                    dataSource: dataSource,
-                    spaceLabel: spaceLabel,
-                    favoriteColor: planModel.selectedColor,
-                    address: circleAddress,
-                    dayDateText: dayDateText,
-                    hallGloss: hallGloss,
-                    canOpenMap: circle.updateId != nil,
-                    isOpeningMap: isOpeningMap,
-                    onOpenMap: openOnMap,
-                    externalLinks: externalLinks,
-                    xProfile: xProfile
-                ) {
-                    CircleDetailActionRow(
-                        isFavorite: planModel.isFavorite,
-                        isFavoriteUnavailable: isFavoriteUnavailable,
-                        sharedPlanAvailability: sharedPlanAvailability,
-                        onToggleFavorite: { planModel.toggleFavorite() },
-                        onSignIn: onSignIn
-                    )
-                }
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                } action: { height in
-                    headerHeight = height
-                }
+        LazyVStack(alignment: .leading, spacing: Spacing.sectionGap) {
+            CircleDetailHeader(
+                circle: circle,
+                dataSource: dataSource,
+                spaceLabel: spaceLabel,
+                favoriteColor: planModel.selectedColor,
+                address: circleAddress,
+                dayDateText: dayDateText,
+                hallGloss: hallGloss,
+                canOpenMap: circle.updateId != nil,
+                isOpeningMap: isOpeningMap,
+                onOpenMap: openOnMap,
+                externalLinks: externalLinks,
+                xProfile: xProfile
+            ) {
+                CircleDetailActionRow(
+                    isFavorite: planModel.isFavorite,
+                    isFavoriteUnavailable: isFavoriteUnavailable,
+                    sharedPlanAvailability: sharedPlanAvailability,
+                    onToggleFavorite: { planModel.toggleFavorite() },
+                    onSignIn: onSignIn
+                )
+            }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                headerHeight = height
             }
 
             if showsSharedPlans, let sharedPlans {
@@ -274,8 +266,40 @@ struct CircleDetailView: View {
         }
         .readableWidth()
         .padding(.horizontal, Spacing.screenGutter)
-        .padding(.top, includesHeader ? Spacing.xLarge : 0)
+        .padding(.top, Spacing.xLarge)
         .padding(.bottom, Spacing.xLarge)
+    }
+
+    /// The sections under the header in the UIKit page
+    /// (`CircleDetailSectionsView`), in the order of `sections`.
+    private func sectionsContent(
+        onShowDataSources: @escaping () -> Void,
+        onOpenTag: @escaping (String) -> Void
+    ) -> CircleDetailSectionsContent {
+        CircleDetailSectionsContent(
+            sharedPlans: showsSharedPlans ? sharedPlans.map { AnyView(SharedPlanCircleDetailSections(model: $0)) } : nil,
+            tags: combinedTags.isEmpty ? nil : AnyView(CircleDetailTagsSection(
+                tags: combinedTags,
+                day: circle.day ?? 1,
+                dataSource: dataSource,
+                favoriteColorLabelStore: favoriteColorLabelStore,
+                onOpenTag: onOpenTag
+            )),
+            userPlan: details?.extensionRecord?.WCId != nil && planModel.isFavorite
+                ? AnyView(CircleUserPlanSection(model: planModel, colorLabelStore: favoriteColorLabelStore))
+                : nil,
+            withdrawal: withdrawalClaims.isEmpty ? nil : AnyView(CircleWithdrawalNotice(claims: withdrawalClaims)),
+            shinagaki: shinagakiPosts.isEmpty ? nil : AnyView(CircleDetailShinagakiSection(posts: shinagakiPosts)),
+            about: hasAboutInformation
+                ? CircleDetailAbout(
+                    publication: circle.bookName.nonBlank,
+                    description: circle.description.nonBlank,
+                    memo: circle.memo.nonBlank
+                )
+                : nil,
+            showsEmptyState: isMissingCommunityDetails,
+            onShowDataSources: onShowDataSources
+        )
     }
 
     /// What the UIKit header shows (`CircleDetailHeaderView`).
@@ -683,20 +707,6 @@ private struct CircleXProfileRow: View {
         .accessibilityLabel(
             Text("X profile, \(profile.displayName), @\(profile.handle)")
         )
-    }
-}
-
-/// The page's sections, 24 pt apart.
-private struct CircleDetailSectionStack<Content: View>: View {
-    let isLazy: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if isLazy {
-            LazyVStack(alignment: .leading, spacing: Spacing.sectionGap) { content }
-        } else {
-            VStack(alignment: .leading, spacing: Spacing.sectionGap) { content }
-        }
     }
 }
 

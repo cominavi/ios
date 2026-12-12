@@ -6,14 +6,14 @@ import UIKit
 /// title, the principal item, the tag push, the sheets); this representable
 /// is only the content, as in `SharedPlanList`. Give it `.ignoresSafeArea()`:
 /// UIKit then owns every inset, the keyboard included.
-struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
+struct CircleDetailHostedPage: UIViewControllerRepresentable {
     let model: CircleDetailScreenModel
     let dataSource: CirclemsDataSource
     let header: CircleDetailHeaderContent
     let headerIslands: CircleDetailHeaderIslands
     let onOpenMap: () -> Void
     /// The sections under the header.
-    let content: Content
+    let sections: CircleDetailSectionsContent
 
     @Environment(AppPowerPolicy.self) private var powerPolicy: AppPowerPolicy?
 
@@ -34,7 +34,7 @@ struct CircleDetailHostedPage<Content: View>: UIViewControllerRepresentable {
         controller.onOpenMap = onOpenMap
         controller.onCopyLocation = { haptics?.play(.copyConfirmation) }
         controller.update(header: header, islands: headerIslands)
-        controller.setContent(environment(AnyView(content)))
+        controller.update(sections: sections)
     }
 }
 
@@ -47,11 +47,9 @@ struct CircleDetailHeaderIslands {
     var onSignIn: () -> Void
 }
 
-/// Circle details in UIKit (cominavi/cominavi#102). For now the content is
-/// the SwiftUI sections in one child `UIHostingController`, so the page's
-/// pixels match the SwiftUI page by construction and only the hosting is
-/// new: a `UIScrollView` with automatic insets under the SwiftUI bar,
-/// header scroll-away reporting, and keyboard handling for the private note.
+/// Circle details in UIKit (cominavi/cominavi#102): a `UIScrollView` with
+/// automatic insets under the SwiftUI bar, the header, and the sections.
+/// Sections not yet in UIKit are SwiftUI islands in `CircleDetailSectionsView`.
 final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     let model: CircleDetailScreenModel
     var wrapEnvironment: (AnyView) -> AnyView = { $0 }
@@ -65,8 +63,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
     private let xProfile = CircleXProfileCardView()
     private let links = CircleLinkChipsView()
     private let actions = CircleDetailActionsView()
-    private let content = UIHostingController(rootView: AnyView(EmptyView()))
-    private var contentHeight: NSLayoutConstraint!
+    private let sections = CircleDetailSectionsView()
     private var contentLeading: NSLayoutConstraint!
     private var contentTrailing: NSLayoutConstraint!
 
@@ -92,6 +89,12 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         actions.onToggleFavorite = islands.onToggleFavorite
         actions.onSignIn = islands.onSignIn
         actions.update(islands.actions)
+    }
+
+    func update(sections content: CircleDetailSectionsContent) {
+        loadViewIfNeeded()
+        sections.wrapEnvironment = wrapEnvironment
+        sections.update(content)
     }
 
     @available(*, unavailable)
@@ -128,45 +131,19 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             self?.presentLightbox(image: image, label: label)
         }
 
-        addChild(content)
-        // The scroll view's insets already hold the bars, and the scroll
-        // view moves above the keyboard, so the hosted sections take no
-        // safe area of their own. Otherwise SwiftUI would pad them for the
-        // keyboard and they would jump.
-        content.safeAreaRegions = []
-        content.view.backgroundColor = .clear
-        content.view.translatesAutoresizingMaskIntoConstraints = false
-        contentHeight = content.view.heightAnchor.constraint(equalToConstant: 0)
-        contentHeight.isActive = true
-
         // The SwiftUI page's column: a gutter on each side, at most the
         // readable width, 20 pt above the header and 24 pt between sections.
-        // The sections draw their own side padding and bottom padding.
-        let headerRow = UIView()
-        header.translatesAutoresizingMaskIntoConstraints = false
-        headerRow.addSubview(header)
-        let readable = header.widthAnchor.constraint(
-            equalTo: headerRow.widthAnchor,
-            constant: -2 * Spacing.screenGutter
-        )
-        readable.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: headerRow.topAnchor, constant: Spacing.xLarge),
-            header.bottomAnchor.constraint(equalTo: headerRow.bottomAnchor),
-            header.centerXAnchor.constraint(equalTo: headerRow.centerXAnchor),
-            header.widthAnchor.constraint(lessThanOrEqualToConstant: ReadableWidth.content),
-            header.leadingAnchor.constraint(greaterThanOrEqualTo: headerRow.leadingAnchor, constant: Spacing.screenGutter),
-            readable,
-        ])
+        sections.attach(to: self)
+        let headerRow = Self.readableRow(header, top: Spacing.xLarge)
+        let sectionsRow = Self.readableRow(sections, top: 0)
 
         column.axis = .vertical
         column.alignment = .fill
         column.spacing = Spacing.sectionGap
         column.translatesAutoresizingMaskIntoConstraints = false
         column.addArrangedSubview(headerRow)
-        column.addArrangedSubview(content.view)
+        column.addArrangedSubview(sectionsRow)
         scrollView.addSubview(column)
-        content.didMove(toParent: self)
 
         let guide = scrollView.contentLayoutGuide
         contentLeading = column.leadingAnchor.constraint(equalTo: guide.leadingAnchor)
@@ -201,28 +178,23 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         )
     }
 
-    /// Replaces the hosted sections. SwiftUI calls it on every update of
-    /// the page, and the hosted tree keeps its state because the view type
-    /// does not change.
-    func setContent(_ sections: some View) {
-        content.rootView = AnyView(
-            sections
-                // Proposes no height, as a vertical ScrollView does, and
-                // reports the height that results so the scroll view's
-                // content size follows it.
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                } action: { [weak self] height in
-                    self?.contentHeightDidChange(height)
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
-        )
-    }
-
-    private func contentHeightDidChange(_ height: CGFloat) {
-        guard abs(contentHeight.constant - height) > 0.5 else { return }
-        contentHeight.constant = height
+    /// `view` centered in a row with a gutter on each side, at most the
+    /// readable width.
+    private static func readableRow(_ view: UIView, top: CGFloat) -> UIView {
+        let row = UIView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(view)
+        let readable = view.widthAnchor.constraint(equalTo: row.widthAnchor, constant: -2 * Spacing.screenGutter)
+        readable.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: row.topAnchor, constant: top),
+            view.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+            view.centerXAnchor.constraint(equalTo: row.centerXAnchor),
+            view.widthAnchor.constraint(lessThanOrEqualToConstant: ReadableWidth.content),
+            view.leadingAnchor.constraint(greaterThanOrEqualTo: row.leadingAnchor, constant: Spacing.screenGutter),
+            readable,
+        ])
+        return row
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -289,7 +261,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
 
     /// Scrolls the focused field (the private note) above the keyboard.
     @objc private func keyboardDidShow(_ notification: Notification) {
-        guard let responder = Self.firstResponder(in: content.view) else { return }
+        guard let responder = Self.firstResponder(in: sections) else { return }
         let frame = responder.convert(responder.bounds, to: scrollView)
         scrollView.scrollRectToVisible(frame.insetBy(dx: 0, dy: -Spacing.medium), animated: true)
     }
