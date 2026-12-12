@@ -175,7 +175,7 @@ struct ContentView: View {
         .onChange(of: selectedDay) { _, day in
             guard let circle = readyDataSource else { return }
             #if DEBUG
-                // The day of `-cominavi-ui-testing-day` is not remembered.
+                // A day that a launch flag sets is not remembered.
                 guard MapUITestingHooks.shouldRemember(day: day) else { return }
             #endif
             catalogLibrary.rememberSelectedDay(
