@@ -83,19 +83,30 @@ final class UIActionButton: UIButton {
     func setTitle(_ title: String, icon: String) {
         titleView.text = title
         iconView.image = LucideIcon.uiImage(for: icon)
+        iconView.isHidden = false
+        accessibilityLabel = title
+    }
+
+    /// A title without an icon, as `Button("…")` in `ActionButtonStyle`.
+    func setTitle(_ title: String) {
+        titleView.text = title
+        iconView.image = nil
+        iconView.isHidden = true
         accessibilityLabel = title
     }
 
     /// The width the content needs on one line, with the side padding.
     var idealWidth: CGFloat {
         let title = titleView.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
-        return ceil(Spacing.large * 2 + Self.iconDimension + Self.iconSpacing + title.width)
+        let icon = iconView.isHidden ? 0 : Self.iconDimension + Self.iconSpacing
+        return ceil(Spacing.large * 2 + icon + title.width)
     }
 
     override func layoutSubviews() {
         // The title wraps only when the button is too narrow for it: a
         // multi-line label otherwise keeps the width of an earlier pass.
-        let available = max(0, bounds.width - Spacing.large * 2 - Self.iconDimension - Self.iconSpacing)
+        let icon = iconView.isHidden ? 0 : Self.iconDimension + Self.iconSpacing
+        let available = max(0, bounds.width - Spacing.large * 2 - icon)
         if titleView.preferredMaxLayoutWidth != available {
             titleView.preferredMaxLayoutWidth = available
             titleView.invalidateIntrinsicContentSize()
@@ -131,7 +142,15 @@ final class UIActionButton: UIButton {
             fill.layer.borderColor = UIColor.clear.cgColor
         case .secondary:
             foreground = .label
-            fill.backgroundColor = .secondarySystemGroupedBackground
+            // Resolved here: inside Liquid Glass the system color would
+            // resolve against the glass and draw gray, not the card color.
+            fill.backgroundColor = UIColor.secondarySystemGroupedBackground.resolvedColor(
+                with: UITraitCollection { traits in
+                    traits.userInterfaceStyle = traitCollection.userInterfaceStyle
+                    traits.userInterfaceLevel = traitCollection.userInterfaceLevel
+                    traits.accessibilityContrast = traitCollection.accessibilityContrast
+                }
+            )
             fill.layer.borderColor = UIColor.hairline.resolvedColor(with: traitCollection).cgColor
         case .tertiary:
             foreground = UIColor(named: "AccentColor") ?? tintColor

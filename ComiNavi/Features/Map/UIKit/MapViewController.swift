@@ -31,9 +31,9 @@ struct MapHostedPage: UIViewControllerRepresentable {
 }
 
 /// The Map screen in UIKit (cominavi/cominavi#102): the map under the
-/// floating chrome. The map and the chrome not yet ported are SwiftUI
-/// (`MapCanvasLayer`, `MapChromeIsland`); each observes `MapScreenState` on
-/// its own, so a change redraws only the layer that reads it.
+/// floating chrome. The chrome is UIKit; the map is still SwiftUI
+/// (`MapCanvasLayer`). Each layer observes `MapScreenState` on its own, so a
+/// change redraws only the layer that reads it.
 final class MapViewController: UIViewController {
     let state: MapScreenState
     var onOpenSettings: () -> Void = {}
@@ -45,15 +45,16 @@ final class MapViewController: UIViewController {
     private let wrapEnvironment: (AnyView) -> AnyView
     private let topChrome: MapTopChromeView
     private let canvas = UIHostingController(rootView: AnyView(EmptyView()))
-    private let compass = MapChromeIsland()
+    private let compass: MapManualCompassView
     private let trailingColumn: MapTrailingColumnView
-    private let permission = MapChromeIsland()
+    private let permission = MapPermissionOverlayView()
 
     init(state: MapScreenState, wrapEnvironment: @escaping (AnyView) -> AnyView) {
         self.state = state
         self.wrapEnvironment = wrapEnvironment
         topChrome = MapTopChromeView(state: state)
         trailingColumn = MapTrailingColumnView(state: state)
+        compass = MapManualCompassView(state: state)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -74,19 +75,17 @@ final class MapViewController: UIViewController {
         canvas.didMove(toParent: self)
 
         view.addSubview(compass)
-        compass.attach(to: self)
         view.addSubview(topChrome)
         topChrome.attach(to: self, wrapEnvironment: wrapEnvironment)
         topChrome.onGoToSpace = { [weak self] in self?.state.showsDestinationPicker = true }
         view.addSubview(trailingColumn)
         view.addSubview(permission)
-        permission.attach(to: self)
-        // The overlay is a picture, not a control.
-        compass.isUserInteractionEnabled = false
+        permission.onOpenSettings = { [weak self] in self?.onOpenSettings() }
+        permission.onUseManualMode = { [weak self] in self?.state.presentManualLocationPicker() }
 
-        // Each layer covers the screen and places itself, as in the SwiftUI
-        // screen's ZStack.
-        let layers: [UIView] = [canvas.view!, compass, permission]
+        // The map and the location access prompt cover the screen, as in
+        // the SwiftUI screen's ZStack.
+        let layers: [UIView] = [canvas.view!, permission]
         NSLayoutConstraint.activate(layers.flatMap { layer in
             [
                 layer.topAnchor.constraint(equalTo: view.topAnchor),
@@ -110,15 +109,33 @@ final class MapViewController: UIViewController {
             trailingColumn.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -MapChromeLayout.edgeInset),
             trailingColumn.topAnchor.constraint(greaterThanOrEqualTo: safe.topAnchor),
             trailingColumn.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor),
+            // `mapCompassPlacement()` and `.frame(maxWidth: 280, maxHeight:
+            // 280)`: in the middle of the safe area, 280 pt or less.
+            compass.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            compass.centerYAnchor.constraint(equalTo: safe.centerYAnchor),
+            compass.widthAnchor.constraint(equalTo: compass.heightAnchor),
+            compass.widthAnchor.constraint(lessThanOrEqualToConstant: 280),
+            compass.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor),
+            compass.heightAnchor.constraint(lessThanOrEqualTo: safe.heightAnchor),
+            compass.widthAnchor.constraint(equalToConstant: 280).withPriority(.defaultHigh),
         ])
+        observeOverlays()
 
         let state = state
         canvas.rootView = wrapEnvironment(AnyView(MapCanvasLayer(state: state)))
-        let wrap = wrapEnvironment
-        compass.setContent(MapCompassIslandContent(state: state)) { wrap(AnyView($0.mapCompassPlacement())) }
-        permission.setContent(
-            MapPermissionIslandContent(state: state) { [weak self] in self?.onOpenSettings() }
-        ) { wrap($0) }
+    }
+
+    /// Shows the compass while manual mode has it on, and the location
+    /// access prompt while GPS mode needs it.
+    private func observeOverlays() {
+        withObservationTracking {
+            compass.isHidden = !(state.locationMode == .manual && state.isManualCompassEnabled)
+            permission.isHidden = !state.requiresLocationPermissionRecovery
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.observeOverlays()
+            }
+        }
     }
 
     /// The top chrome takes the day banner from the SwiftUI parent.
@@ -127,27 +144,3 @@ final class MapViewController: UIViewController {
         topChrome.update(eventDaySelector: eventDaySelector)
     }
 }
-
-/// The manual compass while it is on, else nothing.
-private struct MapCompassIslandContent: View {
-    let state: MapScreenState
-
-    var body: some View {
-        if state.locationMode == .manual, state.isManualCompassEnabled {
-            MapManualCompassLayer(state: state)
-        }
-    }
-}
-
-/// The location access overlay while GPS mode needs it, else nothing.
-private struct MapPermissionIslandContent: View {
-    let state: MapScreenState
-    let onOpenSettings: () -> Void
-
-    var body: some View {
-        if state.requiresLocationPermissionRecovery {
-            MapPermissionLayer(state: state, onOpenSettings: onOpenSettings)
-        }
-    }
-}
-
