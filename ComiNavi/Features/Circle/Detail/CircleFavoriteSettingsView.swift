@@ -1,8 +1,7 @@
 import Observation
 import UIKit
 
-/// Favorite settings on the circle page, in UIKit (`CircleUserPlanSection`
-/// in SwiftUI): the saved status with its label badge, the label colors,
+/// Favorite settings on the circle page: the saved status with its label badge, the label colors,
 /// and the private note.
 @MainActor
 final class CircleFavoriteSettingsSection: UICardSection, UITextViewDelegate {

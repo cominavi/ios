@@ -28,8 +28,7 @@ struct CircleDetailAbout: Equatable {
     var memo: String?
 }
 
-/// The sections, 24 pt apart, with 20 pt under the last (the SwiftUI page's
-/// `CircleDetailSectionStack` and its bottom padding).
+/// The sections, 24 pt apart, with 20 pt under the last.
 @MainActor
 final class CircleDetailSectionsView: UIView {
     var wrapEnvironment: (AnyView) -> AnyView = { $0 } {
