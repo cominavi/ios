@@ -40,4 +40,14 @@ final class MapFrameLogTests: XCTestCase {
         log.stop()
         XCTAssertEqual(log.summary, "basemap frames=0 | main frames=0")
     }
+
+    func testTheAutopilotScriptRuns36Seconds() {
+        let total = MapAutopilot.script.reduce(0) { $0 + $1.seconds }
+        XCTAssertEqual(total, 36, accuracy: 0.001)
+        XCTAssertEqual(MapAutopilot.script.map(\.zoom).reduce(1, *), 25, accuracy: 0.001)
+        XCTAssertEqual(MapAutopilot.segment(at: 0)?.index, 0)
+        XCTAssertEqual(MapAutopilot.segment(at: 8.5)?.index, 4)
+        XCTAssertEqual(MapAutopilot.segment(at: 8.5)?.offset ?? 0, 0.5, accuracy: 0.001)
+        XCTAssertNil(MapAutopilot.segment(at: 36))
+    }
 }

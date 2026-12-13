@@ -282,6 +282,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         private weak var host: UnifiedMapHostView?
         private weak var renderer: UnifiedBigSightScene?
+        /// Moves the camera for device measurements, with
+        /// `-cominavi.map.autopilot YES`.
+        private var autopilot: MapAutopilot?
         private var onSelectVenue: (Int) -> Void = { _ in }
         private var onShowCampus: () -> Void = {}
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
@@ -341,6 +344,13 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 case .venue:
                     if let mapID { self.onSelectVenue(mapID) }
                 }
+            }
+            if MapAutopilot.isEnabled, autopilot == nil {
+                let autopilot = MapAutopilot(renderer: renderer, view: host.mapView) { [weak host] in
+                    host?.beginFrameLog()
+                }
+                autopilot.schedule()
+                self.autopilot = autopilot
             }
 
             let pan = UIPanGestureRecognizer(target: self, action: #selector(pan(_:)))
@@ -684,6 +694,11 @@ final class UnifiedMapHostView: UIView {
     private let venueAccessibilityContainer = UIView(frame: .zero)
     /// Frame timing for device measurements, with `-cominavi.map.frameLog YES`.
     private let frameLog: MapFrameLog? = MapFrameLog.isEnabled ? MapFrameLog() : nil
+
+    /// Starts the frame log without a touch, for `MapAutopilot`.
+    func beginFrameLog() {
+        frameLog?.touchBegan()
+    }
     private var venueAccessibilityElements: [Int: MapVenueAccessibilityElement] = [:]
     private var basemapTimeoutWorkItem: DispatchWorkItem?
     /// Opens a hall from its VoiceOver button, matching a tap on the badge.
