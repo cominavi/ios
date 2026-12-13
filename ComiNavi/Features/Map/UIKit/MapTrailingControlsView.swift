@@ -3,15 +3,13 @@ import UIKit
 
 /// The bottom of the Map screen's trailing column in UIKit: the level
 /// switcher over the location buttons (`MapTrailingChrome`'s lower stack).
-/// The legend and the callouts above it are SwiftUI for now.
+/// `MapTrailingColumnView` puts the legend and the callouts over it.
 @MainActor
 final class MapTrailingControlsView: MapPassthroughStackView {
     private let state: MapScreenState
     private var model: MapScreenModel { state.model }
     /// Plays the copy confirmation, as the SwiftUI screen's environment does.
     var haptics: AppHapticFeedback?
-    /// Called after a layout with the frames, in window coordinates.
-    var onFramesChange: () -> Void = {}
 
     private let levels = MapLevelSwitcherView()
     private let locationRow = MapPassthroughStackView()
@@ -61,9 +59,12 @@ final class MapTrailingControlsView: MapPassthroughStackView {
         fatalError("init(coder:) is not supported")
     }
 
+    /// Called after each layout, when the buttons may have moved.
+    var onLayout: () -> Void = {}
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        onFramesChange()
+        onLayout()
     }
 
     /// The location buttons, in window coordinates.
