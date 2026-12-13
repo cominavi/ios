@@ -301,27 +301,18 @@ private final class MapFeatureDetailView: UIStackView {
             comment: "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18"
         )
         if detail.sourceURL != nil {
-            let link = UIButton(type: .system)
-            var configuration = UIButton.Configuration.plain()
-            configuration.contentInsets = .zero
-            configuration.titleLineBreakMode = .byWordWrapping
-            configuration.attributedTitle = AttributedString(
-                sourceText,
-                attributes: AttributeContainer([
-                    .font: meta,
-                    .underlineStyle: NSUnderlineStyle.single.rawValue,
-                ])
+            // A label, not a button: a wrapped button title can draw past
+            // its leading edge. The accent color and the underline of a
+            // SwiftUI `Link`.
+            let link = wrappingLabel(meta, color: UIColor(named: "AccentColor") ?? .tintColor)
+            link.attributedText = NSAttributedString(
+                string: sourceText,
+                attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue]
             )
-            configuration.titleAlignment = .leading
-            // A SwiftUI `Link` takes the accent color.
-            configuration.baseForegroundColor = UIColor(named: "AccentColor") ?? .tintColor
-            link.configuration = configuration
-            link.tintAdjustmentMode = .normal
-            link.contentHorizontalAlignment = .leading
-            link.tintColor = UIColor(named: "AccentColor") ?? .tintColor
+            link.isUserInteractionEnabled = true
+            link.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openSource)))
             link.accessibilityTraits = .link
             link.accessibilityIdentifier = "map-event-feature-source"
-            link.addAction(UIAction { [weak self] _ in self?.openSource() }, for: .touchUpInside)
             source.addArrangedSubview(link)
         } else {
             let label = wrappingLabel(meta, color: .secondaryLabel)
@@ -350,7 +341,7 @@ private final class MapFeatureDetailView: UIStackView {
         fatalError("init(coder:) is not supported")
     }
 
-    private func openSource() {
+    @objc private func openSource() {
         guard let sourceURL else { return }
         UIApplication.shared.open(sourceURL)
     }
