@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The bottom of the Map screen's trailing column in UIKit: the level
-/// switcher over the location buttons (`MapTrailingChrome`'s lower stack).
+/// switcher over the location buttons.
 /// `MapTrailingColumnView` puts the legend and the callouts over it.
 @MainActor
 final class MapTrailingControlsView: MapPassthroughStackView {
@@ -226,7 +226,7 @@ private extension UIViewController {
     }
 }
 
-/// The level switcher of the vector map (`MapLevelSwitcher`): 4F, 2F and 1F
+/// The level switcher of the vector map: 4F, 2F and 1F
 /// stacked as the floors are, the shown level filled, in one glass capsule.
 /// One VoiceOver button per level.
 @MainActor

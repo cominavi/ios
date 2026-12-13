@@ -90,8 +90,8 @@ struct GPSLocationSession {
 }
 
 /// The Map screen's state besides `MapScreenModel`: which sheet is up, the
-/// location mode, the open callouts and the measured chrome. One object, so
-/// the SwiftUI screen and the UIKit one (`MapUIKitSwitch`) share it.
+/// location mode, the open callouts and the measured chrome. `MapView` owns
+/// it; `MapViewController` and its views observe it.
 @MainActor
 @Observable
 final class MapScreenState {

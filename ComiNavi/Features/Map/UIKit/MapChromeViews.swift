@@ -154,7 +154,7 @@ final class MapChromeIconButton: UIButton {
 }
 
 /// The hall selector: a glass pill with the building glyph and the shown
-/// area, which opens the area menu (`SelectorLabel` in a `Menu`).
+/// area, which opens the area menu.
 @MainActor
 final class MapVenueMenuButton: UIButton {
     private let surface = MapChromeSurfaceView(shape: .capsule)

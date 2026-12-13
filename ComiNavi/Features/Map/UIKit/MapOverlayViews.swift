@@ -1,8 +1,7 @@
 import UIKit
 
 /// The layers the Map screen draws over the whole map in UIKit: the manual
-/// compass (`MapManualCompassLayer`) and the location access prompt
-/// (`MapPermissionLayer`).
+/// compass and the location access prompt.
 
 // MARK: - Compass
 

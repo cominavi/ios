@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The SwiftUI entry to `MapViewController`, for `MapView` with
-/// `MapUIKitSwitch` on. SwiftUI keeps the sheets, the alert and the tasks;
+/// The SwiftUI entry to `MapViewController`, for `MapView`. SwiftUI keeps
+/// the sheets, the alert and the tasks;
 /// this representable is the screen's content. Give it `.ignoresSafeArea()`:
 /// UIKit then places every control against the safe area itself.
 struct MapHostedPage: UIViewControllerRepresentable {
@@ -95,22 +95,21 @@ final class MapViewController: UIViewController {
             ]
         })
 
-        // `mapTopChromePlacement()`: the screen's edge inset, 8 pt under the
+        // The screen's edge inset, 8 pt under the
         // top of the safe area.
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             topChrome.topAnchor.constraint(equalTo: safe.topAnchor, constant: Spacing.small),
             topChrome.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: MapChromeLayout.edgeInset),
             topChrome.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -MapChromeLayout.edgeInset),
-            // `mapTrailingChromePlacement()`: the edge inset from the
+            // The edge inset from the
             // trailing and bottom safe area, which leaves out the keyboard,
             // as the UIKit compass beside the buttons does.
             trailingColumn.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -MapChromeLayout.edgeInset),
             trailingColumn.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -MapChromeLayout.edgeInset),
             trailingColumn.topAnchor.constraint(greaterThanOrEqualTo: safe.topAnchor),
             trailingColumn.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor),
-            // `mapCompassPlacement()` and `.frame(maxWidth: 280, maxHeight:
-            // 280)`: in the middle of the safe area, 280 pt or less.
+            // In the middle of the safe area, 280 pt or less.
             compass.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             compass.centerYAnchor.constraint(equalTo: safe.centerYAnchor),
             compass.widthAnchor.constraint(equalTo: compass.heightAnchor),
