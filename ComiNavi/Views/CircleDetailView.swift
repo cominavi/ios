@@ -168,9 +168,12 @@ struct CircleDetailView: View {
 
     /// The parts of the header that are still SwiftUI in the UIKit page.
     private func headerIslands(onSignIn: @escaping () -> Void) -> CircleDetailHeaderIslands {
-        let otherLinks = externalLinks.filter { $0.kind != .xProfile }
+        // Normalizing the links runs a data detector over every field, so
+        // the islands compute them once per update.
+        let links = externalLinks
+        let otherLinks = links.filter { $0.kind != .xProfile }
         return CircleDetailHeaderIslands(
-            xProfile: xProfile.map { profile in
+            xProfile: xProfile(from: links).map { profile in
                 (profile, profile.displayName == circle.penName.nonBlank)
             },
             links: otherLinks,
@@ -402,8 +405,8 @@ struct CircleDetailView: View {
         }.filter { seen.insert($0.id).inserted }
     }
 
-    private var xProfile: CircleXProfile? {
-        guard let link = externalLinks.first(where: { $0.kind == .xProfile }) else {
+    private func xProfile(from links: [CircleExternalLink]) -> CircleXProfile? {
+        guard let link = links.first(where: { $0.kind == .xProfile }) else {
             return nil
         }
 
