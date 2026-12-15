@@ -282,6 +282,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         private weak var host: UnifiedMapHostView?
         private weak var renderer: UnifiedBigSightScene?
+        /// Moves the camera for device measurements, with
+        /// `-cominavi.map.autopilot YES`.
+        private var autopilot: MapAutopilot?
         private var onSelectVenue: (Int) -> Void = { _ in }
         private var onShowCampus: () -> Void = {}
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
@@ -341,6 +344,16 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 case .venue:
                     if let mapID { self.onSelectVenue(mapID) }
                 }
+            }
+            if MapAutopilot.isEnabled, autopilot == nil {
+                let autopilot = MapAutopilot(
+                    renderer: renderer,
+                    view: host.mapView,
+                    onStart: { [weak host] in host?.beginFrameLog() },
+                    onFinish: { [weak host] in host?.finishFrameLog() }
+                )
+                autopilot.schedule()
+                self.autopilot = autopilot
             }
 
             let pan = UIPanGestureRecognizer(target: self, action: #selector(pan(_:)))
@@ -682,6 +695,18 @@ final class UnifiedMapHostView: UIView {
     )
     private let statusChipStack = UIStackView()
     private let venueAccessibilityContainer = UIView(frame: .zero)
+    /// Frame timing for device measurements, with `-cominavi.map.frameLog YES`.
+    private let frameLog: MapFrameLog? = MapFrameLog.isEnabled ? MapFrameLog() : nil
+
+    /// Starts the frame log without a touch, for `MapAutopilot`.
+    func beginFrameLog() {
+        frameLog?.touchBegan()
+    }
+
+    /// Ends the frame log when `MapAutopilot` has run its script.
+    func finishFrameLog() {
+        frameLog?.finish()
+    }
     private var venueAccessibilityElements: [Int: MapVenueAccessibilityElement] = [:]
     private var basemapTimeoutWorkItem: DispatchWorkItem?
     /// Opens a hall from its VoiceOver button, matching a tap on the badge.
@@ -778,6 +803,12 @@ final class UnifiedMapHostView: UIView {
         venueAccessibilityContainer.isUserInteractionEnabled = false
         venueAccessibilityContainer.isAccessibilityElement = false
         addSubview(venueAccessibilityContainer)
+        if let frameLog {
+            addSubview(MapFrameLog.View(log: frameLog))
+            let touches = MapFrameLog.TouchObserver(target: nil, action: nil)
+            touches.onTouch = { [weak frameLog] in frameLog?.touchBegan() }
+            addGestureRecognizer(touches)
+        }
 
         for proxy in [campusAccessibilityProxy, venueAccessibilityProxy] {
             proxy.translatesAutoresizingMaskIntoConstraints = false
@@ -1875,6 +1906,7 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         // MapLibre calls this on the main thread for every frame; no task
         // per frame.
         MainActor.assumeIsolated {
+            frameLog?.basemapFrameFinished()
             refreshEventAccessibilityAfterFrame(fullyRendered: fullyRendered)
         }
     }
