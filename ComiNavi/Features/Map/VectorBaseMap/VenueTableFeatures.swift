@@ -606,6 +606,56 @@ enum VenueTableFeatures {
     static func data(_ collection: [String: Any]) -> Data {
         (try? JSONSerialization.data(withJSONObject: LocalCJKBaseline.prepared(collection))) ?? Data(#"{"type":"FeatureCollection","features":[]}"#.utf8)
     }
+
+    /// The three sources as GeoJSON files. MapLibre reads and parses a
+    /// source from its URL on its own threads; a shape set from data is
+    /// encoded and converted on the main thread, which took about 0.4 s
+    /// when the map opened.
+    struct Files: Equatable, Sendable {
+        let tables: URL
+        let numbers: URL
+        let labels: URL
+    }
+
+    /// Where the files go: a folder of this launch in Caches. Each call
+    /// writes new names, so MapLibre never keeps an older file of the same
+    /// URL.
+    nonisolated(unsafe) private static var filesFolder: URL?
+    private static let filesLock = NSLock()
+
+    /// Writes the output as GeoJSON files, or returns nil when it cannot
+    /// (the caller then sets the shapes from data). Runs off the main thread.
+    static func writeFiles(_ output: Output, fileManager: FileManager = .default) -> Files? {
+        filesLock.lock()
+        defer { filesLock.unlock() }
+        let folder: URL
+        if let existing = filesFolder {
+            folder = existing
+        } else {
+            guard let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+            let parent = caches.appending(path: "venue-tables", directoryHint: .isDirectory)
+            // Files of earlier launches are no longer read.
+            try? fileManager.removeItem(at: parent)
+            folder = parent.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            filesFolder = folder
+        }
+        do {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            let stem = UUID().uuidString
+            func write(_ collection: [String: Any], _ name: String) throws -> URL {
+                let url = folder.appending(path: "\(stem)-\(name).geojson", directoryHint: .notDirectory)
+                try data(collection).write(to: url, options: .atomic)
+                return url
+            }
+            return Files(
+                tables: try write(output.tables, "tables"),
+                numbers: try write(output.numbers, "numbers"),
+                labels: try write(output.labels, "labels")
+            )
+        } catch {
+            return nil
+        }
+    }
 }
 
 /// The size of a label in a style whose `size` property is its em in
