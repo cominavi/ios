@@ -260,6 +260,19 @@ $S scenario team map -cominavi-ui-testing-day 1 -cominavi-ui-testing-map-open 97
 $S scenario team map -cominavi-ui-testing-location 35.63085,139.79740,10 -cominavi-ui-testing-location-authorization when-in-use -cominavi-ui-testing-location-mode gps
 ```
 
+## Power conditions
+
+The simulator has no Low Power Mode and stays cool. Debug and Staging builds
+read two arguments that `AppPowerPolicy` takes as the system's state
+(`PowerConditionOverride` in `ComiNavi/Configuration/AppPowerPolicy.swift`):
+
+| Argument | Effect |
+| --- | --- |
+| `-cominavi.power.lowPowerMode YES` | The app acts as in Low Power Mode: the map's 30 fps cap, no nonessential animation, paused backdrops. |
+| `-cominavi.power.thermalState nominal\|fair\|serious\|critical` | The app acts at that thermal state: `serious` caps the map at 60 fps, `critical` at 30. |
+
+Release builds ignore both.
+
 ## Logs
 
 ```sh
