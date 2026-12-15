@@ -1033,6 +1033,7 @@ final class UnifiedMapHostView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        (mapView.scene as? UnifiedBigSightScene)?.setNeedsRender()
         applyPreferredFrameRate()
         synchronizeBasemapFromScene()
         updateReservedChrome()
@@ -1138,12 +1139,20 @@ final class UnifiedMapHostView: UIView {
     }
 
     @objc private func didEnterBackground() {
-        mapView.isPaused = true
+        if let renderer = mapView.scene as? UnifiedBigSightScene {
+            renderer.isRenderingSuspended = true
+        } else {
+            mapView.isPaused = true
+        }
         basemapView.isHidden = true
     }
 
     @objc private func willEnterForeground() {
-        mapView.isPaused = false
+        if let renderer = mapView.scene as? UnifiedBigSightScene {
+            renderer.isRenderingSuspended = false
+        } else {
+            mapView.isPaused = false
+        }
         basemapView.isHidden = false
         updateEventTime()
     }
@@ -1886,6 +1895,19 @@ final class UnifiedMapHostView: UIView {
 /// what is on the map, is made when it is read, not on every camera frame.
 final class MapCanvasView: SKView {
     var accessibilityValueProvider: (() -> String?)?
+
+    /// The scene pauses this view while the map rests; a touch starts it
+    /// before any gesture is recognized, so the first frame is not late.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        (scene as? UnifiedBigSightScene)?.setNeedsRender()
+        super.touchesBegan(touches, with: event)
+    }
+
+    /// A view that leaves and enters a window again draws its scene anew.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { (scene as? UnifiedBigSightScene)?.setNeedsRender() }
+    }
 
     override var accessibilityValue: String? {
         get { accessibilityValueProvider?() ?? super.accessibilityValue }
@@ -2723,6 +2745,7 @@ final class UnifiedBigSightScene: SKScene {
         guard self.appearance != appearance else { return }
         self.appearance = appearance
         lastDynamicFingerprint = nil
+        setNeedsRender()
         buildStaticScene()
         updateVenueMatchCountBadges()
     }
@@ -2734,6 +2757,7 @@ final class UnifiedBigSightScene: SKScene {
 
     override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
+        setNeedsRender()
         fitCameraIfNeeded(force: !hasFittedInitialCamera)
     }
 
@@ -2745,14 +2769,57 @@ final class UnifiedBigSightScene: SKScene {
 
     override func didFinishUpdate() {
         super.didFinishUpdate()
-        publishCameraChangeIfNeeded()
+        let cameraMoved = publishCameraChangeIfNeeded()
+        pauseIfResting(cameraMoved: cameraMoved)
     }
 
-    private func publishCameraChangeIfNeeded() {
+    // MARK: Drawing only when the map changes
+
+    /// While the view runs, SpriteKit draws every frame at the screen's
+    /// rate, also when nothing on the map moves: about 120 frames a second
+    /// of scene update, Metal encoding and compositing over the basemap, for
+    /// a still picture. The scene pauses its view once the map has rested
+    /// for `restingFramesBeforePause` frames. Whatever changes the map, from
+    /// a touch to a model update, calls `setNeedsRender()` first.
+    private static let restingFramesBeforePause = 12
+    /// Frames in a row in which the map did not change.
+    private var restingFrames = 0
+    /// The app is in the background: the view stays paused, and
+    /// `setNeedsRender()` does not start it.
+    var isRenderingSuspended = false {
+        didSet {
+            guard isRenderingSuspended != oldValue else { return }
+            restingFrames = 0
+            view?.isPaused = isRenderingSuspended
+        }
+    }
+
+    /// Starts the paused view again, for a change SpriteKit has to draw.
+    func setNeedsRender() {
+        restingFrames = 0
+        guard !isRenderingSuspended, let view, view.isPaused else { return }
+        view.isPaused = false
+    }
+
+    private func pauseIfResting(cameraMoved: Bool) {
+        let isBusy = cameraMoved || isCameraMoving || panInertia != nil
+            || hallBadgeFade.isRunning || mapCamera.hasActions()
+        guard !isBusy else {
+            restingFrames = 0
+            return
+        }
+        restingFrames += 1
+        guard restingFrames >= Self.restingFramesBeforePause, let view, !view.isPaused else { return }
+        view.isPaused = true
+    }
+
+    /// Returns whether the camera moved since the last frame.
+    @discardableResult
+    private func publishCameraChangeIfNeeded() -> Bool {
         let positionChanged = mapCamera.position != lastCameraPosition
         let scaleChanged = mapCamera.xScale != lastCameraScale
         let rotationChanged = mapCamera.zRotation != lastCameraRotation
-        guard positionChanged || scaleChanged || rotationChanged else { return }
+        guard positionChanged || scaleChanged || rotationChanged else { return false }
         clampCamera()
         // Labels are laid out in screen space around the map chrome, so a
         // pan needs the level-of-detail pass as much as a zoom or rotation.
@@ -2761,6 +2828,7 @@ final class UnifiedBigSightScene: SKScene {
         lastCameraScale = mapCamera.xScale
         lastCameraRotation = mapCamera.zRotation
         onCameraChange?()
+        return true
     }
 
     func update(
@@ -2783,6 +2851,7 @@ final class UnifiedBigSightScene: SKScene {
         chromeObstacles: [CGRect] = [],
         cameraFitRequest: MapCameraFitRequest? = nil
     ) {
+        setNeedsRender()
         overlayChromeRects = chromeObstacles
         if overviewInsets != self.overviewInsets {
             self.overviewInsets = overviewInsets
@@ -2885,6 +2954,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func beginGesture() {
+        setNeedsRender()
         isCameraMoving = true
         isShowingOverviewFit = false
         venueFitMapID = nil
@@ -2895,6 +2965,7 @@ final class UnifiedBigSightScene: SKScene {
 
     func pan(by translation: CGPoint, in view: SKView) {
         guard translation != .zero else { return }
+        setNeedsRender()
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         let before = convertPoint(fromView: center)
         let after = convertPoint(
@@ -2912,6 +2983,7 @@ final class UnifiedBigSightScene: SKScene {
     /// fast as the finger left it, at every zoom. A drag that stopped before
     /// release does not coast.
     func endPan(velocity: CGPoint, in view: SKView) {
+        setNeedsRender()
         guard !reduceMotion,
             let start = MapPanInertia.initialVelocity(
                 release: CGVector(dx: velocity.x, dy: velocity.y)
@@ -2955,6 +3027,7 @@ final class UnifiedBigSightScene: SKScene {
 
     func zoom(by scale: CGFloat, around viewPoint: CGPoint, in view: SKView) {
         guard scale.isFinite, scale > 0, scale != 1 else { return }
+        setNeedsRender()
         let before = convertPoint(fromView: viewPoint)
         let target = max(maximumCameraScale, min(minimumCameraScale, mapCamera.xScale / scale))
         mapCamera.setScale(target)
@@ -2966,6 +3039,7 @@ final class UnifiedBigSightScene: SKScene {
 
     func rotate(by angle: CGFloat, around viewPoint: CGPoint, in view: SKView) {
         guard angle.isFinite, angle != 0 else { return }
+        setNeedsRender()
         let before = convertPoint(fromView: viewPoint)
         // UIKit reports a positive rotation for a clockwise twist in its
         // top-left coordinate system. Applying that delta directly to the
@@ -2996,6 +3070,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func advanceCompassRotation() {
+        setNeedsRender()
         let targetRotation = MapCameraMath.compassTargetRotation(
             currentRotation: mapCamera.zRotation,
             gridAlignedRotation: gridAlignedCameraRotation
@@ -3032,6 +3107,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func endGesture(updateSemanticScope shouldUpdateSemanticScope: Bool = true) {
+        setNeedsRender()
         isCameraMoving = false
         clampCamera()
         refreshVisibleTableLabels()
@@ -3049,6 +3125,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     func requestVenue(_ mapID: Int) {
+        setNeedsRender()
         requestedScopeInternally = true
         scope = .venue
         selectedMapID = mapID
@@ -3158,6 +3235,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func buildStaticScene() {
+        setNeedsRender()
         let palette = appearance.palette
         staticRoot.removeAllChildren()
         pedestrianRoot.removeAllChildren()
@@ -3471,6 +3549,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func focusCampus(animated: Bool) {
+        setNeedsRender()
         let fit = campusOverviewFit()
         animateCamera(
             position: fit.position,
@@ -3575,6 +3654,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func focusVenue(mapID: Int, animated: Bool) {
+        setNeedsRender()
         guard let venue = campus.venues.first(where: { $0.id == mapID }) else { return }
         // Without a viewport the scale falls back to the campus limit, and
         // the camera only turned to the hall. The first layout focuses it.
@@ -3719,6 +3799,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     private func applyLevelOfDetail() {
+        setNeedsRender()
         let zoom = zoomFactor
         // SpriteKit's positive node rotation is visually opposite the camera
         // rotation after the scene-to-UIKit coordinate flip. Matching the

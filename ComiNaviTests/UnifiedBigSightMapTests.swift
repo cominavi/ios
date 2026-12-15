@@ -363,6 +363,33 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertEqual(locationHit.localPoint.y, localPoint.y, accuracy: 0.01)
     }
 
+    /// The scene pauses its view once the map has rested, so SpriteKit does
+    /// not draw a still map at the screen's rate, and a change starts it
+    /// again. In the background nothing starts it.
+    @MainActor
+    func testTheViewPausesAtRestAndAChangeStartsItAgain() throws {
+        let renderer = UnifiedBigSightScene(campus: makeSingleVenueCampus())
+        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        view.presentScene(renderer)
+        // Frames in which nothing changes; the first one may publish the
+        // fitted camera.
+        for _ in 0..<40 { renderer.didFinishUpdate() }
+        XCTAssertTrue(view.isPaused)
+
+        renderer.pan(by: CGPoint(x: 12, y: 0), in: view)
+        XCTAssertFalse(view.isPaused)
+        renderer.didFinishUpdate()
+        XCTAssertFalse(view.isPaused, "The frame that moves the camera keeps the view running")
+        for _ in 0..<40 { renderer.didFinishUpdate() }
+        XCTAssertTrue(view.isPaused)
+
+        renderer.isRenderingSuspended = true
+        renderer.setNeedsRender()
+        XCTAssertTrue(view.isPaused, "A change in the background does not start the view")
+        renderer.isRenderingSuspended = false
+        XCTAssertFalse(view.isPaused)
+    }
+
     @MainActor
     func testOpenStreetMapFeaturesRenderAboveVenueArtwork() throws {
         let hall = UFDSchema.DayHall(
