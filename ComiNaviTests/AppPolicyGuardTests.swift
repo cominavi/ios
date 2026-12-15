@@ -53,21 +53,54 @@ final class AppPolicyGuardTests: XCTestCase {
         XCTAssertFalse(policy.isLowPowerModeEnabled)
     }
 
-    /// Posts the power-state notification from a detached task and waits
-    /// until the policy publishes a new `isLowPowerModeEnabled`.
+    /// A hot iPhone caps the map at 60 frames per second, and at 30 when
+    /// the heat is critical, as in Low Power Mode. It keeps the coast and
+    /// animated zoom.
+    @MainActor
+    func testAHotIPhoneCapsTheMapFrameRate() async {
+        let source = StubPowerStateSource(isLowPowerModeEnabled: false)
+        let notificationCenter = NotificationCenter()
+        let policy = AppPowerPolicy(source: source, notificationCenter: notificationCenter)
+        XCTAssertNil(policy.mapFrameRateCap)
+        XCTAssertEqual(policy.preferredMapFramesPerSecond(maximum: 120), 120)
+
+        source.thermalState = .serious
+        await postOffTheMainThread(
+            notificationCenter, name: ProcessInfo.thermalStateDidChangeNotification, until: policy)
+        XCTAssertEqual(policy.mapFrameRateCap, AppPowerPolicy.hotMapFramesPerSecond)
+        XCTAssertEqual(policy.preferredMapFramesPerSecond(maximum: 120), 60)
+        XCTAssertFalse(policy.suppressesNonessentialAnimation)
+        XCTAssertTrue(policy.pausesNonessentialBackdrop)
+
+        source.thermalState = .critical
+        await postOffTheMainThread(
+            notificationCenter, name: ProcessInfo.thermalStateDidChangeNotification, until: policy)
+        XCTAssertEqual(policy.mapFrameRateCap, AppPowerPolicy.lowPowerMapFramesPerSecond)
+
+        source.thermalState = .fair
+        await postOffTheMainThread(
+            notificationCenter, name: ProcessInfo.thermalStateDidChangeNotification, until: policy)
+        XCTAssertNil(policy.mapFrameRateCap)
+        XCTAssertFalse(policy.pausesNonessentialBackdrop)
+    }
+
+    /// Posts a power-state or thermal-state notification from a detached
+    /// task and waits until the policy publishes the new state.
     @MainActor
     private func postOffTheMainThread(
         _ notificationCenter: NotificationCenter,
+        name: Notification.Name = .NSProcessInfoPowerStateDidChange,
         until policy: AppPowerPolicy
     ) async {
         let changed = expectation(description: "the policy publishes the new power state")
         withObservationTracking {
             _ = policy.isLowPowerModeEnabled
+            _ = policy.thermalState
         } onChange: {
             changed.fulfill()
         }
         await Task.detached {
-            notificationCenter.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+            notificationCenter.post(name: name, object: nil)
         }.value
         await fulfillment(of: [changed], timeout: 10)
     }
@@ -89,8 +122,10 @@ final class AppPolicyGuardTests: XCTestCase {
 @MainActor
 private final class StubPowerStateSource: AppPowerStateProviding {
     var isLowPowerModeEnabled: Bool
+    var thermalState: ProcessInfo.ThermalState
 
-    init(isLowPowerModeEnabled: Bool) {
+    init(isLowPowerModeEnabled: Bool, thermalState: ProcessInfo.ThermalState = .nominal) {
         self.isLowPowerModeEnabled = isLowPowerModeEnabled
+        self.thermalState = thermalState
     }
 }
