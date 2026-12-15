@@ -552,6 +552,25 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
+    /// The map reads the composed style from a cache, which a prewarm on a
+    /// background thread may be filling at the same time. Every caller gets
+    /// the style that composing gives.
+    func testTheCachedStyleIsTheComposedStyleAlsoWhenCallersRace() async throws {
+        let composed = try VectorVenueStyle.styleJSON(for: .dark, level: 2, language: "en")
+        let results = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<4 {
+                group.addTask { try VectorVenueStyle.cachedStyleJSON(for: .dark, level: 2, language: "en") }
+            }
+            return try await group.reduce(into: [String]()) { $0.append($1) }
+        }
+        func object(_ json: String) throws -> NSDictionary {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? NSDictionary)
+        }
+        XCTAssertEqual(results.count, 4)
+        XCTAssertEqual(Set(results).count, 1, "Every caller gets the one cached style")
+        XCTAssertEqual(try object(results[0]), try object(composed))
+    }
+
     // MARK: Zoom
 
     func testHallBadgesGiveWayToVectorHallNames() {

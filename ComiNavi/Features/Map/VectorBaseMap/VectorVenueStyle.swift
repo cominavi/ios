@@ -481,6 +481,80 @@ enum VectorVenueStyle {
         return String(decoding: data, as: UTF8.self)
     }
 
+    // MARK: Cache
+
+    /// What a composed style depends on.
+    private struct StyleKey: Hashable {
+        let appearance: UnifiedMapAppearance
+        let level: Int
+        let language: String
+    }
+
+    /// Composing the style reads 2.3 MB of bundled JSON and writes 1.4 MB.
+    /// It ran on the main thread each time the map opened or the appearance
+    /// changed. The result depends only on the key, so it is kept, and
+    /// `prewarm` makes it off the main thread before the map needs it.
+    private static let cacheLock = NSCondition()
+    nonisolated(unsafe) private static var styleCache: [StyleKey: String] = [:]
+    /// Keys being composed: a second caller waits for the first instead of
+    /// composing again.
+    nonisolated(unsafe) private static var stylesInProgress: Set<StyleKey> = []
+    /// Parsed venue styles (53 kB each), which `apply` reads on every level,
+    /// day and time change.
+    nonisolated(unsafe) private static var venueStyleCache: [String: [String: Any]] = [:]
+    /// Light and dark at two levels at most; each style is about 1.4 MB.
+    private static let styleCacheLimit = 4
+
+    /// `styleJSON(for:level:language:)` for the main bundle, composed once.
+    static func cachedStyleJSON(
+        for appearance: UnifiedMapAppearance,
+        level: Int,
+        language: String = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+    ) throws -> String {
+        let key = StyleKey(appearance: appearance, level: level, language: language)
+        cacheLock.lock()
+        while stylesInProgress.contains(key) { cacheLock.wait() }
+        if let json = styleCache[key] {
+            cacheLock.unlock()
+            return json
+        }
+        stylesInProgress.insert(key)
+        cacheLock.unlock()
+
+        let result = Result { try styleJSON(for: appearance, level: level, language: language, bundle: .main) }
+
+        cacheLock.lock()
+        if case .success(let json) = result {
+            if styleCache.count >= styleCacheLimit { styleCache.removeAll() }
+            styleCache[key] = json
+        }
+        stylesInProgress.remove(key)
+        cacheLock.broadcast()
+        cacheLock.unlock()
+        return try result.get()
+    }
+
+    /// Composes the style for `appearance` on a background thread, so the
+    /// map finds it ready when it opens.
+    static func prewarm(_ appearance: UnifiedMapAppearance, level: Int = VenueStyleFilter.defaultLevel) {
+        let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        // User-initiated: the map may wait for it.
+        Task.detached(priority: .userInitiated) {
+            _ = try? cachedStyleJSON(for: appearance, level: level, language: language)
+        }
+    }
+
+    /// `loadStyle(named:bundle:)` for the main bundle's venue styles, parsed
+    /// once.
+    static func cachedVenueStyle(named name: String) throws -> [String: Any] {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        if let style = venueStyleCache[name] { return style }
+        let style = try loadStyle(named: name, bundle: .main)
+        venueStyleCache[name] = style
+        return style
+    }
+
     // MARK: MapLibre
 
     /// Sets the level, day and time filter of every venue layer in a loaded
@@ -496,7 +570,9 @@ enum VectorVenueStyle {
         to style: MLNStyle,
         bundle: Bundle = .main
     ) {
-        guard var venue = try? loadStyle(named: venueStyleName(for: .light), bundle: bundle) else { return }
+        let name = venueStyleName(for: .light)
+        guard var venue = try? (bundle == .main ? cachedVenueStyle(named: name) : loadStyle(named: name, bundle: bundle))
+        else { return }
         venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
         for (id, filter) in filters(
             venue: venue, level: level, day: day, time: time,

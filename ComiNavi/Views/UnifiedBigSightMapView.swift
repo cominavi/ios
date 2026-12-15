@@ -1685,7 +1685,7 @@ final class UnifiedMapHostView: UIView {
     /// alone) when a bundled file is missing or malformed.
     private static func vectorStyleJSON(for appearance: UnifiedMapAppearance, level: Int) -> String? {
         do {
-            return try VectorVenueStyle.styleJSON(for: appearance, level: level)
+            return try VectorVenueStyle.cachedStyleJSON(for: appearance, level: level)
         } catch {
             // Logged, not asserted, so Debug builds reach the fallback too.
             Logger(subsystem: Bundle.main.bundleIdentifier ?? "ComiNavi", category: "VectorVenueMap").error(

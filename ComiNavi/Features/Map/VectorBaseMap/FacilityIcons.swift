@@ -34,7 +34,7 @@ enum FacilityIcons {
 
     /// The bundled light style's table (both styles carry the same one).
     static let table: Table = {
-        guard let style = try? VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main),
+        guard let style = try? VectorVenueStyle.cachedVenueStyle(named: "VenueLight"),
             let icons = (style["metadata"] as? [String: Any])?["cominavi:facilityIcons"] as? [String: Any]
         else { return Table() }
         return table(from: icons)
