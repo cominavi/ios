@@ -1,8 +1,7 @@
 import Observation
 import UIKit
 
-/// The favorite and shared plan actions under the circle page's header, in
-/// UIKit (`CircleDetailActionRow` in SwiftUI).
+/// The favorite and shared plan actions under the circle page's header.
 @MainActor
 final class CircleDetailActionsView: UIView {
     enum PlanAvailability {

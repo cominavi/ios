@@ -1,7 +1,7 @@
 import Observation
 
 /// What the UIKit circle details page shares with the SwiftUI chrome around
-/// it (`CircleDetailView` with `CircleDetailUIKitSwitch` on). The chrome,
+/// it (`CircleDetailView`). The chrome,
 /// the bar title, the tag push and the sheets, stays SwiftUI and reads this
 /// model; `CircleDetailViewController` writes it.
 @MainActor

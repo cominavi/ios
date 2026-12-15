@@ -18,7 +18,7 @@ import os
 ///   circle details and circle cut read waiting, so the loading state stays
 ///   on screen; `fail-image` makes every circle cut read fail.
 ///
-/// Both read the catalog data source, so they hold for the SwiftUI page and
+/// Both read the catalog data source, so they hold for the circle page and
 /// for any other page built on the same data source.
 enum CircleUITestingHooks {
     static let openCircleArgument = "-cominavi-ui-testing-open-circle"

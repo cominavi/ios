@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The SwiftUI entry to `CircleDetailViewController`, for `CircleDetailView`
-/// with `CircleDetailUIKitSwitch` on. SwiftUI keeps the chrome (the bar
+/// The SwiftUI entry to `CircleDetailViewController`, for
+/// `CircleDetailView`. SwiftUI keeps the chrome (the bar
 /// title, the principal item, the tag push, the sheets); this representable
 /// is only the content, as in `SharedPlanList`. Give it `.ignoresSafeArea()`:
 /// UIKit then owns every inset, the keyboard included.
@@ -122,8 +122,8 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.keyboardDismissMode = .interactive
         scrollView.delegate = self
-        // The SwiftUI page puts the identifier on its scroll view; UI tests
-        // and the baseline wait for it.
+        // The screen's identifier is on the scroll view; UI tests and the
+        // baseline wait for it.
         scrollView.accessibilityIdentifier = "circle-detail-screen"
         view.addSubview(scrollView)
 
@@ -135,7 +135,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             self?.presentLightbox(image: image, label: label)
         }
 
-        // The SwiftUI page's column: a gutter on each side, at most the
+        // The column: a gutter on each side, at most the
         // readable width, 20 pt above the header and 24 pt between sections.
         sections.attach(to: self)
         let headerRow = Self.readableRow(header, top: Spacing.xLarge)
@@ -219,12 +219,11 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
         updateHeaderScrolledAway()
     }
 
-    /// The bar repeats the name and address once the header is under it:
-    /// the same test as the SwiftUI page's `onScrollGeometryChange`.
+    /// The bar repeats the name and address once the scroll offset passes
+    /// the header's height.
     private func updateHeaderScrolledAway() {
         guard isViewLoaded else { return }
-        // The header's height without the padding above it, as the SwiftUI
-        // page measures it.
+        // The header's height without the padding above it.
         let headerHeight = header.bounds.height
         let scrolled = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         model.setHeaderScrolledAway(headerHeight > 0 && scrolled > headerHeight)

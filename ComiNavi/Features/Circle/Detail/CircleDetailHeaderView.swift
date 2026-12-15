@@ -20,10 +20,9 @@ struct CircleDetailHeaderContent {
 }
 
 /// The circle page's header in UIKit: the cut, the name and pen name beside
-/// it, and the location card under them. The X profile row, the link chips
-/// and the actions are still SwiftUI, passed in as islands.
+/// it, and the location card under them.
 ///
-/// The layout follows the SwiftUI header (`CircleDetailHeader`):
+/// The layout:
 /// - the cut beside the name, or above it once the name column would fall
 ///   under about 200 pt (accessibility sizes; xxLarge and up on iPhone);
 /// - on iPad, the actions in the name column.
