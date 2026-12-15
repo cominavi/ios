@@ -68,6 +68,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         let posthogConfig = PostHogConfig(
             projectToken: "phc_RFEZavxHTrPF8x3frBKZvO6rLNId8DEwq3y6YykY9uc",
             host: "https://us.i.posthog.com")
+        // The app shows no PostHog surveys. With surveys on, PostHog swizzles
+        // `layoutSublayers(of:)` of every view and queues a callback on each
+        // layout pass, on the map's and the circle page's frames too.
+        posthogConfig.surveys = false
         PostHogSDK.shared.setup(posthogConfig)
         #endif
 
