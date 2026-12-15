@@ -346,9 +346,12 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
                 }
             }
             if MapAutopilot.isEnabled, autopilot == nil {
-                let autopilot = MapAutopilot(renderer: renderer, view: host.mapView) { [weak host] in
-                    host?.beginFrameLog()
-                }
+                let autopilot = MapAutopilot(
+                    renderer: renderer,
+                    view: host.mapView,
+                    onStart: { [weak host] in host?.beginFrameLog() },
+                    onFinish: { [weak host] in host?.finishFrameLog() }
+                )
                 autopilot.schedule()
                 self.autopilot = autopilot
             }
@@ -698,6 +701,11 @@ final class UnifiedMapHostView: UIView {
     /// Starts the frame log without a touch, for `MapAutopilot`.
     func beginFrameLog() {
         frameLog?.touchBegan()
+    }
+
+    /// Ends the frame log when `MapAutopilot` has run its script.
+    func finishFrameLog() {
+        frameLog?.finish()
     }
     private var venueAccessibilityElements: [Int: MapVenueAccessibilityElement] = [:]
     private var basemapTimeoutWorkItem: DispatchWorkItem?

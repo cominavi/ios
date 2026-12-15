@@ -41,6 +41,17 @@ final class MapFrameLogTests: XCTestCase {
         XCTAssertEqual(log.summary, "basemap frames=0 | main frames=0")
     }
 
+    func testFinishEndsTheCountAndMarksTheSummary() {
+        let log = MapFrameLog()
+        log.touchBegan()
+        log.basemapFrameFinished()
+        log.finish()
+        log.basemapFrameFinished()
+        log.basemapFrameFinished()
+        XCTAssertEqual(log.basemap.intervals.count, 0)
+        XCTAssertEqual(log.summary, "basemap frames=0 | main frames=0 | finished")
+    }
+
     func testTheAutopilotScriptRuns36Seconds() {
         let total = MapAutopilot.script.reduce(0) { $0 + $1.seconds }
         XCTAssertEqual(total, 36, accuracy: 0.001)

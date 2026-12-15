@@ -21,6 +21,7 @@ import UIKit.UIGestureRecognizerSubclass
 /// A gap over 250 ms is idle (nothing to draw), not a slow frame, and is
 /// left out. A frame over 25 ms (slower than 40 fps) is a hitch; `hitch`
 /// is the time beyond 16.7 ms of those frames, in ms per second of drawing.
+/// `MapAutopilot` ends the count with `finish()`.
 @MainActor
 final class MapFrameLog {
     static let defaultsKey = "cominavi.map.frameLog"
@@ -64,10 +65,15 @@ final class MapFrameLog {
     private(set) var basemap = Series()
     private(set) var main = Series()
     private var isCounting = false
+    private var isFinished = false
     private var displayLink: CADisplayLink?
 
+    /// The summary ends with `| finished` once `finish()` ran, so a UI test
+    /// waits for that instead of for a fixed time.
     var summary: String {
-        isCounting ? basemap.summary("basemap") + " | " + main.summary("main") : "waiting for a touch"
+        guard isCounting else { return "waiting for a touch" }
+        let series = basemap.summary("basemap") + " | " + main.summary("main")
+        return isFinished ? series + " | finished" : series
     }
 
     /// Counts from the first touch on the map, so that loading at launch
@@ -82,7 +88,7 @@ final class MapFrameLog {
     }
 
     func basemapFrameFinished() {
-        guard isCounting else { return }
+        guard isCounting, !isFinished else { return }
         basemap.frame(at: CACurrentMediaTime())
     }
 
@@ -93,6 +99,12 @@ final class MapFrameLog {
     func stop() {
         displayLink?.invalidate()
         displayLink = nil
+    }
+
+    /// Stops counting for good, at the end of a scripted run.
+    func finish() {
+        stop()
+        isFinished = true
     }
 
     /// The display link holds its target strongly; this breaks the cycle.

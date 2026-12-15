@@ -13,7 +13,8 @@ import SpriteKit
 ///
 /// Off unless the app is launched with `-cominavi.map.autopilot YES`; it
 /// starts 12 s after the map is made, so the street tiles have loaded.
-/// `AutopilotUITests` launches it and reads `MapFrameLog`. The #102
+/// `AutopilotUITests` launches it and reads `MapFrameLog`, which the
+/// autopilot finishes at the end of the script. The #102
 /// session wrote the first version.
 @MainActor
 final class MapAutopilot: NSObject {
@@ -58,15 +59,22 @@ final class MapAutopilot: NSObject {
     private weak var renderer: UnifiedBigSightScene?
     private weak var view: SKView?
     private let onStart: () -> Void
+    private let onFinish: () -> Void
     private var link: CADisplayLink?
     private var start: CFTimeInterval = 0
     private var last: CFTimeInterval = 0
     private var current: Int?
 
-    init(renderer: UnifiedBigSightScene, view: SKView, onStart: @escaping () -> Void) {
+    init(
+        renderer: UnifiedBigSightScene,
+        view: SKView,
+        onStart: @escaping () -> Void,
+        onFinish: @escaping () -> Void
+    ) {
         self.renderer = renderer
         self.view = view
         self.onStart = onStart
+        self.onFinish = onFinish
     }
 
     func schedule() {
@@ -103,6 +111,7 @@ final class MapAutopilot: NSObject {
             guard position != nil else {
                 link.invalidate()
                 self.link = nil
+                onFinish()
                 return
             }
             renderer.beginGesture()

@@ -41,9 +41,15 @@ final class AutopilotUITests: XCTestCase {
                     thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
                     withVelocity: .slow, thenHoldForDuration: 0.5)
             }
-            // It starts 12 s after the map is made and runs 36 s.
-            Thread.sleep(forTimeInterval: 52)
-            print("MAP-FRAMES " + app.descendants(matching: .any)["map-frame-log"].label)
+            // It starts 12 s after the map is made, runs 36 s, and then
+            // ends the frame log.
+            let log = app.descendants(matching: .any)["map-frame-log"]
+            let finished = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label ENDSWITH %@", "| finished"),
+                object: log
+            )
+            XCTAssertEqual(XCTWaiter().wait(for: [finished], timeout: 120), .completed)
+            print("MAP-FRAMES " + log.label)
             print("MAP-ZOOM \(canvas.value as? String ?? "")")
             app.terminate()
         }
