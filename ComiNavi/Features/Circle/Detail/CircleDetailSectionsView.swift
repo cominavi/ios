@@ -32,24 +32,24 @@ struct CircleDetailAbout: Equatable {
 @MainActor
 final class CircleDetailSectionsView: UIView {
     var wrapEnvironment: (AnyView) -> AnyView = { $0 } {
-        didSet { shinagaki.wrapEnvironment = wrapEnvironment }
+        didSet { shinagaki?.wrapEnvironment = wrapEnvironment }
     }
     /// Presents the item list's sheets.
     var present: (UIViewController) -> Void = { _ in } {
-        didSet { shinagaki.present = present }
+        didSet { shinagaki?.present = present }
     }
 
     private let stack = UIStackView()
     private let sharedPlans = SwiftUIIsland()
-    private let tags = CircleDetailTagsSection()
-    private let userPlan = CircleFavoriteSettingsSection()
-    private let withdrawal = CircleWithdrawalNoticeView()
-    private let shinagaki = CircleShinagakiSectionView()
-    private let about = CircleDetailAboutSection()
-    private let emptyState = UIInlineBanner(
-        message: String(localized: "No item list or tags for this circle yet."),
-        icon: "info.circle"
-    )
+    // The sections a circle may not have are built the first time they
+    // show, not on every push: a hidden view still costs its creation and
+    // its constraints.
+    private var tags: CircleDetailTagsSection?
+    private var userPlan: CircleFavoriteSettingsSection?
+    private var withdrawal: CircleWithdrawalNoticeView?
+    private var shinagaki: CircleShinagakiSectionView?
+    private var about: CircleDetailAboutSection?
+    private var emptyState: UIInlineBanner?
     private let dataSources = CircleDetailDataSourcesButton()
     private var onShowDataSources: () -> Void = {}
 
@@ -66,13 +66,9 @@ final class CircleDetailSectionsView: UIView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             bottomAnchor.constraint(equalTo: stack.bottomAnchor, constant: Spacing.xLarge),
         ])
-        emptyState.accessibilityIdentifier = "circle-detail-empty-state"
         // A plain UIControl sends touchUpInside, never primaryActionTriggered.
         dataSources.addAction(UIAction { [weak self] _ in self?.onShowDataSources() }, for: .touchUpInside)
-        for view in [
-            sharedPlans.view, tags, userPlan, withdrawal, shinagaki,
-            about, emptyState, dataSources,
-        ] {
+        for view in [sharedPlans.view, dataSources] {
             stack.addArrangedSubview(view)
         }
         for island in [sharedPlans] {
@@ -94,19 +90,60 @@ final class CircleDetailSectionsView: UIView {
 
     func update(_ content: CircleDetailSectionsContent) {
         show(content.sharedPlans, in: sharedPlans)
-        tags.isHidden = content.tags.isEmpty
-        tags.update(tags: content.tags, onOpen: content.onOpenTag)
-        userPlan.isHidden = content.userPlan == nil
-        if let plan = content.userPlan { userPlan.update(model: plan.model, labels: plan.labels) }
-        withdrawal.isHidden = content.withdrawal.isEmpty
-        if let claim = content.withdrawal.first { withdrawal.update(claim) }
-        shinagaki.isHidden = content.shinagaki.isEmpty
-        shinagaki.onShowConfidence = content.onShowConfidence
-        shinagaki.update(posts: content.shinagaki)
-        about.isHidden = content.about == nil
-        if let text = content.about { about.update(text) }
-        emptyState.isHidden = !content.showsEmptyState
+        section(\.tags, shows: !content.tags.isEmpty, make: CircleDetailTagsSection.init)?
+            .update(tags: content.tags, onOpen: content.onOpenTag)
+        if let plan = content.userPlan {
+            section(\.userPlan, shows: true, make: CircleFavoriteSettingsSection.init)?
+                .update(model: plan.model, labels: plan.labels)
+        } else {
+            section(\.userPlan, shows: false, make: CircleFavoriteSettingsSection.init)
+        }
+        let claim = section(\.withdrawal, shows: !content.withdrawal.isEmpty, make: CircleWithdrawalNoticeView.init)
+        if let first = content.withdrawal.first { claim?.update(first) }
+        if let shinagaki = section(\.shinagaki, shows: !content.shinagaki.isEmpty, make: {
+            let view = CircleShinagakiSectionView()
+            view.wrapEnvironment = wrapEnvironment
+            view.present = present
+            return view
+        }) {
+            shinagaki.onShowConfidence = content.onShowConfidence
+            shinagaki.update(posts: content.shinagaki)
+        }
+        let about = section(\.about, shows: content.about != nil, make: CircleDetailAboutSection.init)
+        if let text = content.about { about?.update(text) }
+        section(\.emptyState, shows: content.showsEmptyState) {
+            let banner = UIInlineBanner(
+                message: String(localized: "No item list or tags for this circle yet."),
+                icon: "info.circle"
+            )
+            banner.accessibilityIdentifier = "circle-detail-empty-state"
+            return banner
+        }
         onShowDataSources = content.onShowDataSources
+    }
+
+    /// The section in `slot`, shown or hidden. It is built and put in its
+    /// place in the stack the first time it shows; until then it is nil.
+    @discardableResult
+    private func section<Section: UIView>(
+        _ slot: ReferenceWritableKeyPath<CircleDetailSectionsView, Section?>,
+        shows: Bool,
+        make: () -> Section
+    ) -> Section? {
+        if self[keyPath: slot] == nil, shows {
+            let view = make()
+            self[keyPath: slot] = view
+            // The order of the sections; the ones not yet built are nil.
+            let order: [UIView?] = [
+                sharedPlans.view, tags, userPlan, withdrawal, shinagaki,
+                about, emptyState, dataSources,
+            ]
+            let index = order.compactMap(\.self).firstIndex(of: view) ?? stack.arrangedSubviews.count
+            stack.insertArrangedSubview(view, at: index)
+        }
+        let view = self[keyPath: slot]
+        view?.isHidden = !shows
+        return view
     }
 
     /// An island whose SwiftUI draws nothing (the shared plan sections of a
@@ -410,6 +447,9 @@ final class UISelectableText: UILabel, UIEditMenuInteractionDelegate {
         super.init(frame: .zero)
         numberOfLines = 0
         adjustsFontForContentSizeCategory = true
+        // A description can be thousands of characters, taller than the
+        // screen; draw it off the main thread.
+        layer.drawsAsynchronously = true
         isUserInteractionEnabled = true
         addInteraction(editMenu)
         addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(showMenu(_:))))

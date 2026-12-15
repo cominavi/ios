@@ -158,11 +158,13 @@ final class CircleDetailHeaderView: UIView {
         artwork.state = .loading
         imageTask = Task { [weak self, dataSource] in
             let data = await dataSource.getCircleImage(circleId: circleID)
-            let image = await Task.detached(priority: .userInitiated) {
-                data.flatMap(UIImage.init(data:))
+            // Decode the image and draw its backdrop here, not on the main
+            // thread during the push.
+            let artwork = await Task.detached(priority: .userInitiated) {
+                CircleArtworkView.Artwork(data: data)
             }.value
             guard !Task.isCancelled, let self, loadedCircleID == circleID else { return }
-            artwork.state = image.map { .loaded($0) } ?? .failed
+            self.artwork.state = artwork.map { .loaded($0) } ?? .failed
         }
     }
 
@@ -232,8 +234,20 @@ final class CircleDetailHeaderView: UIView {
 private final class CircleArtworkView: UIView {
     enum State {
         case loading
-        case loaded(UIImage)
+        case loaded(Artwork)
         case failed
+    }
+
+    /// The decoded image and its backdrop, made off the main thread.
+    struct Artwork: @unchecked Sendable {
+        let image: UIImage
+        let backdrop: UIImage?
+
+        nonisolated init?(data: Data?) {
+            guard let data, let decoded = UIImage(data: data) else { return nil }
+            image = decoded.preparingForDisplay() ?? decoded
+            backdrop = CircleArtworkView.backdrop(for: image)
+        }
     }
 
     var onTap: () -> Void = {}
@@ -250,7 +264,7 @@ private final class CircleArtworkView: UIView {
     }
 
     var image: UIImage? {
-        if case .loaded(let image) = state { return image }
+        if case .loaded(let artwork) = state { return artwork.image }
         return nil
     }
 
@@ -359,9 +373,9 @@ private final class CircleArtworkView: UIView {
             spinner.stopAnimating()
             failedIcon.isHidden = false
             button.isHidden = true
-        case .loaded(let image):
-            imageView.image = image
-            backdrop.image = Self.backdrop(for: image)
+        case .loaded(let artwork):
+            imageView.image = artwork.image
+            backdrop.image = artwork.backdrop
             spinner.stopAnimating()
             failedIcon.isHidden = true
             button.isHidden = false
@@ -374,11 +388,12 @@ private final class CircleArtworkView: UIView {
         button.accessibilityHint = String(localized: "Opens the image viewer")
     }
 
-    private static let ciContext = CIContext()
+    // CIContext is thread-safe.
+    private nonisolated(unsafe) static let ciContext = CIContext()
 
     /// The image grey, darker by 0.35 and blurred, as `FittedArtworkImage`
     /// draws it behind the fitted image.
-    private static func backdrop(for image: UIImage) -> UIImage? {
+    nonisolated static func backdrop(for image: UIImage) -> UIImage? {
         guard let input = CIImage(image: image) else { return nil }
         let color = CIFilter.colorControls()
         color.inputImage = input
@@ -641,10 +656,21 @@ private final class CircleLocationCardView: UIView {
     private func updateCopyButton() {
         let scale = UIFontMetrics(forTextStyle: .body).scaledValue(for: 1)
         let dimension = LucideIcon.scaledDimension(IconSize.row, scale: scale)
-        let image = LucideIcon.uiImage(for: copied ? "checkmark" : "doc.on.doc")
-        copyButton.setImage(image?.resized(to: CGSize(width: dimension, height: dimension)), for: .normal)
+        copyButton.setImage(Self.icon(copied ? "checkmark" : "doc.on.doc", dimension: dimension), for: .normal)
         copyButton.tintColor = copied ? .systemGreen : (UIColor(named: "AccentColor") ?? tintColor)
         copyButton.accessibilityValue = copied ? String(localized: "Copied") : nil
+    }
+
+    /// The drawn icons, by name and size: every update of the card sets the
+    /// icon, and drawing it each time cost a few ms per push.
+    private static var icons: [String: UIImage] = [:]
+
+    private static func icon(_ name: String, dimension: CGFloat) -> UIImage? {
+        let key = "\(name)@\(dimension)"
+        if let icon = icons[key] { return icon }
+        let icon = LucideIcon.uiImage(for: name)?.resized(to: CGSize(width: dimension, height: dimension))
+        icons[key] = icon
+        return icon
     }
 
     private func copyAddress() {
