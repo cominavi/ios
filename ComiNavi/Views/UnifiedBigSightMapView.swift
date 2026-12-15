@@ -192,7 +192,11 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> UnifiedMapHostView {
         let appearance = UnifiedMapAppearance(colorScheme)
         let host = UnifiedMapHostView(appearance: appearance, usesVectorBaseMap: usesVectorBaseMap)
-        let renderer = UnifiedBigSightScene(campus: campus, appearance: appearance)
+        let renderer = UnifiedBigSightScene(
+            campus: campus,
+            appearance: appearance,
+            drawsFacilitiesFromVectorMap: host.usesVectorBaseMap && VenueBaseMap.bundledHasFacilities
+        )
         context.coordinator.connect(host: host, renderer: renderer)
         context.coordinator.updateCallbacks(
             onSelectVenue: onSelectVenue,
@@ -2560,10 +2564,17 @@ final class UnifiedBigSightScene: SKScene {
     }
     /// The facility icons give way only once the base map has facilities of
     /// its own (`VenueBaseMap.bundledHasFacilities`); until then they keep
-    /// their taps and VoiceOver callouts.
+    /// their taps and VoiceOver callouts. While the vector map draws the
+    /// facilities, the scene does not build their icons: they would stay
+    /// hidden, and their titles took a third of the scene's build time on
+    /// the main thread when the map opened.
     var drawsFacilitiesFromVectorMap = false {
         didSet {
             guard drawsFacilitiesFromVectorMap != oldValue else { return }
+            if !drawsFacilitiesFromVectorMap, facilityMarkers.isEmpty {
+                setNeedsRender()
+                buildFacilities()
+            }
             applyLevelOfDetail()
         }
     }
@@ -2786,9 +2797,14 @@ final class UnifiedBigSightScene: SKScene {
         return summary
     }
 
-    init(campus: BigSightCampusScene, appearance: UnifiedMapAppearance = .light) {
+    init(
+        campus: BigSightCampusScene,
+        appearance: UnifiedMapAppearance = .light,
+        drawsFacilitiesFromVectorMap: Bool = false
+    ) {
         self.campus = campus
         self.appearance = appearance
+        self.drawsFacilitiesFromVectorMap = drawsFacilitiesFromVectorMap
         super.init(size: CGSize(width: 390, height: 844))
         scaleMode = .resizeFill
         backgroundColor = .clear
@@ -3389,10 +3405,16 @@ final class UnifiedBigSightScene: SKScene {
         for venue in campus.venues {
             buildVenue(venue)
         }
+        if !drawsFacilitiesFromVectorMap {
+            buildFacilities()
+        }
+        applyLevelOfDetail()
+    }
+
+    private func buildFacilities() {
         for facility in campus.facilities {
             buildFacility(facility)
         }
-        applyLevelOfDetail()
     }
 
     private func buildVenue(_ venue: BigSightVenuePlacement) {
