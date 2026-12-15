@@ -10,6 +10,7 @@ struct MapCanvasLayer: View {
     let state: MapScreenState
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     private var model: MapScreenModel { state.model }
 
@@ -21,6 +22,12 @@ struct MapCanvasLayer: View {
             .task(id: state.eventLayerComiketNo) {
                 guard state.usesVectorMap else { return }
                 EventLayerStore.shared.load(comiketNo: state.eventLayerComiketNo)
+            }
+            // While the catalog opens, compose the vector style off the
+            // main thread, so the map does not compose it when it appears.
+            .task(id: state.usesVectorMap) {
+                guard state.usesVectorMap else { return }
+                VectorVenueStyle.prewarm(UnifiedMapAppearance(colorScheme))
             }
             .onChange(of: state.eventLayer?.publishedAt) {
                 // A new file may no longer hold the open features.
