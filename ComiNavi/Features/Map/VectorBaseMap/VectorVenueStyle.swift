@@ -103,6 +103,13 @@ enum VectorVenueStyle {
 
         var style = americana
         style["sources"] = sources
+        // No layer that the map keeps reads the Americana sprite: its icons
+        // are on the symbol layers that `withoutOpenStreetMapSymbols` drops,
+        // and the facility icons are added at run time (`FacilityIcons`).
+        // A sprite that fails to load (a weak signal, the sprite server
+        // down) fails the whole map in `mapViewDidFailLoadingMap`, and the
+        // map said the street map was unavailable while it drew it.
+        style.removeValue(forKey: "sprite")
         style["layers"] =
             withoutOpenStreetMapSymbols(americanaLayers)
             + withRuntimeLayers(venueLayers).map {
