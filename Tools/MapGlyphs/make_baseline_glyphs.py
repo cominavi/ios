@@ -2,11 +2,12 @@
 """Write the bundled `Americana-Bold-LocalCJK` and `Americana-Regular-LocalCJK`
 glyph ranges.
 
-MapLibre Native 6 draws kana and kanji with the device's font and every
-other character from the PBF glyphs. It places a local glyph lower than a
-PBF glyph: the local baseline is about 12 of the 24 glyph units below the
-PBF one, half an em. In a label that mixes both, such as "東4ホール", the
-digit then stands above the kana like an exponent.
+MapLibre Native 7.1 draws kana, kanji, Hangul and CJK punctuation with the
+device's font and every other character from the PBF glyphs. It places a
+local glyph lower than a PBF glyph: the local baseline is about 5 of the 24
+glyph units below the PBF one (half an em in 6.27). In a label that mixes
+both, such as "東4ホール", the digit then stands above the kana like an
+exponent.
 
 Each of these font stacks is the bundled Americana stack of the same weight
 with every glyph moved down by that amount, so its Latin, digits and
@@ -22,7 +23,7 @@ Run it again after the bundled Americana ranges change:
 `--check` writes nothing and fails if a bundled file is not what the script
 writes. `Scripts/check` runs it.
 
-It leaves out the kana and kanji glyphs, which MapLibre never reads.
+It leaves out the glyphs that MapLibre draws locally and never reads.
 Standard library only.
 """
 
@@ -37,8 +38,8 @@ SOURCE_STACKS = ("Americana-Bold", "Americana-Regular")
 # Keep in step with `LocalCJKBaseline.fontStackSuffix`.
 TARGET_SUFFIX = "-LocalCJK"
 # Glyph units are 1/24 em. Keep in step with `LocalCJKBaseline.shiftEm`
-# (12 / 24 = 0.5).
-BASELINE_SHIFT = 12
+# (5 / 24).
+BASELINE_SHIFT = 5
 
 
 def read_varint(data: bytes, index: int) -> tuple[int, int]:
@@ -110,13 +111,46 @@ def shifted_glyph(glyph: bytes) -> bytes:
     return bytes(out)
 
 
+# The code points that MapLibre Native 7.1 draws with the device's font
+# (`util::i18n::allowsFixedWidthGlyphGeneration`). Keep in step with
+# `LocalCJKBaseline.localRanges`.
+LOCAL_RANGES = (
+    (0x02EA, 0x02EB),
+    (0x1100, 0x11FF),
+    (0x2E80, 0x2EFF),
+    (0x2F00, 0x2FDF),
+    (0x3000, 0x303F),
+    (0x3040, 0x309F),
+    (0x30A0, 0x30FF),
+    (0x3105, 0x312F),
+    (0x3131, 0x318E),
+    (0x31A0, 0x31BF),
+    (0x31C0, 0x31EF),
+    (0x31F0, 0x31FF),
+    (0x3200, 0x32FF),
+    (0x3300, 0x33FF),
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xA000, 0xA48C),
+    (0xA490, 0xA4C6),
+    (0xA960, 0xA97C),
+    (0xAC00, 0xD7AF),
+    (0xD7B0, 0xD7C6),
+    (0xD7CB, 0xD7FB),
+    (0xF900, 0xFA6D),
+    (0xFA70, 0xFAD9),
+    (0xFE10, 0xFE1F),
+    (0xFE30, 0xFE4F),
+    (0xFF00, 0xFFEF),
+)
+
+
 def drawn_locally(glyph: bytes) -> bool:
     """Whether MapLibre Native draws the glyph's character with the device's
     font and never reads it: `LocalCJKBaseline.hasLocalGlyph`."""
     for number, _, value in fields(glyph):
         if number == 1:
-            return (0x3040 <= value <= 0x30FF or 0x4E00 <= value <= 0x9FFF
-                    or 0xAC00 <= value <= 0xD7AF)
+            return any(low <= value <= high for low, high in LOCAL_RANGES)
     return False
 
 

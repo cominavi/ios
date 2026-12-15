@@ -263,6 +263,11 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   tool (`Tools/MapPreview`, #76) loads the same files from the repository.
   `Tools/MapPreview/make_styles.py` writes both files from one layer list; edit
   the script, not the JSON. `Scripts/check` fails when the files differ from it.
+- The app leaves out the Americana symbol layers: the street map under the
+  venue draws no labels, icons or shields (`VectorVenueStyle.withoutOpenStreetMapSymbols`).
+  MapLibre 6 had dropped its Japanese labels because a glyph range failed to
+  load; 7.1 drew them, and the owner chose the map without them. Each symbol
+  on screen also costs main-thread time in every frame (cominavi/cominavi#100).
 - Sources the style names: `venue-base` (base map), `venue-event` (event layer),
   `venue-tables`, `venue-space-numbers` and `venue-block-labels` (made at run
   time from the catalog and the registration), and `venue-hall-use` (base halls joined with the selected
@@ -327,11 +332,12 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   server; the app bundles the ranges that venue labels need (`0-255`,
   `8192-8447`, `8448-8703`, `12288-12543`, `65280-65535` of Americana Regular
   and Bold, `MapGlyphs/`) and serves them offline (`BundledMapGlyphs`).
-- MapLibre Native 6 places a device-font glyph half an em lower than a PBF
-  glyph, so in "東4ホール" the digit stood above the kana. Every venue label
-  whose text has a kana or kanji draws its PBF glyphs from
-  `Americana-Bold-LocalCJK` or `Americana-Regular-LocalCJK`: the bundled
-  Americana stacks moved down by that half em
+- MapLibre Native 7.1 places a device-font glyph's baseline 5/24 em lower
+  than a PBF glyph's (6.27: half an em), so in "東4ホール" the digit stood
+  above the kana. Every venue label whose text has a device-font glyph draws
+  its PBF glyphs from `Americana-Bold-LocalCJK` or
+  `Americana-Regular-LocalCJK`: the bundled Americana stacks moved down by
+  that amount, measured on screen
   (`Tools/MapGlyphs/make_baseline_glyphs.py`; `Scripts/check` runs it with
   `--check`). A label in Latin script keeps the Americana stack. The choice is
   per feature: the app flags each text property with a kana or kanji
@@ -340,16 +346,14 @@ inferred routes, and the one-way rules and closures that only appear on the day.
 - The labels keep their offsets. A collision box comes from the line height,
   not from the glyphs, so it stays where it was, around the device-font
   glyphs, and the moved digits join them inside it. Moving a label up by the
-  half em moved its box up too and hid station and entrance names behind the
+  shift moved its box up too and hid station and entrance names behind the
   blockers of their own dots.
 - The glyph server has no `-LocalCJK` stack, and a glyph range that fails to
   load hides every label of its tile. `BundledMapGlyphs` asks for a range that
   the bundle lacks in the Americana stack instead.
-- Neither Americana nor MapLibre's device-font set has 〜 (U+301C), 、 or 。,
-  so MapLibre leaves them out ("東4〜6" drew as "東46"). The text that the app
-  hands to MapLibre has ～, ､ and ｡ in their place
-  (`LocalCJKBaseline.drawableSubstitutes`); the data and the detail cards keep
-  the original text.
+- MapLibre Native 7.1 draws every CJK-related block of the Basic
+  Multilingual Plane with the device font, CJK punctuation (〜、。) and the
+  full-width forms included (`LocalCJKBaseline.localRanges`).
 - A floor change sets the "to 2F" text and its `text-font` together
   (`VectorVenueStyle.verticalDestinationFont`).
 - Only the app's composed style does this; the style files and the web preview
