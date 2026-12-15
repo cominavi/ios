@@ -666,6 +666,9 @@ final class UnifiedMapHostView: UIView {
     /// The run-time venue sources made from the campus's tables
     /// (`VenueTableFeatures`), kept to fill a style that loads again.
     private(set) var venueTables: VenueTableFeatures.Output?
+    /// The same sources as GeoJSON files, which MapLibre parses off the
+    /// main thread; nil when they could not be written.
+    private var venueTableFiles: VenueTableFeatures.Files?
     /// The event layer, its day, and the `"HH:MM"` that filters its time
     /// windows (`EventLayerFeatures.filterTime`).
     private var eventLayer: EventLayer?
@@ -1083,17 +1086,33 @@ final class UnifiedMapHostView: UIView {
         let venues = campus.venues
         let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
         venueTablesTask = Task { [weak self] in
-            let output = await Task.detached(priority: .userInitiated) {
-                VenueTableFeatures.make(venues: venues, baseMap: (try? VenueBaseMap.load()) ?? [:], language: language)
+            let (output, files) = await Task.detached(priority: .userInitiated) {
+                let output = VenueTableFeatures.make(
+                    venues: venues, baseMap: (try? VenueBaseMap.load()) ?? [:], language: language)
+                return (output, VenueTableFeatures.writeFiles(output))
             }.value
             guard !Task.isCancelled, let self else { return }
             self.venueTables = output
+            self.venueTableFiles = files
             self.applyVenueTables()
         }
     }
 
     private func applyVenueTables() {
         guard usesVectorBaseMap, let style = basemapView.style, let venueTables else { return }
+        if let files = venueTableFiles {
+            for (id, url) in [
+                (VectorVenueStyle.tablesSourceID, files.tables),
+                (VectorVenueStyle.spaceNumbersSourceID, files.numbers),
+                (VectorVenueStyle.blockLabelsSourceID, files.labels),
+            ] {
+                guard let source = style.source(withIdentifier: id) as? MLNShapeSource, source.url != url else {
+                    continue
+                }
+                source.url = url
+            }
+            return
+        }
         for (id, collection) in [
             (VectorVenueStyle.tablesSourceID, venueTables.tables),
             (VectorVenueStyle.spaceNumbersSourceID, venueTables.numbers),
