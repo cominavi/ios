@@ -53,6 +53,20 @@ final class AppPolicyGuardTests: XCTestCase {
         XCTAssertFalse(policy.isLowPowerModeEnabled)
     }
 
+    /// A Debug or Staging build takes the power condition from a launch
+    /// argument, so the simulator can measure Low Power Mode and heat.
+    func testALaunchArgumentForcesThePowerCondition() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "power-override-\(UUID().uuidString)"))
+        XCTAssertNil(PowerConditionOverride.isLowPowerModeEnabled(defaults))
+        XCTAssertNil(PowerConditionOverride.thermalState(defaults))
+        defaults.set(true, forKey: PowerConditionOverride.lowPowerModeKey)
+        defaults.set("serious", forKey: PowerConditionOverride.thermalStateKey)
+        XCTAssertEqual(PowerConditionOverride.isLowPowerModeEnabled(defaults), true)
+        XCTAssertEqual(PowerConditionOverride.thermalState(defaults), .serious)
+        defaults.set("warm", forKey: PowerConditionOverride.thermalStateKey)
+        XCTAssertNil(PowerConditionOverride.thermalState(defaults))
+    }
+
     /// A hot iPhone caps the map at 60 frames per second, and at 30 when
     /// the heat is critical, as in Low Power Mode. It keeps the coast and
     /// animated zoom.

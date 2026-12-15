@@ -18,13 +18,45 @@ final class ProcessInfoPowerStateSource: AppPowerStateProviding {
     private init() {}
 
     var isLowPowerModeEnabled: Bool {
-        ProcessInfo.processInfo.isLowPowerModeEnabled
+        #if DEBUG || COMINAVI_STAGING
+        if let forced = PowerConditionOverride.isLowPowerModeEnabled() { return forced }
+        #endif
+        return ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
     var thermalState: ProcessInfo.ThermalState {
-        ProcessInfo.processInfo.thermalState
+        #if DEBUG || COMINAVI_STAGING
+        if let forced = PowerConditionOverride.thermalState() { return forced }
+        #endif
+        return ProcessInfo.processInfo.thermalState
     }
 }
+
+#if DEBUG || COMINAVI_STAGING
+/// Puts a Debug or Staging build in a power condition that the simulator
+/// cannot make, to measure the app there:
+/// `-cominavi.power.lowPowerMode YES` and
+/// `-cominavi.power.thermalState serious` (`nominal`, `fair`, `serious`,
+/// `critical`). UserDefaults reads launch arguments.
+enum PowerConditionOverride {
+    static let lowPowerModeKey = "cominavi.power.lowPowerMode"
+    static let thermalStateKey = "cominavi.power.thermalState"
+
+    static func isLowPowerModeEnabled(_ defaults: UserDefaults = .standard) -> Bool? {
+        defaults.object(forKey: lowPowerModeKey) == nil ? nil : defaults.bool(forKey: lowPowerModeKey)
+    }
+
+    static func thermalState(_ defaults: UserDefaults = .standard) -> ProcessInfo.ThermalState? {
+        switch defaults.string(forKey: thermalStateKey) {
+        case "nominal": .nominal
+        case "fair": .fair
+        case "serious": .serious
+        case "critical": .critical
+        default: nil
+        }
+    }
+}
+#endif
 
 @MainActor
 @Observable
