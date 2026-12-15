@@ -544,6 +544,30 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
+    /// A sprite that fails to load fails the whole map, so the style names
+    /// none: every image a layer reads is a venue image that the app adds at
+    /// run time, none an Americana icon.
+    func testTheComposedStyleNeedsNoRemoteSprite() throws {
+        for appearance in [UnifiedMapAppearance.light, .dark] {
+            let text = try VectorVenueStyle.styleJSON(for: appearance, level: 1, language: "en")
+            let style = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            XCTAssertNil(style["sprite"])
+            let imageKeys: Set<String> = [
+                "icon-image", "fill-pattern", "line-pattern", "fill-extrusion-pattern", "background-pattern",
+            ]
+            let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
+            let imageLayers = layers.filter { layer in
+                ["layout", "paint"].contains { section in
+                    ((layer[section] as? [String: Any])?.keys).map { !imageKeys.isDisjoint(with: $0) } ?? false
+                }
+            }
+            XCTAssertFalse(imageLayers.isEmpty)
+            for layer in imageLayers {
+                XCTAssertNotEqual(layer["source"] as? String, "openmaptiles", "\(layer["id"] ?? "")")
+            }
+        }
+    }
+
     func testBundledStyleJSONComposesInBothAppearances() throws {
         for appearance in [UnifiedMapAppearance.light, .dark] {
             let text = try VectorVenueStyle.styleJSON(for: appearance, level: 1, language: "en")
