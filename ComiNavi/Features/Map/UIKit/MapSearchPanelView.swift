@@ -1,6 +1,6 @@
 import UIKit
 
-/// Map search in UIKit (`MapSearchField`): the field, the results for every
+/// Map search: the field, the results for every
 /// event day, and the Go to Space button. A new panel each time search
 /// opens: it takes the kept query and focuses the field.
 @MainActor

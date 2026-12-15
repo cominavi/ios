@@ -1,8 +1,8 @@
 import UIKit
 
-/// The cards at the top of the Map screen's trailing column in UIKit
-/// (`MapTrailingCallouts`): the genre legend, the facility callout and the
-/// callouts of the base map facilities and of the event layer features.
+/// The cards at the top of the Map screen's trailing column: the genre
+/// legend, the facility callout and the callouts of the base map facilities
+/// and of the event layer features.
 /// Each is at most `ReadableWidth.floatingCard` wide, on a glass panel.
 
 // MARK: - Card
@@ -115,7 +115,7 @@ private func separator() -> UIView {
 // MARK: - Facility
 
 /// A tapped facility on the raster map: its glyph, name and summary, and a
-/// close button (`MapFacilityCallout`).
+/// close button.
 @MainActor
 final class MapFacilityCalloutView: MapCalloutCard {
     var onClose: () -> Void = {}
@@ -170,9 +170,9 @@ final class MapFacilityCalloutView: MapCalloutCard {
 
 // MARK: - Event feature
 
-/// The detail of the tapped event layer features or base map facilities
-/// (`MapEventFeatureCallout`): what each is, its tickets and time, and its
-/// official source, which opens in the browser. A long detail scrolls
+/// The detail of the tapped event layer features or base map facilities:
+/// what each is, its tickets and time, and its official source, which opens
+/// in the browser. A long detail scrolls
 /// inside `maxHeight`, so the close button stays in view.
 @MainActor
 final class MapEventFeatureCalloutView: MapCalloutCard {
@@ -349,7 +349,7 @@ private final class MapFeatureDetailView: UIStackView {
 
 // MARK: - Legend
 
-/// The genre legend (`MapLegendView`): a header that folds the list of genre
+/// The genre legend: a header that folds the list of genre
 /// colors, each with its swatch and number of table spaces.
 @MainActor
 final class MapLegendPanelView: MapCalloutCard {
@@ -598,7 +598,7 @@ private final class MapLegendRow: UIStackView {
 
 // MARK: - Column
 
-/// The trailing column of the Map screen in UIKit (`MapTrailingChrome`): the
+/// The trailing column of the Map screen: the
 /// legend and the open callouts over the level switcher and the location
 /// buttons. It reports its frames to `MapScreenState.chromeFrames`.
 @MainActor

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The top of the Map screen in UIKit (`MapTopChrome`): the day banner, the
+/// The top of the Map screen: the day banner, the
 /// hall selector and the tools, and search under them. The day banner is
 /// the app's shared SwiftUI component, so it is hosted.
 ///
@@ -137,7 +137,9 @@ final class MapTopChromeView: MapPassthroughView {
     // MARK: Layout
 
     /// Puts the rows together for the current size classes and text size.
-    /// A fixed choice, not a measured one (see `MapControlPanel.selectors`).
+    /// A fixed choice, not a measured one: on iOS 27 a `ViewThatFits` around
+    /// this bar measured its variants without end and kept the main thread
+    /// busy on launch.
     private func arrange() {
         for stack in [column, selectors, bar, toolsRow] {
             stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
