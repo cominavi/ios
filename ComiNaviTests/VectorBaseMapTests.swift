@@ -568,6 +568,22 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
+    /// The map tells a drawn street map from an unreachable one by the
+    /// street layers: Americana's, none of the venue's.
+    @MainActor
+    func testTheStreetLayersAreAmericanasOnly() throws {
+        let json = try VectorVenueStyle.styleJSON(for: .light, level: 1, language: "en")
+        let mapView = MLNMapView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), styleJSON: json)
+        let style = try XCTUnwrap(mapView.style)
+        let streets = UnifiedMapHostView.streetLayerIdentifiers(in: style)
+        XCTAssertFalse(streets.isEmpty)
+        XCTAssertFalse(streets.contains { $0.hasPrefix("venue-") })
+        for id in streets {
+            let layer = try XCTUnwrap(style.layer(withIdentifier: id) as? MLNVectorStyleLayer)
+            XCTAssertEqual(layer.sourceIdentifier, VectorVenueStyle.streetSourceID)
+        }
+    }
+
     func testBundledStyleJSONComposesInBothAppearances() throws {
         for appearance in [UnifiedMapAppearance.light, .dark] {
             let text = try VectorVenueStyle.styleJSON(for: appearance, level: 1, language: "en")

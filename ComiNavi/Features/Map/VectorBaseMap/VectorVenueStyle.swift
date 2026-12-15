@@ -28,6 +28,8 @@ enum VectorVenueStyle {
     /// their numbers and the block labels at run time (`VenueTableFeatures`), and the event
     /// layer and hall use from the event layer (`EventLayerFeatures`).
     static let baseSourceID = "venue-base"
+    /// Americana's street tiles, the only source that the network serves.
+    static let streetSourceID = "openmaptiles"
     static let tablesSourceID = "venue-tables"
     static let spaceNumbersSourceID = "venue-space-numbers"
     static let blockLabelsSourceID = "venue-block-labels"
