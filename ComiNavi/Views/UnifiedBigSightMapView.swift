@@ -315,6 +315,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             // replacement representable and cannot be assumed current.
             lastPublishedCameraRotation = nil
             lastPublishedCompassInput = compassInput
+            renderer.onRestingChange = { [weak host] isResting in
+                host?.overlayRestingDidChange(isResting)
+            }
             renderer.onCameraChange = { [weak self, weak host, weak renderer] in
                 guard let self, let host, let renderer else { return }
                 host.updateBasemap(camera: renderer.basemapCamera)
@@ -1026,9 +1029,45 @@ final class UnifiedMapHostView: UIView {
         if mapView.preferredFramesPerSecond != rate {
             mapView.preferredFramesPerSecond = rate
         }
-        if basemapView.preferredFramesPerSecond != MLNMapViewPreferredFramesPerSecond(rate) {
-            basemapView.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(rate)
+        let basemapRate = Self.basemapFramesPerSecond(
+            rate: rate, isOverlayResting: isOverlayResting, isBasemapIdle: isBasemapIdle)
+        if basemapView.preferredFramesPerSecond != MLNMapViewPreferredFramesPerSecond(basemapRate) {
+            basemapView.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(basemapRate)
         }
+    }
+
+    // MARK: A resting basemap
+
+    /// MapLibre has no pause: its display link runs at
+    /// `preferredFramesPerSecond` as long as the map is on screen, also when
+    /// it has nothing to draw. That wakes the main thread 120 times a
+    /// second and keeps a ProMotion screen at 120 Hz for a still map. Once
+    /// the SpriteKit overlay rests and MapLibre reports that it is idle (no
+    /// camera change, tile, transition or fade left), the link runs at this
+    /// rate. A change on the overlay, or a frame that MapLibre starts on its
+    /// own (a new source, a tile), restores the full rate first.
+    static let restingBasemapFramesPerSecond = 10
+    /// The basemap's rate: the map's rate, or the resting rate while both
+    /// the overlay and MapLibre rest.
+    static func basemapFramesPerSecond(rate: Int, isOverlayResting: Bool, isBasemapIdle: Bool) -> Int {
+        isOverlayResting && isBasemapIdle ? min(rate, restingBasemapFramesPerSecond) : rate
+    }
+    /// The SpriteKit overlay has paused its view at rest.
+    private var isOverlayResting = false
+    /// MapLibre reported `mapViewDidBecomeIdle` and has started no frame
+    /// since.
+    private var isBasemapIdle = false
+
+    func overlayRestingDidChange(_ isResting: Bool) {
+        guard isOverlayResting != isResting else { return }
+        isOverlayResting = isResting
+        applyPreferredFrameRate()
+    }
+
+    fileprivate func basemapIdleDidChange(_ isIdle: Bool) {
+        guard isBasemapIdle != isIdle else { return }
+        isBasemapIdle = isIdle
+        applyPreferredFrameRate()
     }
 
     override func layoutSubviews() {
@@ -2049,6 +2088,15 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         }
     }
 
+    /// MapLibre calls these on the main thread.
+    nonisolated func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
+        MainActor.assumeIsolated { basemapIdleDidChange(true) }
+    }
+
+    nonisolated func mapViewWillStartRenderingFrame(_ mapView: MLNMapView) {
+        MainActor.assumeIsolated { basemapIdleDidChange(false) }
+    }
+
     nonisolated func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: Error) {
         Task { @MainActor [weak self] in
             self?.setBasemapState(.unavailable)
@@ -2791,14 +2839,19 @@ final class UnifiedBigSightScene: SKScene {
             guard isRenderingSuspended != oldValue else { return }
             restingFrames = 0
             view?.isPaused = isRenderingSuspended
+            onRestingChange?(isRenderingSuspended)
         }
     }
+    /// Called with true when the scene pauses its view at rest, and with
+    /// false when a change starts it again, before the change is drawn.
+    var onRestingChange: ((Bool) -> Void)?
 
     /// Starts the paused view again, for a change SpriteKit has to draw.
     func setNeedsRender() {
         restingFrames = 0
         guard !isRenderingSuspended, let view, view.isPaused else { return }
         view.isPaused = false
+        onRestingChange?(false)
     }
 
     private func pauseIfResting(cameraMoved: Bool) {
@@ -2811,6 +2864,7 @@ final class UnifiedBigSightScene: SKScene {
         restingFrames += 1
         guard restingFrames >= Self.restingFramesBeforePause, let view, !view.isPaused else { return }
         view.isPaused = true
+        onRestingChange?(true)
     }
 
     /// Returns whether the camera moved since the last frame.
