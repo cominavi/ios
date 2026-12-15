@@ -390,6 +390,27 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertFalse(view.isPaused)
     }
 
+    /// The host lowers MapLibre's rate only while the overlay rests and
+    /// MapLibre is idle; the overlay reports a pause, and a wake before the
+    /// change is drawn.
+    @MainActor
+    func testTheBasemapRestsOnlyWhileTheOverlayRestsAndMapLibreIsIdle() {
+        let rest = UnifiedMapHostView.restingBasemapFramesPerSecond
+        XCTAssertEqual(UnifiedMapHostView.basemapFramesPerSecond(rate: 120, isOverlayResting: true, isBasemapIdle: true), rest)
+        XCTAssertEqual(UnifiedMapHostView.basemapFramesPerSecond(rate: 120, isOverlayResting: true, isBasemapIdle: false), 120)
+        XCTAssertEqual(UnifiedMapHostView.basemapFramesPerSecond(rate: 120, isOverlayResting: false, isBasemapIdle: true), 120)
+        XCTAssertEqual(UnifiedMapHostView.basemapFramesPerSecond(rate: 5, isOverlayResting: true, isBasemapIdle: true), 5)
+
+        let renderer = UnifiedBigSightScene(campus: makeSingleVenueCampus())
+        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        view.presentScene(renderer)
+        var reports: [Bool] = []
+        renderer.onRestingChange = { reports.append($0) }
+        for _ in 0..<40 { renderer.didFinishUpdate() }
+        renderer.pan(by: CGPoint(x: 12, y: 0), in: view)
+        XCTAssertEqual(reports, [true, false])
+    }
+
     @MainActor
     func testOpenStreetMapFeaturesRenderAboveVenueArtwork() throws {
         let hall = UFDSchema.DayHall(
