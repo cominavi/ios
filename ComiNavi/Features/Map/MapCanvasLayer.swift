@@ -23,6 +23,7 @@ struct MapCanvasLayer: View {
                 guard state.usesVectorMap else { return }
                 EventLayerStore.shared.load(comiketNo: state.eventLayerComiketNo)
             }
+            .task { UnifiedMapHostView.prewarmChrome() }
             // While the catalog opens, compose the vector style off the
             // main thread, so the map does not compose it when it appears.
             .task(id: state.usesVectorMap) {
