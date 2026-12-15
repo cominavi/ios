@@ -634,6 +634,18 @@ final class UnifiedMapHostView: UIView {
     /// Tiles that have not rendered by then are treated as unreachable. The
     /// state still returns to `.ready` if MapLibre completes a render later.
     private static let basemapLoadTimeout: TimeInterval = 10
+    /// The attribution button's `titleTextAttributesTransformer` makes UIKit
+    /// build an `AttributeContainer` in the UIKit attribute scope. The first
+    /// one in the process looks the scope up in the Swift conformance tables:
+    /// about 30 ms on the main thread in the simulator, when the map view was
+    /// made. Building one on a background thread before the map view exists
+    /// leaves the runtime's cache warm, and the button draws the same.
+    nonisolated static func prewarmChrome() {
+        Task.detached(priority: .userInitiated) {
+            _ = try? AttributeContainer([.font: UIFont.systemFont(ofSize: 11)], including: \.uiKit)
+        }
+    }
+
     private static let ambientCacheConfiguration: Void = {
         let cacheSize = UInt(150 * 1_024 * 1_024)
         let logger = Logger(
