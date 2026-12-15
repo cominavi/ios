@@ -152,10 +152,16 @@ enum CircleExternalLinkNormalizer {
         candidates.lazy.filter { $0.order == order }.map(\.link)
     }
 
+    /// One detector for every call: making one costs far more than a match,
+    /// and the circle page asks for its links on every update. An
+    /// `NSRegularExpression` (and so an `NSDataDetector`) is safe to use
+    /// from several threads.
+    private nonisolated(unsafe) static let linkDetector = try? NSDataDetector(
+        types: NSTextCheckingResult.CheckingType.link.rawValue
+    )
+
     private static func detectedWebURLs(in value: String) -> [URL] {
-        guard let detector = try? NSDataDetector(
-            types: NSTextCheckingResult.CheckingType.link.rawValue
-        ) else { return [] }
+        guard let detector = linkDetector else { return [] }
 
         let range = NSRange(value.startIndex..<value.endIndex, in: value)
         return detector.matches(in: value, range: range).compactMap { result in
