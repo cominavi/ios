@@ -1089,6 +1089,45 @@ final class UnifiedMapHostView: UIView {
         applyPreferredFrameRate()
     }
 
+    /// The street layers of the loaded vector style
+    /// (`streetLayerIdentifiers(in:)`); empty until a check reads them.
+    private var streetLayerIDs: Set<String> = []
+
+    /// The layers that draw the street tiles.
+    static func streetLayerIdentifiers(in style: MLNStyle) -> Set<String> {
+        Set(style.layers.compactMap { layer in
+            (layer as? MLNVectorStyleLayer)?.sourceIdentifier == VectorVenueStyle.streetSourceID
+                ? layer.identifier : nil
+        })
+    }
+
+    /// When `markStreetMapReadyIfDrawn` last looked.
+    private var lastStreetCheck: CFTimeInterval = 0
+
+    /// With a weak signal one street tile can fail while the others draw.
+    /// MapLibre then reports no full render, and after `basemapLoadTimeout`
+    /// the map said the street map was unavailable over a street map it had
+    /// drawn. A street feature on screen shows that the tiles arrive.
+    /// Offline none draws, and the notice stays. Until the map is ready, the
+    /// timeout and the drawn frames (at most once a second) look.
+    @discardableResult
+    private func markStreetMapReadyIfDrawn(throttled: Bool = false) -> Bool {
+        guard usesVectorBaseMap, basemapState != .ready, basemapView.bounds.width > 1 else { return false }
+        let now = CACurrentMediaTime()
+        if throttled, now - lastStreetCheck < 1 { return false }
+        lastStreetCheck = now
+        // In a weak-signal probe, `didFinishLoading` had not named the first
+        // style's layers when the checks ran, so the check reads them too.
+        if streetLayerIDs.isEmpty, let style = basemapView.style {
+            streetLayerIDs = Self.streetLayerIdentifiers(in: style)
+        }
+        guard !streetLayerIDs.isEmpty else { return false }
+        let drawn = basemapView.visibleFeatures(in: basemapView.bounds, styleLayerIdentifiers: streetLayerIDs)
+        guard !drawn.isEmpty else { return false }
+        setBasemapState(.ready)
+        return true
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         (mapView.scene as? UnifiedBigSightScene)?.setNeedsRender()
@@ -1190,6 +1229,7 @@ final class UnifiedMapHostView: UIView {
         if basemapState != .unavailable { setBasemapState(.loading) }
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.basemapState == .loading else { return }
+            if self.markStreetMapReadyIfDrawn() { return }
             self.setBasemapState(.unavailable)
         }
         basemapTimeoutWorkItem = timeout
@@ -2063,6 +2103,7 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         Task { @MainActor [weak self] in
             guard let self, self.usesVectorBaseMap else { return }
             if let style = self.basemapView.style {
+                self.streetLayerIDs = Self.streetLayerIdentifiers(in: style)
                 RouteArrowImage.install(in: style)
                 ClosedAreaHatch.install(in: style)
                 FirstAidIcon.install(in: style)
@@ -2120,6 +2161,7 @@ extension UnifiedMapHostView: MLNMapViewDelegate {
         MainActor.assumeIsolated {
             frameLog?.basemapFrameFinished()
             refreshEventAccessibilityAfterFrame(fullyRendered: fullyRendered)
+            if basemapState != .ready { markStreetMapReadyIfDrawn(throttled: true) }
         }
     }
 
