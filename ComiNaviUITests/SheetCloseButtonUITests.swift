@@ -31,8 +31,11 @@ final class SheetCloseButtonUITests: XCTestCase {
     func testExploreFilterSheetClosesWithTheCloseButton() throws {
         let app = launchExplore()
 
+        let viewOptions = app.buttons["explore-view-options-button"]
+        XCTAssertTrue(viewOptions.waitForExistence(timeout: 60))
+        viewOptions.tap()
         let filters = app.buttons["explore-filter-button"]
-        XCTAssertTrue(filters.waitForExistence(timeout: 60))
+        XCTAssertTrue(filters.waitForExistence(timeout: 10))
         filters.tap()
 
         assertClosesWithCloseButton(

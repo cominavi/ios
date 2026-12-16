@@ -133,21 +133,21 @@ struct ExploreView<EventDayHeader: View>: View {
                     eventDayHeader
                 }
 
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showsFilters = true
-                    } label: {
-                        ExploreFilterButtonLabel(activeFilterCount: activeFilterCount)
-                    }
-                    .accessibilityLabel(
-                        ExploreFilterButtonLabel.accessibilityLabel(for: activeFilterCount)
-                    )
-                    .accessibilityIdentifier("explore-filter-button")
-                    .id(activeFilterCount)
-
-                    // Layout and sort are both "how results look", so they
-                    // share one labeled menu instead of two ambiguous glyphs.
+                ToolbarItem(placement: .topBarTrailing) {
+                    // One menu for the filters, the layout and the sort: each
+                    // item in this bar adds 8 to 9 ms to the longest frame of
+                    // a pop back to Explore (cominavi/cominavi#102).
                     Menu {
+                        Button {
+                            showsFilters = true
+                        } label: {
+                            LucideLabel("Filter…", icon: "line.3.horizontal.decrease")
+                            if activeFilterCount > 0 {
+                                Text("\(activeFilterCount) active")
+                            }
+                        }
+                        .accessibilityIdentifier("explore-filter-button")
+
                         Picker("Layout", selection: $model.layout) {
                             ForEach(ExploreLayout.allCases) { layout in
                                 LucideLabel(verbatim: layout.title, icon: layout.systemImage)
@@ -159,8 +159,7 @@ struct ExploreView<EventDayHeader: View>: View {
                         ExploreSortPicker(selection: $model.sort)
                             .pickerStyle(.inline)
                     } label: {
-                        // The current layout glyph, so this menu does not read
-                        // as a second filter next to the funnel.
+                        // The current layout glyph.
                         Label {
                             Text("View options")
                         } icon: {
