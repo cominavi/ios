@@ -268,8 +268,8 @@ read two arguments that `AppPowerPolicy` takes as the system's state
 
 | Argument | Effect |
 | --- | --- |
-| `-cominavi.power.lowPowerMode YES` | The app acts as in Low Power Mode: the map's 30 fps cap, no nonessential animation, paused backdrops. |
-| `-cominavi.power.thermalState nominal\|fair\|serious\|critical` | The app acts at that thermal state: `serious` caps the map at 60 fps, `critical` at 30. |
+| `-cominavi.power.lowPowerMode YES` | The app acts as in Low Power Mode: the map's 60 fps cap, no nonessential animation, paused backdrops. |
+| `-cominavi.power.thermalState nominal\|fair\|serious\|critical` | The app acts at that thermal state: `serious` pauses the backdrops, `critical` also caps the map at 30 fps. |
 
 Release builds ignore both.
 
