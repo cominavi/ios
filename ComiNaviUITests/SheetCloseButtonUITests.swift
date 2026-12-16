@@ -31,8 +31,12 @@ final class SheetCloseButtonUITests: XCTestCase {
     func testExploreFilterSheetClosesWithTheCloseButton() throws {
         let app = launchExplore()
 
+        let viewOptions = app.buttons["explore-view-options-button"]
+        XCTAssertTrue(viewOptions.waitForExistence(timeout: 60))
+        viewOptions.tap()
         let filters = app.buttons["explore-filter-button"]
-        XCTAssertTrue(filters.waitForExistence(timeout: 60))
+        XCTAssertTrue(filters.waitForExistence(timeout: 10))
+        XCTAssertEqual(filters.label, "Filter…")
         filters.tap()
 
         assertClosesWithCloseButton(
@@ -40,6 +44,32 @@ final class SheetCloseButtonUITests: XCTestCase {
             sheet: "explore-filter-sheet",
             closeButton: "explore-filter-close"
         )
+    }
+
+    /// The bar has no filter button, so the menu's filter row shows how many
+    /// filters are on.
+    @MainActor
+    func testExploreMenuShowsTheActiveFilterCount() throws {
+        let app = launchExplore()
+
+        let viewOptions = app.buttons["explore-view-options-button"]
+        XCTAssertTrue(viewOptions.waitForExistence(timeout: 60))
+        viewOptions.tap()
+        let filters = app.buttons["explore-filter-button"]
+        XCTAssertTrue(filters.waitForExistence(timeout: 10))
+        filters.tap()
+
+        let choice = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND NOT isSelected == YES", "explore-space-")
+        ).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 10))
+        choice.tap()
+        app.buttons["explore-filter-close"].tap()
+
+        XCTAssertTrue(viewOptions.waitForExistence(timeout: 10))
+        viewOptions.tap()
+        XCTAssertTrue(filters.waitForExistence(timeout: 10))
+        XCTAssertTrue(filters.label.contains("1 active"), filters.label)
     }
 
     @MainActor

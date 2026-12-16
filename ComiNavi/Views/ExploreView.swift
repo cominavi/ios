@@ -133,21 +133,25 @@ struct ExploreView<EventDayHeader: View>: View {
                     eventDayHeader
                 }
 
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showsFilters = true
-                    } label: {
-                        ExploreFilterButtonLabel(activeFilterCount: activeFilterCount)
-                    }
-                    .accessibilityLabel(
-                        ExploreFilterButtonLabel.accessibilityLabel(for: activeFilterCount)
-                    )
-                    .accessibilityIdentifier("explore-filter-button")
-                    .id(activeFilterCount)
-
-                    // Layout and sort are both "how results look", so they
-                    // share one labeled menu instead of two ambiguous glyphs.
+                ToolbarItem(placement: .topBarTrailing) {
+                    // One menu for the filters, the layout and the sort: each
+                    // item in this bar adds 8 to 9 ms to the longest frame of
+                    // a pop back to Explore (cominavi/cominavi#102).
                     Menu {
+                        Button {
+                            showsFilters = true
+                        } label: {
+                            // The menu shows the second text as a subtitle.
+                            // A `LucideLabel` or a decorative image here makes
+                            // an empty row, so the icon is a plain image.
+                            Text("Filter…")
+                            if activeFilterCount > 0 {
+                                Text("\(activeFilterCount) active")
+                            }
+                            Image(LucideIcon.assetName(for: "line.3.horizontal.decrease"))
+                        }
+                        .accessibilityIdentifier("explore-filter-button")
+
                         Picker("Layout", selection: $model.layout) {
                             ForEach(ExploreLayout.allCases) { layout in
                                 LucideLabel(verbatim: layout.title, icon: layout.systemImage)
@@ -159,8 +163,7 @@ struct ExploreView<EventDayHeader: View>: View {
                         ExploreSortPicker(selection: $model.sort)
                             .pickerStyle(.inline)
                     } label: {
-                        // The current layout glyph, so this menu does not read
-                        // as a second filter next to the funnel.
+                        // The current layout glyph.
                         Label {
                             Text("View options")
                         } icon: {
