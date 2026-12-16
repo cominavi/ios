@@ -84,7 +84,8 @@
       "data": {
         "type": "FeatureCollection",
         "features": []
-      }
+      },
+      "buffer": 16
     },
     "venue-space-numbers": {
       "type": "geojson",
@@ -92,7 +93,8 @@
         "type": "FeatureCollection",
         "features": []
       },
-      "maxzoom": 20
+      "maxzoom": 20,
+      "buffer": 16
     },
     "venue-block-labels": {
       "type": "geojson",
@@ -2204,7 +2206,8 @@
         "text-ignore-placement": false
       },
       "paint": {
-        "text-opacity": 0
+        "text-opacity": 0,
+        "icon-opacity": 0
       }
     },
     {
@@ -2274,7 +2277,8 @@
         "text-ignore-placement": false
       },
       "paint": {
-        "text-opacity": 0
+        "text-opacity": 0,
+        "icon-opacity": 0
       }
     },
     {
@@ -2357,7 +2361,8 @@
         "text-ignore-placement": false
       },
       "paint": {
-        "text-opacity": 0
+        "text-opacity": 0,
+        "icon-opacity": 0
       }
     },
     {
@@ -2409,7 +2414,8 @@
         "text-ignore-placement": false
       },
       "paint": {
-        "text-opacity": 0
+        "text-opacity": 0,
+        "icon-opacity": 0
       }
     },
     {

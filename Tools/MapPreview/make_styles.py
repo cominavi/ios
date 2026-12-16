@@ -51,7 +51,10 @@ BOLD = ["Americana-Bold"]
 SOURCES = ("venue-base", "venue-event", "venue-tables", "venue-space-numbers", "venue-block-labels", "venue-hall-use")
 # Tiled two zooms deeper than the GeoJSON default (18): a map tile that is
 # scaled up lays out all its numbers, also the many off screen.
-SOURCE_OPTIONS = {"venue-space-numbers": {"maxzoom": 20}}
+# A tile repeats what lies within `buffer` of its edge (128 by default, a
+# quarter of a tile). A table is 14 units long at the tables' deepest tile, so
+# 16 holds it whole, and the tiles repeat far fewer tables.
+SOURCE_OPTIONS = {"venue-tables": {"buffer": 16}, "venue-space-numbers": {"maxzoom": 20, "buffer": 16}}
 
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
@@ -288,7 +291,10 @@ def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[
             "text-allow-overlap": True, "text-ignore-placement": False,
         }
 
-    hidden = {"text-opacity": 0}
+    # MapLibre skips the drawing of a symbol layer only when its icons are
+    # invisible too, also in a layer that has no icons. The collision boxes
+    # stay.
+    hidden = {"text-opacity": 0, "icon-opacity": 0}
     table_size = [
         "interpolate", ["exponential", 2], ["zoom"],
         0, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0, 9),

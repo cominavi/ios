@@ -390,6 +390,90 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertFalse(view.isPaused)
     }
 
+    /// An empty overlay costs a transparent screen over the basemap in every
+    /// frame. Where no favourite is in view and the vector map names the
+    /// halls, the scene moves the camera and draws nothing.
+    @MainActor
+    func testTheOverlayDrawsOnlyWhereItHasSomethingInView() throws {
+        let campus = makeSingleVenueCampus()
+        let venue = try XCTUnwrap(campus.venues.first)
+        let table = try XCTUnwrap(venue.scene.tables.first)
+        let renderer = UnifiedBigSightScene(campus: campus)
+        // No fade: the badges go at once.
+        renderer.reduceMotion = true
+        renderer.drawsVenueFromVectorMap = true
+        renderer.drawsFacilitiesFromVectorMap = true
+        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        view.presentScene(renderer)
+        // The test asks for the frames itself.
+        view.isPaused = true
+        renderer.update(
+            campus: campus,
+            scope: .venue,
+            selectedMapID: venue.id,
+            selectedTableID: nil,
+            circlePlacements: [],
+            circleArtwork: [:],
+            searchMatches: [],
+            searchActive: false,
+            genrePlacements: [],
+            bookmarks: [
+                MapBookmark(
+                    eventNumber: 108,
+                    publicCircleID: 100,
+                    catalogCircleID: 7,
+                    updateID: 70,
+                    day: 1,
+                    mapID: venue.id,
+                    tableID: table.id,
+                    subspace: 0,
+                    color: .orange,
+                    memo: "",
+                    modifiedAt: .now,
+                    syncState: .synced
+                )
+            ],
+            locatedUser: nil
+        )
+        var time: TimeInterval = 100
+        func draws() -> Bool {
+            time += 1.0 / 120
+            let draws = renderer.shouldDrawFrame(at: time)
+            if draws { renderer.didFinishUpdate() }
+            return draws
+        }
+
+        XCTAssertTrue((0..<5).allSatisfy { _ in draws() }, "The hall badges are in view")
+
+        // Close to the favourite, where the vector map names the halls.
+        let campusPoint = table.origin.applying(venue.transform)
+        for _ in 0..<3 {
+            let anchor = renderer.viewPoint(forCampus: campusPoint, in: view)
+            renderer.zoom(by: renderer.cameraMetersPerPoint / 0.4, around: anchor, in: view)
+            let target = renderer.viewPoint(forCampus: campusPoint, in: view)
+            renderer.pan(by: CGPoint(x: 195 - target.x, y: 422 - target.y), in: view)
+        }
+        XCTAssertGreaterThan(renderer.basemapCamera.zoomLevel, VectorVenueZoom.hallLabels + 0.5)
+        XCTAssertTrue((0..<5).allSatisfy { _ in draws() }, "The favourite is in view")
+
+        let before = renderer.cameraCampusCenter
+        renderer.pan(by: CGPoint(x: 0, y: -900), in: view)
+        renderer.pan(by: CGPoint(x: -600, y: 0), in: view)
+        XCTAssertNotEqual(renderer.cameraCampusCenter, before)
+        XCTAssertTrue(draws(), "One empty frame clears the favourite")
+        XCTAssertFalse(draws())
+
+        var cameraChanges = 0
+        renderer.onCameraChange = { cameraChanges += 1 }
+        renderer.pan(by: CGPoint(x: -20, y: 0), in: view)
+        XCTAssertFalse(draws())
+        XCTAssertEqual(cameraChanges, 1, "The basemap follows also without a drawn frame")
+
+        let target = renderer.viewPoint(forCampus: campusPoint, in: view)
+        renderer.pan(by: CGPoint(x: 195 - target.x, y: 422 - target.y), in: view)
+        XCTAssertTrue(draws(), "The favourite is back in view")
+    }
+
     /// The host lowers MapLibre's rate only while the overlay rests and
     /// MapLibre is idle; the overlay reports a pause, and a wake before the
     /// change is drawn.
