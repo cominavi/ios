@@ -67,11 +67,11 @@ final class AppPolicyGuardTests: XCTestCase {
         XCTAssertNil(PowerConditionOverride.thermalState(defaults))
     }
 
-    /// A hot iPhone caps the map at 60 frames per second, and at 30 when
-    /// the heat is critical, as in Low Power Mode. It keeps the coast and
+    /// The map keeps the screen's rate on a hot iPhone and draws 30 frames
+    /// per second only when the heat is critical. It keeps the coast and
     /// animated zoom.
     @MainActor
-    func testAHotIPhoneCapsTheMapFrameRate() async {
+    func testOnlyCriticalHeatCapsTheMapFrameRate() async {
         let source = StubPowerStateSource(isLowPowerModeEnabled: false)
         let notificationCenter = NotificationCenter()
         let policy = AppPowerPolicy(source: source, notificationCenter: notificationCenter)
@@ -81,21 +81,33 @@ final class AppPolicyGuardTests: XCTestCase {
         source.thermalState = .serious
         await postOffTheMainThread(
             notificationCenter, name: ProcessInfo.thermalStateDidChangeNotification, until: policy)
-        XCTAssertEqual(policy.mapFrameRateCap, AppPowerPolicy.hotMapFramesPerSecond)
-        XCTAssertEqual(policy.preferredMapFramesPerSecond(maximum: 120), 60)
+        XCTAssertNil(policy.mapFrameRateCap)
+        XCTAssertEqual(policy.preferredMapFramesPerSecond(maximum: 120), 120)
         XCTAssertFalse(policy.suppressesNonessentialAnimation)
         XCTAssertTrue(policy.pausesNonessentialBackdrop)
 
         source.thermalState = .critical
         await postOffTheMainThread(
             notificationCenter, name: ProcessInfo.thermalStateDidChangeNotification, until: policy)
-        XCTAssertEqual(policy.mapFrameRateCap, AppPowerPolicy.lowPowerMapFramesPerSecond)
+        XCTAssertEqual(policy.mapFrameRateCap, AppPowerPolicy.criticalMapFramesPerSecond)
 
         source.thermalState = .fair
         await postOffTheMainThread(
             notificationCenter, name: ProcessInfo.thermalStateDidChangeNotification, until: policy)
         XCTAssertNil(policy.mapFrameRateCap)
         XCTAssertFalse(policy.pausesNonessentialBackdrop)
+    }
+
+    /// Low Power Mode keeps 60 frames per second, the most that iOS shows in
+    /// it, and critical heat still goes below that.
+    @MainActor
+    func testLowPowerModeKeepsTheMapAtSixtyFramesPerSecond() {
+        let source = StubPowerStateSource(isLowPowerModeEnabled: true)
+        XCTAssertEqual(AppPowerPolicy(source: source).preferredMapFramesPerSecond(maximum: 120), 60)
+        source.thermalState = .serious
+        XCTAssertEqual(AppPowerPolicy(source: source).preferredMapFramesPerSecond(maximum: 120), 60)
+        source.thermalState = .critical
+        XCTAssertEqual(AppPowerPolicy(source: source).preferredMapFramesPerSecond(maximum: 120), 30)
     }
 
     /// Posts a power-state or thermal-state notification from a detached

@@ -61,11 +61,13 @@ enum PowerConditionOverride {
 @MainActor
 @Observable
 final class AppPowerPolicy: NSObject {
-    static let lowPowerMapFramesPerSecond = 30
-    /// The map's cap while the iPhone is hot (`.serious`): smooth enough for
-    /// a pan, and half the work of a 120 Hz screen. At `.critical` the map
-    /// takes the Low Power Mode cap.
-    static let hotMapFramesPerSecond = 60
+    /// The map's cap in Low Power Mode, where iOS itself limits the screen to
+    /// 60 Hz. At 60 the map uses less CPU energy than it did at 30 before its
+    /// frames became cheaper (cominavi/cominavi#100).
+    static let lowPowerMapFramesPerSecond = 60
+    /// The map's cap at `.critical`, where the iPhone must cool. A `.serious`
+    /// iPhone keeps the screen's rate: it holds 120 FPS on the map.
+    static let criticalMapFramesPerSecond = 30
 
     private(set) var isLowPowerModeEnabled: Bool
     /// The system's thermal state. A hot iPhone throttles the CPU and GPU
@@ -109,13 +111,11 @@ final class AppPowerPolicy: NSObject {
         thermalState == .serious || thermalState == .critical
     }
 
-    /// The map frame-rate cap in Low Power Mode or while the iPhone is hot,
-    /// or nil for the screen maximum.
+    /// The map frame-rate cap in Low Power Mode or while the iPhone must
+    /// cool, or nil for the screen maximum.
     var mapFrameRateCap: Int? {
-        if isLowPowerModeEnabled || thermalState == .critical {
-            return Self.lowPowerMapFramesPerSecond
-        }
-        return thermalState == .serious ? Self.hotMapFramesPerSecond : nil
+        if thermalState == .critical { return Self.criticalMapFramesPerSecond }
+        return isLowPowerModeEnabled ? Self.lowPowerMapFramesPerSecond : nil
     }
 
     func preferredMapFramesPerSecond(maximum: Int) -> Int {
@@ -124,7 +124,7 @@ final class AppPowerPolicy: NSObject {
     }
 
     /// Only Low Power Mode: a hot iPhone keeps the map's coast and animated
-    /// zoom, and draws them at the lower frame rate.
+    /// zoom.
     var suppressesNonessentialAnimation: Bool {
         isLowPowerModeEnabled
     }
