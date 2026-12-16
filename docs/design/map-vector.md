@@ -259,15 +259,21 @@ inferred routes, and the one-way rules and closures that only appear on the day.
 
 - One MapLibre style for the venue overlay, in two files with the same layer ids:
   `ComiNavi/Resources/MapStyles/VenueLight.json` and `VenueDark.json`. The app
-  inserts their sources and layers above the Americana base style. The preview
+  inserts their sources and layers above the street map. The preview
   tool (`Tools/MapPreview`, #76) loads the same files from the repository.
   `Tools/MapPreview/make_styles.py` writes both files from one layer list; edit
   the script, not the JSON. `Scripts/check` fails when the files differ from it.
-- The app leaves out the Americana symbol layers: the street map under the
-  venue draws no labels, icons or shields (`VectorVenueStyle.withoutOpenStreetMapSymbols`).
-  MapLibre 6 had dropped its Japanese labels because a glyph range failed to
-  load; 7.1 drew them, and the owner chose the map without them. Each symbol
-  on screen also costs main-thread time in every frame (cominavi/cominavi#100).
+- The street map under the venue is `StreetsLight.json` and `StreetsDark.json`,
+  which the same script writes from `Tools/MapPreview/streets.py`. It shows an
+  attendee where they are and where a queue stands: water, green, buildings,
+  roads, rail, plazas and footpaths, in about a dozen layers. It replaced the
+  bundled Americana style and its 314 street layers, which cost most of the
+  map's time in every frame, also inside the venue, where the opaque site fill
+  hides them (cominavi/cominavi#100). The raster map keeps Americana.
+- The street map draws no labels, icons or shields: the venue's own symbol
+  layers name what the map shows, and each symbol on screen costs main-thread
+  time in every frame. The style names no sprite, because a sprite that fails
+  to load fails the whole map.
 - Sources the style names: `venue-base` (base map), `venue-event` (event layer),
   `venue-tables`, `venue-space-numbers` and `venue-block-labels` (made at run
   time from the catalog and the registration), and `venue-hall-use` (base halls joined with the selected

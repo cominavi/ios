@@ -351,16 +351,16 @@ final class VectorBaseMapTests: XCTestCase {
         let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
         let ids = layers.compactMap { $0["id"] as? String }
         let firstVenue = try XCTUnwrap(ids.firstIndex { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
-        // Venue layers are on top of every Americana layer, site fill first.
+        // Venue layers are on top of every street layer, site fill first.
         XCTAssertEqual(ids[firstVenue], "venue-site-fill")
         XCTAssertTrue(ids[firstVenue...].allSatisfy { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
         XCTAssertFalse(ids[..<firstVenue].contains { $0.hasPrefix(VectorVenueStyle.venueLayerPrefix) })
 
         // The street map draws no labels, icons or shields.
         XCTAssertFalse(layers[..<firstVenue].contains { $0["type"] as? String == "symbol" })
-        let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
-        let americanaLayers = try XCTUnwrap(americana["layers"] as? [[String: Any]])
-        XCTAssertEqual(firstVenue, americanaLayers.filter { $0["type"] as? String != "symbol" }.count)
+        // A street layer costs time in every frame, also where the site fill
+        // hides it. Add to a layer's `match` before adding a layer.
+        XCTAssertLessThanOrEqual(firstVenue, 14)
 
         let fill = layers[firstVenue]
         XCTAssertEqual(json(try XCTUnwrap(fill["filter"])), json(["all", ["==", ["get", "class"], "site"], ["in", 4, ["get", "levels"]]]))
@@ -536,17 +536,17 @@ final class VectorBaseMapTests: XCTestCase {
     }
 
     func testComposeFailsWithoutASite() throws {
-        let americana = try VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main)
+        let streets = try VectorVenueStyle.loadStyle(named: "StreetsLight", bundle: .main)
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         let empty: [String: Any] = ["type": "FeatureCollection", "features": []]
-        XCTAssertThrowsError(try VectorVenueStyle.compose(americana: americana, venue: venue, baseMap: empty, level: 1)) {
+        XCTAssertThrowsError(try VectorVenueStyle.compose(streets: streets, venue: venue, baseMap: empty, level: 1)) {
             XCTAssertEqual($0 as? VectorVenueStyle.ComposeError, .missingSite)
         }
     }
 
     /// A sprite that fails to load fails the whole map, so the style names
     /// none: every image a layer reads is a venue image that the app adds at
-    /// run time, none an Americana icon.
+    /// run time, none a street icon.
     func testTheComposedStyleNeedsNoRemoteSprite() throws {
         for appearance in [UnifiedMapAppearance.light, .dark] {
             let text = try VectorVenueStyle.styleJSON(for: appearance, level: 1, language: "en")
@@ -569,9 +569,9 @@ final class VectorBaseMapTests: XCTestCase {
     }
 
     /// The map tells a drawn street map from an unreachable one by the
-    /// street layers: Americana's, none of the venue's.
+    /// street layers, none of the venue's.
     @MainActor
-    func testTheStreetLayersAreAmericanasOnly() throws {
+    func testTheStreetLayersAreNoneOfTheVenues() throws {
         let json = try VectorVenueStyle.styleJSON(for: .light, level: 1, language: "en")
         let mapView = MLNMapView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), styleJSON: json)
         let style = try XCTUnwrap(mapView.style)
@@ -786,7 +786,7 @@ final class VectorBaseMapTests: XCTestCase {
 
     private func composed(level: Int) throws -> [String: Any] {
         try VectorVenueStyle.compose(
-            americana: VectorVenueStyle.loadStyle(named: "AmericanaLight", bundle: .main),
+            streets: VectorVenueStyle.loadStyle(named: "StreetsLight", bundle: .main),
             venue: VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main),
             baseMap: VenueBaseMap.withLabels(VenueBaseMap.load(), language: "en"),
             level: level

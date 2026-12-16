@@ -36,10 +36,6 @@ WEB_FILES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
 }
-AMERICANA = {
-    "light": mapdata.STYLE_DIR / "AmericanaLight.json",
-    "dark": mapdata.STYLE_DIR / "AmericanaDark.json",
-}
 MAX_BODY = 2_000_000
 
 
@@ -300,9 +296,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_file(mapdata.STYLE_FILES.get(theme))
             elif route.startswith("/icons/") and route.endswith(".svg"):
                 self.send_icon(route.removeprefix("/icons/").removesuffix(".svg"))
-            elif route.startswith("/styles/americana-") and route.endswith(".json"):
-                theme = route.removeprefix("/styles/americana-").removesuffix(".json")
-                self.send_file(AMERICANA.get(theme))
+            elif route.startswith("/styles/streets-") and route.endswith(".json"):
+                theme = route.removeprefix("/styles/streets-").removesuffix(".json")
+                self.send_file(mapdata.STREET_STYLE_FILES.get(theme))
             elif route == "/api/config":
                 self.send_json(config())
             elif route == "/api/basemap":

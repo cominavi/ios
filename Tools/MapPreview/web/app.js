@@ -22,7 +22,7 @@ const state = {
   registration: null, // the working copy; saved with "Save registration"
   tables: [],
   venueStyles: {},
-  americana: {},
+  streets: {},
   theme: "light",
   level: 1,
   day: null,
@@ -404,10 +404,10 @@ function venueData() {
 }
 
 function composeStyle() {
-  const americana = structuredClone(state.americana[state.theme]);
+  const streets = structuredClone(state.streets[state.theme]);
   const venue = structuredClone(state.venueStyles[state.theme]);
   const data = venueData();
-  const style = americana;
+  const style = streets;
   style.sources["gsi-aerial"] = {
     type: "raster",
     tiles: [GSI_TILES],
@@ -1231,7 +1231,7 @@ function onMapClick(event) {
 }
 
 async function main() {
-  const [config, baseMap, eventLayer, registration, tables, venueLight, venueDark, americanaLight, americanaDark] = await Promise.all([
+  const [config, baseMap, eventLayer, registration, tables, venueLight, venueDark, streetsLight, streetsDark] = await Promise.all([
     getJSON("/api/config"),
     getJSON("/api/basemap"),
     getJSON("/api/event-layer"),
@@ -1239,13 +1239,13 @@ async function main() {
     getJSON("/api/tables"),
     getJSON("/styles/venue-light.json"),
     getJSON("/styles/venue-dark.json"),
-    getJSON("/styles/americana-light.json"),
-    getJSON("/styles/americana-dark.json"),
+    getJSON("/styles/streets-light.json"),
+    getJSON("/styles/streets-dark.json"),
   ]);
   Object.assign(state, { config, baseMap, eventLayer, registration });
   state.tables = tables.rows.map((row) => Object.fromEntries(tables.columns.map((c, i) => [c, row[i]])));
   state.venueStyles = { light: venueLight, dark: venueDark };
-  state.americana = { light: americanaLight, dark: americanaDark };
+  state.streets = { light: streetsLight, dark: streetsDark };
   if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
     state.theme = "dark";
     document.body.classList.add("dark");
