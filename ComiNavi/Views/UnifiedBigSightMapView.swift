@@ -2564,6 +2564,11 @@ final class UnifiedBigSightScene: SKScene {
         /// Lower values claim screen space first: halls, then gates and
         /// help points, then food and restrooms, then everything else.
         let priority: Int
+        /// The hall badge's plate and its match count, so that the
+        /// level-of-detail pass does not search for them by name in every
+        /// frame. `updateVenueMatchCountBadges` replaces the count.
+        var titlePlate: SKNode?
+        var matchCount: SKNode?
     }
 
     /// The on-screen footprint of a hall badge and its title, in the SKView's
@@ -2898,6 +2903,11 @@ final class UnifiedBigSightScene: SKScene {
         fitCameraIfNeeded(force: !hasFittedInitialCamera)
     }
 
+    override func didMove(to view: SKView) {
+        super.didMove(to: view)
+        view.delegate = self
+    }
+
     override func update(_ currentTime: TimeInterval) {
         super.update(currentTime)
         advancePanInertia(at: currentTime)
@@ -2954,6 +2964,62 @@ final class UnifiedBigSightScene: SKScene {
         guard restingFrames >= Self.restingFramesBeforePause, let view, !view.isPaused else { return }
         view.isPaused = true
         onRestingChange?(true)
+    }
+
+    // MARK: Drawing only what is on screen
+
+    /// The scene rects of the circle overlays and of the genre overlays,
+    /// taken when they are built.
+    private var circleOverlayFrames: [CGRect] = []
+    private var genreOverlayFrames: [CGRect] = []
+    /// The last frame found nothing to draw.
+    private var wasOverlayEmpty = false
+    /// Frames in which the scene moved the camera but drew nothing.
+    private(set) var skippedFrameCount = 0
+
+    /// How far outside the view a node still counts as on screen, in points:
+    /// more than the radius of the position and destination markers.
+    private static let overlayMargin: CGFloat = 64
+
+    /// The scene rect that the view shows, with a margin around it.
+    private var overlayRect: CGRect {
+        let cosine = abs(cos(mapCamera.zRotation)), sine = abs(sin(mapCamera.zRotation))
+        let width = (size.width * cosine + size.height * sine) * mapCamera.xScale
+        let height = (size.width * sine + size.height * cosine) * mapCamera.yScale
+        let margin = Self.overlayMargin * mapCamera.xScale
+        return CGRect(
+            x: mapCamera.position.x - width / 2, y: mapCamera.position.y - height / 2,
+            width: width, height: height
+        ).insetBy(dx: -margin, dy: -margin)
+    }
+
+    /// Nothing of the scene is on screen: the vector map draws the venue, its
+    /// names have replaced the hall badges, and every circle, genre, position
+    /// and destination marker is outside the view.
+    private var isOverlayEmpty: Bool {
+        guard drawsVenueFromVectorMap, !hallBadgeFade.isRunning,
+            venueMarkers.allSatisfy({ $0.node.isHidden }), facilityMarkers.allSatisfy({ $0.node.isHidden })
+        else { return false }
+        let rect = overlayRect
+        return !circleOverlayFrames.contains(where: rect.intersects)
+            && (genreRoot.isHidden || !genreOverlayFrames.contains(where: rect.intersects))
+            && !destinationRoot.children.contains { rect.contains($0.position) }
+            && !userRoot.children.contains { rect.contains($0.position) }
+    }
+
+    /// Whether SpriteKit draws the frame at `time`. An empty overlay costs a
+    /// full transparent screen over the basemap in every frame of a pan, so
+    /// the scene then only moves the camera (cominavi/cominavi#100). The
+    /// first empty frame is drawn: it clears the last content. A camera
+    /// action needs SpriteKit's own update, so its frames are drawn too.
+    func shouldDrawFrame(at time: TimeInterval) -> Bool {
+        advancePanInertia(at: time)
+        let isEmpty = !mapCamera.hasActions() && isOverlayEmpty
+        defer { wasOverlayEmpty = isEmpty }
+        guard isEmpty, wasOverlayEmpty else { return true }
+        skippedFrameCount += 1
+        pauseIfResting(cameraMoved: publishCameraChangeIfNeeded())
+        return false
     }
 
     /// Returns whether the camera moved since the last frame.
@@ -3153,6 +3219,8 @@ final class UnifiedBigSightScene: SKScene {
             panInertia = (inertia.velocity, time)
             return
         }
+        // `shouldDrawFrame` has advanced this frame already.
+        guard time > previous else { return }
         let step = MapPanInertia.advance(inertia.velocity, by: min(time - previous, 0.1))
         let before = mapCamera.position
         pan(by: CGPoint(x: step.offset.dx, y: step.offset.dy), in: view)
@@ -3553,7 +3621,8 @@ final class UnifiedBigSightScene: SKScene {
                     iconSize: UnifiedMapMarkerMetrics.venueIconSize
                 ),
                 venueID: venue.id,
-                priority: 0
+                priority: 0,
+                titlePlate: venueMarker.label.childNode(withName: Self.venueTitlePlateName)
             ))
         // Hall titles must stay readable where a neighboring badge overlaps
         // them, so they draw above every marker backing.
@@ -4033,23 +4102,27 @@ final class UnifiedBigSightScene: SKScene {
             if let venueID = marker.venueID {
                 // Inside the open hall the title sits on the floor plan, so a
                 // plate keeps the table glyphs from running through it.
-                marker.label.childNode(withName: Self.venueTitlePlateName)?.isHidden =
+                marker.titlePlate?.isHidden =
                     !(scope == .venue && venueID == selectedMapID)
-                marker.node.childNode(withName: Self.venueMatchCountName)?.isHidden =
+                marker.matchCount?.isHidden =
                     !isSearchActive || (searchMatchCountsByVenue[venueID] ?? 0) == 0
             }
         }
-        for label in blockLabels {
-            label.setScale(mapCamera.xScale)
-            label.zRotation = levelRotation
-            if let mapID = label.userData?["mapID"] as? Int {
-                label.isHidden =
-                    zoom < 10 || zoom > 65 || (scope == .venue && mapID != selectedMapID)
+        // The vector map hides these labels. `drawsVenueFromVectorMap` runs
+        // this pass when the raster map shows them again.
+        if !drawsVenueFromVectorMap {
+            for label in blockLabels {
+                label.setScale(mapCamera.xScale)
+                label.zRotation = levelRotation
+                if let mapID = label.userData?["mapID"] as? Int {
+                    label.isHidden =
+                        zoom < 10 || zoom > 65 || (scope == .venue && mapID != selectedMapID)
+                }
             }
-        }
-        for child in tableLabelRoot.children {
-            child.setScale(mapCamera.xScale)
-            child.zRotation = levelRotation
+            for child in tableLabelRoot.children {
+                child.setScale(mapCamera.xScale)
+                child.zRotation = levelRotation
+            }
         }
         for child in userRoot.children {
             child.setScale(mapCamera.xScale)
@@ -4304,6 +4377,10 @@ final class UnifiedBigSightScene: SKScene {
         destination: MapDestination?
     ) {
         dynamicOverlayRebuildCount += 1
+        defer {
+            circleOverlayFrames = dynamicRoot.children.map { $0.calculateAccumulatedFrame() }
+            genreOverlayFrames = genreRoot.children.map { $0.calculateAccumulatedFrame() }
+        }
         genreRoot.removeAllChildren()
         dynamicRoot.removeAllChildren()
         destinationRoot.removeAllChildren()
@@ -4928,9 +5005,11 @@ final class UnifiedBigSightScene: SKScene {
     /// top-trailing corner of the badge.
     private func updateVenueMatchCountBadges() {
         let fontSize: CGFloat = 11
-        for marker in venueMarkers {
+        for index in venueMarkers.indices {
+            let marker = venueMarkers[index]
             guard let venueID = marker.venueID else { continue }
-            marker.node.childNode(withName: Self.venueMatchCountName)?.removeFromParent()
+            marker.matchCount?.removeFromParent()
+            venueMarkers[index].matchCount = nil
             guard let count = searchMatchCountsByVenue[venueID], count > 0 else { continue }
 
             let text = count.formatted()
@@ -4962,6 +5041,7 @@ final class UnifiedBigSightScene: SKScene {
             capsule.isHidden = !isSearchActive
             capsule.addChild(label)
             marker.node.addChild(capsule)
+            venueMarkers[index].matchCount = capsule
         }
     }
 
@@ -5104,5 +5184,11 @@ extension SKNode {
             let matchingChild = (child as? T).map { [$0] } ?? []
             return matchingChild + child.descendants(of: type)
         }
+    }
+}
+
+extension UnifiedBigSightScene: @preconcurrency SKViewDelegate {
+    func view(_ view: SKView, shouldRenderAtTime time: TimeInterval) -> Bool {
+        shouldDrawFrame(at: time)
     }
 }
