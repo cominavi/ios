@@ -141,10 +141,14 @@ struct ExploreView<EventDayHeader: View>: View {
                         Button {
                             showsFilters = true
                         } label: {
-                            LucideLabel("Filter…", icon: "line.3.horizontal.decrease")
+                            // The menu shows the second text as a subtitle.
+                            // A `LucideLabel` or a decorative image here makes
+                            // an empty row, so the icon is a plain image.
+                            Text("Filter…")
                             if activeFilterCount > 0 {
                                 Text("\(activeFilterCount) active")
                             }
+                            Image(LucideIcon.assetName(for: "line.3.horizontal.decrease"))
                         }
                         .accessibilityIdentifier("explore-filter-button")
 
