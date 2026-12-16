@@ -61,7 +61,6 @@ final class MapAccessibilityUITests: XCTestCase {
         let feature = eventFeatures.firstMatch
         XCTAssertFalse(feature.label.isEmpty)
         feature.tap()
-        XCTAssertTrue(app.otherElements["map-event-feature-callout"].waitForExistence(timeout: 10)
-            || app.staticTexts["map-event-feature-callout"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.scrollViews["map-event-feature-callout"].waitForExistence(timeout: 10))
     }
 }
