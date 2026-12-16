@@ -99,8 +99,9 @@ python3 Tools/MapPreview/make_styles.py
 ```
 
 The files are in the app target's synchronized `ComiNavi` folder, so Xcode
-bundles them with `AmericanaLight.json` and `AmericanaDark.json`; no project
-file change is needed.
+bundles them; no project file change is needed. The script also writes the
+street map under the venue, `StreetsLight.json` and `StreetsDark.json`, from
+`streets.py`.
 
 ## Aerial photo terms
 

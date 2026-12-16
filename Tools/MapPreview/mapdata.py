@@ -28,6 +28,7 @@ BUNDLED_EVENT_LAYERS = BUNDLED_MAP_DATA / "EventLayers"
 SERVER_EVENT_LAYERS = PROJECT_ROOT.parent / "server" / "src" / "lib" / "event-layer" / "data"
 STYLE_DIR = PROJECT_ROOT / "ComiNavi" / "Resources" / "MapStyles"
 STYLE_FILES = {"light": STYLE_DIR / "VenueLight.json", "dark": STYLE_DIR / "VenueDark.json"}
+STREET_STYLE_FILES = {"light": STYLE_DIR / "StreetsLight.json", "dark": STYLE_DIR / "StreetsDark.json"}
 
 FIXTURE_BASE_MAP = FIXTURES_DIR / "basemap.fixture.geojson"
 FIXTURE_EVENT_LAYER = FIXTURES_DIR / "event-layer.fixture.json"

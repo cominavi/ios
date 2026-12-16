@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write the venue overlay styles, `VenueLight.json` and `VenueDark.json`.
+"""Write the venue overlay styles, `VenueLight.json` and `VenueDark.json`, and the
+street map under them, `StreetsLight.json` and `StreetsDark.json` (`streets.py`).
 
-    python3 Tools/MapPreview/make_styles.py          # write both files
+    python3 Tools/MapPreview/make_styles.py          # write the files
     python3 Tools/MapPreview/make_styles.py --check  # fail if they differ
 
-Both files come from the one layer list below with two palettes, so they have
+Both venue files come from the one layer list below with two palettes, so they have
 the same sources and layer ids (docs/design/map-vector.md, "Style"). The iOS
 app bundles them from `ComiNavi/Resources/MapStyles/`; the preview tool loads
 the same files. Edit this script, not the JSON.
@@ -42,6 +43,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mapdata  # noqa: E402
+import streets  # noqa: E402
 
 GLYPHS = "https://font.americanamap.org/{fontstack}/{range}.pbf"
 REGULAR = ["Americana-Regular"]
@@ -667,7 +669,23 @@ def style(theme: str) -> dict[str, Any]:
 
 
 def render(theme: str) -> str:
-    return json.dumps(style(theme), ensure_ascii=False, indent=2) + "\n"
+    return _json(style(theme))
+
+
+def render_streets(theme: str) -> str:
+    return _json(streets.style(theme, GLYPHS))
+
+
+def _json(value: dict[str, Any]) -> str:
+    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def files() -> list[tuple[Path, str]]:
+    """Every style file and what this script writes in it."""
+    return [
+        *((path, render(theme)) for theme, path in mapdata.STYLE_FILES.items()),
+        *((path, render_streets(theme)) for theme, path in mapdata.STREET_STYLE_FILES.items()),
+    ]
 
 
 # Label contrast (WCAG 2.x relative luminance). Each text colour must reach
@@ -745,10 +763,10 @@ def check_committed() -> list[Any]:
     from checks import Problem, display
 
     problems = []
-    for theme, path in mapdata.STYLE_FILES.items():
+    for path, text in files():
         if not path.exists():
             problems.append(Problem(display(path), "file", "is missing; run python3 Tools/MapPreview/make_styles.py"))
-        elif path.read_text(encoding="utf-8") != render(theme):
+        elif path.read_text(encoding="utf-8") != text:
             problems.append(Problem(display(path), "file", "differs from make_styles.py; edit the script and run it"))
     return problems + contrast_problems()
 
@@ -767,8 +785,8 @@ def main() -> int:
         for problem in problems:
             print(problem)
         return 1 if problems else 0
-    for theme, path in mapdata.STYLE_FILES.items():
-        path.write_text(render(theme), encoding="utf-8")
+    for path, text in files():
+        path.write_text(text, encoding="utf-8")
         print(f"wrote {path.relative_to(mapdata.PROJECT_ROOT)}")
     return 0
 

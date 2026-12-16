@@ -1,21 +1,17 @@
 import Foundation
 import MapLibre
 
-/// The MapLibre style of the interactive map with the vector venue: the
-/// bundled Americana style (OpenStreetMap) with the venue style
-/// (`VenueLight.json` / `VenueDark.json`, written by
-/// `Tools/MapPreview/make_styles.py`) on top, and the base map as the
-/// `venue-base` source.
+/// The MapLibre style of the interactive map with the vector venue: a plain
+/// street map (OpenStreetMap; `StreetsLight.json` / `StreetsDark.json`) with
+/// the venue style (`VenueLight.json` / `VenueDark.json`) on top, and the base
+/// map as the `venue-base` source. `Tools/MapPreview/make_styles.py` writes
+/// all four files.
 ///
-/// Inside the venue nothing from OpenStreetMap shows:
-/// - `venue-site-fill`, an opaque fill above every Americana layer, covers
-///   OpenStreetMap's fills and lines inside the site polygon;
-/// - every Americana symbol layer (labels, POI icons, shields, one-way
-///   arrows) takes `["!", ["within", <site>]]`, so a label or icon whose
-///   point or whole line lies inside the site is not placed at all. Without
-///   it, a POI icon at the venue edge would show cut in half, and a hidden
-///   OpenStreetMap label would still take part in collision and could push
-///   out our hall names.
+/// The street map has about a dozen layers and no symbols: the venue's own
+/// symbol layers name what the map shows. `venue-site-fill`, an opaque fill
+/// above every street layer, covers OpenStreetMap inside the site polygon.
+/// MapLibre still draws the streets under it, so a street layer also costs
+/// time in a view that shows none of it (cominavi/cominavi#100).
 enum VectorVenueStyle {
     enum ComposeError: Error, Equatable {
         case missingResource(String)
@@ -28,7 +24,7 @@ enum VectorVenueStyle {
     /// their numbers and the block labels at run time (`VenueTableFeatures`), and the event
     /// layer and hall use from the event layer (`EventLayerFeatures`).
     static let baseSourceID = "venue-base"
-    /// Americana's street tiles, the only source that the network serves.
+    /// The street tiles, the only source that the network serves.
     static let streetSourceID = "openmaptiles"
     static let tablesSourceID = "venue-tables"
     static let spaceNumbersSourceID = "venue-space-numbers"
@@ -72,16 +68,16 @@ enum VectorVenueStyle {
 
     /// The merged style object. `baseMap` must already carry `label`s.
     static func compose(
-        americana: [String: Any],
+        streets: [String: Any],
         venue: [String: Any],
         baseMap: [String: Any],
         level: Int,
         day: Int? = nil,
         time: String? = nil
     ) throws -> [String: Any] {
-        guard var sources = americana["sources"] as? [String: Any],
-            let americanaLayers = americana["layers"] as? [[String: Any]]
-        else { throw ComposeError.malformedStyle("Americana") }
+        guard var sources = streets["sources"] as? [String: Any],
+            let streetLayers = streets["layers"] as? [[String: Any]]
+        else { throw ComposeError.malformedStyle("streets") }
         guard let venueSources = venue["sources"] as? [String: Any],
             let venueLayers = venue["layers"] as? [[String: Any]]
         else { throw ComposeError.malformedStyle("venue") }
@@ -103,17 +99,14 @@ enum VectorVenueStyle {
             sources[EventLayerFeatures.eventSourceID] = event
         }
 
-        var style = americana
+        var style = streets
         style["sources"] = sources
-        // No layer that the map keeps reads the Americana sprite: its icons
-        // are on the symbol layers that `withoutOpenStreetMapSymbols` drops,
-        // and the facility icons are added at run time (`FacilityIcons`).
-        // A sprite that fails to load (a weak signal, the sprite server
-        // down) fails the whole map in `mapViewDidFailLoadingMap`, and the
-        // map said the street map was unavailable while it drew it.
-        style.removeValue(forKey: "sprite")
+        // The style names no sprite: the images are added at run time
+        // (`FacilityIcons`). A sprite that fails to load (a weak signal, the
+        // sprite server down) fails the whole map in
+        // `mapViewDidFailLoadingMap`.
         style["layers"] =
-            withoutOpenStreetMapSymbols(americanaLayers)
+            streetLayers
             + withRuntimeLayers(venueLayers).map {
                 LocalCJKBaseline.applied(to: layer(layer: $0, level: level, day: day, time: time))
             }
@@ -401,17 +394,6 @@ enum VectorVenueStyle {
             ?? verticalDestinationFonts
     }
 
-    /// Americana layers without its symbol layers: the street map draws no
-    /// labels, icons or shields on the New Map; the venue's own symbol
-    /// layers name what the map shows. MapLibre 6 dropped the street
-    /// map's Japanese labels (a glyph range failed to load), and the owner
-    /// chose to keep that look when 7.1 drew them; every symbol on screen
-    /// also costs main-thread time in each frame's placement
-    /// (cominavi/cominavi#100, finding 3).
-    static func withoutOpenStreetMapSymbols(_ layers: [[String: Any]]) -> [[String: Any]] {
-        layers.filter { $0["type"] as? String != "symbol" }
-    }
-
     /// A venue layer with its filter for `level`, `day` and `time`.
     static func layer(layer: [String: Any], level: Int, day: Int?, time: String? = nil) -> [String: Any] {
         guard let metadata = layer["metadata"] as? [String: Any] else { return layer }
@@ -458,8 +440,8 @@ enum VectorVenueStyle {
         appearance == .dark ? "VenueDark" : "VenueLight"
     }
 
-    static func americanaStyleName(for appearance: UnifiedMapAppearance) -> String {
-        appearance == .dark ? "AmericanaDark" : "AmericanaLight"
+    static func streetStyleName(for appearance: UnifiedMapAppearance) -> String {
+        appearance == .dark ? "StreetsDark" : "StreetsLight"
     }
 
     static func loadStyle(named name: String, bundle: Bundle) throws -> [String: Any] {
@@ -478,7 +460,7 @@ enum VectorVenueStyle {
         bundle: Bundle = .main
     ) throws -> String {
         let style = try compose(
-            americana: loadStyle(named: americanaStyleName(for: appearance), bundle: bundle),
+            streets: loadStyle(named: streetStyleName(for: appearance), bundle: bundle),
             venue: loadStyle(named: venueStyleName(for: appearance), bundle: bundle),
             baseMap: VenueLevels.withVerticalDestinations(
                 FacilityIcons.withGroups(
