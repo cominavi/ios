@@ -1551,10 +1551,17 @@ final class UnifiedMapHostView: UIView {
             .compactMap { feature -> (id: String, distance: CGFloat)? in
                 guard let id = Self.venueFeatureID(feature) else { return nil }
                 let center = basemapView.convert(feature.coordinate, toPointTo: self)
-                // Right under the finger: on the icon itself, not on the
-                // padding that MapLibre adds around it.
-                if side == 0, max(abs(center.x - point.x), abs(center.y - point.y)) > FacilityIcons.table.size / 2 {
-                    return nil
+                // Right under the finger: on the plate itself, as wide as it
+                // is drawn (a toilet with a wheelchair is two glyphs wide)
+                // at this zoom, not on the padding that MapLibre adds.
+                if side == 0 {
+                    let icon =
+                        (feature.attribute(forKey: "facilityIcon") as? String)
+                        ?? (feature.attribute(forKey: "kind") as? String)
+                    guard
+                        FacilityIcons.table.plateContains(
+                            point, center: center, icon: icon, zoom: basemapView.zoomLevel)
+                    else { return nil }
                 }
                 return (id, hypot(center.x - point.x, center.y - point.y))
             }

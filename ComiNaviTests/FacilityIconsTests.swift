@@ -25,6 +25,56 @@ final class FacilityIconsTests: XCTestCase {
         XCTAssertNil(FacilityIcons.image(named: "cominavi-first-aid"))
     }
 
+    /// A tap right on a facility icon hits the plate as it is drawn: the
+    /// wheelchair half of a two-glyph toilet plate too, and less of each
+    /// plate where the layer draws it smaller.
+    func testTheDirectHitAreaIsThePlateAsDrawn() throws {
+        let table = FacilityIcons.table
+        for icon in table.kinds.keys {
+            let image = try XCTUnwrap(FacilityIcons.image(named: FacilityIcons.prefix + icon), icon)
+            // The renderer rounds the image up to whole pixels.
+            XCTAssertEqual(table.plateSize(forIcon: icon).width, image.size.width, accuracy: 0.5, icon)
+            XCTAssertEqual(table.plateSize(forIcon: icon).height, image.size.height, accuracy: 0.5, icon)
+        }
+        XCTAssertEqual(table.plateSize(forIcon: nil), CGSize(width: table.size, height: table.size))
+        let wide = table.plateSize(forIcon: "toilet-men-accessible")
+        XCTAssertGreaterThan(wide.width, table.size * 1.5)
+
+        XCTAssertEqual(table.iconScale(atZoom: 15), 0.75, accuracy: 0.001)
+        XCTAssertEqual(table.iconScale(atZoom: 16.5), 0.75, accuracy: 0.001)
+        XCTAssertEqual(table.iconScale(atZoom: 17.25), 0.875, accuracy: 0.001)
+        XCTAssertEqual(table.iconScale(atZoom: 18), 1, accuracy: 0.001)
+        XCTAssertEqual(table.iconScale(atZoom: 20), 1, accuracy: 0.001)
+
+        let center = CGPoint(x: 100, y: 100)
+        // On the wheelchair, 15 pt right of the centre, at zoom 18.
+        let wheelchair = CGPoint(x: 115, y: 100)
+        XCTAssertTrue(table.plateContains(wheelchair, center: center, icon: "toilet-men-accessible", zoom: 18))
+        XCTAssertTrue(table.plateContains(wheelchair, center: center, icon: "toilet-accessible", zoom: 18))
+        XCTAssertFalse(table.plateContains(wheelchair, center: center, icon: "toilet-men", zoom: 18))
+        XCTAssertFalse(table.plateContains(wheelchair, center: center, icon: "food", zoom: 18))
+        // Past the right edge of the wide plate.
+        let edge = wide.width / 2
+        XCTAssertFalse(
+            table.plateContains(CGPoint(x: 100 + edge + 1, y: 100), center: center, icon: "toilet-men-accessible", zoom: 18))
+        // At zoom 16.5 the plate is drawn at 0.75.
+        XCTAssertFalse(
+            table.plateContains(CGPoint(x: 100 + edge - 1, y: 100), center: center, icon: "toilet-men-accessible", zoom: 16.5))
+        XCTAssertTrue(
+            table.plateContains(CGPoint(x: 100 + edge * 0.75 - 1, y: 100), center: center, icon: "toilet-men-accessible", zoom: 16.5))
+        // Above and below, the plate is one side high.
+        XCTAssertFalse(table.plateContains(CGPoint(x: 100, y: 100 + table.size / 2 + 1), center: center, icon: "toilet-men-accessible", zoom: 18))
+    }
+
+    func testIconSizeStopsReadTheLayerValue() {
+        let stops = FacilityIcons.iconSizeStops(["interpolate", ["linear"], ["zoom"], 16.5, 0.75, 18.0, 1.0] as [Any])
+        XCTAssertEqual(stops.map(\.zoom), [16.5, 18])
+        XCTAssertEqual(stops.map(\.scale), [0.75, 1])
+        XCTAssertEqual(FacilityIcons.iconSizeStops(0.5).map(\.scale), [0.5])
+        XCTAssertTrue(FacilityIcons.iconSizeStops(["step", ["zoom"], 1.0, 17.0, 2.0] as [Any]).isEmpty)
+        XCTAssertTrue(FacilityIcons.iconSizeStops(nil).isEmpty)
+    }
+
     /// Every stairs, escalator and elevator kind of the base map has a
     /// pictogram in both styles, and each style names only its own.
     func testEveryVerticalKindHasAPictogramInBothStyles() throws {
