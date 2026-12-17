@@ -390,8 +390,13 @@ enum VectorVenueStyle {
 
     /// The "to 2F" text of `venue-vertical` on `level`: the property
     /// that `VenueLevels.withVerticalDestinations` wrote, or none.
-    static func verticalDestinationText(level: Int) -> [Any] {
-        ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
+    /// `hiding`: the stairs where a route link names the other level
+    /// (`EventLayerFeatures.linkedVerticalIDs`); they keep their pictogram
+    /// and draw no text of their own.
+    static func verticalDestinationText(level: Int, hiding linkedVerticalIDs: [String] = []) -> [Any] {
+        let text: [Any] = ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
+        guard !linkedVerticalIDs.isEmpty else { return text }
+        return ["case", ["in", ["get", "id"], ["literal", linkedVerticalIDs]], "", text]
     }
 
     static let verticalDestinationFonts = ["Americana-Bold"]
@@ -399,8 +404,9 @@ enum VectorVenueStyle {
     /// The font of the "to 2F" text on `level`, which tests the
     /// local-glyph flag of that level's property, as `LocalCJKBaseline`
     /// gives it at composition. A floor change sets it with the text.
-    static func verticalDestinationFont(level: Int) -> Any {
-        LocalCJKBaseline.textFont(verticalDestinationFonts, field: verticalDestinationText(level: level))
+    static func verticalDestinationFont(level: Int, hiding linkedVerticalIDs: [String] = []) -> Any {
+        LocalCJKBaseline.textFont(
+            verticalDestinationFonts, field: verticalDestinationText(level: level, hiding: linkedVerticalIDs))
             ?? verticalDestinationFonts
     }
 
@@ -422,17 +428,14 @@ enum VectorVenueStyle {
     /// Every venue layer id with its filter for `level`, `day` and `time`,
     /// for changing the level of a loaded style without reloading it.
     /// `hiddenFacilityIDs`: the facilities in a closed area, which the
-    /// facility layers leave out. `linkedVerticalIDs`: the stairs where a
-    /// route link names the other level, which draw no "to 2F" text of
-    /// their own (`EventLayerFeatures.linkedVerticalIDs`). `selection`: what
-    /// the selection layers outline.
+    /// facility layers leave out. `selection`: what the selection layers
+    /// outline.
     static func filters(
         venue: [String: Any],
         level: Int,
         day: Int?,
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
-        linkedVerticalIDs: [String] = [],
         openPartitions: Set<String> = [],
         selection: Selection = Selection()
     ) -> [(id: String, filter: [Any])] {
@@ -446,9 +449,6 @@ enum VectorVenueStyle {
                 // A hidden group leader's open members draw on their own.
                 filter = FacilityIcons.filter(filter, showingMembersOf: hiddenFacilityIDs)
                 filter.append(["!", ["in", ["get", "id"], ["literal", hiddenFacilityIDs]]])
-            }
-            if id == verticalDestinationLayerID, !linkedVerticalIDs.isEmpty {
-                filter.append(["!", ["in", ["get", "id"], ["literal", linkedVerticalIDs]]])
             }
             return (id, selectionFilter(metadata: metadata, base: filter, selection: selection) ?? filter)
         }
@@ -789,8 +789,7 @@ enum VectorVenueStyle {
         venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
         for (id, filter) in filters(
             venue: venue, level: level, day: day, time: time,
-            hiddenFacilityIDs: hiddenFacilityIDs, linkedVerticalIDs: linkedVerticalIDs,
-            openPartitions: openPartitions, selection: selection)
+            hiddenFacilityIDs: hiddenFacilityIDs, openPartitions: openPartitions, selection: selection)
         {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)
@@ -800,8 +799,11 @@ enum VectorVenueStyle {
             style.layer(withIdentifier: id)?.isVisible = !ids.isEmpty
         }
         if let destination = style.layer(withIdentifier: verticalDestinationLayerID) as? MLNSymbolStyleLayer {
-            destination.text = NSExpression(mglJSONObject: verticalDestinationText(level: level))
-            destination.textFontNames = NSExpression(mglJSONObject: verticalDestinationFont(level: level))
+            // A stairs under a route link draws no "to 2F" text of its own.
+            destination.text = NSExpression(
+                mglJSONObject: verticalDestinationText(level: level, hiding: linkedVerticalIDs))
+            destination.textFontNames = NSExpression(
+                mglJSONObject: verticalDestinationFont(level: level, hiding: linkedVerticalIDs))
         }
     }
 }

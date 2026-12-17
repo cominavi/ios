@@ -364,17 +364,20 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(EventLayerFeatures.linkedVerticalIDs(layer: layer, level: 2, day: nil), [stairs])
         XCTAssertEqual(EventLayerFeatures.linkedVerticalIDs(layer: layer, level: 4, day: 1), [])
 
+        // The text goes; the pictogram, which shares its layer, stays.
+        func text(linked: [String]) throws -> String {
+            let text = VectorVenueStyle.verticalDestinationText(level: 1, hiding: linked)
+            return String(decoding: try JSONSerialization.data(withJSONObject: text), as: UTF8.self)
+        }
+        XCTAssertTrue(try text(linked: [stairs]).contains(stairs))
+        XCTAssertFalse(try text(linked: []).contains(stairs))
         var venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         venue["layers"] = VectorVenueStyle.withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
-        func filter(_ id: String, linked: [String]) throws -> String {
-            let filter = try XCTUnwrap(
-                VectorVenueStyle.filters(venue: venue, level: 1, day: 1, linkedVerticalIDs: linked).first { $0.id == id }?.filter)
-            return String(decoding: try JSONSerialization.data(withJSONObject: filter), as: UTF8.self)
-        }
-        XCTAssertTrue(try filter(VectorVenueStyle.verticalDestinationLayerID, linked: [stairs]).contains(stairs))
-        XCTAssertFalse(try filter(VectorVenueStyle.verticalDestinationLayerID, linked: []).contains(stairs))
-        // The stairs themselves stay.
-        XCTAssertFalse(try filter("venue-vertical", linked: [stairs]).contains(stairs))
+        let filter = try XCTUnwrap(
+            VectorVenueStyle.filters(venue: venue, level: 1, day: 1).first {
+                $0.id == VectorVenueStyle.verticalIconLayerID
+            }?.filter)
+        XCTAssertFalse(String(decoding: try JSONSerialization.data(withJSONObject: filter), as: UTF8.self).contains(stairs))
     }
 
     func testHallUseJoinsTheBaseMapHallsForTheDay() throws {
