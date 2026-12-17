@@ -917,6 +917,11 @@ def contrast_report() -> list[tuple[str, str, str, float, float]]:
         # way is there, on the ground and on the walkways.
         for against in ("site", "walkway", "building"):
             rows.append((theme, "venue-walkway-path (path)", against, contrast(c["path"], c[against]), GRAPHIC))
+        # Around the East halls and the East parking lot the paths lie
+        # outside the site, on the street map's ground.
+        for against in ("land", "plaza", "building"):
+            ground = streets.PALETTES[theme][against]
+            rows.append((theme, "venue-walkway-path (path)", f"street {against}", contrast(c["path"], ground), GRAPHIC))
         for key in ROUTE_COLORS:
             for against in ("halo", *LABEL_FILLS):
                 rows.append((theme, f"venue-event-route-arrow ({key})", against, contrast(c[key], c[against]), GRAPHIC))

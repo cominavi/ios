@@ -10497,6 +10497,381 @@
   {
    "type": "Feature",
    "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7995117,
+      35.6312131
+     ],
+     [
+      139.7994618,
+      35.6312127
+     ],
+     [
+      139.7995178,
+      35.6312602
+     ],
+     [
+      139.7995568,
+      35.6313008
+     ],
+     [
+      139.7995775,
+      35.6313473
+     ],
+     [
+      139.7995811,
+      35.6314126
+     ],
+     [
+      139.7995616,
+      35.6315037
+     ],
+     [
+      139.7995287,
+      35.6315948
+     ],
+     [
+      139.7992015,
+      35.6325621
+     ],
+     [
+      139.7991253,
+      35.632857
+     ],
+     [
+      139.7991093,
+      35.632893
+     ],
+     [
+      139.7990899,
+      35.6329169
+     ],
+     [
+      139.7990444,
+      35.6329671
+     ],
+     [
+      139.79899,
+      35.6329997
+     ],
+     [
+      139.7989564,
+      35.6330175
+     ],
+     [
+      139.7988947,
+      35.6330468
+     ],
+     [
+      139.7988493,
+      35.633086
+     ],
+     [
+      139.7985579,
+      35.6334779
+     ],
+     [
+      139.7985242,
+      35.6335115
+     ],
+     [
+      139.7984915,
+      35.6335297
+     ],
+     [
+      139.7984554,
+      35.633545
+     ],
+     [
+      139.7984163,
+      35.6335538
+     ],
+     [
+      139.7983733,
+      35.6335571
+     ],
+     [
+      139.7983267,
+      35.6335544
+     ],
+     [
+      139.7982908,
+      35.6335466
+     ],
+     [
+      139.7982581,
+      35.6335343
+     ],
+     [
+      139.7982271,
+      35.6335204
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-ring-e7-e8",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東7・東8ホール 西側通路",
+     "en": "Walk between the East Halls and E7-E8"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/200603762",
+     "osm": "way/200603762",
+     "note": "1F, the ring road around the East halls between E1-E6 and E7-E8: from the corner of E3 by E8, past the Galleria's end, to the road north of E7"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7982271,
+      35.6335204
+     ],
+     [
+      139.7976777,
+      35.6332219
+     ],
+     [
+      139.7969934,
+      35.6328513
+     ],
+     [
+      139.7964319,
+      35.632545
+     ],
+     [
+      139.7963735,
+      35.6325128
+     ],
+     [
+      139.7958561,
+      35.6322341
+     ],
+     [
+      139.795816,
+      35.6322101
+     ],
+     [
+      139.7957965,
+      35.6321916
+     ],
+     [
+      139.7957808,
+      35.632168
+     ],
+     [
+      139.7957697,
+      35.6321381
+     ],
+     [
+      139.7957757,
+      35.6320917
+     ],
+     [
+      139.7958038,
+      35.6320431
+     ],
+     [
+      139.7957391,
+      35.6317731
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-ring-north",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東4〜6ホール 外側通路",
+     "en": "Walk outside E4-E6"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/200603762",
+     "osm": "way/200603762",
+     "note": "1F, the ring road along the outer wall of E4-E6, beside the road, to the corner of E4"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7982271,
+      35.6335204
+     ],
+     [
+      139.7985802,
+      35.6337404
+     ],
+     [
+      139.7988082,
+      35.6339081
+     ],
+     [
+      139.7993539,
+      35.6342078
+     ],
+     [
+      139.799411,
+      35.6342462
+     ],
+     [
+      139.7995219,
+      35.6343282
+     ],
+     [
+      139.7995821,
+      35.6343656
+     ],
+     [
+      139.7997991,
+      35.6344834
+     ],
+     [
+      139.7998492,
+      35.6345101
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-e7-north",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東7ホール 北側通路",
+     "en": "Walk north of E7"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/543054547",
+     "osm": "way/543054547",
+     "note": "1F, the driveway along the outer wall of E7, beside the road, to the north end of the East parking lot"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7997459,
+      35.6349221
+     ],
+     [
+      139.7998492,
+      35.6345101
+     ],
+     [
+      139.7998978,
+      35.6330909
+     ],
+     [
+      139.7999529,
+      35.6314356
+     ],
+     [
+      139.7998732,
+      35.6311891
+     ],
+     [
+      139.7995117,
+      35.6312131
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-parking-west",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東駐車場 西側通路",
+     "en": "Walk along the East parking lot"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/577366023",
+     "osm": "way/577366023",
+     "note": "1F, the driveway between E7-E8 and the East parking lot (the C109 East waiting lines), from the sidewalk at the road (OSM node 5536580320), past the forecourt south of E8, to the corner of E3 by E8"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7998492,
+      35.6345101
+     ],
+     [
+      139.7999,
+      35.6345373
+     ],
+     [
+      139.7999564,
+      35.6345769
+     ],
+     [
+      139.7999827,
+      35.6346142
+     ],
+     [
+      139.80078,
+      35.63479
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-entrance",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東駐車場 北側通路",
+     "en": "Walk across the north of the East parking lot"
+    },
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/way/222078267",
+     "osm": "way/222078267",
+     "note": "1F, from the north end of the lot's west driveway along the north aisle of the lot to the C109 East entrance; the aisle is traced on the GSI aerial photo"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
     "type": "Point",
     "coordinates": [
      139.7993038,

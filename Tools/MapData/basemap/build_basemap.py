@@ -599,22 +599,57 @@ OSM_PATHS = [
     (1126701009, None, None),
     (1265766812, 11757702249, 11757702247),
 ]
-# On-site outdoor paths on 1F, traced on the campus plan (page 1, "east"
-# transform): the middle of the apron between the East halls' walls and the
-# curb of the ring road. A neutral walkway that says the ground is there
-# (cominavi/cominavi#104 W5.7); whether it is open on the day is for the
-# visitor to see. (id, points, ja, en, note); a point that is an int is an
-# OpenStreetMap node of osm-paths.json, where the path joins the street.
-PLAN_PATHS = [
-    ("walkway.path-east-apron-north", [(292.0, 391.25), (475.0, 391.25), (480.0, 395.0)],
+# On-site outdoor paths on 1F (cominavi/cominavi#104 W5.7): neutral walkways
+# that say the ground is there; whether a way is open on the day is for the
+# visitor to see. They run around the East halls, E7 and E8, along the East
+# parking lot (the C109 East waiting lines) and to the C109 East entrance.
+# The garden north of the Conference Tower has none (research R2).
+# (id, points, ja, en, note, OpenStreetMap way of the source). A point is:
+#   ("plan", x, y)       traced on the campus plan, page 1, "east" transform;
+#   ("node", id)         an OpenStreetMap node of osm-paths.json;
+#   ("way", id, a, b)    the part of an osm-paths.json way from node a to b;
+#   ("aerial", lon, lat) traced on the GSI aerial photo.
+# Paths join where they share a point, and join the street paths at their
+# OpenStreetMap nodes, so check.py finds one network.
+_APRON_E8_CORNER = ("plan", 292.0, 391.25)  # the corner of E3 by E8
+_APRON_E4_CORNER = ("plan", 456.25, 537.5)  # the corner of E4 by the road
+SITE_PATHS = [
+    ("walkway.path-east-apron-north",
+     [_APRON_E8_CORNER, ("plan", 475.0, 391.25), ("plan", 480.0, 395.0)],
      "東展示棟 北側通路", "Walk north of the East Halls",
      "1F, outdoors along the north wall of E1-E3: the apron between the halls' loading bays and the curb of the "
-     "ring road, from the corner by E8 to the corner by E1"),
-    ("walkway.path-east-apron-west", [(480.0, 395.0), (480.5, 445.0), (472.5, 477.5), (461.25, 512.5),
-                                      (456.25, 537.5), 3850485896],
+     "ring road, from the corner by E8 to the corner by E1", None),
+    ("walkway.path-east-apron-west",
+     [("plan", 480.0, 395.0), ("plan", 480.5, 445.0), ("plan", 472.5, 477.5), ("plan", 461.25, 512.5),
+      _APRON_E4_CORNER, ("node", 3850485896)],
      "東展示棟 西側通路", "Walk west of the East Halls",
      "1F, outdoors along the end walls of E1 and E4, past E1's outdoor stairs, between the halls and the curb "
-     "of the ring road, to the sidewalk by the walkway from the Connecting Bridge (OSM node 3850485896)"),
+     "of the ring road, to the sidewalk by the walkway from the Connecting Bridge (OSM node 3850485896)", None),
+    ("walkway.path-east-ring-e7-e8",
+     [_APRON_E8_CORNER, ("way", 200603762, 2105732063, 5535173224)],
+     "東7・東8ホール 西側通路", "Walk between the East Halls and E7-E8",
+     "1F, the ring road around the East halls between E1-E6 and E7-E8: from the corner of E3 by E8, past the "
+     "Galleria's end, to the road north of E7", 200603762),
+    ("walkway.path-east-ring-north",
+     [("way", 200603762, 5535173224, 2105732079), _APRON_E4_CORNER],
+     "東4〜6ホール 外側通路", "Walk outside E4-E6",
+     "1F, the ring road along the outer wall of E4-E6, beside the road, to the corner of E4", 200603762),
+    ("walkway.path-east-e7-north",
+     [("way", 543054547, 5535173224, 2310532828), ("node", 5765576530)],
+     "東7ホール 北側通路", "Walk north of E7",
+     "1F, the driveway along the outer wall of E7, beside the road, to the north end of the East parking lot",
+     543054547),
+    ("walkway.path-east-parking-west",
+     [("node", 5536580320), ("node", 5765576530), ("way", 608585335, 5765576530, 2310532825),
+      ("way", 577366023, 2310532825, 2310532823), ("node", 2406521394), _APRON_E8_CORNER],
+     "東駐車場 西側通路", "Walk along the East parking lot",
+     "1F, the driveway between E7-E8 and the East parking lot (the C109 East waiting lines), from the sidewalk "
+     "at the road (OSM node 5536580320), past the forecourt south of E8, to the corner of E3 by E8", 577366023),
+    ("walkway.path-east-entrance",
+     [("node", 5765576530), ("way", 222078267, 5765576530, 2310532830), ("aerial", 139.80078, 35.63479)],
+     "東駐車場 北側通路", "Walk across the north of the East parking lot",
+     "1F, from the north end of the lot's west driveway along the north aisle of the lot to the C109 East "
+     "entrance; the aisle is traced on the GSI aerial photo", 222078267),
 ]
 
 PATH_NAMES = {
@@ -1210,12 +1245,33 @@ def build(osm_path, paths_path, node_shifts=True):
                                       + ("" if first is None else f", from node {first} to node {last}")),
             checkedOn=CHECKED_ON))
 
-    for fid, points, ja, en, note in PLAN_PATHS:
-        coordinates = [path_nodes[q] if isinstance(q, int) else plan_to_lnglat(*q, "east") for q in points]
+    def site_path_points(points):
+        out = []
+        for point in points:
+            kind = point[0]
+            if kind == "plan":
+                coordinates = [plan_to_lnglat(point[1], point[2], "east")]
+            elif kind == "node":
+                coordinates = [path_nodes[point[1]]]
+            elif kind == "way":
+                run = path_ways[point[1]]["nodes"]
+                i, j = run.index(point[2]), run.index(point[3])
+                coordinates = [path_nodes[n] for n in (run[i:j + 1] if i < j else run[j:i + 1][::-1])]
+            else:
+                assert kind == "aerial", point
+                coordinates = [(point[1], point[2])]
+            for c in coordinates:
+                c = [round(v, 7) for v in c]
+                if not out or out[-1] != c:
+                    out.append(c)
+        return out
+
+    for fid, points, ja, en, note, way_id in SITE_PATHS:
+        source = osm_source(way_id, note) if way_id else plan_source(1, note)
         features.append(feature(
-            {"type": "LineString", "coordinates": [[round(c, 7) for c in q] for q in coordinates]},
+            {"type": "LineString", "coordinates": site_path_points(points)},
             id=fid, **{"class": "walkway"}, kind="path", levels=[1], name={"ja": ja, "en": en},
-            source=plan_source(1, note), checkedOn=CHECKED_ON))
+            source=source, checkedOn=CHECKED_ON))
 
     for fid, level, building, plane, (x, y), who, plan in TOILETS:
         inset4f, page = plane == "4F", 1 if plane == "4F" else plane
