@@ -85,6 +85,10 @@ struct SharedPlansScreen: View {
     /// The plan list has been fetched once since the tab appeared, so an
     /// empty list means there are no plans rather than not yet (§5.1).
     @State private var hasRefreshed = false
+    /// The plan that Rename in the title menu is renaming, with the name
+    /// typed so far (design §5.11).
+    @State private var renamingPlanID: String?
+    @State private var renameText = ""
     let comiketNo: Int?
     let currentUserID: String?
     let features: SharedPlanPresentationFeatures
@@ -178,6 +182,27 @@ struct SharedPlansScreen: View {
                         SharedPlanUnpricedScreen(model: model(planID))
                     }
                 }
+        }
+        .alert(
+            Text("Rename Plan", tableName: "SharedPlans", comment: "Alert title: give the plan a new name"),
+            isPresented: Binding(
+                get: { renamingPlanID != nil },
+                set: { if !$0 { renamingPlanID = nil } }
+            )
+        ) {
+            TextField(
+                String(localized: "Plan name", table: "SharedPlans", comment: "New Plan: the name field's label"),
+                text: $renameText
+            )
+            .accessibilityIdentifier("shared-plan-rename-field")
+            Button(role: .cancel) {} label: {
+                Text("Cancel", tableName: "SharedPlans", comment: "Button")
+            }
+            Button(action: commitRename) {
+                Text("Save", tableName: "SharedPlans", comment: "Button")
+            }
+            .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityIdentifier("shared-plan-rename-save")
         }
         .sheet(item: $presentedSheet, onDismiss: completeQueuedSheetTransition) { sheet in
             switch sheet {
@@ -292,8 +317,7 @@ struct SharedPlansScreen: View {
                 openActivity: { navigationPath.append(.activity(planID)) },
                 openUnsent: { navigationPath.append(.unsent(planID)) },
                 addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
-                addCircles: { presentedSheet = .addCircles(planID: planID, start: $0) },
-                rename: canRename(planID) ? { name in rename(planID, to: name) } : nil
+                addCircles: { presentedSheet = .addCircles(planID: planID, start: $0) }
             )
         ) {
             titleMenu(planID: planID, isPushed: isPushed)
@@ -317,6 +341,14 @@ struct SharedPlansScreen: View {
     private func canRename(_ planID: String) -> Bool {
         guard let plan = store.plans.first(where: { $0.id == planID }) else { return false }
         return plan.role == .owner && plan.lifecycle == .active && features.writesEnabled
+    }
+
+    private func commitRename() {
+        guard let planID = renamingPlanID else { return }
+        renamingPlanID = nil
+        let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, canRename(planID) else { return }
+        rename(planID, to: name)
     }
 
     private func rename(_ planID: String, to name: String) {
@@ -355,7 +387,16 @@ struct SharedPlansScreen: View {
         }
         Section {
             if canRename(planID) {
-                SharedPlanRenameMenuButton()
+                Button {
+                    renameText = store.plans.first { $0.id == planID }?.name ?? ""
+                    renamingPlanID = planID
+                } label: {
+                    Label {
+                        Text("Rename…", tableName: "SharedPlans", comment: "Title menu item: rename the plan")
+                    } icon: {
+                        Image(systemName: "pencil")
+                    }
+                }
             }
             if isActive {
                 Button {
@@ -669,23 +710,4 @@ struct SharedPlansScreen: View {
         store.plans.filter { $0.lifecycle == .active }
     }
 
-}
-
-/// Rename in the title menu: the system `RenameButton` with an icon, so
-/// every item of the menu has one (design §5.11). It starts the same
-/// in-place title editing through the environment's rename action.
-private struct SharedPlanRenameMenuButton: View {
-    @Environment(\.rename) private var renameAction
-
-    var body: some View {
-        Button {
-            renameAction?()
-        } label: {
-            Label {
-                Text("Rename", tableName: "SharedPlans", comment: "Title menu item: edit the plan's name in place")
-            } icon: {
-                Image(systemName: "pencil")
-            }
-        }
-    }
 }

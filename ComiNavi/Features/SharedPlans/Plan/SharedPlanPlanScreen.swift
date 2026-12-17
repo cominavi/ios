@@ -13,9 +13,6 @@ struct SharedPlanPlanNavigation {
     var addItem: (Int) -> Void = { _ in }
     /// Add to Plan (§5.8), opened from `plus` or the empty plan.
     var addCircles: ((SharedPlanAddCirclesSheet.Start) -> Void)?
-    /// Set when you can rename the plan; the title menu's Rename edits the
-    /// title in place (design §5.11).
-    var rename: ((String) -> Void)?
 }
 
 /// The plan's home (design §5.2): the lens bar, notices, and every circle
@@ -60,7 +57,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     var body: some View {
         content
             .background(Color(uiColor: .systemGroupedBackground))
-            .modifier(SharedPlanRenamableTitle(name: model.plan?.name ?? "", rename: navigation.rename))
+            .navigationTitle(model.plan?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarTitleMenu { titleMenu() }
             .modifier(SharedPlanSubtitle(text: model.subtitle))
@@ -498,19 +495,4 @@ enum SharedPlanLensStorage {
     private static var prefix: String { "SharedPlans.lens.\(AppEnvironment.current.storageNamespace)." }
 
     private static func key(_ planID: String) -> String { prefix + planID }
-}
-
-/// The plan's name as the navigation title. With a rename action the title
-/// is a binding, so the title menu's RenameButton edits it in place.
-private struct SharedPlanRenamableTitle: ViewModifier {
-    let name: String
-    let rename: ((String) -> Void)?
-
-    func body(content: Content) -> some View {
-        if let rename {
-            content.navigationTitle(Binding(get: { name }, set: { rename($0) }))
-        } else {
-            content.navigationTitle(name)
-        }
-    }
 }

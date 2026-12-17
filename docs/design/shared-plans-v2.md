@@ -593,7 +593,7 @@ Plans                                         (inline Picker)
     Day 2 crew             C104 · 3 people
     C105 Plans  ▸          (submenu, only when plans for other Comikets exist)
 ─────────────
-  Rename                   (owner; pencil)
+  Rename…                  (owner; pencil, alert)
   Invite People…
   People and Settings
   Who Owes Whom
@@ -604,7 +604,7 @@ Plans                                         (inline Picker)
 ```
 
 - The plans are an inline `Picker`, so the checkmark and the VoiceOver selection come from the system. A plan with unread events shows a dot in its subtitle row.
-- **Rename** / 「名称変更」 with `pencil` calls the environment's `rename` action of `.navigationTitle($name)`, editing the title in place (`renamePlan`, store L953). Editors do not see it. It is not the system `RenameButton`, which draws no icon in a title menu: every item of the menu has an icon (owner feedback 2026-12-18).
+- **Rename…** / 「名称変更…」 with `pencil` opens the alert "Rename Plan" / 「プラン名を変更」 with the name in a text field, **Cancel** and **Save** (`renamePlan`, store L953). Editors do not see it. It is not the system `RenameButton`, which draws no icon in a title menu: every item of the menu has an icon (owner feedback 2026-12-18). A plain button in the title menu cannot start the in-place title editing of `.navigationTitle($name)`, which only `RenameButton` reaches, so the name is typed in an alert.
 - **Invite People…** pushes People and Settings with the Share Invite Link row (§5.14).
 - Who Owes Whom and the unread dot arrive with Who Owes Whom (§5.18) and Activity (§5.17).
 - A plan's subtitle shows "6 people" once its member list has loaded; the tab loads the member lists of your active plans when it appears, so the menu rarely shows the Comiket alone.
@@ -1051,7 +1051,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 165. **A circle row stacks when its space line would not fit, at any size.** At xxxLarge the Sold out pill and the count cut "West あ02a · Wall" to "West あ02a ·…"; the space is what people walk to.
 166. **A bought count and an item's copies stay on one line.** "2 of" / "4 bought" and "新刊" / "×2" split across lines; no-break spaces keep each a unit while the sentence still wraps after its separator. A Japanese name may break between any two characters, so a short item name also carries word joiners; at xxxLarge "Hina will buy 新" / "刊 ×2" became "Hina will buy" / "新刊 ×2". Names over 12 characters wrap as usual so they never overflow.
 167. **The Undo toast reads "Marked 新刊セット bought".** It matches "Marked 新刊セット sold out" and "Marked 新刊セット available" beside it.
-168. **Rename stays the system `RenameButton`, without an icon.** In a title menu the system draws it with no icon, so its label sits apart from Invite People and the rest, but it is the only control that starts editing the title in place. A plain button with a pencil reading the environment's rename action did nothing there, and `.labelStyle(.titleAndIcon)` does not add the icon.
+168. **Rename… has the pencil icon and asks for the name in an alert.** The system `RenameButton` is the only control that starts editing the title in place, and in a title menu the system draws it with no icon (a plain button reading the environment's rename action does nothing there, and `.labelStyle(.titleAndIcon)` adds no icon). The owner asked why Rename has no icon (feedback 2026-12-18); an icon like every other item outweighs editing in place, so the title is no longer a binding.
 169. **A claim that names you needs no member list, and the last complete member list is kept on the device.** Buyer checks needed a list fetched in the same launch, so after iOS ended the app at a circle with no signal every tick and I'll Buy failed with a permission error. The server validates every buyer anyway, so a stale list risks only a refused claim for someone who left meanwhile.
 170. **A notice row whose cause clears while you look stays and says so.** Dropping it moved every row below by 44 pt or more exactly when a friend answered the last question or the first sync turned editing on.
 171. **A confirmation that names two or more buyers has its own plural sentence.** A list of names with a singular verb read "Aoi and Sora is buying this"; Japanese, Korean and Chinese keep one sentence.

@@ -13674,37 +13674,37 @@
         }
       }
     },
-    "Rename" : {
-      "comment" : "Title menu item: edit the plan's name in place",
+    "Rename Plan" : {
+      "comment" : "Alert title: give the plan a new name",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rename"
+            "value" : "Rename Plan"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名称変更"
+            "value" : "プラン名を変更"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이름 변경"
+            "value" : "플랜 이름 변경"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重命名"
+            "value" : "重命名计划"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新命名"
+            "value" : "重新命名計畫"
           }
         }
       }
@@ -13740,6 +13740,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新命名為「%@」"
+          }
+        }
+      }
+    },
+    "Rename…" : {
+      "comment" : "Title menu item: rename the plan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称変更…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름 변경…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名…"
           }
         }
       }
