@@ -124,7 +124,6 @@ struct SharedPlanItemSheet: View {
             summary(item: item, circle: circle, board: board)
             wantsSection(item: item, circle: circle, board: board)
             buyingSection(item: item, circle: circle, board: board)
-            soldOutSection(item: item, circle: circle, board: board)
         }
         .listStyle(.insetGrouped)
         // The summary sits right under the title, not a section gap below.
@@ -136,16 +135,22 @@ struct SharedPlanItemSheet: View {
             // With no next step the bar is empty: the summary at the top
             // already says the status, and rows never pass under a bar
             // that only repeats it.
-            if disabledReason != nil || step != .none {
+            let showsSoldOut = !SharedPlanBoardRows.isSoldOut(item, in: circle)
+            if disabledReason != nil || step != .none || showsSoldOut {
                 VStack(spacing: 6) {
-                    if let disabledReason {
-                        Text(verbatim: disabledReason)
+                    if let reason = disabledReason ?? marksFullReason(item: item, circle: circle) {
+                        Text(verbatim: reason)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                     }
-                    bottomAction(step, item: item, circle: circle)
+                    HStack(spacing: 10) {
+                        bottomAction(step, item: item, circle: circle)
+                        if showsSoldOut {
+                            soldOutButton(item: item, circle: circle, isAlone: step == .none)
+                        }
+                    }
                 }
             }
         })
@@ -383,61 +388,29 @@ struct SharedPlanItemSheet: View {
         }
     }
 
-    private func soldOutSection(
-        item: SharedPlanBoard.Item,
-        circle: SharedPlanBoard.Circle,
-        board: SharedPlanBoard
-    ) -> some View {
-        Section {
-            if let mark = item.soldOut {
-                HStack {
-                    Label {
-                        Text(verbatim: soldOutLine(mark, board: board))
-                    } icon: {
-                        Image(systemName: "xmark.circle")
-                    }
-                    Spacer()
-                    Button {
-                        actions.setSoldOut(item, in: circle, false)
-                    } label: {
-                        Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(!canEdit)
-                }
-            } else {
-                Button {
-                    actions.setSoldOut(item, in: circle, true)
-                } label: {
-                    Label {
-                        Text("Mark as Sold Out", tableName: "SharedPlans", comment: "Action")
-                    } icon: {
-                        Image(systemName: "xmark.circle")
-                    }
-                }
-                .disabled(!canEdit || (!circle.canAddMark && circle.communication[item.soldOutKey] == nil))
-            }
-        } header: {
-            Text("Sold Out", tableName: "SharedPlans", comment: "Item sheet section and swipe action")
-        } footer: {
-            if item.soldOut == nil, !circle.canAddMark, circle.communication[item.soldOutKey] == nil {
-                Text("This circle can't hold more marks.", tableName: "SharedPlans", comment: "Error: the circle's mark budget is full")
-            }
-        }
-    }
-
-    private func soldOutLine(_ mark: SharedPlanBoard.Mark, board: SharedPlanBoard) -> String {
-        var line = String(localized: "Sold out", table: "SharedPlans", comment: "Item status")
-        if let reporter = mark.reporterUserID {
-            line += SharedPlanText.separator + SharedPlanText.name(reporter, in: board)
-        }
-        if let date = mark.reportedAt {
-            line += ", " + date.formatted(date: .omitted, time: .shortened)
-        }
-        return line
-    }
-
     // MARK: Bottom action
+
+    /// The circle has no room for one more mark, so Sold Out is off.
+    private func marksFullReason(item: SharedPlanBoard.Item, circle: SharedPlanBoard.Circle) -> String? {
+        guard !SharedPlanBoardRows.isSoldOut(item, in: circle), !canMarkSoldOut(item: item, circle: circle) else { return nil }
+        return String(localized: "This circle can't hold more marks.", table: "SharedPlans", comment: "Error: the circle's mark budget is full")
+    }
+
+    private func canMarkSoldOut(item: SharedPlanBoard.Item, circle: SharedPlanBoard.Circle) -> Bool {
+        circle.canAddMark || circle.communication[item.soldOutKey] != nil
+    }
+
+    /// The secondary capsule beside the next step (§5.6 Bottom): grey, so
+    /// the next step stays the one lime action. It asks before marking.
+    private func soldOutButton(item: SharedPlanBoard.Item, circle: SharedPlanBoard.Circle, isAlone: Bool) -> some View {
+        SharedPlanSecondaryButton(
+            title: String(localized: "Sold Out", table: "SharedPlans", comment: "Item sheet section and swipe action"),
+            systemImage: "xmark.circle",
+            fillsWidth: isAlone,
+            isEnabled: canEdit && canMarkSoldOut(item: item, circle: circle)
+        ) { actions.setSoldOut(item, in: circle, true) }
+        .accessibilityIdentifier("shared-plan-item-sold-out")
+    }
 
     private enum NextStep: Equatable { case decide(String), markBought, illBuy, wantToo, none }
 
@@ -535,6 +508,19 @@ struct SharedPlanItemSheet: View {
                 }
             }
             .disabled(!canEdit)
+        }
+        if item.soldOut != nil {
+            Button {
+                actions.setSoldOut(item, in: circle, false)
+            } label: {
+                Label {
+                    Text("Available Again", tableName: "SharedPlans", comment: "Action: clear sold out")
+                } icon: {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+            }
+            .disabled(!canEdit)
+            .accessibilityIdentifier("shared-plan-item-available-again")
         }
         if item.bought > 0 || item.wants.contains(where: { $0.bought > 0 }) {
             Button {
@@ -684,6 +670,36 @@ struct SharedPlanPrimaryButton: View {
         .modifier(SharedPlanPrimaryButtonSurface(isEnabled: isEnabled))
         .disabled(!isEnabled)
         .accessibilityIdentifier("shared-plan-primary-action")
+    }
+}
+
+/// A grey capsule beside the primary one, the same height, for a second
+/// action that must stay one tap away (§5.6 Bottom).
+struct SharedPlanSecondaryButton: View {
+    let title: String
+    var systemImage: String?
+    var fillsWidth = false
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                Text(verbatim: title)
+            } icon: {
+                if let systemImage { Image(systemName: systemImage) }
+            }
+            .font(.body.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 50)
+            .background(Color(uiColor: .tertiarySystemFill), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: !fillsWidth, vertical: false)
+        .disabled(!isEnabled)
     }
 }
 
