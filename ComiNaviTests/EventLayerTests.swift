@@ -278,6 +278,8 @@ final class EventLayerTests: XCTestCase {
 
     // MARK: Map sources
 
+    /// One mark where the route meets the stairs on each level: at that
+    /// level's landing, so the route reaches it, named by the stairs.
     func testRouteChangingLevelGetsToAndFromMarksAtItsStairs() throws {
         let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
         let layer = try EventLayer.decode(data)
@@ -288,16 +290,48 @@ final class EventLayerTests: XCTestCase {
         let links = features.filter {
             ($0["properties"] as? [String: Any])?["class"] as? String == EventLayerFeatures.routeLinkClass
         }
-        let stairs = try XCTUnwrap(
-            (baseMap["features"] as? [[String: Any]])?.first {
+        let landings = try XCTUnwrap(
+            ((baseMap["features"] as? [[String: Any]])?.first {
                 ($0["properties"] as? [String: Any])?["id"] as? String == "vertical.yagura-bridge-north-stairs"
-            }?["geometry"] as? [String: Any]
+            }?["properties"] as? [String: Any])?["landings"] as? [String: [Double]]
         )
         let toUpper = try XCTUnwrap(links.first { ($0["properties"] as? [String: Any])?["levels"] as? [Int] == [1] })
         let fromLower = try XCTUnwrap(links.first { ($0["properties"] as? [String: Any])?["levels"] as? [Int] == [2] })
-        XCTAssertEqual((toUpper["properties"] as? [String: Any])?["label"] as? String, "to 2F")
-        XCTAssertEqual((fromLower["properties"] as? [String: Any])?["label"] as? String, "from 1F")
-        XCTAssertEqual((toUpper["geometry"] as? [String: Any])?["coordinates"] as? [Double], stairs["coordinates"] as? [Double])
+        let to = try XCTUnwrap(toUpper["properties"] as? [String: Any])
+        let from = try XCTUnwrap(fromLower["properties"] as? [String: Any])
+        XCTAssertEqual(to["label"] as? String, "Stairs to 2F")
+        XCTAssertEqual(from["label"] as? String, "Stairs from 1F")
+        XCTAssertEqual((toUpper["geometry"] as? [String: Any])?["coordinates"] as? [Double], landings["1"])
+        XCTAssertEqual((fromLower["geometry"] as? [String: Any])?["coordinates"] as? [Double], landings["2"])
+        // The routes end and start there, within a metre (`check.py`): no
+        // gap to the mark.
+        let routes = try XCTUnwrap(object["features"] as? [[String: Any]])
+        func coordinates(_ id: String) throws -> [[Double]] {
+            try XCTUnwrap(routes.first { ($0["properties"] as? [String: Any])?["id"] as? String == id }
+                .flatMap { ($0["geometry"] as? [String: Any])?["coordinates"] as? [[Double]] })
+        }
+        for (point, landing) in [
+            (try coordinates("route.station-r03-to-yagura").last, landings["1"]),
+            (try coordinates("route.yagura-to-west-south-entry").first, landings["2"]),
+        ] {
+            let point = try XCTUnwrap(point), landing = try XCTUnwrap(landing)
+            XCTAssertEqual(point[0], landing[0], accuracy: 0.00001)
+            XCTAssertEqual(point[1], landing[1], accuracy: 0.00001)
+        }
+        // A tap on the mark shows the other level, with the route there.
+        XCTAssertEqual(to[EventLayerFeatures.linkLevelProperty] as? Int, 2)
+        XCTAssertEqual(to[EventLayerFeatures.linkFeatureIDProperty] as? String, "route.yagura-to-west-south-entry")
+        // The text goes to a side clear of the stairs' mark and of the route:
+        // on 2F the mark is to the north-west and the route leaves to the
+        // south-east.
+        for link in [to, from] {
+            XCTAssertNotNil(link[EventLayerFeatures.linkAnchorProperty] as? String)
+            XCTAssertEqual((link[EventLayerFeatures.linkOffsetProperty] as? [Double])?.count, 2)
+        }
+        let fromAnchor = try XCTUnwrap(from[EventLayerFeatures.linkAnchorProperty] as? String)
+        XCTAssertTrue(["bottom-left", "top-right"].contains(fromAnchor), fromAnchor)
+        XCTAssertEqual(from[EventLayerFeatures.linkLevelProperty] as? Int, 1)
+        XCTAssertNotNil(from[EventLayerFeatures.linkFeatureIDProperty] as? String)
         // Two segments that meet at the same stairs share one mark per level.
         XCTAssertEqual(links.count, 2)
 
@@ -308,6 +342,42 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(entrance[EventLayerFeatures.featureIDProperty] as? String, "entrance.east")
         // hallUse has no geometry of its own; it is drawn from the halls.
         XCTAssertFalse(features.contains { ($0["properties"] as? [String: Any])?["class"] as? String == "hallUse" })
+    }
+
+    func testARouteLinkTextKeepsClearOfTheStairsAndTheRoute() {
+        let point = [139.79, 35.63]
+        // Nothing in the way: over the point.
+        XCTAssertEqual(EventLayerFeatures.linkPlacement(at: point, awayFrom: []).anchor, "bottom")
+        // The route arrives from the south: still over it.
+        XCTAssertEqual(EventLayerFeatures.linkPlacement(at: point, awayFrom: [[139.79, 35.629]]).anchor, "bottom")
+        // The stairs to the north, the route to the south: beside it.
+        let side = EventLayerFeatures.linkPlacement(at: point, awayFrom: [[139.79, 35.631], [139.79, 35.629]])
+        XCTAssertTrue(side.anchor.hasSuffix("left") || side.anchor.hasSuffix("right"), side.anchor)
+    }
+
+    /// The stairs under a route link draw no "to 2F" text of their own: the
+    /// link says the same at the same place. Other stairs keep theirs.
+    func testStairsUnderARouteLinkDrawNoDestinationText() throws {
+        let layer = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+        let stairs = "vertical.yagura-bridge-north-stairs"
+        XCTAssertEqual(EventLayerFeatures.linkedVerticalIDs(layer: layer, level: 1, day: 1), [stairs])
+        XCTAssertEqual(EventLayerFeatures.linkedVerticalIDs(layer: layer, level: 2, day: nil), [stairs])
+        XCTAssertEqual(EventLayerFeatures.linkedVerticalIDs(layer: layer, level: 4, day: 1), [])
+
+        // The text goes; the pictogram, which shares its layer, stays.
+        func text(linked: [String]) throws -> String {
+            let text = VectorVenueStyle.verticalDestinationText(level: 1, hiding: linked)
+            return String(decoding: try JSONSerialization.data(withJSONObject: text), as: UTF8.self)
+        }
+        XCTAssertTrue(try text(linked: [stairs]).contains(stairs))
+        XCTAssertFalse(try text(linked: []).contains(stairs))
+        var venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        venue["layers"] = VectorVenueStyle.withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
+        let filter = try XCTUnwrap(
+            VectorVenueStyle.filters(venue: venue, level: 1, day: 1).first {
+                $0.id == VectorVenueStyle.verticalIconLayerID
+            }?.filter)
+        XCTAssertFalse(String(decoding: try JSONSerialization.data(withJSONObject: filter), as: UTF8.self).contains(stairs))
     }
 
     func testHallUseJoinsTheBaseMapHallsForTheDay() throws {

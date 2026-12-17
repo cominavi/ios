@@ -158,8 +158,10 @@ enum VectorVenueStyle {
             "layout": upright.merging([
                 "text-field": ["get", "label"],
                 "text-size": 12,
-                "text-anchor": "bottom",
-                "text-offset": [0, -0.6],
+                // Clear of the stairs' mark and the route
+                // (`EventLayerFeatures.linkPlacement`).
+                "text-anchor": ["coalesce", ["get", EventLayerFeatures.linkAnchorProperty], "bottom"],
+                "text-offset": ["coalesce", ["get", EventLayerFeatures.linkOffsetProperty], ["literal", [0, -0.6]]] as [Any],
                 "text-allow-overlap": true,
             ]) { $1 },
             "paint": [
@@ -388,8 +390,13 @@ enum VectorVenueStyle {
 
     /// The "to 2F" text of `venue-vertical` on `level`: the property
     /// that `VenueLevels.withVerticalDestinations` wrote, or none.
-    static func verticalDestinationText(level: Int) -> [Any] {
-        ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
+    /// `hiding`: the stairs where a route link names the other level
+    /// (`EventLayerFeatures.linkedVerticalIDs`); they keep their pictogram
+    /// and draw no text of their own.
+    static func verticalDestinationText(level: Int, hiding linkedVerticalIDs: [String] = []) -> [Any] {
+        let text: [Any] = ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
+        guard !linkedVerticalIDs.isEmpty else { return text }
+        return ["case", ["in", ["get", "id"], ["literal", linkedVerticalIDs]], "", text]
     }
 
     static let verticalDestinationFonts = ["Americana-Bold"]
@@ -397,8 +404,9 @@ enum VectorVenueStyle {
     /// The font of the "to 2F" text on `level`, which tests the
     /// local-glyph flag of that level's property, as `LocalCJKBaseline`
     /// gives it at composition. A floor change sets it with the text.
-    static func verticalDestinationFont(level: Int) -> Any {
-        LocalCJKBaseline.textFont(verticalDestinationFonts, field: verticalDestinationText(level: level))
+    static func verticalDestinationFont(level: Int, hiding linkedVerticalIDs: [String] = []) -> Any {
+        LocalCJKBaseline.textFont(
+            verticalDestinationFonts, field: verticalDestinationText(level: level, hiding: linkedVerticalIDs))
             ?? verticalDestinationFonts
     }
 
@@ -769,6 +777,7 @@ enum VectorVenueStyle {
         day: Int? = nil,
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
+        linkedVerticalIDs: [String] = [],
         openPartitions: Set<String> = [],
         selection: Selection = Selection(),
         to style: MLNStyle,
@@ -790,8 +799,11 @@ enum VectorVenueStyle {
             style.layer(withIdentifier: id)?.isVisible = !ids.isEmpty
         }
         if let destination = style.layer(withIdentifier: verticalDestinationLayerID) as? MLNSymbolStyleLayer {
-            destination.text = NSExpression(mglJSONObject: verticalDestinationText(level: level))
-            destination.textFontNames = NSExpression(mglJSONObject: verticalDestinationFont(level: level))
+            // A stairs under a route link draws no "to 2F" text of its own.
+            destination.text = NSExpression(
+                mglJSONObject: verticalDestinationText(level: level, hiding: linkedVerticalIDs))
+            destination.textFontNames = NSExpression(
+                mglJSONObject: verticalDestinationFont(level: level, hiding: linkedVerticalIDs))
         }
     }
 }

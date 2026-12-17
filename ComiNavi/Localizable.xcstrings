@@ -1740,6 +1740,180 @@
       },
       "shouldTranslate" : false
     },
+    "Elevator from %@" : {
+      "comment" : "On the map where an entry route arrives by an elevator from another floor, e.g. Elevator from 1F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@からエレベーターで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 엘리베이터로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从%@乘电梯过来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從%@搭電梯過來"
+          }
+        }
+      }
+    },
+    "Elevator to %@" : {
+      "comment" : "On the map where an entry route goes on by an elevator to another floor, e.g. Elevator to 2F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エレベーターで%@へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "엘리베이터로 %@ 방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乘电梯去%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搭電梯去%@"
+          }
+        }
+      }
+    },
+    "Escalator from %@" : {
+      "comment" : "On the map where an entry route arrives by an escalator from another floor, e.g. Escalator from 1F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@からエスカレーターで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 에스컬레이터로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从%@乘扶梯过来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從%@搭手扶梯過來"
+          }
+        }
+      }
+    },
+    "Escalator to %@" : {
+      "comment" : "On the map where an entry route goes on by an escalator to another floor, e.g. Escalator to 2F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エスカレーターで%@へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에스컬레이터로 %@ 방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乘扶梯去%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搭手扶梯去%@"
+          }
+        }
+      }
+    },
+    "Stairs from %@" : {
+      "comment" : "On the map where an entry route arrives by stairs from another floor, e.g. Stairs from 1F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から階段で"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 계단으로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从%@走楼梯过来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從%@走樓梯過來"
+          }
+        }
+      }
+    },
+    "Stairs to %@" : {
+      "comment" : "On the map where an entry route goes on up or down stairs to another floor, e.g. Stairs to 2F",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "階段で%@へ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계단으로 %@ 방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走楼梯去%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走樓梯去%@"
+          }
+        }
+      }
+    },
     "^[%lld circle](inflect: true)" : {
       "localizations" : {
         "ja" : {

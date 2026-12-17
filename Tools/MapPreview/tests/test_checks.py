@@ -416,6 +416,18 @@ class EventLayerTests(unittest.TestCase):
         feature(self.layer, "route.am-queue-to-west.1f")["properties"]["via"] = "vertical.west-atrium-escalator-1"
         self.assertTrue(any("does not join levels [1, 2]" in m for m in self.check()))
 
+    def test_route_that_misses_the_landing_of_its_via_fails(self) -> None:
+        # The app draws "Stairs to 2F" at the landing: the route runs into it.
+        stairs = feature(self.base, "vertical.plaza-stairs-1")["properties"]
+        stairs["landings"] = {"1": [139.7931, 35.6299], "2": [139.7931, 35.6299]}
+        self.assertFalse(any("from the landing" in m for m in self.check()))
+        stairs["landings"]["2"] = [139.7932, 35.6299]
+        self.assertIn(
+            "route.am-queue-to-west.2f: starts 9.0 m from the landing of 'vertical.plaza-stairs-1' on level 2, "
+            "where the map draws its floor-change mark",
+            self.check(),
+        )
+
     def test_continues_to_missing_route_fails(self) -> None:
         feature(self.layer, "route.am-queue-to-west.1f")["properties"]["continuesTo"] = "route.nowhere"
         self.assertIn("route.am-queue-to-west.1f: continuesTo 'route.nowhere' is not a route in this file", self.check())
