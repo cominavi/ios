@@ -128,7 +128,7 @@ extension UnifiedMapAppearance {
 struct UnifiedBigSightMapView: UIViewRepresentable {
     /// Whether the map draws the venue from the vector map, read when the
     /// map is created. A change needs a new map (`.id`).
-    var usesVectorBaseMap = VectorBaseMapSwitch.isEnabled
+    var usesVectorBaseMap = true
     let campus: BigSightCampusScene
     let scope: MapScreenModel.Scope
     let selectedMapID: Int
@@ -785,7 +785,7 @@ final class UnifiedMapHostView: UIView {
     init(
         frame: CGRect = .zero,
         appearance: UnifiedMapAppearance = .light,
-        usesVectorBaseMap: Bool = VectorBaseMapSwitch.isEnabled
+        usesVectorBaseMap: Bool = true
     ) {
         self.appearance = appearance
         _ = Self.ambientCacheConfiguration

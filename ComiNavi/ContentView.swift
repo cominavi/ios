@@ -210,10 +210,10 @@ struct ContentView: View {
     /// catalog that is being replaced stays ready until its successor is.
     /// Asks the service for a corrected event layer at launch, on opening a
     /// catalog and on each return to the foreground, so the map shows it
-    /// without an app update. Only the vector map draws it.
+    /// without an app update. Only a Comiket with a map has one.
     private func refreshEventLayer() {
         guard let circle = readyDataSource,
-              VectorBaseMapSwitch.isEnabled(forComiket: circle.comiket.number)
+              TableRegistration.bundled(comiketNo: circle.comiket.number) != nil
         else { return }
         let comiketNo = EventLayerComiket.number(forCatalog: circle.comiket.number)
         Task { await EventLayerStore.shared.refresh(comiketNo: comiketNo) }

@@ -7,7 +7,7 @@ import OSLog
 /// catalog hall, the affine transform from the catalog's high-resolution map
 /// units (`ComiketLayoutWC.xpos2`/`ypos2`) to longitude and latitude.
 ///
-/// With `VectorBaseMapSwitch` on, every table is placed through it, and
+/// Every table on the map is placed through it, and
 /// nothing reads the hand calibration in `BigSightCampusLayout`. The
 /// reference implementation is `table_transform` in
 /// `Tools/MapPreview/mapdata.py` (and `tableTransform` in its page); the tests

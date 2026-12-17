@@ -5,12 +5,6 @@ import UniformTypeIdentifiers
 import XCTest
 
 final class CircleDetailArtworkLoaderTests: XCTestCase {
-    /// The map artwork comes from the raster venue map.
-    override func setUp() {
-        super.setUp()
-        useRasterVenueMap()
-    }
-
     @MainActor
     func testSelectedRemoteCutPromotesMapArtworkCache() async throws {
         let remote = try makePNG(width: 600, height: 850)
@@ -24,8 +18,8 @@ final class CircleDetailArtworkLoaderTests: XCTestCase {
                     halls: [
                         UFDSchema.DayHall(
                             id: "selected-artwork-hall",
-                            name: "Fixture Hall",
-                            mapName: "FIXTURE",
+                            name: "東123",
+                            mapName: "E123",
                             externalMapId: 1,
                             externalCorrespondingFloorId: 1,
                             areas: []

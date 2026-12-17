@@ -40,28 +40,14 @@ extension XCUIApplication {
     ///
     /// - Parameter initialTab: `nil` leaves the tab to `arguments`, for the
     ///   agent driver, whose caller chooses the launch arguments.
-    /// - Parameter usesRunArguments: `false` leaves out the run's arguments
-    ///   (`runArguments`), for a test of a default that they override.
     static func cominavi(
         _ arguments: [String] = [],
         language: UITestLanguage = .english,
-        initialTab: UITestTab? = .map,
-        usesRunArguments: Bool = true
+        initialTab: UITestTab? = .map
     ) -> XCUIApplication {
         let app = XCUIApplication()
         let tab = initialTab.map { ["-cominavi-ui-testing-initial-tab", $0.rawValue] } ?? []
-        let run = usesRunArguments ? runArguments : []
-        app.launchArguments = language.launchArguments + tab + run + arguments
+        app.launchArguments = language.launchArguments + tab + arguments
         return app
-    }
-
-    /// Launch arguments for every app of this test run, from
-    /// `COMINAVI_UI_APP_ARGUMENTS` (space-separated). `Scripts/test
-    /// --raster-map` sets it to run the UI tests with the raster venue map.
-    /// A test's own `arguments` come after them.
-    private static var runArguments: [String] {
-        (ProcessInfo.processInfo.environment["COMINAVI_UI_APP_ARGUMENTS"] ?? "")
-            .split(separator: " ")
-            .map(String.init)
     }
 }

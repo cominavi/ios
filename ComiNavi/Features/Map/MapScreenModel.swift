@@ -210,16 +210,17 @@ final class MapScreenModel {
     @ObservationIgnored private let primarySharedPlanProvider:
         (any PrimarySharedPlanCircleProviding)?
     @ObservationIgnored let eventNumber: Int
-    /// Which level shows a table; nil on the raster map, which has no
-    /// levels and no level switcher.
+    /// Which level shows a table; nil for a Comiket that has no map, which
+    /// shows no level switcher.
     @ObservationIgnored let levelResolver: VenueLevelResolver?
     @ObservationIgnored private let levelDefaults: UserDefaults
-    /// How venues and tables are placed; nil reads
-    /// `VectorBaseMapSwitch.isEnabled(forComiket:)` on
-    /// each load. Tests set a registration of their own.
-    @ObservationIgnored private let placementOverride: VenuePlacementSource?
-    private var placementSource: VenuePlacementSource {
-        placementOverride ?? .current(eventNumber: eventNumber)
+    /// How venues and tables are placed: the catalog's registration of the
+    /// Comiket (`MapCatalog.tableRegistration`), unless a test sets one.
+    @ObservationIgnored private let placementSource: VenuePlacementSource
+    /// Whether the app can place this Comiket's venue at all.
+    private var hasMap: Bool {
+        if case .registration(nil) = placementSource { return false }
+        return true
     }
     static let venueLevelDefaultsKey = "cominavi.map.venueLevel"
     @ObservationIgnored private let artworkCache = NSCache<NSNumber, CGImage>()
@@ -281,9 +282,10 @@ final class MapScreenModel {
     ) {
         self.days = days
         self.eventNumber = eventNumber
-        self.levelResolver = levelResolver ?? .current(eventNumber: eventNumber)
+        let registration = catalog.tableRegistration(comiketNo: eventNumber)
+        self.levelResolver = levelResolver ?? VenueLevelResolver(registration: registration)
         self.levelDefaults = levelDefaults
-        placementOverride = placementSource
+        self.placementSource = placementSource ?? .registration(registration)
         let storedLevel = levelDefaults.integer(forKey: Self.venueLevelDefaultsKey)
         venueLevel = VenueStyleFilter.levels.contains(storedLevel) ? storedLevel : VenueStyleFilter.defaultLevel
         let initialDay = selectedDay ?? days.first?.dayIndex ?? 1
@@ -347,97 +349,69 @@ final class MapScreenModel {
         let cachedScenes = sceneCache
         let eventNumber = eventNumber
         let placementSource = placementSource
-        // The vector map draws an open hall inside the campus too, so a hall
-        // opened on another day (a day change from an open hall) still needs
-        // the whole campus; its scenes carry no raster to fall back on.
-        let loadsCampus = scope == .campus || VectorBaseMapSwitch.isEnabled(forComiket: eventNumber)
+        let hasMap = hasMap
         sceneTask = Task { [weak self, catalog] in
             do {
-                if loadsCampus {
-                    var scenes: [Int: CatalogMapScene] = [:]
-                    var firstError: Error?
-                    for hall in halls {
-                        try Task.checkCancellation()
-                        let sceneID = CatalogMapScene.ID(day: day, mapID: hall.externalMapId)
-                        if let cachedScene = cachedScenes[sceneID] {
-                            scenes[hall.externalMapId] = cachedScene
-                            continue
-                        }
-                        do {
-                            let loaded = try await catalog.mapScene(
-                                day: day,
-                                mapID: hall.externalMapId,
-                                comiketNo: eventNumber
-                            )
-                            try Task.checkCancellation()
-                            scenes[hall.externalMapId] = loaded
-                        } catch is CancellationError {
-                            throw CancellationError()
-                        } catch {
-                            firstError = firstError ?? error
-                        }
-                    }
+                guard hasMap else { throw MapScreenError.noMap(comiketNo: eventNumber) }
+                var scenes: [Int: CatalogMapScene] = [:]
+                var firstError: Error?
+                for hall in halls {
                     try Task.checkCancellation()
-                    guard !scenes.isEmpty else {
-                        throw firstError ?? MapScreenError.missingCampusVenues
+                    let sceneID = CatalogMapScene.ID(day: day, mapID: hall.externalMapId)
+                    if let cachedScene = cachedScenes[sceneID] {
+                        scenes[hall.externalMapId] = cachedScene
+                        continue
                     }
-                    guard
-                        let campus = BigSightCampusLayout.make(
-                            eventNumber: eventNumber,
+                    do {
+                        let loaded = try await catalog.mapScene(
                             day: day,
-                            halls: halls,
-                            scenes: scenes,
-                            placement: placementSource
+                            mapID: hall.externalMapId,
+                            comiketNo: eventNumber
                         )
-                    else {
+                        try Task.checkCancellation()
+                        scenes[hall.externalMapId] = loaded
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        firstError = firstError ?? error
+                    }
+                }
+                try Task.checkCancellation()
+                guard !scenes.isEmpty else {
+                    throw firstError ?? MapScreenError.missingCampusVenues
+                }
+                guard
+                    let campus = BigSightCampusLayout.make(
+                        eventNumber: eventNumber,
+                        day: day,
+                        halls: halls,
+                        scenes: scenes,
+                        placement: placementSource
+                    )
+                else {
+                    throw MapScreenError.missingCampusVenues
+                }
+                guard let self, self.selectedDay == day, self.scope == scope else { return }
+                for scene in scenes.values {
+                    self.sceneCache[scene.id] = scene
+                }
+                if self.scene?.id.day != day {
+                    self.scene = nil
+                }
+                self.campusScene = campus
+                if scope == .venue {
+                    guard self.selectedMapID == mapID, let venueScene = scenes[mapID] else {
                         throw MapScreenError.missingCampusVenues
                     }
-                    guard let self, self.selectedDay == day, self.scope == scope else { return }
-                    for scene in scenes.values {
-                        self.sceneCache[scene.id] = scene
+                    self.scene = venueScene
+                    if self.showsGenreOverlay {
+                        self.loadGenrePlacements()
                     }
-                    if self.scene?.id.day != day {
-                        self.scene = nil
-                    }
-                    self.campusScene = campus
-                    if scope == .venue {
-                        guard self.selectedMapID == mapID, let venueScene = scenes[mapID] else {
-                            throw MapScreenError.missingCampusVenues
-                        }
-                        self.scene = venueScene
-                        if self.showsGenreOverlay {
-                            self.loadGenrePlacements()
-                        }
-                    }
-                    self.phase = .ready
-                    if !self.searchQuery.isEmpty {
-                        self.updateSearchQuery(self.searchQuery)
-                    }
-                    return
                 }
-
-                let scene = try await catalog.mapScene(day: day, mapID: mapID, comiketNo: eventNumber)
-                try Task.checkCancellation()
-                guard let self,
-                    self.selectedDay == day,
-                    self.selectedMapID == mapID,
-                    self.scope == scope
-                else {
-                    return
-                }
-                self.sceneCache[scene.id] = scene
-                if self.campusScene?.id.day != day {
-                    self.campusScene = nil
-                }
-                self.scene = scene
                 self.phase = .ready
-                if self.showsGenreOverlay {
-                    self.loadGenrePlacements()
-                }
                 if !self.searchQuery.isEmpty {
                     self.updateSearchQuery(self.searchQuery)
                 }
-                self.loadBookmarks()
             } catch is CancellationError {
                 return
             } catch {
@@ -1517,8 +1491,8 @@ final class MapScreenModel {
                         halls: [
                             UFDSchema.DayHall(
                                 id: "fixture-hall",
-                                name: "Fixture Hall",
-                                mapName: "FIXTURE",
+                                name: "東123",
+                                mapName: "E123",
                                 externalMapId: 1,
                                 externalCorrespondingFloorId: 1,
                                 areas: []
@@ -1573,8 +1547,14 @@ final class MapScreenModel {
 
 private enum MapScreenError: LocalizedError {
     case missingCampusVenues
+    case noMap(comiketNo: Int)
 
     var errorDescription: String? {
-        String(localized: "This catalog does not contain a recognized Tokyo Big Sight venue map.")
+        switch self {
+        case .missingCampusVenues:
+            String(localized: "This catalog does not contain a recognized Tokyo Big Sight venue map.")
+        case .noMap(let comiketNo):
+            String(localized: "ComiNavi has no map for Comic Market \(comiketNo).")
+        }
     }
 }

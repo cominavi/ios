@@ -184,45 +184,23 @@ $S scenario summer-run plans -cominavi-scenario-date 2024-08-11T10:30   # Day 1,
 `EventClock` (`ComiNavi/Configuration/EventClock.swift`) reads it, in Debug
 builds only.
 
-## Vector venue map
+## Venue map
 
-The interactive map can draw the venue from our vector base map
-(`docs/design/map-vector.md`, cominavi/cominavi#79) instead of the official
-raster artwork. The switch (`VectorBaseMapSwitch`) is on by default
-(cominavi/cominavi#87). Users turn it off with Profile > Map > New Map (Beta),
-in every build, and it takes effect at the next launch. In Debug and Staging,
-the launch argument below draws the raster map for one launch. The map reads
-the switch when it is created.
+The interactive map draws the venue from our vector base map
+(`docs/design/map-vector.md`, cominavi/cominavi#79). The official raster
+artwork is gone from the map; only the Printable Map still draws it. The map
+places a Comiket's tables with its bundled registration
+(`registration-c<N>.json`). A catalog whose Comiket has none shows "ComiNavi
+has no map for Comic Market N".
 
-```sh
-$S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap NO
-# Every launch: the stored Profile choice, which the app applies at launch.
-# `defaults` reaches the app's settings only through the container path.
-prefs="$(xcrun simctl get_app_container "$COMINAVI_SIM_UDID" llc.mikunet.cominavi.debug data)/Library/Preferences/llc.mikunet.cominavi.debug"
-xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write "$prefs" cominavi.map.vectorBaseMap.requested -bool NO
-```
-
-With the switch on, MapLibre draws the venue under the SpriteKit scene. The
-scene hides the raster artwork, its floors, tables, table numbers and block
-letters, and the OpenStreetMap footways. The facility icons stay until the base
-map has facilities of its own. The hall badges hide at zoom 15, where the vector
-hall names take over, and fade back in below zoom 14.9; their VoiceOver
-buttons stay.
-
-### Blank street basemap
-
-`-cominavi-ui-testing-blank-basemap` (Debug) draws one flat background in
-place of the OpenStreetMap streets under the raster venue map, so a screenshot
-does not depend on which network tiles have loaded. The venue artwork is
-unchanged. The New Map keeps its style, because its venue is part of it.
-
-```sh
-$S scenario team map -cominavi.map.vectorBaseMap NO -cominavi-ui-testing-blank-basemap
-```
+MapLibre draws the venue under the SpriteKit scene, which draws the hall
+badges, the circle overlays and the user's position. The hall badges hide at
+zoom 15, where the vector hall names take over, and fade back in below zoom
+14.9; their VoiceOver buttons stay.
 
 ### Event layer
 
-With the switch on, the map also draws the Comiket's event layer
+The map also draws the Comiket's event layer
 (cominavi/cominavi#83, `ComiNavi/Features/Map/EventLayer/`): entrances,
 waiting areas, routes, event areas and hall purposes, with a fixed line that
 dates the official information. The app reads the cached file or the bundled

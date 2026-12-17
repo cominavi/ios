@@ -6201,25 +6201,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを\u200B利用できません"
+            "value" : "カタログを​利用できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 \u200B이용할 수 없습니다"
+            "value" : "카탈로그를 ​이용할 수 없습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目录\u200B不可用"
+            "value" : "目录​不可用"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目錄\u200B無法使用"
+            "value" : "目錄​無法使用"
           }
         }
       }
@@ -10742,25 +10742,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントを\u200B削除しています"
+            "value" : "アカウントを​削除しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정을 \u200B삭제하고 있습니다"
+            "value" : "계정을 ​삭제하고 있습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在删除\u200B账户"
+            "value" : "正在删除​账户"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在刪除\u200B帳號"
+            "value" : "正在刪除​帳號"
           }
         }
       }
@@ -11582,25 +11582,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを\u200Bダウンロード中…"
+            "value" : "カタログを​ダウンロード中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 \u200B다운로드하는 중…"
+            "value" : "카탈로그를 ​다운로드하는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下载\u200B目录…"
+            "value" : "正在下载​目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下載\u200B目錄…"
+            "value" : "正在下載​目錄…"
           }
         }
       }
@@ -14206,25 +14206,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "利用できる\u200Bカタログを\u200B検索中…"
+            "value" : "利用できる​カタログを​検索中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 가능한 \u200B카탈로그를 \u200B찾는 중…"
+            "value" : "사용 가능한 ​카탈로그를 ​찾는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜索\u200B可用的目录…"
+            "value" : "正在搜索​可用的目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜尋\u200B可用的目錄…"
+            "value" : "正在搜尋​可用的目錄…"
           }
         }
       }
@@ -20283,25 +20283,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを\u200B開いています…"
+            "value" : "カタログを​開いています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 \u200B열고 있습니다…"
+            "value" : "카탈로그를 ​열고 있습니다…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在打开\u200B目录…"
+            "value" : "正在打开​目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在開啟\u200B目錄…"
+            "value" : "正在開啟​目錄…"
           }
         }
       }
@@ -34164,6 +34164,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示詳細資訊和官方來源"
+          }
+        }
+      }
+    },
+    "ComiNavi has no map for Comic Market %lld." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミックマーケット%lldの地図はComiNaviにまだありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코믹마켓%lld의 지도는 아직 ComiNavi에 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 暂无 Comic Market %lld 的地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 暫無 Comic Market %lld 的地圖"
           }
         }
       }

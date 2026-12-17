@@ -706,19 +706,12 @@ struct RegisteredVenueTables: Equatable, Sendable {
 /// How `BigSightCampusLayout` places venues and their tables.
 enum VenuePlacementSource: Equatable, Sendable {
     /// The hand calibration of the official raster map, per event. The map
-    /// of a Comiket without a bundled registration, and of every catalog
-    /// while `VectorBaseMapSwitch` is off.
+    /// no longer uses it.
     case handCalibration
     /// The Comiket's registration (`TableRegistration`), for the vector map.
     /// Nothing here reads the hand calibration; with no registration no
     /// venue can be placed.
     case registration(TableRegistration?)
-
-    /// The source for the map as `VectorBaseMapSwitch` sets it for this
-    /// Comiket.
-    static func current(eventNumber: Int) -> Self {
-        VectorBaseMapSwitch.isEnabled(forComiket: eventNumber) ? .registration(.bundled(comiketNo: eventNumber)) : .handCalibration
-    }
 }
 
 /// Maps catalog hall names (東123, 西12, 東1ホール, …) to the English-first

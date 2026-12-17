@@ -43,8 +43,7 @@ enum TestBuildTools {
     /// Copies the Test Build section's choice (the event layer preview) to
     /// the keys the app reads. Runs once at launch, before any view reads
     /// them. An App Store install, and a build without the tools, forget it,
-    /// so a choice made under TestFlight never reaches them. The vector map
-    /// switch is a user setting, not a tool: `VectorBaseMapSwitch.applyRequest`.
+    /// so a choice made under TestFlight never reaches them.
     static func applyRequests(
         build: AppBuildEnvironment,
         distribution: AppDistributionChannel?,

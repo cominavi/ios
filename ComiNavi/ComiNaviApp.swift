@@ -34,10 +34,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         RemoteImagePipeline.configureCaches()
         // The map's layer filter, removed in 2026-12, stored its choice here.
         UserDefaults.standard.removeObject(forKey: "map.visibleLayers")
-        // The Profile choices take effect here, before any view reads them:
-        // the vector map setting in every build, and the Test Build
-        // section's event layer where the build has the test tools.
-        VectorBaseMapSwitch.applyRequest()
+        // The New Map (Beta) setting, removed in 2026-12 with the raster
+        // venue map, stored its choice here.
+        UserDefaults.standard.removeObject(forKey: "cominavi.map.vectorBaseMap")
+        UserDefaults.standard.removeObject(forKey: "cominavi.map.vectorBaseMap.requested")
+        // The Test Build section's event layer takes effect here, before any
+        // view reads it, where the build has the test tools.
         TestBuildTools.applyRequests()
         if AppEnvironment.current.build == .testFlight {
             Task { @MainActor in

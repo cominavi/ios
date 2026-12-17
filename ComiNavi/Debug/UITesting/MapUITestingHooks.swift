@@ -260,6 +260,10 @@ private struct UITestingMapCatalog: MapCatalog {
         self.latency = latency
     }
 
+    func tableRegistration(comiketNo: Int) -> TableRegistration? {
+        base.tableRegistration(comiketNo: comiketNo)
+    }
+
     /// The first day whose scene the map asks for.
     private actor FirstDay {
         private var day: Int?

@@ -142,14 +142,13 @@ final class MapScreenState {
         EventLayerComiket.number(forCatalog: model.eventNumber)
     }
 
-    /// Whether the map draws this catalog's venue from the vector map; a
-    /// catalog without a bundled registration keeps the raster map.
+    /// Whether the map can place this catalog's venue: the app has its
+    /// registration (`TableRegistration`).
     var usesVectorMap: Bool {
-        VectorBaseMapSwitch.isEnabled(forComiket: model.eventNumber)
+        model.levelResolver != nil
     }
 
-    /// The event layer, only on the vector map: the raster map stays as it
-    /// is (cominavi/cominavi#70 decision 12).
+    /// The event layer of a Comiket that has a map.
     var eventLayer: EventLayer? {
         guard usesVectorMap else { return nil }
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)

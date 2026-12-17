@@ -14,7 +14,6 @@ final class MapAccessibilityUITests: XCTestCase {
     func testHallsFacilitiesAndEventFeaturesAreReadableAndFollowTheCamera() throws {
         let app = XCUIApplication.cominavi([
             "-cominavi-demo-data",
-            "-cominavi.map.vectorBaseMap", "YES",
             // Only C109 has an event layer; the C104 demo borrows it.
             "-cominavi.map.eventLayerComiket", "109",
             "-cominavi.map.venueLevel", "1",

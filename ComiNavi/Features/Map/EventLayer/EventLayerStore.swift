@@ -115,7 +115,7 @@ struct EventLayerFiles: Sendable {
 ///   otherwise the current one stays. Errors and a missing network keep it.
 ///
 /// The app refreshes at launch and on each return to the foreground
-/// (`ContentView`), only while `VectorBaseMapSwitch` is on.
+/// (`ContentView`), only for a Comiket that has a map.
 @MainActor
 @Observable
 final class EventLayerStore {

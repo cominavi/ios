@@ -10,7 +10,6 @@ Scripts/test unit ExploreModelTests/testSomething    # one method
 Scripts/test unit                                    # all unit tests
 Scripts/test ui-smoke                                # deterministic UI flows
 Scripts/test --repeat 5 unit SomeTests               # check a test for flakiness
-Scripts/test --raster-map ui-smoke                   # UI flows with the raster venue map
 ```
 
 - The test plans live in `TestPlans/`. `Unit` holds `ComiNaviTests`.

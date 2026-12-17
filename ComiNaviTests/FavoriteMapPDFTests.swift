@@ -71,21 +71,9 @@ final class FavoriteMapPDFTests: XCTestCase {
         XCTAssertEqual(favorites.map(\.publicCircleID), [1])
     }
 
-    /// The Printable Map keeps the official raster with the vector map on
-    /// (cominavi/cominavi#70 decision 13, #84): the same favourites give the
-    /// same document and the same map page with `VectorBaseMapSwitch` off and
-    /// on, while the interactive map drops the raster.
-    func testPrintableMapDoesNotDependOnTheVectorMapSwitch() async throws {
-        let defaults = UserDefaults.standard
-        let saved = defaults.object(forKey: VectorBaseMapSwitch.defaultsKey)
-        defer {
-            if let saved {
-                defaults.set(saved, forKey: VectorBaseMapSwitch.defaultsKey)
-            } else {
-                defaults.removeObject(forKey: VectorBaseMapSwitch.defaultsKey)
-            }
-        }
-
+    /// The Printable Map keeps the official raster (cominavi/cominavi#70
+    /// decision 13, #84), while the interactive map's scene has none.
+    func testPrintableMapDrawsTheOfficialRaster() async throws {
         let mainURL = try XCTUnwrap(CatalogResourceLocator.url(named: "demo-c104-main.sqlite"))
         let configuration = try await DemoCatalogSource(
             resourceDirectory: mainURL.deletingLastPathComponent()
@@ -130,33 +118,18 @@ final class FavoriteMapPDFTests: XCTestCase {
             )
         ])
 
-        defaults.set(false, forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled)
-        let rasterDocument = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])
-        let rasterPage = try Self.firstPageBitmap(FavoriteMapPDFRenderer.render(rasterDocument))
-
-        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled)
-        // The switch is on: the interactive map's scene has no raster.
         let interactive = try await dataSource.mapCatalog.mapScene(
             day: day.dayIndex,
             mapID: hall.externalMapId,
             comiketNo: dataSource.comiket.number
         )
         XCTAssertNil(interactive.artwork)
-        let vectorDocument = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])
-        let vectorPage = try Self.firstPageBitmap(FavoriteMapPDFRenderer.render(vectorDocument))
+        let document = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])
+        _ = try Self.firstPageBitmap(FavoriteMapPDFRenderer.render(document))
 
-        XCTAssertEqual(rasterDocument.circleCount, 1)
-        XCTAssertEqual(vectorDocument.circleCount, 1)
-        // What the map page draws: the scene's frame and its raster.
-        let drawn = { (document: FavoriteMapPDFDocument) in
-            document.halls.map { [$0.scene.id.mapID.description, "\($0.scene.size)", $0.scene.artwork?.name ?? "none"] }
-        }
-        XCTAssertEqual(drawn(vectorDocument), drawn(rasterDocument))
-        XCTAssertEqual(vectorDocument.halls.first?.scene.artwork != nil, scene.artwork != nil)
+        XCTAssertEqual(document.circleCount, 1)
         XCTAssertNotNil(scene.artwork, "The C104 demo catalog draws its hall from the official raster")
-        XCTAssertEqual(vectorPage, rasterPage, "The map page changed with the vector map on")
+        XCTAssertEqual(document.halls.first?.scene.artwork?.name, scene.artwork?.name)
     }
 
     /// The first page of a PDF as RGBA bytes at 1 pixel per point.
