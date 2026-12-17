@@ -47,28 +47,62 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertFalse(TestBuildTools.isCompiledIn)
     }
 
+    /// Over the preview Comiket's own catalog, the catalog's day picker
+    /// decides, whatever day the Test Build section stored.
+    func testTheTestBuildDayDoesNotOverrideThePreviewComiketsOwnCatalog() throws {
+        let defaults = try makeDefaults()
+        defaults.set(2, forKey: EventLayerComiket.previewRequestKey)
+        Self.launch(.debug, nil, false, defaults)
+        let preview = EventLayerComiket.previewComiket
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: preview, build: .debug, defaults: defaults), preview)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 1, catalogComiket: preview, build: .debug, defaults: defaults), 1)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 1, catalogComiket: 108, build: .debug, defaults: defaults), 2)
+    }
+
+    /// A choice in the Test Build section applies at once, without a launch.
+    @MainActor
+    func testAnEventLayerPreviewChoiceAppliesAtOnce() throws {
+        let defaults = try makeDefaults()
+        let preview = EventLayerPreview()
+        let store = EventLayerStore(
+            fetcher: EventLayerFetcher(
+                origin: try XCTUnwrap(URL(string: "https://cominavi.test")),
+                transport: { _ in throw URLError(.notConnectedToInternet) }
+            ),
+            files: EventLayerFiles(cacheDirectory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), bundle: .main)
+        )
+        preview.choose(day: 3, defaults: defaults, store: store)
+        XCTAssertEqual(preview.revision, 1)
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), EventLayerComiket.previewComiket)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 1, catalogComiket: 108, build: .debug, defaults: defaults), 3)
+
+        preview.choose(day: 0, defaults: defaults, store: store)
+        XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 108)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 1, catalogComiket: 108, build: .debug, defaults: defaults), 1)
+    }
+
     /// The Test Build section's event layer day takes effect at launch: the
     /// preview Comiket's layer on the chosen day over the open catalog, and
     /// Off returns to the catalog's own layer and day.
     func testEventLayerPreviewRequestTakesEffectAtLaunch() throws {
         let defaults = try makeDefaults()
         XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 108)
-        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, catalogComiket: 108, build: .debug, defaults: defaults), 2)
 
         defaults.set(3, forKey: EventLayerComiket.previewRequestKey)
-        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2, "not before launch")
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, catalogComiket: 108, build: .debug, defaults: defaults), 2, "not before launch")
         Self.launch(.debug, nil, false, defaults)
         XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 109)
-        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 3)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, catalogComiket: 108, build: .debug, defaults: defaults), 3)
         // A TestFlight build whose channel is unknown at launch (as in this
         // test host) ignores the override, like an App Store install.
         XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .testFlight, defaults: defaults), 108)
-        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .testFlight, defaults: defaults), 2)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, catalogComiket: 108, build: .testFlight, defaults: defaults), 2)
 
         defaults.set(0, forKey: EventLayerComiket.previewRequestKey)
         Self.launch(.debug, nil, false, defaults)
         XCTAssertEqual(EventLayerComiket.number(forCatalog: 108, build: .debug, defaults: defaults), 108)
-        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, build: .debug, defaults: defaults), 2)
+        XCTAssertEqual(EventLayerComiket.day(forCatalogDay: 2, catalogComiket: 108, build: .debug, defaults: defaults), 2)
 
         defaults.set(1, forKey: EventLayerComiket.previewRequestKey)
         Self.launch(.testFlight, .testFlight, true, defaults)

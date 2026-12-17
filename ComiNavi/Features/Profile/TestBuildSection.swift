@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "Event Layer: Comiket 109" day for testers (cominavi/cominavi#86):
+/// The "Event Layer · Comiket 109" day for testers (cominavi/cominavi#86):
 /// the C109 entrances, queues and routes over any catalog's vector map,
 /// such as the C104 demo, for a tester without the C109 catalog.
 /// Profile shows it only where `TestBuildTools.isAvailable`: in Debug and
@@ -23,15 +23,26 @@ struct TestBuildSection: View {
 
     var body: some View {
         Section {
-            Picker(selection: $eventLayerDay) {
+            Picker(selection: Binding(
+                get: { eventLayerDay },
+                set: { day in
+                    eventLayerDay = day
+                    // At once, not at the next launch (owner feedback
+                    // 2026-12-18, W7.12+W8.1).
+                    EventLayerPreview.shared.choose(day: day)
+                }
+            )) {
                 Text("Off", tableName: "Profile").tag(0)
                 ForEach(1...3, id: \.self) { day in
                     Text("Day \(day)", tableName: "Profile").tag(day)
                 }
             } label: {
+                // A short title, so the chosen day stays on the title's
+                // line; the Comiket goes under it.
                 ProfileRowLabel(
-                    Text("Event Layer: Comiket \(EventLayerComiket.previewComiket)", tableName: "Profile"),
-                    systemImage: "figure.walk"
+                    Text("Event Layer", tableName: "Profile"),
+                    systemImage: "figure.walk",
+                    subtitle: Text("Comiket \(EventLayerComiket.previewComiket)", tableName: "Profile")
                 )
             }
             .accessibilityIdentifier("profile-event-layer-preview")
@@ -39,10 +50,18 @@ struct TestBuildSection: View {
             Text("Test Build", tableName: "Profile")
         } footer: {
             Text(
-                "Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again.",
+                "Draws the entrances, queues and routes of Comiket \(EventLayerComiket.previewComiket) for the chosen day on the map of the open catalog.",
                 tableName: "Profile"
             )
         }
+    }
+
+    /// Whether the section has anything to change for the open catalog.
+    /// Over the preview Comiket's own catalog it draws that layer already,
+    /// and the catalog's day picker chooses the day, so the row would do
+    /// nothing (owner feedback 2026-12-18, W7.12+W8.1).
+    static func isUseful(catalogComiket: Int?) -> Bool {
+        catalogComiket != EventLayerComiket.previewComiket
     }
 
     /// Whether Profile shows the section. A TestFlight install learns its

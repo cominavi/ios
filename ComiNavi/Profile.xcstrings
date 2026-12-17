@@ -1642,6 +1642,41 @@
         }
       }
     },
+    "Comiket %lld" : {
+      "comment" : "Profile > Test Build: under Event Layer, the Comiket whose layer it draws. %lld is the Comiket number, such as 109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミケ%lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket %lld"
+          }
+        }
+      }
+    },
     "Day %lld" : {
       "localizations" : {
         "ja" : {
@@ -1670,36 +1705,72 @@
         }
       }
     },
-    "Event Layer: Comiket %lld" : {
+    "Draws the entrances, queues and routes of Comiket %lld for the chosen day on the map of the open catalog." : {
+      "comment" : "Profile > Test Build: footer of the Event Layer row. %lld is the Comiket number, such as 109.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Event Layer: Comiket %lld"
+            "value" : "Draws the entrances, queues and routes of Comiket %lld for the chosen day on the map of the open catalog."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "イベントレイヤー：コミケ%lld"
+            "value" : "コミケ%lldの選んだ日の入場口、待機列、順路を、開いているカタログのマップに表示します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이벤트 레이어: Comiket %lld"
+            "value" : "Comiket %lld의 선택한 날짜의 입구, 대기열, 동선을 열려 있는 카탈로그의 지도에 표시합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "活动图层：Comiket %lld"
+            "value" : "在当前目录的地图上显示 Comiket %lld 所选日期的入口、排队区和路线"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "活動圖層：Comiket %lld"
+            "value" : "在目前目錄的地圖上顯示 Comiket %lld 所選日期的入口、排隊區和路線"
+          }
+        }
+      }
+    },
+    "Event Layer" : {
+      "comment" : "Profile > Test Build: the row that draws another Comiket's event layer on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Event Layer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イベントレイヤー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트 레이어"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动图层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活動圖層"
           }
         }
       }
@@ -1734,40 +1805,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "測試版"
-          }
-        }
-      }
-    },
-    "Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Event Layer draws that Comiket's entrances, queues and routes for the chosen day on the vector map of any catalog. Changes take effect after you close ComiNavi in the App Switcher and open it again."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "イベントレイヤーは、そのコミケの選んだ日の入場口、待機列、順路を、どのカタログのベクターマップにも表示します。Appスイッチャーで ComiNavi を閉じて、もう一度開くと変更が反映されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이벤트 레이어는 해당 Comiket의 선택한 날짜의 입구, 대기열, 동선을 모든 카탈로그의 벡터 지도에 표시합니다. 앱 전환기에서 ComiNavi를 닫았다가 다시 열면 변경 사항이 적용됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动图层在任何目录的矢量地图上显示该届 Comiket 所选日期的入口、排队区和路线。在 App 切换器中关闭 ComiNavi 并重新打开后，更改生效"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活動圖層在任何目錄的向量地圖上顯示該屆 Comiket 所選日期的入口、排隊區和路線。在 App 切換器中關閉 ComiNavi 並重新開啟後，變更生效"
           }
         }
       }

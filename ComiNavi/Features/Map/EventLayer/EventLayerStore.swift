@@ -258,24 +258,46 @@ enum EventLayerComiket {
     /// before that Comiket's catalog is out. It sets `defaultsKey`.
     static let previewComiket = 109
     /// The event day of `previewComiket` that the Test Build section asks
-    /// for, 0 for none. `applyPreviewRequest` applies it at launch, so a
-    /// choice changes nothing until the app opens again.
+    /// for, 0 for none. `applyPreviewRequest` applies it at launch, and
+    /// `EventLayerPreview.choose(day:)` at once.
     static let previewRequestKey = "cominavi.map.eventLayerPreview.requested"
     /// The event day the layer draws in place of the catalog's selected day,
     /// so a catalog with fewer days can show every day of another Comiket's
     /// layer. Set with `defaultsKey`; 0 or absent follows the catalog.
     static let dayDefaultsKey = "cominavi.map.eventLayerDay"
 
+    /// Reads `EventLayerPreview.shared`, so a view or a state object that
+    /// calls it follows a Test Build choice at once.
+    @MainActor
     static func number(forCatalog eventNumber: Int) -> Int {
-        number(forCatalog: eventNumber, build: AppEnvironment.current.build, defaults: .standard)
+        _ = EventLayerPreview.shared.revision
+        return number(forCatalog: eventNumber, build: AppEnvironment.current.build, defaults: .standard)
     }
 
-    static func day(forCatalogDay day: Int) -> Int {
-        Self.day(forCatalogDay: day, build: AppEnvironment.current.build, defaults: .standard)
+    @MainActor
+    static func day(forCatalogDay day: Int, catalogComiket: Int) -> Int {
+        _ = EventLayerPreview.shared.revision
+        return Self.day(
+            forCatalogDay: day,
+            catalogComiket: catalogComiket,
+            build: AppEnvironment.current.build,
+            defaults: .standard
+        )
     }
 
-    static func day(forCatalogDay day: Int, build: AppBuildEnvironment, defaults: UserDefaults) -> Int {
-        guard TestBuildTools.isAvailable(in: build, distribution: AppDistribution.atLaunch) else {
+    /// The catalog's own day, or the Test Build day of another Comiket's
+    /// layer. Over that Comiket's own catalog the catalog's day picker
+    /// decides: a stored Test Build day drew Day 2 under a Day 1 catalog
+    /// (owner feedback 2026-12-18, W7.12+W8.1).
+    static func day(
+        forCatalogDay day: Int,
+        catalogComiket: Int,
+        build: AppBuildEnvironment,
+        defaults: UserDefaults
+    ) -> Int {
+        guard TestBuildTools.isAvailable(in: build, distribution: AppDistribution.atLaunch),
+              defaults.integer(forKey: defaultsKey) != catalogComiket
+        else {
             return day
         }
         let override = defaults.integer(forKey: dayDefaultsKey)
@@ -301,5 +323,30 @@ enum EventLayerComiket {
         }
         let override = defaults.integer(forKey: defaultsKey)
         return override > 0 ? override : eventNumber
+    }
+}
+
+/// The Test Build section's event layer choice, applied at once: the map
+/// redraws without a relaunch (owner feedback 2026-12-18, W7.12+W8.1: a
+/// choice that waited for the next launch looked like it did nothing).
+@MainActor
+@Observable
+final class EventLayerPreview {
+    static let shared = EventLayerPreview()
+
+    /// Changes with each choice; `EventLayerComiket` reads it so that its
+    /// readers observe the choice.
+    private(set) var revision = 0
+
+    /// Stores `day` of `EventLayerComiket.previewComiket` (0 for Off),
+    /// applies it, and fetches that Comiket's layer.
+    func choose(day: Int, defaults: UserDefaults = .standard, store: EventLayerStore = .shared) {
+        defaults.set(day, forKey: EventLayerComiket.previewRequestKey)
+        EventLayerComiket.applyPreviewRequest(defaults: defaults)
+        revision += 1
+        guard day > 0 else { return }
+        let comiketNo = EventLayerComiket.previewComiket
+        store.load(comiketNo: comiketNo)
+        Task { await store.refresh(comiketNo: comiketNo) }
     }
 }

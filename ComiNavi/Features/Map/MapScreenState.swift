@@ -129,7 +129,7 @@ final class MapScreenState {
     /// The Comiket whose event layer the map draws (`EventLayerComiket`).
     /// The event day the event layer draws (`EventLayerComiket.day`).
     var eventLayerDay: Int {
-        EventLayerComiket.day(forCatalogDay: model.selectedDay)
+        EventLayerComiket.day(forCatalogDay: model.selectedDay, catalogComiket: model.eventNumber)
     }
 
     var eventLayerComiketNo: Int {
