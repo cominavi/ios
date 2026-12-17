@@ -42,8 +42,7 @@ enum VenueFacilityDetails {
         level: Int,
         hidden: Set<String> = [],
         facilities: [String: Facility] = bundled,
-        language: String,
-        locale: Locale = .current
+        language: String
     ) -> [EventLayerFeatureDetail] {
         ids.compactMap { id in
             guard !hidden.contains(id), let facility = facilities[id], facility.levels.contains(level) else { return nil }
@@ -56,12 +55,8 @@ enum VenueFacilityDetails {
                 kind: kind,
                 when: VenueLevels.name(level),
                 source: url.flatMap { $0.host() }.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? "",
-                // The base map's notes say how the point was mapped, not
-                // what the attendee needs.
-                sourceNote: nil,
                 sourceURL: url,
-                checkedOn: checkedOn,
-                checkedOnText: EventLayerFeatures.dateText(checkedOn, locale: locale)
+                checkedOn: checkedOn
             )
         }
     }

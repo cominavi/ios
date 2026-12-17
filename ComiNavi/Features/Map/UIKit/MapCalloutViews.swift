@@ -217,7 +217,6 @@ private final class MapFeatureDetailView: UIStackView {
         alignment = .leading
         spacing = Spacing.xxSmall
         let meta = UIFont.preferredFont(forTextStyle: .footnote)
-        let caption = UIFont.preferredFont(forTextStyle: .caption1)
 
         let kind = wrappingLabel(meta, color: .secondaryLabel)
         kind.text = detail.kind
@@ -236,10 +235,6 @@ private final class MapFeatureDetailView: UIStackView {
             addArrangedSubview(label)
         }
 
-        let source = UIStackView()
-        source.axis = .vertical
-        source.alignment = .leading
-        source.spacing = Spacing.xxSmall
         let sourceText = String(
             localized: "Source: \(detail.source)",
             comment: "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18"
@@ -257,25 +252,12 @@ private final class MapFeatureDetailView: UIStackView {
             link.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openSource)))
             link.accessibilityTraits = .link
             link.accessibilityIdentifier = "map-event-feature-source"
-            source.addArrangedSubview(link)
+            addArrangedSubview(link)
         } else {
             let label = wrappingLabel(meta, color: .secondaryLabel)
             label.text = sourceText
-            source.addArrangedSubview(label)
+            addArrangedSubview(label)
         }
-        if let note = detail.sourceNote {
-            let label = wrappingLabel(caption, color: .secondaryLabel)
-            label.numberOfLines = 3
-            label.text = note
-            source.addArrangedSubview(label)
-        }
-        let checked = wrappingLabel(caption, color: .secondaryLabel)
-        checked.text = String(
-            localized: "Checked \(detail.checkedOnText)",
-            comment: "On the event map: the date a person last checked a feature against its source, e.g. Checked Dec 6, 2026"
-        )
-        source.addArrangedSubview(checked)
-        addArrangedSubview(source)
         setCustomSpacing(Spacing.xxSmall * 2, after: arrangedSubviews[arrangedSubviews.count - 2])
         arrangedSubviews.forEach { $0.setContentCompressionResistancePriority(.required, for: .vertical) }
     }

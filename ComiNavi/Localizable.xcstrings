@@ -1822,35 +1822,6 @@
         }
       }
     },
-    "Checked %@" : {
-      "comment" : "On the event map: the date a person last checked a feature against its source, e.g. Checked Dec 6, 2026",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@確認"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 확인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@核对"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@核對"
-          }
-        }
-      }
-    },
     "Circle, creator, or space" : {
       "localizations" : {
         "ja" : {

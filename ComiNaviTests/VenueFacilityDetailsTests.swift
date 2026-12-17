@@ -40,7 +40,7 @@ final class VenueFacilityDetailsTests: XCTestCase {
     func testTheDetailHasTheNameKindLevelAndSource() throws {
         let details = VenueFacilityDetails.details(
             ids: ["t-accessible", "t-men", "t-up"], level: 1, hidden: ["t-men"], facilities: baseMap,
-            language: "ja", locale: Locale(identifier: "en_US"))
+            language: "ja")
         // Not on level 1, or hidden by a closed area: left out.
         XCTAssertEqual(details.map(\.id), ["t-accessible"])
         let detail = try XCTUnwrap(details.first)
@@ -49,8 +49,7 @@ final class VenueFacilityDetailsTests: XCTestCase {
         XCTAssertEqual(detail.when, "1F")
         XCTAssertEqual(detail.source, "bigsight.jp")
         XCTAssertEqual(detail.sourceURL, URL(string: "https://www.bigsight.jp/visitor/floor/"))
-        XCTAssertNil(detail.sourceNote)
-        XCTAssertEqual(detail.checkedOnText, "Dec 6, 2026")
+        XCTAssertEqual(detail.checkedOn, "2026-12-06")
         XCTAssertTrue(detail.tickets.isEmpty)
     }
 
