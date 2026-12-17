@@ -443,6 +443,36 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertTrue(model.notifications.allSatisfy { $0.readAt != nil })
     }
 
+    func testNotificationInboxMarksEveryRowReadAtOnce() async {
+        let createdAt = Date(timeIntervalSince1970: 1_786_320_000)
+        let first = makeNotification(idCharacter: "a", operationType: .circleMemoSplice, createdAt: createdAt)
+        let second = makeNotification(
+            idCharacter: "b",
+            operationType: .needCreate,
+            createdAt: createdAt.addingTimeInterval(600)
+        )
+        let store = ManagementStoreStub(plan: makePlan())
+        store.notifications = [second, first]
+        let model = SharedPlanNotificationInboxModel()
+        model.synchronize(from: store)
+        XCTAssertEqual(model.displayItems.count, 2)
+        XCTAssertEqual(model.unreadCount, 2)
+
+        var unreadWhileSending: Int?
+        store.beforeDrain = { unreadWhileSending = model.unreadCount }
+        await model.markAllSeen(using: store, now: createdAt.addingTimeInterval(700))
+
+        // The count is zero before the service answers, and one drain sends
+        // both.
+        XCTAssertEqual(unreadWhileSending, 0)
+        XCTAssertEqual(Set(store.markedNotificationIDs), [first.id, second.id])
+        XCTAssertEqual(store.drainReadCount, 1)
+        XCTAssertEqual(model.unreadCount, 0)
+
+        await model.markAllSeen(using: store)
+        XCTAssertEqual(store.drainReadCount, 1, "nothing left to mark")
+    }
+
     func testNotificationInboxDoesNotCollapseUnrelatedAdditions() {
         let createdAt = Date(timeIntervalSince1970: 1_786_320_000)
         let circle = makeNotification(
@@ -566,6 +596,9 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
     var notificationNextCursor: String?
     var pendingNotificationReadIDs: Set<String> = []
     var notificationReadIssues: [String: String] = [:]
+    /// Runs when the read outbox starts to drain, before any notification
+    /// is acknowledged.
+    var beforeDrain: (() -> Void)?
 
     var firstMembers: [SharedPlanMember] = []
     var nextMembers: [SharedPlanMember] = []
@@ -730,6 +763,7 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
 
     func drainNotificationReadOutbox() async {
         drainReadCount += 1
+        beforeDrain?()
         for id in pendingNotificationReadIDs {
             guard let index = notifications.firstIndex(where: { $0.id == id }) else { continue }
             notifications[index].readAt = notificationReadAt ?? Date()
