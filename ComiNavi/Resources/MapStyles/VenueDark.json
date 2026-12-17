@@ -17,6 +17,32 @@
           "image": "BigSightRestroom",
           "color": "#211714"
         },
+        "toilet-men": {
+          "image": "BigSightRestroomMen",
+          "color": "#0057A1"
+        },
+        "toilet-women": {
+          "image": "BigSightRestroomWomen",
+          "color": "#C8102E"
+        },
+        "toilet-accessible": {
+          "image": "BigSightRestroom",
+          "color": "#211714",
+          "secondImage": "BigSightAccessibleFacilities",
+          "secondColor": "#0057A1"
+        },
+        "toilet-men-accessible": {
+          "image": "BigSightRestroomMen",
+          "color": "#0057A1",
+          "secondImage": "BigSightAccessibleFacilities",
+          "secondColor": "#0057A1"
+        },
+        "toilet-women-accessible": {
+          "image": "BigSightRestroomWomen",
+          "color": "#C8102E",
+          "secondImage": "BigSightAccessibleFacilities",
+          "secondColor": "#0057A1"
+        },
         "accessibleToilet": {
           "image": "BigSightAccessibleFacilities",
           "color": "#0057A1"
@@ -2035,6 +2061,19 @@
               "facilityGroup"
             ],
             "member"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "toilet",
+              "accessibleToilet"
+            ],
+            false,
+            true
           ]
         ],
         "cominavi:level": "on"
@@ -2071,6 +2110,19 @@
               "facilityGroup"
             ],
             "member"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "toilet",
+              "accessibleToilet"
+            ],
+            false,
+            true
           ]
         ],
         [
@@ -3187,11 +3239,28 @@
         "icon-image": [
           "match",
           [
-            "get",
-            "kind"
+            "coalesce",
+            [
+              "get",
+              "facilityIcon"
+            ],
+            [
+              "get",
+              "kind"
+            ]
           ],
           "toilet",
           "facility-toilet",
+          "toilet-men",
+          "facility-toilet-men",
+          "toilet-women",
+          "facility-toilet-women",
+          "toilet-accessible",
+          "facility-toilet-accessible",
+          "toilet-men-accessible",
+          "facility-toilet-men-accessible",
+          "toilet-women-accessible",
+          "facility-toilet-women-accessible",
           "accessibleToilet",
           "facility-accessibleToilet",
           "food",

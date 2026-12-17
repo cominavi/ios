@@ -514,6 +514,10 @@ TOILET_NAMES = {
     "M": ("トイレ（男性用）", "Toilets (men)"), "W": ("トイレ（女性用）", "Toilets (women)"),
     "MW": ("トイレ（男性用・女性用）", "Toilets (men and women)"), "A": ("多目的トイレ", "Accessible toilet"),
 }
+# The rooms of a toilet point, as `toilet` (the map draws them as its icon,
+# not as its name: cominavi/cominavi#104 item W1.7). A toilet whose plan does
+# not say has none.
+TOILET_ROOMS = {"M": "men", "W": "women", "MW": "both"}
 
 # --- Walkways and ways up from OpenStreetMap ----------------------------------
 # Both appear on the campus plan (2F) and the visitor guide; OpenStreetMap
@@ -1194,6 +1198,7 @@ def build(osm_path, paths_path, node_shifts=True):
             point(*plan_to_lnglat(x, y, building, page=page, inset4f=inset4f)), id=fid, **{"class": "facility"},
             kind="accessibleToilet" if who == "A" else "toilet",
             name=dict(zip(("ja", "en"), TOILET_NAMES[who])), levels=[level],
+            **({"toilet": TOILET_ROOMS[who]} if who in TOILET_ROOMS else {}),
             source={"kind": "official", "url": BUILDING_PLANS[plan], "note": note}, checkedOn=CHECKED_ON))
 
     osm_facilities = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "osm-facilities.json")))

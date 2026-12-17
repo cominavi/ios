@@ -246,13 +246,31 @@ def geo_text_size(zoom_from: int = 15, cap_points: float | None = None) -> list[
 # table, which the styles carry as `cominavi:facilityIcons`.
 FACILITY_ICON_SIZE = 22
 INK = "#211714"
+ACCESSIBLE_BLUE = "#0057A1"
+MEN_BLUE = "#0057A1"
+WOMEN_RED = "#C8102E"
+# A toilet block draws its rooms as its icon, not as its name, which took
+# two lines on the map (cominavi/cominavi#104 item W1.7): the men's or the
+# women's figure, both figures for both rooms (or a toilet whose plan does
+# not say), and the wheelchair beside them on a wider plate when the block
+# has an accessible toilet. The app and the web preview give each toilet a
+# `facilityIcon` (`toilet`, `toilet-men`, `toilet-women`, each optionally
+# `-accessible`), the group leader the one of its whole group; the icon
+# layer reads it before the kind. Full names stay in the callout and for
+# VoiceOver.
+ACCESSIBLE_SECOND = {"secondImage": "BigSightAccessibleFacilities", "secondColor": ACCESSIBLE_BLUE}
 FACILITY_ICONS: dict[str, dict[str, str]] = {
     "toilet": {"image": "BigSightRestroom", "color": INK},
-    "accessibleToilet": {"image": "BigSightAccessibleFacilities", "color": "#0057A1"},
+    "toilet-men": {"image": "BigSightRestroomMen", "color": MEN_BLUE},
+    "toilet-women": {"image": "BigSightRestroomWomen", "color": WOMEN_RED},
+    "toilet-accessible": {"image": "BigSightRestroom", "color": INK, **ACCESSIBLE_SECOND},
+    "toilet-men-accessible": {"image": "BigSightRestroomMen", "color": MEN_BLUE, **ACCESSIBLE_SECOND},
+    "toilet-women-accessible": {"image": "BigSightRestroomWomen", "color": WOMEN_RED, **ACCESSIBLE_SECOND},
+    "accessibleToilet": {"image": "BigSightAccessibleFacilities", "color": ACCESSIBLE_BLUE},
     "food": {"image": "BigSightFood", "color": INK},
     "convenienceStore": {"image": "BigSightConvenienceStore", "color": INK},
     "smoking": {"image": "BigSightSmokingArea", "color": INK},
-    "information": {"image": "BigSightInformation", "color": "#0057A1"},
+    "information": {"image": "BigSightInformation", "color": ACCESSIBLE_BLUE},
     "firstAid": {"image": "BigSightFirstAidRoom", "color": "#00993D"},
     "atm": {"image": "BigSightATM", "color": INK},
     "luggage": {"image": "BigSightCoinLockers", "color": INK},
@@ -306,7 +324,7 @@ def vertical_icons(theme: str) -> dict[str, Any]:
 def facility_icon_layout() -> dict[str, Any]:
     """Every group's icon, always drawn: a group is one icon already, and
     an icon that gave way would leave its label without it."""
-    image: list[Any] = ["match", ["get", "kind"]]
+    image: list[Any] = ["match", ["coalesce", ["get", "facilityIcon"], ["get", "kind"]]]
     for kind in FACILITY_ICONS:
         image += [kind, f"facility-{kind}"]
     # MapLibre draws a higher key on top: the leaders' order, reversed, so an
@@ -396,6 +414,8 @@ def layers(theme: str) -> list[dict[str, Any]]:
     facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
     facility_icon_filter = [*facility_other, ["!=", ["get", "facilityGroup"], "member"]]
     route_color = by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival")
+    # A toilet's icon says what its name says (`FACILITY_ICONS`).
+    facility_label_filter = [*facility_icon_filter, ["match", ["get", "kind"], ["toilet", "accessibleToilet"], False, True]]
     return [
         # 14: the venue boundary covers OpenStreetMap; buildings and halls.
         layer("venue-site-fill", "fill", "venue-base", 14, is_class("site"), paint={"fill-color": c["site"]}),
@@ -627,7 +647,7 @@ def layers(theme: str) -> list[dict[str, Any]]:
             "symbol",
             "venue-base",
             18,
-            facility_icon_filter,
+            facility_label_filter,
             # The group's names below its icon, else beside or above it: the
             # first anchor whose box is free of icons, tables, dots and other
             # labels.

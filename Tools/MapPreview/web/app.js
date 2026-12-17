@@ -231,8 +231,12 @@ function withFacilityGroups(features) {
   const groups = new Map();
   points.forEach((point, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), point]));
   for (const members of groups.values()) {
-    if (members.length < 2) continue;
     members.sort((a, b) => priority(a.p.kind) - priority(b.p.kind) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
+    members.forEach((m, position) => {
+      const icon = toiletIcon(position === 0 ? members.map((n) => n.p) : [m.p]);
+      if (icon) m.p.facilityIcon = icon;
+    });
+    if (members.length < 2) continue;
     const labels = [...new Set(members.map((m) => m.p.label).filter(Boolean))];
     members.forEach((m, position) => {
       if (position === 0) {
@@ -244,6 +248,22 @@ function withFacilityGroups(features) {
     });
   }
   return features;
+}
+
+// The icon of toilets that draw as one, as `FacilityIcons.toiletIcon`.
+function toiletIcon(toilets) {
+  let men = false, women = false, unknown = false, accessible = false;
+  for (const p of toilets) {
+    if (p.kind === "toilet") {
+      if (p.toilet === "men") men = true;
+      else if (p.toilet === "women") women = true;
+      else if (p.toilet === "both") men = women = true;
+      else unknown = true;
+    } else if (p.kind === "accessibleToilet") accessible = true;
+  }
+  if (!men && !women && !unknown) return accessible ? "accessibleToilet" : null;
+  const rooms = unknown || (men && women) ? "" : men ? "-men" : "-women";
+  return `toilet${rooms}${accessible ? "-accessible" : ""}`;
 }
 
 // With one `areaLabel` point per area with a short name, as the app adds
@@ -498,13 +518,26 @@ const facilityIcons = new Map();
 async function prepareFacilityIcons() {
   const { size, kinds } = state.venueStyles.light.metadata["cominavi:facilityIcons"];
   const ratio = 2;
-  const draw = async (name, image, color) => {
+  const glyph = async (image, color) => {
+    const svg = (await (await fetch(`/icons/${image}.svg`)).text()).replace(/fill="#[0-9a-fA-F]{6}"/g, `fill="${color}"`);
+    const element = new Image();
+    element.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await element.decode();
+    return element;
+  };
+  const draw = async (name, image, color, secondImage, secondColor) => {
+    // A second glyph (`secondImage`) beside the first on a wider plate, as
+    // `FacilityIcons.plate(glyphs:size:)` draws it.
+    const box = size * 0.68;
+    const gap = size * 0.04;
+    const width = secondImage ? size * 0.32 + 2 * box + gap : size;
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size * ratio;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = size * ratio;
     const ctx = canvas.getContext("2d");
     ctx.scale(ratio, ratio);
     ctx.beginPath();
-    ctx.roundRect(0.5, 0.5, size - 1, size - 1, size * 0.2);
+    ctx.roundRect(0.5, 0.5, width - 1, size - 1, size * 0.2);
     ctx.fillStyle = "#fff";
     ctx.fill();
     ctx.strokeStyle = "rgba(0, 0, 0, 0.18)";
@@ -512,11 +545,8 @@ async function prepareFacilityIcons() {
     ctx.stroke();
     const inset = size * 0.16;
     if (image) {
-      const svg = (await (await fetch(`/icons/${image}.svg`)).text()).replace(/fill="#[0-9a-fA-F]{6}"/g, `fill="${color}"`);
-      const glyph = new Image();
-      glyph.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-      await glyph.decode();
-      ctx.drawImage(glyph, inset, inset, size - 2 * inset, size - 2 * inset);
+      ctx.drawImage(await glyph(image, color), inset, inset, box, box);
+      if (secondImage) ctx.drawImage(await glyph(secondImage, secondColor), inset + box + gap, inset, box, box);
     } else {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -526,7 +556,7 @@ async function prepareFacilityIcons() {
     facilityIcons.set(name, ctx.getImageData(0, 0, canvas.width, canvas.height));
   };
   await Promise.all([
-    ...Object.entries(kinds).map(([kind, icon]) => draw(`facility-${kind}`, icon.image, icon.color)),
+    ...Object.entries(kinds).map(([kind, icon]) => draw(`facility-${kind}`, icon.image, icon.color, icon.secondImage, icon.secondColor)),
     draw("facility-other", null, "#211714"),
     ...Object.values(state.venueStyles).flatMap((style) => {
       const table = style.metadata["cominavi:verticalIcons"];

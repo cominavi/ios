@@ -134,7 +134,7 @@ There is no level 3 in our data: no hall in use is on it.
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |
 | `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s | Between a hall and a walkway, or two walkways. |
 | `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
-| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`) | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). |
+| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`); `toilet` optional on a `toilet`: `men`, `women` or `both`, the rooms its plan shows | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). |
 | `label` | Point | `labelFor`: an `id`; `name` required | The anchor of a hall or building name. |
 
 ## Facilities list
@@ -368,6 +368,15 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   one label with every name from z18 (`groupLabel`; the others are
   `facilityGroup: "member"`). The icon layer is the top venue layer and always
   draws, so MapLibre places it first and the labels keep off the icons.
+- A toilet shows its rooms as its icon and has no name on the map: the names
+  ("トイレ（男性用・女性用）") took two lines at every toilet block
+  (cominavi/cominavi#104 item W1.7). The icon is the men's figure (blue), the
+  women's figure (red), or both figures for both rooms or a toilet whose plan
+  does not say; a block with an accessible toilet adds the wheelchair on a
+  wider plate. The app (`FacilityIcons.toiletIcon`) and the web preview give
+  each toilet a `facilityIcon` from its `toilet` property and a leader the
+  icon of its whole group; the icon layer reads it before the kind. The full
+  names stay in the facility callout and in the VoiceOver label.
 - Stairs, escalators and elevators draw as pictograms (`venue-vertical`), not
   as letters on a circle: "S" was not understood, and a letter sat off the
   circle's centre (cominavi/cominavi#104). Each is the app's marker glyph, a

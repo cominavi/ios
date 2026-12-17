@@ -14,6 +14,10 @@ enum FacilityIcons {
     struct Icon: Equatable {
         let image: String
         let color: UIColor
+        /// A second glyph beside the first, on a wider plate: the
+        /// wheelchair of a toilet block with an accessible toilet.
+        var secondImage: String? = nil
+        var secondColor: UIColor? = nil
     }
 
     struct Table {
@@ -44,7 +48,9 @@ enum FacilityIcons {
         var table = Table()
         for (kind, value) in (icons["kinds"] as? [String: [String: String]]) ?? [:] {
             guard let image = value["image"], let color = value["color"].flatMap(color(hex:)) else { continue }
-            table.kinds[kind] = Icon(image: image, color: color)
+            table.kinds[kind] = Icon(
+                image: image, color: color, secondImage: value["secondImage"],
+                secondColor: value["secondColor"].flatMap(color(hex:)))
         }
         table.size = CGFloat((icons["size"] as? Double) ?? 22)
         table.groupMeters = (icons["groupMeters"] as? Double) ?? 0
@@ -87,6 +93,10 @@ enum FacilityIcons {
     /// `groupLeader`, the leader's id. The web
     /// preview (`Tools/MapPreview/web/app.js`) groups the same way. Run it
     /// after `VenueBaseMap.withLabels`.
+    ///
+    /// Every toilet also gets `facilityIcon`, the icon of its rooms
+    /// (`toiletIcon`), and a leader the icon of its whole group, which the
+    /// icon layer reads before the kind.
     static func withGroups(_ collection: [String: Any], table: Table = table) -> [String: Any] {
         guard table.groupMeters > 0, var features = collection["features"] as? [[String: Any]] else { return collection }
         struct Point {
@@ -130,10 +140,18 @@ enum FacilityIcons {
         }
         var groups: [Int: [Point]] = [:]
         for i in points.indices { groups[root(i), default: []].append(points[i]) }
-        for group in groups.values where group.count > 1 {
+        func properties(_ point: Point) -> [String: Any] { (features[point.index]["properties"] as? [String: Any]) ?? [:] }
+        for group in groups.values {
             let ordered = group.sorted {
                 (table.priority(of: $0.kind), $0.id) < (table.priority(of: $1.kind), $1.id)
             }
+            for (position, point) in ordered.enumerated() {
+                guard let icon = toiletIcon(position == 0 ? ordered.map(properties) : [properties(point)]) else { continue }
+                var changed = properties(point)
+                changed["facilityIcon"] = icon
+                features[point.index]["properties"] = changed
+            }
+            guard group.count > 1 else { continue }
             var labels: [String] = []
             for point in ordered {
                 if let label = (features[point.index]["properties"] as? [String: Any])?["label"] as? String,
@@ -158,6 +176,31 @@ enum FacilityIcons {
         return result
     }
 
+    /// The icon (`Table.kinds` key) of toilets that draw as one: the men's
+    /// or the women's figure, both figures when the toilets have both rooms
+    /// or one does not say (`toilet`), and `-accessible` when one is an
+    /// accessible toilet; `accessibleToilet` for accessible toilets alone.
+    /// Nil when none is a toilet. `Tools/MapPreview/web/app.js` does the same.
+    static func toiletIcon(_ toilets: [[String: Any]]) -> String? {
+        var men = false, women = false, unknown = false, accessible = false
+        for properties in toilets {
+            switch properties["kind"] as? String {
+            case "toilet":
+                switch properties["toilet"] as? String {
+                case "men": men = true
+                case "women": women = true
+                case "both": (men, women) = (true, true)
+                default: unknown = true
+                }
+            case "accessibleToilet": accessible = true
+            default: continue
+            }
+        }
+        guard men || women || unknown else { return accessible ? "accessibleToilet" : nil }
+        let rooms = unknown || (men && women) ? "" : men ? "-men" : "-women"
+        return "toilet" + rooms + (accessible ? "-accessible" : "")
+    }
+
     /// The image of a style image name, or nil when it is not a facility
     /// icon or a stairs, escalator or elevator pictogram (`VerticalIcons`).
     static func image(named name: String) -> UIImage? {
@@ -165,6 +208,13 @@ enum FacilityIcons {
         guard name.hasPrefix(prefix) else { return nil }
         if name == otherName { return plate(glyph: nil, color: otherColor, size: table.size) }
         guard let icon = table.kinds[String(name.dropFirst(prefix.count))] else { return nil }
+        if let second = icon.secondImage {
+            return plate(
+                glyphs: [
+                    (UIImage(named: icon.image), icon.color),
+                    (UIImage(named: second), icon.secondColor ?? icon.color),
+                ], size: table.size)
+        }
         return plate(glyph: UIImage(named: icon.image), color: icon.color, size: table.size)
     }
 
@@ -179,6 +229,32 @@ enum FacilityIcons {
 
     /// The ink of the app's map icons, for a kind without a glyph.
     private static let otherColor = UIColor(red: 0.13, green: 0.09, blue: 0.08, alpha: 1)
+
+    /// Glyphs side by side, each in its colour, on a light, rounded plate
+    /// as high as `plate(glyph:color:size:)` and as much wider as each
+    /// further glyph needs.
+    static func plate(glyphs: [(image: UIImage?, color: UIColor)], size side: CGFloat) -> UIImage {
+        let inset = side * 0.16
+        let box = side - 2 * inset
+        let gap = side * 0.04
+        let size = CGSize(width: 2 * inset + CGFloat(glyphs.count) * box + CGFloat(max(0, glyphs.count - 1)) * gap, height: side)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            let plate = UIBezierPath(
+                roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5), cornerRadius: side * 0.2)
+            UIColor.white.setFill()
+            plate.fill()
+            UIColor(white: 0, alpha: 0.18).setStroke()
+            plate.lineWidth = 1
+            plate.stroke()
+            for (index, glyph) in glyphs.enumerated() {
+                let x = inset + CGFloat(index) * (box + gap)
+                glyph.image?.withTintColor(glyph.color, renderingMode: .alwaysOriginal)
+                    .draw(in: CGRect(x: x, y: inset, width: box, height: box))
+            }
+        }
+    }
 
     /// A glyph in `color` on a light, rounded plate with a thin edge; a dot
     /// when there is no glyph.
