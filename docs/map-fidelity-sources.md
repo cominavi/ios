@@ -45,11 +45,11 @@ official map:
 
 ## OpenStreetMap snapshot
 
-Nearby stations, stores, ATMs, pharmacy, toilets, and pedestrian ways were
-queried from OpenStreetMap via Overpass on 2026-07-22. Important anchors include
-Tokyo Big Sight Station (node 3349961080), Kokusai-tenjijo Station (node
-6214783969), Lawson station-front (node 2298236533), and the curated footway /
-steps geometry stored in `BigSightPedestrianWays.geojson`.
+Nearby stations, stores, ATMs, pharmacy, and toilets were queried from
+OpenStreetMap via Overpass on 2026-07-22. Important anchors include Tokyo Big
+Sight Station (node 3349961080), Kokusai-tenjijo Station (node 6214783969), and
+Lawson station-front (node 2298236533). The vector base map draws the walkways
+from its own OpenStreetMap paths (`Tools/MapData/basemap`).
 
 These POIs should be refreshed before a release when opening hours or tenants
 matter; the app currently presents location, not a promise that a shop is open.

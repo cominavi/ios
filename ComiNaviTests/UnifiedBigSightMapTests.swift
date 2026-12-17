@@ -235,7 +235,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let campus = BigSightCampusScene(
             id: .init(day: 1, mapIDs: [firstVenue.id, secondVenue.id]),
             venues: [firstVenue, secondVenue],
-            connections: [],
             bounds: firstVenue.bounds.union(secondVenue.bounds).insetBy(dx: -20, dy: -20)
         )
         let renderer = UnifiedBigSightScene(campus: campus)
@@ -362,12 +361,7 @@ final class UnifiedBigSightMapTests: XCTestCase {
         )
 
         var occupiedBounds = try XCTUnwrap(campus.venues.first).bounds
-        for point in campus.connections.flatMap(\.points) {
-            occupiedBounds = occupiedBounds.union(
-                CGRect(x: point.x, y: point.y, width: 1, height: 1)
-            )
-        }
-        for point in campus.openStreetMapFeatures.flatMap(\.points) {
+        for point in BigSightCampusLayout.walkwayCorners.map(BigSightCampusLayout.project) {
             occupiedBounds = occupiedBounds.union(
                 CGRect(x: point.x, y: point.y, width: 1, height: 1)
             )
@@ -657,7 +651,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let campus = BigSightCampusScene(
             id: .init(day: 1, mapIDs: [1]),
             venues: [venue],
-            connections: [],
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
         let renderer = UnifiedBigSightScene(campus: campus)
@@ -991,7 +984,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let campus = BigSightCampusScene(
             id: baseCampus.id,
             venues: baseCampus.venues,
-            connections: [],
             bounds: venue.bounds
         )
         let renderer = UnifiedBigSightScene(campus: campus)
@@ -2127,7 +2119,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         return BigSightCampusScene(
             id: .init(day: 1, mapIDs: [1]),
             venues: [venue],
-            connections: [],
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
     }
@@ -2161,7 +2152,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         return BigSightCampusScene(
             id: .init(day: 1, mapIDs: [1]),
             venues: [venue],
-            connections: [],
             bounds: CGRect(x: -240, y: -240, width: 480, height: 480)
         )
     }
@@ -2180,7 +2170,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         return BigSightCampusScene(
             id: base.id,
             venues: [venue],
-            connections: base.connections,
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
     }

@@ -5,35 +5,6 @@ import XCTest
 @testable import ComiNavi
 
 final class BigSightCampusLayoutTests: XCTestCase {
-    func testPedestrianWayDecoderPreservesJOSMNodeTopology() throws {
-        let data = try XCTUnwrap(
-            """
-            {
-              "type": "FeatureCollection",
-              "features": [{
-                "type": "Feature",
-                "properties": {
-                  "osm_id": -10,
-                  "kind": "footway",
-                  "indoor": true,
-                  "covered": false,
-                  "node_refs": [-1, -2]
-                },
-                "geometry": {
-                  "type": "LineString",
-                  "coordinates": [[139.796, 35.630], [139.797, 35.631]]
-                }
-              }]
-            }
-            """.data(using: .utf8)
-        )
-
-        let feature = try XCTUnwrap(BigSightPedestrianWayCatalog.decode(data).first)
-
-        XCTAssertEqual(feature.nodeIDs, [-1, -2])
-        XCTAssertEqual(feature.points.count, 2)
-    }
-
     func testProjectionKeepsEastRightAndNorthUp() {
         let east = BigSightCampusLayout.project(
             GeographicCoordinate(latitude: 35.6304, longitude: 139.7970)
@@ -94,7 +65,6 @@ final class BigSightCampusLayoutTests: XCTestCase {
             151.394,
             accuracy: 0.1
         )
-        XCTAssertTrue(campus.connections.contains { $0.id == "east-galleria" })
     }
 
     func testC104VenueCalibrationMatchesSavedAlignment() throws {
@@ -291,68 +261,6 @@ final class BigSightCampusLayoutTests: XCTestCase {
             unrotatedCampus.gridAlignedCameraRotation,
             accuracy: 0.000_001
         )
-    }
-
-    func testConnectionGraphUsesNamedCampusPathsAndCalculatedDistances() throws {
-        let campus = try XCTUnwrap(
-            makeCampus([
-                hall(id: 1, name: "東123", mapName: "E123"),
-                hall(id: 2, name: "東7", mapName: "E7"),
-                hall(id: 3, name: "西12", mapName: "W12"),
-                hall(id: 4, name: "南12", mapName: "S12"),
-            ]))
-
-        XCTAssertEqual(
-            Set(campus.connections.map(\.id)),
-            [
-                "east-link-space",
-                "east-entrance-concourse",
-                "entrance-west-atrium",
-                "entrance-south-concourse",
-            ]
-        )
-        XCTAssertTrue(campus.connections.allSatisfy { $0.distanceMeters > 100 })
-        XCTAssertEqual(BigSightCampusLayout.metersPerMapPoint, 0.045, accuracy: 0.000_001)
-    }
-
-    func testCampusIncludesExactOpenStreetMapConnectingBridgeBoundary() throws {
-        let campus = try XCTUnwrap(
-            makeCampus([
-                hall(id: 1, name: "東123", mapName: "E123"),
-                hall(id: 2, name: "西12", mapName: "W12"),
-            ]))
-        let bridge = try XCTUnwrap(campus.openStreetMapFeatures.first)
-
-        XCTAssertEqual(bridge.id, 154_080_996)
-        XCTAssertEqual(bridge.kind, .connectingBridge)
-        XCTAssertEqual(bridge.coordinates.count, 6)
-        let firstCoordinate = try XCTUnwrap(bridge.coordinates.first)
-        XCTAssertEqual(firstCoordinate.latitude, 35.6312555, accuracy: 0.000_000_1)
-        XCTAssertEqual(firstCoordinate.longitude, 139.7962873, accuracy: 0.000_000_1)
-        XCTAssertTrue(bridge.points.allSatisfy(campus.bounds.contains))
-    }
-
-    func testCampusUsesCuratedOpenStreetMapPedestrianNetwork() throws {
-        let campus = try XCTUnwrap(
-            makeCampus([
-                hall(id: 1, name: "東123", mapName: "E123"),
-                hall(id: 2, name: "西12", mapName: "W12"),
-            ]))
-        let pedestrianWays = campus.openStreetMapFeatures.filter {
-            $0.kind == .footway || $0.kind == .steps
-        }
-
-        XCTAssertEqual(pedestrianWays.count, 47)
-        XCTAssertEqual(pedestrianWays.filter { $0.kind == .footway }.count, 28)
-        XCTAssertEqual(pedestrianWays.filter { $0.kind == .steps }.count, 19)
-        XCTAssertEqual(Set(pedestrianWays.map(\.id)).count, pedestrianWays.count)
-        XCTAssertTrue(pedestrianWays.contains { $0.id == 385_355_910 })
-        XCTAssertTrue(pedestrianWays.contains { $0.id == 385_355_911 })
-        XCTAssertFalse(pedestrianWays.contains { $0.id == 1_123_373_666 })
-        XCTAssertTrue(
-            pedestrianWays.allSatisfy { feature in
-                feature.points.count >= 2 && feature.points.allSatisfy(campus.bounds.contains)
-            })
     }
 
     func testCampusFacilitiesUseUniqueRealCoordinatesAndExpandBounds() throws {

@@ -14,23 +14,17 @@ struct BigSightCampusScene: Equatable, Sendable {
 
     let id: ID
     let venues: [BigSightVenuePlacement]
-    let connections: [BigSightCampusConnection]
-    let openStreetMapFeatures: [BigSightOpenStreetMapFeature]
     let facilities: [BigSightFacilityLocation]
     let bounds: CGRect
 
     init(
         id: ID,
         venues: [BigSightVenuePlacement],
-        connections: [BigSightCampusConnection],
-        openStreetMapFeatures: [BigSightOpenStreetMapFeature] = [],
         facilities: [BigSightFacilityLocation] = [],
         bounds: CGRect
     ) {
         self.id = id
         self.venues = venues
-        self.connections = connections
-        self.openStreetMapFeatures = openStreetMapFeatures
         self.facilities = facilities
         self.bounds = bounds
     }
@@ -45,45 +39,6 @@ struct BigSightCampusScene: Equatable, Sendable {
         let physicalVenueRotation = venue.rotation - venue.scene.layoutRotation
         return MapCameraMath.nearestQuarterTurnEquivalent(-physicalVenueRotation)
     }
-}
-
-struct BigSightOpenStreetMapFeature: Identifiable, Equatable, Sendable {
-    enum Kind: Equatable, Sendable {
-        case connectingBridge
-        case footway
-        case steps
-    }
-
-    let id: Int64
-    let name: String
-    let kind: Kind
-    let coordinates: [GeographicCoordinate]
-    let nodeIDs: [Int64]?
-    let level: String?
-    let isIndoor: Bool
-    let isCovered: Bool
-
-    init(
-        id: Int64,
-        name: String,
-        kind: Kind,
-        coordinates: [GeographicCoordinate],
-        nodeIDs: [Int64]? = nil,
-        level: String? = nil,
-        isIndoor: Bool = false,
-        isCovered: Bool = false
-    ) {
-        self.id = id
-        self.name = name
-        self.kind = kind
-        self.coordinates = coordinates
-        self.nodeIDs = nodeIDs
-        self.level = level
-        self.isIndoor = isIndoor
-        self.isCovered = isCovered
-    }
-
-    var points: [CGPoint] { coordinates.map(BigSightCampusLayout.project) }
 }
 
 enum BigSightMapIcon: String, CaseIterable, Sendable {
@@ -720,24 +675,6 @@ enum BigSightVenue {
     }
 }
 
-struct BigSightCampusConnection: Identifiable, Equatable, Sendable {
-    let id: String
-    let name: String
-    let points: [CGPoint]
-    let distanceMeters: Int
-
-    init(id: String, name: String, points: [CGPoint]) {
-        self.id = id
-        self.name = name
-        self.points = points
-        distanceMeters = Int(
-            zip(points, points.dropFirst()).reduce(0) { distance, pair in
-                distance + hypot(pair.1.x - pair.0.x, pair.1.y - pair.0.y)
-            }.rounded()
-        )
-    }
-}
-
 enum BigSightCampusLayout {
     /// A standard Comiket table is approximately 1.8 m wide and 40 catalog-map points wide.
     static let metersPerMapPoint: CGFloat = 1.8 / 40
@@ -773,31 +710,18 @@ enum BigSightCampusLayout {
     // Representative building and orientation landmarks from OpenStreetMap and the official
     // Tokyo Big Sight floor diagrams. Artwork placement uses the calibrations below.
     static let eastBuilding = GeographicCoordinate(latitude: 35.6317268, longitude: 139.7977084)
-    static let newEastBuilding = GeographicCoordinate(latitude: 35.6331039, longitude: 139.7991998)
     static let westBuilding = GeographicCoordinate(latitude: 35.6288139, longitude: 139.7950394)
     static let southBuilding = GeographicCoordinate(latitude: 35.6276546, longitude: 139.7949281)
-    static let connectingBridge = GeographicCoordinate(latitude: 35.6311356, longitude: 139.7957938)
     static let entrancePlaza = GeographicCoordinate(latitude: 35.6297844, longitude: 139.7940718)
-    static let northConcourse = GeographicCoordinate(latitude: 35.6305780, longitude: 139.7949472)
-    static let westAtrium = GeographicCoordinate(latitude: 35.6289595, longitude: 139.7947228)
-    static let linkSpace = GeographicCoordinate(latitude: 35.6327740, longitude: 139.7995499)
 
-    /// The level-two Connecting Bridge from OpenStreetMap way 154080996. MapLibre sits
-    /// below the opaque catalog artwork, so this boundary is repeated above that artwork
-    /// using the source feature's exact geographic geometry.
-    static let connectingBridgeFeature = BigSightOpenStreetMapFeature(
-        id: 154_080_996,
-        name: String(localized: "Connecting Bridge"),
-        kind: .connectingBridge,
-        coordinates: [
-            GeographicCoordinate(latitude: 35.6312555, longitude: 139.7962873),
-            GeographicCoordinate(latitude: 35.6312520, longitude: 139.7961186),
-            GeographicCoordinate(latitude: 35.6312344, longitude: 139.7952893),
-            GeographicCoordinate(latitude: 35.6310157, longitude: 139.7952349),
-            GeographicCoordinate(latitude: 35.6310395, longitude: 139.7963414),
-            GeographicCoordinate(latitude: 35.6311831, longitude: 139.7963526),
-        ]
-    )
+    /// The south-west and north-east corners of the OpenStreetMap walkways
+    /// around the halls. The campus bounds keep them, so the zoom limits and
+    /// the zoom levels at which the map changes stay as they were with the
+    /// raster map, which drew the walkways.
+    static let walkwayCorners = [
+        GeographicCoordinate(latitude: 35.6263367, longitude: 139.7915542),
+        GeographicCoordinate(latitude: 35.6328831, longitude: 139.7992015),
+    ]
 
     private static let origin = GeographicCoordinate(latitude: 35.6304, longitude: 139.7960)
     static func make(
@@ -840,18 +764,11 @@ enum BigSightCampusLayout {
 
         guard !venues.isEmpty else { return nil }
 
-        let connections = makeConnections(venues: venues)
-        let openStreetMapFeatures =
-            [connectingBridgeFeature]
-            + BigSightPedestrianWayCatalog.features
         // The stations frame the campus overview. MapLibre draws the
         // facilities themselves from the base map.
         let facilities = BigSightMapContextCatalog.permanentFacilities
         var bounds = venues.dropFirst().reduce(venues[0].bounds) { $0.union($1.bounds) }
-        for point in connections.flatMap(\.points) {
-            bounds = bounds.union(CGRect(x: point.x, y: point.y, width: 1, height: 1))
-        }
-        for point in openStreetMapFeatures.flatMap(\.points) {
+        for point in walkwayCorners.map(project) {
             bounds = bounds.union(CGRect(x: point.x, y: point.y, width: 1, height: 1))
         }
         for facility in facilities {
@@ -868,8 +785,6 @@ enum BigSightCampusLayout {
         return BigSightCampusScene(
             id: .init(day: day, mapIDs: venues.map(\.id)),
             venues: venues,
-            connections: connections,
-            openStreetMapFeatures: openStreetMapFeatures,
             facilities: facilities,
             bounds: bounds
         )
@@ -1067,72 +982,5 @@ enum BigSightCampusLayout {
             preconditionFailure("Calibrated venue is missing alignment data")
         case .south: CGFloat(50.8873 * .pi / 180)
         }
-    }
-
-    private static func makeConnections(
-        venues: [BigSightVenuePlacement]
-    ) -> [BigSightCampusConnection] {
-        let venueByKind = Dictionary(grouping: venues, by: \.kind).mapValues { $0[0] }
-        let eastMain = venueByKind[.east123] ?? venueByKind[.east456]
-        let eastCenter = project(eastBuilding)
-        let link = project(linkSpace)
-        let bridge = project(connectingBridge)
-        let north = project(northConcourse)
-        let entrance = project(entrancePlaza)
-        let atrium = project(westAtrium)
-        var result: [BigSightCampusConnection] = []
-
-        if venueByKind[.east123] != nil, venueByKind[.east456] != nil {
-            result.append(
-                BigSightCampusConnection(
-                    id: "east-galleria",
-                    name: String(localized: "Galleria"),
-                    points: [
-                        venueByKind[.east123]!.center, eastCenter, venueByKind[.east456]!.center,
-                    ]
-                ))
-        }
-
-        if let east7 = venueByKind[.east7], eastMain != nil {
-            result.append(
-                BigSightCampusConnection(
-                    id: "east-link-space",
-                    name: String(localized: "Link Space"),
-                    points: [east7.center, link, eastCenter]
-                ))
-        }
-
-        if eastMain != nil, venueByKind[.west] != nil || venueByKind[.south] != nil {
-            result.append(
-                BigSightCampusConnection(
-                    id: "east-entrance-concourse",
-                    name: String(localized: "North Concourse"),
-                    points: [eastCenter, bridge, north, entrance]
-                ))
-        }
-
-        if let west = venueByKind[.west] {
-            result.append(
-                BigSightCampusConnection(
-                    id: "entrance-west-atrium",
-                    name: String(localized: "West Atrium"),
-                    points: [entrance, atrium, west.center]
-                ))
-        }
-
-        if let south = venueByKind[.south] {
-            let southConcourse = CGPoint(
-                x: entrance.x * 0.45 + south.center.x * 0.55,
-                y: entrance.y * 0.45 + south.center.y * 0.55
-            )
-            result.append(
-                BigSightCampusConnection(
-                    id: "entrance-south-concourse",
-                    name: String(localized: "South Concourse"),
-                    points: [entrance, southConcourse, south.center]
-                ))
-        }
-
-        return result
     }
 }

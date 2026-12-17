@@ -8644,34 +8644,6 @@
         }
       }
     },
-    "Connecting Bridge" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連絡ブリッジ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "연락 브리지"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接通道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連接橋"
-          }
-        }
-      }
-    },
     "Contact email (optional)" : {
       "localizations" : {
         "ja" : {
@@ -12997,34 +12969,6 @@
         }
       }
     },
-    "Galleria" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ガレリア"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "갤러리아"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连廊"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連廊"
-          }
-        }
-      }
-    },
     "Gallery" : {
       "comment" : "Gallery",
       "localizations" : {
@@ -15184,34 +15128,6 @@
         }
       }
     },
-    "Link Space" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リンクスペース"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "링크 부스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "链接摊位"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連結攤位"
-          }
-        }
-      }
-    },
     "Linked" : {
       "localizations" : {
         "ja" : {
@@ -17310,34 +17226,6 @@
         }
       }
     },
-    "North Concourse" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北コンコース"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "북 콘코스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北大厅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北大廳"
-          }
-        }
-      }
-    },
     "North Concourse Restroom" : {
       "localizations" : {
         "ja" : {
@@ -19042,34 +18930,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "往屆活動"
-          }
-        }
-      }
-    },
-    "Pedestrian walkway" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "歩行者通路"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보행자 통로"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行人通道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行人通道"
           }
         }
       }
@@ -25184,34 +25044,6 @@
         }
       }
     },
-    "South Concourse" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "南コンコース"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "남 콘코스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "南大厅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "南大廳"
-          }
-        }
-      }
-    },
     "South Concourse Restroom" : {
       "localizations" : {
         "ja" : {
@@ -30072,34 +29904,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "西%@館"
-          }
-        }
-      }
-    },
-    "West Atrium" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西アトリウム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서쪽 아트리움"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西中庭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西中庭"
           }
         }
       }
