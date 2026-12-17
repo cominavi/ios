@@ -1396,14 +1396,19 @@ final class UnifiedMapHostView: UIView {
             // and the label on screen names the one to open.
             ([VectorVenueStyle.entranceLabelLayerID], target),
             (["venue-event-entrance"], target),
-            ([VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-arrow"], target),
+            (
+                [
+                    VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-conditional",
+                    "venue-event-route-arrow", "venue-event-route-label",
+                ], target
+            ),
             // A closed area's label can reach past a narrow area: its text
             // at the tap point first, then the fills, then the label in
             // reach of the finger.
             ([VectorVenueStyle.closedLabelLayerID], nil),
             // A first-aid room's icon is small: in reach of the finger.
             ([VectorVenueStyle.firstAidLayerID], target),
-            (["venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID], nil),
+            (["venue-event-queue-fill", "venue-event-area-fill", "venue-event-area-label", VectorVenueStyle.closedFillLayerID], nil),
             ([VectorVenueStyle.closedLabelLayerID], target),
             ([VectorVenueStyle.hallUseFillLayerID, VectorVenueStyle.hallUseLabelLayerID], nil),
         ]
@@ -1435,7 +1440,8 @@ final class UnifiedMapHostView: UIView {
     /// The event layers whose features are marks (`EventLayerHit.isMark`).
     private static let eventMarkLayerIDs: Set<String> = [
         VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance", VectorVenueStyle.routeLinkLayerID,
-        "venue-event-route-line", "venue-event-route-arrow", VectorVenueStyle.firstAidLayerID,
+        "venue-event-route-line", "venue-event-route-conditional", "venue-event-route-arrow", "venue-event-route-label",
+        VectorVenueStyle.firstAidLayerID,
     ]
 
     /// Whether a first-aid room or a closed area's label is drawn right
@@ -1541,7 +1547,7 @@ final class UnifiedMapHostView: UIView {
         guard eventLayer != nil, bounds.width > 1 else { return [] }
         let layers: Set<String> = [
             VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
-            VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
+            VectorVenueStyle.routeLinkLayerID, "venue-event-route-line", "venue-event-route-conditional",
             "venue-event-queue-fill", "venue-event-area-fill", VectorVenueStyle.closedFillLayerID,
             VectorVenueStyle.closedLabelLayerID, VectorVenueStyle.firstAidLayerID,
             VectorVenueStyle.hallUseFillLayerID,

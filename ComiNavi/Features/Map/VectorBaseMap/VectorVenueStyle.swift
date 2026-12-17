@@ -317,7 +317,8 @@ enum VectorVenueStyle {
     /// `>` text of the style files. The text, 11 points at zoom 15.5, reads
     /// as a tick at the zoom where routes appear and looks like
     /// OpenStreetMap's one-way arrows beside it; the arrowhead is larger,
-    /// filled, and haloed.
+    /// filled, and haloed. It keeps the text's opacity (a conditional route
+    /// is dimmer) and its place on the left of the route line.
     static func withArrowheads(_ layer: [String: Any]) -> [String: Any] {
         var result = layer
         var layout = (layer["layout"] as? [String: Any]) ?? [:]
@@ -328,17 +329,22 @@ enum VectorVenueStyle {
         layout["symbol-spacing"] = 56
         layout["icon-image"] = routeArrowImageName
         layout["icon-size"] = ["interpolate", ["linear"], ["zoom"], 15.5, 0.9, 17, 1.1, 19, 1.4]
+        // The route line's `line-offset` (make_styles.py `ROUTE_OFFSET`,
+        // -1.75 points at zoom 15.5 to -3.5 at 19) over the icon size.
+        layout["icon-offset"] = [0, -2.2]
         layout["icon-rotation-alignment"] = "map"
         layout["icon-keep-upright"] = false
         layout["icon-allow-overlap"] = true
         layout["icon-ignore-placement"] = true
         result["layout"] = layout
         let paint = (layer["paint"] as? [String: Any]) ?? [:]
-        result["paint"] = [
+        var iconPaint: [String: Any] = [
             "icon-color": paint["text-color"] ?? "hsl(145, 63%, 32%)",
             "icon-halo-color": paint["text-halo-color"] ?? "hsl(0, 0%, 100%)",
             "icon-halo-width": 1.5,
-        ] as [String: Any]
+        ]
+        iconPaint["icon-opacity"] = paint["text-opacity"]
+        result["paint"] = iconPaint
         return result
     }
 

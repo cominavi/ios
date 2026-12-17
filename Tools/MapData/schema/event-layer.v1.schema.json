@@ -186,6 +186,9 @@
             },
             "until": {
               "$ref": "common.v1.schema.json#/$defs/localTime"
+            },
+            "shortName": {
+              "$ref": "common.v1.schema.json#/$defs/localizedText"
             }
           }
         }
@@ -372,6 +375,9 @@
                   },
                   "via": {
                     "$ref": "common.v1.schema.json#/$defs/id"
+                  },
+                  "conditional": {
+                    "type": "boolean"
                   }
                 }
               }

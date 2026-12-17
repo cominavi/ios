@@ -1335,7 +1335,7 @@
       }
     },
     {
-      "id": "venue-event-route-line",
+      "id": "venue-event-route-other-level",
       "type": "line",
       "source": "venue-event",
       "minzoom": 15.5,
@@ -1348,7 +1348,7 @@
           ],
           "route"
         ],
-        "cominavi:level": "on",
+        "cominavi:level": "off",
         "cominavi:day": true
       },
       "filter": [
@@ -1360,6 +1360,124 @@
             "class"
           ],
           "route"
+        ],
+        [
+          "!",
+          [
+            "in",
+            1,
+            [
+              "get",
+              "levels"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "arrival",
+          "hsl(145, 63%, 32%)",
+          "exit",
+          "hsl(0, 72%, 48%)",
+          "transfer",
+          "hsl(265, 50%, 50%)",
+          "hsl(145, 63%, 32%)"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          1.5,
+          19,
+          3
+        ],
+        "line-dasharray": [
+          2,
+          2
+        ],
+        "line-opacity": 0.45,
+        "line-offset": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          -1.75,
+          19,
+          -3.5
+        ]
+      }
+    },
+    {
+      "id": "venue-event-route-line",
+      "type": "line",
+      "source": "venue-event",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "route"
+          ],
+          [
+            "!",
+            [
+              "==",
+              [
+                "get",
+                "conditional"
+              ],
+              true
+            ]
+          ]
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "route"
+          ],
+          [
+            "!",
+            [
+              "==",
+              [
+                "get",
+                "conditional"
+              ],
+              true
+            ]
+          ]
         ],
         [
           "in",
@@ -1401,6 +1519,128 @@
           2.5,
           19,
           6
+        ],
+        "line-offset": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          -1.75,
+          19,
+          -3.5
+        ]
+      }
+    },
+    {
+      "id": "venue-event-route-conditional",
+      "type": "line",
+      "source": "venue-event",
+      "minzoom": 15.5,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "route"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "conditional"
+            ],
+            true
+          ]
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "route"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "conditional"
+            ],
+            true
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "arrival",
+          "hsl(145, 63%, 32%)",
+          "exit",
+          "hsl(0, 72%, 48%)",
+          "transfer",
+          "hsl(265, 50%, 50%)",
+          "hsl(145, 63%, 32%)"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          2.5,
+          19,
+          6
+        ],
+        "line-dasharray": [
+          1.5,
+          1
+        ],
+        "line-opacity": 0.6,
+        "line-offset": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          15.5,
+          -1.75,
+          19,
+          -3.5
         ]
       }
     },
@@ -1460,10 +1700,115 @@
           19,
           18
         ],
+        "text-offset": [
+          0,
+          -0.18
+        ],
         "text-keep-upright": false,
         "text-rotation-alignment": "map",
         "text-allow-overlap": true,
         "text-ignore-placement": true
+      },
+      "paint": {
+        "text-color": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "arrival",
+          "hsl(145, 63%, 32%)",
+          "exit",
+          "hsl(0, 72%, 48%)",
+          "transfer",
+          "hsl(265, 50%, 50%)",
+          "hsl(145, 63%, 32%)"
+        ],
+        "text-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "conditional"
+            ],
+            true
+          ],
+          0.6,
+          1
+        ],
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-event-route-label",
+      "type": "symbol",
+      "source": "venue-event",
+      "minzoom": 16,
+      "metadata": {
+        "cominavi:filter": [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "route"
+          ],
+          [
+            "has",
+            "shortLabel"
+          ]
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "route"
+          ],
+          [
+            "has",
+            "shortLabel"
+          ]
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 400,
+        "text-field": [
+          "get",
+          "shortLabel"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": 12,
+        "text-offset": [
+          0,
+          -1.1
+        ],
+        "text-max-angle": 30,
+        "text-rotation-alignment": "map",
+        "text-pitch-alignment": "viewport"
       },
       "paint": {
         "text-color": [
@@ -1861,6 +2206,62 @@
       },
       "paint": {
         "text-color": "hsl(200, 72%, 36%)",
+        "text-halo-color": "hsl(0, 0%, 100%)",
+        "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-event-area-label",
+      "type": "symbol",
+      "source": "venue-event",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "areaLabel"
+        ],
+        "cominavi:level": "on",
+        "cominavi:day": true
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "areaLabel"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "shortLabel"
+        ],
+        "text-font": [
+          "Americana-Bold"
+        ],
+        "text-size": 11,
+        "text-rotation-alignment": "viewport",
+        "text-pitch-alignment": "viewport",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false
+      },
+      "paint": {
+        "text-color": "hsl(220, 18%, 18%)",
         "text-halo-color": "hsl(0, 0%, 100%)",
         "text-halo-width": 1.4
       }

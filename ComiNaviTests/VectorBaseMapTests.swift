@@ -329,6 +329,8 @@ final class VectorBaseMapTests: XCTestCase {
             ),
             VectorVenueStyle.hallUseLabelLayerID: (flag("label"), "Americana-Bold"),
             VectorVenueStyle.routeLinkLayerID: (flag("label"), "Americana-Bold"),
+            "venue-event-route-label": (flag(EventLayerFeatures.shortLabelProperty), "Americana-Bold"),
+            "venue-event-area-label": (flag(EventLayerFeatures.shortLabelProperty), "Americana-Bold"),
             VectorVenueStyle.verticalDestinationLayerID: (flag(VenueLevels.destinationProperty(level: 1)), "Americana-Bold"),
         ]
         for (id, label) in labels {
