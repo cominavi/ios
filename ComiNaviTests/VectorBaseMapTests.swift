@@ -181,6 +181,51 @@ final class VectorBaseMapTests: XCTestCase {
         }
     }
 
+    /// cominavi/cominavi#104 W5.7: neutral paths run around E4-E6, E7 and E8,
+    /// along the East parking lot (the East waiting lines) and to the C109
+    /// East entrance, and they join the paths that come from the street.
+    func testThePathsAroundTheEastHallsReachTheEastEntrance() throws {
+        let features = try XCTUnwrap(try VenueBaseMap.load()["features"] as? [[String: Any]])
+        var paths: [String: [[Double]]] = [:]
+        for feature in features {
+            guard let properties = feature["properties"] as? [String: Any],
+                  properties["kind"] as? String == "path",
+                  let id = properties["id"] as? String,
+                  let geometry = feature["geometry"] as? [String: Any],
+                  let coordinates = geometry["coordinates"] as? [[Double]] else { continue }
+            paths[id] = coordinates
+        }
+        let east = ["walkway.path-east-ring-e7-e8", "walkway.path-east-ring-north", "walkway.path-east-e7-north",
+                    "walkway.path-east-parking-west", "walkway.path-east-entrance"]
+        for id in east {
+            XCTAssertNotNil(paths[id], id)
+        }
+
+        // Every East path is reached from the street paths through shared vertices.
+        func key(_ point: [Double]) -> String { "\(point[0]),\(point[1])" }
+        var reached: Set<String> = []
+        var pending = paths.filter { !$0.key.hasPrefix("walkway.path-east-") }.keys.map { $0 }
+        var joined = Set(pending)
+        while let id = pending.popLast() {
+            reached.formUnion(paths[id, default: []].map(key))
+            for (other, points) in paths where !joined.contains(other) && points.contains(where: { reached.contains(key($0)) }) {
+                joined.insert(other)
+                pending.append(other)
+            }
+        }
+        for id in east {
+            XCTAssertTrue(joined.contains(id), "\(id) is not joined to the street paths")
+        }
+
+        // The point of entrance.east in the C109 event layer.
+        let entrance = [139.80080, 35.63480]
+        let end = try XCTUnwrap(paths["walkway.path-east-entrance"]?.last)
+        let metresPerDegree = 111_320.0
+        let dx = (end[0] - entrance[0]) * metresPerDegree * cos(entrance[1] * .pi / 180)
+        let dy = (end[1] - entrance[1]) * metresPerDegree
+        XCTAssertLessThan((dx * dx + dy * dy).squareRoot(), 5)
+    }
+
     func testMalformedBaseMapIsRejected() {
         XCTAssertThrowsError(try VenueBaseMap.load(from: Data(#"{"type": "Feature"}"#.utf8))) { error in
             XCTAssertEqual(error as? VenueBaseMap.LoadError, .notAFeatureCollection)
