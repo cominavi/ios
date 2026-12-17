@@ -110,7 +110,6 @@ final class MapScreenState {
     var gpsSession: GPSLocationSession?
     var locationBeforeManualPicker: LocatedMapUser?
     var isMapLegendExpanded = true
-    var selectedFacility: BigSightFacilityLocation?
     var selectedEventFeatureIDs: [String] = []
     /// The base map facility group that the user tapped on the vector map.
     var selectedVenueFacilityIDs: [String] = []

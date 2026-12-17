@@ -244,104 +244,14 @@ struct BigSightFacilityLocation: Identifiable, Equatable, Sendable {
         case cosplayArea
         case cosplayChanging
         case closedArea
-
-        var icon: BigSightMapIcon {
-            switch self {
-            case .conferenceTower: .conferenceTower
-            case .information, .internationalDesk: .information
-            case .restroom: .restroom
-            case .smokingArea: .smokingArea
-            case .bus: .bus
-            case .taxi: .taxi
-            case .train: .train
-            case .firstAid: .firstAidRoom
-            case .elevator: .elevator
-            case .escalator: .escalator
-            case .convenienceStore: .convenienceStore
-            case .food: .food
-            case .atm: .atm
-            case .entryGate: .entryGate
-            case .waitingArea: .waitingArea
-            case .ticketExchange: .ticketExchange
-            case .stairs: .stairs
-            case .cosplayArea: .cosplayArea
-            case .cosplayChanging: .cosplayChanging
-            case .closedArea: .closedArea
-            }
-        }
-
-        /// What the place is, in a few words. A facility's callout shows it
-        /// when the facility has no detail of its own.
-        var title: String {
-            switch self {
-            case .conferenceTower: String(localized: "Building")
-            case .information: String(localized: "Information")
-            case .internationalDesk: String(localized: "International Desk")
-            case .restroom: String(localized: "Restroom")
-            case .smokingArea: String(localized: "Smoking Area")
-            case .bus: String(localized: "Bus")
-            case .taxi: String(localized: "Taxi")
-            case .train: String(localized: "Station")
-            case .convenienceStore: String(localized: "Convenience Store")
-            case .food: String(localized: "Food")
-            case .atm: String(localized: "ATM")
-            case .firstAid: String(localized: "First Aid")
-            case .entryGate: String(localized: "Entry / Exit")
-            case .waitingArea: String(localized: "Waiting Area")
-            case .ticketExchange: String(localized: "Ticket Exchange")
-            case .elevator: String(localized: "Elevator")
-            case .escalator: String(localized: "Escalator")
-            case .stairs: String(localized: "Stairs")
-            case .cosplayArea: String(localized: "Cosplay Area")
-            case .cosplayChanging: String(localized: "Changing Room")
-            case .closedArea: String(localized: "Closed Area")
-            }
-        }
-
-        /// Landmarks and transport label from the campus overview on;
-        /// services label only once the user zooms in.
-        var labelsEarly: Bool {
-            switch self {
-            case .conferenceTower, .smokingArea, .bus, .taxi, .train, .closedArea: true
-            default: false
-            }
-        }
     }
 
     let id: String
     let name: String
     let kind: Kind
     let coordinate: GeographicCoordinate
-    /// Minor indoor services wait until the user has zoomed into the campus.
-    let minimumZoom: CGFloat
-    /// Upper cutoff for markers inside a calibrated venue footprint. Exterior
-    /// facilities remain visible at detailed zoom so the map never loses
-    /// nearby transport and campus infrastructure.
-    let maximumZoom: CGFloat
-    let detail: String?
-
-    init(
-        id: String,
-        name: String,
-        kind: Kind,
-        coordinate: GeographicCoordinate,
-        minimumZoom: CGFloat,
-        maximumZoom: CGFloat = 24,
-        detail: String? = nil
-    ) {
-        self.id = id
-        self.name = name
-        self.kind = kind
-        self.coordinate = coordinate
-        self.minimumZoom = minimumZoom
-        self.maximumZoom = maximumZoom
-        self.detail = detail
-    }
 
     var center: CGPoint { BigSightCampusLayout.project(coordinate) }
-
-    /// The one line under the name in the facility's callout.
-    var summary: String { detail ?? kind.title }
 }
 
 struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
@@ -934,10 +844,9 @@ enum BigSightCampusLayout {
         let openStreetMapFeatures =
             [connectingBridgeFeature]
             + BigSightPedestrianWayCatalog.features
-        let facilities = BigSightMapContextCatalog.facilities(
-            eventNumber: eventNumber,
-            venues: venues
-        )
+        // The stations frame the campus overview. MapLibre draws the
+        // facilities themselves from the base map.
+        let facilities = BigSightMapContextCatalog.permanentFacilities
         var bounds = venues.dropFirst().reduce(venues[0].bounds) { $0.union($1.bounds) }
         for point in connections.flatMap(\.points) {
             bounds = bounds.union(CGRect(x: point.x, y: point.y, width: 1, height: 1))

@@ -1,8 +1,8 @@
 import UIKit
 
 /// The cards at the top of the Map screen's trailing column: the genre
-/// legend, the facility callout and the callouts of the base map facilities
-/// and of the event layer features.
+/// legend and the callouts of the base map facilities and of the event
+/// layer features.
 /// Each is at most `ReadableWidth.floatingCard` wide, on a glass panel.
 
 // MARK: - Card
@@ -110,62 +110,6 @@ private func separator() -> UIView {
     line.translatesAutoresizingMaskIntoConstraints = false
     line.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
     return line
-}
-
-// MARK: - Facility
-
-/// A tapped facility on the raster map: its glyph, name and summary, and a
-/// close button.
-@MainActor
-final class MapFacilityCalloutView: MapCalloutCard {
-    var onClose: () -> Void = {}
-
-    private let icon = UIImageView()
-    private let name = wrappingLabel(UIActionButton.controlFont, color: .label)
-    private let summary = wrappingLabel(.preferredFont(forTextStyle: .footnote), color: .secondaryLabel)
-    private let text = UIStackView()
-    private let close = MapCalloutCloseButton()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        icon.contentMode = .scaleAspectFit
-        icon.tintColor = .label
-        icon.isAccessibilityElement = false
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        text.axis = .vertical
-        text.spacing = Spacing.xxSmall
-        text.alignment = .leading
-        text.addArrangedSubview(name)
-        text.addArrangedSubview(summary)
-        text.isAccessibilityElement = true
-        text.accessibilityTraits = .staticText
-        text.accessibilityIdentifier = "map-facility-callout"
-        close.accessibilityIdentifier = "map-facility-callout-close"
-        close.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
-
-        let row = UIStackView(arrangedSubviews: [icon, text, close])
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = Spacing.medium
-        row.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(row)
-        NSLayoutConstraint.activate([
-            icon.widthAnchor.constraint(equalToConstant: IconSize.row),
-            icon.heightAnchor.constraint(equalToConstant: IconSize.row),
-            row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Spacing.small),
-            row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Spacing.small),
-            row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Spacing.large),
-            row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-        ])
-    }
-
-    func update(_ facility: BigSightFacilityLocation) {
-        icon.image = facility.kind.icon.assetName.flatMap { UIImage(named: $0)?.withRenderingMode(.alwaysTemplate) }
-        icon.isHidden = icon.image == nil
-        name.text = facility.name
-        summary.text = facility.summary
-        text.accessibilityLabel = [facility.name, facility.summary].joined(separator: ", ")
-    }
 }
 
 // MARK: - Event feature
@@ -608,7 +552,6 @@ final class MapTrailingColumnView: MapPassthroughStackView {
     private var model: MapScreenModel { state.model }
 
     private let legend = MapLegendPanelView()
-    private let facility = MapFacilityCalloutView()
     private let venueFacilities = MapEventFeatureCalloutView()
     private let eventFeatures = MapEventFeatureCalloutView()
     /// Rechecks the event features as the clock passes a time window, as
@@ -623,11 +566,10 @@ final class MapTrailingColumnView: MapPassthroughStackView {
         axis = .vertical
         alignment = .trailing
         spacing = Spacing.small
-        for view in [legend, facility, venueFacilities, eventFeatures, controls] as [UIView] {
+        for view in [legend, venueFacilities, eventFeatures, controls] as [UIView] {
             addArrangedSubview(view)
         }
         legend.onToggle = { state.isMapLegendExpanded.toggle() }
-        facility.onClose = { state.selectedFacility = nil }
         venueFacilities.onClose = { state.selectedVenueFacilityIDs = [] }
         eventFeatures.onClose = { state.selectedEventFeatureIDs = [] }
         // The buttons lay out after the column; their frames count then.
@@ -661,13 +603,6 @@ final class MapTrailingColumnView: MapPassthroughStackView {
         legend.isHidden = !(isReady && showsLegend)
         if !legend.isHidden {
             legend.update(placements: model.genrePlacements, isExpanded: state.isMapLegendExpanded)
-        }
-
-        if let selected = state.selectedFacility, isReady {
-            facility.update(selected)
-            facility.isHidden = false
-        } else {
-            facility.isHidden = true
         }
 
         let maxHeight = calloutMaxHeight(showsLegend: showsLegend)

@@ -142,7 +142,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertLessThan(renderer.zoomFactor, 9)
         XCTAssertTrue(renderer.isPersistentOverlayVisible)
         XCTAssertGreaterThanOrEqual(renderer.persistentOverlayShapeCount, 3)
-        XCTAssertTrue(renderer.areMapIconsHiddenForSearch)
     }
 
     @MainActor
@@ -273,7 +272,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         )
 
         XCTAssertEqual(renderer.persistentOverlayShapeCount, 2)
-        XCTAssertTrue(renderer.areMapIconsHiddenForSearch)
 
         let bookmarks = [
             MapBookmark(
@@ -452,7 +450,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let renderer = UnifiedBigSightScene(campus: campus)
         // No fade: the badges go at once.
         renderer.reduceMotion = true
-        renderer.drawsFacilitiesFromVectorMap = true
         let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         view.presentScene(renderer)
         // The test asks for the frames itself.
@@ -1241,57 +1238,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
             0,
             accuracy: 0.000_001
         )
-    }
-
-    @MainActor
-    func testExteriorFacilityRemainsVisibleAtMaximumDetailZoom() async throws {
-        let baseCampus = makeGeographicCampus()
-        let venue = try XCTUnwrap(baseCampus.venues.first)
-        let indoorPoint = venue.center
-        let exteriorPoint = CGPoint(
-            x: venue.bounds.maxX + 20,
-            y: venue.bounds.midY
-        )
-        let indoorFacility = BigSightFacilityLocation(
-            id: "indoor-information",
-            name: "Indoor Information",
-            kind: .information,
-            coordinate: BigSightCampusLayout.coordinate(from: indoorPoint),
-            minimumZoom: 0,
-            maximumZoom: 24
-        )
-        let taxiStand = BigSightFacilityLocation(
-            id: "taxi-stand",
-            name: "Taxi Stand",
-            kind: .taxi,
-            coordinate: BigSightCampusLayout.coordinate(from: exteriorPoint),
-            minimumZoom: 0,
-            maximumZoom: 24
-        )
-        let campus = BigSightCampusScene(
-            id: baseCampus.id,
-            venues: baseCampus.venues,
-            connections: [],
-            facilities: [indoorFacility, taxiStand],
-            bounds: baseCampus.bounds.union(
-                CGRect(x: exteriorPoint.x - 10, y: exteriorPoint.y - 10, width: 20, height: 20)
-            )
-        )
-        let renderer = UnifiedBigSightScene(campus: campus)
-        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        view.presentScene(renderer)
-        try await Task.sleep(for: .milliseconds(30))
-
-        renderer.zoom(
-            by: 40,
-            around: CGPoint(x: view.bounds.midX, y: view.bounds.midY),
-            in: view
-        )
-        renderer.didFinishUpdate()
-
-        XCTAssertGreaterThan(renderer.zoomFactor, 24)
-        XCTAssertFalse(renderer.isFacilityMarkerVisible(id: indoorFacility.id))
-        XCTAssertTrue(renderer.isFacilityMarkerVisible(id: taxiStand.id))
     }
 
     @MainActor

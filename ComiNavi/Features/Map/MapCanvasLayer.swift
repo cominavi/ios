@@ -73,11 +73,9 @@ struct MapCanvasLayer: View {
                     eventDay: state.eventLayerDay,
                     onSelectEventFeature: { ids in
                         state.selectedEventFeatureIDs = ids
-                        if !ids.isEmpty { state.selectedFacility = nil }
                     },
                     onSelectVenueFacilities: { ids in
                         state.selectedVenueFacilityIDs = ids
-                        if !ids.isEmpty { state.selectedFacility = nil }
                     },
                     onHiddenVenueFacilitiesChange: { state.hiddenVenueFacilityIDs = $0 },
                     onViewportChange: model.updateViewport,
@@ -89,17 +87,6 @@ struct MapCanvasLayer: View {
                     onSelectTable: model.select(table:preferredSubspace:),
                     onSelectLocatedUser: {
                         state.showsCurrentLocation = true
-                    },
-                    onSelectFacility: { facility in
-                        state.selectedFacility = facility
-                        if facility != nil {
-                            // The callout sits where the keyboard would
-                            // cover it, so close the search keyboard.
-                            UIApplication.shared.sendAction(
-                                #selector(UIResponder.resignFirstResponder),
-                                to: nil, from: nil, for: nil
-                            )
-                        }
                     },
                     onLocate: { mapID, point, table, subspace in
                         state.activateManualLocationModeForMapPress()

@@ -362,128 +362,21 @@ final class BigSightCampusLayoutTests: XCTestCase {
                 hall(id: 2, name: "西12", mapName: "W12"),
             ]))
 
-        XCTAssertEqual(campus.facilities.count, 54)
+        XCTAssertEqual(campus.facilities.count, BigSightMapContextCatalog.permanentFacilities.count)
         XCTAssertEqual(Set(campus.facilities.map(\.id)).count, campus.facilities.count)
         XCTAssertTrue(campus.facilities.allSatisfy { campus.bounds.contains($0.center) })
         XCTAssertEqual(
-            campus.facilities.first { $0.id == "tokyo-big-sight-station" }?.kind.icon,
+            campus.facilities.first { $0.id == "tokyo-big-sight-station" }?.kind,
             .train
         )
         XCTAssertEqual(
-            campus.facilities.first { $0.id == "general-information" }?.kind.icon,
+            campus.facilities.first { $0.id == "general-information" }?.kind,
             .information
         )
         XCTAssertNotNil(campus.facilities.first { $0.id == "kokusai-tenjijo-station" })
         XCTAssertNotNil(campus.facilities.first { $0.id == "lawson-kokusai-station" })
         XCTAssertNotNil(campus.facilities.first { $0.id == "big-sight-atm" })
         XCTAssertFalse(campus.facilities.contains { $0.id.hasPrefix("c108-") })
-    }
-
-    func testC108ContextCoversEveryRequestedBehaviorAndFacilityClass() throws {
-        let campus = try XCTUnwrap(
-            makeCampus(
-                [
-                    hall(id: 1, name: "東123", mapName: "E123"),
-                    hall(id: 2, name: "東7", mapName: "E7"),
-                    hall(id: 3, name: "西12", mapName: "W12"),
-                    hall(id: 4, name: "南12", mapName: "S12"),
-                ], eventNumber: 108))
-
-        XCTAssertEqual(Set(campus.facilities.map(\.id)).count, campus.facilities.count)
-        XCTAssertTrue(campus.facilities.allSatisfy { campus.bounds.contains($0.center) })
-
-        let requiredKinds: [BigSightFacilityLocation.Kind] = [
-            .restroom,
-            .convenienceStore,
-            .food,
-            .atm,
-            .train,
-            .information,
-            .internationalDesk,
-            .firstAid,
-            .entryGate,
-            .waitingArea,
-            .ticketExchange,
-            .elevator,
-            .escalator,
-            .stairs,
-            .cosplayArea,
-            .cosplayChanging,
-            .closedArea,
-        ]
-        for kind in requiredKinds {
-            XCTAssertTrue(
-                campus.facilities.contains { $0.kind == kind },
-                "Missing required C108 facility class: \(kind)"
-            )
-        }
-
-        let requiredIDs: Set<String> = [
-            "kokusai-tenjijo-station",
-            "lawson-kokusai-station",
-            "big-sight-atm",
-            "east1-restroom-outer",
-            "east1-restroom-galleria",
-            "west-atrium-restroom",
-            "south-concourse-restroom",
-            "east7-restroom",
-            "east8-restroom",
-            "c108-east-waiting-restroom",
-            "c108-west-waiting-restroom",
-            "c108-east-entry",
-            "c108-west-south-entry",
-            "c108-afternoon-entry",
-            "c108-qr-exchange-station",
-            "c108-qr-exchange-entrance",
-            "c108-cosplay-early-tft",
-            "c108-west-information",
-            "c108-west-international",
-            "c108-east-international",
-            "c108-conference-first-aid",
-            "c108-west-first-aid",
-            "c108-south-first-aid",
-            "c108-cosplay-east8",
-            "c108-cosplay-east7-outdoor",
-            "c108-cosplay-garden",
-            "c108-cosplay-rooftop",
-            "c108-cosplay-changing-women",
-            "c108-cosplay-changing-men",
-            "c108-east456-closed",
-            "east1-elevator-west",
-            "east1-escalator-west",
-            "east1-elevator-east",
-            "east1-escalator-east",
-            "east1-stairs-east",
-        ]
-        let actualIDs = Set(campus.facilities.map(\.id))
-        XCTAssertTrue(
-            requiredIDs.isSubset(of: actualIDs),
-            "Missing IDs: \(requiredIDs.subtracting(actualIDs))")
-        XCTAssertNil(campus.facilities.first { $0.id == "c108-east123-closed" })
-        XCTAssertEqual(campus.facilities.count, 77)
-        // cominavi/cominavi#74: parking, the cruise terminal, pharmacies, and
-        // distant restaurants are not part of the curated set.
-        let removedIDs: Set<String> = [
-            "east-parking-entrance",
-            "conference-tower-underground-parking",
-            "ariake-passenger-terminal",
-            "wanza-pharmacy-tft",
-            "food-tft",
-        ]
-        XCTAssertTrue(removedIDs.isDisjoint(with: actualIDs))
-        let closedHalls = try XCTUnwrap(campus.facilities.first { $0.id == "c108-east456-closed" })
-        XCTAssertTrue(closedHalls.detail?.contains("2026") == true)
-
-        XCTAssertGreaterThanOrEqual(campus.facilities.filter { $0.kind == .restroom }.count, 19)
-        XCTAssertGreaterThanOrEqual(
-            campus.facilities.filter { $0.kind == .convenienceStore }.count, 11)
-        XCTAssertGreaterThanOrEqual(campus.facilities.filter { $0.kind == .atm }.count, 5)
-        XCTAssertGreaterThanOrEqual(campus.facilities.filter { $0.kind == .train }.count, 2)
-        XCTAssertTrue(
-            campus.facilities.filter { $0.kind == .firstAid }.allSatisfy {
-                $0.detail?.localizedCaseInsensitiveContains("ambulance") == true
-            })
-
     }
 
     func testTaxiStandRemainsOutsideCalibratedVenueFootprints() throws {
@@ -502,77 +395,6 @@ final class BigSightCampusLayoutTests: XCTestCase {
         XCTAssertFalse(
             campus.venues.contains { $0.contains(campusPoint: taxiStand.center) }
         )
-    }
-
-    func testEastHallOneVerticalAccessFollowsCalibratedVenueArtwork() throws {
-        let campus = try XCTUnwrap(
-            makeCampus(
-                [
-                    hall(id: 1, name: "東123", mapName: "E123")
-                ], eventNumber: 108))
-        let venue = try XCTUnwrap(campus.venues.first)
-        let accessIDs: Set<String> = [
-            "east1-elevator-west",
-            "east1-escalator-west",
-            "east1-elevator-east",
-            "east1-escalator-east",
-            "east1-stairs-east",
-        ]
-        let access = campus.facilities.filter { accessIDs.contains($0.id) }
-
-        XCTAssertEqual(access.count, accessIDs.count)
-        XCTAssertTrue(
-            access.allSatisfy { venue.bounds.insetBy(dx: -0.5, dy: -0.5).contains($0.center) })
-        XCTAssertTrue(access.allSatisfy { [.elevator, .escalator, .stairs].contains($0.kind) })
-        XCTAssertTrue(
-            access.allSatisfy {
-                $0.detail?.localizedCaseInsensitiveContains("staff") == true
-                    || $0.detail?.localizedCaseInsensitiveContains("direction") == true
-            })
-
-        let expectedNormalizedPositions: [String: CGPoint] = [
-            "east1-elevator-west": CGPoint(x: 0.675, y: 0.970),
-            "east1-escalator-west": CGPoint(x: 0.705, y: 0.970),
-            "east1-elevator-east": CGPoint(x: 0.945, y: 0.960),
-            "east1-escalator-east": CGPoint(x: 0.970, y: 0.960),
-            "east1-stairs-east": CGPoint(x: 0.982, y: 0.500),
-        ]
-        let inverseVenueTransform = venue.transform.inverted()
-        for facility in access {
-            let local = facility.center.applying(inverseVenueTransform)
-            let normalized = CGPoint(
-                x: local.x / venue.scene.size.width,
-                y: local.y / venue.scene.size.height
-            )
-            let expected = try XCTUnwrap(expectedNormalizedPositions[facility.id])
-            XCTAssertEqual(normalized.x, expected.x, accuracy: 0.000_001)
-            XCTAssertEqual(normalized.y, expected.y, accuracy: 0.000_001)
-        }
-    }
-
-    @MainActor
-    func testTappingAFacilityIconSelectsThatFacility() throws {
-        let campus = try XCTUnwrap(
-            makeCampus(
-                [
-                    hall(id: 1, name: "東123", mapName: "E123"),
-                    hall(id: 2, name: "西12", mapName: "W12"),
-                ], eventNumber: 108))
-        let renderer = UnifiedBigSightScene(campus: campus)
-        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        view.presentScene(renderer)
-
-        XCTAssertTrue(renderer.isFacilityMarkerVisible(id: "c108-east-entry"))
-        let point = try XCTUnwrap(renderer.facilityMarkerViewPoint(id: "c108-east-entry"))
-        guard case .facility(let facility) = renderer.hit(at: point, in: view) else {
-            return XCTFail("A tap on a facility icon should select the facility")
-        }
-        XCTAssertEqual(facility.id, "c108-east-entry")
-        XCTAssertEqual(facility.summary, facility.detail)
-
-        let tower = try XCTUnwrap(campus.facilities.first { $0.id == "conference-tower" })
-        XCTAssertNil(tower.detail)
-        XCTAssertEqual(tower.summary, tower.kind.title)
     }
 
     private func makeCampus(

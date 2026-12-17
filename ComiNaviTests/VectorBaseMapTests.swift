@@ -640,42 +640,6 @@ final class VectorBaseMapTests: XCTestCase {
 
     // MARK: Scene
 
-    @MainActor
-    func testFacilityIconsStayUntilTheBaseMapHasFacilities() {
-        let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
-            id: .init(day: 1, mapIDs: []),
-            venues: [],
-            connections: [],
-            facilities: BigSightMapContextCatalog.permanentFacilities,
-            bounds: CGRect(x: -2_000, y: -2_000, width: 4_000, height: 4_000)
-        ))
-        let rasterCount = renderer.visibleFacilityMarkerCount
-        XCTAssertGreaterThan(rasterCount, 0)
-        renderer.drawsFacilitiesFromVectorMap = true
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
-    }
-
-    /// A scene made for a base map with facilities builds no facility
-    /// icons, and builds them all when the base map stops drawing them.
-    @MainActor
-    func testASceneBuildsFacilityIconsOnlyWhenItDrawsThem() {
-        let campus = BigSightCampusScene(
-            id: .init(day: 1, mapIDs: []),
-            venues: [],
-            connections: [],
-            facilities: BigSightMapContextCatalog.permanentFacilities,
-            bounds: CGRect(x: -2_000, y: -2_000, width: 4_000, height: 4_000)
-        )
-        let raster = UnifiedBigSightScene(campus: campus)
-        let renderer = UnifiedBigSightScene(campus: campus, drawsFacilitiesFromVectorMap: true)
-        XCTAssertEqual(renderer.facilityMarkerCount, 0)
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
-        renderer.drawsFacilitiesFromVectorMap = false
-        XCTAssertEqual(renderer.facilityMarkerCount, campus.facilities.count)
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, raster.visibleFacilityMarkerCount)
-        XCTAssertGreaterThan(renderer.visibleFacilityMarkerCount, 0)
-    }
-
     func testFacilitiesInTheBaseMapAreDetected() throws {
         let facility: [String: Any] = ["type": "Feature", "properties": ["class": "facility"], "geometry": NSNull()]
         let hall: [String: Any] = ["type": "Feature", "properties": ["class": "hall"], "geometry": NSNull()]
