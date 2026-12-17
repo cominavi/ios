@@ -2,7 +2,8 @@ import AuthenticationServices
 import SwiftUI
 
 /// The Profile tab: the account row, then notifications, favorites, Comiket
-/// tools, general settings and support as plain system rows.
+/// tools (cards for the four tools of the day), general settings and
+/// support as system rows.
 struct ProfileRootScreen: View {
     let catalogLibrary: CatalogLibrary
     let sharedLocationInbox: SharedLocationInbox
@@ -15,6 +16,10 @@ struct ProfileRootScreen: View {
     @State private var checklist: ComiketChecklistStore?
     @State private var storageBytes: Int64?
     @State private var presentedSheet: Sheet?
+    /// The tool card the person opened. The cards are buttons, not
+    /// `NavigationLink`s: a link in a list row draws the list's own chevron
+    /// beside the card.
+    @State private var openTool: ProfileTool?
     @StateObject private var circlemsLinkViewModel = SignInViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -188,6 +193,9 @@ struct ProfileRootScreen: View {
         .task {
             showsTestBuildSection = await TestBuildSection.isShown()
         }
+        .navigationDestination(item: $openTool) { tool in
+            toolScreen(tool)
+        }
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
             case .signIn:
@@ -355,33 +363,80 @@ struct ProfileRootScreen: View {
     }
 
     @ViewBuilder
+    private func toolScreen(_ tool: ProfileTool) -> some View {
+        switch tool {
+        case .checklist:
+            if let checklist {
+                ComiketChecklistScreen(store: checklist)
+            }
+        case .gettingThere:
+            ComiketGettingThereScreen()
+        case .officialLinks:
+            ComiketOfficialLinksScreen(edition: edition)
+        case .printableMap:
+            if let dataSource {
+                FavoriteMapPDFScreen(dataSource: dataSource, colorLabelStore: colorLabels)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var toolsSection: some View {
         Section {
-            if let checklist {
-                NavigationLink {
-                    ComiketChecklistScreen(store: checklist)
-                } label: {
-                    LabeledContent {
-                        Text("\(checklist.completedCount) of \(checklist.totalCount)", tableName: "Profile")
-                            .monospacedDigit()
+            // The four tools people open on the day are cards that show
+            // their state, not settings rows (owner feedback 2026-12-18,
+            // W8.6: Profile need not be a stock Settings list).
+            ProfileToolCardGrid {
+                if let checklist {
+                    Button {
+                        openTool = .checklist
                     } label: {
-                        ProfileRowLabel(Text("Day-of Checklist", tableName: "Profile"), systemImage: "checklist")
+                        ProfileToolCard(
+                            title: Text("Day-of Checklist", tableName: "Profile"),
+                            systemImage: "checklist",
+                            status: Text("\(checklist.completedCount) of \(checklist.totalCount)", tableName: "Profile"),
+                            progress: checklist.totalCount > 0
+                                ? Double(checklist.completedCount) / Double(checklist.totalCount)
+                                : nil
+                        )
                     }
+                    .accessibilityIdentifier("profile-checklist")
                 }
-                .accessibilityIdentifier("profile-checklist")
+                Button {
+                    openTool = .gettingThere
+                } label: {
+                    ProfileToolCard(
+                        title: Text("Getting to Big Sight", tableName: "Profile"),
+                        systemImage: "tram"
+                    )
+                }
+                .accessibilityIdentifier("profile-getting-there")
+                Button {
+                    openTool = .officialLinks
+                } label: {
+                    ProfileToolCard(
+                        title: Text("Official Links", tableName: "Profile"),
+                        systemImage: "safari"
+                    )
+                }
+                .accessibilityIdentifier("profile-official-links")
+                Button {
+                    openTool = .printableMap
+                } label: {
+                    ProfileToolCard(
+                        title: Text("Printable Map", tableName: "Profile"),
+                        systemImage: "printer"
+                    )
+                }
+                .disabled(dataSource == nil)
+                .accessibilityIdentifier("profile-favorite-map")
             }
-            NavigationLink {
-                ComiketGettingThereScreen()
-            } label: {
-                ProfileRowLabel(Text("Getting to Big Sight", tableName: "Profile"), systemImage: "tram")
-            }
-            .accessibilityIdentifier("profile-getting-there")
-            NavigationLink {
-                ComiketOfficialLinksScreen(edition: edition)
-            } label: {
-                ProfileRowLabel(Text("Official Links", tableName: "Profile"), systemImage: "safari")
-            }
-            .accessibilityIdentifier("profile-official-links")
+        } header: {
+            ProfileSeparatedText(parts: [String(localized: "Comiket Tools", table: "Profile"), eventName ?? ""])
+        }
+        // Notices and Color Labels stay rows, in a card of their own under
+        // the tool cards: a row under a clear grid row lost its top corners.
+        Section {
             if let edition, !edition.notices.isEmpty {
                 NavigationLink {
                     ComiketNoticesScreen(edition: edition)
@@ -408,22 +463,11 @@ struct ProfileRootScreen: View {
                 .accessibilityElement(children: .combine)
             }
             NavigationLink {
-                if let dataSource {
-                    FavoriteMapPDFScreen(dataSource: dataSource, colorLabelStore: colorLabels)
-                }
-            } label: {
-                ProfileRowLabel(Text("Printable Map", tableName: "Profile"), systemImage: "printer")
-            }
-            .disabled(dataSource == nil)
-            .accessibilityIdentifier("profile-favorite-map")
-            NavigationLink {
                 FavoriteColorLabelsScreen(store: colorLabels)
             } label: {
                 ProfileRowLabel(Text("Color Labels", tableName: "Profile"), systemImage: "tag")
             }
             .accessibilityIdentifier("profile-favorite-color-labels")
-        } header: {
-            ProfileSeparatedText(parts: [String(localized: "Comiket Tools", table: "Profile"), eventName ?? ""])
         }
     }
 
@@ -785,4 +829,12 @@ struct ProfileRowLabel: View {
     }
 
     static let glyphShare: CGFloat = 0.58
+}
+
+/// A tool card on the Profile root and the page it opens.
+enum ProfileTool: Hashable {
+    case checklist
+    case gettingThere
+    case officialLinks
+    case printableMap
 }

@@ -73,11 +73,8 @@ Measurements for iPhone 17 Pro (402 × 874 pt) at the default text size; also ch
 | | | Notification Settings / 通知設定 | `bell` | "On" / 「オン」, "Off" / 「オフ」 | push §4.7.2 |
 | 4 | Favorites · C104 / お気に入り・C104 | Copy Favorites to Circle.ms / お気に入りをCircle.msにコピー | `arrow.triangle.2.circlepath` | subtitle: "On" / 「オン」, "Off" / 「オフ」, "Not linked" / 「未連携」, "Needs sign-in again" / 「再ログインが必要」 | push §4.8 |
 | | | Find Circles from X / Xのフォローからサークルを探す | `person.2` | subtitle: "18 found · Yesterday" / 「18件・昨日」 after a search, the day written as on the X page ("Today", "Yesterday", then "Aug 2"); "Searching… 1,240" / 「検索中…1,240」 while running; "Not searched yet" / 「まだ検索していません」 | push §4.9 |
-| 5 | Comiket Tools · C104 / お役立ち・C104 | Day-of Checklist / 当日チェックリスト | `checklist` | "3 of 12" / 「12件中3件」 | push §4.11 |
-| | | Getting to Big Sight / ビッグサイトへの行き方 | `tram` | — | push §4.11 |
-| | | Official Links / 公式リンク | `safari` | — | push §4.11 |
-| | | Notices / お知らせ | `megaphone` | count; without notices, a subtitle saying when they come and no chevron | push §4.11 (only with notices) |
-| | | Printable Map / 印刷用マップ (off without a catalog) | `printer` | — | push §4.10 |
+| 5 | Comiket Tools · C104 / お役立ち・C104 | **Tool cards** (§4.1.4), two columns: Day-of Checklist / 当日チェックリスト (`checklist`, "3 of 12" / 「12件中3件」 and a progress bar), Getting to Big Sight / ビッグサイトへの行き方 (`tram`), Official Links / 公式リンク (`safari`), Printable Map / 印刷用マップ (`printer`, dimmed without a catalog) | — | chevron on each card | push §4.11, §4.10 |
+| 5b | — | Notices / お知らせ | `megaphone` | count; without notices, a subtitle saying when they come and no chevron | push §4.11 (only with notices) |
 | | | Color Labels / 色ラベル | `tag` | — | push §4.10 |
 | 6 | General / 一般 | Check Clipboard for Links / コピーしたリンクを確認 | `doc.on.clipboard` | `Toggle` | — |
 | | | Open a Copied Link / コピーしたリンクを開く | `link` | the system Paste control: "Paste" in the accent colour on a grey capsule, as tall as the switch above, with a 44 pt hit area; while the clipboard holds no text only the word dims and the capsule stays; from xxxLarge text the capsule goes under the title | pastes and opens the location link |
@@ -120,6 +117,14 @@ A real `NavigationLink` row in its own section, like the Apple Account row in Se
   3. Otherwise: "Name, photo and sign-in" / 「名前・写真・ログイン」.
 - While the profile is loading for the first time: the real row with placeholder text and a placeholder avatar, `.redacted(reason: .placeholder)`, so its height does not change when the profile arrives; the row is still tappable.
 - The avatar keeps its last image while it reloads (no placeholder flash), and its cache key is the avatar URL, not the profile revision, so a name change does not re-download it (audit C1).
+
+#### 4.1.4 Tool cards
+
+The owner asked for components made for the app where a stock row only names a page (feedback 2026-12-18, W8.6: "you don't have to build everything from native components"). The four tools people open on the day are cards in a two-column grid, one column at accessibility text sizes (`ProfileToolCardGrid`, `ProfileToolCard`). The grid is a list row of its own with no row background, so the cards sit on the grouped background as the account card does; Notices and Color Labels stay rows, in a section of their own under it, because a row under a clear grid row lost its top corners.
+
+- Card: `secondarySystemGroupedBackground`, continuous radius 24 (`Radius.panel`), 12 pt padding, at least 112 pt tall. Top: the glyph on a 32 pt plate tinted with the accent at 14 %, the glyph 58 % of the plate in the accent (the row plate rule of §2), and a `.footnote` `chevron.right` in `.tertiary` at the trailing edge. Bottom: the title in `.body.semibold`, wrapping; under it the state in `.footnote` secondary, and for the checklist a `ProgressView(value:)` in the accent.
+- Each card is one `Button` that sets the opened tool, which a `navigationDestination(item:)` on the list pushes (a `NavigationLink` in a list row draws the list's own chevron beside the card), and one accessibility element ("Day-of Checklist, 3 of 12"); it dims to 60 % while pressed and to 45 % when off (Printable Map without a catalog). The accessibility identifiers are those of the former rows.
+- Settings stay rows: a value that is changed in place (toggles, pickers) is a row of a `List`, as in Settings.
 
 ### 4.2 Account
 
@@ -558,6 +563,7 @@ The v1 Profile works without these; each row says what v1 does.
 
 84. **Find Circles from X shows its next steps on the page, not in a menu.** The ••• menu held Search Again, Change Account… and Clear Results, and on an empty result the owner found no way on (feedback 2026-12-18, W8.10: "don't put it in the ••• menu, nobody finds it there"). The two next steps are chips under the summary, where the eye already is; Clear Results, the rare and destructive one, is the last row of the page. The searching state and the empty result are designed cards (W8.8), in the direction of W8.6: Profile uses its own components where a stock list row only states a value.
 
+85. **The tools of the day are cards on the Profile root.** The owner saw a Settings list where the Profile tab should help on the day (feedback 2026-12-18, W8.6). The checklist's progress, and the three pages people open in the hall, are cards a thumb finds without reading a list; the rows that change a setting stay rows.
 
 ## 9. Open questions
 
