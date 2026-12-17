@@ -1,13 +1,15 @@
 What's new in this build:
-- Comic Market 109 (December 29–31): the catalog and the hall maps for East 1–3, East 7, West and South.
-- New map: the venue map now shows each floor of the halls.
-- A downloaded catalog opens at once, also with a slow connection.
-- Invite-only entries offer Sign in with Apple beside Google. If an account is not on the invite list, the app explains why.
-- Shared Plans sync safely after a member is removed and added again. Edits made in between are kept for export.
-- Large Shared Plans open faster.
-- Map: combined booths show their exact halls, each hall shows its match count, and markers stay clear of the map controls.
-- Profile: clearer pages to copy favorites to Circle.ms and to delete an account.
-- Explore: no loading flash when you switch days, and buttons and chips have consistent sizes.
-- Catalog downloads are more reliable, and the app uses less power in Low Power Mode.
+- Map: a tap on a booth or a place opens a card at the bottom of the screen. The card keeps the place in view and shows only the times of the shown day.
+- Map: a tap on a table works in every hall, and the hall chip follows the map.
+- Map: toilets, entrances, stairs and other facilities have pictograms. Doorways show as gaps in the walls.
+- Map: block letters stand at both ends of each row of tables, with one size in each hall.
+- Map: walkways around the East halls, the East parking lot and the station. Routes follow the walkways and keep left. Where a route changes floor, one mark shows the floor.
+- Map: cosplay areas, the QR code exchange and the Ariake station have their correct places.
+- Circle details: "Add to Plan" is the main button. Copying a space code gives a stronger vibration.
+- Shared Plans: calmer item rows with clear statuses, a confirmation before "Sold out", and a separate page to invite people.
+- Profile: clearer tool cards, a search for circles from X, a report form, and a Data section in Licenses.
+- Clearer wording in many places, in every language.
+
+Please check: copy a space code on a circle's page and tell us if you feel the vibration.
 
 App Review demo: tap the ComiNavi logo 10 times on the sign-in screen, then choose “Continue with demo data” to download and explore a C104 sample catalog without a Circle.ms account.

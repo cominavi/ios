@@ -11984,7 +11984,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフライン・%lld件の変更はオンライン後に共有"
+            "value" : "オフライン・%lld件の変更はオンラインになると共有"
           }
         },
         "ko" : {
