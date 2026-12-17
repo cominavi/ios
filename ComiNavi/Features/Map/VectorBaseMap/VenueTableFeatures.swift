@@ -676,9 +676,10 @@ enum VenueTableFeatures {
     /// One letter serves both runs of a block across an aisle (cominavi/cominavi#107
     /// review of the West halls): two letters of one block closer than
     /// `aisleShare`, at the ends of two runs across an aisle or a gap in a
-    /// wall row, become one letter in the middle when it is free and nearest
-    /// to its block there (`moving`); otherwise one of them goes, the one
-    /// whose run has another letter if there is one.
+    /// wall row, become one letter: in the middle when it is free, nearest
+    /// to its block, and on a line with as many letters of the aisle as
+    /// either of the two (`moving`); otherwise the one on the aisle's line
+    /// stays, or, when neither is, the one whose run has no other letter.
     private static func mergedAcrossAisles(
         _ chosen: [(run: Int, candidate: Int, center: CGPoint)],
         runs: [LabelRun],
@@ -707,12 +708,33 @@ enum VenueTableFeatures {
                     let radius = clearance(em: em, characters: run.text.count)
                     let middle = CGPoint(x: one.center.x + gap.dx / 2, y: one.center.y + gap.dy / 2)
                     let rest = without([one.center, other.center])
-                    if moving, isFree(LabelCircle(center: middle, radius: radius), rooms: run.rooms, index: index, placed: rest),
-                        index.nearestBlock(to: middle, within: 30) == run.blockID
-                    {
+                    // The letters of other blocks in this aisle that stand on
+                    // one line with a point, across the run's way.
+                    let way = run.candidates[one.candidate].direction
+                    let reach = clearance(em: em, characters: 1)
+                    func inLine(_ point: CGPoint) -> Int {
+                        result.indices.filter { k in
+                            guard k != i, k != j, runs[result[k].run].blockID != run.blockID else { return false }
+                            let offset = CGVector(dx: result[k].center.x - point.x, dy: result[k].center.y - point.y)
+                            let along = offset.dx * way.dx + offset.dy * way.dy
+                            let across = offset.dx * way.dy - offset.dy * way.dx
+                            return abs(along) < reach && abs(across) < 30
+                        }.count
+                    }
+                    let middleFits =
+                        moving && isFree(LabelCircle(center: middle, radius: radius), rooms: run.rooms, index: index, placed: rest)
+                        && index.nearestBlock(to: middle, within: 30) == run.blockID
+                    let keepOne = inLine(one.center)
+                    let keepOther = inLine(other.center)
+                    if middleFits, inLine(middle) >= max(keepOne, keepOther) {
                         placed = rest + [LabelCircle(center: middle, radius: radius)]
                         result[i].center = middle
                         result.remove(at: j)
+                    } else if keepOne != keepOther {
+                        // Keep the letter that stands on its aisle's line.
+                        let drop = keepOne > keepOther ? j : i
+                        placed = without([result[drop].center])
+                        result.remove(at: drop)
                     } else {
                         // Keep the letter whose run has no other one.
                         let oneAlone = !result.indices.contains { $0 != i && result[$0].run == one.run }
