@@ -7,9 +7,8 @@ import OSLog
 /// catalog hall, the affine transform from the catalog's high-resolution map
 /// units (`ComiketLayoutWC.xpos2`/`ypos2`) to longitude and latitude.
 ///
-/// Every table on the map is placed through it, and
-/// nothing reads the hand calibration in `BigSightCampusLayout`. The
-/// reference implementation is `table_transform` in
+/// Every table on the map is placed through it: a Comiket without one has
+/// no map (`BigSightCampusLayout.make`). The reference implementation is `table_transform` in
 /// `Tools/MapPreview/mapdata.py` (and `tableTransform` in its page); the tests
 /// compare the two on sample tables.
 struct TableRegistration: Equatable, Sendable {

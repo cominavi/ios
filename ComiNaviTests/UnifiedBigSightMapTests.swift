@@ -336,31 +336,17 @@ final class UnifiedBigSightMapTests: XCTestCase {
     }
 
     func testCampusBoundaryAllowsOneHundredAdditionalMetersNorth() throws {
-        let hall = UFDSchema.DayHall(
-            id: "east-123",
-            name: "東123",
-            mapName: "E123",
-            externalMapId: 1,
-            externalCorrespondingFloorId: 1,
-            areas: []
-        )
-        let scene = CatalogMapScene(
-            id: .init(day: 1, mapID: 1),
-            name: "E123",
-            size: CGSize(width: 4_680, height: 1_680),
-            tableSize: CGSize(width: 40, height: 40),
-            tables: []
-        )
+        let (halls, scenes) = VenueTablePlacementTests.c108Scenes()
         let campus = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: 104,
-                day: 1,
-                halls: [hall],
-                scenes: [1: scene]
+                day: 1, halls: halls, scenes: scenes,
+                registration: try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
             )
         )
 
-        var occupiedBounds = try XCTUnwrap(campus.venues.first).bounds
+        var occupiedBounds = campus.venues.dropFirst().reduce(try XCTUnwrap(campus.venues.first).bounds) {
+            $0.union($1.bounds)
+        }
         for point in BigSightCampusLayout.walkwayCorners.map(BigSightCampusLayout.project) {
             occupiedBounds = occupiedBounds.union(
                 CGRect(x: point.x, y: point.y, width: 1, height: 1)

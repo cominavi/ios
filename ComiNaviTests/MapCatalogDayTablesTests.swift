@@ -52,7 +52,7 @@ final class MapCatalogDayTablesTests: XCTestCase {
         let absent: [Int: Set<String>] = [1: ["ふ"], 2: ["つ", "B", "n", "o", "シ", "ヲ"]]
         let everyAbsent = absent.values.reduce(into: Set<String>()) { $0.formUnion($1) }
         for (day, names) in absent {
-            let (_, vector) = try await VenueTablePlacementTests.c104Campuses(day: day)
+            let vector = try await VenueTablePlacementTests.c104Campus(day: day)
             let tables = vector.venues.flatMap(\.scene.tables)
             let drawn = Set(tables.map { VenueTableFeatures.displayName(forBlock: $0.blockName) })
             XCTAssertEqual(everyAbsent.subtracting(drawn), names, "tables, day \(day)")
@@ -70,8 +70,8 @@ final class MapCatalogDayTablesTests: XCTestCase {
 
     /// The same on C108, when the collector's seed is beside the checkout.
     func testC108SecondDayLeavesOutItsAbsentBlocks() async throws {
-        let (_, first) = try await VenueTablePlacementTests.c108Campuses(day: 1)
-        let (_, second) = try await VenueTablePlacementTests.c108Campuses(day: 2)
+        let first = try await VenueTablePlacementTests.c108Campus(day: 1)
+        let second = try await VenueTablePlacementTests.c108Campus(day: 2)
         func counts(_ campus: BigSightCampusScene) -> [String: Int] {
             Dictionary(grouping: campus.venues.flatMap(\.scene.tables), by: \.blockName).mapValues(\.count)
         }

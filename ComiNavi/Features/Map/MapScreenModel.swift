@@ -214,14 +214,12 @@ final class MapScreenModel {
     /// shows no level switcher.
     @ObservationIgnored let levelResolver: VenueLevelResolver?
     @ObservationIgnored private let levelDefaults: UserDefaults
-    /// How venues and tables are placed: the catalog's registration of the
-    /// Comiket (`MapCatalog.tableRegistration`), unless a test sets one.
-    @ObservationIgnored private let placementSource: VenuePlacementSource
+    /// What places the venues and their tables: the catalog's registration
+    /// of the Comiket (`MapCatalog.tableRegistration`), unless a test sets
+    /// one.
+    @ObservationIgnored private let registration: TableRegistration?
     /// Whether the app can place this Comiket's venue at all.
-    private var hasMap: Bool {
-        if case .registration(nil) = placementSource { return false }
-        return true
-    }
+    private var hasMap: Bool { registration != nil }
     static let venueLevelDefaultsKey = "cominavi.map.venueLevel"
     @ObservationIgnored private let artworkCache = NSCache<NSNumber, CGImage>()
     @ObservationIgnored private var sceneCache: [CatalogMapScene.ID: CatalogMapScene] = [:]
@@ -278,14 +276,14 @@ final class MapScreenModel {
         primarySharedPlanProvider: (any PrimarySharedPlanCircleProviding)? = nil,
         levelResolver: VenueLevelResolver? = nil,
         levelDefaults: UserDefaults = .standard,
-        placementSource: VenuePlacementSource? = nil
+        tableRegistration: TableRegistration? = nil
     ) {
         self.days = days
         self.eventNumber = eventNumber
-        let registration = catalog.tableRegistration(comiketNo: eventNumber)
+        let registration = tableRegistration ?? catalog.tableRegistration(comiketNo: eventNumber)
         self.levelResolver = levelResolver ?? VenueLevelResolver(registration: registration)
         self.levelDefaults = levelDefaults
-        self.placementSource = placementSource ?? .registration(registration)
+        self.registration = registration
         let storedLevel = levelDefaults.integer(forKey: Self.venueLevelDefaultsKey)
         venueLevel = VenueStyleFilter.levels.contains(storedLevel) ? storedLevel : VenueStyleFilter.defaultLevel
         let initialDay = selectedDay ?? days.first?.dayIndex ?? 1
@@ -348,7 +346,7 @@ final class MapScreenModel {
         let halls = halls
         let cachedScenes = sceneCache
         let eventNumber = eventNumber
-        let placementSource = placementSource
+        let registration = registration
         let hasMap = hasMap
         sceneTask = Task { [weak self, catalog] in
             do {
@@ -382,11 +380,10 @@ final class MapScreenModel {
                 }
                 guard
                     let campus = BigSightCampusLayout.make(
-                        eventNumber: eventNumber,
                         day: day,
                         halls: halls,
                         scenes: scenes,
-                        placement: placementSource
+                        registration: registration
                     )
                 else {
                     throw MapScreenError.missingCampusVenues
@@ -528,11 +525,10 @@ final class MapScreenModel {
         }
         guard
             let campus = BigSightCampusLayout.make(
-                eventNumber: eventNumber,
                 day: day,
                 halls: halls,
                 scenes: scenes,
-                placement: placementSource
+                registration: registration
             )
         else {
             throw MapScreenError.missingCampusVenues

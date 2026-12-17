@@ -248,8 +248,9 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
     /// Map units to campus coordinates for the venue as a whole: its
     /// bounds, its badge, the camera. Tables use `transform(for:)`.
     let transform: CGAffineTransform
-    /// With the vector map, the registration's transform of each table.
-    /// Nil with the raster map, which places every table by `transform`.
+    /// The registration's transform of each table. Nil for a venue placed as
+    /// one rigid map (`init(kind:scene:coordinate:center:rotation:…)`), as
+    /// tests do: every table then takes `transform`.
     let registeredTables: RegisteredVenueTables?
 
     init(
@@ -568,17 +569,6 @@ struct RegisteredVenueTables: Equatable, Sendable {
     }
 }
 
-/// How `BigSightCampusLayout` places venues and their tables.
-enum VenuePlacementSource: Equatable, Sendable {
-    /// The hand calibration of the official raster map, per event. The map
-    /// no longer uses it.
-    case handCalibration
-    /// The Comiket's registration (`TableRegistration`), for the vector map.
-    /// Nothing here reads the hand calibration; with no registration no
-    /// venue can be placed.
-    case registration(TableRegistration?)
-}
-
 /// Maps catalog hall names (東123, 西12, 東1ホール, …) to the English-first
 /// names the map badges use. The catalog codes stay in the Japanese
 /// canonical address; everything an attendee reads in the UI goes through
@@ -681,37 +671,10 @@ enum BigSightCampusLayout {
     static let mapBoundaryPaddingMeters: CGFloat = 70
     static let additionalNorthBoundaryMeters: CGFloat = 100
 
-    private static let westHallBaseRotationDegrees: CGFloat = 146.97977914964463
-
-    /// Venue artwork alignment authored against OpenStreetMap for a specific event.
-    /// `baseRotation` excludes the catalog's `mapRotation` so rotated map variants still
-    /// compose correctly. Width and height remain independent because the alignment tool
-    /// allows each edge to be fitted precisely to the basemap.
-    private struct VenueCalibration {
-        let coordinate: GeographicCoordinate
-        let baseRotation: CGFloat
-        let metersPerMapPoint: CGFloat
-        let verticalMetersPerMapPoint: CGFloat
-
-        init(
-            coordinate: GeographicCoordinate,
-            baseRotation: CGFloat,
-            widthMeters: CGFloat,
-            heightMeters: CGFloat,
-            sceneSize: CGSize
-        ) {
-            self.coordinate = coordinate
-            self.baseRotation = baseRotation
-            metersPerMapPoint = widthMeters / sceneSize.width
-            verticalMetersPerMapPoint = heightMeters / sceneSize.height
-        }
-    }
-
-    // Representative building and orientation landmarks from OpenStreetMap and the official
-    // Tokyo Big Sight floor diagrams. Artwork placement uses the calibrations below.
+    // Representative building landmarks from OpenStreetMap and the official Tokyo Big Sight
+    // floor diagrams.
     static let eastBuilding = GeographicCoordinate(latitude: 35.6317268, longitude: 139.7977084)
     static let westBuilding = GeographicCoordinate(latitude: 35.6288139, longitude: 139.7950394)
-    static let southBuilding = GeographicCoordinate(latitude: 35.6276546, longitude: 139.7949281)
     static let entrancePlaza = GeographicCoordinate(latitude: 35.6297844, longitude: 139.7940718)
 
     /// The south-west and north-east corners of the OpenStreetMap walkways
@@ -724,13 +687,16 @@ enum BigSightCampusLayout {
     ]
 
     private static let origin = GeographicCoordinate(latitude: 35.6304, longitude: 139.7960)
+    /// The campus of a day: each hall placed by the Comiket's registration
+    /// (`TableRegistration`). Nil when no hall can be placed, as without a
+    /// registration.
     static func make(
-        eventNumber: Int,
         day: Int,
         halls: [UFDSchema.DayHall],
         scenes: [Int: CatalogMapScene],
-        placement: VenuePlacementSource = .handCalibration
+        registration: TableRegistration?
     ) -> BigSightCampusScene? {
+        guard let registration else { return nil }
         let hallsByMapID = Dictionary(uniqueKeysWithValues: halls.map { ($0.externalMapId, $0) })
         let venues = scenes.values.compactMap { scene -> BigSightVenuePlacement? in
             guard let hall = hallsByMapID[scene.id.mapID],
@@ -738,27 +704,7 @@ enum BigSightCampusLayout {
             else {
                 return nil
             }
-            if case .registration(let registration) = placement {
-                guard let registration else { return nil }
-                return registeredVenue(kind: kind, scene: scene, registration: registration)
-            }
-
-            let calibration = venueCalibration(
-                eventNumber: eventNumber,
-                kind: kind,
-                sceneSize: scene.size
-            )
-            let anchor = venueAnchor(for: kind, calibration: calibration)
-            return BigSightVenuePlacement(
-                kind: kind,
-                scene: scene,
-                coordinate: anchor.coordinate,
-                center: anchor.point,
-                rotation: (calibration?.baseRotation ?? defaultRotation(for: kind))
-                    + scene.layoutRotation,
-                metersPerMapPoint: calibration?.metersPerMapPoint ?? metersPerMapPoint,
-                verticalMetersPerMapPoint: calibration?.verticalMetersPerMapPoint
-            )
+            return registeredVenue(kind: kind, scene: scene, registration: registration)
         }
         .sorted { $0.scene.id.mapID < $1.scene.id.mapID }
 
@@ -833,154 +779,5 @@ enum BigSightCampusLayout {
         scene: CatalogMapScene
     ) -> BigSightVenuePlacement.Kind? {
         BigSightVenue.kind(matching: "\(hall.name) \(hall.mapName) \(scene.name)")
-    }
-
-    private static func venueAnchor(
-        for kind: BigSightVenuePlacement.Kind,
-        calibration: VenueCalibration?
-    ) -> (coordinate: GeographicCoordinate, point: CGPoint) {
-        if let calibration {
-            return (calibration.coordinate, project(calibration.coordinate))
-        }
-
-        switch kind {
-        case .east123, .east456, .east7, .west:
-            preconditionFailure("Calibrated venue is missing alignment data")
-        case .south:
-            return (southBuilding, project(southBuilding))
-        }
-    }
-
-    private static func venueCalibration(
-        eventNumber: Int,
-        kind: BigSightVenuePlacement.Kind,
-        sceneSize: CGSize
-    ) -> VenueCalibration? {
-        // C109 draws its maps at C108's size. The C104 placement has no South
-        // Halls, so a later Comiket uses it only for a hall C108 did not have.
-        if eventNumber >= 108, let calibration = c108VenueCalibration(for: kind, sceneSize: sceneSize) {
-            return calibration
-        }
-        return c104VenueCalibration(for: kind, sceneSize: sceneSize)
-    }
-
-    private static func c104VenueCalibration(
-        for kind: BigSightVenuePlacement.Kind,
-        sceneSize: CGSize
-    ) -> VenueCalibration? {
-        switch kind {
-        case .east123:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.631057820055005,
-                    longitude: 139.79794721575166
-                ),
-                baseRotation: degreesToRadians(146.462),
-                widthMeters: 275.8224542031329,
-                heightMeters: 99.01318868830411,
-                sceneSize: sceneSize
-            )
-        case .east456:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.63237082511334,
-                    longitude: 139.7975145453659
-                ),
-                baseRotation: degreesToRadians(-213.53800000000001),
-                widthMeters: 271.05487926318995,
-                heightMeters: 97.30175153037587,
-                sceneSize: sceneSize
-            )
-        case .east7:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.633471367816355,
-                    longitude: 139.7994204284449
-                ),
-                baseRotation: degreesToRadians(-33.40707083299674),
-                widthMeters: 113.01855361967942,
-                heightMeters: 122.28236949014496,
-                sceneSize: sceneSize
-            )
-        case .west:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.62877144202331,
-                    longitude: 139.79501092499783
-                ),
-                baseRotation: degreesToRadians(westHallBaseRotationDegrees),
-                widthMeters: 205.27930023717607,
-                heightMeters: 145.97639127976964,
-                sceneSize: sceneSize
-            )
-        case .south:
-            nil
-        }
-    }
-
-    private static func c108VenueCalibration(
-        for kind: BigSightVenuePlacement.Kind,
-        sceneSize: CGSize
-    ) -> VenueCalibration? {
-        switch kind {
-        case .east123:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.631057820055005,
-                    longitude: 139.79794721575166
-                ),
-                baseRotation: degreesToRadians(146.462),
-                widthMeters: 275.8224542031329,
-                heightMeters: 103.72809983536543,
-                sceneSize: sceneSize
-            )
-        case .east7:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.633471367816355,
-                    longitude: 139.7994204284449
-                ),
-                baseRotation: degreesToRadians(-33.40707083299674),
-                widthMeters: 113.01855361967942,
-                heightMeters: 122.28236949014496,
-                sceneSize: sceneSize
-            )
-        case .west:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.62877144202331,
-                    longitude: 139.79501092499783
-                ),
-                baseRotation: degreesToRadians(westHallBaseRotationDegrees),
-                widthMeters: 205.27930023717607,
-                heightMeters: 152.81943451220806,
-                sceneSize: sceneSize
-            )
-        case .south:
-            VenueCalibration(
-                coordinate: GeographicCoordinate(
-                    latitude: 35.62700699450169,
-                    longitude: 139.7956005438195
-                ),
-                baseRotation: degreesToRadians(56.39305764784899),
-                widthMeters: 164.32035141970715,
-                heightMeters: 90.11116045596845,
-                sceneSize: sceneSize
-            )
-        case .east456:
-            nil
-        }
-    }
-
-    private static func degreesToRadians(_ degrees: CGFloat) -> CGFloat {
-        degrees * .pi / 180
-    }
-
-    private static func defaultRotation(for kind: BigSightVenuePlacement.Kind) -> CGFloat {
-        switch kind {
-        case .east123, .east456, .east7, .west:
-            preconditionFailure("Calibrated venue is missing alignment data")
-        case .south: CGFloat(50.8873 * .pi / 180)
-        }
     }
 }

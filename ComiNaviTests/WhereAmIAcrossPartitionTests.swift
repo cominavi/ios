@@ -43,19 +43,19 @@ final class WhereAmIAcrossPartitionTests: XCTestCase {
     /// No C104 or C108 table stands across a partition, so every fix in a
     /// hall takes a table of that hall.
     func testC104FixesStayInTheirHall() async throws {
-        let campus = try await VenueTablePlacementTests.c104Campuses().vector
+        let campus = try await VenueTablePlacementTests.c104Campus()
         XCTAssertEqual(try Self.crossings(campus, halls: halls), [])
     }
 
     func testC108FixesStayInTheirHall() async throws {
-        let campus = try await VenueTablePlacementTests.c108Campuses().vector
+        let campus = try await VenueTablePlacementTests.c108Campus()
         XCTAssertEqual(try Self.crossings(campus, halls: halls), [])
     }
 
     /// On the C109 catalog, every fix in the East halls takes the table that
     /// is really nearest on the floor.
     func testEveryC109EastFixTakesTheNearestTable() async throws {
-        let campus = try await VenueTablePlacementTests.c109Campuses().vector
+        let campus = try await VenueTablePlacementTests.c109Campus()
         XCTAssertEqual(try Self.crossings(campus, halls: halls), ["ハ hall.e2>hall.e3", "ス hall.e2>hall.e1"])
         let venue = try XCTUnwrap(campus.venues.first { $0.kind == .east123 })
         for hall in halls.halls where ["hall.e1", "hall.e2", "hall.e3"].contains(hall.id) {
