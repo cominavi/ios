@@ -25,7 +25,7 @@ struct ComiketToolboxResource: Identifiable, Sendable {
 
         var icon: String {
             switch self {
-            case .live: "radio-tower"
+            case .live: "bell"
             case .planning: "list"
             case .venue: "building-2"
             case .travel: "navigation"
@@ -254,7 +254,7 @@ enum ComiketToolboxCatalog {
             "Official Comiket X",
             "Latest announcements and same-day changes from the Comic Market Committee.",
             .comiket,
-            "radio-tower",
+            "simple-icons-x",
             "https://x.com/comiketofficial",
             "twitter sns 公式 当日 最新 comiketofficial"
         ),
@@ -275,7 +275,7 @@ enum ComiketToolboxCatalog {
             "International Comiket X",
             "English-language notices for international participants.",
             .comiket,
-            "globe",
+            "simple-icons-x",
             "https://x.com/comiket_intl",
             "twitter english overseas 英語 海外 comiket_intl"
         ),
@@ -285,7 +285,7 @@ enum ComiketToolboxCatalog {
             "Official cosplay X",
             "Changing-room, cosplay-area, and photography updates.",
             .comiket,
-            "drama",
+            "simple-icons-x",
             "https://x.com/comiket_cosplay",
             "twitter cosplay コスプレ 撮影 更衣室 comiket_cosplay"
         ),
@@ -305,7 +305,7 @@ enum ComiketToolboxCatalog {
             "Circle.ms X",
             "Service information and updates for Comike Web Catalog.",
             .circlems,
-            "at-sign",
+            "simple-icons-x",
             "https://x.com/circlems",
             "twitter webcatalog web catalog サークルエムエス 障害"
         ),

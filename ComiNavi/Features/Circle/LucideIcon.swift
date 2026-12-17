@@ -22,10 +22,12 @@ struct LucideIcon: View {
 
     var body: some View {
         let dimension = Self.scaledDimension(requestedSize ?? Self.defaultSize, scale: scale)
+        let glyph = legacyName.hasPrefix(Self.brandAssetPrefix) ? dimension * Self.brandMarkScale : dimension
         icon
             .resizable()
             .renderingMode(.template)
             .scaledToFit()
+            .frame(width: glyph, height: glyph)
             .frame(width: dimension, height: dimension)
             // A decorative glyph is not an element at all, so a combined row or
             // a `LucideLabel` exposes its text once and no empty image node.
@@ -67,8 +69,18 @@ struct LucideIcon: View {
     }
 
     static func assetName(for legacyName: String) -> String {
-        "lucide-\(lucideNameByLegacyName[legacyName] ?? legacyName)"
+        // A brand mark (`simple-icons-x`) goes through the same view, so a
+        // data-driven row can show the X logo where others show a Lucide icon.
+        if legacyName.hasPrefix(brandAssetPrefix) { return legacyName }
+        return "lucide-\(lucideNameByLegacyName[legacyName] ?? legacyName)"
     }
+
+    static let brandAssetPrefix = "simple-icons-"
+
+    /// A simple-icons mark fills its whole 24-unit box, while a Lucide glyph
+    /// keeps about 2 units free on each side. Drawing the mark at this share of
+    /// the box gives both the same optical size.
+    static let brandMarkScale = 20.0 / 24.0
 
     private static let lucideNameByLegacyName: [String: String] = [
         "antenna.radiowaves.left.and.right": "radio-tower",

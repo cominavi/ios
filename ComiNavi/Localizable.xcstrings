@@ -33,6 +33,64 @@
         }
       }
     },
+    "%lld characters left" : {
+      "comment" : "Report an issue: shown under the message only when it is close to the length limit.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと%lld文字"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld자 남음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还可输入 %lld 个字"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還可輸入 %lld 個字"
+          }
+        }
+      }
+    },
+    "%lld characters over the limit" : {
+      "comment" : "Report an issue: shown under the message when it is longer than the limit.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限を%lld文字超えています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제한보다 %lld자 깁니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出上限 %lld 个字"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出上限 %lld 個字"
+          }
+        }
+      }
+    },
     "..." : {
       "localizations" : {
         "ja" : {
@@ -1767,6 +1825,35 @@
         }
       }
     },
+    "App diagnostics are sent with your report." : {
+      "comment" : "Report an issue: one line above the list of sent diagnostics, which opens on tap.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリの診断情報も一緒に送信されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 진단 정보도 함께 전송됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用诊断信息会随报告一起发送"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 診斷資訊會隨回報一起傳送"
+          }
+        }
+      }
+    },
     "ATM" : {
       "localizations" : {
         "ja" : {
@@ -1961,6 +2048,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉區域"
+          }
+        }
+      }
+    },
+    "ComiNavi receives reports through Sentry, an error reporting service." : {
+      "comment" : "Report an issue > diagnostics details: who receives the report.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNaviは、エラー報告サービスのSentryを通じて報告を受け取ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi는 오류 보고 서비스인 Sentry를 통해 신고를 받습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 通过错误报告服务 Sentry 接收报告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 透過錯誤回報服務 Sentry 接收回報"
           }
         }
       }
@@ -3072,6 +3188,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "至%@"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "comment" : "Report an issue > diagnostics details: the person's display name, which is sent with the report.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字"
           }
         }
       }
@@ -14144,34 +14289,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加入收藏，標籤顏色：%@"
-          }
-        }
-      }
-    },
-    "Included diagnostics" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信される診断情報"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "포함되는 진단 정보"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将包含的诊断信息"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將包含的診斷資訊"
           }
         }
       }
