@@ -502,7 +502,33 @@ async function prepareFacilityIcons() {
   await Promise.all([
     ...Object.entries(kinds).map(([kind, icon]) => draw(`facility-${kind}`, icon.image, icon.color)),
     draw("facility-other", null, "#211714"),
+    ...Object.values(state.venueStyles).flatMap((style) => {
+      const table = style.metadata["cominavi:verticalIcons"];
+      return Object.entries(table.kinds).map(([kind, image]) => drawVertical(table, kind, image));
+    }),
   ]);
+}
+
+// The stairs, escalator and elevator pictograms (`VerticalIcons`): the
+// glyph's cut-out square in the theme's colour on a plate of its halo.
+async function drawVertical(table, kind, image) {
+  const { size, prefix, color, plate } = table;
+  const ratio = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, size * 0.22);
+  ctx.fillStyle = plate;
+  ctx.fill();
+  const svg = (await (await fetch(`/icons/${image}.svg`)).text()).replace(/fill="#[0-9a-fA-F]{6}"/g, `fill="${color}"`);
+  const glyph = new Image();
+  glyph.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await glyph.decode();
+  const glyphSide = ((size - 2) * 24) / 18;
+  ctx.drawImage(glyph, (size - glyphSide) / 2, (size - glyphSide) / 2, glyphSide, glyphSide);
+  facilityIcons.set(prefix + kind, ctx.getImageData(0, 0, canvas.width, canvas.height));
 }
 
 function addFacilityIcons() {

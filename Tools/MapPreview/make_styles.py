@@ -87,7 +87,6 @@ PALETTES: dict[str, dict[str, str]] = {
         "facility": "hsl(200, 72%, 36%)",
         "station": "hsl(214, 80%, 32%)",
         "entrance": "hsl(145, 63%, 32%)",
-        "symbolText": "hsl(0, 0%, 100%)",
         "text": "hsl(220, 18%, 18%)",
         "textFaint": "hsl(220, 8%, 44%)",
         "hallCode": "hsl(220, 45%, 36%)",
@@ -123,7 +122,6 @@ PALETTES: dict[str, dict[str, str]] = {
         "facility": "hsl(200, 65%, 55%)",
         "station": "hsl(214, 70%, 60%)",
         "entrance": "hsl(145, 55%, 52%)",
-        "symbolText": "hsl(220, 20%, 10%)",
         "text": "hsl(30, 12%, 90%)",
         "textFaint": "hsl(30, 6%, 62%)",
         "hallCode": "hsl(215, 60%, 78%)",
@@ -272,6 +270,38 @@ FACILITY_GROUPS = {"accessibleToilet": "toilet"}
 FACILITY_PRIORITY = {"accessibleToilet": 0, "firstAid": 1, "information": 1, "toilet": 2}
 FACILITY_PRIORITY_OTHER = 3
 
+# Stairs, escalators and elevators (`class: vertical`): one pictogram image
+# per kind, the app's marker glyph (a rounded square with the pictogram cut
+# out) in the theme's `vertical` colour on a plate of its `halo` colour, so
+# the cut-out shows the halo. One image is centred by construction, which a
+# letter on a circle was not (the font's line box sat it high), and a
+# pictogram needs no guess at what "S" means (cominavi/cominavi#104, W1.5
+# and W4.9). Each style names its own images, `vertical-<theme>-<kind>`; the
+# app (`VerticalIcons`) and the web preview draw them from the style's
+# `cominavi:verticalIcons`.
+VERTICAL_ICON_SIZE = 18
+VERTICAL_ICONS = {"stairs": "BigSightStairs", "escalator": "BigSightEscalator", "elevator": "BigSightElevator"}
+
+
+def vertical_icon_prefix(theme: str) -> str:
+    return f"vertical-{theme}-"
+
+
+def hex_color(value: str) -> str:
+    """`#RRGGBB` of an `hsl(...)` palette colour."""
+    return "#" + "".join(f"{round(channel * 255):02X}" for channel in _hsl_to_rgb(value))
+
+
+def vertical_icons(theme: str) -> dict[str, Any]:
+    c = PALETTES[theme]
+    return {
+        "size": VERTICAL_ICON_SIZE,
+        "prefix": vertical_icon_prefix(theme),
+        "color": hex_color(c["vertical"]),
+        "plate": hex_color(c["halo"]),
+        "kinds": VERTICAL_ICONS,
+    }
+
 
 def facility_icon_layout() -> dict[str, Any]:
     """Every group's icon, always drawn: a group is one icon already, and
@@ -330,7 +360,8 @@ def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[
     ]
 
 
-def layers(c: dict[str, str]) -> list[dict[str, Any]]:
+def layers(theme: str) -> list[dict[str, Any]]:
+    c = PALETTES[theme]
     halo = {"text-halo-color": c["halo"], "text-halo-width": 1.4}
     upright = {
         "text-rotation-alignment": "viewport",
@@ -340,7 +371,10 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
     }
     purposes = ["circles", "corporate", "cosplay", "changingRoom", "closed", "other"]
     area_kinds = ["cosplay", "changingRoom", "ticketExchange", "corporate", "closed", "other"]
-    kind_letter = ["match", ["get", "kind"], "stairs", "S", "escalator", "ES", "elevator", "EV", "?"]
+    vertical_image: list[Any] = ["match", ["get", "kind"]]
+    for kind in VERTICAL_ICONS:
+        vertical_image += [kind, vertical_icon_prefix(theme) + kind]
+    vertical_image.append(vertical_icon_prefix(theme) + "stairs")
 
     def layer(layer_id: str, kind: str, source: str, minzoom: float, cls_filter: Any, *, level: str = "on", partition: str | None = None, **rest: Any) -> dict[str, Any]:
         metadata = {"cominavi:filter": cls_filter, "cominavi:level": level}
@@ -574,23 +608,27 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             is_class("doorway"),
             paint={"circle-color": c["doorway"], "circle-radius": 3, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
         ),
-        layer(
-            "venue-vertical",
-            "circle",
-            "venue-base",
-            16.5,
-            is_class("vertical"),
-            paint={"circle-color": c["vertical"], "circle-radius": 8, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
-        ),
-        layer(
-            "venue-vertical-letter",
-            "symbol",
-            "venue-base",
-            16.5,
-            is_class("vertical"),
-            layout={"text-field": kind_letter, "text-font": BOLD, "text-size": 9, **upright, "text-allow-overlap": True},
-            paint={"text-color": c["symbolText"]},
-        ),
+        # A pictogram per kind (`VERTICAL_ICONS`), always drawn and, like the
+        # circle before it, out of the collision: `venue-dot-blocker` holds
+        # its box. The app adds `venue-vertical-destination` ("to 2F") after
+        # it, in `cominavi:textColor`.
+        {
+            **layer(
+                "venue-vertical",
+                "symbol",
+                "venue-base",
+                16.5,
+                is_class("vertical"),
+                layout={
+                    "icon-image": vertical_image,
+                    "icon-allow-overlap": True,
+                    "icon-ignore-placement": True,
+                    "icon-rotation-alignment": "viewport",
+                    "icon-pitch-alignment": "viewport",
+                },
+            ),
+            "metadata": {"cominavi:filter": is_class("vertical"), "cominavi:level": "on", "cominavi:textColor": c["vertical"]},
+        },
         layer(
             "venue-station",
             "circle",
@@ -745,10 +783,11 @@ def style(theme: str) -> dict[str, Any]:
                 "priority": FACILITY_PRIORITY,
                 "priorityOther": FACILITY_PRIORITY_OTHER,
             },
+            "cominavi:verticalIcons": vertical_icons(theme),
         },
         "glyphs": GLYPHS,
         "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, **SOURCE_OPTIONS.get(name, {})} for name in SOURCES},
-        "layers": layers(PALETTES[theme]),
+        "layers": layers(theme),
     }
 
 
@@ -775,7 +814,7 @@ def files() -> list[tuple[Path, str]]:
 # Label contrast (WCAG 2.x relative luminance). Each text colour must reach
 # 4.5:1 against its halo, which is the colour right around every glyph, and
 # 3:1 against each fill the label can sit on, so a glyph whose halo thins out at
-# small sizes still reads. Graphical marks (route arrows, the stairs letters
+# small sizes still reads. Graphical marks (route arrows, the stairs pictograms
 # on their badge) need 3:1 and 4.5:1 respectively against their backing.
 TEXT_ON_HALO = 4.5
 TEXT_ON_FILL = 3.0
@@ -827,7 +866,7 @@ def contrast_report() -> list[tuple[str, str, str, float, float]]:
             for fill in LABEL_FILLS:
                 rows.append((theme, f"{layer_id} ({key})", fill, contrast(c[key], c[fill]), TEXT_ON_FILL))
         rows.append((theme, "venue-space-number (text)", "table", contrast(c["text"], c["table"]), TEXT_ON_HALO))
-        rows.append((theme, "venue-vertical-letter (symbolText)", "vertical", contrast(c["symbolText"], c["vertical"]), TEXT_ON_HALO))
+        rows.append((theme, "venue-vertical pictogram (halo)", "vertical", contrast(c["halo"], c["vertical"]), TEXT_ON_HALO))
         for key in ROUTE_COLORS:
             for against in ("halo", *LABEL_FILLS):
                 rows.append((theme, f"venue-event-route-arrow ({key})", against, contrast(c[key], c[against]), GRAPHIC))

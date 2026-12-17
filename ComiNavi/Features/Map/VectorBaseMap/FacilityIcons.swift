@@ -158,8 +158,10 @@ enum FacilityIcons {
         return result
     }
 
-    /// The image of a style image name, or nil when it is not a facility icon.
+    /// The image of a style image name, or nil when it is not a facility
+    /// icon or a stairs, escalator or elevator pictogram (`VerticalIcons`).
     static func image(named name: String) -> UIImage? {
+        if let image = VerticalIcons.image(named: name) { return image }
         guard name.hasPrefix(prefix) else { return nil }
         if name == otherName { return plate(glyph: nil, color: otherColor, size: table.size) }
         guard let icon = table.kinds[String(name.dropFirst(prefix.count))] else { return nil }
@@ -170,7 +172,7 @@ enum FacilityIcons {
 
     @MainActor
     static func install(in style: MLNStyle) {
-        for name in names where style.image(forName: name) == nil {
+        for name in names + VerticalIcons.names where style.image(forName: name) == nil {
             if let image = image(named: name) { style.setImage(image, forName: name) }
         }
     }
@@ -211,5 +213,76 @@ enum FacilityIcons {
             green: CGFloat((value >> 8) & 0xFF) / 255,
             blue: CGFloat(value & 0xFF) / 255,
             alpha: 1)
+    }
+}
+
+/// The pictograms of the stairs, escalators and elevators (`venue-vertical`):
+/// the app's marker glyph, a rounded square with the pictogram cut out, in
+/// the theme's `vertical` colour on a plate of the theme's halo colour, which
+/// shows through the cut-out. Each venue style names its own images
+/// (`vertical-light-stairs`, `vertical-dark-stairs`) and carries their table
+/// as `cominavi:verticalIcons`, which `Tools/MapPreview/make_styles.py`
+/// writes. A route marker that means "change level here" can use the same
+/// images (`VerticalIcons.name(kind:dark:)`).
+enum VerticalIcons {
+    struct Table: Equatable {
+        var size: CGFloat
+        var prefix: String
+        var color: UIColor
+        var plate: UIColor
+        /// Kind (`stairs`) to asset name (`BigSightStairs`).
+        var kinds: [String: String]
+    }
+
+    /// The tables of both bundled venue styles.
+    static let tables: [Table] = ["VenueLight", "VenueDark"].compactMap { name in
+        guard let style = try? VectorVenueStyle.cachedVenueStyle(named: name),
+            let icons = (style["metadata"] as? [String: Any])?["cominavi:verticalIcons"] as? [String: Any]
+        else { return nil }
+        return table(from: icons)
+    }
+
+    static func table(from icons: [String: Any]) -> Table? {
+        guard let prefix = icons["prefix"] as? String,
+            let color = (icons["color"] as? String).flatMap(FacilityIcons.color(hex:)),
+            let plate = (icons["plate"] as? String).flatMap(FacilityIcons.color(hex:)),
+            let kinds = icons["kinds"] as? [String: String]
+        else { return nil }
+        return Table(size: CGFloat((icons["size"] as? Double) ?? 18), prefix: prefix, color: color, plate: plate, kinds: kinds)
+    }
+
+    /// The image name of `kind` in the light or the dark venue style.
+    static func name(kind: String, dark: Bool) -> String {
+        "vertical-\(dark ? "dark" : "light")-\(kind)"
+    }
+
+    static var names: [String] {
+        tables.flatMap { table in table.kinds.keys.sorted().map { table.prefix + $0 } }
+    }
+
+    static func image(named name: String) -> UIImage? {
+        for table in tables where name.hasPrefix(table.prefix) {
+            guard let asset = table.kinds[String(name.dropFirst(table.prefix.count))] else { return nil }
+            return badge(glyph: UIImage(named: asset), table: table)
+        }
+        return nil
+    }
+
+    /// The glyph's square fills the badge but for a 1-point edge of the
+    /// plate colour, which keeps the badge apart from a fill of its own
+    /// colour. The Material Symbols square spans 18 of the glyph's 24 units.
+    static func badge(glyph: UIImage?, table: Table) -> UIImage {
+        let side = table.size
+        let size = CGSize(width: side, height: side)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            table.plate.setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: side * 0.22).fill()
+            let square = side - 2
+            let glyphSide = square * 24 / 18
+            let box = CGRect(x: (side - glyphSide) / 2, y: (side - glyphSide) / 2, width: glyphSide, height: glyphSide)
+            glyph?.withTintColor(table.color, renderingMode: .alwaysOriginal).draw(in: box)
+        }
     }
 }

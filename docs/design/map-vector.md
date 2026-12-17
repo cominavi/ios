@@ -367,6 +367,15 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   one label with every name from z18 (`groupLabel`; the others are
   `facilityGroup: "member"`). The icon layer is the top venue layer and always
   draws, so MapLibre places it first and the labels keep off the icons.
+- Stairs, escalators and elevators draw as pictograms (`venue-vertical`), not
+  as letters on a circle: "S" was not understood, and a letter sat off the
+  circle's centre (cominavi/cominavi#104). Each is the app's marker glyph, a
+  rounded square with the pictogram cut out, in the theme's blue on an 18-point
+  plate of the halo colour, so a badge is centred by construction. Each style
+  names its own images (`vertical-light-<kind>`, `vertical-dark-<kind>`) and
+  carries their table as `cominavi:verticalIcons`; the app (`VerticalIcons`)
+  and the web preview draw them. They take no part in the collision, as the
+  circles did not: `venue-dot-blocker` holds their box.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,

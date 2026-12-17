@@ -150,11 +150,11 @@ final class VenueLevelTests: XCTestCase {
         XCTAssertEqual(atrium[VenueLevels.destinationProperty(level: 4)] as? String, "to 1F")
     }
 
-    func testTheStyleDrawsTheTextAfterTheLettersOnTheLevel() throws {
+    func testTheStyleDrawsTheTextAfterThePictogramsOnTheLevel() throws {
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         let layers = VectorVenueStyle.withVerticalDestinationLayer(try XCTUnwrap(venue["layers"] as? [[String: Any]]))
         let ids = layers.compactMap { $0["id"] as? String }
-        let letter = try XCTUnwrap(ids.firstIndex(of: VectorVenueStyle.verticalLetterLayerID))
+        let letter = try XCTUnwrap(ids.firstIndex(of: VectorVenueStyle.verticalIconLayerID))
         XCTAssertEqual(ids[letter + 1], VectorVenueStyle.verticalDestinationLayerID)
 
         let composed = VectorVenueStyle.layer(layer: layers[letter + 1], level: 4, day: nil)

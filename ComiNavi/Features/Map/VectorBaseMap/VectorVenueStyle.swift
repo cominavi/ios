@@ -32,10 +32,10 @@ enum VectorVenueStyle {
     static let venueLayerPrefix = "venue-"
     /// The "to 4F" text beside stairs, escalators and elevators
     /// (`docs/design/map-vector.md`, "Base map classes"). The app adds this
-    /// layer after `venue-vertical-letter`: its text depends on the level,
-    /// which a style file cannot hold.
+    /// layer after `venue-vertical`, their pictograms (`VerticalIcons`): its
+    /// text depends on the level, which a style file cannot hold.
     static let verticalDestinationLayerID = "venue-vertical-destination"
-    static let verticalLetterLayerID = "venue-vertical-letter"
+    static let verticalIconLayerID = "venue-vertical"
     /// The "to 2F" / "from 1F" text where a route changes level, after the
     /// route arrows (`EventLayerFeatures.routeLinks`).
     static let routeLinkLayerID = "venue-event-route-link"
@@ -349,21 +349,21 @@ enum VectorVenueStyle {
     }
 
     /// The venue layers with `venue-vertical-destination` after the
-    /// letters of the stairs, escalators and elevators, in their colour on
-    /// the halo of the facility names.
+    /// pictograms of the stairs, escalators and elevators, in their colour
+    /// (`cominavi:textColor`) on the halo of the facility names.
     static func withVerticalDestinationLayer(_ layers: [[String: Any]]) -> [[String: Any]] {
-        guard let index = layers.firstIndex(where: { $0["id"] as? String == verticalLetterLayerID }) else {
+        guard let index = layers.firstIndex(where: { $0["id"] as? String == verticalIconLayerID }) else {
             return layers
         }
-        let letter = layers[index]
-        let circlePaint = layers.first { $0["id"] as? String == "venue-vertical" }?["paint"] as? [String: Any]
+        let icon = layers[index]
+        let textColor = (icon["metadata"] as? [String: Any])?["cominavi:textColor"]
         let labelPaint = layers.first { $0["id"] as? String == "venue-facility-label" }?["paint"] as? [String: Any]
         let destination: [String: Any] = [
             "id": verticalDestinationLayerID,
             "type": "symbol",
-            "source": letter["source"] ?? baseSourceID,
-            "minzoom": letter["minzoom"] ?? 16.5,
-            "metadata": letter["metadata"] ?? [:],
+            "source": icon["source"] ?? baseSourceID,
+            "minzoom": icon["minzoom"] ?? 16.5,
+            "metadata": icon["metadata"] ?? [:],
             "layout": [
                 "text-field": verticalDestinationText(level: VenueStyleFilter.defaultLevel),
                 "text-font": verticalDestinationFonts,
@@ -374,7 +374,7 @@ enum VectorVenueStyle {
                 "text-pitch-alignment": "viewport",
             ] as [String: Any],
             "paint": [
-                "text-color": circlePaint?["circle-color"] ?? "hsl(220, 62%, 42%)",
+                "text-color": textColor ?? "hsl(220, 62%, 42%)",
                 "text-halo-color": labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)",
                 "text-halo-width": 1.4,
             ] as [String: Any],

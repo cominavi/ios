@@ -25,6 +25,34 @@ final class FacilityIconsTests: XCTestCase {
         XCTAssertNil(FacilityIcons.image(named: "cominavi-first-aid"))
     }
 
+    /// Every stairs, escalator and elevator kind of the base map has a
+    /// pictogram in both styles, and each style names only its own.
+    func testEveryVerticalKindHasAPictogramInBothStyles() throws {
+        let baseMap = try VenueBaseMap.load()
+        let kinds = Set(((baseMap["features"] as? [[String: Any]]) ?? []).compactMap { feature -> String? in
+            guard let properties = feature["properties"] as? [String: Any],
+                properties["class"] as? String == "vertical"
+            else { return nil }
+            return properties["kind"] as? String
+        })
+        XCTAssertEqual(kinds, ["stairs", "escalator", "elevator"])
+        XCTAssertEqual(VerticalIcons.tables.count, 2)
+        for dark in [false, true] {
+            let style = try VectorVenueStyle.loadStyle(named: dark ? "VenueDark" : "VenueLight", bundle: .main)
+            let layer = try XCTUnwrap((style["layers"] as? [[String: Any]])?.first { $0["id"] as? String == VectorVenueStyle.verticalIconLayerID })
+            let images = String(decoding: try JSONSerialization.data(withJSONObject: try XCTUnwrap((layer["layout"] as? [String: Any])?["icon-image"])), as: UTF8.self)
+            for kind in kinds {
+                let name = VerticalIcons.name(kind: kind, dark: dark)
+                XCTAssertTrue(images.contains("\"\(name)\""), images)
+                XCTAssertFalse(images.contains(VerticalIcons.name(kind: kind, dark: !dark)), images)
+                let image = try XCTUnwrap(FacilityIcons.image(named: name), name)
+                XCTAssertEqual(image.size, CGSize(width: 18, height: 18))
+                XCTAssertTrue(VerticalIcons.names.contains(name))
+            }
+        }
+        XCTAssertNil(VerticalIcons.image(named: "vertical-light-ramp"))
+    }
+
     func testAToiletBlockDrawsOneIconWithItsNamesUnderTheAccessibleToilet() throws {
         func point(_ id: String, _ kind: String, east metres: Double, north: Double = 0, levels: [Int] = [1]) -> [String: Any] {
             // 1 m east is about 1.1e-5 degrees at the venue's latitude, 1 m
