@@ -403,6 +403,50 @@ final class EventLayerTests: XCTestCase {
         XCTAssertTrue(field.contains(EventLayerFeatures.ticketTextProperty), field)
     }
 
+    func testShortNamesLabelAreasAndRoutesAndAConditionalRouteIsDimmer() throws {
+        let data = try XCTUnwrap(files().bundledData(comiketNo: 109))
+        let layer = try EventLayer.decode(data)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(layer.feature(id: "route.west-waiting-line-detour")?.conditional, true)
+        XCTAssertEqual(layer.feature(id: "route.station-r03-to-tft")?.conditional, false)
+
+        let baseMap = try VenueBaseMap.load()
+        func features(_ language: String) throws -> [[String: Any]] {
+            let collection = EventLayerFeatures.eventCollection(layer: layer, data: object, baseMap: baseMap, language: language)
+            return try XCTUnwrap(collection["features"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        }
+        let english = try features("en")
+        // One label point per area with a short name, and none for a route.
+        let points = english.filter { $0["class"] as? String == EventLayerFeatures.areaLabelClass }
+        let named = layer.features.filter { $0.featureClass == .area && $0.shortName != nil }
+        XCTAssertEqual(points.compactMap { $0[EventLayerFeatures.featureIDProperty] as? String }.sorted(), named.map(\.id).sorted())
+        let qr = try XCTUnwrap(points.first { $0["id"] as? String == "area.qr-exchange-station" })
+        XCTAssertEqual(qr[EventLayerFeatures.shortLabelProperty] as? String, "QR exchange")
+        let japanese = try features("ja").first {
+            $0["id"] as? String == "area.qr-exchange-station" && $0["class"] as? String == EventLayerFeatures.areaLabelClass
+        }
+        XCTAssertEqual(japanese?[EventLayerFeatures.shortLabelProperty] as? String, "QR引換")
+        // A route draws its short name along its own line.
+        let detour = try XCTUnwrap(english.first { $0["id"] as? String == "route.west-waiting-line-detour" })
+        XCTAssertNotNil(detour[EventLayerFeatures.shortLabelProperty] as? String)
+        XCTAssertEqual(detour["conditional"] as? Bool, true)
+
+        // The arrowheads keep the dimmer opacity and the line's left offset.
+        let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
+        let layers = VectorVenueStyle.withRuntimeLayers(try XCTUnwrap(venue["layers"] as? [[String: Any]]))
+        let arrow = try XCTUnwrap(layers.first { $0["id"] as? String == VectorVenueStyle.routeArrowLayerID })
+        let opacity = try XCTUnwrap((arrow["paint"] as? [String: Any])?["icon-opacity"])
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: opacity), as: UTF8.self)
+        XCTAssertTrue(json.contains("conditional"), json)
+        XCTAssertEqual((arrow["layout"] as? [String: Any])?["icon-offset"] as? [Double], [0, -2.2])
+        // The dashed line of a conditional route is a layer of its own.
+        let line = try XCTUnwrap(layers.first { $0["id"] as? String == "venue-event-route-line" })
+        let lineFilter = String(
+            decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(line["filter"])), as: UTF8.self)
+        XCTAssertTrue(lineFilter.contains("conditional"), lineFilter)
+        XCTAssertNotNil(layers.first { $0["id"] as? String == "venue-event-route-conditional" })
+    }
+
     // MARK: Closed areas
 
     func testClosedAreaHidesItsFacilitiesOnItsLevelAndDays() throws {

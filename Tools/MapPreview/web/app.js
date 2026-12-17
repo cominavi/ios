@@ -164,8 +164,11 @@ function flatten(feature, extra = {}) {
   delete properties.name;
   delete properties.detail;
   delete properties.source;
+  delete properties.shortName;
   const label = displayName(p.name);
   if (label) properties.label = label;
+  const shortLabel = displayName(p.shortName);
+  if (shortLabel) properties.shortLabel = shortLabel;
   return { type: "Feature", id: undefined, geometry: feature.geometry, properties };
 }
 
@@ -217,8 +220,17 @@ function withFacilityGroups(features) {
   return features;
 }
 
+// With one `areaLabel` point per area with a short name, as the app adds
+// (`EventLayerFeatures.eventCollection`); here at the mean of its vertices.
 function eventFeatures() {
-  return state.eventLayer.features.filter((f) => f.geometry).map((f) => flatten(f));
+  const features = state.eventLayer.features.filter((f) => f.geometry).map((f) => flatten(f));
+  for (const f of [...features]) {
+    if (f.properties.class !== "area" || !f.properties.shortLabel) continue;
+    const ring = f.geometry.coordinates[0].slice(0, -1);
+    const point = [0, 1].map((i) => ring.reduce((sum, c) => sum + c[i], 0) / ring.length);
+    features.push({ type: "Feature", geometry: { type: "Point", coordinates: point }, properties: { ...f.properties, class: "areaLabel" } });
+  }
+  return features;
 }
 
 function hallUseFeatures() {

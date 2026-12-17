@@ -1163,6 +1163,20 @@ class StyleTests(unittest.TestCase):
         maxzoom = {l["id"]: l.get("maxzoom") for l in self.light["layers"]}
         self.assertEqual(maxzoom["venue-hall-label"], 16)
 
+    def test_routes_keep_left_and_show_faint_on_other_levels(self) -> None:
+        layers = {l["id"]: l for l in self.light["layers"]}
+        offset = layers["venue-event-route-line"]["paint"]["line-offset"]
+        # ["interpolate", ["linear"], ["zoom"], z, v, z, v]: negative is left of travel.
+        self.assertTrue(all(value < 0 for value in offset[4::2]), offset)
+        self.assertLess(layers["venue-event-route-arrow"]["layout"]["text-offset"][1], 0)
+        self.assertEqual(layers["venue-event-route-conditional"]["paint"]["line-offset"], offset)
+        self.assertIn("line-dasharray", layers["venue-event-route-conditional"]["paint"])
+        other = layers["venue-event-route-other-level"]
+        self.assertEqual(other["metadata"]["cominavi:level"], "off")
+        self.assertIn("line-dasharray", other["paint"])
+        # No arrows on another level: the arrow layer draws the shown level only.
+        self.assertEqual(layers["venue-event-route-arrow"]["metadata"]["cominavi:level"], "on")
+
     def test_geographic_label_sizes_follow_the_map_scale(self) -> None:
         layers = {l["id"]: l for l in self.light["layers"]}
         block = layers["venue-block-label"]["layout"]["text-size"]

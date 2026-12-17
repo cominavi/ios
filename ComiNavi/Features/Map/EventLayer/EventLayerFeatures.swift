@@ -19,6 +19,11 @@ enum EventLayerFeatures {
     static let routeLinkClass = "routeLink"
     /// The class of the purpose text beside a hall name.
     static let hallUseLabelClass = "hallUseLabel"
+    /// A feature's `shortName` in the app's language, which the map draws
+    /// without a tap: along a route (`venue-event-route-label`), and on a
+    /// point of class `areaLabel` inside an area (`venue-event-area-label`).
+    static let shortLabelProperty = "shortLabel"
+    static let areaLabelClass = "areaLabel"
 
     // MARK: venue-event
 
@@ -44,6 +49,8 @@ enum EventLayerFeatures {
             if let label = feature.name.flatMap({ VenueBaseMap.label(for: $0, language: language) }) {
                 properties["label"] = label
             }
+            let shortLabel = feature.shortName.flatMap { VenueBaseMap.label(for: $0, language: language) }
+            properties[shortLabelProperty] = shortLabel
             let tickets = ticketLines(feature.tickets, layer: layer, language: language)
             if feature.featureClass == .entrance, !tickets.isEmpty {
                 properties[ticketTextProperty] = tickets.joined(separator: "\n")
@@ -51,9 +58,11 @@ enum EventLayerFeatures {
             var copy = item
             copy["properties"] = properties
             features.append(copy)
-            // One label point per closed area and first-aid room: MapLibre
-            // labels each tile-clipped piece of a polygon on its own.
-            if feature.isClosedArea || feature.isFirstAid,
+            // One label point per closed area, first-aid room and area with
+            // a short name: MapLibre labels each tile-clipped piece of a
+            // polygon on its own.
+            let hasAreaLabel = feature.featureClass == .area && shortLabel != nil
+            if feature.isClosedArea || feature.isFirstAid || hasAreaLabel,
                 let rings = (item["geometry"] as? [String: Any])?["coordinates"] as? [[[Double]]],
                 let point = labelPoint(rings)
             {
@@ -61,8 +70,10 @@ enum EventLayerFeatures {
                 if feature.isClosedArea {
                     label["class"] = closedLabelClass
                     label[closedTextProperty] = closedText
-                } else {
+                } else if feature.isFirstAid {
                     label["class"] = firstAidLabelClass
+                } else {
+                    label["class"] = areaLabelClass
                 }
                 features.append([
                     "type": "Feature",

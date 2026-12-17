@@ -241,12 +241,26 @@ days, one with `until: "12:30"` and one with `from: "12:30"`. The app shows the
 window in the feature's detail and draws a feature only inside its window on
 the current day; outside an event day it draws all of them.
 
+Every event feature may also have `shortName`, a short localized text that the
+map draws without a tap: at one point inside an area (for example "QR exchange"
+on the small ticket exchange by the station), and along a route. A route with
+`conditional: true` is one that staff open only when they need it, such as the
+C109 West waiting line detour ("detour depending on location of end of the
+Waiting Line"). The map draws it dashed and dimmer, with its arrows, so it does
+not read as the normal way.
+
 A route that changes level is split into one segment per level. Each segment
 has one level. A segment names the next one in `continuesTo` and the stairs,
 escalator or elevator between them in `via` (a base map `vertical` id). On each
-level the app draws only that level's segment and puts a "to 2F" (or "from 1F")
-marker at the `via` point, so no arrow is drawn on a floor the path does not
-run on.
+level the app draws that level's segments in full, with arrows, and puts a "to
+2F" (or "from 1F") marker at the `via` point. It draws the segments of the other
+levels faint and dashed, without arrows, so the routes do not vanish when the
+user changes floor and no arrow points along a floor the path does not run on.
+
+Each route keeps to the left of its direction of travel by half its width
+(`line-offset`, and the same offset on its arrows). Two routes that run in
+opposite directions along one walk share its vertices and draw side by side;
+one route alone stays on its walk.
 
 A route is a clean line: no repeated vertex, no spike where it doubles back
 within a few metres (also where a segment meets its stairs), and no zigzag.
@@ -387,8 +401,8 @@ The whole venue fits a phone screen at about zoom 15.5.
 | 14 | Venue boundary (covers OpenStreetMap), buildings, hall outlines, stations |
 | 15 | Hall names (until 16, where tables replace them), entrances |
 | 15.5 | Walkways, queue areas, routes with direction arrows, hall purposes |
-| 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17) |
-| 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas |
+| 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17), route short names |
+| 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas and their short names |
 | 17 | Block letters |
 | 19 | Circle names and artwork (existing close-zoom drawing) |
 
@@ -407,9 +421,9 @@ The whole venue fits a phone screen at about zoom 15.5.
 | The event layer accepts only `official` and `officialX` sources. | #70 decision 3 and #81's rules. |
 | Halls in use reference base map halls, with no geometry of their own. | A hall's shape is permanent; only its use changes. |
 | Route direction is the coordinate order. | No extra property can disagree with the drawn line. |
-| A route segment has one level; level changes go through `continuesTo` and `via`. | A filter on `levels` would otherwise draw a whole cross-level line, with its arrows, on a floor it does not run on. |
+| A route segment has one level; level changes go through `continuesTo` and `via`. | A filter on `levels` would otherwise draw a whole cross-level line, with its arrows, on a floor it does not run on. The other levels' segments draw faint, dashed and without arrows (cominavi/cominavi#105 W4.7): with no line at all, the routes seemed to vanish on 2F and 4F. |
 | Optional `from` and `until` on event features. | The committee publishes places that change within a day, such as the C108 wristband exchange before and after 12:30. |
-| Event layer `schemaVersion` with ignore-if-newer. | An old app never draws a file it cannot read; a new field is added with a version bump. |
+| Event layer `schemaVersion` with ignore-if-newer. | An old app never draws a file it cannot read; a new field that an old app must not ignore is added with a version bump. An optional field that an old app can ignore, such as `shortName` and `conditional`, is not: the old app draws the feature as before and keeps the server's updates. |
 | Two style files with the same layer ids, not one with a theme switch. | MapLibre has no theme switch in a style; the app already swaps whole files for the light and dark streets. |
 | Facilities are a closed list. | Decision 8 in #70: no legend and no toggles, so only what is useful is drawn. |
 | A tapped feature's callout is one opaque card docked at the bottom: across the screen on an iPhone in portrait, with the level switcher and the location buttons lifted over it, and a 360 pt card at the bottom leading corner on iPad and in landscape. A 30 pt filled close button, a swipe down, a tap on the map or the VoiceOver escape gesture closes it. | The owner's feedback of 2026-12-18 (cominavi/cominavi#106 W2.3+W2.4, W2.5): the glass panel in the trailing column floated mid-screen, showed the map's colours through its text, and had a small close glyph. An opaque card adds no blur pass while the map moves. The viewport insets keep the controls' resting place, so opening the card does not refit the campus overview; the card is an obstacle for labels. |

@@ -195,6 +195,18 @@ TABLE_METERS = 2.4
 # (its diagonal, 1.42 table edges, up to the width).
 TABLE_BLOCKER_EM = 1.8
 HALL_CODE_CAP_POINTS = 22
+# A route line is 2.5 points wide at zoom 15.5 and 6 at 19. Each route keeps
+# to the left of its direction of travel by half its width and half a point,
+# so two routes in opposite directions on one street sit side by side and
+# one route alone stays on its street. MapLibre puts a positive offset on
+# the right; the arrows take the same offset (the app's
+# `VectorVenueStyle.withArrowheads`).
+ROUTE_WIDTH = ["interpolate", ["linear"], ["zoom"], 15.5, 2.5, 19, 6]
+ROUTE_OFFSET = ["interpolate", ["linear"], ["zoom"], 15.5, -1.75, 19, -3.5]
+# A conditional route (`conditional: true`: a detour that staff open when the
+# waiting line is long) and its arrows are dashed and dimmer.
+IS_CONDITIONAL = ["==", ["get", "conditional"], True]
+CONDITIONAL_OPACITY = 0.6
 
 
 def geo_text_size(zoom_from: int = 15, cap_points: float | None = None) -> list[Any]:
@@ -353,6 +365,7 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
     facility_station = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], True, False]]
     facility_other = ["all", is_class("facility"), ["match", ["get", "kind"], ["station", "stationExit"], False, True]]
     facility_icon_filter = [*facility_other, ["!=", ["get", "facilityGroup"], "member"]]
+    route_color = by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival")
     return [
         # 14: the venue boundary covers OpenStreetMap; buildings and halls.
         layer("venue-site-fill", "fill", "venue-base", 14, is_class("site"), paint={"fill-color": c["site"]}),
@@ -468,16 +481,46 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
             paint={"text-color": c["text"], "text-halo-color": c["table"], "text-halo-width": ["interpolate", ["linear"], ["zoom"], 19, 0.4, 19.5, 1.5]},
         ),
         # 15.5: routes; the coordinate order is the direction of travel.
+        # A route on another level is faint and dashed, without arrows, so a
+        # floor that has no routes still shows where they are.
+        layer(
+            "venue-event-route-other-level",
+            "line",
+            "venue-event",
+            15.5,
+            is_class("route"),
+            level="off",
+            layout={"line-join": "round"},
+            paint={
+                "line-color": route_color,
+                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1.5, 19, 3],
+                "line-dasharray": [2, 2],
+                "line-opacity": 0.45,
+                "line-offset": ROUTE_OFFSET,
+            },
+        ),
         layer(
             "venue-event-route-line",
             "line",
             "venue-event",
             15.5,
-            is_class("route"),
+            ["all", is_class("route"), ["!", IS_CONDITIONAL]],
             layout={"line-cap": "round", "line-join": "round"},
+            paint={"line-color": route_color, "line-width": ROUTE_WIDTH, "line-offset": ROUTE_OFFSET},
+        ),
+        layer(
+            "venue-event-route-conditional",
+            "line",
+            "venue-event",
+            15.5,
+            ["all", is_class("route"), IS_CONDITIONAL],
+            layout={"line-join": "round"},
             paint={
-                "line-color": by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival"),
-                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 2.5, 19, 6],
+                "line-color": route_color,
+                "line-width": ROUTE_WIDTH,
+                "line-dasharray": [1.5, 1],
+                "line-opacity": CONDITIONAL_OPACITY,
+                "line-offset": ROUTE_OFFSET,
             },
         ),
         layer(
@@ -492,12 +535,35 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
                 "text-field": ">",  # ASCII: the Americana glyph server has no arrow glyphs
                 "text-font": BOLD,
                 "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 11, 19, 18],
+                # ROUTE_OFFSET in ems of the text size.
+                "text-offset": [0, -0.18],
                 "text-keep-upright": False,
                 "text-rotation-alignment": "map",
                 "text-allow-overlap": True,
                 "text-ignore-placement": True,
             },
-            paint={"text-color": by_kind(c, "kind", ["arrival", "exit", "transfer"], "arrival"), **halo},
+            paint={"text-color": route_color, "text-opacity": ["case", IS_CONDITIONAL, CONDITIONAL_OPACITY, 1], **halo},
+        ),
+        # A route's short name (`shortLabel`, from the file's `shortName`)
+        # along its line, beside it on the left.
+        layer(
+            "venue-event-route-label",
+            "symbol",
+            "venue-event",
+            16,
+            ["all", is_class("route"), ["has", "shortLabel"]],
+            layout={
+                "symbol-placement": "line",
+                "symbol-spacing": 400,
+                "text-field": ["get", "shortLabel"],
+                "text-font": BOLD,
+                "text-size": 12,
+                "text-offset": [0, -1.1],
+                "text-max-angle": 30,
+                "text-rotation-alignment": "map",
+                "text-pitch-alignment": "viewport",
+            },
+            paint={"text-color": route_color, **halo},
         ),
         # 16.5: doorways, stairs, escalators, elevators and facilities; 14: stations.
         layer(
@@ -557,6 +623,18 @@ def layers(c: dict[str, str]) -> list[dict[str, Any]]:
                 "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.2, **upright,
             },
             paint={"text-color": c["facility"], **halo},
+        ),
+        # A small event area's short name (`shortLabel`) at one point inside
+        # it (the app's `areaLabel` points), from the zoom where its fill
+        # appears.
+        layer(
+            "venue-event-area-label",
+            "symbol",
+            "venue-event",
+            16.5,
+            is_class("areaLabel"),
+            layout={"text-field": ["get", "shortLabel"], "text-font": BOLD, "text-size": 11, **upright},
+            paint={"text-color": c["text"], **halo},
         ),
         layer(
             "venue-station-label",
@@ -712,6 +790,8 @@ LABEL_COLORS = {
     "venue-facility-label": "facility",
     "venue-station-label": "station",
     "venue-event-entrance-label": "entrance",
+    "venue-event-area-label": "text",
+    "venue-event-route-label": "arrival",
 }
 ROUTE_COLORS = ("arrival", "exit", "transfer")
 

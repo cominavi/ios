@@ -77,6 +77,12 @@ struct EventLayer: Sendable, Equatable {
         /// elevator between them.
         let continuesTo: String?
         let via: String?
+        /// A short name that the map draws on the feature without a tap:
+        /// "QR exchange" on a small area, a note along a route.
+        let shortName: [String: String]?
+        /// A route that staff use only at some times, as a detour when the
+        /// waiting line is long. The map draws it dashed and dimmer.
+        let conditional: Bool
 
         /// An area that the venue closes for the event. Its facilities are
         /// hidden.
@@ -249,6 +255,8 @@ struct EventLayer: Sendable, Equatable {
             let until: String?
             let continuesTo: String?
             let via: String?
+            let shortName: [String: String]?
+            let conditional: Bool?
         }
 
         let geometry: Geometry?
@@ -300,7 +308,9 @@ struct EventLayer: Sendable, Equatable {
                 from: p.from,
                 until: p.until,
                 continuesTo: p.continuesTo,
-                via: p.via
+                via: p.via,
+                shortName: p.shortName,
+                conditional: p.conditional ?? false
             )
         }
     }
