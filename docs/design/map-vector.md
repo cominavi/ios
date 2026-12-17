@@ -271,6 +271,13 @@ follow the streets and walls around it. `Tools/MapPreview/check.py` fails on
 the route rules and warns on the area rules, against an OpenStreetMap snapshot
 of the roads and buildings around the venue.
 
+An area that the official maps mark only with a star or an icon, with no
+outline, is a small circle at the mark, on open ground: a circle claims no
+extent and does not read as a lot or a road end. In C109 these are the cosplay
+areas in front of East 8 and at the East 7 antenna site. Where the official
+map names a real place, such as the East parking lot, the area takes that
+place's outline from OpenStreetMap and says so in its source note.
+
 `hallUse` features have no geometry. The app and the preview tool join them to
 the base map hall with the same `id` as `hall`, for the selected day, and draw
 the result from a source made at run time, `venue-hall-use`. A hall with no
@@ -438,6 +445,7 @@ hall. It never limits what a tap opens (cominavi/cominavi#107).
 | The event layer accepts only `official` and `officialX` sources. | #70 decision 3 and #81's rules. |
 | Halls in use reference base map halls, with no geometry of their own. | A hall's shape is permanent; only its use changes. |
 | Route direction is the coordinate order. | No extra property can disagree with the drawn line. |
+| The event layer has no routes between halls. | The owner (cominavi/cominavi#105 W5.6, recorded in #70): the way between halls on an event day is not certain, and the organizer publishes no such routes. The base map's neutral walkways are not routes and stay. |
 | A route segment has one level; level changes go through `continuesTo` and `via`. | A filter on `levels` would otherwise draw a whole cross-level line, with its arrows, on a floor it does not run on. The other levels' segments draw faint, dashed and without arrows (cominavi/cominavi#105 W4.7): with no line at all, the routes seemed to vanish on 2F and 4F. |
 | Optional `from` and `until` on event features. | The committee publishes places that change within a day, such as the C108 wristband exchange before and after 12:30. |
 | Event layer `schemaVersion` with ignore-if-newer. | An old app never draws a file it cannot read; a new field that an old app must not ignore is added with a version bump. An optional field that an old app can ignore, such as `shortName` and `conditional`, is not: the old app draws the feature as before and keeps the server's updates. |
