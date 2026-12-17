@@ -517,8 +517,10 @@ struct IssueReportScreen: View {
                 .textSelection(.enabled)
         }
 
-        LucideLabel("App version, device model, and operating system", icon: "smartphone")
-        LucideLabel("Recent app actions and network breadcrumbs", icon: "list.bullet")
+        // No icons: the rows above have none, and the text lines up
+        // (review of cominavi/ios#242).
+        Text("App version, device model, and operating system")
+        Text("Recent app actions and network breadcrumbs")
 
         Text("Passwords, authentication tokens, and catalog contents are not included. A screenshot is attached only when you choose one.")
             .font(.meta)
