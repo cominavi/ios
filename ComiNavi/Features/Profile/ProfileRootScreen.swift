@@ -407,7 +407,8 @@ struct ProfileRootScreen: View {
                 } label: {
                     ProfileToolCard(
                         title: Text("Getting to Big Sight", tableName: "Profile"),
-                        systemImage: "tram"
+                        systemImage: "tram",
+                        status: Text("Directions and address", tableName: "Profile")
                     )
                 }
                 .accessibilityIdentifier("profile-getting-there")
@@ -416,7 +417,8 @@ struct ProfileRootScreen: View {
                 } label: {
                     ProfileToolCard(
                         title: Text("Official Links", tableName: "Profile"),
-                        systemImage: "safari"
+                        systemImage: "safari",
+                        status: Text("Official sites and X", tableName: "Profile")
                     )
                 }
                 .accessibilityIdentifier("profile-official-links")
@@ -425,7 +427,8 @@ struct ProfileRootScreen: View {
                 } label: {
                     ProfileToolCard(
                         title: Text("Printable Map", tableName: "Profile"),
-                        systemImage: "printer"
+                        systemImage: "printer",
+                        status: Text("Your favorites as a PDF", tableName: "Profile")
                     )
                 }
                 .disabled(dataSource == nil)

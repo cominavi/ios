@@ -40,14 +40,9 @@ struct ProfileToolCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            HStack(alignment: .top) {
-                plate
-                Spacer(minLength: Spacing.small)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
+            // No chevron: the whole card is the target, and a chevron
+            // made the corner busy (review of cominavi/ios#248).
+            plate
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: Spacing.xxSmall) {
                 title
