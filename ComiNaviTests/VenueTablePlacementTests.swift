@@ -428,16 +428,56 @@ final class VenueTablePlacementTests: XCTestCase {
         }
     }
 
-    /// ハ and ス stand across East 2's open partitions and have letters as
-    /// large as the blocks beside them.
+    /// The letters in one aisle of the C104 demo's East halls stand on one
+    /// line (cominavi/cominavi#107): rows of letters that point the same way
+    /// share their distance along that way.
+    func testC104LettersInOneAisleStandOnOneLine() async throws {
+        let vector = try await Self.c104Campus()
+        let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
+        let east = vector.venues.filter { $0.id == 1 }
+        let letters = try labelPlacements(output).filter { label in
+            label.kind == "block" && east.contains { venue in
+                VenueTableIndex(venue: venue).distance(from: label.center, within: 6) < 6
+            }
+        }
+        XCTAssertGreaterThan(letters.count, 100)
+        // East 1–3 stands at one bearing: its islands run along the axis of
+        // its first table's transform.
+        let venue = try XCTUnwrap(east.first)
+        let table = try XCTUnwrap(venue.scene.tables.first)
+        let transform = try XCTUnwrap(venue.transform(for: table.id))
+        let origin = CGPoint.zero.applying(transform)
+        let ahead = CGPoint(x: 0, y: 1).applying(transform)
+        let length = hypot(ahead.x - origin.x, ahead.y - origin.y)
+        let axis = CGVector(dx: (ahead.x - origin.x) / length, dy: (ahead.y - origin.y) / length)
+        let along = letters.map { $0.center.x * axis.dx + $0.center.y * axis.dy }.sorted()
+        let reach = VenueTableFeatures.clearance(em: try XCTUnwrap(letters.first).em, characters: 1)
+        // Rows split where letters are a clearance apart; in a row, nearly
+        // every letter is on the row's line.
+        var rows: [[CGFloat]] = [[along[0]]]
+        for value in along.dropFirst() {
+            if value - rows[rows.count - 1].last! <= reach { rows[rows.count - 1].append(value) } else { rows.append([value]) }
+        }
+        var off = 0
+        for row in rows where row.count > 2 {
+            let line = row.sorted()[row.count / 2]
+            off += row.filter { abs($0 - line) > 0.05 }.count
+        }
+        XCTAssertLessThanOrEqual(Double(off), Double(letters.count) * 0.1, "\(off) of \(letters.count) letters are off their aisle's line")
+    }
+
+    /// ハ and ス stand across East 2's open partitions. They have a letter
+    /// at both ends, as large as the other letters of their hall
+    /// (`checkLabels` checks one size per hall), and the East halls keep
+    /// large letters.
     func testC109LettersAcrossAPartitionAreFullSize() async throws {
         let vector = try await Self.c109Campus()
         let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
         let labels = try labelPlacements(output).filter { $0.kind == "block" }
         for block in ["\u{30CF}", "\u{30D2}", "\u{30CE}", "\u{30B9}", "\u{30B7}", "\u{30BB}"] {
             let letters = labels.filter { $0.text == block }
-            XCTAssertEqual(letters.count, 4, block)
-            for letter in letters { XCTAssertEqual(letter.em, VenueTableFeatures.blockMaximumEm, block) }
+            XCTAssertGreaterThanOrEqual(letters.count, 2, block)
+            for letter in letters { XCTAssertGreaterThanOrEqual(letter.em, 2.4, block) }
         }
     }
 
@@ -481,23 +521,25 @@ final class VenueTablePlacementTests: XCTestCase {
         XCTAssertGreaterThan(VenueLabelSize.points(em: Double(smallest), zoom: 19), 7.5)
     }
 
-    /// On the C104 demo catalog: no letter or hall code overlaps a table,
-    /// and nearly every block is named.
-    func testC104LabelsNeverOverlapTables() async throws {
-        let vector = try await Self.c104Campus()
-        try checkLabels(vector)
+    /// On both days of the C104 demo catalog, the labels keep the rules of
+    /// `checkLabels`.
+    func testC104LabelsKeepTheRules() async throws {
+        for day in 1...2 { try checkLabels(try await Self.c104Campus(day: day)) }
     }
 
-    func testC108LabelsNeverOverlapTables() async throws {
-        let vector = try await Self.c108Campus()
-        try checkLabels(vector)
+    func testC108LabelsKeepTheRules() async throws {
+        for day in 1...2 { try checkLabels(try await Self.c108Campus(day: day)) }
     }
 
-    func testC109LabelsNeverOverlapTables() async throws {
-        let vector = try await Self.c109Campus()
-        try checkLabels(vector)
+    func testC109LabelsKeepTheRules() async throws {
+        for day in 1...2 { try checkLabels(try await Self.c109Campus(day: day)) }
     }
 
+    /// The rules of the block letters (cominavi/cominavi#107 W3.8, the
+    /// AGENTS.md rules table), on every hall of a catalog: no label overlaps
+    /// a table; every block of a hall has a letter; a letter is nearest to a
+    /// table of its own block and close to it; all letters of a hall have
+    /// one size.
     private func checkLabels(_ vector: BigSightCampusScene) throws {
         let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
         let labels = try labelPlacements(output)
@@ -508,10 +550,61 @@ final class VenueTablePlacementTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(nearest, clearance - 0.001, "\(label.text) at \(label.center)")
             XCTAssertGreaterThanOrEqual(label.em, VenueTableFeatures.blockMinimumEm)
         }
+
+        // Each placed table with its hall and its quad in campus metres.
+        struct Placed {
+            let hallID: String
+            let blockID: Int
+            let name: String
+            let quad: [CGPoint]
+        }
+        var tables: [Placed] = []
         for venue in vector.venues {
-            let names = Set(venue.scene.tables.map { VenueTableFeatures.displayName(forBlock: $0.blockName) })
-            let labelled = names.intersection(labels.map(\.text))
-            XCTAssertGreaterThanOrEqual(Double(labelled.count), Double(names.count) * 0.9, venue.scene.name)
+            guard let registered = venue.registeredTables else { continue }
+            for table in venue.scene.tables {
+                guard let group = registered.groupByTable[table.id], let transform = venue.transform(for: table.id) else { continue }
+                let rect = CGRect(origin: table.origin, size: venue.scene.tableSize)
+                tables.append(
+                    Placed(
+                        hallID: registered.baseMapHallIDs[group],
+                        blockID: table.id.blockID,
+                        name: VenueTableFeatures.displayName(forBlock: table.blockName),
+                        quad: [
+                            CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                            CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+                        ].map { $0.applying(transform) }
+                    ))
+            }
+        }
+        func distance(_ point: CGPoint, _ table: Placed) -> CGFloat {
+            PlanarGeometry.contains(table.quad, point) ? 0 : PlanarGeometry.distance(from: point, toRing: table.quad)
+        }
+        var lettered: [String: Set<Int>] = [:]
+        var sizes: [String: Set<CGFloat>] = [:]
+        for label in labels where label.kind == "block" {
+            let blockID = try XCTUnwrap(label.blockID, label.text)
+            let nearby = tables.filter { abs($0.quad[0].x - label.center.x) < 25 && abs($0.quad[0].y - label.center.y) < 25 }
+            let nearest = try XCTUnwrap(nearby.min { distance(label.center, $0) < distance(label.center, $1) }, label.text)
+            let own = try XCTUnwrap(
+                nearby.filter { $0.blockID == blockID }.min { distance(label.center, $0) < distance(label.center, $1) },
+                "\(label.text) at \(label.center) has no table of its block near it")
+            XCTAssertEqual(nearest.blockID, blockID, "\(label.text) at \(label.center) is nearest to \(nearest.name)")
+            // Close beyond an end: its clearance and gap, moved along by up
+            // to one clearance onto its aisle's line, and slid sideways by up
+            // to one clearance.
+            let clearance = VenueTableFeatures.clearance(em: label.em, characters: label.text.count)
+            let reach = VenueTableFeatures.clearance(em: label.em, characters: 1)
+            XCTAssertLessThanOrEqual(
+                distance(label.center, own), hypot(clearance + VenueTableFeatures.blockGap + reach, clearance) + 0.05,
+                "\(label.text) at \(label.center) floats away from its block")
+            lettered[own.hallID, default: []].insert(blockID)
+            sizes[own.hallID, default: []].insert(label.em)
+        }
+        let blocksByHall = Dictionary(grouping: tables, by: \.hallID).mapValues { Set($0.map(\.blockID)) }
+        for (hallID, blocks) in blocksByHall {
+            let names = Set(tables.filter { $0.hallID == hallID && !(lettered[hallID] ?? []).contains($0.blockID) }.map(\.name))
+            XCTAssertTrue(blocks.isSubset(of: lettered[hallID] ?? []), "\(hallID): no letter for \(names.sorted())")
+            XCTAssertEqual(sizes[hallID]?.count, 1, "\(hallID): letters of sizes \((sizes[hallID] ?? []).sorted())")
         }
     }
 
@@ -656,6 +749,7 @@ final class VenueTablePlacementTests: XCTestCase {
         let text: String
         let center: CGPoint
         let em: CGFloat
+        let blockID: Int?
     }
 
     private func labelPlacements(_ output: VenueTableFeatures.Output) throws -> [Label] {
@@ -666,7 +760,8 @@ final class VenueTablePlacementTests: XCTestCase {
                 kind: try XCTUnwrap(properties["kind"] as? String),
                 text: try XCTUnwrap(properties["label"] as? String),
                 center: BigSightCampusLayout.project(GeographicCoordinate(latitude: coordinates[1], longitude: coordinates[0])),
-                em: CGFloat(properties["size"] as? Double ?? 0)
+                em: CGFloat(properties["size"] as? Double ?? 0),
+                blockID: properties["block"] as? Int
             )
         }
     }
@@ -713,13 +808,15 @@ final class VenueTablePlacementTests: XCTestCase {
 
     /// `webcatalog<N>.db` in a folder above this checkout
     /// (`collector/out/catalog-seed`, as the preview tool's
-    /// `default_catalog_path`).
+    /// `default_catalog_path`, or `build/catalog-c<N>` on the build Mac).
     private static func catalogSeed(comiketNo: Int, filePath: String = #filePath) throws -> URL {
         var directory = URL(fileURLWithPath: filePath).deletingLastPathComponent()
         while directory.pathComponents.count > 2 {
             directory.deleteLastPathComponent()
-            let candidate = directory.appendingPathComponent("collector/out/catalog-seed/webcatalog\(comiketNo).db")
-            if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+            for folder in ["collector/out/catalog-seed", "build/catalog-c\(comiketNo)"] {
+                let candidate = directory.appendingPathComponent("\(folder)/webcatalog\(comiketNo).db")
+                if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+            }
         }
         throw XCTSkip("No C\(comiketNo) catalog seed beside the checkout")
     }
