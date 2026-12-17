@@ -126,9 +126,6 @@ extension UnifiedMapAppearance {
 /// A single retained-mode surface for both the Big Sight campus and every hall map.
 /// Gestures mutate `SKCameraNode` directly, so dragging does not invalidate SwiftUI.
 struct UnifiedBigSightMapView: UIViewRepresentable {
-    /// Whether the map draws the venue from the vector map, read when the
-    /// map is created. A change needs a new map (`.id`).
-    var usesVectorBaseMap = true
     let campus: BigSightCampusScene
     let scope: MapScreenModel.Scope
     let selectedMapID: Int
@@ -191,11 +188,11 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UnifiedMapHostView {
         let appearance = UnifiedMapAppearance(colorScheme)
-        let host = UnifiedMapHostView(appearance: appearance, usesVectorBaseMap: usesVectorBaseMap)
+        let host = UnifiedMapHostView(appearance: appearance)
         let renderer = UnifiedBigSightScene(
             campus: campus,
             appearance: appearance,
-            drawsFacilitiesFromVectorMap: host.usesVectorBaseMap && VenueBaseMap.bundledHasFacilities
+            drawsFacilitiesFromVectorMap: VenueBaseMap.bundledHasFacilities
         )
         context.coordinator.connect(host: host, renderer: renderer)
         context.coordinator.updateCallbacks(
@@ -213,8 +210,8 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             // After the view update that applied the filters.
             DispatchQueue.main.async { onHiddenVenueFacilitiesChange(ids) }
         }
-        renderer.drawsVenueFromVectorMap = host.usesVectorBaseMap
-        renderer.drawsFacilitiesFromVectorMap = host.usesVectorBaseMap && VenueBaseMap.bundledHasFacilities
+        renderer.drawsVenueFromVectorMap = true
+        renderer.drawsFacilitiesFromVectorMap = VenueBaseMap.bundledHasFacilities
         host.mapView.presentScene(renderer)
         host.mapView.ignoresSiblingOrder = true
         host.mapView.shouldCullNonVisibleNodes = true
@@ -628,9 +625,6 @@ enum UnifiedBasemapState: Equatable {
 
 @MainActor
 final class UnifiedMapHostView: UIView {
-    /// Fallback only. Both appearances bundle their style so the map never
-    /// needs the network before it can draw the venue context.
-    private static let openStreetMapStyleURL = URL(string: "https://americanamap.org/style.json")!
     /// Tiles that have not rendered by then are treated as unreachable. The
     /// state still returns to `.ready` if MapLibre completes a render later.
     private static let basemapLoadTimeout: TimeInterval = 10
@@ -662,9 +656,6 @@ final class UnifiedMapHostView: UIView {
     }()
 
     let basemapView: MLNMapView
-    /// `VectorBaseMapSwitch`, read once when the map is created: MapLibre
-    /// draws the venue from our base map, and the scene hides the raster.
-    let usesVectorBaseMap: Bool
     /// The level the vector venue shows (`docs/design/map-vector.md`,
     /// "Levels"). The level switcher (#82) sets it.
     var venueLevel = VenueStyleFilter.defaultLevel {
@@ -784,22 +775,16 @@ final class UnifiedMapHostView: UIView {
 
     init(
         frame: CGRect = .zero,
-        appearance: UnifiedMapAppearance = .light,
-        usesVectorBaseMap: Bool = true
+        appearance: UnifiedMapAppearance = .light
     ) {
         self.appearance = appearance
         _ = Self.ambientCacheConfiguration
-        // A style that cannot be composed falls back to the current map as a
-        // whole, so the scene keeps drawing the raster venue.
-        if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: VenueStyleFilter.defaultLevel) {
-            // Venue labels draw offline from the first launch.
-            BundledMapGlyphs.install()
-            self.usesVectorBaseMap = true
-            basemapView = MLNMapView(frame: .zero, styleJSON: json)
-        } else {
-            self.usesVectorBaseMap = false
-            basemapView = MLNMapView(frame: .zero, styleURL: Self.rasterBasemapStyleURL(for: appearance))
-        }
+        // Venue labels draw offline from the first launch.
+        BundledMapGlyphs.install()
+        basemapView = MLNMapView(
+            frame: .zero,
+            styleJSON: Self.styleJSON(for: appearance, level: VenueStyleFilter.defaultLevel)
+        )
         super.init(frame: frame)
         backgroundColor = appearance.palette.mapBackground
 
@@ -916,9 +901,7 @@ final class UnifiedMapHostView: UIView {
         dataAttributionButton.layer.cornerCurve = .continuous
         dataAttributionButton.accessibilityLabel = String(localized: "Map data attribution")
         dataAttributionButton.accessibilityValue =
-            self.usesVectorBaseMap
-            ? "OpenStreetMap, OpenStreetMap US, OpenMapTiles, MapLibre, and \(VectorVenueAttribution.accessibilityName)"
-            : "OpenStreetMap, OpenStreetMap US, OpenMapTiles, and MapLibre"
+            "OpenStreetMap, OpenStreetMap US, OpenMapTiles, MapLibre, and \(VectorVenueAttribution.accessibilityName)"
         dataAttributionButton.accessibilityIdentifier = "map-data-attribution-button"
         dataAttributionButton.translatesAutoresizingMaskIntoConstraints = false
         updateAttributionMenu()
@@ -985,13 +968,11 @@ final class UnifiedMapHostView: UIView {
                 equalTo: safeAreaLayoutGuide.leadingAnchor,
                 constant: MapChromeLayout.edgeInset
             ),
-            // On the vector map the level switcher stands at the trailing
-            // edge above the bottom row, so the chips stop before it.
+            // The level switcher stands at the trailing edge above the
+            // bottom row, so the chips stop before it.
             statusChipStack.trailingAnchor.constraint(
                 lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor,
-                constant: self.usesVectorBaseMap
-                    ? -(MapChromeLayout.edgeInset + MapChromeLayout.controlSize + MapChromeLayout.controlSpacing)
-                    : -MapChromeLayout.edgeInset
+                constant: -(MapChromeLayout.edgeInset + MapChromeLayout.controlSize + MapChromeLayout.controlSpacing)
             ),
             // Sit above the bottom control row so the chips never cover the
             // compass, location buttons, or attribution.
@@ -1112,7 +1093,7 @@ final class UnifiedMapHostView: UIView {
     /// timeout and the drawn frames (at most once a second) look.
     @discardableResult
     private func markStreetMapReadyIfDrawn(throttled: Bool = false) -> Bool {
-        guard usesVectorBaseMap, basemapState != .ready, basemapView.bounds.width > 1 else { return false }
+        guard basemapState != .ready, basemapView.bounds.width > 1 else { return false }
         let now = CACurrentMediaTime()
         if throttled, now - lastStreetCheck < 1 { return false }
         lastStreetCheck = now
@@ -1160,11 +1141,7 @@ final class UnifiedMapHostView: UIView {
         self.appearance = appearance
         backgroundColor = appearance.palette.mapBackground
         applyChromeAppearance()
-        if usesVectorBaseMap, let json = Self.vectorStyleJSON(for: appearance, level: venueLevel) {
-            basemapView.styleJSON = json
-        } else {
-            basemapView.styleURL = Self.rasterBasemapStyleURL(for: appearance)
-        }
+        basemapView.styleJSON = Self.styleJSON(for: appearance, level: venueLevel)
         beginBasemapLoad()
         lastBasemapCamera = nil
         applyRequestedBasemapCamera()
@@ -1174,7 +1151,7 @@ final class UnifiedMapHostView: UIView {
     /// vector map. The work (free spots for the labels) runs off the main
     /// thread once per campus.
     func updateVenueTables(campus: BigSightCampusScene) {
-        guard usesVectorBaseMap, campus.id != venueTablesCampusID else { return }
+        guard campus.id != venueTablesCampusID else { return }
         venueTablesCampusID = campus.id
         venueTablesTask?.cancel()
         let venues = campus.venues
@@ -1193,7 +1170,7 @@ final class UnifiedMapHostView: UIView {
     }
 
     private func applyVenueTables() {
-        guard usesVectorBaseMap, let style = basemapView.style, let venueTables else { return }
+        guard let style = basemapView.style, let venueTables else { return }
         if let files = venueTableFiles {
             for (id, url) in [
                 (VectorVenueStyle.tablesSourceID, files.tables),
@@ -1275,7 +1252,7 @@ final class UnifiedMapHostView: UIView {
         super.didMoveToWindow()
         eventClock?.invalidate()
         eventClock = nil
-        guard window != nil, usesVectorBaseMap else { return }
+        guard window != nil else { return }
         updateEventTime()
         // A time window opens or closes on a minute; checking twice a
         // minute keeps the map at most 30 s behind.
@@ -1291,7 +1268,7 @@ final class UnifiedMapHostView: UIView {
 
     /// Draws `layer` for event day `day`, or nothing for nil.
     func updateEventLayer(_ layer: EventLayer?, day: Int?) {
-        guard usesVectorBaseMap, layer != eventLayer || day != eventDay else { return }
+        guard layer != eventLayer || day != eventDay else { return }
         let layerChanged = layer != eventLayer
         eventLayer = layer
         eventDay = layer == nil ? nil : day
@@ -1318,7 +1295,7 @@ final class UnifiedMapHostView: UIView {
 
     /// Fills `venue-event` and `venue-hall-use` from the event layer.
     private func applyEventLayer() {
-        guard usesVectorBaseMap, let style = basemapView.style else { return }
+        guard let style = basemapView.style else { return }
         let language = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
         let empty: [String: Any] = ["type": "FeatureCollection", "features": [Any]()]
         var collections = [(EventLayerFeatures.eventSourceID, empty), (EventLayerFeatures.hallUseSourceID, empty)]
@@ -1360,7 +1337,7 @@ final class UnifiedMapHostView: UIView {
     /// Sets every venue layer's filter for the level, and the event layer's
     /// day and time.
     private func applyVenueFilters() {
-        guard usesVectorBaseMap, let style = basemapView.style else { return }
+        guard let style = basemapView.style else { return }
         let hiddenFacilityIDs =
             eventLayer.map {
                 EventLayerFeatures.closedFacilityIDs(
@@ -1419,8 +1396,7 @@ final class UnifiedMapHostView: UIView {
     /// Finds the event features on screen again after a render that shows a
     /// change (`eventAccessibilityPending`), or after any full render.
     fileprivate func refreshEventAccessibilityIfPending(force: Bool) {
-        guard eventLayer != nil || usesVectorBaseMap || eventAccessibilityPending,
-            force || eventAccessibilityPending,
+        guard force || eventAccessibilityPending,
             let renderer = mapView.scene as? UnifiedBigSightScene
         else { return }
         eventAccessibilityPending = false
@@ -1444,9 +1420,8 @@ final class UnifiedMapHostView: UIView {
             ),
             attributionAction(title: "OpenMapTiles", url: "https://www.openmaptiles.org"),
             attributionAction(title: "MapLibre", url: "https://maplibre.org"),
-        ] + (usesVectorBaseMap
-            ? [attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL)]
-            : [])
+            attributionAction(title: VectorVenueAttribution.gsiCredit, url: VectorVenueAttribution.gsiURL),
+        ]
         var children: [UIMenuElement] = [UIMenu(options: .displayInline, children: credits)]
         if let eventLayer {
             // Enabled, so that it reads at full contrast; a tap leaves the
@@ -1463,7 +1438,7 @@ final class UnifiedMapHostView: UIView {
     /// The event layer feature drawn under `point`: an entrance or a route
     /// first, then a waiting line or an area, then a hall's purpose.
     func eventFeature(at point: CGPoint) -> EventLayerHit? {
-        guard usesVectorBaseMap, eventLayer != nil else { return nil }
+        guard eventLayer != nil else { return nil }
         let target = CGRect(
             x: point.x - HitArea.minimum / 2,
             y: point.y - HitArea.minimum / 2,
@@ -1523,7 +1498,7 @@ final class UnifiedMapHostView: UIView {
     /// under `point`: of the event layer, only these are drawn over the
     /// facility icons. The entrances and routes are drawn under them.
     func hasEventFeatureOverFacilities(at point: CGPoint) -> Bool {
-        guard usesVectorBaseMap, eventLayer != nil else { return false }
+        guard eventLayer != nil else { return false }
         return !basemapView.visibleFeatures(at: point, styleLayerIdentifiers: Self.eventLayerIDsOverFacilities).isEmpty
     }
 
@@ -1536,7 +1511,6 @@ final class UnifiedMapHostView: UIView {
     /// `side` points around the finger (44 by default; 0 is the icon right
     /// under it): the icon nearest to it. Empty when none.
     func venueFacilities(at point: CGPoint, side: CGFloat = HitArea.minimum) -> [String] {
-        guard usesVectorBaseMap else { return [] }
         let layers: Set<String> = [VectorVenueStyle.facilityIconLayerID]
         let features =
             side > 0
@@ -1567,7 +1541,7 @@ final class UnifiedMapHostView: UIView {
     /// One button per base map facility icon on screen, read with the halls
     /// and the event layer, that opens its group's detail as a tap does.
     private func venueFacilityAccessibilityElementsOnScreen() -> [MapVenueAccessibilityElement] {
-        guard usesVectorBaseMap, bounds.width > 1 else { return [] }
+        guard bounds.width > 1 else { return [] }
         let key = EventAccessibilityKey(
             camera: lastBasemapCamera, bounds: bounds, level: venueLevel, day: eventDay, time: eventTime,
             publishedAt: eventLayer?.publishedAt ?? .distantPast
@@ -1620,7 +1594,7 @@ final class UnifiedMapHostView: UIView {
     /// The event layer features on screen, for VoiceOver: each feature
     /// once, with the screen rect of its drawn part.
     private func visibleEventFeatures() -> [(id: String, frame: CGRect)] {
-        guard usesVectorBaseMap, eventLayer != nil, bounds.width > 1 else { return [] }
+        guard eventLayer != nil, bounds.width > 1 else { return [] }
         let layers: Set<String> = [
             VectorVenueStyle.entranceLabelLayerID, "venue-event-entrance",
             VectorVenueStyle.routeLinkLayerID, "venue-event-route-line",
@@ -1737,52 +1711,25 @@ final class UnifiedMapHostView: UIView {
             : nil
     }
 
-    /// Americana under the vector venue, or nil (and the Americana style
-    /// alone) when a bundled file is missing or malformed.
-    private static func vectorStyleJSON(for appearance: UnifiedMapAppearance, level: Int) -> String? {
+    /// The streets under the vector venue (`VectorVenueStyle`). A bundled
+    /// file that is missing or malformed is a defect that the unit tests
+    /// catch; the map then shows a plain background under its overlays.
+    private static func styleJSON(for appearance: UnifiedMapAppearance, level: Int) -> String {
         do {
             return try VectorVenueStyle.cachedStyleJSON(for: appearance, level: level)
         } catch {
-            // Logged, not asserted, so Debug builds reach the fallback too.
             Logger(subsystem: Bundle.main.bundleIdentifier ?? "ComiNavi", category: "VectorVenueMap").error(
                 "Unable to compose the vector venue style: \(String(describing: error), privacy: .public)"
             )
-            return nil
-        }
-    }
-
-    /// The street basemap under the raster venue map. A Debug launch switch
-    /// blanks it for screenshots (`BlankBasemapForUITesting`).
-    private static func rasterBasemapStyleURL(for appearance: UnifiedMapAppearance) -> URL {
-        #if DEBUG
-        if let blank = BlankBasemapForUITesting.styleURL(for: appearance) { return blank }
-        #endif
-        return styleURL(for: appearance)
-    }
-
-    private static func styleURL(for appearance: UnifiedMapAppearance) -> URL {
-        let name = appearance == .dark ? "AmericanaDark" : "AmericanaLight"
-        if let direct = Bundle.main.url(
-            forResource: name,
-            withExtension: "json",
-            subdirectory: "MapStyles"
-        ) ?? Bundle.main.url(forResource: name, withExtension: "json") {
-            return direct
-        }
-        let fileName = "\(name).json"
-        if let resourceURL = Bundle.main.resourceURL,
-            let enumerator = FileManager.default.enumerator(
-                at: resourceURL,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles]
+            assertionFailure("Unable to compose the vector venue style: \(error)")
+            let color = appearance.palette.mapBackground.resolvedColor(
+                with: UITraitCollection(userInterfaceStyle: appearance == .dark ? .dark : .light)
             )
-        {
-            for case let url as URL in enumerator where url.lastPathComponent == fileName {
-                return url
-            }
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            let hex = String(format: "#%02X%02X%02X", Int(red * 255), Int(green * 255), Int(blue * 255))
+            return #"{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"\#(hex)"}}]}"#
         }
-        assertionFailure("Missing bundled \(fileName) map style")
-        return openStreetMapStyleURL
     }
 
     func alignmentResidual(
@@ -2101,7 +2048,7 @@ final class MapVenueAccessibilityElement: UIAccessibilityElement {
 extension UnifiedMapHostView: MLNMapViewDelegate {
     nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         Task { @MainActor [weak self] in
-            guard let self, self.usesVectorBaseMap else { return }
+            guard let self else { return }
             if let style = self.basemapView.style {
                 self.streetLayerIDs = Self.streetLayerIdentifiers(in: style)
                 RouteArrowImage.install(in: style)

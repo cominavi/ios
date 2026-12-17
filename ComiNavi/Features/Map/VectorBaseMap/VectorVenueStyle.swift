@@ -459,8 +459,12 @@ enum VectorVenueStyle {
         language: String = VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations),
         bundle: Bundle = .main
     ) throws -> String {
+        var streets = try loadStyle(named: streetStyleName(for: appearance), bundle: bundle)
+        #if DEBUG
+        streets = BlankBasemapForUITesting.streets(streets)
+        #endif
         let style = try compose(
-            streets: loadStyle(named: streetStyleName(for: appearance), bundle: bundle),
+            streets: streets,
             venue: loadStyle(named: venueStyleName(for: appearance), bundle: bundle),
             baseMap: VenueLevels.withVerticalDestinations(
                 FacilityIcons.withGroups(
