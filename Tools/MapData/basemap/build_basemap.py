@@ -599,6 +599,24 @@ OSM_PATHS = [
     (1126701009, None, None),
     (1265766812, 11757702249, 11757702247),
 ]
+# On-site outdoor paths on 1F, traced on the campus plan (page 1, "east"
+# transform): the middle of the apron between the East halls' walls and the
+# curb of the ring road. A neutral walkway that says the ground is there
+# (cominavi/cominavi#104 W5.7); whether it is open on the day is for the
+# visitor to see. (id, points, ja, en, note); a point that is an int is an
+# OpenStreetMap node of osm-paths.json, where the path joins the street.
+PLAN_PATHS = [
+    ("walkway.path-east-apron-north", [(292.0, 391.25), (475.0, 391.25), (480.0, 395.0)],
+     "東展示棟 北側通路", "Walk north of the East Halls",
+     "1F, outdoors along the north wall of E1-E3: the apron between the halls' loading bays and the curb of the "
+     "ring road, from the corner by E8 to the corner by E1"),
+    ("walkway.path-east-apron-west", [(480.0, 395.0), (480.5, 445.0), (472.5, 477.5), (461.25, 512.5),
+                                      (456.25, 537.5), 3850485896],
+     "東展示棟 西側通路", "Walk west of the East Halls",
+     "1F, outdoors along the end walls of E1 and E4, past E1's outdoor stairs, between the halls and the curb "
+     "of the ring road, to the sidewalk by the walkway from the Connecting Bridge (OSM node 3850485896)"),
+]
+
 PATH_NAMES = {
     "sidewalk": ("歩道", "Sidewalk"), "crossing": ("横断歩道", "Pedestrian crossing"), None: ("歩行者通路", "Footway"),
 }
@@ -1191,6 +1209,13 @@ def build(osm_path, paths_path, node_shifts=True):
             source=osm_source(way_id, f"Street-level {footway or tags['highway']}"
                                       + ("" if first is None else f", from node {first} to node {last}")),
             checkedOn=CHECKED_ON))
+
+    for fid, points, ja, en, note in PLAN_PATHS:
+        coordinates = [path_nodes[q] if isinstance(q, int) else plan_to_lnglat(*q, "east") for q in points]
+        features.append(feature(
+            {"type": "LineString", "coordinates": [[round(c, 7) for c in q] for q in coordinates]},
+            id=fid, **{"class": "walkway"}, kind="path", levels=[1], name={"ja": ja, "en": en},
+            source=plan_source(1, note), checkedOn=CHECKED_ON))
 
     for fid, level, building, plane, (x, y), who, plan in TOILETS:
         inset4f, page = plane == "4F", 1 if plane == "4F" else plane

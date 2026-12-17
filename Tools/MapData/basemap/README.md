@@ -17,6 +17,7 @@
 | Connecting Bridge and the covered walkway to the Entrance Hall | GSI aerial photo (`seamlessphoto`, zoom 18); both appear on the campus plan, 2F | Traced on the photo, because the plan draws them several metres off |
 | Yagura Bridge (2F) and its north stairs (1F–2F) | OpenStreetMap ways 541645572 and 438228292 (`OSM_WALKWAYS`, `OSM_VERTICALS`); both appear on the campus plan, 2F, and in the visitor guide | As mapped; the stairs are a point at the middle of the flight, with `landings` at its two end nodes (1F: the foot on the East Promenade; 2F: the top on the bridge) |
 | Street-level paths (1F, `OSM_PATHS`) | OpenStreetMap footways (`osm-paths.json`): sidewalks, crossings and promenades at street level | Line walkways of kind `path`, as mapped. The parts follow the C109 event layer's 1F routes between the stations, the parking and the halls: the segments within 8 m of a route, the shortest footway path between a route's vertices where it is at most 1.3 times the route, and the shortest links that join the rest into one network. They are not in the site boundary |
+| On-site outdoor paths (1F, `PLAN_PATHS`) | Campus plan, page 1 | Line walkways of kind `path` along the middle of the apron between the East halls' walls and the curb of the ring road: north of E1-E3, and along the end walls of E1 and E4 to the sidewalk by the walkway from the Connecting Bridge, where it joins an OpenStreetMap node. Neutral: the map draws no open or closed state. OpenStreetMap has almost no footway on the site outside the garden |
 | Site boundary | Union of the buildings, halls and walkways, and the ground north of the Conference Tower up to the sidewalk of 豊洲有明線 (`SITE_GROUND`, traced from OpenStreetMap way 381863136), closed over gaps under 50 m | Computed. Without `SITE_GROUND` the street map's garden, footpaths and an offset second outline of the walkway from the Connecting Bridge showed through a notch on every floor |
 
 ## Attribution
@@ -108,10 +109,14 @@ Not yet:
   escalator and elevator. The three flights marked "UP" north and southeast
   of the Atrium have no "DWON" on page 2, so the plan does not show the floor
   they reach.
-- most on-site outdoor walkways on 1F. Only the waterside walk by the West
-  Halls and the Conference Tower's east forecourt are drawn. The ground around
-  the halls (the East halls' outdoor doors, the parking aprons, the garden)
-  has no walkway, so the C109 East entrance is 96 m from the nearest path.
+- most on-site outdoor walkways on 1F. Drawn: the waterside walk by the West
+  Halls, the Conference Tower's east forecourt, and the East halls' aprons on
+  the side of E1-E3 away from the Galleria and along the ends of E1 and E4
+  (`PLAN_PATHS`). Not drawn: the ground around E4-E6, E7 and E8 (the C109
+  East entrance is still 96 m from the nearest path), the parking aprons, and
+  the garden north of the Conference Tower: no source says which way across
+  it is open (cominavi/cominavi#104, research R2), so the site covers it as
+  plain ground.
 - the outdoor toilet by the Rinkai Line exit and the North Concourse
   restaurant avenue's toilets (the guide draws them; no plan room is near
   enough to place them).
