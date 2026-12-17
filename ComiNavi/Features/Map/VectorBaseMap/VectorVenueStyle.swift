@@ -117,10 +117,11 @@ enum VectorVenueStyle {
     }
 
     /// The venue layers with the layers whose content the style files cannot
-    /// hold: the level-dependent "to 4F" text and the event layer's route
-    /// links and hall purposes.
+    /// hold: the level-dependent "to 4F" text, the event layer's route
+    /// links and hall purposes, and the outline of the open callout's
+    /// features.
     static func withRuntimeLayers(_ layers: [[String: Any]]) -> [[String: Any]] {
-        withEventLayers(withVerticalDestinationLayer(layers))
+        withSelectionLayers(withEventLayers(withVerticalDestinationLayer(layers)))
     }
 
     /// The venue layers with the route arrows drawn as arrowheads, and with
@@ -405,7 +406,9 @@ enum VectorVenueStyle {
     static func layer(layer: [String: Any], level: Int, day: Int?, time: String? = nil) -> [String: Any] {
         guard let metadata = layer["metadata"] as? [String: Any] else { return layer }
         var result = layer
-        result["filter"] = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
+        let filter = VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time)
+        // A selection layer starts with nothing selected.
+        result["filter"] = selectionFilter(metadata: metadata, base: filter, selection: Selection()) ?? filter
         // The "to 4F" text is the level's own property, like the filter.
         if layer["id"] as? String == verticalDestinationLayerID, var layout = layer["layout"] as? [String: Any] {
             layout["text-field"] = verticalDestinationText(level: level)
@@ -417,14 +420,16 @@ enum VectorVenueStyle {
     /// Every venue layer id with its filter for `level`, `day` and `time`,
     /// for changing the level of a loaded style without reloading it.
     /// `hiddenFacilityIDs`: the facilities in a closed area, which the
-    /// facility layers leave out.
+    /// facility layers leave out. `selection`: what the selection layers
+    /// outline.
     static func filters(
         venue: [String: Any],
         level: Int,
         day: Int?,
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
-        openPartitions: Set<String> = []
+        openPartitions: Set<String> = [],
+        selection: Selection = Selection()
     ) -> [(id: String, filter: [Any])] {
         ((venue["layers"] as? [[String: Any]]) ?? []).compactMap { layer in
             guard let id = layer["id"] as? String,
@@ -437,6 +442,196 @@ enum VectorVenueStyle {
                 filter = FacilityIcons.filter(filter, showingMembersOf: hiddenFacilityIDs)
                 filter.append(["!", ["in", ["get", "id"], ["literal", hiddenFacilityIDs]]])
             }
+            return (id, selectionFilter(metadata: metadata, base: filter, selection: selection) ?? filter)
+        }
+    }
+
+    // MARK: Selection
+
+    /// What the open callout describes (cominavi/cominavi#106 W2.1): the
+    /// map outlines these features, so the callout at the bottom says
+    /// which place it is about.
+    struct Selection: Equatable {
+        var eventFeatureIDs: [String] = []
+        var facilityIDs: [String] = []
+
+        var isEmpty: Bool { eventFeatureIDs.isEmpty && facilityIDs.isEmpty }
+    }
+
+    /// An area, a queue or a route of the event layer: a line along it.
+    static let selectionEventLineLayerID = "venue-selection-event-line"
+    /// A hall with a purpose: a line along its walls.
+    static let selectionHallLayerID = "venue-selection-hall"
+    /// An entrance: a ring around its dot.
+    static let selectionEntranceLayerID = "venue-selection-entrance"
+    /// A base map facility: a ring around its icon.
+    static let selectionFacilityLayerID = "venue-selection-facility"
+    static let selectionLayerIDs = [
+        selectionEventLineLayerID, selectionHallLayerID, selectionEntranceLayerID, selectionFacilityLayerID,
+    ]
+    /// Which ids a selection layer takes: `event` or `facility`.
+    private static let selectionMetadataKey = "cominavi:selection"
+
+    /// The venue layers with the four selection layers. Each is a line or
+    /// a circle layer, not a symbol layer, and is hidden while no callout
+    /// is open, so it costs the map nothing then; open, it draws one to a
+    /// few features. The lines go above the tables and under the routes, so
+    /// a selected route keeps its colour inside a wider outline; the rings
+    /// go under the dot or the icon they surround.
+    static func withSelectionLayers(_ layers: [[String: Any]]) -> [[String: Any]] {
+        guard !layers.contains(where: { $0["id"] as? String == selectionEventLineLayerID }) else { return layers }
+        let siteFill = layers.first { $0["id"] as? String == "venue-site-fill" }?["paint"] as? [String: Any]
+        // The accent colour of the app on the site's light or dark fill.
+        let isDark = (siteFill?["fill-color"] as? String).flatMap(hslLightness).map { $0 < 50 } ?? false
+        let color = isDark ? "hsl(76, 77%, 46%)" : "hsl(76, 100%, 21%)"
+        let routeOffset = layers.first { $0["id"] as? String == "venue-event-route-line" }
+            .flatMap { ($0["paint"] as? [String: Any])?["line-offset"] }
+        var lineOffset: Any = 0
+        if let offset = routeOffset as? [Any], offset.count == 7,
+            let low = offset[4] as? Double, let high = offset[6] as? Double
+        {
+            // A route's line sits beside its centre line; its outline too.
+            let isRoute: [Any] = ["==", ["get", "class"], "route"]
+            lineOffset = ["interpolate", ["linear"], ["zoom"], offset[3], ["case", isRoute, low, 0], offset[5], ["case", isRoute, high, 0]]
+        }
+        func ids(_ property: String) -> [Any] { ["in", ["get", property], ["literal", [String]()]] }
+        let hidden: [String: Any] = ["visibility": "none", "line-join": "round", "line-cap": "round"]
+        let eventLine: [String: Any] = [
+            "id": selectionEventLineLayerID,
+            "type": "line",
+            "source": EventLayerFeatures.eventSourceID,
+            "minzoom": 15.5,
+            "metadata": [
+                "cominavi:filter": ["!=", ["get", "class"], "entrance"],
+                "cominavi:level": "on",
+                "cominavi:day": true,
+                selectionMetadataKey: "event",
+            ] as [String: Any],
+            "filter": ids(EventLayerFeatures.featureIDProperty),
+            "layout": hidden,
+            "paint": [
+                "line-color": color,
+                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 5, 19, 11],
+                "line-offset": lineOffset,
+                "line-opacity": 0.9,
+            ] as [String: Any],
+        ]
+        let hall: [String: Any] = [
+            "id": selectionHallLayerID,
+            "type": "line",
+            "source": EventLayerFeatures.hallUseSourceID,
+            "minzoom": 15.5,
+            "metadata": [
+                "cominavi:filter": ["==", ["get", "class"], "hall"],
+                "cominavi:level": "on",
+                selectionMetadataKey: "event",
+            ] as [String: Any],
+            "filter": ids(EventLayerFeatures.featureIDProperty),
+            "layout": hidden,
+            "paint": [
+                "line-color": color,
+                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 3, 19, 6],
+                "line-opacity": 0.9,
+            ] as [String: Any],
+        ]
+        let entrance: [String: Any] = [
+            "id": selectionEntranceLayerID,
+            "type": "circle",
+            "source": EventLayerFeatures.eventSourceID,
+            "minzoom": 15,
+            "metadata": [
+                "cominavi:filter": ["==", ["get", "class"], "entrance"],
+                "cominavi:level": "on",
+                "cominavi:day": true,
+                selectionMetadataKey: "event",
+            ] as [String: Any],
+            "filter": ids(EventLayerFeatures.featureIDProperty),
+            "layout": ["visibility": "none"],
+            "paint": [
+                "circle-radius": 12,
+                "circle-color": "rgba(0, 0, 0, 0)",
+                "circle-stroke-color": color,
+                "circle-stroke-width": 3,
+            ] as [String: Any],
+        ]
+        let facility: [String: Any] = [
+            "id": selectionFacilityLayerID,
+            "type": "circle",
+            "source": baseSourceID,
+            "minzoom": 16.5,
+            "metadata": [
+                "cominavi:filter": ["all", ["==", ["get", "class"], "facility"], ["!=", ["get", "facilityGroup"], "member"]],
+                "cominavi:level": "on",
+                selectionMetadataKey: "facility",
+            ] as [String: Any],
+            "filter": ids("id"),
+            "layout": ["visibility": "none"],
+            "paint": [
+                // The icon's plate is 22 pt at 0.75 to 1 times; the ring
+                // keeps 4 pt clear of it.
+                "circle-radius": ["interpolate", ["linear"], ["zoom"], 16.5, 12.5, 18, 15],
+                "circle-color": "rgba(0, 0, 0, 0)",
+                "circle-stroke-color": color,
+                "circle-stroke-width": 3,
+            ] as [String: Any],
+        ]
+        var result = layers
+        func insert(_ layer: [String: Any], before id: String) {
+            let index = result.firstIndex { $0["id"] as? String == id } ?? result.endIndex
+            result.insert(layer, at: index)
+        }
+        insert(eventLine, before: "venue-event-route-other-level")
+        insert(hall, before: selectionEventLineLayerID)
+        insert(entrance, before: "venue-event-entrance")
+        insert(facility, before: facilityIconLayerID)
+        return result
+    }
+
+    /// The filter of a selection layer: its class filter for the level and
+    /// day, and the selected ids.
+    static func selectionFilter(metadata: [String: Any], base: [Any], selection: Selection) -> [Any]? {
+        guard let kind = metadata[selectionMetadataKey] as? String else { return nil }
+        let isFacility = kind == "facility"
+        let property = isFacility ? "id" : EventLayerFeatures.featureIDProperty
+        return base + [["in", ["get", property], ["literal", isFacility ? selection.facilityIDs : selection.eventFeatureIDs]]]
+    }
+
+    /// The lightness of an `hsl(h, s%, l%)` colour, in percent.
+    static func hslLightness(_ color: String) -> Double? {
+        guard color.hasPrefix("hsl("), let last = color.split(separator: ",").last else { return nil }
+        return Double(last.trimmingCharacters(in: CharacterSet(charactersIn: " %)")))
+    }
+
+    /// Outlines `selection` on a loaded style: sets the selection layers'
+    /// filters and shows only the layers that have something to draw. The
+    /// other layers keep their filters.
+    static func applySelection(
+        _ selection: Selection,
+        level: Int,
+        day: Int?,
+        time: String?,
+        to style: MLNStyle
+    ) {
+        for (id, filter) in selectionFilters(selection, level: level, day: day, time: time) {
+            guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
+            layer.predicate = NSPredicate(mglJSONObject: filter)
+            let isFacility = id == selectionFacilityLayerID
+            layer.isVisible = !(isFacility ? selection.facilityIDs.isEmpty : selection.eventFeatureIDs.isEmpty)
+        }
+    }
+
+    /// The selection layers' filters for `selection` on `level`, `day` and
+    /// `time` (pure; tested).
+    static func selectionFilters(
+        _ selection: Selection, level: Int, day: Int?, time: String?
+    ) -> [(id: String, filter: [Any])] {
+        withSelectionLayers([]).compactMap { layer in
+            guard let id = layer["id"] as? String, let metadata = layer["metadata"] as? [String: Any],
+                let filter = selectionFilter(
+                    metadata: metadata,
+                    base: VenueStyleFilter.filter(metadata: metadata, level: level, day: day, time: time),
+                    selection: selection)
+            else { return nil }
             return (id, filter)
         }
     }
@@ -569,6 +764,7 @@ enum VectorVenueStyle {
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
         openPartitions: Set<String> = [],
+        selection: Selection = Selection(),
         to style: MLNStyle,
         bundle: Bundle = .main
     ) {
@@ -578,10 +774,14 @@ enum VectorVenueStyle {
         venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
         for (id, filter) in filters(
             venue: venue, level: level, day: day, time: time,
-            hiddenFacilityIDs: hiddenFacilityIDs, openPartitions: openPartitions)
+            hiddenFacilityIDs: hiddenFacilityIDs, openPartitions: openPartitions, selection: selection)
         {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)
+        }
+        for id in selectionLayerIDs {
+            let ids = id == selectionFacilityLayerID ? selection.facilityIDs : selection.eventFeatureIDs
+            style.layer(withIdentifier: id)?.isVisible = !ids.isEmpty
         }
         if let destination = style.layer(withIdentifier: verticalDestinationLayerID) as? MLNSymbolStyleLayer {
             destination.text = NSExpression(mglJSONObject: verticalDestinationText(level: level))
