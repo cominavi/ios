@@ -2,7 +2,7 @@ import MapLibre
 import UIKit
 
 /// The icons of the base map's facilities (`venue-facility`): the app's
-/// marker glyphs in the raster map's marker colours on a light plate, one
+/// marker glyphs (`BigSightMapIcon`) in their accent colours on a light plate, one
 /// image per facility kind, named `facility-<kind>`. The table of kinds,
 /// glyphs and colours is the venue style's `cominavi:facilityIcons`, which
 /// `Tools/MapPreview/make_styles.py` writes, so the web preview draws the
@@ -175,11 +175,11 @@ enum FacilityIcons {
         }
     }
 
-    /// The raster map's ink, for a kind without a glyph.
+    /// The ink of the app's map icons, for a kind without a glyph.
     private static let otherColor = UIColor(red: 0.13, green: 0.09, blue: 0.08, alpha: 1)
 
-    /// A glyph in `color` on a light, rounded plate with a thin edge, as the
-    /// raster map's facility markers; a dot when there is no glyph.
+    /// A glyph in `color` on a light, rounded plate with a thin edge; a dot
+    /// when there is no glyph.
     static func plate(glyph: UIImage?, color: UIColor, size side: CGFloat) -> UIImage {
         let size = CGSize(width: side, height: side)
         let format = UIGraphicsImageRendererFormat.default()

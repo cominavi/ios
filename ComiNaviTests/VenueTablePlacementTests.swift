@@ -99,15 +99,15 @@ final class VenueTablePlacementTests: XCTestCase {
 
     // MARK: Venues
 
-    func testVectorPlacementNeedsARegistrationAndNoCalibration() throws {
+    func testPlacementNeedsARegistration() throws {
         let (halls, scenes) = Self.c108Scenes()
         XCTAssertNil(
-            BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(nil))
+            BigSightCampusLayout.make(day: 1, halls: halls, scenes: scenes, registration: nil)
         )
         let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
         let campus = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(registration)
+                day: 1, halls: halls, scenes: scenes, registration: registration
             )
         )
         XCTAssertEqual(campus.venues.count, 4)
@@ -125,93 +125,57 @@ final class VenueTablePlacementTests: XCTestCase {
         XCTAssertFalse(scene.tables.isEmpty)
     }
 
-    /// C109 draws its maps at C108's size, so the raster map places every
-    /// hall as for C108, South included.
-    func testTheRasterMapPlacesC109AsC108() throws {
-        let (halls, scenes) = Self.c108Scenes()
-        let c108 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes))
-        let c109 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 109, day: 1, halls: halls, scenes: scenes))
-        XCTAssertEqual(c109.venues.map(\.kind), [.east123, .east7, .west, .south])
-        XCTAssertEqual(c109.venues.map(\.transform), c108.venues.map(\.transform))
-    }
-
-    /// East 4–6 had no tables in C108. A later Comiket with them still opens.
-    func testALaterComiketWithEast456UsesTheC104Placement() throws {
-        let name = "\u{6771}456"
-        let hall = UFDSchema.DayHall(
-            id: "E456", name: name, mapName: "E456", externalMapId: 1, externalCorrespondingFloorId: 1, areas: [])
-        let scene = CatalogMapScene(
-            id: .init(day: 1, mapID: 1), name: name, size: CGSize(width: 4_680, height: 1_680),
-            tableSize: CGSize(width: 40, height: 40), tables: [])
-        let c104 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 104, day: 1, halls: [hall], scenes: [1: scene]))
-        let c110 = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: 110, day: 1, halls: [hall], scenes: [1: scene]))
-        XCTAssertEqual(c110.venues.map(\.kind), [.east456])
-        XCTAssertEqual(c110.venues.map(\.transform), c104.venues.map(\.transform))
-    }
-
     // MARK: Taps
 
-    /// For a sample in every C108 hall, a tap on the table where each map
-    /// draws it selects that table: the raster map at the hand calibration,
-    /// the vector map at the registration.
+    /// For a sample in every C108 hall, a tap where the registration places
+    /// the table selects that table.
     @MainActor
-    func testATapSelectsTheSameTableAsBeforeInEveryC108Hall() async throws {
+    func testATapSelectsTheRegisteredTableInEveryC108Hall() async throws {
         let (halls, scenes) = Self.c108Scenes()
-        let raster = try XCTUnwrap(
-            BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes)
-        )
         let vector = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: 108, day: 1, halls: halls, scenes: scenes,
-                placement: .registration(TableRegistration.bundled(comiketNo: 108))
+                day: 1, halls: halls, scenes: scenes,
+                registration: TableRegistration.bundled(comiketNo: 108)
             )
         )
         let samples = Self.c108.filter(\.isSample)
         XCTAssertEqual(Set(samples.map(\.hallID)), [2, 3, 4, 6, 8, 9, 12, 13])
         for sample in samples {
-            let rasterVenue = try XCTUnwrap(raster.venues.first { $0.id == sample.mapID })
-            let rasterPoint = CGPoint(x: sample.x + 20, y: sample.y + 20).applying(rasterVenue.transform)
-            let before = try await tappedTable(in: raster, atCampus: rasterPoint)
-
             let vectorPoint = BigSightCampusLayout.project(
                 GeographicCoordinate(latitude: sample.latitude, longitude: sample.longitude)
             )
             let after = try await tappedTable(in: vector, atCampus: vectorPoint)
 
-            XCTAssertEqual(before, sample.table.id, "raster \(sample.block)\(sample.space)")
-            XCTAssertEqual(after, before, "vector \(sample.block)\(sample.space)")
+            XCTAssertEqual(after, sample.table.id, "\(sample.block)\(sample.space)")
         }
     }
 
     /// The same on the full C104 demo catalog, every hall, when the app has
     /// its registration.
     @MainActor
-    func testATapSelectsTheSameTableAsBeforeInEveryC104Hall() async throws {
-        let (raster, vector) = try await Self.c104Campuses()
-        try await checkTaps(raster: raster, vector: vector)
+    func testATapSelectsItsTableInEveryC104Hall() async throws {
+        try await checkTaps(try await Self.c104Campus())
     }
 
     /// The same on the whole C108 catalog, when the collector's seed is
     /// beside the checkout.
     @MainActor
-    func testATapSelectsTheSameTableAsBeforeInTheWholeC108Catalog() async throws {
-        let (raster, vector) = try await Self.c108Campuses()
-        try await checkTaps(raster: raster, vector: vector)
+    func testATapSelectsItsTableInTheWholeC108Catalog() async throws {
+        try await checkTaps(try await Self.c108Campus())
     }
 
     @MainActor
-    private func checkTaps(raster: BigSightCampusScene, vector: BigSightCampusScene) async throws {
+    /// A tap at the centre of every 37th table, where the registration
+    /// places it, selects that table.
+    private func checkTaps(_ campus: BigSightCampusScene) async throws {
         var checked = 0
-        for rasterVenue in raster.venues {
-            let vectorVenue = try XCTUnwrap(vector.venues.first { $0.id == rasterVenue.id })
-            let scene = rasterVenue.scene
+        for venue in campus.venues {
+            let scene = venue.scene
             for table in stride(from: 0, to: scene.tables.count, by: 37).map({ scene.tables[$0] }) {
                 let center = CGPoint(x: table.origin.x + scene.tableSize.width / 2, y: table.origin.y + scene.tableSize.height / 2)
-                let before = try await tappedTable(in: raster, atCampus: center.applying(rasterVenue.transform))
-                let vectorTransform = try XCTUnwrap(vectorVenue.transform(for: table.id))
-                let after = try await tappedTable(in: vector, atCampus: center.applying(vectorTransform))
-                XCTAssertEqual(before, table.id)
-                XCTAssertEqual(after, before, "\(table.blockName)\(table.id.spaceNumber)")
+                let transform = try XCTUnwrap(venue.transform(for: table.id))
+                let tapped = try await tappedTable(in: campus, atCampus: center.applying(transform))
+                XCTAssertEqual(tapped, table.id, "\(table.blockName)\(table.id.spaceNumber)")
                 checked += 1
             }
         }
@@ -236,7 +200,7 @@ final class VenueTablePlacementTests: XCTestCase {
         let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
         let vector = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(registration)
+                day: 1, halls: halls, scenes: scenes, registration: registration
             )
         )
         let regional = Self.c108.filter { sample in
@@ -272,7 +236,7 @@ final class VenueTablePlacementTests: XCTestCase {
         let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
         let vector = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(registration)
+                day: 1, halls: halls, scenes: scenes, registration: registration
             )
         )
         let east7 = try XCTUnwrap(vector.venues.first { $0.id == 2 })
@@ -467,7 +431,7 @@ final class VenueTablePlacementTests: XCTestCase {
     /// ハ and ス stand across East 2's open partitions and have letters as
     /// large as the blocks beside them.
     func testC109LettersAcrossAPartitionAreFullSize() async throws {
-        let (_, vector) = try await Self.c109Campuses()
+        let vector = try await Self.c109Campus()
         let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
         let labels = try labelPlacements(output).filter { $0.kind == "block" }
         for block in ["\u{30CF}", "\u{30D2}", "\u{30CE}", "\u{30B9}", "\u{30B7}", "\u{30BB}"] {
@@ -481,7 +445,7 @@ final class VenueTablePlacementTests: XCTestCase {
     /// with two digits, and the number stays inside the table however the map
     /// turns.
     func testEveryTableHasItsSpaceNumberInsideIt() async throws {
-        let (_, vector) = try await Self.c104Campuses()
+        let vector = try await Self.c104Campus()
         let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
         let features = try XCTUnwrap(output.numbers["features"] as? [[String: Any]])
         let tables = vector.venues.flatMap { venue in
@@ -520,17 +484,17 @@ final class VenueTablePlacementTests: XCTestCase {
     /// On the C104 demo catalog: no letter or hall code overlaps a table,
     /// and nearly every block is named.
     func testC104LabelsNeverOverlapTables() async throws {
-        let (_, vector) = try await Self.c104Campuses()
+        let vector = try await Self.c104Campus()
         try checkLabels(vector)
     }
 
     func testC108LabelsNeverOverlapTables() async throws {
-        let (_, vector) = try await Self.c108Campuses()
+        let vector = try await Self.c108Campus()
         try checkLabels(vector)
     }
 
     func testC109LabelsNeverOverlapTables() async throws {
-        let (_, vector) = try await Self.c109Campuses()
+        let vector = try await Self.c109Campus()
         try checkLabels(vector)
     }
 
@@ -714,11 +678,11 @@ final class VenueTablePlacementTests: XCTestCase {
         )
     }
 
-    static func c104Campuses(day: Int = 1) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
+    static func c104Campus(day: Int = 1) async throws -> BigSightCampusScene {
         guard let directory = DemoCatalogSource.bundledResourceDirectory else {
             throw XCTSkip("The demo catalog is not bundled")
         }
-        return try await campuses(
+        return try await campus(
             database: directory.appendingPathComponent("demo-c104-main.sqlite"),
             comiketNo: 104,
             day: day,
@@ -727,8 +691,8 @@ final class VenueTablePlacementTests: XCTestCase {
     }
 
     /// The collector's C108 catalog seed; skipped without it.
-    static func c108Campuses(day: Int = 1) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
-        try await campuses(
+    static func c108Campus(day: Int = 1) async throws -> BigSightCampusScene {
+        try await campus(
             database: catalogSeed(comiketNo: 108),
             comiketNo: 108,
             day: day,
@@ -738,8 +702,8 @@ final class VenueTablePlacementTests: XCTestCase {
 
     /// The C109 catalog seed; skipped without it. It is never in the
     /// repository.
-    static func c109Campuses(day: Int = 1) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
-        try await campuses(
+    static func c109Campus(day: Int = 1) async throws -> BigSightCampusScene {
+        try await campus(
             database: catalogSeed(comiketNo: 109),
             comiketNo: 109,
             day: day,
@@ -760,12 +724,12 @@ final class VenueTablePlacementTests: XCTestCase {
         throw XCTSkip("No C\(comiketNo) catalog seed beside the checkout")
     }
 
-    static func campuses(
+    static func campus(
         database: URL,
         comiketNo: Int,
         day: Int,
         maps: [(Int, String, String)]
-    ) async throws -> (raster: BigSightCampusScene, vector: BigSightCampusScene) {
+    ) async throws -> BigSightCampusScene {
         guard let registration = TableRegistration.bundled(comiketNo: comiketNo) else {
             throw XCTSkip("The app has no C\(comiketNo) registration yet")
         }
@@ -779,11 +743,9 @@ final class VenueTablePlacementTests: XCTestCase {
             halls.append(.init(id: mapName, name: name, mapName: mapName, externalMapId: mapID, externalCorrespondingFloorId: mapID, areas: []))
             scenes[mapID] = try await catalog.sceneWithoutArtwork(day: day, mapID: mapID)
         }
-        let raster = try XCTUnwrap(BigSightCampusLayout.make(eventNumber: comiketNo, day: day, halls: halls, scenes: scenes))
-        let vector = try XCTUnwrap(
-            BigSightCampusLayout.make(eventNumber: comiketNo, day: day, halls: halls, scenes: scenes, placement: .registration(registration))
+        return try XCTUnwrap(
+            BigSightCampusLayout.make(day: day, halls: halls, scenes: scenes, registration: registration)
         )
-        return (raster, vector)
     }
 
     static func c108Scenes() -> ([UFDSchema.DayHall], [Int: CatalogMapScene]) {

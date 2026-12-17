@@ -499,7 +499,7 @@ final class BaselineEngine {
         "global-event-day-banner", "map-venue-selector", "map-genre-button", "map-search-button",
         "map-search-field", "map-search-summary", "map-search-clear", "map-go-to-space-button",
         "map-search-results", "map-search-empty", "map-level-switcher", "map-legend-toggle",
-        "map-legend-items", "map-facility-callout", "map-event-feature-callout", "where-am-i-button",
+        "map-legend-items", "map-event-feature-callout", "where-am-i-button",
         "current-location-button", "find-table-button", "map-compass-button", "map-data-attribution-button",
         "map-campus-hint", "map-basemap-status", "gps-location-permission-recovery", "map-retry-button",
         "copy-destination-button", "clear-destination-button", "gps-location-warning-confirm",

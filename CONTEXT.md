@@ -6,8 +6,7 @@
 - **Event shard** — the on-device namespace `event-{event ID}/comiket-{number}` containing one event's replaceable catalog caches and per-user persistent route plan.
 - **Map scene** — the vector-ready geometry and metadata for one event day and venue map.
 - **Campus overview** — the north-up, GPS-projected Tokyo Big Sight view that places every available venue map at a shared physical scale.
-- **Venue anchor** — a representative WGS84 building position; East 1–3 and East 4–6 use diagram-derived offsets inside their shared building footprint.
-- **Campus connection** — a vector walking path between venues, reconstructed from the official Galleria, concourse, link-space, and connecting-bridge diagrams.
+- **Table registration** — the per-Comiket affine transforms (`registration-c<N>.json`) that place every catalog table on the vector base map; a Comiket without one has no map.
 - **Table** — one physical desk placement from `ComiketLayoutWC`; it can contain an `a` and a `b` circle space.
 - **Circle space** — one participating circle assigned to one half of a table for a specific day.
 - **Camera** — the transient map viewport transform: pan, zoom, and rotation.

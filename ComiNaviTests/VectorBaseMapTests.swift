@@ -5,82 +5,7 @@ import XCTest
 @testable import ComiNavi
 
 final class VectorBaseMapTests: XCTestCase {
-    // MARK: Switch
-
-    /// The builds and channels a binary can run as, App Review included (a
-    /// TestFlight build without the tools, which StoreKit reports as
-    /// TestFlight).
-    private static let installations: [(AppBuildEnvironment, AppDistributionChannel?, Bool)] = [
-        (.debug, nil, false), (.staging, nil, false),
-        (.testFlight, .testFlight, true), (.testFlight, .testFlight, false),
-        (.testFlight, .appStore, false), (.testFlight, .xcode, true), (.testFlight, nil, false),
-    ]
-
-    /// On by default once acceptance round 2 (cominavi/cominavi#86) passes
-    /// (cominavi/cominavi#87).
-    func testSwitchIsOnByDefault() throws {
-        XCTAssertTrue(VectorBaseMapSwitch.defaultValue)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: try makeDefaults()))
-    }
-
-    /// The owner's decision: one binary for internal and external testers
-    /// and the App Store, with the vector map as a user setting in every
-    /// build. The Profile setting takes effect at the next launch in every
-    /// build and channel, App Store included, and no launch forgets it.
-    func testEveryBuildAndChannelHonoursTheSettingAtTheNextLaunch() throws {
-        for (build, distribution, tools) in Self.installations {
-            let name = "\(build) \(String(describing: distribution)) tools \(tools)"
-            let defaults = try makeDefaults()
-            Self.launch(build, distribution, tools, defaults)
-            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), "default, \(name)")
-
-            defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
-            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), "not before launch, \(name)")
-            Self.launch(build, distribution, tools, defaults)
-            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
-            // A second launch keeps it.
-            Self.launch(build, distribution, tools, defaults)
-            XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
-
-            defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
-            Self.launch(build, distribution, tools, defaults)
-            XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults), name)
-        }
-    }
-
-    /// The App Store build (a TestFlight build without the tools, installed
-    /// from the App Store): on by default, with the vector map for C109 and
-    /// the raster map for a catalog without a registration (#91), and off
-    /// after the user turns the setting off and opens the app again.
-    func testTheAppStoreBuildDefaultsOnAndHonoursTheSetting() throws {
-        let defaults = try makeDefaults()
-        Self.launch(.testFlight, .appStore, false, defaults)
-        let switchIsOn = VectorBaseMapSwitch.isEnabled(defaults: defaults)
-        XCTAssertTrue(switchIsOn)
-        let registered = { (comiketNo: Int) in TableRegistration.bundled(comiketNo: comiketNo) != nil }
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(forComiket: 109, switchIsOn: switchIsOn, hasRegistration: registered))
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(forComiket: 105, switchIsOn: switchIsOn, hasRegistration: registered))
-
-        defaults.set(false, forKey: VectorBaseMapSwitch.requestKey)
-        Self.launch(.testFlight, .appStore, false, defaults)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults))
-    }
-
-    /// The new default does not override a choice that a user made in an
-    /// earlier build (2026121203, default off): a user who turned the map
-    /// on and then off again keeps it off, and a user who never touched the
-    /// setting gets the vector map.
-    func testAChoiceFromAnEarlierBuildOutlivesTheNewDefault() throws {
-        let turnedOff = try makeDefaults()
-        turnedOff.set(false, forKey: VectorBaseMapSwitch.requestKey)
-        turnedOff.set(false, forKey: VectorBaseMapSwitch.defaultsKey)
-        Self.launch(.testFlight, .appStore, false, turnedOff)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: turnedOff))
-
-        let untouched = try makeDefaults()
-        Self.launch(.testFlight, .appStore, false, untouched)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: untouched))
-    }
+    // MARK: Test Build tools
 
     /// The Test Build section (the event layer preview) stays a test tool: it
     /// shows only in a build with the tools that TestFlight or Xcode
@@ -104,10 +29,9 @@ final class VectorBaseMapTests: XCTestCase {
 
     /// A build without the tools forgets the event layer choices that a
     /// TestFlight build with them stored, even where StoreKit says
-    /// TestFlight, and keeps the vector map setting.
-    func testABuildWithoutTheToolsForgetsOnlyTheEventLayerChoices() throws {
+    /// TestFlight.
+    func testABuildWithoutTheToolsForgetsTheEventLayerChoices() throws {
         let defaults = try makeDefaults()
-        defaults.set(true, forKey: VectorBaseMapSwitch.requestKey)
         defaults.set(2, forKey: EventLayerComiket.previewRequestKey)
         Self.launch(.testFlight, .testFlight, true, defaults)
         XCTAssertEqual(defaults.integer(forKey: EventLayerComiket.defaultsKey), EventLayerComiket.previewComiket)
@@ -116,34 +40,11 @@ final class VectorBaseMapTests: XCTestCase {
         for key in [EventLayerComiket.previewRequestKey, EventLayerComiket.defaultsKey, EventLayerComiket.dayDefaultsKey] {
             XCTAssertNil(defaults.object(forKey: key), key)
         }
-        XCTAssertTrue(defaults.bool(forKey: VectorBaseMapSwitch.requestKey))
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults))
     }
 
     /// The unit tests run the Debug build, which never sets the condition.
     func testTheDebugBuildDoesNotCompileInTheTools() {
         XCTAssertFalse(TestBuildTools.isCompiledIn)
-    }
-
-    /// cominavi/cominavi#91: the vector map draws only a Comiket that the
-    /// app bundles a registration for.
-    func testVectorMapNeedsTheComiketsRegistration() {
-        let registered: Set = [104, 108]
-        for (comiket, switchIsOn, expected) in [(108, true, true), (109, true, false), (108, false, false)] {
-            XCTAssertEqual(
-                VectorBaseMapSwitch.isEnabled(forComiket: comiket, switchIsOn: switchIsOn) { registered.contains($0) },
-                expected,
-                "C\(comiket) switch \(switchIsOn)"
-            )
-        }
-    }
-
-    func testLaunchArgumentStringsTurnTheSwitchOnAndOff() throws {
-        let defaults = try makeDefaults()
-        defaults.set("YES", forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(defaults: defaults))
-        defaults.set("NO", forKey: VectorBaseMapSwitch.defaultsKey)
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(defaults: defaults))
     }
 
     /// The Test Build section's event layer day takes effect at launch: the
@@ -181,7 +82,6 @@ final class VectorBaseMapTests: XCTestCase {
     private static func launch(
         _ build: AppBuildEnvironment, _ distribution: AppDistributionChannel?, _ tools: Bool, _ defaults: UserDefaults
     ) {
-        VectorBaseMapSwitch.applyRequest(defaults: defaults)
         TestBuildTools.applyRequests(build: build, distribution: distribution, defaults: defaults, testBuildTools: tools)
     }
 
@@ -739,61 +639,6 @@ final class VectorBaseMapTests: XCTestCase {
     }
 
     // MARK: Scene
-
-    @MainActor
-    func testSceneHidesTheRasterVenueWhenTheVectorMapDrawsIt() {
-        let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
-            id: .init(day: 1, mapIDs: []),
-            venues: [],
-            connections: [],
-            bounds: CGRect(x: 0, y: 0, width: 100, height: 100)
-        ))
-        XCTAssertFalse(renderer.isRasterVenueHidden)
-        renderer.drawsVenueFromVectorMap = true
-        XCTAssertTrue(renderer.isRasterVenueHidden)
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
-        renderer.drawsVenueFromVectorMap = false
-        XCTAssertFalse(renderer.isRasterVenueHidden)
-    }
-
-    @MainActor
-    func testFacilityIconsStayUntilTheBaseMapHasFacilities() {
-        let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
-            id: .init(day: 1, mapIDs: []),
-            venues: [],
-            connections: [],
-            facilities: BigSightMapContextCatalog.permanentFacilities,
-            bounds: CGRect(x: -2_000, y: -2_000, width: 4_000, height: 4_000)
-        ))
-        let rasterCount = renderer.visibleFacilityMarkerCount
-        XCTAssertGreaterThan(rasterCount, 0)
-        renderer.drawsVenueFromVectorMap = true
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, rasterCount)
-        renderer.drawsFacilitiesFromVectorMap = true
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
-    }
-
-    /// A scene made for a base map with facilities builds no facility
-    /// icons, and builds them all when the base map stops drawing them.
-    @MainActor
-    func testASceneBuildsFacilityIconsOnlyWhenItDrawsThem() {
-        let campus = BigSightCampusScene(
-            id: .init(day: 1, mapIDs: []),
-            venues: [],
-            connections: [],
-            facilities: BigSightMapContextCatalog.permanentFacilities,
-            bounds: CGRect(x: -2_000, y: -2_000, width: 4_000, height: 4_000)
-        )
-        let raster = UnifiedBigSightScene(campus: campus)
-        let renderer = UnifiedBigSightScene(campus: campus, drawsFacilitiesFromVectorMap: true)
-        renderer.drawsVenueFromVectorMap = true
-        XCTAssertEqual(renderer.facilityMarkerCount, 0)
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
-        renderer.drawsFacilitiesFromVectorMap = false
-        XCTAssertEqual(renderer.facilityMarkerCount, campus.facilities.count)
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, raster.visibleFacilityMarkerCount)
-        XCTAssertGreaterThan(renderer.visibleFacilityMarkerCount, 0)
-    }
 
     func testFacilitiesInTheBaseMapAreDetected() throws {
         let facility: [String: Any] = ["type": "Feature", "properties": ["class": "facility"], "geometry": NSNull()]

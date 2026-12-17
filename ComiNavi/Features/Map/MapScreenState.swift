@@ -110,7 +110,6 @@ final class MapScreenState {
     var gpsSession: GPSLocationSession?
     var locationBeforeManualPicker: LocatedMapUser?
     var isMapLegendExpanded = true
-    var selectedFacility: BigSightFacilityLocation?
     var selectedEventFeatureIDs: [String] = []
     /// The base map facility group that the user tapped on the vector map.
     var selectedVenueFacilityIDs: [String] = []
@@ -142,16 +141,15 @@ final class MapScreenState {
         EventLayerComiket.number(forCatalog: model.eventNumber)
     }
 
-    /// Whether the map draws this catalog's venue from the vector map; a
-    /// catalog without a bundled registration keeps the raster map.
-    var usesVectorMap: Bool {
-        VectorBaseMapSwitch.isEnabled(forComiket: model.eventNumber)
+    /// Whether the map can place this catalog's venue: the app has its
+    /// registration (`TableRegistration`).
+    var hasVenueMap: Bool {
+        model.levelResolver != nil
     }
 
-    /// The event layer, only on the vector map: the raster map stays as it
-    /// is (cominavi/cominavi#70 decision 12).
+    /// The event layer of a Comiket that has a map.
     var eventLayer: EventLayer? {
-        guard usesVectorMap else { return nil }
+        guard hasVenueMap else { return nil }
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
     }
 

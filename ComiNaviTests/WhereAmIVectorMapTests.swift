@@ -62,7 +62,7 @@ final class WhereAmIVectorMapTests: XCTestCase {
         let (halls, scenes) = VenueTablePlacementTests.c108Scenes()
         let registration = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
         let campus = try XCTUnwrap(
-            BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(registration))
+            BigSightCampusLayout.make(day: 1, halls: halls, scenes: scenes, registration: registration)
         )
         let venues = campus.venues.map { WhereAmIVenueOption(displayName: $0.scene.name, placement: $0) }
         let footprints = VenueHallFootprints.bundled
@@ -90,11 +90,11 @@ final class WhereAmIVectorMapTests: XCTestCase {
         let (halls, scenes) = VenueTablePlacementTests.c108Scenes()
         let c108 = try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
         let c108Campus = try XCTUnwrap(
-            BigSightCampusLayout.make(eventNumber: 108, day: 1, halls: halls, scenes: scenes, placement: .registration(c108))
+            BigSightCampusLayout.make(day: 1, halls: halls, scenes: scenes, registration: c108)
         )
         var cases = [(name: "C108", campus: c108Campus, registration: c108)]
         if DemoCatalogSource.bundledResourceDirectory != nil {
-            let c104Campus = try await VenueTablePlacementTests.c104Campuses().vector
+            let c104Campus = try await VenueTablePlacementTests.c104Campus()
             cases.append(("C104", c104Campus, try XCTUnwrap(TableRegistration.bundled(comiketNo: 104))))
         }
         let footprints = VenueHallFootprints.bundled
@@ -353,8 +353,8 @@ private struct Fixture {
         }
         let campus = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: Self.eventNumber, day: 1, halls: dayHalls, scenes: scenes,
-                placement: .registration(registration)
+                day: 1, halls: dayHalls, scenes: scenes,
+                registration: registration
             )
         )
         XCTAssertEqual(campus.venues.count, Self.maps.count)
@@ -456,7 +456,7 @@ private struct Fixture {
             userPlanStore: InMemoryUserPlanStore(),
             levelResolver: levelResolver,
             levelDefaults: defaults,
-            placementSource: .registration(registration)
+            tableRegistration: registration
         )
     }
 }

@@ -108,7 +108,7 @@ There is no level 3 in our data: no hall in use is on it.
   fix outside every hall (a 2F bridge, a plaza) never changes the level. GPS
   updates change the level only when the fix enters a hall on another level,
   so a level the attendee chose stays while they stay in the hall.
-  The switcher shows only with the vector map: the raster map has no levels.
+  The switcher shows only for a Comiket that the app has a map for.
 - Beside each stair, escalator and elevator the app writes where it leads on
   the shown level ("to 4F", "to 1F/2F"), from its `levels`
   (`venue-vertical-destination`, a layer the app adds to the style).
@@ -269,7 +269,7 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   roads, rail, plazas and footpaths, in about a dozen layers. It replaced the
   bundled Americana style and its 314 street layers, which cost most of the
   map's time in every frame, also inside the venue, where the opaque site fill
-  hides them (cominavi/cominavi#100). The raster map keeps Americana.
+  hides them (cominavi/cominavi#100).
 - The street map draws no labels, icons or shields: the venue's own symbol
   layers name what the map shows, and each symbol on screen costs main-thread
   time in every frame. The style names no sprite, because a sprite that fails
@@ -313,7 +313,7 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   Each one has two digits, as on the official map, and the largest em that
   stays inside its table at any rotation. The app's overlays (circle images,
   favourites, plans, search matches) draw above the whole vector map, so they
-  cover the numbers as they cover the ones printed on the raster map.
+  cover the numbers as they cover the ones printed on the official map.
 - Other labels (facilities, stations, entrances, hall names) never cover a
   table, a dot or another label. MapLibre's collision index holds only
   symbols, and the tables are fills and the dots circles, so invisible
@@ -323,7 +323,7 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   places first. A facility label tries below, above, left and right of its
   dot (`text-variable-anchor`), and drops out when no place is free.
 - Facilities draw as icons (`venue-facility`): the app's marker glyphs
-  (`ComiNavi/Assets.xcassets`) in the raster map's marker colours on a light
+  (`ComiNavi/Assets.xcassets`) in their accent colours on a light
   plate, one image per kind (`facility-<kind>`, else `facility-other`). The
   styles carry the table of kinds, glyphs and colours as
   `cominavi:facilityIcons` (`make_styles.py`); the app (`FacilityIcons`) and
@@ -397,5 +397,5 @@ The whole venue fits a phone screen at about zoom 15.5.
 | A route segment has one level; level changes go through `continuesTo` and `via`. | A filter on `levels` would otherwise draw a whole cross-level line, with its arrows, on a floor it does not run on. |
 | Optional `from` and `until` on event features. | The committee publishes places that change within a day, such as the C108 wristband exchange before and after 12:30. |
 | Event layer `schemaVersion` with ignore-if-newer. | An old app never draws a file it cannot read; a new field is added with a version bump. |
-| Two style files with the same layer ids, not one with a theme switch. | MapLibre has no theme switch in a style; the app already swaps whole files for Americana light and dark. |
+| Two style files with the same layer ids, not one with a theme switch. | MapLibre has no theme switch in a style; the app already swaps whole files for the light and dark streets. |
 | Facilities are a closed list. | Decision 8 in #70: no legend and no toggles, so only what is useful is drawn. |

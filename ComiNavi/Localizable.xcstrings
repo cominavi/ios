@@ -1794,62 +1794,6 @@
         }
       }
     },
-    "Building" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建物"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "건물"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建筑"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建築"
-          }
-        }
-      }
-    },
-    "Bus" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "バス"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "버스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "巴士"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "巴士"
-          }
-        }
-      }
-    },
     "Changing Room" : {
       "localizations" : {
         "ja" : {
@@ -2247,34 +2191,6 @@
         }
       }
     },
-    "Elevator" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エレベーター"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엘리베이터"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电梯"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電梯"
-          }
-        }
-      }
-    },
     "Entrance" : {
       "comment" : "Kind of a point on the event map: where visitors enter",
       "localizations" : {
@@ -2329,34 +2245,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "入場路線"
-          }
-        }
-      }
-    },
-    "Escalator" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エスカレーター"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "에스컬레이터"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动扶梯"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手扶梯"
           }
         }
       }
@@ -2988,90 +2876,6 @@
         }
       }
     },
-    "Stairs" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "階段"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계단"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "楼梯"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "樓梯"
-          }
-        }
-      }
-    },
-    "Station" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "駅"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "역"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "车站"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "車站"
-          }
-        }
-      }
-    },
-    "Taxi" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タクシー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "택시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出租车"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "計程車"
-          }
-        }
-      }
-    },
     "The circle's items and prices" : {
       "localizations" : {
         "ja" : {
@@ -3271,62 +3075,6 @@
         }
       }
     },
-    "1F Room 102 · temporary care; ask staff for ambulance assistance" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1階102号室・臨時救護所（救急車が必要な場合はスタッフへ）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1층 102호·임시 구호소(구급차가 필요할 경우 직원에게)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1楼102室・临时救护处（如需救护车，请联系工作人员）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1樓102號房間・臨時救護所（需要救護車的話請找工作人員）"
-          }
-        }
-      }
-    },
-    "1F–2F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1–2階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1~2층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1–2层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1–2層"
-          }
-        }
-      }
-    },
     "2F" : {
       "localizations" : {
         "ja" : {
@@ -3355,62 +3103,6 @@
         }
       }
     },
-    "2F Meeting Room B · ask staff for ambulance assistance" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2階 会議室B・救急車が必要な場合はスタッフへ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2층 회의실 B·구급차가 필요하신 경우 직원에게"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2楼B会议室・如需救护车，请联系工作人员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2樓 會議室B・需要救護車的話請找工作人員"
-          }
-        }
-      }
-    },
-    "2F–3F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2–3階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2~3층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2–3层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2–3層"
-          }
-        }
-      }
-    },
     "3-11-1 Ariake, Koto City, Tokyo 135-0063" : {
       "localizations" : {
         "ja" : {
@@ -3435,34 +3127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "郵編135-0063 東京都江東區有明3-11-1"
-          }
-        }
-      }
-    },
-    "3F–4F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3–4階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3~4층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3–4层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3–4樓"
           }
         }
       }
@@ -3771,34 +3435,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tokyo Big Sight 無障礙資訊"
-          }
-        }
-      }
-    },
-    "Accessible restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "バリアフリートイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "배리어프리 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无障碍卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無障礙洗手間"
           }
         }
       }
@@ -4453,90 +4089,6 @@
         }
       }
     },
-    "Afternoon" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "午後"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오후"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午"
-          }
-        }
-      }
-    },
-    "Afternoon Entry & Wristband Sales" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "午後入場口・リストバンド販売"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오후 입구·리스트밴드 판매"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午入场与手环销售"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午入場與手環販售"
-          }
-        }
-      }
-    },
-    "Afternoon; may change with weather or congestion" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "午後（天候や混雑状況により変更の場合あり）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오후(날씨나 혼잡 상황에 따라 변경될 수 있습니다)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午（可能因天气或人流而调整）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下午（可能因天氣或人潮變更）"
-          }
-        }
-      }
-    },
     "Align map to venue grid" : {
       "localizations" : {
         "ja" : {
@@ -5097,34 +4649,6 @@
         }
       }
     },
-    "Ask staff for ambulance assistance" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救急車が必要な場合はスタッフへ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구급차가 필요하신 경우 직원에게"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如需救护车，请联系工作人员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如需救護車，請洽詢工作人員"
-          }
-        }
-      }
-    },
     "Assign a buyer" : {
       "localizations" : {
         "ja" : {
@@ -5205,34 +4729,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Tokyo Big Sight"
-          }
-        }
-      }
-    },
-    "ATM available" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ATMあり"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ATM이 있습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有ATM"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有ATM"
           }
         }
       }
@@ -6201,25 +5697,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを\u200B利用できません"
+            "value" : "カタログを​利用できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 \u200B이용할 수 없습니다"
+            "value" : "카탈로그를 ​이용할 수 없습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目录\u200B不可用"
+            "value" : "目录​不可用"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目錄\u200B無法使用"
+            "value" : "目錄​無法使用"
           }
         }
       }
@@ -9092,62 +8588,6 @@
         }
       }
     },
-    "Conference Tower 1F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会議棟1階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "회의동 1층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会议楼1楼"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會議樓1樓"
-          }
-        }
-      }
-    },
-    "Conference Tower 6F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会議棟6階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "회의동 6층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会议楼6楼"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會議樓6樓"
-          }
-        }
-      }
-    },
     "Conference Tower Restroom" : {
       "localizations" : {
         "ja" : {
@@ -9200,34 +8640,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會議樓吸菸區"
-          }
-        }
-      }
-    },
-    "Connecting Bridge" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連絡ブリッジ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "연락 브리지"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接通道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連接橋"
           }
         }
       }
@@ -9512,34 +8924,6 @@
         }
       }
     },
-    "Cosplay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay"
-          }
-        }
-      }
-    },
     "Cosplay and photography rules" : {
       "localizations" : {
         "ja" : {
@@ -9564,202 +8948,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cosplay 與攝影規則"
-          }
-        }
-      }
-    },
-    "Cosplay Area · East 7 Antenna Site" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレエリア・東7ホール アンテナサイト"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 구역·동 7홀 안테나 사이트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 区域 · 东 7 馆天线场地"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 區域 · 東 7 館天線場地"
-          }
-        }
-      }
-    },
-    "Cosplay Area · East Hall 8" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレエリア・東8ホール"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 구역·동 8홀"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 区域 · 东 8 馆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 區域 · 東 8 館"
-          }
-        }
-      }
-    },
-    "Cosplay Area · Gardens" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレエリア・庭園"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 구역·정원"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 区域 · 庭院"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 區域 · 庭院"
-          }
-        }
-      }
-    },
-    "Cosplay Area · Rooftop Exhibition Area" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレエリア・屋上展示場"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 구역·옥상 전시장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 区域 · 屋顶展示区"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 區域 · 屋頂展示區"
-          }
-        }
-      }
-    },
-    "Cosplay Changing · Men" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレ更衣室・男性"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 탈의실·남성"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 更衣室 · 男"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 更衣室 · 男"
-          }
-        }
-      }
-    },
-    "Cosplay Changing · Women" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレ更衣室・女性"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 탈의실·여성"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 更衣室 · 女"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 更衣室 · 女"
-          }
-        }
-      }
-    },
-    "Cosplay Early Entry Exchange / Changing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コスプレ先行入場リストバンド交換・更衣室"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코스프레 선행 입장 리스트밴드 교환·탈의실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 提前入场手环兑换 / 更衣"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cosplay 提前入場手環兌換 / 更衣"
           }
         }
       }
@@ -10742,25 +9930,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウントを\u200B削除しています"
+            "value" : "アカウントを​削除しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정을 \u200B삭제하고 있습니다"
+            "value" : "계정을 ​삭제하고 있습니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在删除\u200B账户"
+            "value" : "正在删除​账户"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在刪除\u200B帳號"
+            "value" : "正在刪除​帳號"
           }
         }
       }
@@ -10957,62 +10145,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢查剪貼簿連結"
-          }
-        }
-      }
-    },
-    "Direction is staff-controlled" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "進行方向はスタッフの誘導に従ってください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "진행 방향은 직원의 안내에 따라 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "前进方向请遵循工作人员的引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "前進方向請遵循工作人員的引導"
-          }
-        }
-      }
-    },
-    "Direction may change with crowd control" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "混雑整理により進行方向が変わる場合があります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "혼잡 정리로 인해 진행 방향이 변경될 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "人流管制期间行进方向可能会变化"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "因人流管制，行進方向可能變更"
           }
         }
       }
@@ -11269,34 +10401,6 @@
         }
       }
     },
-    "Do not walk; follow staff direction" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "歩かず、スタッフの誘導に従ってください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "걷지 말고, 직원의 안내에 따라 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请不要走路，请听从工作人员的引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請勿自行移動，並遵循工作人員指示"
-          }
-        }
-      }
-    },
     "Don't have a Circle.ms account?" : {
       "localizations" : {
         "ja" : {
@@ -11405,34 +10509,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點兩下以移除此標籤"
-          }
-        }
-      }
-    },
-    "Double-tap to inspect a table. Press and hold to set your location." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ダブルタップでスペースを確認できます。長押しすると現在地を設定できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "더블 탭으로 부스를 확인할 수 있습니다. 길게 누르면 현재 위치를 설정할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "双击可以确认摊位。长按可以设置当前位置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點兩下查看攤位，按住可設定目前位置"
           }
         }
       }
@@ -11582,25 +10658,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを\u200Bダウンロード中…"
+            "value" : "カタログを​ダウンロード中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 \u200B다운로드하는 중…"
+            "value" : "카탈로그를 ​다운로드하는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下载\u200B目录…"
+            "value" : "正在下载​目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下載\u200B目錄…"
+            "value" : "正在下載​目錄…"
           }
         }
       }
@@ -11801,202 +10877,6 @@
         }
       }
     },
-    "East 1 Elevator · East · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール エレベーター・東側・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동1홀 엘리베이터·동쪽·직원 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆 电梯・东侧・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館 電梯・東側・工作人員引導"
-          }
-        }
-      }
-    },
-    "East 1 Elevator · West · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール エレベーター・西側・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동1홀 엘리베이터·서쪽·직원 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆 电梯・西侧・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館 電梯、西側、工作人員引導"
-          }
-        }
-      }
-    },
-    "East 1 Escalator · East · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール エスカレーター・東側・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동 1홀 에스컬레이터·동쪽·직원 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆自动扶梯・东侧・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館手扶梯・東側・工作人員指引"
-          }
-        }
-      }
-    },
-    "East 1 Escalator · West · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール エスカレーター・西側・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동1홀 에스컬레이터·서쪽·직원 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆自动扶梯・西侧・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館手扶梯・西側・工作人員指引"
-          }
-        }
-      }
-    },
-    "East 1 Galleria Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール ガレリア側トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동1홀 갤러리아 측 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆 连廊侧卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館 連廊側洗手間"
-          }
-        }
-      }
-    },
-    "East 1 Outer Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール 外周側トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동1홀 외주변 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆 外围卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館 外圍洗手間"
-          }
-        }
-      }
-    },
-    "East 1 Stairs · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1ホール 階段・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동1홀 계단·스태프 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东1馆 楼梯・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東1館 樓梯・工作人員引導"
-          }
-        }
-      }
-    },
     "East 1–3" : {
       "localizations" : {
         "ja" : {
@@ -12021,118 +10901,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "東1–3館"
-          }
-        }
-      }
-    },
-    "East 2 Galleria Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東2ホール ガレリア側トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동2홀 갤러리아 측 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东2馆 连廊侧卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東2館 連廊側洗手間"
-          }
-        }
-      }
-    },
-    "East 2 Outer Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東2ホール 外周側トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동2홀 외주변 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东2馆 外围卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東2館 外圍洗手間"
-          }
-        }
-      }
-    },
-    "East 3 Galleria Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東3ホール ガレリア側トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동3홀 갤러리아 측 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东3馆 连廊侧卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東3館 連廊側洗手間"
-          }
-        }
-      }
-    },
-    "East 3 Outer Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東3ホール 外周側トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동3홀 외주측 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东3馆 外围卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東3館 外圍洗手間"
           }
         }
       }
@@ -12189,62 +10957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "東7館"
-          }
-        }
-      }
-    },
-    "East Early / AM Waiting Area" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東地区 早朝・午前待機場所"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동지역 새벽·오전 대기 장소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东地区 提前入场 / 上午入场等候区"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東地區 提前入場 / 上午入場等候區"
-          }
-        }
-      }
-    },
-    "East Entry / Exit / Re-entry · Early & Morning" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東地区 入場・退場・再入場口・早朝／午前"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동지역 입장·퇴장·재입장구·조조/오전"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东地区 入场 / 退场 / 再入场 · 提前入场与上午入场"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東地區 入場 / 退場 / 再入場 · 提前入場與上午入場"
           }
         }
       }
@@ -12417,34 +11129,6 @@
         }
       }
     },
-    "East Halls 4–6 · Closed for construction" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東4–6ホール・改修工事のため閉鎖"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동 4–6 홀·개보수 공사로 인해 폐쇄"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东4-6馆・因整修工程关闭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東4–6館因整修工程而關閉"
-          }
-        }
-      }
-    },
     "East Halls 4–6 are closed for renovation." : {
       "localizations" : {
         "ja" : {
@@ -12469,34 +11153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "東4〜6館因整修工程無法使用"
-          }
-        }
-      }
-    },
-    "East Waiting Area Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東待機場所 トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동쪽 대기 장소 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "东等候地点 卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東待機地點 洗手間"
           }
         }
       }
@@ -12553,34 +11209,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯個人資料"
-          }
-        }
-      }
-    },
-    "Elevator · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エレベーター・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엘리베이터·직원 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电梯・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電梯、工作人員引導"
           }
         }
       }
@@ -12893,34 +11521,6 @@
         }
       }
     },
-    "Entrance Hall 2F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エントランスホール2階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "입구 홀 2층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入口大厅2楼"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入口大廳2樓"
-          }
-        }
-      }
-    },
     "Entrance Hall Cafes & Food" : {
       "localizations" : {
         "ja" : {
@@ -12973,62 +11573,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "入口大廳洗手間"
-          }
-        }
-      }
-    },
-    "Entrance Plaza" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エントランスプラザ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엔트런스 플라자"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入口广场"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入口廣場"
-          }
-        }
-      }
-    },
-    "Entrance Plaza · from 12:30" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エントランスプラザ・12:30以降"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엔트런스 플라자·12시 30분 이후"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入口广场・12:30以后"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入口廣場・12:30以後"
           }
         }
       }
@@ -13089,34 +11633,6 @@
         }
       }
     },
-    "Entry / Exit" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入退場口"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "입퇴장 입구"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入场 / 退场"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入場 / 退場"
-          }
-        }
-      }
-    },
     "Entry types, required credentials, exchange times, and admission schedule." : {
       "localizations" : {
         "ja" : {
@@ -13141,34 +11657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "入場類型、所需證件、兌換時間與入場日程"
-          }
-        }
-      }
-    },
-    "Escalator · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エスカレーター・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "에스컬레이터·스태프 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动扶梯・工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手扶梯・工作人員指引"
           }
         }
       }
@@ -14206,25 +12694,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "利用できる\u200Bカタログを\u200B検索中…"
+            "value" : "利用できる​カタログを​検索中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 가능한 \u200B카탈로그를 \u200B찾는 중…"
+            "value" : "사용 가능한 ​카탈로그를 ​찾는 중…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜索\u200B可用的目录…"
+            "value" : "正在搜索​可用的目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在搜尋\u200B可用的目錄…"
+            "value" : "正在搜尋​可用的目錄…"
           }
         }
       }
@@ -14313,146 +12801,6 @@
         }
       }
     },
-    "First Aid · East Hall 1" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護・東1ホール"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구호·동1홀"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救护・东1馆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護・東1館"
-          }
-        }
-      }
-    },
-    "First Aid & Emergency" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護・緊急対応"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구호·긴급 대응"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救援、紧急应对"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護、緊急應對"
-          }
-        }
-      }
-    },
-    "First Aid & Emergency Help · Conference Tower" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護・緊急対応・会議棟"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구호·긴급 대응·회의동"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救援、紧急应对、会议楼"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護、緊急應對、會議樓"
-          }
-        }
-      }
-    },
-    "First Aid & Emergency Help · South" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護・緊急対応・南地区"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구호·긴급 대응·남부 지역"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救护、紧急应对、南地区"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護、緊急應對、南地區"
-          }
-        }
-      }
-    },
-    "First Aid & Emergency Help · West Atrium" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護・緊急対応・西アトリウム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구호·긴급 대응·서 아트리움"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救援、紧急应对、西中庭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "救護、緊急應對、西中庭"
-          }
-        }
-      }
-    },
     "First aid and AED information" : {
       "localizations" : {
         "ja" : {
@@ -14477,34 +12825,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "急救室・AED資訊"
-          }
-        }
-      }
-    },
-    "Follow current staff directions; access may change" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のスタッフの指示に従ってください。通行方法は変更される場合があります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 직원의 지시에 따라 주세요. 통행 방법이 변경될 수 있습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通行方式可能变化，请遵循现场工作人员的指示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請遵守現在工作人員的指示。通行方法可能會有變更"
           }
         }
       }
@@ -14645,34 +12965,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "朋友可以傳送 ComiNavi 位置連結給你。開啟此設定後，每次你返回 App 時，ComiNavi 都會檢查剪貼簿中的新連結。若要開啟已複製的連結，請點一下「貼上」"
-          }
-        }
-      }
-    },
-    "Galleria" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ガレリア"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "갤러리아"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连廊"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連廊"
           }
         }
       }
@@ -15883,90 +14175,6 @@
         }
       }
     },
-    "Information · East Hall 1" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "案内所・東1ホール"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "안내소·동 1홀"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "咨询处・东1馆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "諮詢處・東1館"
-          }
-        }
-      }
-    },
-    "Information · East Hall 2" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "案内所・東2ホール"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "안내소·동 2홀"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "咨询处・东2馆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "諮詢處・東2館"
-          }
-        }
-      }
-    },
-    "Information · East Hall 3" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "案内所・東3ホール"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "안내소·동 3홀"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "咨询处・东3馆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "諮詢處・東3館"
-          }
-        }
-      }
-    },
     "Interactive unified venue map" : {
       "localizations" : {
         "ja" : {
@@ -15995,34 +14203,6 @@
         }
       }
     },
-    "Interactive venue map" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会場内マップ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "행사장 내 지도"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会场内地图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會場內地圖"
-          }
-        }
-      }
-    },
     "International Comiket X" : {
       "localizations" : {
         "ja" : {
@@ -16047,90 +14227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comiket 國際參加者官方 X"
-          }
-        }
-      }
-    },
-    "International Desk" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国際部デスク"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "국제부 데스크"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国际部服务台"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "國際部服務檯"
-          }
-        }
-      }
-    },
-    "International Desk · East Galleria" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国際部受付・東ガレリア"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "국제부 접수·동가레리아"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国际服务台 · 东连廊"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "國際服務台 · 東連廊"
-          }
-        }
-      }
-    },
-    "International Desk · West Atrium" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国際部受付・西アトリウム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "국제부 접수·서아트리움"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国际部接待・西中庭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "國際部接待・西中庭"
           }
         }
       }
@@ -17028,34 +15124,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連結 Circle.ms"
-          }
-        }
-      }
-    },
-    "Link Space" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リンクスペース"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "링크 부스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "链接摊位"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連結攤位"
           }
         }
       }
@@ -18466,34 +16534,6 @@
         }
       }
     },
-    "Near Kokusai-tenjijo Station" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国際展示場駅付近"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "국제전시장역 근처"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "国际展示场站附近"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "國際展示場站附近"
-          }
-        }
-      }
-    },
     "Needs review" : {
       "localizations" : {
         "ja" : {
@@ -19182,34 +17222,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到共享位置"
-          }
-        }
-      }
-    },
-    "North Concourse" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北コンコース"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "북 콘코스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北大厅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "北大廳"
           }
         }
       }
@@ -20283,25 +18295,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カタログを\u200B開いています…"
+            "value" : "カタログを​開いています…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 \u200B열고 있습니다…"
+            "value" : "카탈로그를 ​열고 있습니다…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在打开\u200B目录…"
+            "value" : "正在打开​目录…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在開啟\u200B目錄…"
+            "value" : "正在開啟​目錄…"
           }
         }
       }
@@ -20698,34 +18710,6 @@
         }
       }
     },
-    "Organizer office · ask staff for ambulance assistance" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主催者事務室・救急車が必要な場合はスタッフへ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "주최자 사무실·구급차가 필요하신 경우 직원에게"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主办方办公室・如需救护车，请联系工作人员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主辦方辦公室、需要救護車的話請找工作人員"
-          }
-        }
-      }
-    },
     "Over-assigned by %lld" : {
       "localizations" : {
         "ja" : {
@@ -20946,34 +18930,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "往屆活動"
-          }
-        }
-      }
-    },
-    "Pedestrian walkway" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "歩行者通路"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보행자 통로"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行人通道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行人通道"
           }
         }
       }
@@ -22553,62 +20509,6 @@
         }
       }
     },
-    "QR Wristband Exchange · 8:00–12:30" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QRリストバンド交換所・8:00–12:30"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 리스트밴드 교환소·8:00–12:30"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 手环兑换处 · 8:00–12:30"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 手環兌換處 · 8:00–12:30"
-          }
-        }
-      }
-    },
-    "QR Wristband Exchange · after 12:30" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QRリストバンド交換所・12:30以降"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 리스트밴드 교환소·12시 30분 이후"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 手环兑换处 · 12:30 后"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 手環兌換處 · 12:30 後"
-          }
-        }
-      }
-    },
     "Quantity" : {
       "localizations" : {
         "ja" : {
@@ -22941,34 +20841,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "參考 ID"
-          }
-        }
-      }
-    },
-    "Refurbishment closure · Mar 30–Dec 31, 2026" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改修工事による閉鎖・2026年3月30日〜12月31日"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "개보수 공사로 인한 폐쇄·2026년 3월 30일~12월 31일"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "因整修工程关闭・2026年3月30日〜12月31日"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "因整修工程而關閉・2026年3月30日〜12月31日"
           }
         }
       }
@@ -25212,34 +23084,6 @@
         }
       }
     },
-    "Set location at map center" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地図の中心を現在地に設定"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지도의 중심을 현재 위치로 설정합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将地图的中心设定为当前位置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將地圖的中心設定為當前位置"
-          }
-        }
-      }
-    },
     "Set My Location…" : {
       "localizations" : {
         "ja" : {
@@ -27200,34 +25044,6 @@
         }
       }
     },
-    "South Concourse" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "南コンコース"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "남 콘코스"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "南大厅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "南大廳"
-          }
-        }
-      }
-    },
     "South Concourse Restroom" : {
       "localizations" : {
         "ja" : {
@@ -27421,34 +25237,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "速度"
-          }
-        }
-      }
-    },
-    "Stairs · Staff-directed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "階段・スタッフ誘導"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계단·스태프 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "楼梯、工作人员引导"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "樓梯、工作人員引導"
           }
         }
       }
@@ -28019,34 +25807,6 @@
         }
       }
     },
-    "Temporary event-day location; follow staff signs" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当日の仮設場所です。スタッフの案内に従ってください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "당일 임시 설치 장소입니다. 직원의 안내에 따라 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动当天的临时位置，请遵循现场标识"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "當日臨時地點，請遵循工作人員標示"
-          }
-        }
-      }
-    },
     "Temporary extra service between Shimbashi and Kokusai-tenjijo." : {
       "localizations" : {
         "ja" : {
@@ -28099,34 +25859,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "測試環境"
-          }
-        }
-      }
-    },
-    "TFT West 2F" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT西館2階"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT 서관 2층"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT西馆2楼"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFT西館2樓"
           }
         }
       }
@@ -32148,34 +29880,6 @@
         }
       }
     },
-    "West / South Entry / Exit / Re-entry · Early & Morning" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西・南地区 入場・退場・再入場口・早朝／午前"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서·남부 지역 입장·퇴장·재입장구·새벽/오전"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西 / 南地区 入场 / 退场 / 再入场 · 提前入场与上午入场"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西 / 南地區 入場 / 退場 / 再入場 · 提前入場與上午入場"
-          }
-        }
-      }
-    },
     "West %@" : {
       "localizations" : {
         "ja" : {
@@ -32204,34 +29908,6 @@
         }
       }
     },
-    "West Atrium" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西アトリウム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서쪽 아트리움"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西中庭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西中庭"
-          }
-        }
-      }
-    },
     "West Atrium Restroom" : {
       "localizations" : {
         "ja" : {
@@ -32256,34 +29932,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "西中庭洗手間"
-          }
-        }
-      }
-    },
-    "West Early / AM Waiting Area" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西地区 早朝・午前待機場所"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서부 지역 새벽·오전 대기 장소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西地区 提前入场 / 上午入场等候区"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西地區 提前入場 / 上午入場等候區"
           }
         }
       }
@@ -32396,62 +30044,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "西%@館"
-          }
-        }
-      }
-    },
-    "West Information Desk" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西地区案内所"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서부 지역 안내소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西区咨询处"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西地區諮詢處"
-          }
-        }
-      }
-    },
-    "West Waiting Area Restroom" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西待機場所 トイレ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서쪽 대기 장소 화장실"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西等候地点 卫生间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "西等候地點 洗手間"
           }
         }
       }
@@ -34164,6 +31756,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示詳細資訊和官方來源"
+          }
+        }
+      }
+    },
+    "ComiNavi has no map for Comic Market %lld." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミックマーケット%lldの地図はComiNaviにまだありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코믹마켓%lld의 지도는 아직 ComiNavi에 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 暂无 Comic Market %lld 的地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 暫無 Comic Market %lld 的地圖"
           }
         }
       }

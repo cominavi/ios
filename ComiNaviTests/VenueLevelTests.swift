@@ -116,12 +116,10 @@ final class VenueLevelTests: XCTestCase {
         XCTAssertEqual(try Self.model(defaults: defaults).venueLevel, 1)
     }
 
-    /// Only the vector map has levels: a catalog without a bundled
-    /// registration keeps the raster map and no level switcher (#87, #91).
+    /// Only a Comiket with a registration has a map, and so levels (#91).
     func testOnlyARegisteredCatalogHasALevelSwitcher() {
-        useVectorVenueMap()
-        XCTAssertNotNil(VenueLevelResolver.current(eventNumber: 104))
-        XCTAssertNil(VenueLevelResolver.current(eventNumber: 105))
+        XCTAssertNotNil(VenueLevelResolver(registration: TableRegistration.bundled(comiketNo: 104)))
+        XCTAssertNil(VenueLevelResolver(registration: TableRegistration.bundled(comiketNo: 105)))
     }
 
     // MARK: Vertical features

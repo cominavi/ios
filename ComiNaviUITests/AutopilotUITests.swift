@@ -16,7 +16,6 @@ final class AutopilotUITests: XCTestCase {
     func testAutopilot() throws {
         let app = XCUIApplication.cominavi([
             "-cominavi-demo-data",
-            "-cominavi.map.vectorBaseMap", "YES",
             "-cominavi.map.venueLevel", "1",
             "-cominavi.map.frameLog", "YES",
             "-cominavi.map.autopilot", "YES",

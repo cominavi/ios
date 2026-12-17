@@ -306,10 +306,13 @@ struct CatalogMapViewport: Equatable, Sendable {
 }
 
 protocol MapCatalog: Sendable {
+    /// The scene with the official raster map (`artwork`), which only the
+    /// Printable Map reads.
     func scene(day: Int, mapID: Int) async throws -> CatalogMapScene
-    /// The scene without the official raster map (`artwork` nil), for the
-    /// vector map, which never reads the raster.
+    /// The scene without the official raster map (`artwork` nil): the
+    /// scene that the map draws.
     func sceneWithoutArtwork(day: Int, mapID: Int) async throws -> CatalogMapScene
+    func tableRegistration(comiketNo: Int) -> TableRegistration?
     func circles(day: Int, tableID: CatalogMapTable.ID) async throws -> [CatalogMapCircle]
     /// The circles of many tables in one read, keyed by day and table. Tables
     /// with no circles are absent from the result.
@@ -335,13 +338,10 @@ extension MapCatalog {
         try await scene(day: day, mapID: mapID).withoutArtwork
     }
 
-    /// The scene the interactive map draws: without the official raster
-    /// when the vector map draws this Comiket
-    /// (`VectorBaseMapSwitch.isEnabled(forComiket:)`).
-    func mapScene(day: Int, mapID: Int, comiketNo: Int) async throws -> CatalogMapScene {
-        VectorBaseMapSwitch.isEnabled(forComiket: comiketNo)
-            ? try await sceneWithoutArtwork(day: day, mapID: mapID)
-            : try await scene(day: day, mapID: mapID)
+    /// Where the map places this Comiket's tables: the registration that the
+    /// app bundles, or nil for a Comiket that has no map.
+    func tableRegistration(comiketNo: Int) -> TableRegistration? {
+        TableRegistration.bundled(comiketNo: comiketNo)
     }
 
     /// One lookup per table. Catalogs backed by SQLite override this with a
@@ -945,7 +945,15 @@ struct FixtureMapCatalog: MapCatalog {
             name: "Fixture Hall",
             size: CGSize(width: 720, height: 680),
             tableSize: tableSize,
-            tables: tables
+            tables: tables.map { table in
+                CatalogMapTable(
+                    id: table.id,
+                    blockName: table.blockName,
+                    origin: table.origin,
+                    orientation: table.orientation,
+                    hallID: 1
+                )
+            }
         )
     }
 
@@ -978,10 +986,46 @@ struct FixtureMapCatalog: MapCatalog {
                     blockName: table.blockName,
                     origin: CGPoint(x: table.origin.x * scaleX, y: table.origin.y * scaleY),
                     orientation: table.orientation,
-                    hallName: table.hallName
+                    hallName: table.hallName,
+                    hallID: mapID
                 )
             }
         )
+    }
+
+    /// The fixture's own registration: each fixture map is one hall, scaled
+    /// into the outline of a real hall of the base map, north up. Its tables
+    /// carry the map ID as their hall.
+    func tableRegistration(comiketNo: Int) -> TableRegistration? {
+        let fixtureHalls: [(mapID: Int, size: CGSize, baseMapHallID: String)] = [
+            (1, fixtureScene.size, "hall.e2"),
+            (101, CGSize(width: 4_680, height: 1_760), "hall.e2"),
+            (102, CGSize(width: 2_440, height: 2_640), "hall.e7"),
+            (103, CGSize(width: 3_600, height: 2_680), "hall.w1"),
+            (104, CGSize(width: 2_480, height: 1_360), "hall.s1"),
+        ]
+        let halls = fixtureHalls.compactMap { fixture -> TableRegistration.Hall? in
+            guard let ring = VenueHallFootprints.bundled.halls.first(where: { $0.id == fixture.baseMapHallID })?.ring,
+                !ring.isEmpty
+            else { return nil }
+            let bounds = ring.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+                .insetBy(dx: 10, dy: 10)
+            let scale = min(bounds.width / fixture.size.width, bounds.height / fixture.size.height)
+            let corner = BigSightCampusLayout.coordinate(from: CGPoint(x: bounds.minX, y: bounds.minY))
+            guard let transform = try? TableRegistration.Transform([
+                scale / BigSightCampusLayout.metersPerDegreeLongitude, 0, corner.longitude,
+                0, -scale / BigSightCampusLayout.metersPerDegreeLatitude, corner.latitude,
+            ]) else { return nil }
+            return TableRegistration.Hall(
+                area: fixture.baseMapHallID,
+                areaID: fixture.mapID,
+                mapID: fixture.mapID,
+                baseMapHallID: fixture.baseMapHallID,
+                transform: transform,
+                regions: []
+            )
+        }
+        return TableRegistration(comiketNo: comiketNo, halls: halls)
     }
 
     func circles(day: Int, tableID: CatalogMapTable.ID) async throws -> [CatalogMapCircle] {

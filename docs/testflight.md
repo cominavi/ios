@@ -38,13 +38,8 @@ Without the condition, the event layer preview is always off in a TestFlight
 build, whatever StoreKit reports. Debug and Staging builds always have the
 tools.
 
-The vector map is not a test tool. It is a user setting in every build, App
-Store included: Profile > **Map** > **New Map (Beta)**, on by default
-(cominavi/cominavi#87). A user who turns it off keeps the raster map. It takes
-effect the next time ComiNavi opens. One binary serves internal and external
-TestFlight and App Review, and App Review sees the setting, so its name and
-text never say test, preview or debug (App Review Guideline 2.2). A catalog
-whose Comiket has no bundled registration keeps the raster map.
+The vector map is the only venue map, in every build. A catalog whose
+Comiket has no bundled registration has no map.
 
 `beta` exports with `Configuration/FastlaneInternalExportOptions.plist`
 (`testFlightInternalTestingOnly`), so App Store Connect never offers that

@@ -5,13 +5,6 @@ import XCTest
 @testable import ComiNavi
 
 final class UnifiedBigSightMapTests: XCTestCase {
-    /// These tests cover the raster venue map: its artwork, calibration
-    /// and style.
-    override func setUp() {
-        super.setUp()
-        useRasterVenueMap()
-    }
-
     @MainActor
     func testPrimarySharedPlanCircleOverlayRendersWithoutFavorite() throws {
         let campus = makeSingleVenueCampus()
@@ -149,8 +142,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertLessThan(renderer.zoomFactor, 9)
         XCTAssertTrue(renderer.isPersistentOverlayVisible)
         XCTAssertGreaterThanOrEqual(renderer.persistentOverlayShapeCount, 3)
-        XCTAssertEqual(renderer.baseMapAlpha, 0.5, accuracy: 0.001)
-        XCTAssertTrue(renderer.areMapIconsHiddenForSearch)
     }
 
     @MainActor
@@ -244,7 +235,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let campus = BigSightCampusScene(
             id: .init(day: 1, mapIDs: [firstVenue.id, secondVenue.id]),
             venues: [firstVenue, secondVenue],
-            connections: [],
             bounds: firstVenue.bounds.union(secondVenue.bounds).insetBy(dx: -20, dy: -20)
         )
         let renderer = UnifiedBigSightScene(campus: campus)
@@ -281,7 +271,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         )
 
         XCTAssertEqual(renderer.persistentOverlayShapeCount, 2)
-        XCTAssertTrue(renderer.areMapIconsHiddenForSearch)
 
         let bookmarks = [
             MapBookmark(
@@ -347,37 +336,18 @@ final class UnifiedBigSightMapTests: XCTestCase {
     }
 
     func testCampusBoundaryAllowsOneHundredAdditionalMetersNorth() throws {
-        let hall = UFDSchema.DayHall(
-            id: "east-123",
-            name: "東123",
-            mapName: "E123",
-            externalMapId: 1,
-            externalCorrespondingFloorId: 1,
-            areas: []
-        )
-        let scene = CatalogMapScene(
-            id: .init(day: 1, mapID: 1),
-            name: "E123",
-            size: CGSize(width: 4_680, height: 1_680),
-            tableSize: CGSize(width: 40, height: 40),
-            tables: []
-        )
+        let (halls, scenes) = VenueTablePlacementTests.c108Scenes()
         let campus = try XCTUnwrap(
             BigSightCampusLayout.make(
-                eventNumber: 104,
-                day: 1,
-                halls: [hall],
-                scenes: [1: scene]
+                day: 1, halls: halls, scenes: scenes,
+                registration: try XCTUnwrap(TableRegistration.bundled(comiketNo: 108))
             )
         )
 
-        var occupiedBounds = try XCTUnwrap(campus.venues.first).bounds
-        for point in campus.connections.flatMap(\.points) {
-            occupiedBounds = occupiedBounds.union(
-                CGRect(x: point.x, y: point.y, width: 1, height: 1)
-            )
+        var occupiedBounds = campus.venues.dropFirst().reduce(try XCTUnwrap(campus.venues.first).bounds) {
+            $0.union($1.bounds)
         }
-        for point in campus.openStreetMapFeatures.flatMap(\.points) {
+        for point in BigSightCampusLayout.walkwayCorners.map(BigSightCampusLayout.project) {
             occupiedBounds = occupiedBounds.union(
                 CGRect(x: point.x, y: point.y, width: 1, height: 1)
             )
@@ -460,8 +430,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let renderer = UnifiedBigSightScene(campus: campus)
         // No fade: the badges go at once.
         renderer.reduceMotion = true
-        renderer.drawsVenueFromVectorMap = true
-        renderer.drawsFacilitiesFromVectorMap = true
         let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         view.presentScene(renderer)
         // The test asks for the frames itself.
@@ -554,37 +522,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertEqual(reports, [true, false])
     }
 
-    @MainActor
-    func testOpenStreetMapFeaturesRenderAboveVenueArtwork() throws {
-        let hall = UFDSchema.DayHall(
-            id: "east-123",
-            name: "東123",
-            mapName: "E123",
-            externalMapId: 1,
-            externalCorrespondingFloorId: 1,
-            areas: []
-        )
-        let scene = CatalogMapScene(
-            id: .init(day: 1, mapID: 1),
-            name: "E123",
-            size: CGSize(width: 4_680, height: 1_680),
-            tableSize: CGSize(width: 40, height: 40),
-            tables: []
-        )
-        let campus = try XCTUnwrap(
-            BigSightCampusLayout.make(
-                eventNumber: 104,
-                day: 1,
-                halls: [hall],
-                scenes: [1: scene]
-            ))
-
-        XCTAssertEqual(
-            UnifiedBigSightScene(campus: campus).openStreetMapFeatureNodeCount,
-            campus.openStreetMapFeatures.count
-        )
-    }
-
     func testBasemapZoomTracksSpriteKitMetersPerPoint() {
         let oneMeter = UnifiedBasemapCamera.zoomLevel(
             metersPerPoint: 1,
@@ -601,20 +538,12 @@ final class UnifiedBigSightMapTests: XCTestCase {
     }
 
     @MainActor
-    func testDarkAppearanceUsesBundledStyleAndDarkChrome() throws {
+    func testDarkAppearanceUsesDarkChrome() throws {
         let host = UnifiedMapHostView(
             frame: CGRect(x: 0, y: 0, width: 390, height: 844),
             appearance: .light
         )
-        // Both appearances use a bundled style, so the map does not depend on
-        // a remote style document.
-        XCTAssertEqual(host.basemapView.styleURL?.lastPathComponent, "AmericanaLight.json")
-        XCTAssertTrue(host.basemapView.styleURL?.isFileURL == true)
-
         host.updateAppearance(.dark)
-
-        XCTAssertEqual(host.basemapView.styleURL?.lastPathComponent, "AmericanaDark.json")
-        XCTAssertTrue(host.basemapView.styleURL?.isFileURL == true)
         XCTAssertLessThan(luminance(host.backgroundColor), 0.1)
     }
 
@@ -625,47 +554,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertGreaterThan(luminance(palette.primaryText), 0.75)
         XCTAssertLessThan(luminance(palette.chromeBackground), 0.15)
         XCTAssertGreaterThan(luminance(palette.iconBackground), 0.85)
-        XCTAssertGreaterThan(
-            abs(luminance(palette.floorStroke) - luminance(palette.floor)),
-            0.15
-        )
-    }
-
-    @MainActor
-    func testDarkAppearanceAdaptsAuthoredVenueArtwork() throws {
-        let image = try XCTUnwrap(makeImage(width: 240, height: 160))
-        let catalogScene = CatalogMapScene(
-            id: .init(day: 1, mapID: 1),
-            name: "Test Hall",
-            size: CGSize(width: 240, height: 160),
-            tableSize: CGSize(width: 40, height: 40),
-            tables: [],
-            artwork: CatalogMapArtwork(
-                name: "TestArtwork",
-                pixelSize: CGSize(width: 240, height: 160),
-                image: image
-            )
-        )
-        let venue = BigSightVenuePlacement(
-            kind: .east123,
-            scene: catalogScene,
-            coordinate: BigSightCampusLayout.eastBuilding,
-            center: .zero,
-            rotation: 0,
-            metersPerMapPoint: BigSightCampusLayout.metersPerMapPoint
-        )
-        let campus = BigSightCampusScene(
-            id: .init(day: 1, mapIDs: [1]),
-            venues: [venue],
-            connections: [],
-            bounds: venue.bounds.insetBy(dx: -70, dy: -70)
-        )
-
-        XCTAssertEqual(UnifiedBigSightScene(campus: campus).darkArtworkNodeCount, 0)
-        XCTAssertEqual(
-            UnifiedBigSightScene(campus: campus, appearance: .dark).darkArtworkNodeCount,
-            1
-        )
     }
 
     @MainActor
@@ -723,47 +611,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
     }
 
     @MainActor
-    func testStaticGeometryBatchesTablesByBlock() {
-        var tables: [CatalogMapTable] = []
-        tables.reserveCapacity(1_000)
-        for index in 0..<1_000 {
-            let table = CatalogMapTable(
-                id: .init(blockID: index / 100, spaceNumber: index % 100),
-                blockName: "B\(index / 100)",
-                origin: CGPoint(x: (index % 50) * 42, y: (index / 50) * 42),
-                orientation: .aLeft
-            )
-            tables.append(table)
-        }
-        let catalogScene = CatalogMapScene(
-            id: .init(day: 1, mapID: 1),
-            name: "Dense Hall",
-            size: CGSize(width: 2_200, height: 900),
-            tableSize: CGSize(width: 40, height: 40),
-            tables: tables
-        )
-        let venue = BigSightVenuePlacement(
-            kind: .east123,
-            scene: catalogScene,
-            coordinate: BigSightCampusLayout.eastBuilding,
-            center: .zero,
-            rotation: 0,
-            metersPerMapPoint: BigSightCampusLayout.metersPerMapPoint
-        )
-        let campus = BigSightCampusScene(
-            id: .init(day: 1, mapIDs: [1]),
-            venues: [venue],
-            connections: [],
-            bounds: venue.bounds.insetBy(dx: -70, dy: -70)
-        )
-
-        let renderer = UnifiedBigSightScene(campus: campus)
-
-        XCTAssertEqual(catalogScene.tables.count, 1_000)
-        XCTAssertLessThan(renderer.staticShapeNodeCount, 40)
-    }
-
-    @MainActor
     func testCircleArtworkUsesDecodedRatioAndComposesTableWithVenueRotation() async throws {
         let table = CatalogMapTable(
             id: .init(blockID: 1, spaceNumber: 1),
@@ -790,7 +637,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let campus = BigSightCampusScene(
             id: .init(day: 1, mapIDs: [1]),
             venues: [venue],
-            connections: [],
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
         let renderer = UnifiedBigSightScene(campus: campus)
@@ -1124,7 +970,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         let campus = BigSightCampusScene(
             id: baseCampus.id,
             venues: baseCampus.venues,
-            connections: [],
             bounds: venue.bounds
         )
         let renderer = UnifiedBigSightScene(campus: campus)
@@ -1374,75 +1219,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
     }
 
     @MainActor
-    func testRendererAppliesMarkerFadeDuringZoom() async throws {
-        let renderer = UnifiedBigSightScene(campus: makeSingleVenueCampus())
-        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        view.presentScene(renderer)
-        try await Task.sleep(for: .milliseconds(30))
-
-        renderer.zoom(
-            by: 11.5,
-            around: CGPoint(x: view.bounds.midX, y: view.bounds.midY),
-            in: view
-        )
-        renderer.didFinishUpdate()
-
-        XCTAssertEqual(renderer.zoomFactor, 11.5, accuracy: 0.001)
-        XCTAssertEqual(renderer.venueMarkerOpacities.first ?? -1, 0.5, accuracy: 0.001)
-    }
-
-    @MainActor
-    func testExteriorFacilityRemainsVisibleAtMaximumDetailZoom() async throws {
-        let baseCampus = makeGeographicCampus()
-        let venue = try XCTUnwrap(baseCampus.venues.first)
-        let indoorPoint = venue.center
-        let exteriorPoint = CGPoint(
-            x: venue.bounds.maxX + 20,
-            y: venue.bounds.midY
-        )
-        let indoorFacility = BigSightFacilityLocation(
-            id: "indoor-information",
-            name: "Indoor Information",
-            kind: .information,
-            coordinate: BigSightCampusLayout.coordinate(from: indoorPoint),
-            minimumZoom: 0,
-            maximumZoom: 24
-        )
-        let taxiStand = BigSightFacilityLocation(
-            id: "taxi-stand",
-            name: "Taxi Stand",
-            kind: .taxi,
-            coordinate: BigSightCampusLayout.coordinate(from: exteriorPoint),
-            minimumZoom: 0,
-            maximumZoom: 24
-        )
-        let campus = BigSightCampusScene(
-            id: baseCampus.id,
-            venues: baseCampus.venues,
-            connections: [],
-            facilities: [indoorFacility, taxiStand],
-            bounds: baseCampus.bounds.union(
-                CGRect(x: exteriorPoint.x - 10, y: exteriorPoint.y - 10, width: 20, height: 20)
-            )
-        )
-        let renderer = UnifiedBigSightScene(campus: campus)
-        let view = SKView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        view.presentScene(renderer)
-        try await Task.sleep(for: .milliseconds(30))
-
-        renderer.zoom(
-            by: 40,
-            around: CGPoint(x: view.bounds.midX, y: view.bounds.midY),
-            in: view
-        )
-        renderer.didFinishUpdate()
-
-        XCTAssertGreaterThan(renderer.zoomFactor, 24)
-        XCTAssertFalse(renderer.isFacilityMarkerVisible(id: indoorFacility.id))
-        XCTAssertTrue(renderer.isFacilityMarkerVisible(id: taxiStand.id))
-    }
-
-    @MainActor
     func testDestinationMarkerRemainsVisibleOnUnifiedCampusMap() async throws {
         let campus = makeSingleVenueCampus()
         let venue = try XCTUnwrap(campus.venues.first)
@@ -1559,10 +1335,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
             renderer.venueMarkerRotations.allSatisfy {
                 abs($0 - renderer.cameraRotation) < 0.000_001
             })
-        XCTAssertTrue(
-            renderer.blockLabelRotations.allSatisfy {
-                abs($0 - renderer.cameraRotation) < 0.000_001
-            })
         let screenRightVectors = renderer.venueMarkerScreenRightVectors(in: view)
         XCTAssertFalse(screenRightVectors.isEmpty)
         for vector in screenRightVectors {
@@ -1637,26 +1409,13 @@ final class UnifiedBigSightMapTests: XCTestCase {
         withExtendedLifetime(coordinator) {}
     }
 
-    /// With the vector map switch on, a catalog whose Comiket has no
-    /// bundled registration keeps the raster map, as if the switch were off,
-    /// instead of "Map unavailable" (cominavi/cominavi#91). The C104 demo
-    /// catalog stands in for a Comiket without one (C105).
+    /// A catalog whose Comiket has no bundled registration has no map, and
+    /// says so (cominavi/cominavi#91). The C104 demo catalog stands in for a
+    /// Comiket without one (C105).
     @MainActor
-    func testVectorMapSwitchFallsBackToRasterWithoutARegistration() async throws {
-        let defaults = UserDefaults.standard
-        let saved = defaults.object(forKey: VectorBaseMapSwitch.defaultsKey)
-        defer {
-            if let saved {
-                defaults.set(saved, forKey: VectorBaseMapSwitch.defaultsKey)
-            } else {
-                defaults.removeObject(forKey: VectorBaseMapSwitch.defaultsKey)
-            }
-        }
-        defaults.set(true, forKey: VectorBaseMapSwitch.defaultsKey)
+    func testACatalogWithoutARegistrationHasNoMap() async throws {
         XCTAssertNotNil(TableRegistration.bundled(comiketNo: 104))
         XCTAssertNil(TableRegistration.bundled(comiketNo: 105))
-        XCTAssertTrue(VectorBaseMapSwitch.isEnabled(forComiket: 104))
-        XCTAssertFalse(VectorBaseMapSwitch.isEnabled(forComiket: 105))
 
         let mainURL = try XCTUnwrap(CatalogResourceLocator.url(named: "demo-c104-main.sqlite"))
         let configuration = try await DemoCatalogSource(
@@ -1671,20 +1430,17 @@ final class UnifiedBigSightMapTests: XCTestCase {
         }
         XCTAssertEqual(dataSource.readiness, .ready)
 
-        let raster = MapScreenModel(
+        let unmapped = MapScreenModel(
             days: dataSource.comiket.days,
             eventNumber: 105,
             catalog: dataSource.mapCatalog,
             userPlanStore: dataSource.userPlanStore
         )
-        raster.load()
-        try await waitUntilReady(raster)
-        XCTAssertNil(raster.levelResolver, "the raster map has no levels")
-        let rasterCampus = try XCTUnwrap(raster.campusScene)
-        XCTAssertFalse(rasterCampus.venues.isEmpty)
-        for venue in rasterCampus.venues {
-            XCTAssertNotNil(venue.scene.artwork, "\(venue.kind) keeps the official raster")
-        }
+        unmapped.load()
+        try await waitUntil { unmapped.phase != .loading }
+        XCTAssertEqual(unmapped.phase, .failed("ComiNavi has no map for Comic Market 105."))
+        XCTAssertNil(unmapped.levelResolver)
+        XCTAssertNil(unmapped.campusScene)
 
         let vector = MapScreenModel(
             days: dataSource.comiket.days,
@@ -1738,21 +1494,8 @@ final class UnifiedBigSightMapTests: XCTestCase {
             Set(east123.scene.tables.compactMap(\.hallName)),
             Set(["東１", "東２", "東３"])
         )
-        for venue in campus.venues {
-            let artwork = try XCTUnwrap(venue.scene.artwork)
-            let filename =
-                switch venue.kind {
-                case .east123: "E123"
-                case .east456: "E456"
-                case .east7: "E7"
-                case .west: "W12"
-                case .south: "S12"
-                }
-            XCTAssertEqual(artwork.pixelSize, venue.scene.size)
-            XCTAssertEqual(artwork.image.width, Int(venue.scene.size.width))
-            XCTAssertEqual(artwork.image.height, Int(venue.scene.size.height))
-            XCTAssertEqual(artwork.name, "LWMP1\(filename)")
-        }
+        // The interactive map never reads the official raster.
+        XCTAssertTrue(campus.venues.allSatisfy { $0.scene.artwork == nil })
         XCTAssertEqual(
             campus.venues.first { $0.kind == .east456 }?.scene.layoutRotation,
             .pi
@@ -1774,14 +1517,7 @@ final class UnifiedBigSightMapTests: XCTestCase {
         model.showCampus()
 
         let renderer = UnifiedBigSightScene(campus: campus)
-        XCTAssertEqual(renderer.authoredMapNodeCount, campus.venues.count)
-        XCTAssertEqual(renderer.darkArtworkNodeCount, 0)
-        XCTAssertEqual(renderer.generatedBlockLabelCount, 0)
         XCTAssertEqual(renderer.venueMarkerCount, campus.venues.count)
-        XCTAssertEqual(renderer.facilityMarkerCount, campus.facilities.count)
-
-        let darkRenderer = UnifiedBigSightScene(campus: campus, appearance: .dark)
-        XCTAssertEqual(darkRenderer.darkArtworkNodeCount, campus.venues.count)
 
         let dayTwoScene = try await dataSource.mapCatalog.scene(day: 2, mapID: 1)
         XCTAssertEqual(dayTwoScene.artwork?.name, "LWMP2E123")
@@ -1932,31 +1668,25 @@ final class UnifiedBigSightMapTests: XCTestCase {
         }
         XCTAssertNil(model.scene)
         XCTAssertNil(model.campusScene)
+        // The first load asked for every hall of the day, 102 included.
         let initialRequestCount = await catalog.requestCount(day: 1, mapID: 102)
-        XCTAssertEqual(initialRequestCount, 1)
+        XCTAssertEqual(initialRequestCount, 2)
 
         model.load()
         try await waitUntil { model.phase != .loading }
         let retriedRequestCount = await catalog.requestCount(day: 1, mapID: 102)
-        XCTAssertEqual(retriedRequestCount, 2)
+        XCTAssertEqual(retriedRequestCount, 3)
     }
 
     @MainActor
-    func testFailedSameDayCampusSwitchExposesRetryAndRetriesCampusLoading() async throws {
+    func testFailedCampusExposesRetryAndRetriesCampusLoading() async throws {
         let catalog = SelectivelyFailingMapCatalog(failingMapIDs: [101, 102, 103, 104])
-        let model = makeTwoDayMapModel(
-            initialScope: .venue,
-            selectedMapID: 1,
-            catalog: catalog
-        )
+        let model = makeTwoDayMapModel(catalog: catalog)
         model.load()
-        try await waitUntilReady(model)
-
-        model.showCampus()
         try await waitUntil { model.phase != .loading }
 
         guard case .failed = model.phase else {
-            return XCTFail("The campus failure should replace the standalone venue")
+            return XCTFail("A campus with no hall should fail")
         }
         XCTAssertNil(model.scene)
         XCTAssertNil(model.campusScene)
@@ -1967,27 +1697,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         try await waitUntil { model.phase != .loading }
         let retriedRequestCount = await catalog.requestCount(day: 1, mapID: 101)
         XCTAssertEqual(retriedRequestCount, 2)
-    }
-
-    @MainActor
-    func testWhereAmIVenuesCannotReinsertAPreviousDayScene() async throws {
-        let catalog = PausableMapCatalog()
-        let model = makeTwoDayMapModel(initialScope: .venue, catalog: catalog)
-        model.load()
-        try await waitUntilReady(model)
-        await catalog.pauseNextScene(day: 1, mapID: 102)
-
-        let venues = Task { try await model.whereAmIVenues() }
-        await catalog.waitUntilSceneIsPaused()
-        model.select(day: 2)
-        await catalog.resumePausedScene()
-
-        do {
-            _ = try await venues.value
-            XCTFail("A previous-day venue lookup should be cancelled")
-        } catch is CancellationError {}
-        try await waitUntilReady(model)
-        XCTAssertEqual(model.retainedSceneDays, [2])
     }
 
     @MainActor
@@ -2396,7 +2105,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         return BigSightCampusScene(
             id: .init(day: 1, mapIDs: [1]),
             venues: [venue],
-            connections: [],
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
     }
@@ -2430,7 +2138,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         return BigSightCampusScene(
             id: .init(day: 1, mapIDs: [1]),
             venues: [venue],
-            connections: [],
             bounds: CGRect(x: -240, y: -240, width: 480, height: 480)
         )
     }
@@ -2449,7 +2156,6 @@ final class UnifiedBigSightMapTests: XCTestCase {
         return BigSightCampusScene(
             id: base.id,
             venues: [venue],
-            connections: base.connections,
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
     }
@@ -2527,6 +2233,10 @@ private struct FailingDayMapCatalog: MapCatalog {
     private let base = FixtureMapCatalog()
     let failingDay: Int
 
+    func tableRegistration(comiketNo: Int) -> TableRegistration? {
+        base.tableRegistration(comiketNo: comiketNo)
+    }
+
     func scene(day: Int, mapID: Int) async throws -> CatalogMapScene {
         guard day != failingDay else { throw MapCatalogError.missingMap(mapID) }
         return try await base.scene(day: day, mapID: mapID)
@@ -2566,6 +2276,10 @@ private struct FailingDayMapCatalog: MapCatalog {
 private actor SelectivelyFailingMapCatalog: MapCatalog {
     private let base = FixtureMapCatalog()
     private let failingMapIDs: Set<Int>
+
+    nonisolated func tableRegistration(comiketNo: Int) -> TableRegistration? {
+        base.tableRegistration(comiketNo: comiketNo)
+    }
     private var sceneRequestCounts: [CatalogMapScene.ID: Int] = [:]
 
     init(failingMapIDs: Set<Int>) {
@@ -2618,6 +2332,10 @@ private actor SelectivelyFailingMapCatalog: MapCatalog {
 private actor PausableMapCatalog: MapCatalog {
     private let base = FixtureMapCatalog()
     private var pauseTarget: (day: Int, mapID: Int)?
+
+    nonisolated func tableRegistration(comiketNo: Int) -> TableRegistration? {
+        base.tableRegistration(comiketNo: comiketNo)
+    }
     private var isScenePaused = false
     private var sceneContinuation: CheckedContinuation<Void, Never>?
     private var pauseWaiters: [CheckedContinuation<Void, Never>] = []

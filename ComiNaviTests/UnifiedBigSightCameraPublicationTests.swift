@@ -156,7 +156,6 @@ final class UnifiedBigSightCameraPublicationTests: XCTestCase {
         return BigSightCampusScene(
             id: .init(day: 1, mapIDs: [venue.id]),
             venues: [venue],
-            connections: [],
             bounds: venue.bounds.insetBy(dx: -70, dy: -70)
         )
     }

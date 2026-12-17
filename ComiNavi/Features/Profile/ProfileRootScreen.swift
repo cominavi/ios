@@ -123,7 +123,6 @@ struct ProfileRootScreen: View {
             notificationsSection
             favoritesSection
             toolsSection
-            VectorMapSettingSection()
             generalSection
             Section {
                 NavigationLink {
