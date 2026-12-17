@@ -120,7 +120,7 @@ struct SignOutSheet: View {
                 SignOutRow(
                     systemImage: "exclamationmark.triangle.fill",
                     tint: .orange,
-                    title: Text("\(unsent) changes haven't been sent yet and will be lost.", tableName: "Profile")
+                    title: Text("\(unsent) changes haven't reached ComiNavi yet. Signing out loses them.", tableName: "Profile")
                 )
                 .accessibilityIdentifier("profile-sign-out-unsent")
             }

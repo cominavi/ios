@@ -2423,6 +2423,93 @@
         }
       }
     },
+    "Favorites" : {
+      "comment" : "Explore filter sheet: the field that filters by whether a circle is in your favorites.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入り"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏"
+          }
+        }
+      }
+    },
+    "Favorites only" : {
+      "comment" : "Explore filter: show only circles in your favorites.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りのみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기만"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅收藏"
+          }
+        }
+      }
+    },
+    "Favorites weren't copied to Circle.ms. Please try again." : {
+      "comment" : "Error: the copy of favorites to Circle.ms did not finish. Ends with the translation of 'Please try again.', so the screen does not repeat it.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りをCircle.msにコピーできませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기를 Circle.ms에 복사하지 못했습니다. 다시 한 번 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能将收藏复制到 Circle.ms，请再试一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能將收藏複製到 Circle.ms，請再試一次"
+          }
+        }
+      }
+    },
     "Floor" : {
       "comment" : "VoiceOver name of the map's level switcher",
       "localizations" : {
@@ -2651,6 +2738,35 @@
         }
       }
     },
+    "Link your Circle.ms account to copy favorites." : {
+      "comment" : "Error: copying favorites to Circle.ms needs a linked Circle.ms account.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りをコピーするには、Circle.msアカウントを連携してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기를 복사하려면 Circle.ms 계정을 연동하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要复制收藏，请先关联 Circle.ms 账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要複製收藏，請先連結 Circle.ms 帳號"
+          }
+        }
+      }
+    },
     "Not in Use" : {
       "comment" : "Purpose of a hall at the event: the hall is closed",
       "localizations" : {
@@ -2709,6 +2825,35 @@
         }
       }
     },
+    "Official information as of %@. Check the latest notices before you travel." : {
+      "comment" : "Official Links > notices of the event: footer. %@ is the date of the official information.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@時点の公式情報です。出発前に最新のお知らせを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 기준 공식 정보입니다. 출발 전에 최신 공지를 확인해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至%@的官方信息，出发前请查看最新公告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至%@的官方資訊，出發前請查看最新公告"
+          }
+        }
+      }
+    },
     "Open a copied link" : {
       "localizations" : {
         "ja" : {
@@ -2733,6 +2878,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟拷貝的連結"
+          }
+        }
+      }
+    },
+    "Open on Circle.ms" : {
+      "comment" : "Circle detail > data sources: opens this circle on the Circle.ms Web Catalog.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.msで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms에서 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Circle.ms 中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Circle.ms 中開啟"
+          }
+        }
+      }
+    },
+    "Opens this circle in the Circle.ms Web Catalog" : {
+      "comment" : "VoiceOver hint of Open on Circle.ms.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.msのWebカタログでこのサークルを開きます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 웹 카탈로그에서 이 서클을 엽니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Circle.ms 网页目录中打开此社团"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Circle.ms 網頁目錄中開啟此社團"
           }
         }
       }
@@ -2790,6 +2993,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在地圖中開啟公共交通路線"
+          }
+        }
+      }
+    },
+    "Recent app actions and connections" : {
+      "comment" : "Report a Problem > diagnostics: the recent steps in the app and its network requests.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近のアプリ操作と通信の記録"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최근 앱 조작과 통신 기록"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近的应用操作和网络连接记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近的 App 操作和網路連線記錄"
           }
         }
       }
@@ -2879,6 +3111,64 @@
         }
       }
     },
+    "Sign in with Apple is still finishing. Wait a moment, then try again." : {
+      "comment" : "Error: an earlier Sign in with Apple has not finished yet.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleでサインインの処理がまだ終わっていません。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 로그인이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 登录尚未完成，请稍候再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 登入尚未完成，請稍候再試"
+          }
+        }
+      }
+    },
+    "Sign in with Google is still finishing. Wait a moment, then try again." : {
+      "comment" : "Error: an earlier Sign in with Google has not finished yet.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleでのログインの処理がまだ終わっていません。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 로그인이 아직 끝나지 않았습니다. 잠시 후 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 登录尚未完成，请稍候再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 登入尚未完成，請稍候再試"
+          }
+        }
+      }
+    },
     "Sign in with your Circle.ms account. Circle.ms runs the official Comic Market Web Catalog. It opens in a secure browser sheet, and ComiNavi never sees your password." : {
       "localizations" : {
         "ja" : {
@@ -2963,6 +3253,35 @@
         }
       }
     },
+    "Something went wrong on ComiNavi's side. Please try again." : {
+      "comment" : "Error: the ComiNavi server answered with something the app cannot read. Ends with the translation of 'Please try again.', so the screen does not repeat it.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi側で問題が起きました。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 쪽에서 문제가 발생했습니다. 다시 한 번 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 出现了问题，请再试一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 出現了問題，請再試一次"
+          }
+        }
+      }
+    },
     "Source: %@" : {
       "comment" : "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18",
       "localizations" : {
@@ -2988,6 +3307,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來源：%@"
+          }
+        }
+      }
+    },
+    "Status update" : {
+      "comment" : "A circle's live status of a kind that this version of ComiNavi does not know.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状況の更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상황 업데이트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状态更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狀態更新"
+          }
+        }
+      }
+    },
+    "Thanks. Your report reaches ComiNavi now, or as soon as you're online." : {
+      "comment" : "Report a Problem: shown after Send. The report is sent at once, or when the iPhone is online again.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ご報告ありがとうございます。すぐに、またはオンラインになり次第ComiNaviに届きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보고해 주셔서 감사합니다. 보고는 바로, 또는 온라인이 되는 즉시 ComiNavi에 전달됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "感谢反馈。报告会立即送达 ComiNavi，或在恢复联网后送达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "感謝回報。回報會立即送達 ComiNavi，或在恢復連線後送達"
           }
         }
       }
@@ -4427,34 +4804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Circle.ms 的收藏已全部加入此計畫"
-          }
-        }
-      }
-    },
-    "All save states" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべての保存状態"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 보존 상태"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有的保存状态"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有儲存狀態"
           }
         }
       }
@@ -6286,34 +6635,6 @@
         }
       }
     },
-    "Checked against official posts on %@. Check live notices again before you travel." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@時点の公式投稿を確認済みです。出発前に必ず最新のお知らせを再確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 기준 공식 게시물을 확인했습니다. 출발 전에 최신 공지를 다시 확인해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已核对 %@ 的官方发布。出发前请再次查看最新通知"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已核對 %@ 的官方發布。出發前請再次查看最新通知"
-          }
-        }
-      }
-    },
     "Checking favorites…" : {
       "localizations" : {
         "ja" : {
@@ -7598,34 +7919,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Circle.ms 未傳回目前可查看的 Comiket 目錄"
-          }
-        }
-      }
-    },
-    "Circle.ms favorites could not be synced. Please try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msのお気に入りを同期できませんでした。もう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms 즐겨찾기를 동기화하지 못했습니다. 다시 한 번 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法同步 Circle.ms 收藏。请再试一次"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法同步 Circle.ms 收藏。請再試一次"
           }
         }
       }
@@ -12115,34 +12408,6 @@
         }
       }
     },
-    "External update" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外部からの更新"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "외부로부터의 업데이트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "来自外部的更新"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "來自外部的更新"
-          }
-        }
-      }
-    },
     "Extra C108 trains and timetables for Tokyo Big Sight Station." : {
       "localizations" : {
         "ja" : {
@@ -15218,34 +15483,6 @@
         }
       }
     },
-    "Link a Circle.ms account before syncing favorites." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "お気に入りを同期するには、Circle.msアカウントを連携してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "즐겨찾기를 동기화하려면 Circle.ms 계정을 연결해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先关联 Circle.ms 账号，再同步收藏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先連結 Circle.ms 帳號，再同步收藏"
-          }
-        }
-      }
-    },
     "Link Circle.ms" : {
       "localizations" : {
         "ja" : {
@@ -15886,34 +16123,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投幣式儲物櫃、行李寄存"
-          }
-        }
-      }
-    },
-    "Log in to ComiNavi before importing X followings." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xのフォローをインポートする前にComiNaviへログインしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "X의 팔로우를 가져오기 전에 ComiNavi에 로그인해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在导入X的关注之前请登录ComiNavi"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在匯入X的關注之前，請登入ComiNavi"
           }
         }
       }
@@ -17456,34 +17665,6 @@
         }
       }
     },
-    "Not saved" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未保存"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "미저장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未保存"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未儲存"
-          }
-        }
-      }
-    },
     "Not selected" : {
       "localizations" : {
         "ja" : {
@@ -18296,34 +18477,6 @@
         }
       }
     },
-    "Open official Circle.ms record" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msの公式レコードを開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms의 공식 레코드를 엽니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开Circle.ms的官方记录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Circle.ms 官方記錄"
-          }
-        }
-      }
-    },
     "Open Settings" : {
       "localizations" : {
         "ja" : {
@@ -18768,34 +18921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟圖片瀏覽器"
-          }
-        }
-      }
-    },
-    "Opens the official catalog record" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "公式カタログのレコードを開きます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공식 카탈로그의 레코드를 엽니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开官方目录记录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟官方目錄記錄"
           }
         }
       }
@@ -20907,34 +21032,6 @@
         }
       }
     },
-    "Recent app actions and network breadcrumbs" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近のアプリ操作とネットワーク通信の記録"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최근 앱 동작 및 네트워크 기록"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近的应用操作和网络记录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近的 App 操作與網路記錄"
-          }
-        }
-      }
-    },
     "Red" : {
       "localizations" : {
         "ja" : {
@@ -22429,34 +22526,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入稍微停止時和關閉畫面時儲存"
-          }
-        }
-      }
-    },
-    "Saved only" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存済みのみ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장된 것만"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅限已保存项"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅已儲存"
           }
         }
       }
@@ -26009,34 +26078,6 @@
         }
       }
     },
-    "Thanks. Your report and diagnostics have been queued for delivery." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ご報告ありがとうございます。診断情報とともに送信待ちに追加しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "신고해 주셔서 감사합니다. 진단 정보와 함께 전송 대기열에 추가했습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "感谢您的报告。报告和诊断信息已加入发送队列"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "感謝您的回報。回報和診斷資訊已加入傳送佇列"
-          }
-        }
-      }
-    },
     "That space is not present in this block." : {
       "localizations" : {
         "ja" : {
@@ -26345,34 +26386,6 @@
         }
       }
     },
-    "The ComiNavi service returned an invalid response." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNaviサービスから不正な応答が返されました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 서비스에서 부정한 응답이 반환되었습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi服务返回了无效响应"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 服務傳回無效回應"
-          }
-        }
-      }
-    },
     "The committee’s current pre-event guidance, including today’s revisions and international materials." : {
       "localizations" : {
         "ja" : {
@@ -26593,34 +26606,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "參加前需要確認的官方規則和當天的注意事項"
-          }
-        }
-      }
-    },
-    "The import service returned an invalid response." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インポートサービスから不正な応答が返されました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가져오기 서비스에서 부정한 응답이 반환되었습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入服务返回了无效响应"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入服務傳回無效回應"
           }
         }
       }
@@ -27971,34 +27956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法開啟已儲存的計畫，請下載副本或將其重設"
-          }
-        }
-      }
-    },
-    "This X account follows more than 5,000 people. ComiNavi can import up to 5,000 accounts." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このXアカウントは5,000人を超えるユーザーをフォローしているため、インポートできません。ComiNaviでインポートできるのは5,000アカウントまでです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 X 계정은 5,000명 넘게 팔로우하고 있어 가져올 수 없습니다. ComiNavi에서는 최대 5,000개의 계정만 가져올 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 X 账号关注了超过 5,000 人，无法导入。ComiNavi 最多可导入 5,000 个账号"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 X 帳號關注了超過 5,000 人，無法匯入。ComiNavi 最多可匯入 5,000 個帳號"
           }
         }
       }
@@ -29714,62 +29671,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "飲水與電解質"
-          }
-        }
-      }
-    },
-    "We are confirming the Sign in with Apple result. No new sign-in was started." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appleでサインインの結果を確認中です。新しいログインは開始していません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple에서 로그인 결과를 확인하고 있습니다. 새로운 로그인은 시작되지 않았습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在确认Apple的登录结果。新的登录还没有开始"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在確認 Apple 登入結果，未開始新的登入"
-          }
-        }
-      }
-    },
-    "We are confirming the Sign in with Google result. No new sign-in was started." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Googleでのログイン結果を確認中です。新しいログインは開始していません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google에서 로그인 결과를 확인하고 있습니다. 새로운 로그인은 시작되지 않았습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在确认 Google 登录结果，未发起新的登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在確認 Google 登入結果，未開始新的登入"
           }
         }
       }

@@ -613,9 +613,9 @@ private struct CircleDetailDataSourcesSheet: View {
 
             ForEach(officialCatalogLinks) { link in
                 Link(destination: link.url) {
-                    LucideLabel("Open official Circle.ms record", icon: "arrow.up.right")
+                    LucideLabel("Open on Circle.ms", icon: "arrow.up.right")
                 }
-                .accessibilityHint("Opens the official catalog record")
+                .accessibilityHint("Opens this circle in the Circle.ms Web Catalog")
             }
 
         }

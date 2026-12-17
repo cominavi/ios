@@ -49,13 +49,13 @@ enum CominaviServiceError: LocalizedError, Sendable {
         case .circlemsCredentialTransferPending:
             String(localized: "Circle.ms sign-in is still being completed. Please try again shortly.")
         case .invalidResponse:
-            String(localized: "The ComiNavi service returned an invalid response.")
+            String(localized: "Something went wrong on ComiNavi's side. Please try again.")
         case .server(let code, let message, _):
             switch code {
             case "circlems_favorite_sync_unavailable":
-                String(localized: "Link a Circle.ms account before syncing favorites.")
+                String(localized: "Link your Circle.ms account to copy favorites.")
             case "circlems_favorite_sync_failed":
-                String(localized: "Circle.ms favorites could not be synced. Please try again.")
+                String(localized: "Favorites weren't copied to Circle.ms. Please try again.")
             case "sign_in_not_allowlisted":
                 String(
                     localized: "This account isn't on the ComiNavi invite list. Sign in with Circle.ms instead."

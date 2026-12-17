@@ -26,7 +26,7 @@ enum AppleAuthenticationFlowError: LocalizedError, Equatable {
         case .persistenceFailed:
             String(localized: "We could not securely save the Sign in with Apple request.")
         case .committedOrUnknown:
-            String(localized: "We are confirming the Sign in with Apple result. No new sign-in was started.")
+            String(localized: "Sign in with Apple is still finishing. Wait a moment, then try again.")
         case .authorizationFailed:
             String(localized: "Sign in with Apple didn't finish. Check that you're signed in to an Apple Account in Settings, then try again.")
         }

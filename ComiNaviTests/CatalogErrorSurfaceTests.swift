@@ -33,7 +33,8 @@ final class CatalogErrorSurfaceTests: XCTestCase {
         let reasons = [
             "The catalog download was incomplete. Please try again.",
             "The catalog download could not be resumed. Please try again.",
-            "Circle.ms favorites could not be synced. Please try again.",
+            "Favorites weren't copied to Circle.ms. Please try again.",
+            "Something went wrong on ComiNavi's side. Please try again.",
         ]
         for language in ["en", "ja", "ko", "zh-Hans", "zh-Hant"] {
             let path = try XCTUnwrap(

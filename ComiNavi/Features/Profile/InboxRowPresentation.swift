@@ -111,7 +111,7 @@ struct InboxRowPresentation: Equatable {
                 ? String(localized: "\(actor) removed a circle", table: "Profile")
                 : String(localized: "\(actor) added a circle", table: "Profile")
         case .circleResolveParent:
-            return String(localized: "\(actor) resolved a circle conflict", table: "Profile")
+            return String(localized: "\(actor) chose what to keep for a circle", table: "Profile")
         case .circleMemoSplice:
             return String(localized: "\(actor) edited a circle memo", table: "Profile")
         case .needCreate:
@@ -127,7 +127,7 @@ struct InboxRowPresentation: Equatable {
         case .needDelete:
             return String(localized: "\(actor) removed a purchase", table: "Profile")
         case .needResolveParent:
-            return String(localized: "\(actor) resolved a purchase conflict", table: "Profile")
+            return String(localized: "\(actor) chose what to keep for a purchase", table: "Profile")
         case .needWantedQuantity:
             if let wanted = payload["wantedQuantity"]?.integerValue.map(Int.init) {
                 return String(localized: "\(actor) changed the wanted quantity to \(wanted)", table: "Profile")

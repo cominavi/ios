@@ -106,7 +106,9 @@ struct NeedsAttentionScreen: View {
                 // where the finger was and nothing covers the page.
                 if discardingSubject == subject {
                     InlineConfirmation(
-                        title: Text("Discard the unsent change?", tableName: "Profile"),
+                        title: subject == .name
+                            ? Text("Discard your new name?", tableName: "Profile")
+                            : Text("Discard your new photo?", tableName: "Profile"),
                         message: subject == .name
                             ? Text("Your name stays as ComiNavi last saved it.", tableName: "Profile")
                             : Text("Your photo stays as ComiNavi last saved it.", tableName: "Profile"),
