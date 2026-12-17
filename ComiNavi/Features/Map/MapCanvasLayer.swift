@@ -74,6 +74,7 @@ struct MapCanvasLayer: View {
                     onSelectEventFeature: { ids in
                         state.selectedEventFeatureIDs = ids
                     },
+                    onSelectVenueLevel: model.select(level:),
                     onSelectVenueFacilities: { ids in
                         state.selectedVenueFacilityIDs = ids
                     },

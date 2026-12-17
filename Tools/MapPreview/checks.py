@@ -507,6 +507,7 @@ def check_event_layer(document: Any, file: str = "event layer", basemap: Any = N
                         needed |= set(_props(by_id[target]).get("levels") or [])
                     if not needed <= joined:
                         problems.append(Problem(file, where, f"via {via!r} does not join levels {sorted(needed)}"))
+                    problems += _landing_problems(feature, by_id.get(target), _props(vertical), file)
     base_ok = basemap is not None and not schema_problems("basemap", basemap, file)
     problems += route_shape_problems(document, file, basemap if base_ok else None)
     if base_ok:
@@ -514,6 +515,38 @@ def check_event_layer(document: Any, file: str = "event layer", basemap: Any = N
     if surroundings is not None:
         problems += surroundings_problems(document, file, basemap if base_ok else None, surroundings)
     return _dedupe(problems)
+
+
+# The app draws a route's "Stairs to 2F" mark at the landing of its `via` on
+# each level (EventLayerFeatures.routeLinks): the route must run into it.
+LANDING_TOLERANCE_METERS = 1.0
+
+
+def _landing_problems(feature: dict[str, Any], nxt: dict[str, Any] | None, vertical: dict[str, Any],
+                      file: str) -> list[Problem]:
+    """A segment with a `via` ends at the via's landing on its level, and the
+    segment it continues to starts at the landing on that one's level."""
+    landings = vertical.get("landings")
+    if not isinstance(landings, dict):
+        return []
+    via = _props(feature).get("via")
+    problems: list[Problem] = []
+    ends = [(feature, -1, "ends")]
+    if nxt is not None:
+        ends.append((nxt, 0, "starts"))
+    for segment, index, verb in ends:
+        levels = _props(segment).get("levels") or []
+        landing = landings.get(_level_key(levels[0])) if levels else None
+        geometry = segment.get("geometry")
+        if landing is None or not isinstance(geometry, dict) or geometry.get("type") != "LineString":
+            continue
+        gap = mapdata.distance_meters(geometry["coordinates"][index], landing)
+        if gap > LANDING_TOLERANCE_METERS:
+            problems.append(Problem(
+                file, str(_props(segment).get("id", "?")),
+                f"{verb} {gap:.1f} m from the landing of {via!r} on level {levels[0]}, where the map "
+                f"draws its floor-change mark"))
+    return problems
 
 
 # Event layer on the base map ---------------------------------------------------

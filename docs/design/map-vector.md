@@ -253,10 +253,18 @@ not read as the normal way.
 A route that changes level is split into one segment per level. Each segment
 has one level. A segment names the next one in `continuesTo` and the stairs,
 escalator or elevator between them in `via` (a base map `vertical` id). On each
-level the app draws that level's segments in full, with arrows, and puts a "to
-2F" (or "from 1F") marker at the `via` point. It draws the segments of the other
-levels faint and dashed, without arrows, so the routes do not vanish when the
-user changes floor and no arrow points along a floor the path does not run on.
+level the app draws that level's segments in full, with arrows, and puts one
+"Stairs to 2F" (or "Stairs from 1F") marker where the route meets the `via`:
+at the vertical's `landings` point for that level when the base map gives one,
+else at its point. The marker names the kind (stairs, escalator or elevator),
+so a bare "to 2F" does not leave the user to guess how. The segment ends and
+the next one starts at those landings, so the route runs into the marker. The
+vertical's own "to 2F" text is hidden where a marker of that day sits on it,
+because it would say the same thing at the same place. A tap on the marker
+shows the other level and opens the route segment there. It draws the segments
+of the other levels faint and dashed, without arrows, so the routes do not
+vanish when the user changes floor and no arrow points along a floor the path
+does not run on.
 
 Each route keeps to the left of its direction of travel by half its width
 (`line-offset`, and the same offset on its arrows). Two routes that run in

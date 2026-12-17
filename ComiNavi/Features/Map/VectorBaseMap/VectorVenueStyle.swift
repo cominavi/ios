@@ -420,14 +420,17 @@ enum VectorVenueStyle {
     /// Every venue layer id with its filter for `level`, `day` and `time`,
     /// for changing the level of a loaded style without reloading it.
     /// `hiddenFacilityIDs`: the facilities in a closed area, which the
-    /// facility layers leave out. `selection`: what the selection layers
-    /// outline.
+    /// facility layers leave out. `linkedVerticalIDs`: the stairs where a
+    /// route link names the other level, which draw no "to 2F" text of
+    /// their own (`EventLayerFeatures.linkedVerticalIDs`). `selection`: what
+    /// the selection layers outline.
     static func filters(
         venue: [String: Any],
         level: Int,
         day: Int?,
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
+        linkedVerticalIDs: [String] = [],
         openPartitions: Set<String> = [],
         selection: Selection = Selection()
     ) -> [(id: String, filter: [Any])] {
@@ -441,6 +444,9 @@ enum VectorVenueStyle {
                 // A hidden group leader's open members draw on their own.
                 filter = FacilityIcons.filter(filter, showingMembersOf: hiddenFacilityIDs)
                 filter.append(["!", ["in", ["get", "id"], ["literal", hiddenFacilityIDs]]])
+            }
+            if id == verticalDestinationLayerID, !linkedVerticalIDs.isEmpty {
+                filter.append(["!", ["in", ["get", "id"], ["literal", linkedVerticalIDs]]])
             }
             return (id, selectionFilter(metadata: metadata, base: filter, selection: selection) ?? filter)
         }
@@ -769,6 +775,7 @@ enum VectorVenueStyle {
         day: Int? = nil,
         time: String? = nil,
         hiddenFacilityIDs: [String] = [],
+        linkedVerticalIDs: [String] = [],
         openPartitions: Set<String> = [],
         selection: Selection = Selection(),
         to style: MLNStyle,
@@ -780,7 +787,8 @@ enum VectorVenueStyle {
         venue["layers"] = withRuntimeLayers((venue["layers"] as? [[String: Any]]) ?? [])
         for (id, filter) in filters(
             venue: venue, level: level, day: day, time: time,
-            hiddenFacilityIDs: hiddenFacilityIDs, openPartitions: openPartitions, selection: selection)
+            hiddenFacilityIDs: hiddenFacilityIDs, linkedVerticalIDs: linkedVerticalIDs,
+            openPartitions: openPartitions, selection: selection)
         {
             guard let layer = style.layer(withIdentifier: id) as? MLNVectorStyleLayer else { continue }
             layer.predicate = NSPredicate(mglJSONObject: filter)

@@ -126,6 +126,8 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// under the finger, as two can share one place); a tap elsewhere closes
     /// it (empty).
     var onSelectEventFeature: ([String]) -> Void = { _ in }
+    /// A tap on a route's "Stairs to 2F" mark shows that level.
+    var onSelectVenueLevel: (Int) -> Void = { _ in }
     /// A tap on a base map facility icon of the vector map opens the
     /// detail of its group (`VenueFacilityDetails.groupIDs`); a tap
     /// elsewhere closes it (empty).
@@ -173,6 +175,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
             onSelectEventFeature: onSelectEventFeature,
+            onSelectVenueLevel: onSelectVenueLevel,
             onSelectVenueFacilities: onSelectVenueFacilities,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
@@ -197,6 +200,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: onSelectTable,
             onSelectLocatedUser: onSelectLocatedUser,
             onSelectEventFeature: onSelectEventFeature,
+            onSelectVenueLevel: onSelectVenueLevel,
             onSelectVenueFacilities: onSelectVenueFacilities,
             onCameraRotationChange: onCameraRotationChange,
             onLocate: onLocate
@@ -269,6 +273,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         private var onSelectTable: (CatalogMapTable, Int) -> Void = { _, _ in }
         private var onSelectLocatedUser: () -> Void = {}
         private var onSelectEventFeature: ([String]) -> Void = { _ in }
+        private var onSelectVenueLevel: (Int) -> Void = { _ in }
         private var onSelectVenueFacilities: ([String]) -> Void = { _ in }
         private var onCameraRotationChange: (CGFloat) -> Void = { _ in }
         private var onLocate: (Int, CGPoint, CatalogMapTable, Int) -> Void = { _, _, _, _ in }
@@ -391,6 +396,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             onSelectTable: @escaping (CatalogMapTable, Int) -> Void,
             onSelectLocatedUser: @escaping () -> Void,
             onSelectEventFeature: @escaping ([String]) -> Void = { _ in },
+            onSelectVenueLevel: @escaping (Int) -> Void = { _ in },
             onSelectVenueFacilities: @escaping ([String]) -> Void = { _ in },
             onCameraRotationChange: @escaping (CGFloat) -> Void,
             onLocate: @escaping (Int, CGPoint, CatalogMapTable, Int) -> Void
@@ -400,6 +406,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             self.onSelectTable = onSelectTable
             self.onSelectLocatedUser = onSelectLocatedUser
             self.onSelectEventFeature = onSelectEventFeature
+            self.onSelectVenueLevel = onSelectVenueLevel
             self.onSelectVenueFacilities = onSelectVenueFacilities
             self.onCameraRotationChange = onCameraRotationChange
             self.onLocate = onLocate
@@ -521,6 +528,12 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             default:
                 break
             }
+            // A route's "Stairs to 2F" mark shows 2F, with the detail of the
+            // route there.
+            if let link = eventFeature?.link {
+                onSelectVenueLevel(link.level)
+                eventFeature = EventLayerHit(ids: [link.featureID], isHallUse: false, isMark: true)
+            }
             onSelectVenueFacilities(venueFacilities)
             onSelectEventFeature(eventFeature?.ids ?? [])
             if !venueFacilities.isEmpty || eventFeature != nil {
@@ -593,6 +606,13 @@ struct EventLayerHit: Equatable {
     /// An entrance, a route or a first-aid room: a mark that a facility
     /// icon in reach of the finger does not take the tap from.
     var isMark = false
+    /// A route link under the finger: its other level and the route there.
+    var link: (level: Int, featureID: String)? = nil
+
+    static func == (lhs: EventLayerHit, rhs: EventLayerHit) -> Bool {
+        lhs.ids == rhs.ids && lhs.isHallUse == rhs.isHallUse && lhs.isMark == rhs.isMark
+            && lhs.link?.level == rhs.link?.level && lhs.link?.featureID == rhs.link?.featureID
+    }
 }
 
 /// Load state of the MapLibre street basemap underneath the venue overlay.
@@ -1340,11 +1360,14 @@ final class UnifiedMapHostView: UIView {
                     time: eventTime
                 )
             } ?? []
+        let linkedVerticalIDs =
+            eventLayer.map { EventLayerFeatures.linkedVerticalIDs(layer: $0, level: venueLevel, day: eventDay) } ?? []
         VectorVenueStyle.apply(
             level: venueLevel,
             day: eventDay,
             time: eventTime,
             hiddenFacilityIDs: hiddenFacilityIDs,
+            linkedVerticalIDs: linkedVerticalIDs,
             openPartitions: openPartitions,
             selection: selection,
             to: style
@@ -1467,18 +1490,26 @@ final class UnifiedMapHostView: UIView {
             // Every feature of the group, once each: a waiting area and a
             // cosplay area can share one polygon, and both have a detail.
             var ids: [String] = []
+            var link: (level: Int, featureID: String)?
             for feature in features {
                 if let id = feature.attribute(forKey: EventLayerFeatures.featureIDProperty) as? String,
                     !ids.contains(id)
                 {
                     ids.append(id)
                 }
+                if link == nil,
+                    let level = (feature.attribute(forKey: EventLayerFeatures.linkLevelProperty) as? NSNumber)?.intValue,
+                    let featureID = feature.attribute(forKey: EventLayerFeatures.linkFeatureIDProperty) as? String
+                {
+                    link = (level, featureID)
+                }
             }
             if !ids.isEmpty {
                 return EventLayerHit(
                     ids: ids,
                     isHallUse: group.layers.contains(VectorVenueStyle.hallUseFillLayerID),
-                    isMark: !group.layers.isDisjoint(with: Self.eventMarkLayerIDs)
+                    isMark: !group.layers.isDisjoint(with: Self.eventMarkLayerIDs),
+                    link: link
                 )
             }
         }

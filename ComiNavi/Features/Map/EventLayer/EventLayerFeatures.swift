@@ -14,9 +14,13 @@ enum EventLayerFeatures {
     /// An entrance's tickets with their entry times, one per line, which the
     /// entrance label draws under the name (`VectorVenueStyle`).
     static let ticketTextProperty = "ticketText"
-    /// The class of the "to 2F" / "from 1F" points of a route that changes
-    /// level, made here from `continuesTo` and `via`.
+    /// The class of the "Stairs to 2F" / "Stairs from 1F" points of a route
+    /// that changes level, made here from `continuesTo` and `via`.
     static let routeLinkClass = "routeLink"
+    /// A route link's other level, where a tap on it takes the map, and the
+    /// route segment there, whose detail the tap opens.
+    static let linkLevelProperty = "linkLevel"
+    static let linkFeatureIDProperty = "linkFeatureID"
     /// The class of the purpose text beside a hall name.
     static let hallUseLabelClass = "hallUseLabel"
     /// A feature's `shortName` in the app's language, which the map draws
@@ -95,14 +99,19 @@ enum EventLayerFeatures {
         }
     }
 
-    /// The "to 2F" and "from 1F" points of the routes that change level.
+    /// The "Stairs to 2F" and "Stairs from 1F" points of the routes that
+    /// change level: one mark where the route meets the stairs on each
+    /// level, the landing of that level when the base map gives one.
     static func routeLinks(layer: EventLayer, data: [String: Any], baseMap: [String: Any]) -> [[String: Any]] {
         let coordinates = lineCoordinates(in: data)
-        let verticals = pointCoordinates(in: baseMap)
+        let verticals = verticalPlaces(in: baseMap)
         var links: [String: [String: Any]] = [:]
         var order: [String] = []
 
-        func add(key: String, point: [Double]?, level: Int, days: [Int], from: String?, until: String?, text: String?, routeID: String) {
+        func add(
+            key: String, point: [Double]?, level: Int, days: [Int], from: String?, until: String?, text: String?,
+            routeID: String, linkLevel: Int, linkFeatureID: String
+        ) {
             guard let point, let text else { return }
             if var existing = links[key] {
                 // Two segments that meet at the same stairs share one mark.
@@ -122,6 +131,8 @@ enum EventLayerFeatures {
                 "days": days,
                 "label": text,
                 featureIDProperty: routeID,
+                linkLevelProperty: linkLevel,
+                linkFeatureIDProperty: linkFeatureID,
             ]
             properties["from"] = from
             properties["until"] = until
@@ -143,30 +154,101 @@ enum EventLayerFeatures {
             let via = segment.via.flatMap { verticals[$0] }
             add(
                 key: "link.\(segment.via ?? segment.id).to-\(nextLevel).on-\(level)",
-                point: via ?? coordinates[segment.id]?.last,
+                point: via?.point(on: level) ?? coordinates[segment.id]?.last,
                 level: level,
                 days: segment.days,
                 from: segment.from,
                 until: segment.until,
-                text: VenueLevels.destinationText(on: level, levels: [level, nextLevel]),
-                routeID: segment.id
+                text: linkText(kind: via?.kind, to: nextLevel)
+                    ?? VenueLevels.destinationText(on: level, levels: [level, nextLevel]),
+                routeID: segment.id,
+                linkLevel: nextLevel,
+                linkFeatureID: next.id
             )
             add(
                 key: "link.\(segment.via ?? next.id).from-\(level).on-\(nextLevel)",
-                point: via ?? coordinates[next.id]?.first,
+                point: via?.point(on: nextLevel) ?? coordinates[next.id]?.first,
                 level: nextLevel,
                 days: next.days,
                 from: next.from,
                 until: next.until,
-                text: originText(level: level),
-                routeID: next.id
+                text: linkText(kind: via?.kind, from: level) ?? originText(level: level),
+                routeID: next.id,
+                linkLevel: level,
+                linkFeatureID: segment.id
             )
         }
         return order.compactMap { links[$0] }
     }
 
+    /// The base map stairs, escalators and elevators that the event
+    /// layer's routes on `level` change level by on `day` (nil: any day).
+    /// Their route link names their other level, so their own "to 2F" text
+    /// would only repeat it (`VectorVenueStyle.filters`).
+    static func linkedVerticalIDs(layer: EventLayer, level: Int, day: Int?) -> [String] {
+        var ids: Set<String> = []
+        for segment in layer.features where segment.featureClass == .route {
+            guard let via = segment.via,
+                let nextID = segment.continuesTo,
+                let next = layer.feature(id: nextID),
+                let segmentLevel = segment.levels.first,
+                let nextLevel = next.levels.first,
+                segmentLevel != nextLevel
+            else { continue }
+            let onLevel = [(segmentLevel, segment.days), (nextLevel, next.days)].contains { linkLevel, days in
+                linkLevel == level && (day.map { days.contains($0) } ?? true)
+            }
+            if onLevel { ids.insert(via) }
+        }
+        return ids.sorted()
+    }
+
+    /// "Stairs to 2F", where a route goes on by stairs, an escalator or an
+    /// elevator to another level; nil for another kind.
+    static func linkText(kind: String?, to level: Int) -> String? {
+        let name = VenueLevels.name(level)
+        switch kind {
+        case "stairs":
+            return String(
+                localized: "Stairs to \(name)",
+                comment: "On the map where an entry route goes on up or down stairs to another floor, e.g. Stairs to 2F")
+        case "escalator":
+            return String(
+                localized: "Escalator to \(name)",
+                comment: "On the map where an entry route goes on by an escalator to another floor, e.g. Escalator to 2F")
+        case "elevator":
+            return String(
+                localized: "Elevator to \(name)",
+                comment: "On the map where an entry route goes on by an elevator to another floor, e.g. Elevator to 2F")
+        default:
+            return nil
+        }
+    }
+
+    /// "Stairs from 1F", where a route arrives from another level by stairs,
+    /// an escalator or an elevator; nil for another kind.
+    static func linkText(kind: String?, from level: Int) -> String? {
+        let name = VenueLevels.name(level)
+        switch kind {
+        case "stairs":
+            return String(
+                localized: "Stairs from \(name)",
+                comment: "On the map where an entry route arrives by stairs from another floor, e.g. Stairs from 1F")
+        case "escalator":
+            return String(
+                localized: "Escalator from \(name)",
+                comment: "On the map where an entry route arrives by an escalator from another floor, e.g. Escalator from 1F")
+        case "elevator":
+            return String(
+                localized: "Elevator from \(name)",
+                comment: "On the map where an entry route arrives by an elevator from another floor, e.g. Elevator from 1F")
+        default:
+            return nil
+        }
+    }
+
     /// "from 1F", beside the start of a route segment that continues one on
-    /// another level.
+    /// another level, when its stairs are not on the base map.
     static func originText(level: Int) -> String {
         let name = VenueLevels.name(level)
         return String(
@@ -463,15 +545,30 @@ enum EventLayerFeatures {
         return result
     }
 
-    private static func pointCoordinates(in collection: [String: Any]) -> [String: [Double]] {
-        var result: [String: [Double]] = [:]
-        for item in (collection["features"] as? [[String: Any]]) ?? [] {
-            guard let id = (item["properties"] as? [String: Any])?["id"] as? String,
+    /// A base map stairs, escalator or elevator: its kind, its point, and
+    /// where it meets each level (`landings`), when the base map says.
+    struct VerticalPlace {
+        let kind: String?
+        let point: [Double]
+        let landings: [Int: [Double]]
+
+        func point(on level: Int) -> [Double] { landings[level] ?? point }
+    }
+
+    private static func verticalPlaces(in baseMap: [String: Any]) -> [String: VerticalPlace] {
+        var result: [String: VerticalPlace] = [:]
+        for item in (baseMap["features"] as? [[String: Any]]) ?? [] {
+            guard let properties = item["properties"] as? [String: Any],
+                let id = properties["id"] as? String,
                 let geometry = item["geometry"] as? [String: Any],
                 geometry["type"] as? String == "Point",
                 let coordinates = geometry["coordinates"] as? [Double]
             else { continue }
-            result[id] = coordinates
+            var landings: [Int: [Double]] = [:]
+            for (key, value) in (properties["landings"] as? [String: Any]) ?? [:] {
+                if let level = Int(key), let point = value as? [Double], point.count == 2 { landings[level] = point }
+            }
+            result[id] = VerticalPlace(kind: properties["kind"] as? String, point: coordinates, landings: landings)
         }
         return result
     }
