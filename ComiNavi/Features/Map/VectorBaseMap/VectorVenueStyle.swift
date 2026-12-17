@@ -158,8 +158,10 @@ enum VectorVenueStyle {
             "layout": upright.merging([
                 "text-field": ["get", "label"],
                 "text-size": 12,
-                "text-anchor": "bottom",
-                "text-offset": [0, -0.6],
+                // Clear of the stairs' mark and the route
+                // (`EventLayerFeatures.linkPlacement`).
+                "text-anchor": ["coalesce", ["get", EventLayerFeatures.linkAnchorProperty], "bottom"],
+                "text-offset": ["coalesce", ["get", EventLayerFeatures.linkOffsetProperty], ["literal", [0, -0.6]]] as [Any],
                 "text-allow-overlap": true,
             ]) { $1 },
             "paint": [

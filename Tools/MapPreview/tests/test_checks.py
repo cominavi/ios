@@ -1186,7 +1186,9 @@ class StyleTests(unittest.TestCase):
         self.assertIn("line-dasharray", layers["venue-event-route-conditional"]["paint"])
         other = layers["venue-event-route-other-level"]
         self.assertEqual(other["metadata"]["cominavi:level"], "off")
-        self.assertIn("line-dasharray", other["paint"])
+        # Thin, faint and solid: dashes read as walkways and tangle.
+        self.assertNotIn("line-dasharray", other["paint"])
+        self.assertLess(other["paint"]["line-opacity"], 0.5)
         # No arrows on another level: the arrow layer draws the shown level only.
         self.assertEqual(layers["venue-event-route-arrow"]["metadata"]["cominavi:level"], "on")
 

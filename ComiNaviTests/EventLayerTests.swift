@@ -321,6 +321,12 @@ final class EventLayerTests: XCTestCase {
         // A tap on the mark shows the other level, with the route there.
         XCTAssertEqual(to[EventLayerFeatures.linkLevelProperty] as? Int, 2)
         XCTAssertEqual(to[EventLayerFeatures.linkFeatureIDProperty] as? String, "route.yagura-to-west-south-entry")
+        // On 1F the route arrives from the north and the stairs' mark is to
+        // the south-east; on 2F the mark is to the north-west and the route
+        // leaves to the south-east. The text goes to a side clear of both.
+        XCTAssertEqual(to[EventLayerFeatures.linkAnchorProperty] as? String, "top-right")
+        let fromAnchor = try XCTUnwrap(from[EventLayerFeatures.linkAnchorProperty] as? String)
+        XCTAssertTrue(["bottom-left", "top-right"].contains(fromAnchor), fromAnchor)
         XCTAssertEqual(from[EventLayerFeatures.linkLevelProperty] as? Int, 1)
         XCTAssertNotNil(from[EventLayerFeatures.linkFeatureIDProperty] as? String)
         // Two segments that meet at the same stairs share one mark per level.
@@ -333,6 +339,17 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(entrance[EventLayerFeatures.featureIDProperty] as? String, "entrance.east")
         // hallUse has no geometry of its own; it is drawn from the halls.
         XCTAssertFalse(features.contains { ($0["properties"] as? [String: Any])?["class"] as? String == "hallUse" })
+    }
+
+    func testARouteLinkTextKeepsClearOfTheStairsAndTheRoute() {
+        let point = [139.79, 35.63]
+        // Nothing in the way: over the point.
+        XCTAssertEqual(EventLayerFeatures.linkPlacement(at: point, awayFrom: []).anchor, "bottom")
+        // The route arrives from the south: still over it.
+        XCTAssertEqual(EventLayerFeatures.linkPlacement(at: point, awayFrom: [[139.79, 35.629]]).anchor, "bottom")
+        // The stairs to the north, the route to the south: beside it.
+        let side = EventLayerFeatures.linkPlacement(at: point, awayFrom: [[139.79, 35.631], [139.79, 35.629]])
+        XCTAssertTrue(side.anchor.hasSuffix("left") || side.anchor.hasSuffix("right"), side.anchor)
     }
 
     /// The stairs under a route link draw no "to 2F" text of their own: the

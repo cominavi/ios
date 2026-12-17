@@ -21,6 +21,11 @@ enum EventLayerFeatures {
     /// route segment there, whose detail the tap opens.
     static let linkLevelProperty = "linkLevel"
     static let linkFeatureIDProperty = "linkFeatureID"
+    /// Where a route link's text sits around its point (`text-anchor` and
+    /// `text-offset`), clear of the stairs' own mark and of the route
+    /// (`linkPlacement`).
+    static let linkAnchorProperty = "linkAnchor"
+    static let linkOffsetProperty = "linkOffset"
     /// The class of the purpose text beside a hall name.
     static let hallUseLabelClass = "hallUseLabel"
     /// A feature's `shortName` in the app's language, which the map draws
@@ -110,7 +115,7 @@ enum EventLayerFeatures {
 
         func add(
             key: String, point: [Double]?, level: Int, days: [Int], from: String?, until: String?, text: String?,
-            routeID: String, linkLevel: Int, linkFeatureID: String
+            routeID: String, linkLevel: Int, linkFeatureID: String, away: [[Double]]
         ) {
             guard let point, let text else { return }
             if var existing = links[key] {
@@ -134,6 +139,9 @@ enum EventLayerFeatures {
                 linkLevelProperty: linkLevel,
                 linkFeatureIDProperty: linkFeatureID,
             ]
+            let placement = linkPlacement(at: point, awayFrom: away)
+            properties[linkAnchorProperty] = placement.anchor
+            properties[linkOffsetProperty] = placement.offset
             properties["from"] = from
             properties["until"] = until
             links[key] = [
@@ -163,7 +171,9 @@ enum EventLayerFeatures {
                     ?? VenueLevels.destinationText(on: level, levels: [level, nextLevel]),
                 routeID: segment.id,
                 linkLevel: nextLevel,
-                linkFeatureID: next.id
+                linkFeatureID: next.id,
+                away: [via?.point, coordinates[segment.id].flatMap { $0.count > 1 ? $0[$0.count - 2] : nil }]
+                    .compactMap { $0 }
             )
             add(
                 key: "link.\(segment.via ?? next.id).from-\(level).on-\(nextLevel)",
@@ -175,10 +185,40 @@ enum EventLayerFeatures {
                 text: linkText(kind: via?.kind, from: level) ?? originText(level: level),
                 routeID: next.id,
                 linkLevel: level,
-                linkFeatureID: segment.id
+                linkFeatureID: segment.id,
+                away: [via?.point, coordinates[next.id].flatMap { $0.count > 1 ? $0[1] : nil }].compactMap { $0 }
             )
         }
         return order.compactMap { links[$0] }
+    }
+
+    /// Where a route link's text goes around `point`: over it, unless the
+    /// stairs' own mark or the route's first leg lies that way (`away`,
+    /// the points to keep clear of); then the side furthest from both.
+    static func linkPlacement(at point: [Double], awayFrom away: [[Double]]) -> (anchor: String, offset: [Double]) {
+        // East and north, the anchor that puts the text that way, its offset in ems.
+        let sides: [(east: Double, north: Double, anchor: String, offset: [Double])] = [
+            (0, 1, "bottom", [0, -0.6]),
+            (1, 1, "bottom-left", [0.4, -0.4]),
+            (-1, 1, "bottom-right", [-0.4, -0.4]),
+            (1, -1, "top-left", [0.4, 0.4]),
+            (-1, -1, "top-right", [-0.4, 0.4]),
+            (0, -1, "top", [0, 0.6]),
+        ]
+        guard point.count >= 2 else { return (sides[0].anchor, sides[0].offset) }
+        let scale = cos(point[1] * .pi / 180)
+        let blocked = away.compactMap { other -> Double? in
+            guard other.count >= 2 else { return nil }
+            let east = (other[0] - point[0]) * scale, north = other[1] - point[1]
+            return east == 0 && north == 0 ? nil : atan2(north, east)
+        }
+        func clearance(_ side: (east: Double, north: Double, anchor: String, offset: [Double])) -> Double {
+            let angle = atan2(side.north, side.east)
+            return blocked.map { abs(remainder(angle - $0, 2 * .pi)) }.min() ?? .pi
+        }
+        // Over the point while nothing is within 60° of it; else the clearest side.
+        let best = clearance(sides[0]) >= .pi / 3 ? sides[0] : sides.max { clearance($0) < clearance($1) } ?? sides[0]
+        return (best.anchor, best.offset)
     }
 
     /// The base map stairs, escalators and elevators that the event

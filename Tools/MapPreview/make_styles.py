@@ -569,12 +569,13 @@ def layers(theme: str) -> list[dict[str, Any]]:
             15.5,
             is_class("route"),
             level="off",
-            layout={"line-join": "round"},
+            # A thin faint solid line: a dash would read as the base map's
+            # walkways, and the dashes of two routes tangle where they meet.
+            layout={"line-cap": "round", "line-join": "round"},
             paint={
                 "line-color": route_color,
-                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1.5, 19, 3],
-                "line-dasharray": [2, 2],
-                "line-opacity": 0.45,
+                "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1, 19, 2],
+                "line-opacity": 0.3,
                 "line-offset": ROUTE_OFFSET,
             },
         ),

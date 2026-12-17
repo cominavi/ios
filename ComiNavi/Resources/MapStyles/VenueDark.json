@@ -1477,6 +1477,7 @@
         ]
       ],
       "layout": {
+        "line-cap": "round",
         "line-join": "round"
       },
       "paint": {
@@ -1503,15 +1504,11 @@
             "zoom"
           ],
           15.5,
-          1.5,
+          1,
           19,
-          3
-        ],
-        "line-dasharray": [
-          2,
           2
         ],
-        "line-opacity": 0.45,
+        "line-opacity": 0.3,
         "line-offset": [
           "interpolate",
           [
