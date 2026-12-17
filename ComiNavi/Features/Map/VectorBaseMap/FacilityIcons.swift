@@ -31,9 +31,41 @@ enum FacilityIcons {
         /// The group's leader has the lowest.
         var priority: [String: Int] = [:]
         var priorityOther = 0
+        /// The `venue-facility` layer's `icon-size` stops (zoom, scale), in
+        /// zoom order; empty means a scale of 1 at every zoom.
+        var iconSizeStops: [(zoom: Double, scale: CGFloat)] = []
 
         func group(of kind: String) -> String { groups[kind] ?? kind }
         func priority(of kind: String) -> Int { priority[kind] ?? priorityOther }
+
+        /// The size of the plate drawn for `icon`, a `kinds` key (the
+        /// feature's `facilityIcon`, else its `kind`), at a scale of 1: a
+        /// kind with a second glyph has a wider plate.
+        func plateSize(forIcon icon: String?) -> CGSize {
+            let glyphs = icon.flatMap { kinds[$0]?.secondImage } == nil ? 1 : 2
+            return FacilityIcons.plateSize(glyphs: glyphs, side: size)
+        }
+
+        /// The layer's `icon-size` at `zoom`, linear between the stops.
+        func iconScale(atZoom zoom: Double) -> CGFloat {
+            guard let first = iconSizeStops.first, let last = iconSizeStops.last else { return 1 }
+            if zoom <= first.zoom { return first.scale }
+            if zoom >= last.zoom { return last.scale }
+            for (low, high) in zip(iconSizeStops, iconSizeStops.dropFirst()) where zoom <= high.zoom {
+                return low.scale + (high.scale - low.scale) * CGFloat((zoom - low.zoom) / (high.zoom - low.zoom))
+            }
+            return last.scale
+        }
+
+        /// Whether `point` is on the plate of `icon` drawn centred on
+        /// `center` at `zoom`: on the icon itself, not on the padding that
+        /// MapLibre adds around it.
+        func plateContains(_ point: CGPoint, center: CGPoint, icon: String?, zoom: Double) -> Bool {
+            let plate = plateSize(forIcon: icon)
+            let scale = iconScale(atZoom: zoom)
+            return abs(point.x - center.x) <= plate.width * scale / 2
+                && abs(point.y - center.y) <= plate.height * scale / 2
+        }
     }
 
     /// The bundled light style's table (both styles carry the same one).
@@ -41,8 +73,25 @@ enum FacilityIcons {
         guard let style = try? VectorVenueStyle.cachedVenueStyle(named: "VenueLight"),
             let icons = (style["metadata"] as? [String: Any])?["cominavi:facilityIcons"] as? [String: Any]
         else { return Table() }
-        return table(from: icons)
+        var loaded = Self.table(from: icons)
+        let layer = (style["layers"] as? [[String: Any]])?.first { $0["id"] as? String == VectorVenueStyle.facilityIconLayerID }
+        loaded.iconSizeStops = iconSizeStops((layer?["layout"] as? [String: Any])?["icon-size"])
+        return loaded
     }()
+
+    /// The stops of an `icon-size` value: a number, or
+    /// `["interpolate", ["linear"], ["zoom"], zoom, scale, ...]`.
+    static func iconSizeStops(_ value: Any?) -> [(zoom: Double, scale: CGFloat)] {
+        if let number = value as? Double { return [(0, CGFloat(number))] }
+        guard let expression = value as? [Any], expression.count >= 5,
+            expression.first as? String == "interpolate",
+            (expression[1] as? [Any])?.first as? String == "linear",
+            (expression[2] as? [Any])?.first as? String == "zoom"
+        else { return [] }
+        let numbers = expression.dropFirst(3).compactMap { $0 as? Double }
+        guard numbers.count == expression.count - 3, numbers.count.isMultiple(of: 2) else { return [] }
+        return stride(from: 0, to: numbers.count, by: 2).map { (numbers[$0], CGFloat(numbers[$0 + 1])) }
+    }
 
     static func table(from icons: [String: Any]) -> Table {
         var table = Table()
@@ -237,7 +286,7 @@ enum FacilityIcons {
         let inset = side * 0.16
         let box = side - 2 * inset
         let gap = side * 0.04
-        let size = CGSize(width: 2 * inset + CGFloat(glyphs.count) * box + CGFloat(max(0, glyphs.count - 1)) * gap, height: side)
+        let size = plateSize(glyphs: glyphs.count, side: side)
         let format = UIGraphicsImageRendererFormat.default()
         format.opaque = false
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
@@ -254,6 +303,16 @@ enum FacilityIcons {
                     .draw(in: CGRect(x: x, y: inset, width: box, height: box))
             }
         }
+    }
+
+    /// The size of a plate with `glyphs` glyphs side by side
+    /// (`plate(glyphs:size:)`); one glyph gives a square.
+    static func plateSize(glyphs: Int, side: CGFloat) -> CGSize {
+        let inset = side * 0.16
+        let box = side - 2 * inset
+        let gap = side * 0.04
+        let count = max(1, glyphs)
+        return CGSize(width: 2 * inset + CGFloat(count) * box + CGFloat(count - 1) * gap, height: side)
     }
 
     /// A glyph in `color` on a light, rounded plate with a thin edge; a dot
