@@ -1915,6 +1915,41 @@
         }
       }
     },
+    "Directions and address" : {
+      "comment" : "Profile > Comiket Tools: the line under the Getting to Big Sight card. The page has Maps directions and the venue address.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directions and address"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "経路・住所"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경로 · 주소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路线 · 地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線 · 地址"
+          }
+        }
+      }
+    },
     "Draws the entrances, queues and routes of Comiket %lld for the chosen day on the map of the open catalog." : {
       "comment" : "Profile > Test Build: footer of the Event Layer row. %lld is the Comiket number, such as 109.",
       "localizations" : {
@@ -2051,6 +2086,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些帳號在 %@ 的目錄中都沒有攤位"
+          }
+        }
+      }
+    },
+    "Official sites and X" : {
+      "comment" : "Profile > Comiket Tools: the line under the Official Links card. X is the social network; keep the name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Official sites and X"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公式サイト・X"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공식 사이트 · X"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方网站 · X"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方網站 · X"
           }
         }
       }
@@ -9752,6 +9822,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 ComiNavi 帳號和個人資料"
+          }
+        }
+      }
+    },
+    "Your favorites as a PDF" : {
+      "comment" : "Profile > Comiket Tools: the line under the Printable Map card.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your favorites as a PDF"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りをPDFで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기를 PDF로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏地图 PDF"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏地圖 PDF"
           }
         }
       }
