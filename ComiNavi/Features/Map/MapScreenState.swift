@@ -187,6 +187,23 @@ final class MapScreenState {
     }
 
 
+    /// Shows a shared location ("Show on Map" in a circle's details or in
+    /// Shared Plans, or a friend's link) in its hall. An open event or
+    /// facility callout belongs to the old view, so it closes
+    /// (cominavi/cominavi#107 W6.3). False when the catalog has no such
+    /// space.
+    func showSharedLocation(_ location: SharedComiketLocation) async throws -> Bool {
+        let shown = try await model.showSharedLocation(location)
+        if shown { closeCallouts() }
+        return shown
+    }
+
+    /// Closes the event and facility callouts.
+    func closeCallouts() {
+        selectedEventFeatureIDs = []
+        selectedVenueFacilityIDs = []
+    }
+
     func selectManualLocationMode() {
         locationMode = .manual
     }

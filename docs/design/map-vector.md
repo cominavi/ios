@@ -406,6 +406,23 @@ The whole venue fits a phone screen at about zoom 15.5.
 | 17 | Block letters |
 | 19 | Circle names and artwork (existing close-zoom drawing) |
 
+## Taps and the hall chip
+
+The hall chip at the top of the map shows where the camera is and jumps to a
+hall. It never limits what a tap opens (cominavi/cominavi#107).
+
+- From table zoom (12 times the campus fit, about zoom 19) a tap on a table
+  opens its circles in any hall. The table's hall becomes the shown hall, and
+  the camera stays where it is. A tap between tables opens nothing.
+- Below table zoom, a tap on a hall other than the shown one fits that hall.
+- When the camera comes to rest, the chip shows the hall whose nearest table
+  is nearest to the middle of the view, within 30 m; farther, on a plaza or a
+  road, it keeps its hall. At campus zoom it shows 会場全体 ("Campus"). While a
+  circle sheet is open, the chip keeps the sheet's hall.
+- A choice in the chip's menu moves the camera to that hall.
+- "Show on Map" (地図に表示) in a circle's details or in Shared Plans shows the
+  space's hall in the chip and closes an open event or facility callout.
+
 ## Decisions
 
 | Decision | Reason |

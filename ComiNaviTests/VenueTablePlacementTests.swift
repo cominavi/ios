@@ -188,7 +188,7 @@ final class VenueTablePlacementTests: XCTestCase {
         let view = SKView(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
         view.presentScene(renderer)
         let viewPoint = renderer.viewPoint(forCampus: point, in: view)
-        guard case .table(let table, _) = renderer.hit(at: viewPoint, in: view, prefersTable: true) else { return nil }
+        guard case .table(let table, _, _) = renderer.hit(at: viewPoint, in: view, prefersTable: true) else { return nil }
         return table.id
     }
 

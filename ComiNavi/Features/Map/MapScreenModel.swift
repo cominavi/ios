@@ -580,7 +580,12 @@ final class MapScreenModel {
         }
     }
 
+    /// Shows a destination in its hall: the hall chip names that hall, and
+    /// the camera goes to the space (cominavi/cominavi#107 W6.3).
     func show(_ destination: MapDestination) {
+        if scope != .venue || selectedMapID != destination.sceneID.mapID {
+            select(mapID: destination.sceneID.mapID)
+        }
         self.destination = destination
         selection = nil
         setSearchPresented(false)
