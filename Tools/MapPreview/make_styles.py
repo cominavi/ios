@@ -62,7 +62,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "siteLine": "hsl(30, 12%, 70%)",
         "walkway": "hsl(36, 30%, 96%)",
         "walkwayLine": "hsl(30, 12%, 76%)",
-        "path": "hsl(30, 10%, 58%)",
+        "path": "hsl(30, 10%, 46%)",
         "building": "hsl(30, 10%, 84%)",
         "buildingLine": "hsl(30, 8%, 60%)",
         "hall": "hsl(0, 0%, 100%)",
@@ -96,7 +96,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "siteLine": "hsl(30, 8%, 34%)",
         "walkway": "hsl(30, 10%, 18%)",
         "walkwayLine": "hsl(30, 8%, 30%)",
-        "path": "hsl(30, 8%, 48%)",
+        "path": "hsl(30, 10%, 62%)",
         "building": "hsl(30, 6%, 21%)",
         "buildingLine": "hsl(30, 6%, 40%)",
         "hall": "hsl(220, 10%, 25%)",
@@ -446,7 +446,7 @@ def layers(theme: str) -> list[dict[str, Any]]:
             15.5,
             ["all", is_class("walkway"), is_geometry("LineString")],
             layout={"line-cap": "round", "line-join": "round"},
-            paint={"line-color": c["path"], "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 1.2, 19, 3], "line-dasharray": [2, 1.5]},
+            paint={"line-color": c["path"], "line-width": PATH_WIDTH, "line-dasharray": [2, 1.5]},
         ),
         layer("venue-hall-fill", "fill", "venue-base", 14, is_class("hall"), paint={"fill-color": c["hall"]}),
         # 15.5: the purpose of each hall on the selected day.
@@ -860,6 +860,9 @@ def files() -> list[tuple[Path, str]]:
 # small sizes still reads. Graphical marks (route arrows, the stairs pictograms
 # on their badge) need 3:1 and 4.5:1 respectively against their backing.
 TEXT_ON_HALO = 4.5
+# A neutral path: dashed and thinner than a route (ROUTE_WIDTH, solid, arrows),
+# so it never reads as one, but wide enough to find on a phone at zoom 17.
+PATH_WIDTH = ["interpolate", ["linear"], ["zoom"], 15.5, 1.5, 17, 2.2, 19, 3.5]
 TEXT_ON_FILL = 3.0
 GRAPHIC = 3.0
 LABEL_FILLS = ("site", "building", "walkway", "hall")
@@ -910,6 +913,10 @@ def contrast_report() -> list[tuple[str, str, str, float, float]]:
                 rows.append((theme, f"{layer_id} ({key})", fill, contrast(c[key], c[fill]), TEXT_ON_FILL))
         rows.append((theme, "venue-space-number (text)", "table", contrast(c["text"], c["table"]), TEXT_ON_HALO))
         rows.append((theme, "venue-vertical pictogram (halo)", "vertical", contrast(c["halo"], c["vertical"]), TEXT_ON_HALO))
+        # A neutral path (cominavi/cominavi#104 W5.7): a visitor sees that a
+        # way is there, on the ground and on the walkways.
+        for against in ("site", "walkway", "building"):
+            rows.append((theme, "venue-walkway-path (path)", against, contrast(c["path"], c[against]), GRAPHIC))
         for key in ROUTE_COLORS:
             for against in ("halo", *LABEL_FILLS):
                 rows.append((theme, f"venue-event-route-arrow ({key})", against, contrast(c[key], c[against]), GRAPHIC))
