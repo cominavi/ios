@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Add an Item (design §5.9). A circle not in the plan yet is added with
-/// the item in one batch, or on its own with Add the Circle Only.
+/// the item in one batch: this sheet never adds a circle without an item.
 struct SharedPlanAddItemSheet: View {
     enum Prompt {
         /// "Add an Item", with the circle's name under it.
@@ -209,16 +209,6 @@ struct SharedPlanAddItemSheet: View {
                         Text("Similar items here", tableName: "SharedPlans", comment: "Add an Item section")
                     }
                 }
-                if circle == nil {
-                    Section {
-                        Button(action: addCircleOnly) {
-                            Text("Add the Circle Only", tableName: "SharedPlans", comment: "Add an Item: add the circle to the plan without an item")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .disabled(isAdding || model.disabledReason != nil)
-                        .accessibilityIdentifier("shared-plan-add-circle-only")
-                    }
-                }
             }
             .navigationTitle(prompt == .addItem ? title : "")
             .navigationBarTitleDisplayMode(.inline)
@@ -278,27 +268,6 @@ struct SharedPlanAddItemSheet: View {
                     // The circle and the want in one batch (§5.9).
                     try await store.addCircles([key], wanting: need, at: key, to: planID)
                 }
-                finish()
-            } catch {
-                isAdding = false
-                AppToast.showError(
-                    String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
-                    subtitle: error.localizedDescription
-                )
-            }
-        }
-    }
-}
-
-extension SharedPlanAddItemSheet {
-    fileprivate func addCircleOnly() {
-        guard !isAdding, let key = circleKey else { return }
-        isAdding = true
-        let store = model.store
-        let planID = model.planID
-        Task {
-            do {
-                try await store.addCircles([key], to: planID)
                 finish()
             } catch {
                 isAdding = false

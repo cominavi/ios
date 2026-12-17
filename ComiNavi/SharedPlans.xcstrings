@@ -1436,41 +1436,6 @@
         }
       }
     },
-    "%@ each" : {
-      "comment" : "Item sheet: the price of one copy",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ each"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1個%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "개당 %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每個 %@"
-          }
-        }
-      }
-    },
     "%@ each recorded buying it %@." : {
       "comment" : "Decide: two people recorded a purchase at once; the second argument is when, like \"at 11:05\"",
       "localizations" : {
@@ -3361,6 +3326,41 @@
         }
       }
     },
+    "%@ × %lld" : {
+      "comment" : "Item sheet: the price of one copy times how many are wanted, like ¥500 × 3",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$lld"
+          }
+        }
+      }
+    },
     "%@ ×%lld" : {
       "comment" : "An item and how many copies, like Book ×2; the two stay on one line",
       "localizations" : {
@@ -4158,7 +4158,7 @@
       }
     },
     "%lld wanted" : {
-      "comment" : "Item sheet: how many copies are wanted",
+      "comment" : "Item sheet: how many copies are wanted, when the item has no price",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4169,25 +4169,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld個"
+            "value" : "欲しい数 %lld"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld개 원함"
+            "value" : "원하는 수 %lld"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要 %lld 个"
+            "value" : "需要数量 %lld"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要 %lld 個"
+            "value" : "需要數量 %lld"
           }
         }
       }
@@ -4817,41 +4817,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從收藏加入（%lld）"
-          }
-        }
-      }
-    },
-    "Add the Circle Only" : {
-      "comment" : "Add an Item: add the circle to the plan without an item",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add the Circle Only"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サークルだけ追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서클만 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只添加社团"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只加入社團"
           }
         }
       }
@@ -6957,7 +6922,7 @@
       }
     },
     "Continue" : {
-      "comment" : "Join with a Link: check the typed link",
+      "comment" : "Join with an Invite Link: check the typed link",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9475,72 +9440,72 @@
         }
       }
     },
-    "Join with a Link" : {
+    "Join with an Invite Link" : {
       "comment" : "Intro secondary button",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Join with a Link"
+            "value" : "Join with an Invite Link"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リンクで参加"
+            "value" : "招待リンクで参加"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "링크로 참여"
+            "value" : "초대 링크로 참여"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过链接加入"
+            "value" : "通过邀请链接加入"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "透過連結加入"
+            "value" : "透過邀請連結加入"
           }
         }
       }
     },
-    "Join with a Link…" : {
+    "Join with an Invite Link…" : {
       "comment" : "Title menu item",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Join with a Link…"
+            "value" : "Join with an Invite Link…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リンクで参加…"
+            "value" : "招待リンクで参加…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "링크로 참여…"
+            "value" : "초대 링크로 참여…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过链接加入…"
+            "value" : "通过邀请链接加入…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "透過連結加入…"
+            "value" : "透過邀請連結加入…"
           }
         }
       }
@@ -12520,7 +12485,7 @@
       }
     },
     "Paste an invite link" : {
-      "comment" : "Join with a Link field placeholder",
+      "comment" : "Join with an Invite Link field placeholder",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12550,41 +12515,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上邀請連結"
-          }
-        }
-      }
-    },
-    "Paste the link a friend shared with you." : {
-      "comment" : "Join with a Link instructions",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste the link a friend shared with you."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "友達から届いたリンクを貼り付けてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "친구가 공유한 링크를 붙여넣어 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粘贴朋友分享给你的链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上朋友分享給你的連結"
           }
         }
       }
@@ -13740,6 +13670,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移出…"
+          }
+        }
+      }
+    },
+    "Rename" : {
+      "comment" : "Title menu item: edit the plan's name in place",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름 변경"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名"
           }
         }
       }
@@ -15845,7 +15810,7 @@
       }
     },
     "This isn't a ComiNavi invite link." : {
-      "comment" : "Join with a Link: the text is not an invite link",
+      "comment" : "Join with an Invite Link: the text is not an invite link",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16439,41 +16404,6 @@
         }
       }
     },
-    "Up to date" : {
-      "comment" : "Footer: the plan is in sync with everyone's changes",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to date"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新の状態です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최신 상태예요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已是最新"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已是最新"
-          }
-        }
-      }
-    },
     "Wall" : {
       "comment" : "A circle on the hall's outer wall",
       "localizations" : {
@@ -16784,6 +16714,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一個 %@ 的價格（日圓）"
+          }
+        }
+      }
+    },
+    "When a friend invites you to their plan, they send you a link. Paste it here to join the plan." : {
+      "comment" : "Join with an Invite Link instructions: what the sheet is for",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a friend invites you to their plan, they send you a link. Paste it here to join the plan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "友達がプランに招待すると、招待リンクが届きます。ここに貼り付けると、そのプランに参加できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "친구가 플랜에 초대하면 초대 링크를 보내요. 여기에 붙여넣으면 그 플랜에 참여할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朋友邀请你加入计划时会发来邀请链接。粘贴到这里即可加入该计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朋友邀請你加入計畫時會傳來邀請連結。貼到這裡即可加入該計畫"
           }
         }
       }

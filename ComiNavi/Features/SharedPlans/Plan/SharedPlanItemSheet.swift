@@ -205,12 +205,15 @@ struct SharedPlanItemSheet: View {
         }
     }
 
+    /// "¥500 × 3 · ¥1,500 in all": the price and the count with no counter
+    /// word, which no one word fits for every item (§5.6).
     private func amounts(_ item: SharedPlanBoard.Item) -> String {
         var parts: [String] = []
         if let price = item.price {
-            parts.append(String(localized: "\(SharedPlanText.yen(price)) each", table: "SharedPlans", comment: "Item sheet: the price of one copy"))
+            parts.append(String(localized: "\(SharedPlanText.yen(price)) × \(item.wanted)", table: "SharedPlans", comment: "Item sheet: the price of one copy times how many are wanted, like ¥500 × 3"))
+        } else {
+            parts.append(String(localized: "\(item.wanted) wanted", table: "SharedPlans", comment: "Item sheet: how many copies are wanted, when the item has no price"))
         }
-        parts.append(String(localized: "\(item.wanted) wanted", table: "SharedPlans", comment: "Item sheet: how many copies are wanted"))
         if let price = item.price, item.wanted > 1 {
             parts.append(String(localized: "\(SharedPlanText.yen(price * item.wanted)) in all", table: "SharedPlans", comment: "Item sheet: the price of every copy"))
         }

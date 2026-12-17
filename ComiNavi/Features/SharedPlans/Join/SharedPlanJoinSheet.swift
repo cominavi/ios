@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// Joining a plan (design §5.15): from a link someone shared, or from a link
-/// pasted into Join with a Link. The sheet shows the plan and who you join
+/// pasted into Join with an Invite Link. The sheet shows the plan and who you join
 /// as, and Join lands you in the plan.
 struct SharedPlanJoinSheet: View {
     enum Source {
         /// A link opened the app; the token is already in the inbox.
         case link
-        /// Join with a Link: paste first.
+        /// Join with an Invite Link: paste first.
         case paste
     }
 
@@ -136,13 +136,13 @@ struct SharedPlanJoinSheet: View {
 
     private var pasteContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Join with a Link", tableName: "SharedPlans", comment: "Join sheet title before a link is pasted")
+            Text("Join with an Invite Link", tableName: "SharedPlans", comment: "Join sheet title before a link is pasted")
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text("Paste the link a friend shared with you.", tableName: "SharedPlans", comment: "Join with a Link instructions")
+            Text("When a friend invites you to their plan, they send you a link. Paste it here to join the plan.", tableName: "SharedPlans", comment: "Join with an Invite Link instructions: what the sheet is for")
                 .foregroundStyle(.secondary)
             TextField(
-                String(localized: "Paste an invite link", table: "SharedPlans", comment: "Join with a Link field placeholder"),
+                String(localized: "Paste an invite link", table: "SharedPlans", comment: "Join with an Invite Link field placeholder"),
                 text: $pastedText
             )
             .keyboardType(.URL)
@@ -158,7 +158,7 @@ struct SharedPlanJoinSheet: View {
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
             .accessibilityIdentifier("shared-plan-join-link-field")
             if pasteIssue {
-                Text("This isn't a ComiNavi invite link.", tableName: "SharedPlans", comment: "Join with a Link: the text is not an invite link")
+                Text("This isn't a ComiNavi invite link.", tableName: "SharedPlans", comment: "Join with an Invite Link: the text is not an invite link")
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("shared-plan-join-issue")
@@ -261,7 +261,7 @@ struct SharedPlanJoinSheet: View {
             case .paste:
                 // Paste checks the link at once; typed text needs this.
                 SharedPlanPrimaryButton(
-                    title: String(localized: "Continue", table: "SharedPlans", comment: "Join with a Link: check the typed link"),
+                    title: String(localized: "Continue", table: "SharedPlans", comment: "Join with an Invite Link: check the typed link"),
                     isEnabled: !pastedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ) {
                     submit(pastedText)

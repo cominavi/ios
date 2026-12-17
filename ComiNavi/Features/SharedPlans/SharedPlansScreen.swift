@@ -355,7 +355,7 @@ struct SharedPlansScreen: View {
         }
         Section {
             if canRename(planID) {
-                RenameButton()
+                SharedPlanRenameMenuButton()
             }
             if isActive {
                 Button {
@@ -402,7 +402,7 @@ struct SharedPlansScreen: View {
                     presentedSheet = .join
                 } label: {
                     Label {
-                        Text("Join with a Link…", tableName: "SharedPlans", comment: "Title menu item")
+                        Text("Join with an Invite Link…", tableName: "SharedPlans", comment: "Title menu item")
                     } icon: {
                         Image(systemName: "link")
                     }
@@ -669,4 +669,23 @@ struct SharedPlansScreen: View {
         store.plans.filter { $0.lifecycle == .active }
     }
 
+}
+
+/// Rename in the title menu: the system `RenameButton` with an icon, so
+/// every item of the menu has one (design §5.11). It starts the same
+/// in-place title editing through the environment's rename action.
+private struct SharedPlanRenameMenuButton: View {
+    @Environment(\.rename) private var renameAction
+
+    var body: some View {
+        Button {
+            renameAction?()
+        } label: {
+            Label {
+                Text("Rename", tableName: "SharedPlans", comment: "Title menu item: edit the plan's name in place")
+            } icon: {
+                Image(systemName: "pencil")
+            }
+        }
+    }
 }

@@ -43,7 +43,7 @@ struct SharedPlanIntro: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityIdentifier("shared-plan-create-unavailable-reason")
                         }
-                        secondary(Text("Join with a Link", tableName: "SharedPlans", comment: "Intro secondary button"))
+                        secondary(Text("Join with an Invite Link", tableName: "SharedPlans", comment: "Intro secondary button"))
                     } else {
                         if let onSignIn {
                             SharedPlanPrimaryButton(
