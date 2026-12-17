@@ -306,22 +306,50 @@ final class SharedPlanActionCenter {
         )
     }
 
+    /// Every way to mark an item sold out (the item sheet, a row's swipe
+    /// and menu, VoiceOver) asks once first: friends stop buying it, and a
+    /// stray swipe did that without a word (owner feedback 2026-12-18).
+    /// Available Again needs no question; both keep the Undo toast.
     func setSoldOut(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, _ soldOut: Bool) {
-        run(undo: soldOut
-            ? String(localized: "Marked \(item.name) sold out", table: "SharedPlans", comment: "Undo toast after Mark as Sold Out")
-            : String(localized: "Marked \(item.name) available", table: "SharedPlans", comment: "Undo toast after Available Again")
-        ) {
-            try SharedPlanWritePlanner.setSoldOut(item, soldOut, in: circle)
+        let write = { [weak self] in
+            self?.run(undo: soldOut
+                ? String(localized: "Marked \(item.name) sold out", table: "SharedPlans", comment: "Undo toast after Mark as Sold Out")
+                : String(localized: "Marked \(item.name) available", table: "SharedPlans", comment: "Undo toast after Available Again")
+            ) {
+                try SharedPlanWritePlanner.setSoldOut(item, soldOut, in: circle)
+            }
         }
+        guard soldOut else {
+            write()
+            return
+        }
+        question = Question(
+            title: String(localized: "Is \(item.name) sold out?", table: "SharedPlans", comment: "Question: whether an item or circle is sold out; Decide asks it when two people disagree, and Mark as Sold Out asks it once before marking"),
+            message: nil,
+            choices: [Choice(title: String(localized: "Mark as Sold Out", table: "SharedPlans", comment: "Action")) { write() }]
+        )
     }
 
+    /// Everything Here Sold Out asks once too, from the Circle screen and a
+    /// circle row's menu.
     func setEverythingSoldOut(_ circle: SharedPlanBoard.Circle, circleName: String, _ soldOut: Bool) {
-        run(undo: soldOut
-            ? String(localized: "Marked everything at \(circleName) sold out", table: "SharedPlans", comment: "Undo toast after Everything Here Sold Out")
-            : String(localized: "Marked \(circleName) available", table: "SharedPlans", comment: "Undo toast after Available Again")
-        ) {
-            try SharedPlanWritePlanner.setEverythingSoldOut(soldOut, in: circle)
+        let write = { [weak self] in
+            self?.run(undo: soldOut
+                ? String(localized: "Marked everything at \(circleName) sold out", table: "SharedPlans", comment: "Undo toast after Everything Here Sold Out")
+                : String(localized: "Marked \(circleName) available", table: "SharedPlans", comment: "Undo toast after Available Again")
+            ) {
+                try SharedPlanWritePlanner.setEverythingSoldOut(soldOut, in: circle)
+            }
         }
+        guard soldOut else {
+            write()
+            return
+        }
+        question = Question(
+            title: String(localized: "Is everything at \(circleName) sold out?", table: "SharedPlans", comment: "Question before Everything Here Sold Out; the argument is the circle name"),
+            message: nil,
+            choices: [Choice(title: String(localized: "Mark as Sold Out", table: "SharedPlans", comment: "Action")) { write() }]
+        )
     }
 
     func addPrice(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {

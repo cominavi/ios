@@ -224,7 +224,7 @@ struct SharedPlanDecisionPrompt: Equatable {
             let what = key == "memberOutcome" ? subject.circleName : item
             return valuePrompt(
                 decision,
-                question: String(localized: "Is \(what) sold out?", table: "SharedPlans", comment: "Decide: two people disagree whether an item or circle is sold out"),
+                question: String(localized: "Is \(what) sold out?", table: "SharedPlans", comment: "Question: whether an item or circle is sold out; Decide asks it when two people disagree, and Mark as Sold Out asks it once before marking"),
                 candidates: candidates,
                 time: time,
                 board: board

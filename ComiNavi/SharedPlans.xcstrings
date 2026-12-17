@@ -9306,7 +9306,7 @@
       }
     },
     "Is %@ sold out?" : {
-      "comment" : "Decide: two people disagree whether an item or circle is sold out",
+      "comment" : "Question: whether an item or circle is sold out; Decide asks it when two people disagree, and Mark as Sold Out asks it once before marking",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9336,6 +9336,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@賣完了嗎？"
+          }
+        }
+      }
+    },
+    "Is everything at %@ sold out?" : {
+      "comment" : "Question before Everything Here Sold Out; the argument is the circle name",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は全部完売？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 전부 품절인가요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@全部卖完了吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@全部賣完了嗎？"
           }
         }
       }
