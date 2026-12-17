@@ -125,7 +125,7 @@ There is no level 3 in our data: no hall in use is on it.
 
 | `class` | Geometry | Extra properties | Notes |
 |---|---|---|---|
-| `site` | Polygon | — | The venue boundary. One feature. Everything from OpenStreetMap inside it is covered. |
+| `site` | Polygon | — | The venue boundary. One feature. Everything from OpenStreetMap inside it is covered, so a structure that the venue draws has one outline: the site has no notch where OpenStreetMap draws the same deck or walkway a few metres off, or the garden north of the Conference Tower with its web of footpaths. |
 | `building` | Polygon | `building`: `east`, `west`, `south`, `conference`, `other` | Footprint. All levels. |
 | `hall` | Polygon | `hall`: `E1`…`E8`, `W1`…`W4`, `S1`…`S4`; `name` required | The hall's inner walls. Tables must lie inside it. |
 | `partition` | LineString | `halls`: the two hall `id`s; `coveredOn`: levels on which another partition lies in the same place, where the faint outline leaves this one out | A movable partition: the edge that two halls share. Whether a Comiket opens it is in its registration (`openPartitions`). |

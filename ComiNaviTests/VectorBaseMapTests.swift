@@ -147,6 +147,23 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual(site["type"] as? String, "Polygon")
     }
 
+    /// The site covers the ground north of the Conference Tower, so the
+    /// street map's garden, footpaths and offset walkway outline do not show
+    /// through a notch (cominavi/cominavi#104 W4.4, W4.5). The road beyond
+    /// the sidewalk stays outside.
+    func testTheSiteCoversTheGroundNorthOfTheConferenceTower() throws {
+        let site = try XCTUnwrap(VenueBaseMap.siteGeometry(in: try VenueBaseMap.load()))
+        let rings = try XCTUnwrap(site["coordinates"] as? [[[Double]]])
+        for (name, point) in [
+            ("garden", [139.79454, 35.63098]),
+            ("OpenStreetMap walkway outline", [139.79490, 35.63090]),
+            ("ground by Yagura Bridge", [139.79370, 35.63105]),
+        ] {
+            XCTAssertTrue(EventLayerFeatures.polygon(rings, contains: point), name)
+        }
+        XCTAssertFalse(EventLayerFeatures.polygon(rings, contains: [139.79400, 35.63165]), "豊洲有明線")
+    }
+
     func testMalformedBaseMapIsRejected() {
         XCTAssertThrowsError(try VenueBaseMap.load(from: Data(#"{"type": "Feature"}"#.utf8))) { error in
             XCTAssertEqual(error as? VenueBaseMap.LoadError, .notAFeatureCollection)
