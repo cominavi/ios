@@ -85,7 +85,7 @@ enum SharedPlanBoardRows {
         context: Context
     ) -> SharedPlanItemRowData {
         let id = itemID(wcID: circle.key.wcID, hash: item.hash)
-        let status = SharedPlanText.status(item.status, in: board)
+        let status = SharedPlanText.status(of: item, in: board)
         let editable = context.canEdit && !circle.isCombining
         let statusText = circle.isCombining
             ? String(localized: "Combining…", table: "SharedPlans", comment: "Status of a circle's items while two copies of the circle are combined")

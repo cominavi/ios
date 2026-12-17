@@ -170,10 +170,10 @@ struct SharedPlanItemSheet: View {
                     Image(systemName: SharedPlanText.glyph(for: item.status).systemName)
                         .foregroundStyle(glyphColor(item.status))
                     if dynamicTypeSize.isAccessibilitySize {
-                        Text(verbatim: SharedPlanText.status(item.status, in: board))
+                        Text(verbatim: SharedPlanText.status(of: item, in: board))
                             .font(.headline)
                     } else {
-                        Text(verbatim: SharedPlanText.status(item.status, in: board))
+                        Text(verbatim: SharedPlanText.status(of: item, in: board))
                             .font(.headline)
                             .lineLimit(2, reservesSpace: true)
                     }
@@ -339,9 +339,12 @@ struct SharedPlanItemSheet: View {
         let candidates = board.members.values
             .filter { $0.isActive && $0.userID != me }
             .sorted { $0.colorIndex < $1.colorIndex }
-        if needsBuyer || othersBuying || iAmBuying {
+        // Put on Someone's List needs someone else in the plan; without a
+        // row the section would be a bare header (owner feedback 2026-12-18).
+        let canPutOnList = needsBuyer && !candidates.isEmpty
+        if canPutOnList || othersBuying || iAmBuying {
             Section {
-                if needsBuyer, !candidates.isEmpty {
+                if canPutOnList {
                     Menu {
                         ForEach(candidates) { member in
                             Button {

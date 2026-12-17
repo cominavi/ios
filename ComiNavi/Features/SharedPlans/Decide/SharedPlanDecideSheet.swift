@@ -359,7 +359,7 @@ struct SharedPlanDecideSheet: View {
         guard let board = model.board, let wcID = settled.wcID, let hash = settled.itemHash,
               let item = board.item(wcID: wcID, hash: hash)
         else { return nil }
-        return SharedPlanText.status(item.status, in: board)
+        return SharedPlanText.status(of: item, in: board)
     }
 
     /// The newest change to this circle since the question appeared names

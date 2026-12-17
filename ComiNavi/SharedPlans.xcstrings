@@ -48,7 +48,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "・%2$lld個中%1$lld個買えた"
+            "value" : "・%2$lldつ中%1$lldつ買えた"
           }
         },
         "ko" : {
@@ -3128,7 +3128,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@が買う予定だった%2$lld点は募集中に戻ります。"
+            "value" : "%1$@が買う予定だった%2$lld点は買う人未定に戻ります。"
           }
         },
         "ko" : {
@@ -3140,13 +3140,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@原本要买 %2$lld 项，需要重新找人买"
+            "value" : "%1$@原本要买 %2$lld 项，现在没人买了"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@原本要買 %2$lld 項，需要重新找人買"
+            "value" : "%1$@原本要買 %2$lld 項，現在沒人買了"
           }
         }
       }
@@ -3268,7 +3268,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@・%3$lld個中%2$lld個買えた"
+            "value" : "%1$@・%3$lldつ中%2$lldつ買えた"
           }
         },
         "ko" : {
@@ -10514,25 +10514,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "買う人募集"
+            "value" : "買う人未定"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "구매자 모집"
+            "value" : "구매자 미정"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "待认领"
+            "value" : "没人买"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "待認領"
+            "value" : "沒人買"
           }
         }
       }
@@ -10549,25 +10549,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "買う人募集中"
+            "value" : "買う人未定"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "구매자 모집 중"
+            "value" : "구매자 미정"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "待认领"
+            "value" : "还没人买"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "待認領"
+            "value" : "還沒人買"
           }
         }
       }
@@ -10584,130 +10584,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "募集中（%@は退出）"
+            "value" : "買う人未定（%@が退出）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "구매자 모집 중(%@ 님 나감)"
+            "value" : "구매자 미정(%@ 님 나감)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "待认领（%@已退出）"
+            "value" : "还没人买（%@已退出）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "待認領（%@已退出）"
-          }
-        }
-      }
-    },
-    "Needs a buyer for %@" : {
-      "comment" : "Item status: this person's want has no buyer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs a buyer for %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の分は募集中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 님 몫 구매자 모집 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@的份待认领"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@的份待認領"
-          }
-        }
-      }
-    },
-    "Needs a buyer for %lld people" : {
-      "comment" : "Item status: several people's wants have no buyer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs a buyer for %lld people"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld人分は募集中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld명 몫 구매자 모집 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 人的份待认领"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 人的份待認領"
-          }
-        }
-      }
-    },
-    "Needs a buyer for you" : {
-      "comment" : "Item status: your want has no buyer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs a buyer for you"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自分の分は募集中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내 몫 구매자 모집 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的份待认领"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的份待認領"
+            "value" : "還沒人買（%@已退出）"
           }
         }
       }
@@ -11237,6 +11132,111 @@
         }
       }
     },
+    "No buyer yet" : {
+      "comment" : "Item status: nobody is buying one or more copies",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No buyer yet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買う人未定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매자 미정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没人买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒人買"
+          }
+        }
+      }
+    },
+    "No buyer yet for %lld of %lld" : {
+      "comment" : "Item status: this many of the wanted copies have no buyer; the arguments are counts",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No buyer yet for %1$lld of %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lldつ中%1$lldつ買う人未定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld개 중 %1$lld개 구매자 미정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 份中有 %1$lld 份还没人买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 份中有 %1$lld 份還沒人買"
+          }
+        }
+      }
+    },
+    "No buyer yet for all %lld" : {
+      "comment" : "Item status: none of the wanted copies has a buyer; the argument is a count of two or more",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No buyer yet for all %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldつとも買う人未定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 모두 구매자 미정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 份都还没人买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 份都還沒人買"
+          }
+        }
+      }
+    },
     "No circles match “%@”." : {
       "comment" : "Add to Plan: nothing matches the search; the argument is the search text",
       "localizations" : {
@@ -11338,41 +11338,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前沒人欠錢"
-          }
-        }
-      }
-    },
-    "Nobody's buying yet" : {
-      "comment" : "Item status: no want has a buyer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nobody's buying yet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "買う人募集中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 사는 사람이 없어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没人认领"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒人認領"
           }
         }
       }
@@ -14386,25 +14351,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "買う人募集を表示"
+            "value" : "買う人未定を表示"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "구매자 모집 보기"
+            "value" : "구매자 미정 보기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示待认领"
+            "value" : "显示没人买的"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顯示待認領"
+            "value" : "顯示沒人買的"
           }
         }
       }
@@ -14771,7 +14736,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完売・%2$lld個中%1$lld個買えた"
+            "value" : "完売・%2$lldつ中%1$lldつ買えた"
           }
         },
         "ko" : {
@@ -15331,25 +15296,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "募集中のアイテムで「自分が買う」をタップします。"
+            "value" : "買う人未定のアイテムで「自分が買う」をタップします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "구매자 모집 중인 아이템에서 ‘내가 살게요’를 탭하세요."
+            "value" : "구매자 미정인 아이템에서 ‘내가 살게요’를 탭하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在待认领的物品上点按“我来买”"
+            "value" : "在还没人买的物品上点按“我来买”"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在待認領的物品上點按「我來買」"
+            "value" : "在還沒人買的物品上點按「我來買」"
           }
         }
       }
@@ -16505,40 +16470,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這裡想要的"
-          }
-        }
-      }
-    },
-    "Wanted by" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wanted by"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "欲しい人"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "원하는 사람"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想要的人"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想要的人"
           }
         }
       }
@@ -17932,25 +17863,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここで買う予定の%lld点が募集中に戻ります。"
+            "value" : "ここで買う予定の%lld点は買う人未定に戻ります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "여기서 살 예정이던 %lld개가 다시 구매자 모집 중이 돼요."
+            "value" : "여기서 살 예정이던 %lld개가 다시 구매자 미정이 돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你在这里要买的 %lld 件将重新待认领"
+            "value" : "你在这里要买的 %lld 件将变回没人买"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你在這裡要買的 %lld 件將重新待認領"
+            "value" : "你在這裡要買的 %lld 件將變回沒人買"
           }
         }
       }
@@ -18037,25 +17968,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@で買う予定の物が募集中に戻りました"
+            "value" : "%@で買う予定の物は買う人未定に戻りました"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@에서 살 예정이던 것이 다시 구매자 모집 중이에요"
+            "value" : "%@에서 살 예정이던 것이 다시 구매자 미정이에요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你在 %@ 要买的东西已重新待认领"
+            "value" : "你在 %@ 要买的东西已变回没人买"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你在 %@ 要買的東西已重新待認領"
+            "value" : "你在 %@ 要買的東西已變回沒人買"
           }
         }
       }

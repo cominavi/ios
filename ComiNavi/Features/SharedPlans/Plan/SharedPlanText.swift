@@ -212,23 +212,30 @@ enum SharedPlanText {
             return sentence
 
         case let .needsBuyer(reason):
-            switch reason {
-            case .nobody:
-                return String(localized: "Nobody's buying yet", table: "SharedPlans", comment: "Item status: no want has a buyer")
-            case let .forRequesters(requesters):
-                if requesters.count == 1 {
-                    if requesters[0] == board.me {
-                        return String(localized: "Needs a buyer for you", table: "SharedPlans", comment: "Item status: your want has no buyer")
-                    }
-                    let who = name(requesters[0], in: board)
-                    return String(localized: "Needs a buyer for \(who)", table: "SharedPlans", comment: "Item status: this person's want has no buyer")
-                }
-                return String(localized: "Needs a buyer for \(requesters.count) people", table: "SharedPlans", comment: "Item status: several people's wants have no buyer")
-            case let .buyerLeft(userID):
+            if case let .buyerLeft(userID) = reason {
                 let who = plainName(userID, in: board)
                 return String(localized: "Needs a buyer (\(who) left)", table: "SharedPlans", comment: "Item status: the buyer left the plan")
             }
+            return String(localized: "No buyer yet", table: "SharedPlans", comment: "Item status: nobody is buying one or more copies")
         }
+    }
+
+    /// The status line of an item, with how many copies have no buyer:
+    /// "No buyer yet for 1 of 4" (§3.3). A status that only says someone's
+    /// copy needs a buyer left people asking how many (owner feedback
+    /// 2026-12-18).
+    static func status(of item: SharedPlanBoard.Item, in board: SharedPlanBoard) -> String {
+        guard case let .needsBuyer(reason) = item.status else { return status(item.status, in: board) }
+        if case .buyerLeft = reason { return status(item.status, in: board) }
+        let open = item.wants.reduce(0) { $0 + $1.unclaimed }
+        let wanted = item.wanted
+        if open < wanted, open > 0 {
+            return String(localized: "No buyer yet for \(open) of \(wanted)", table: "SharedPlans", comment: "Item status: this many of the wanted copies have no buyer; the arguments are counts")
+        }
+        if wanted >= 2 {
+            return String(localized: "No buyer yet for all \(wanted)", table: "SharedPlans", comment: "Item status: none of the wanted copies has a buyer; the argument is a count of two or more")
+        }
+        return status(item.status, in: board)
     }
 
     // MARK: Wants

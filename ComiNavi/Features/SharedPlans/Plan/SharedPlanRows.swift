@@ -12,7 +12,7 @@ struct SharedPlanItemRowData: Equatable {
     }
 
     enum Style: Equatable {
-        /// Tick, name, "Wanted by", status line.
+        /// Tick, name, the wanters, status line.
         case standard
         /// To Buy: tick, name, "for" and the people you buy for (§5.3.2).
         case errand(note: String?)
@@ -77,7 +77,8 @@ struct SharedPlanCircleRowData: Equatable {
 
 /// One component for every list of items: the Plan screen, the Circle
 /// screen and the intro block. About 124 pt at the default size: the name,
-/// a 44 pt "Wanted by" band and a 44 pt status band (§5.3.1).
+/// the wanters band and the status band, each 44 pt with a control and
+/// 30 pt without (§5.3.1).
 struct SharedPlanItemRow: View {
     let data: SharedPlanItemRowData
     var actions = SharedPlanItemRowActions()
@@ -188,7 +189,10 @@ struct SharedPlanItemRow: View {
 
     private var wantedLine: some View {
         band {
-            labelledChips(Text("Wanted by", tableName: "SharedPlans")) {}
+            // The faces and names need no "Wanted by" label: the status
+            // line under them names the buyers (§5.3.1).
+            SharedPlanChipLine(chips: data.chips)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } trailing: {
             if data.showsMeToo {
                 Button {
@@ -224,7 +228,7 @@ struct SharedPlanItemRow: View {
                 .frame(minWidth: 18)
             Text(verbatim: statusWords)
                 .font(.subheadline)
-                .foregroundStyle(.primary)
+                .foregroundStyle(.secondary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
             if data.isUnsent {
@@ -279,7 +283,13 @@ struct SharedPlanItemRow: View {
                     }
                 }
             }
-            .buttonStyle(SharedPlanRowButtonStyle(font: .subheadline.weight(.semibold), isDimmed: isOff(isAllowed)))
+            .buttonStyle(SharedPlanRowButtonStyle(
+                font: .subheadline.weight(.semibold),
+                isDimmed: isOff(isAllowed),
+                // I'll Buy is the row's call to action: an accent capsule,
+                // so it stands apart from the grey Me Too (§5.3.1).
+                isProminent: verb == .illBuy
+            ))
             .accessibilityIdentifier("\(data.id):verb")
         }
     }
@@ -417,6 +427,9 @@ struct SharedPlanBandLayout: Layout {
     var spacing: CGFloat = 8
     var stackedSpacing: CGFloat = 6
     var minHeight: CGFloat = 44
+    /// The height of a band with no control: it needs no 44 pt target, and
+    /// a tall empty band left gaps in the card (owner feedback 2026-12-18).
+    var textOnlyMinHeight: CGFloat = 30
 
     private struct Plan {
         var stacked: Bool
@@ -452,7 +465,8 @@ struct SharedPlanBandLayout: Layout {
             let height = stackedSpacing + plan.leading.height + stackedSpacing + plan.trailing.height
             return CGSize(width: width, height: max(minHeight, height))
         }
-        return CGSize(width: width, height: max(minHeight, plan.leading.height, plan.trailing.height))
+        let floor = plan.trailing.width > 0 ? minHeight : textOnlyMinHeight
+        return CGSize(width: width, height: max(floor, plan.leading.height, plan.trailing.height))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -615,15 +629,21 @@ struct SharedPlanRowButtonStyle: ButtonStyle {
     let font: Font
     /// Drawn as off while still taking its own taps (§5.3.1).
     var isDimmed = false
+    /// Accent text on an accent tint instead of grey.
+    var isProminent = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let isOn = isEnabled && !isDimmed
         configuration.label
             .font(font)
-            .foregroundStyle(isEnabled && !isDimmed ? Color.primary : Color.secondary)
-            .padding(.horizontal, 11)
+            .foregroundStyle(isOn ? (isProminent ? Color.sharedPlanAccentText : Color.primary) : Color.secondary)
+            .padding(.horizontal, 12)
             .frame(minHeight: 30)
-            .background(Color(uiColor: .tertiarySystemFill), in: .capsule)
+            .background(
+                isProminent && isOn ? Color.accentColor.opacity(0.18) : Color(uiColor: .tertiarySystemFill),
+                in: .capsule
+            )
             .opacity(configuration.isPressed ? 0.55 : 1)
             .frame(minHeight: 44)
             .contentShape(.rect)
