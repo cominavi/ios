@@ -140,7 +140,7 @@ struct ProfileRootScreen: View {
                 }
                 .accessibilityIdentifier("profile-storage")
             }
-            if showsTestBuildSection {
+            if showsTestBuildSection, TestBuildSection.isUseful(catalogComiket: eventNumber) {
                 TestBuildSection()
             }
             supportSection

@@ -34,6 +34,13 @@ to its Swift conditions, and the Fastlane lanes set that setting:
 | `fastlane ios replace_app_review` | Never; the lane stops if you pass `test_build_tools:true` |
 | Xcode **Product > Archive**, the `xcodebuild` commands below, Xcode Cloud | No |
 
+The section has one row, **Event Layer**, with the days of Comiket 109
+(`EventLayerComiket.previewComiket`). A choice redraws the map at once
+(`EventLayerPreview`); it no longer waits for the next launch. Profile hides
+the section while the open catalog is that Comiket's own: the map draws its
+layer already, and the catalog's day picker chooses the day, so the row
+would change nothing.
+
 Without the condition, the event layer preview is always off in a TestFlight
 build, whatever StoreKit reports. Debug and Staging builds always have the
 tools.
