@@ -13,20 +13,6 @@ enum SharedPlanMemberColor {
     static func fill(_ index: Int) -> Color {
         SharedPlanMemberIdentity.palette[index % SharedPlanMemberIdentity.palette.count].fill.color
     }
-
-    /// The chip tint: 12% light, 22% dark, 20% with Increase Contrast in
-    /// light mode. Dark mode lightens the hue so it stays visible on the
-    /// dark cell.
-    static func chipTint(_ index: Int, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
-        let entry = SharedPlanMemberIdentity.palette[index % SharedPlanMemberIdentity.palette.count]
-        switch scheme {
-        case .dark:
-            return entry.fill.mixed(withWhite: SharedPlanMemberIdentity.darkModeWhiteMix).color
-                .opacity(contrast == .increased ? 0.32 : 0.22)
-        default:
-            return entry.fill.color.opacity(contrast == .increased ? 0.2 : 0.12)
-        }
-    }
 }
 
 /// The accent used for text, ticks and the bought glyph: olive in light
@@ -93,57 +79,12 @@ struct SharedPlanFace: View {
     private var monogramIsShort: Bool { (member?.monogram.count ?? 1) <= 1 }
 }
 
-/// One wanter on the "Wanted by" line: a display-only capsule with a face,
-/// the name, ×N from two, and a check when their want is bought (§5.3.1).
-struct SharedPlanWantChip: View {
-    let member: SharedPlanBoard.Member?
-    let name: String
-    let quantity: Int
-    let isFullyBought: Bool
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @ScaledMetric(relativeTo: .footnote) private var faceSize: CGFloat = 20
-
-    var body: some View {
-        HStack(spacing: 4) {
-            // A fully bought want shows the row's filled tick in place of
-            // the face, so the chip keeps its width: a tick never folds a
-            // name into "+1" under the finger that made it.
-            if isFullyBought {
-                Image(systemName: "checkmark.circle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(Color.sharedPlanAccentText)
-                    .frame(width: faceSize, height: faceSize)
-                    .accessibilityHidden(true)
-            } else {
-                SharedPlanFace(member: member, size: faceSize)
-            }
-            Text(verbatim: name)
-                .font(.footnote.weight(.semibold))
-                .lineLimit(1)
-            // Given less than its width, the chip shortens the name and
-            // keeps the count.
-            if let suffix = SharedPlanText.quantitySuffix(quantity) {
-                Text(verbatim: suffix)
-                    .font(.footnote.monospacedDigit())
-                    .fixedSize()
-            }
-        }
-        .foregroundStyle(.primary)
-        .padding(.leading, 3)
-        .padding(.trailing, 8)
-        .frame(minHeight: 26)
-        .background(
-            SharedPlanMemberColor.chipTint(member?.colorIndex ?? 6, scheme: colorScheme, contrast: contrast),
-            in: .capsule
-        )
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// The chips of one line: as many as fit, then "+2". Your own chip is
-/// never the hidden one. At accessibility sizes every chip wraps (§5.3.1).
+/// The wanters of an item on one line: their faces, overlapping, then
+/// their names as plain text, "自分 ×2・Ren・Hina" (§5.3.1). No tinted
+/// capsules: a row of colours read as noise (owner feedback 2026-12-18).
+/// A face whose want is bought carries a small tick. Your name comes
+/// first and never leaves the line; the others fold into "+2" when the
+/// names would be cut. At accessibility sizes the names wrap.
 struct SharedPlanChipLine: View {
     struct Chip: Identifiable, Equatable {
         let id: String
@@ -156,24 +97,60 @@ struct SharedPlanChipLine: View {
 
     let chips: [Chip]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var faceSize: CGFloat = 20
+
+    /// At most this many faces; the names still list everyone who fits.
+    private static let maximumFaces = 3
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            SharedPlanFlowLayout(spacing: 6) {
-                ForEach(chips) { chip($0) }
+            VStack(alignment: .leading, spacing: 4) {
+                faces
+                names(chips, hidden: 0)
             }
         } else {
-            ViewThatFits(in: .horizontal) {
-                ForEach(0 ... chips.count, id: \.self) { hidden in
-                    variant(hiding: hidden)
+            HStack(spacing: 8) {
+                faces
+                ViewThatFits(in: .horizontal) {
+                    ForEach(0 ... max(0, chips.count - 1), id: \.self) { hidden in
+                        names(shown(hiding: hidden), hidden: hidden)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    names(shown(hiding: chips.count - 1), hidden: chips.count - 1)
+                        .lineLimit(1)
                 }
             }
         }
     }
 
-    /// The chips with `hidden` of them folded into "+N": the last ones,
-    /// skipping yours.
-    private func variant(hiding hidden: Int) -> some View {
+    private var faces: some View {
+        HStack(spacing: -faceSize * 0.3) {
+            let shownFaces = Array(chips.prefix(Self.maximumFaces))
+            ForEach(Array(shownFaces.enumerated()), id: \.element.id) { index, chip in
+                SharedPlanFace(member: chip.member, size: faceSize)
+                    .padding(1.5)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .circle)
+                    .overlay(alignment: .bottomTrailing) {
+                        if chip.isFullyBought {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: faceSize * 0.5, weight: .bold))
+                                .foregroundStyle(Color.sharedPlanAccentText)
+                                .background(Color(uiColor: .secondarySystemGroupedBackground), in: .circle)
+                                .offset(x: 3, y: 2)
+                        }
+                    }
+                    // Earlier faces sit on top, so a tick on one is never
+                    // under the next face.
+                    .zIndex(Double(shownFaces.count - index))
+            }
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
+    }
+
+    /// The chips with `hidden` of them left out: the last ones, never yours.
+    private func shown(hiding hidden: Int) -> [Chip] {
         var shown = chips
         var removed = 0
         var index = shown.count - 1
@@ -184,24 +161,27 @@ struct SharedPlanChipLine: View {
             }
             index -= 1
         }
-        return HStack(spacing: 6) {
-            ForEach(shown) { chip($0).fixedSize() }
-            if removed > 0 {
-                Text(verbatim: "+\(removed)")
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-            }
-        }
+        return shown
     }
 
-    private func chip(_ chip: Chip) -> some View {
-        SharedPlanWantChip(
-            member: chip.member,
-            name: chip.name,
-            quantity: chip.quantity,
-            isFullyBought: chip.isFullyBought
-        )
+    private func names(_ shown: [Chip], hidden: Int) -> some View {
+        var text = Text(verbatim: "")
+        for (index, chip) in shown.enumerated() {
+            if index > 0 {
+                text = text + Text(verbatim: SharedPlanText.separator).foregroundStyle(.tertiary)
+            }
+            text = text + Text(verbatim: chip.name)
+                .foregroundStyle(chip.isMe ? Color.primary : Color.secondary)
+            if let suffix = SharedPlanText.quantitySuffix(chip.quantity) {
+                text = text + Text(verbatim: " " + suffix)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if hidden > 0 {
+            text = text + Text(verbatim: " +\(hidden)").foregroundStyle(.secondary)
+        }
+        return text.font(.footnote.weight(.medium))
     }
 }
 
