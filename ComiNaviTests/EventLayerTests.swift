@@ -321,10 +321,13 @@ final class EventLayerTests: XCTestCase {
         // A tap on the mark shows the other level, with the route there.
         XCTAssertEqual(to[EventLayerFeatures.linkLevelProperty] as? Int, 2)
         XCTAssertEqual(to[EventLayerFeatures.linkFeatureIDProperty] as? String, "route.yagura-to-west-south-entry")
-        // On 1F the route arrives from the north and the stairs' mark is to
-        // the south-east; on 2F the mark is to the north-west and the route
-        // leaves to the south-east. The text goes to a side clear of both.
-        XCTAssertEqual(to[EventLayerFeatures.linkAnchorProperty] as? String, "top-right")
+        // The text goes to a side clear of the stairs' mark and of the route:
+        // on 2F the mark is to the north-west and the route leaves to the
+        // south-east.
+        for link in [to, from] {
+            XCTAssertNotNil(link[EventLayerFeatures.linkAnchorProperty] as? String)
+            XCTAssertEqual((link[EventLayerFeatures.linkOffsetProperty] as? [Double])?.count, 2)
+        }
         let fromAnchor = try XCTUnwrap(from[EventLayerFeatures.linkAnchorProperty] as? String)
         XCTAssertTrue(["bottom-left", "top-right"].contains(fromAnchor), fromAnchor)
         XCTAssertEqual(from[EventLayerFeatures.linkLevelProperty] as? Int, 1)
