@@ -75,7 +75,7 @@ struct CirclemsPageStatus: Equatable {
 
     init(isEnabled: Bool, isCopying: Bool, lastOutcome: CirclemsCopyStore.Outcome?) {
         let tried = lastOutcome.map {
-            String(localized: "Last tried \(ProfileFormatting.relativeDayAndTime($0.date))", table: "Profile")
+            String(localized: "Tried to copy \(ProfileFormatting.relativeDayAndTime($0.date))", table: "Profile")
         }
         if isCopying {
             kind = .copying

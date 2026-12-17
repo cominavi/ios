@@ -72,7 +72,7 @@ final class CirclemsPageStatusTests: XCTestCase {
         XCTAssertEqual(status.tone, .warning)
         XCTAssertEqual(status.headline, "Couldn't connect to Circle.ms")
         XCTAssertEqual(status.detail, CirclemsCopyStore.FailureReason.circlemsConnection.text)
-        XCTAssertEqual(status.footnote, "Last tried \(ProfileFormatting.relativeDayAndTime(now))")
+        XCTAssertEqual(status.footnote, "Tried to copy \(ProfileFormatting.relativeDayAndTime(now))")
         XCTAssertEqual(status.signIn, .offered)
         XCTAssertTrue(status.offersCopyNow)
     }
@@ -98,7 +98,7 @@ final class CirclemsPageStatusTests: XCTestCase {
         XCTAssertEqual(status.tone, .warning)
         XCTAssertEqual(status.headline, "The last copy didn't finish")
         XCTAssertEqual(status.detail, CirclemsCopyStore.FailureReason.offline.text)
-        XCTAssertEqual(status.footnote, "Last tried \(ProfileFormatting.relativeDayAndTime(now))")
+        XCTAssertEqual(status.footnote, "Tried to copy \(ProfileFormatting.relativeDayAndTime(now))")
         XCTAssertEqual(status.signIn, .none)
 
         // A result stored before reasons were recorded still says something.

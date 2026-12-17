@@ -1489,7 +1489,7 @@ final class CominaviServiceClientTests: XCTestCase {
         } catch FollowingImportAPIError.invalidResponse {
             XCTAssertEqual(
                 FollowingImportAPIError.invalidResponse.localizedDescription,
-                "The import service returned an invalid response."
+                "The search didn't finish. Try again in a few minutes."
             )
         }
     }

@@ -273,6 +273,76 @@
         }
       }
     },
+    "%@ chose what to keep for a circle" : {
+      "comment" : "Inbox row: a member chose which of two changes made at the same time to a circle stays in the plan. %@ is the member's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ chose what to keep for a circle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がサークルに残す内容を選びました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 서클에 남길 내용을 선택했습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 选择了社团要保留的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 選擇了社團要保留的內容"
+          }
+        }
+      }
+    },
+    "%@ chose what to keep for a purchase" : {
+      "comment" : "Inbox row: a member chose which of two changes made at the same time to a purchase stays in the plan. %@ is the member's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ chose what to keep for a purchase"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が購入物に残す内容を選びました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 님이 구매 항목에 남길 내용을 선택했습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 选择了购买项目要保留的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 選擇了購買項目要保留的內容"
+          }
+        }
+      }
+    },
     "%@ edited a circle memo" : {
       "localizations" : {
         "en" : {
@@ -509,74 +579,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 移除了一個購買項目"
-          }
-        }
-      }
-    },
-    "%@ resolved a circle conflict" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ resolved a circle conflict"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@がサークルの競合を解決しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 님이 서클 충돌을 해결했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 解决了一个社团冲突"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 解決了一個社團衝突"
-          }
-        }
-      }
-    },
-    "%@ resolved a purchase conflict" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ resolved a purchase conflict"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@が購入物の競合を解決しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 님이 구매 항목 충돌을 해결했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 解决了一个购买项目冲突"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 解決了一個購買項目衝突"
           }
         }
       }
@@ -834,48 +836,37 @@
         }
       }
     },
-    "%lld changes haven't been sent yet and will be lost." : {
+    "%lld changes haven't reached ComiNavi yet. Signing out loses them." : {
+      "comment" : "Sign Out sheet: a warning when changes made on this iPhone have not reached the ComiNavi server.",
       "localizations" : {
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld change hasn't been sent yet and will be lost."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld changes haven't been sent yet and will be lost."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld changes haven't reached ComiNavi yet. Signing out loses them."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未送信の変更が%lld件あり、失われます。"
+            "value" : "%lld件の変更がまだComiNaviに届いていません。ログアウトすると失われます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아직 보내지 않은 변경 사항 %lld개가 사라집니다."
+            "value" : "%lld개의 변경 사항이 아직 ComiNavi에 전달되지 않았습니다. 로그아웃하면 사라집니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有 %lld 项更改尚未发送，将会丢失"
+            "value" : "有 %lld 项更改尚未送达 ComiNavi，退出登录后将丢失"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有 %lld 項變更尚未傳送，將會遺失"
+            "value" : "有 %lld 項變更尚未送達 ComiNavi，登出後將會遺失"
           }
         }
       }
@@ -1946,6 +1937,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線 · 地址"
+          }
+        }
+      }
+    },
+    "Discard your new name?" : {
+      "comment" : "Needs Your Attention: asks before the new name that ComiNavi could not save is thrown away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard your new name?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい名前を破棄しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 이름을 버릴까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要放弃新的名字吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要放棄新的名字嗎？"
+          }
+        }
+      }
+    },
+    "Discard your new photo?" : {
+      "comment" : "Needs Your Attention: asks before the new photo that ComiNavi could not save is thrown away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard your new photo?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい写真を破棄しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 사진을 버릴까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要放弃新的照片吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要放棄新的照片嗎？"
           }
         }
       }
@@ -3963,40 +4024,6 @@
         }
       }
     },
-    "Discard the unsent change?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discard the unsent change?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未送信の変更を破棄しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보내지 않은 변경 사항을 버리시겠습니까?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要放弃未发送的更改吗？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要放棄未傳送的變更嗎？"
-          }
-        }
-      }
-    },
     "Discard these favorite changes?" : {
       "localizations" : {
         "en" : {
@@ -4843,40 +4870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次複製 %@"
-          }
-        }
-      }
-    },
-    "Last tried %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last tried %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終試行 %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마지막 시도 %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次尝试 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次嘗試 %@"
           }
         }
       }
@@ -8630,6 +8623,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天 %@"
+          }
+        }
+      }
+    },
+    "Tried to copy %@" : {
+      "comment" : "Copy Favorites to Circle.ms: when the last copy was tried. %@ is a day and time such as 'Yesterday 14:02'.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tried to copy %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にコピーを試しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 복사를 시도했습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@尝试过复制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@嘗試過複製"
           }
         }
       }

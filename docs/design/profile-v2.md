@@ -186,7 +186,7 @@ Account's Sign Out opens a small sheet, as tall as its content (`.height` detent
 - **One card** of rows, each a glyph on the first line, the title and an optional `.subheadline` secondary line, with separators that start under the text:
   - `checkmark.icloud` green: "Your plans and favorites stay in your account" / 「プランとお気に入りはアカウントに残ります」, "Sign in again, here or on another device, to pick up where you left off."
   - `iphone` secondary: "Copies on this iPhone are removed" / 「このiPhone上のコピーは削除されます」.
-  - Only when there are unsent profile changes, `exclamationmark.triangle.fill` orange: "2 changes haven't been sent yet and will be lost." / 「未送信の変更が2件あり、失われます。」
+  - Only when there are unsent profile changes, `exclamationmark.triangle.fill` orange: "2 changes haven't reached ComiNavi yet. Signing out loses them." / 「2件の変更がまだComiNaviに届いていません。ログアウトすると失われます。」
 - **Bottom**: **Sign Out** / 「ログアウト」, a large destructive button (`ActionButtonStyle(role: .destructive, size: .large)`: red text on a pale red fill, 50 pt), pinned under the card.
 - Signing out runs in the sheet: the button reads "Signing Out…" with a spinner and is off, and the sheet can't be closed. A failure shows its sentence in red under the button, which then reads **Try Again**. Success closes the sheet and Account; while the sheet slides away it keeps the avatar, the "Signed in as" line, the unsent row and "Signing Out…" as they were when the button was tapped.
 
@@ -280,9 +280,9 @@ At accessibility sizes the header is only the sentence, leading-aligned, before 
    | On, after a copy | same | "Copying is on" | "Last copied Today 14:02" / 「最終コピー 今日 14:02」 | "3 added, 1 updated" / 「3件追加、1件更新」 |
    | Off | `pause.circle.fill`, secondary | "Copying is off" / 「コピーはオフ」 | "Turn it on below, or copy once with Copy Now.", or the last copy as above | the last copy's counts, if any |
    | A copy running | `arrow.triangle.2.circlepath.circle.fill`, accent, turning | "Copying to Circle.ms…" / 「Circle.msにコピー中…」 | "This takes a few seconds." | — |
-   | Circle.ms refused the connection (`provider_credential_unavailable`) | `exclamationmark.triangle.fill`, orange | "Couldn't connect to Circle.ms" / 「Circle.msに接続できませんでした」 | "Try Copy Now later. If this keeps happening, sign in again." / 「しばらくしてから「今すぐコピー」をお試しください。続く場合は再ログインしてください。」 | "Last tried Today 14:02" / 「最終試行 今日 14:02」 |
+   | Circle.ms refused the connection (`provider_credential_unavailable`) | `exclamationmark.triangle.fill`, orange | "Couldn't connect to Circle.ms" / 「Circle.msに接続できませんでした」 | "Try Copy Now later. If this keeps happening, sign in again." / 「しばらくしてから「今すぐコピー」をお試しください。続く場合は再ログインしてください。」 | "Tried to copy Today 14:02" / 「今日 14:02にコピーを試しました」 |
    | Circle.ms asked for sign-in | same | "Sign in to Circle.ms again" / 「Circle.msに再ログインしてください」 | "Circle.ms asked you to sign in again. Copying is paused until you do." | — |
-   | Another failure | same | "The last copy didn't finish" / 「前回のコピーは完了しませんでした」 | the reason: "Check your connection, then try Copy Now." / "Sign in to ComiNavi again to copy." / "The copy didn't go through. Try again later." | "Last tried Today 14:02" |
+   | Another failure | same | "The last copy didn't finish" / 「前回のコピーは完了しませんでした」 | the reason: "Check your connection, then try Copy Now." / "Sign in to ComiNavi again to copy." / "The copy didn't go through. Try again later." | "Tried to copy Today 14:02" |
 
    The service's own message is never shown. The headline and the lines change at once, without a crossfade; only the glyph and the picture animate.
 
@@ -389,7 +389,7 @@ Push from the attention row. Inline title "Needs Your Attention" / 「対応が�
 
 | Issue | Text | Actions |
 |---|---|---|
-| Profile change not sent | "Your new name hasn't been saved to ComiNavi yet." / 「新しい名前がまだComiNaviに保存されていません。」 | **Try Again** / 「もう一度試す」; **Discard Change…** / 「変更を破棄…」 (red; asks in place, §1.7: "Discard the unsent change?", "Your name stays as ComiNavi last saved it." or "Your photo stays as ComiNavi last saved it.", **Cancel** / **Discard Change**). While the session has ended, **Sign In Again** / 「再ログイン」 opens the sign-in sheet in place of Try Again, and signing in sends the change; such a change is listed even offline. |
+| Profile change not sent | "Your new name hasn't been saved to ComiNavi yet." / 「新しい名前がまだComiNaviに保存されていません。」 | **Try Again** / 「もう一度試す」; **Discard Change…** / 「変更を破棄…」 (red; asks in place, §1.7: "Discard your new name?" / 「新しい名前を破棄しますか？」 (for a photo, "Discard your new photo?"), "Your name stays as ComiNavi last saved it." or "Your photo stays as ComiNavi last saved it.", **Cancel** / **Discard Change**). While the session has ended, **Sign In Again** / 「再ログイン」 opens the sign-in sheet in place of Try Again, and signing in sends the change; such a change is listed even offline. |
 | Favorite change rejected (quarantined) | "3 favorite changes for C104 couldn't be saved." / 「C104のお気に入りの変更3件を保存できませんでした。」 + the circles' names (up to 3, then "and 2 more"); footer "Report a Problem in Profile sends the details to ComiNavi." | **Discard Changes…** (the service rejected them, and there is no way to resend a quarantined change; asks in place, §1.7: "Discard these favorite changes?", "Your favorites stay as ComiNavi last saved them.") |
 | Circle.ms needs sign-in | "Circle.ms asked you to sign in again. Copying favorites is paused." / 「Circle.msの再ログインが必要です。お気に入りのコピーは停止中です。」 | **Sign In Again** (pushes the Circle.ms page) |
 | Notifications not allowed while you're in plans: never asked | "Turn on notifications to hear when friends buy your items." / 「通知をオンにすると、友達が買ってくれたときにお知らせが届きます。」 | **Turn On** (asks); **Don't Remind Me** |

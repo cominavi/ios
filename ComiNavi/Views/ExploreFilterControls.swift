@@ -122,7 +122,7 @@ struct ExploreFilterForm: View {
             }
 
             Section("Your plan") {
-                ExploreExpandedFilterField(title: "Saved") {
+                ExploreExpandedFilterField(title: "Favorites") {
                     ExploreFilterFlowLayout(verticalSpacing: ExploreFilterFlowLayout.chipRowSpacing) {
                         ForEach(ExploreFavoriteFilter.allCases) { filter in
                             ExploreFilterChoice(

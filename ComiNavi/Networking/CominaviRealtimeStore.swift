@@ -20,7 +20,7 @@ struct SharedPlanExternalCircleState: Equatable, Identifiable, Sendable {
         case ("presence", "closed"): String(localized: "Circle closed")
         case ("attendance", "absent"): String(localized: "Withdrawn")
         case ("attendance", "attending"): String(localized: "Attending")
-        default: String(localized: "External update")
+        default: String(localized: "Status update")
         }
     }
 }

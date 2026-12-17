@@ -40,14 +40,14 @@ enum FollowingImportAPIError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .notLoggedIn:
-      String(localized: "Log in to ComiNavi before importing X followings.")
+      String(localized: "Sign in to ComiNavi to search.", table: "Profile")
     case .invalidResponse:
-      String(localized: "The import service returned an invalid response.")
+      String(localized: "The search didn't finish. Try again in a few minutes.", table: "Profile")
     case .server(let code, let message, _):
       if code == "twitter_following_limit_exceeded" {
         String(
-          localized:
-          "This X account follows more than 5,000 people. ComiNavi can import up to 5,000 accounts."
+          localized: "This account follows more than 5,000 accounts, more than a search can check.",
+          table: "Profile"
         )
       } else {
         message

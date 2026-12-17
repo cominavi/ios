@@ -260,7 +260,7 @@ private struct ToolboxEditionNotice: View {
             Text("\(edition.shortName) notices")
         } footer: {
             Text(
-                "Checked against official posts on \(verifiedDate). Check live notices again before you travel."
+                "Official information as of \(verifiedDate). Check the latest notices before you travel."
             )
         }
         .accessibilityIdentifier("toolbox-edition-notice")

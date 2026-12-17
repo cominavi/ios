@@ -520,7 +520,7 @@ struct IssueReportScreen: View {
         // No icons: the rows above have none, and the text lines up
         // (review of cominavi/ios#242).
         Text("App version, device model, and operating system")
-        Text("Recent app actions and network breadcrumbs")
+        Text("Recent app actions and connections")
 
         Text("Passwords, authentication tokens, and catalog contents are not included. A screenshot is attached only when you choose one.")
             .font(.meta)
@@ -539,7 +539,7 @@ struct IssueReportScreen: View {
                     .foregroundStyle(Color.accentColor)
                 Text("Report queued")
                     .font(.sectionTitle)
-                Text("Thanks. Your report and diagnostics have been queued for delivery.")
+                Text("Thanks. Your report reaches ComiNavi now, or as soon as you're online.")
                     .foregroundStyle(.secondary)
                     .wrapsFully()
             }

@@ -19,7 +19,7 @@ enum GoogleAuthenticationFlowError: LocalizedError, Equatable {
         case .persistenceFailed:
             String(localized: "We could not securely save the Sign in with Google request.")
         case .committedOrUnknown:
-            String(localized: "We are confirming the Sign in with Google result. No new sign-in was started.")
+            String(localized: "Sign in with Google is still finishing. Wait a moment, then try again.")
         }
     }
 }

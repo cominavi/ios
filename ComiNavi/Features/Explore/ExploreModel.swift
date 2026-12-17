@@ -81,9 +81,9 @@ enum ExploreFavoriteFilter: String, CaseIterable, Identifiable, Sendable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .all: "All save states"
-        case .saved: "Saved only"
-        case .notSaved: "Not saved"
+        case .all: "All circles"
+        case .saved: "Favorites only"
+        case .notSaved: "Not in favorites"
         }
     }
 
@@ -91,8 +91,8 @@ enum ExploreFavoriteFilter: String, CaseIterable, Identifiable, Sendable {
     var choiceTitle: LocalizedStringResource {
         switch self {
         case .all: "All"
-        case .saved: "Saved only"
-        case .notSaved: "Not saved"
+        case .saved: "Favorites only"
+        case .notSaved: "Not in favorites"
         }
     }
 }
