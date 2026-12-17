@@ -282,7 +282,7 @@ struct MapView: View {
         }
 
         do {
-            guard try await model.showSharedLocation(location) else {
+            guard try await state.showSharedLocation(location) else {
                 sharedLocationInbox.fail(request.id, with: .locationUnavailable)
                 return
             }

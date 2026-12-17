@@ -508,7 +508,12 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             case .venue(let venue):
                 renderer.requestVenue(venue.id)
                 onSelectVenue(venue.id)
-            case .table(let table, let subspace):
+            case .table(let table, let subspace, let mapID):
+                // A table in another hall opens at once: that hall becomes
+                // the shown one, with no camera move.
+                if renderer.adoptVenue(mapID) {
+                    onSelectVenue(mapID)
+                }
                 onSelectTable(table, subspace)
             }
         }
@@ -2366,7 +2371,9 @@ final class UnifiedBigSightScene: SKScene {
     enum Hit {
         case userLocation
         case venue(BigSightVenuePlacement)
-        case table(CatalogMapTable, Int)
+        /// A table, the subspace under the finger, and the hall that holds
+        /// the table.
+        case table(CatalogMapTable, Int, mapID: Int)
     }
 
     struct LocationHit {
@@ -2411,6 +2418,8 @@ final class UnifiedBigSightScene: SKScene {
 
     private(set) var scope: MapScreenModel.Scope = .campus
     private(set) var selectedMapID: Int?
+    /// The table whose circle sheet is open.
+    private var selectedTableID: CatalogMapTable.ID?
     /// The level MapLibre shows. The scene draws and hit-tests only the
     /// tables on it: its overlays (selection, search
     /// highlights, favourites, plan circles, genres, artwork, the
@@ -2836,6 +2845,7 @@ final class UnifiedBigSightScene: SKScene {
         self.scope = scope
         self.selectedMapID = scope == .venue ? selectedMapID : nil
         self.venueLevel = venueLevel
+        self.selectedTableID = selectedTableID
         isSearchActive = searchActive
         searchMatchedVenueIDs = searchActive ? Set(searchMatches.map(\.mapID)) : []
         let matchCounts =
@@ -3086,27 +3096,59 @@ final class UnifiedBigSightScene: SKScene {
         focusVenue(mapID: mapID, animated: true)
     }
 
+    /// From this zoom a tap on a table opens it, in every hall. Below it a
+    /// tap on a hall fits that hall.
+    static let tableHitZoomFactor: CGFloat = 12
+
+    /// What a tap at a view point opens. At table zoom it is the table under
+    /// the finger in any hall, whichever hall the chip shows: the chip only
+    /// tells where the camera is and never gates a tap
+    /// (cominavi/cominavi#107 W3.1). A tap between tables there opens
+    /// nothing. Below table zoom a tap on another hall fits it.
     func hit(at viewPoint: CGPoint, in view: SKView, prefersTable: Bool = false) -> Hit? {
         if isUserMarker(at: viewPoint, in: view) {
             return .userLocation
         }
-        for (venue, campusPoint) in venueHits(at: viewPoint, in: view) {
-            let isSelectedVenue = scope == .venue && venue.id == selectedMapID
+        let hits = venueHits(at: viewPoint, in: view)
+        if prefersTable || zoomFactor >= Self.tableHitZoomFactor {
             // With the vector map each table is placed by its own hall's
             // registration, so the table is found in campus coordinates.
-            if prefersTable || (isSelectedVenue && zoomFactor >= 12),
-                let hit = venue.table(atCampus: campusPoint, level: venueLevel)
-            {
-                return .table(hit.table, subspace(at: hit.localPoint, table: hit.table, scene: venue.scene))
+            // The bounds of two halls can overlap: ask each in turn.
+            for (venue, campusPoint) in hits {
+                if let hit = venue.table(atCampus: campusPoint, level: venueLevel) {
+                    return .table(
+                        hit.table,
+                        subspace(at: hit.localPoint, table: hit.table, scene: venue.scene),
+                        mapID: venue.id
+                    )
+                }
             }
-            // Once a venue is open, empty-space taps should not unexpectedly
-            // zoom all the way back out to its fitted bounds.
-            if isSelectedVenue {
-                return nil
-            }
-            return .venue(venue)
+            if !prefersTable { return nil }
         }
-        return nil
+        guard let venue = hits.first?.venue else { return nil }
+        // Once a venue is open, empty-space taps should not unexpectedly
+        // zoom all the way back out to its fitted bounds.
+        if scope == .venue, venue.id == selectedMapID {
+            return nil
+        }
+        return .venue(venue)
+    }
+
+    /// Makes a hall the shown one without a camera move: the hall of a
+    /// table that a tap opened, or the hall under a camera at rest. The
+    /// next `update` takes the model's matching scope as its own. False
+    /// when the hall is already the shown one.
+    @discardableResult
+    func adoptVenue(_ mapID: Int) -> Bool {
+        guard scope != .venue || selectedMapID != mapID else { return false }
+        setNeedsRender()
+        requestedScopeInternally = true
+        scope = .venue
+        selectedMapID = mapID
+        venueFitMapID = nil
+        // The circle artwork follows the shown hall.
+        scheduleViewportUpdate(immediate: true)
+        return true
     }
 
     func userMarkerViewPoint(in view: SKView) -> CGPoint? {
@@ -4116,15 +4158,41 @@ final class UnifiedBigSightScene: SKScene {
             onSemanticScopeChange?(.campus, nil)
             return
         }
-        guard zoomFactor >= 2.4, scope == .campus else { return }
+        guard zoomFactor >= 2.4 else { return }
+        // In a hall the chip follows the hall under the middle of the view
+        // when the camera comes to rest, with no camera move
+        // (cominavi/cominavi#107 W3.2). An open circle sheet keeps its
+        // hall.
+        if scope == .venue, selectedTableID != nil { return }
         let campusPoint = UnifiedMapProjection.campusPoint(fromScene: mapCamera.position)
-        guard
-            let venue = campus.venues.first(where: { $0.contains(campusPoint: campusPoint) })
-        else { return }
-        requestedScopeInternally = true
-        scope = .venue
-        selectedMapID = venue.id
+        guard let venue = venue(nearestTo: campusPoint), adoptVenue(venue.id) else { return }
         onSemanticScopeChange?(.venue, venue.id)
+    }
+
+    /// The farthest the middle of the view may be from a hall's nearest
+    /// table for the chip to take that hall, in campus metres. Farther, on
+    /// a plaza or a road, the chip keeps its hall.
+    static let hallFollowReach: CGFloat = 30
+
+    /// The hall whose nearest table on the shown level is the nearest to a
+    /// campus point, within `hallFollowReach`. The bounds of the catalog
+    /// maps overlap, so the nearest table decides, not the bounds.
+    func venue(nearestTo campusPoint: CGPoint) -> BigSightVenuePlacement? {
+        var nearest: (venue: BigSightVenuePlacement, distance: CGFloat)?
+        for venue in campus.venues where venue.contains(campusPoint: campusPoint) {
+            guard let hit = venue.nearestTable(toCampus: campusPoint, level: venueLevel),
+                let transform = venue.transform(for: hit.table.id)
+            else { continue }
+            let rect = CGRect(origin: hit.table.origin, size: venue.scene.tableSize)
+                .applying(transform)
+            let dx = max(rect.minX - campusPoint.x, 0, campusPoint.x - rect.maxX)
+            let dy = max(rect.minY - campusPoint.y, 0, campusPoint.y - rect.maxY)
+            let distance = hypot(dx, dy)
+            if distance <= Self.hallFollowReach, distance < nearest?.distance ?? .infinity {
+                nearest = (venue, distance)
+            }
+        }
+        return nearest?.venue
     }
 
     private func dynamicFingerprint(
