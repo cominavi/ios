@@ -1642,6 +1642,111 @@
         }
       }
     },
+    "Circles, their spaces and cuts, and your favorites, from the Comike Web Catalog of Circle.ms." : {
+      "comment" : "Licenses > Data: what comes from the Comike Web Catalog.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circles, their spaces and cuts, and your favorites, from the Comike Web Catalog of Circle.ms."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル、スペース、サークルカット、お気に入りは、Circle.msのコミケWebカタログから取得しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클, 스페이스, 서클 컷과 즐겨찾기는 Circle.ms의 코미케Web카탈로그에서 가져옵니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社团、摊位、社团图和收藏来自 Circle.ms 的 Comike Web Catalog"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社團、攤位、社團圖和收藏來自 Circle.ms 的 Comike Web Catalog"
+          }
+        }
+      }
+    },
+    "Comic Market Committee" : {
+      "comment" : "Licenses > Data: コミックマーケット準備会, source of the event layer on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comic Market Committee"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミックマーケット準備会"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코믹마켓 준비회"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comic Market 筹备会"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comic Market 籌備會"
+          }
+        }
+      }
+    },
+    "Comike Web Catalog" : {
+      "comment" : "Licenses > Data: the circle catalog of Circle.ms, by the name its developer guideline asks for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comike Web Catalog"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミケWebカタログ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코미케Web카탈로그"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comike Web Catalog"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comike Web Catalog"
+          }
+        }
+      }
+    },
     "Comiket %lld" : {
       "comment" : "Profile > Test Build: under Event Layer, the Comiket whose layer it draws. %lld is the Comiket number, such as 109.",
       "localizations" : {
@@ -1673,6 +1778,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comiket %lld"
+          }
+        }
+      }
+    },
+    "Comiket and Circle.ms are not responsible for problems in ComiNavi. Features that use Circle.ms work only with a Comike Web Catalog account on the paid Gold plan." : {
+      "comment" : "Licenses > Data footer: two statements that the Circle.ms developer guideline requires.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket and Circle.ms are not responsible for problems in ComiNavi. Features that use Circle.ms work only with a Comike Web Catalog account on the paid Gold plan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNaviの不具合について、コミケットおよびCircle.msは一切の責任を負いません。Circle.msを利用する機能は、コミケWebカタログの有料プラン（Gold会員）のアカウントでのみ利用できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi의 문제에 대해 Comiket 및 Circle.ms는 책임을 지지 않습니다. Circle.ms를 이용하는 기능은 코미케Web카탈로그 유료 플랜(Gold 회원) 계정에서만 이용할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket 和 Circle.ms 对 ComiNavi 的问题不承担任何责任。使用 Circle.ms 的功能仅适用于 Comike Web Catalog 付费方案（Gold 会员）的账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiket 和 Circle.ms 對 ComiNavi 的問題不承擔任何責任。使用 Circle.ms 的功能僅適用於 Comike Web Catalog 付費方案（Gold 會員）的帳號"
+          }
+        }
+      }
+    },
+    "ComiNavi is built with these open-source projects." : {
+      "comment" : "Licenses: footer of the open-source list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi is built with these open-source projects."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNaviは次のオープンソースプロジェクトを使用しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi는 다음 오픈 소스 프로젝트를 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 使用了以下开源项目"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 使用了以下開源專案"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "comment" : "Licenses: header of the section that says where the app's data comes from.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料"
           }
         }
       }
@@ -1740,6 +1950,41 @@
         }
       }
     },
+    "Entrances, waiting lines and routes on the map, in ComiNavi's own words, from the official catalog and website. Staff directions on the day take priority." : {
+      "comment" : "Licenses > Data: what comes from the Comic Market Committee (the event layer).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrances, waiting lines and routes on the map, in ComiNavi's own words, from the official catalog and website. Staff directions on the day take priority."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マップの入場口・待機列・順路は、公式カタログと公式サイトの情報をもとにComiNaviがまとめたものです。当日はスタッフの指示を優先してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도의 입구, 대기열, 동선은 공식 카탈로그와 공식 사이트의 정보를 바탕으로 ComiNavi가 정리한 것입니다. 당일에는 스태프의 안내를 우선해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地图上的入口、排队区和路线由 ComiNavi 根据官方场刊和官方网站整理。当天请以工作人员指示为准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地圖上的入口、排隊區和路線由 ComiNavi 根據官方場刊和官方網站整理。當天請以工作人員指示為準"
+          }
+        }
+      }
+    },
     "Event Layer" : {
       "comment" : "Profile > Test Build: the row that draws another Comiket's event layer on the map.",
       "localizations" : {
@@ -1771,6 +2016,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活動圖層"
+          }
+        }
+      }
+    },
+    "Open Source" : {
+      "comment" : "Licenses: header of the list of open-source projects.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Source"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オープンソース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오픈 소스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開源"
+          }
+        }
+      }
+    },
+    "OpenStreetMap" : {
+      "comment" : "Licenses > Data: the base map data. A name; keep it as written.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap"
           }
         }
       }
@@ -2825,40 +3140,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ComiNavi 一律儲存你的收藏"
-          }
-        }
-      }
-    },
-    "ComiNavi is built with these open-source projects and data." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi is built with these open-source projects and data."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNaviは次のオープンソースプロジェクトとデータを使用しています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi는 다음 오픈 소스 프로젝트와 데이터를 사용합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 使用了以下开源项目和数据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ComiNavi 使用了以下開源專案和資料"
           }
         }
       }
@@ -7461,6 +7742,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拍照"
+          }
+        }
+      }
+    },
+    "The base map: © OpenStreetMap contributors, available under the Open Database License. ComiNavi's changes to it are public in its source code." : {
+      "comment" : "Licenses > Data: the OpenStreetMap credit, with the licence (ODbL) and where the app's changes are.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The base map: © OpenStreetMap contributors, available under the Open Database License. ComiNavi's changes to it are public in its source code."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベースマップ：© OpenStreetMap contributors。Open Database Licenseで提供されています。ComiNaviによる変更はソースコードで公開しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 지도: © OpenStreetMap contributors. Open Database License로 제공됩니다. ComiNavi의 변경 사항은 소스 코드에 공개되어 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底图：© OpenStreetMap contributors，依 Open Database License 提供。ComiNavi 对其所做的修改已在源代码中公开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底圖：© OpenStreetMap contributors，依 Open Database License 提供。ComiNavi 對其所做的修改已在原始碼中公開"
           }
         }
       }

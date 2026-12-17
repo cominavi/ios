@@ -66,14 +66,8 @@ EXTRAS = [
         "license": "OFL 1.1",
         "file": "ComiNavi/Resources/MapGlyphs/NOTO_SANS_LICENSE.txt",
     },
-    {
-        "name": "OpenStreetMap",
-        "url": "https://www.openstreetmap.org/copyright",
-        "license": "ODbL 1.0",
-        "text": "Walkways around Tokyo Big Sight: © OpenStreetMap contributors. "
-        "The data is available under the Open Database License "
-        "(https://opendatacommons.org/licenses/odbl/1-0/).",
-    },
+    # OpenStreetMap is data, not a package: LicensesScreen credits it in its
+    # Data section (DataSourceNotice), with the ODbL.
 ]
 
 
