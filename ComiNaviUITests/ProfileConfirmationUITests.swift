@@ -41,11 +41,15 @@ final class ProfileConfirmationUITests: XCTestCase {
         XCTAssertTrue(findCircles.waitForExistence(timeout: 30))
         findCircles.tap()
 
-        let more = app.buttons["x-search-more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 30))
-        more.tap()
+        // The next steps are on the page, not in a menu; Clear Results is
+        // the last row.
+        XCTAssertTrue(app.buttons["x-search-again"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["x-search-more"].exists)
         let clear = app.buttons["x-search-clear"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        for _ in 0..<12 where !clear.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(clear.isHittable)
         clear.tap()
 
         // Cleared at once, with Undo instead of a question first.
@@ -55,7 +59,7 @@ final class ProfileConfirmationUITests: XCTestCase {
         XCTAssertTrue(app.textFields["x-search-username"].exists)
 
         undo.tap()
-        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["x-search-again"].waitForExistence(timeout: 10))
         XCTAssertFalse(undo.exists)
     }
 

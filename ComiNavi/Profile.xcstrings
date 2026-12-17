@@ -2020,6 +2020,41 @@
         }
       }
     },
+    "None of these accounts has a space in the %@ catalog." : {
+      "comment" : "Find Circles from X, empty result: why nothing was found. %@ is the Comiket, such as C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None of these accounts has a space in the %@ catalog."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のカタログにスペースがあるアカウントはありませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 계정 중 %@ 카탈로그에 스페이스가 있는 계정은 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些账号在 %@ 的目录中都没有摊位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些帳號在 %@ 的目錄中都沒有攤位"
+          }
+        }
+      }
+    },
     "Open Source" : {
       "comment" : "Licenses: header of the list of open-source projects.",
       "localizations" : {
