@@ -57,6 +57,7 @@ struct FindCirclesFromXScreen: View {
                     colorSection
                     resultSections
                 }
+                clearSection
             }
         }
         .listStyle(.insetGrouped)
@@ -185,26 +186,31 @@ struct FindCirclesFromXScreen: View {
 
     // MARK: Searching
 
+    /// A card, not settings rows: who is being checked, a bar that shows
+    /// the search is alive, and the two counts large enough to watch (owner
+    /// feedback 2026-12-18, W8.8). No percentage: the total is unknown
+    /// until the end (audit F4).
     private var searchingSection: some View {
         Section {
-            HStack(spacing: Spacing.small) {
-                ProgressView()
+            VStack(alignment: .leading, spacing: Spacing.medium) {
                 Text("Checking @\(search.searchingUserName ?? search.userName)'s follows", tableName: "Profile")
+                    .font(.headline)
+                    .wrapsFully()
+                XSearchActivityBar()
+                HStack(spacing: Spacing.small) {
+                    XSearchCount(
+                        value: search.progress.accountsChecked,
+                        label: Text("Accounts checked", tableName: "Profile")
+                    )
+                    XSearchCount(
+                        value: search.progress.circlesFound,
+                        label: Text("Circles found", tableName: "Profile")
+                    )
+                }
             }
-            LabeledContent {
-                Text(search.progress.accountsChecked, format: .number)
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(search.progress.accountsChecked)))
-            } label: {
-                Text("Accounts checked", tableName: "Profile")
-            }
-            LabeledContent {
-                Text(search.progress.circlesFound, format: .number)
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(search.progress.circlesFound)))
-            } label: {
-                Text("Circles found", tableName: "Profile")
-            }
+            .padding(.vertical, Spacing.small)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("x-search-progress")
         }
         .animation(reduceMotion ? nil : .default, value: search.progress)
     }
@@ -214,33 +220,109 @@ struct FindCirclesFromXScreen: View {
     @ViewBuilder
     private var summarySection: some View {
         Section {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                if let added = search.lastAdded {
-                    Text("Added \(added.count) to favorites", tableName: "Profile")
-                        .font(.headline)
-                } else if search.matches.isEmpty {
-                    Text("No circles found", tableName: "Profile")
-                        .font(.headline)
-                } else {
-                    Text("\(search.matches.count) circles found", tableName: "Profile")
-                        .font(.headline)
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                if search.lastAdded == nil, search.matches.isEmpty {
+                    // An empty result says why, with a glyph, instead of
+                    // three lines on an empty page (owner feedback
+                    // 2026-12-18, W8.8).
+                    LucideIcon("magnifyingglass", size: IconSize.hero)
+                        .foregroundStyle(.secondary)
                 }
-                if let state = search.state {
-                    // Who was searched, then where and when: two lines, so
-                    // neither breaks at a separator.
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(followsText(state))
-                        Text(ProfileFormatting.joined([
-                            eventName,
-                            ProfileFormatting.relativeDayAndTime(state.importedAt),
-                        ]))
+                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                    if let added = search.lastAdded {
+                        Text("Added \(added.count) to favorites", tableName: "Profile")
+                            .font(.headline)
+                    } else if search.matches.isEmpty {
+                        Text("No circles found", tableName: "Profile")
+                            .font(.headline)
+                        Text("None of these accounts has a space in the \(eventName) catalog.", tableName: "Profile")
+                            .font(.subheadline)
+                            .wrapsFully()
+                    } else {
+                        Text("\(search.matches.count) circles found", tableName: "Profile")
+                            .font(.headline)
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    if let state = search.state {
+                        // Who was searched, then where and when: two lines, so
+                        // neither breaks at a separator.
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(followsText(state))
+                            Text(ProfileFormatting.joined([
+                                eventName,
+                                ProfileFormatting.relativeDayAndTime(state.importedAt),
+                            ]))
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
                 }
+                nextActions
             }
             .listRowBackground(Color.clear)
             .id(Self.summaryID)
+        }
+    }
+
+    /// Search Again and Change Account on the page, under the summary,
+    /// where they were hidden in the ••• menu before (owner feedback
+    /// 2026-12-18, W8.10). During the 6-hour wait both are off and one line
+    /// says when they come back.
+    private var nextActions: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.small) { nextActionButtons }
+                VStack(alignment: .leading, spacing: 0) { nextActionButtons }
+            }
+            if let availableAt = search.availableAt {
+                Text(
+                    "You can search again at \(XCircleSearchRules.availableTimeText(availableAt)).",
+                    tableName: "Profile"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .wrapsFully()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var nextActionButtons: some View {
+        Button {
+            search.searchAgain()
+        } label: {
+            LucideLabel(resource: LocalizedStringResource("Search Again", table: "Profile"), icon: "arrow.clockwise")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.chip(tone: .inset))
+        .fixedSize()
+        .disabled(search.availableAt != nil || search.isSaving)
+        .accessibilityIdentifier("x-search-again")
+        // Another account can't be searched until the wait ends either.
+        Button {
+            search.changeAccount()
+        } label: {
+            LucideLabel(resource: LocalizedStringResource("Change Account…", table: "Profile"), icon: "at-sign")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.chip(tone: .inset))
+        .fixedSize()
+        .disabled(search.availableAt != nil || search.isSaving)
+        .accessibilityIdentifier("x-search-change-account")
+    }
+
+    /// Clear Results, last on the page: it is the rare step, and it is
+    /// undone on the start page rather than asked first.
+    private var clearSection: some View {
+        Section {
+            Button(role: .destructive) {
+                Task { await search.clearResults() }
+            } label: {
+                Text("Clear Results", tableName: "Profile")
+            }
+            .disabled(search.isSaving)
+            .accessibilityIdentifier("x-search-clear")
+        } footer: {
+            Text("Your favorites stay as they are.", tableName: "Profile")
         }
     }
 
@@ -351,53 +433,6 @@ struct FindCirclesFromXScreen: View {
                 }
             }
         }
-        if search.phase == .results || search.phase == .review {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        search.searchAgain()
-                    } label: {
-                        if let availableAt = search.availableAt {
-                            Text("Search Again", tableName: "Profile")
-                            Text("Available at \(XCircleSearchRules.availableTimeText(availableAt))", tableName: "Profile")
-                        } else {
-                            Text("Search Again", tableName: "Profile")
-                        }
-                    }
-                    .disabled(search.availableAt != nil)
-                    // Another account can't be searched until the wait
-                    // ends either, so both say when.
-                    Button {
-                        search.changeAccount()
-                    } label: {
-                        Text("Change Account…", tableName: "Profile")
-                        if let availableAt = search.availableAt {
-                            Text("Available at \(XCircleSearchRules.availableTimeText(availableAt))", tableName: "Profile")
-                        }
-                    }
-                    .disabled(search.availableAt != nil)
-                    Divider()
-                    // Undone on the start page rather than asked first.
-                    Button(role: .destructive) {
-                        Task { await search.clearResults() }
-                    } label: {
-                        Text("Clear Results", tableName: "Profile")
-                    }
-                    .accessibilityIdentifier("x-search-clear")
-                } label: {
-                    Label {
-                        Text("More", tableName: "Profile")
-                    } icon: {
-                        Image(systemName: moreSymbol)
-                    }
-                }
-                .accessibilityIdentifier("x-search-more")
-            }
-        }
-    }
-
-    private var moreSymbol: String {
-        if #available(iOS 26, *) { "ellipsis" } else { "ellipsis.circle" }
     }
 
     @ViewBuilder
@@ -449,6 +484,64 @@ struct FindCirclesFromXScreen: View {
         case .loading:
             EmptyView()
         }
+    }
+}
+
+/// A thin capsule with a segment that keeps sliding across while the
+/// search runs: the total is unknown, so the bar shows activity, not a
+/// share. With Reduce Motion the segment holds still.
+private struct XSearchActivityBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isMoving = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let segment = proxy.size.width * 0.32
+            Capsule()
+                .fill(Color(uiColor: .tertiarySystemFill))
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: segment)
+                        .offset(x: reduceMotion
+                            ? (proxy.size.width - segment) / 2
+                            : (isMoving ? proxy.size.width : -segment))
+                }
+                .clipShape(.capsule)
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) {
+                isMoving = true
+            }
+        }
+    }
+}
+
+/// One count of the running search: a large rolling number over its label.
+private struct XSearchCount: View {
+    let value: Int
+    let label: Text
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+            Text(value, format: .number)
+                .font(.title2.bold())
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(value)))
+            label
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .wrapsFully()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.medium)
+        .background(
+            Color(uiColor: .tertiarySystemFill),
+            in: .rect(cornerRadius: Radius.control, style: .continuous)
+        )
     }
 }
 
