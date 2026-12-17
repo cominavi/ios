@@ -13,7 +13,12 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
     /// One line per ticket, with its entry time.
     let tickets: [String]
     /// The event days and the time window, e.g. "Day 1, 2 · 10:30–16:30".
+    /// On the map of one day, only the time window (cominavi/cominavi#106
+    /// W4.1): the other days only confused there.
     let when: String?
+    /// The time window within the day, `HH:MM`, when the source gives one.
+    let from: String?
+    let until: String?
     /// The source: its site or document and page. The callout shows no
     /// source note: a note says how the feature was mapped, for the people
     /// who check the data, not for the attendee (cominavi/cominavi#106 W4.2).
@@ -34,6 +39,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         kind: String,
         tickets: [String] = [],
         when: String?,
+        from: String? = nil,
+        until: String? = nil,
         source: String,
         sourceURL: URL?,
         checkedOn: String,
@@ -44,6 +51,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         self.kind = kind
         self.tickets = tickets
         self.when = when
+        self.from = from
+        self.until = until
         self.source = source
         self.sourceURL = sourceURL
         self.checkedOn = checkedOn
@@ -53,6 +62,7 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
     init?(
         featureID: String,
         layer: EventLayer,
+        day: Int? = nil,
         hallNames: [String: [String: String]] = [:],
         language: String,
         locale: Locale = .current
@@ -65,7 +75,9 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
             ?? feature.hall.flatMap { hallNames[$0] }.flatMap { VenueBaseMap.label(for: $0, language: language) }
             ?? kind
         tickets = EventLayerFeatures.ticketLines(feature.tickets, layer: layer, language: language)
-        when = Self.whenText(feature, layer: layer)
+        when = Self.whenText(feature, layer: layer, shownDay: day)
+        from = feature.from
+        until = feature.until
         source = Self.sourceText(feature.source)
         sourceURL = feature.source.link
         checkedOn = feature.checkedOn
@@ -105,10 +117,13 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         }
     }
 
-    static func whenText(_ feature: EventLayer.Feature, layer: EventLayer) -> String? {
+    /// `shownDay`: the day the map shows. A feature of that day then gets
+    /// no day list.
+    static func whenText(_ feature: EventLayer.Feature, layer: EventLayer, shownDay: Int? = nil) -> String? {
         var parts: [String] = []
         let days = feature.days.sorted()
-        if !days.isEmpty, Set(days) != Set(layer.days.map(\.day)) {
+        let isOnShownDay = shownDay.map { days.isEmpty || days.contains($0) } ?? false
+        if !isOnShownDay, !days.isEmpty, Set(days) != Set(layer.days.map(\.day)) {
             let list = days.map(String.init).joined(separator: ", ")
             parts.append(String(localized: "Day \(list)", comment: "The event days a map feature applies to, e.g. Day 1, 2"))
         }
@@ -134,5 +149,27 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
             ?? ""
         guard let page = source.page else { return origin }
         return String(localized: "\(origin), p. \(page)", comment: "A source on the event map: a site or document and its page, e.g. comiket.co.jp, p. 18")
+    }
+
+    /// The order of a time line: by start, a feature without a start first
+    /// (it runs from the morning), then by end, one without an end last.
+    static func timeOrder(_ lhs: EventLayerFeatureDetail, _ rhs: EventLayerFeatureDetail) -> Bool {
+        let left = (lhs.from ?? "", lhs.until ?? "~"), right = (rhs.from ?? "", rhs.until ?? "~")
+        return left < right
+    }
+
+    /// The time window alone, e.g. "Until 10:30", "12:00–16:30" or
+    /// "All Day", for a row of the time line.
+    var windowText: String {
+        switch (from, until) {
+        case let (from?, until?):
+            "\(from)–\(until)"
+        case let (from?, nil):
+            String(localized: "From \(from)", comment: "A time window on the event map that has only a start, e.g. From 12:30")
+        case let (nil, until?):
+            String(localized: "Until \(until)", comment: "A time window on the event map that has only an end, e.g. Until 12:00")
+        case (nil, nil):
+            String(localized: "All Day", comment: "A row of the time line in a map callout: the feature applies the whole event day")
+        }
     }
 }

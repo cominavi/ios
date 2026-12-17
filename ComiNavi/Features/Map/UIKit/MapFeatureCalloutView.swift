@@ -32,6 +32,8 @@ final class MapFeatureCalloutView: UIView {
     private var scrollHeight: NSLayoutConstraint!
     private var details: [EventLayerFeatureDetail] = []
     private(set) var isShown = false
+    /// New details: flash the scroll bar if they do not fit.
+    private var needsScrollHint = false
     /// Rechecks the event features as the clock passes a time window, as
     /// the map does: a detail shows only while its feature draws.
     private var clock: Timer?
@@ -149,10 +151,33 @@ final class MapFeatureCalloutView: UIView {
             return
         }
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (index, detail) in details.enumerated() {
-            if index > 0 { list.addArrangedSubview(UIView.mapSeparator()) }
-            // The first entry leaves room for the close button.
-            list.addArrangedSubview(MapFeatureDetailView(detail: detail, trailingInset: index == 0 ? closeInset : 0))
+        // Several event features under one tap are one place with a time
+        // line for the shown day, by time (cominavi/cominavi#106 W4.1).
+        // A group of base map facilities has no times, so it stays a list.
+        if details.count > 1, details.allSatisfy({ $0.information != nil }) {
+            let heading = UILabel.mapWrapping(.textStyle(.title3, weight: .semibold), color: .label)
+            heading.text = String(
+                localized: "This Spot on Day \(state.eventLayerDay)",
+                comment: "Heading of a map callout that lists, by time, what one tapped place is used for on the shown event day"
+            )
+            heading.accessibilityTraits = .header
+            let header = UIStackView(arrangedSubviews: [heading])
+            header.isLayoutMarginsRelativeArrangement = true
+            header.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: closeInset)
+            list.addArrangedSubview(header)
+            let rows = UIStackView()
+            rows.axis = .vertical
+            let sorted = details.sorted(by: EventLayerFeatureDetail.timeOrder)
+            for (index, detail) in sorted.enumerated() {
+                rows.addArrangedSubview(MapTimelineRow(detail: detail, isLast: index == sorted.count - 1))
+            }
+            list.addArrangedSubview(rows)
+        } else {
+            for (index, detail) in details.enumerated() {
+                if index > 0 { list.addArrangedSubview(UIView.mapSeparator()) }
+                // The first entry leaves room for the close button.
+                list.addArrangedSubview(MapFeatureDetailView(detail: detail, trailingInset: index == 0 ? closeInset : 0))
+            }
         }
         // The event features of one callout come from one layer, so the
         // statement shows once, under their sources: the only date in the
@@ -164,6 +189,7 @@ final class MapFeatureCalloutView: UIView {
             list.addArrangedSubview(label)
         }
         scroll.contentOffset = .zero
+        needsScrollHint = true
         setNeedsLayout()
         if wasEmpty || !isShown {
             setShown(true)
@@ -282,7 +308,14 @@ final class MapFeatureCalloutView: UIView {
         ).height
         let available = maxHeight.map { max(HitArea.minimum, $0 - 2 * Self.padding) } ?? .greatestFiniteMagnitude
         let height = min(content, available)
-        scroll.isScrollEnabled = content > available
+        let scrolls = content > available
+        // A detail that does not fit shows its scroll bar once, so the
+        // rest is not taken for missing.
+        if scrolls, !scroll.isScrollEnabled || needsScrollHint {
+            needsScrollHint = false
+            DispatchQueue.main.async { self.scroll.flashScrollIndicators() }
+        }
+        scroll.isScrollEnabled = scrolls
         if abs(scrollHeight.constant - height) > 0.5 {
             scrollHeight.constant = height
             super.layoutSubviews()
@@ -440,6 +473,95 @@ private final class MapFeatureDetailView: UIStackView {
 
     @available(*, unavailable)
     required init(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    @objc private func openSource() {
+        guard let sourceURL else { return }
+        UIApplication.shared.open(sourceURL)
+    }
+}
+
+/// One row of the time line: a dot on a rail, the time window, the title,
+/// what the feature is, its tickets and its source.
+@MainActor
+private final class MapTimelineRow: UIView {
+    private let sourceURL: URL?
+    private let dot = UIView()
+    private let rail = UIView()
+    private let time: UILabel
+
+    private static let dotSide: CGFloat = 10
+    private static let railWidth: CGFloat = 2
+
+    init(detail: EventLayerFeatureDetail, isLast: Bool) {
+        sourceURL = detail.sourceURL
+        time = UILabel.mapWrapping(.textStyle(.subheadline, weight: .semibold, monospacedDigits: true), color: .label)
+        super.init(frame: .zero)
+        let meta = UIFont.preferredFont(forTextStyle: .footnote)
+        time.text = detail.windowText
+        let title = UILabel.mapWrapping(.preferredFont(forTextStyle: .headline), color: .label)
+        title.text = detail.title
+        let kind = UILabel.mapWrapping(meta, color: .secondaryLabel)
+        kind.text = detail.kind
+        let content = UIStackView(arrangedSubviews: [time, title, kind])
+        content.axis = .vertical
+        content.alignment = .leading
+        content.spacing = Spacing.xxSmall
+        for ticket in detail.tickets {
+            let label = UILabel.mapWrapping(meta, color: .label)
+            label.text = ticket
+            content.addArrangedSubview(label)
+        }
+        let sourceText = String(
+            localized: "Source: \(detail.source)",
+            comment: "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18"
+        )
+        let source = UILabel.mapWrapping(meta, color: detail.sourceURL == nil ? .secondaryLabel : UIColor(named: "AccentColor") ?? .tintColor)
+        if detail.sourceURL != nil {
+            source.attributedText = NSAttributedString(
+                string: sourceText,
+                attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue]
+            )
+            source.isUserInteractionEnabled = true
+            source.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openSource)))
+            source.accessibilityTraits = .link
+            source.accessibilityIdentifier = "map-event-feature-source"
+        } else {
+            source.text = sourceText
+        }
+        content.addArrangedSubview(source)
+        content.setCustomSpacing(Spacing.xSmall, after: content.arrangedSubviews[content.arrangedSubviews.count - 2])
+        content.translatesAutoresizingMaskIntoConstraints = false
+
+        dot.backgroundColor = UIColor(named: "AccentColor") ?? .tintColor
+        dot.layer.cornerRadius = Self.dotSide / 2
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        rail.backgroundColor = .separator
+        rail.isHidden = isLast
+        rail.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(rail)
+        addSubview(dot)
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            dot.widthAnchor.constraint(equalToConstant: Self.dotSide),
+            dot.heightAnchor.constraint(equalToConstant: Self.dotSide),
+            dot.leadingAnchor.constraint(equalTo: leadingAnchor),
+            dot.centerYAnchor.constraint(equalTo: time.centerYAnchor),
+            rail.widthAnchor.constraint(equalToConstant: Self.railWidth),
+            rail.centerXAnchor.constraint(equalTo: dot.centerXAnchor),
+            rail.topAnchor.constraint(equalTo: dot.bottomAnchor, constant: Spacing.xSmall),
+            rail.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Spacing.xxSmall),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: isLast ? 0 : -Spacing.large),
+            content.leadingAnchor.constraint(equalTo: dot.trailingAnchor, constant: Spacing.medium),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+        content.arrangedSubviews.forEach { $0.setContentCompressionResistancePriority(.required, for: .vertical) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
     }
 

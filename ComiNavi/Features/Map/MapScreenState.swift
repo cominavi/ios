@@ -172,6 +172,7 @@ final class MapScreenState {
             return EventLayerFeatureDetail(
                 featureID: id,
                 layer: eventLayer,
+                day: eventLayerDay,
                 hallNames: VenueBaseMap.bundledHallNames,
                 language: language
             )

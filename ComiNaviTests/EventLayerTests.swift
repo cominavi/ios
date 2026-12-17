@@ -356,6 +356,37 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(cosplay.when, "Day 3 · 10:30–16:00")
     }
 
+    func testTheMapOfOneDayShowsNoDayList() throws {
+        let layer = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+        // On the map of day 3, a day-3 feature names only its hours.
+        let shown = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.cosplay-garden-d3", layer: layer, day: 3, language: "en"))
+        XCTAssertEqual(shown.when, "10:30–16:00")
+        XCTAssertEqual(shown.from, "10:30")
+        XCTAssertEqual(shown.until, "16:00")
+        // Another day's map keeps the list, as the accessibility value does.
+        let other = try XCTUnwrap(EventLayerFeatureDetail(featureID: "area.cosplay-garden-d3", layer: layer, day: 1, language: "en"))
+        XCTAssertEqual(other.when, "Day 3 · 10:30–16:00")
+    }
+
+    func testTheTimeLineRunsByStartThenEnd() {
+        func detail(_ id: String, from: String?, until: String?) -> EventLayerFeatureDetail {
+            EventLayerFeatureDetail(
+                id: id, title: id, kind: "", when: nil, from: from, until: until,
+                source: "", sourceURL: nil, checkedOn: "2026-12-06", information: "")
+        }
+        let details = [
+            detail("cosplay", from: "12:00", until: "16:30"),
+            detail("all-day", from: nil, until: nil),
+            detail("queue", from: nil, until: "10:30"),
+            detail("afternoon", from: "12:00", until: nil),
+        ]
+        XCTAssertEqual(details.sorted(by: EventLayerFeatureDetail.timeOrder).map(\.id), ["queue", "all-day", "cosplay", "afternoon"])
+        XCTAssertEqual(details[0].windowText, "12:00–16:30")
+        XCTAssertEqual(details[1].windowText, "All Day")
+        XCTAssertEqual(details[2].windowText, "Until 10:30")
+        XCTAssertEqual(details[3].windowText, "From 12:00")
+    }
+
     func testEventFeatureDetailStatesTheInformationDate() throws {
         let layer = try EventLayer.decode(fixtureData())
         let entrance = try XCTUnwrap(layer.features.first { $0.featureClass == .entrance })

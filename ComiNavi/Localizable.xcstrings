@@ -1738,6 +1738,35 @@
         }
       }
     },
+    "All Day" : {
+      "comment" : "A row of the time line in a map callout: the feature applies the whole event day",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종일"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全天"
+          }
+        }
+      }
+    },
     "ATM" : {
       "localizations" : {
         "ja" : {
@@ -2899,6 +2928,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些是根據公開資訊自動推算的結果。請先確認原始貼文和攤位配置，再據此判斷"
+          }
+        }
+      }
+    },
+    "This Spot on Day %lld" : {
+      "comment" : "Heading of a map callout that lists, by time, what one tapped place is used for on the shown event day",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日目のこの場所"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld일차의 이 장소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%lld天的这个地点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%lld天的這個地點"
           }
         }
       }
