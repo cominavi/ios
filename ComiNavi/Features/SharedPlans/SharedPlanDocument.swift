@@ -2904,7 +2904,7 @@ actor SharedPlanAutomergeDocument {
 
         guard conflicts.count <= 2_000 else {
             throw SharedPlanError.documentLimit(
-                String(localized: "This plan has too many conflicts.")
+                String(localized: "Too many changes in this plan were made at the same time.")
             )
         }
         return conflicts.values.sorted { $0.conflictID < $1.conflictID }
@@ -3044,7 +3044,7 @@ actor SharedPlanAutomergeDocument {
             conflicts[conflict.id] = conflict
             guard conflicts.count <= 2_000 else {
                 throw SharedPlanError.documentLimit(
-                    String(localized: "This plan has too many conflicts.")
+                    String(localized: "Too many changes in this plan were made at the same time.")
                 )
             }
         }

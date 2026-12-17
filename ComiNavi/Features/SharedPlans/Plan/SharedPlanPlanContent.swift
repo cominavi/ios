@@ -274,7 +274,7 @@ struct SharedPlanPlanContentBuilder {
             data = SharedPlanNoticeRowData(
                 symbol: "exclamationmark.icloud",
                 tone: .warning,
-                text: String(localized: "Some changes weren't sent", table: "SharedPlans", comment: "Sync text"),
+                text: String(localized: "Some changes didn't reach your friends", table: "SharedPlans", comment: "Sync text"),
                 buttonTitle: nil
             )
         case .decide:
@@ -283,7 +283,7 @@ struct SharedPlanPlanContentBuilder {
                 data = SharedPlanNoticeRowData(
                     symbol: "exclamationmark.triangle.fill",
                     tone: .decision,
-                    text: String(localized: "\(count) things to decide", table: "SharedPlans", comment: "Notice row: open decisions"),
+                    text: String(localized: "\(count) items need your choice", table: "SharedPlans", comment: "Notice row: open decisions"),
                     buttonTitle: nil
                 )
             } else {
@@ -291,7 +291,7 @@ struct SharedPlanPlanContentBuilder {
                 data = SharedPlanNoticeRowData(
                     symbol: "checkmark.circle",
                     tone: .neutral,
-                    text: String(localized: "Nothing left to decide", table: "SharedPlans", comment: "Notice row once every open decision was answered while the screen is open"),
+                    text: String(localized: "Nothing left to choose", table: "SharedPlans", comment: "Notice row once every open decision was answered while the screen is open"),
                     buttonTitle: nil
                 )
             }

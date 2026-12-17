@@ -3190,7 +3190,7 @@ final class SharedPlanStore {
         )
         else {
             throw SharedPlanError.documentLimit(
-                String(localized: "You can edit this plan after collaborative editing turns on.")
+                String(localized: "You can't edit this plan yet. Try again later.")
             )
         }
         guard let userID = actorUserID() else { throw SharedPlanError.profileRequired }
@@ -3390,7 +3390,7 @@ final class SharedPlanStore {
             durableSnapshot: documentSnapshots[planID]
         ) else {
             throw SharedPlanError.documentLimit(
-                String(localized: "You can edit this plan after collaborative editing turns on.")
+                String(localized: "You can't edit this plan yet. Try again later.")
             )
         }
         guard let userID = actorUserID() else { throw SharedPlanError.profileRequired }

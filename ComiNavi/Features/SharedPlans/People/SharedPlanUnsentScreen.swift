@@ -66,7 +66,7 @@ struct SharedPlanUnsentScreen: View {
                         isConfirmingDiscard = true
                     } label: {
                         HStack {
-                            Text("Discard My Unsent Changes…", tableName: "SharedPlans", comment: "Unsent Changes: drop the changes this iPhone could not send")
+                            Text("Discard My Changes…", tableName: "SharedPlans", comment: "Unsent Changes: drop the changes this iPhone could not send")
                             Spacer()
                             if work == .discarding { ProgressView() }
                         }
@@ -76,10 +76,10 @@ struct SharedPlanUnsentScreen: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(Text("Unsent Changes", tableName: "SharedPlans", comment: "Screen title: changes this iPhone could not send"))
+        .navigationTitle(Text("Changes Not Shared", tableName: "SharedPlans", comment: "Screen title: changes this iPhone could not send"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
-            Text("Discard your unsent changes?", tableName: "SharedPlans", comment: "Unsent Changes: confirmation title"),
+            Text("Discard your changes?", tableName: "SharedPlans", comment: "Unsent Changes: confirmation title"),
             isPresented: $isConfirmingDiscard,
             titleVisibility: .visible
         ) {
@@ -100,7 +100,7 @@ struct SharedPlanUnsentScreen: View {
             Text(verbatim: Self.explanation(issue: issue, limit: limit))
                 .font(.body)
             if pendingCount > 0, !isSettled {
-                Text("\(pendingCount) changes waiting", tableName: "SharedPlans", comment: "Unsent Changes: how many changes this iPhone holds")
+                Text("\(pendingCount) changes not shared", tableName: "SharedPlans", comment: "Unsent Changes: how many changes this iPhone holds")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -119,20 +119,20 @@ struct SharedPlanUnsentScreen: View {
     /// says so instead of warning about changes that are gone.
     static func explanation(issue: SharedPlanSyncIssue?, limit: SharedPlanLocalEditLimit?) -> String {
         if issue == nil, limit == nil {
-            return String(localized: "Everything on this iPhone was sent to the plan.", table: "SharedPlans", comment: "Unsent Changes: nothing is waiting any more")
+            return String(localized: "Your friends can now see all your changes.", table: "SharedPlans", comment: "Unsent Changes: nothing is waiting any more")
         }
         switch issue {
         case .membershipRevoked, .roleChanged:
-            return String(localized: "You can no longer edit this plan, so these changes can't be sent. Export a copy to keep them.", table: "SharedPlans", comment: "Unsent Changes: the person lost edit access")
+            return String(localized: "You can no longer edit this plan, so these changes can't be shared. Export a copy to keep them.", table: "SharedPlans", comment: "Unsent Changes: the person lost edit access")
         case .conflict:
             return String(localized: "This iPhone's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes.", table: "SharedPlans", comment: "Unsent Changes: the copy cannot be repaired")
         default:
             break
         }
         if case let .syncBacklog(_, pending) = limit {
-            return String(localized: "This iPhone has \(pending.formatted()) changes waiting. Connect to send them before making more.", table: "SharedPlans", comment: "Unsent Changes: too many changes are waiting to be sent")
+            return String(localized: "This iPhone has \(pending.formatted()) changes your friends can't see yet. Go online to share them before you make more.", table: "SharedPlans", comment: "Unsent Changes: too many changes are waiting to be sent")
         }
-        return String(localized: "These changes couldn't be sent to the plan. Your copy on this iPhone still has them.", table: "SharedPlans", comment: "Unsent Changes: what happened")
+        return String(localized: "These changes didn't reach your friends. This iPhone still has them.", table: "SharedPlans", comment: "Unsent Changes: what happened")
     }
 
     /// Try Again and Discard rebuild this iPhone's copy from the plan; they
@@ -152,7 +152,7 @@ struct SharedPlanUnsentScreen: View {
         let name = model.plan?.name ?? ""
         return SharedPlanUnsentCopy(
             text: document.exportText,
-            title: String(localized: "\(name) unsent changes", table: "SharedPlans", comment: "Unsent Changes: the exported file's name; the argument is the plan's name")
+            title: String(localized: "\(name) – my changes", table: "SharedPlans", comment: "Unsent Changes: the exported file's name; the argument is the plan's name")
         )
     }
 

@@ -37,7 +37,7 @@ final class UnifiedBigSightCameraPublicationTests: XCTestCase {
         XCTAssertTrue(host.compassButton.isGridAligned)
         XCTAssertEqual(
             host.compassButton.accessibilityValue,
-            String(localized: "Grid aligned")
+            String(localized: "Matches the halls")
         )
         XCTAssertEqual(
             host.basemapView.direction,

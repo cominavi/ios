@@ -18,7 +18,7 @@ enum SharedPlanActivityText {
         let actor = group.actorUserID.map { SharedPlanText.name($0, in: board) } ?? ""
         let text = body(group, actor: actor, board: board, circleName: circleName)
         if case .needsDecision = group.newest.kind {
-            let prefix = String(localized: "Needs a decision:", table: "SharedPlans", comment: "Activity: the bold start of the line for an open question")
+            let prefix = String(localized: "Your choice needed:", table: "SharedPlans", comment: "Activity: the bold start of the line for an open question")
             return (text, prefix)
         }
         return (text, actor)
@@ -228,7 +228,7 @@ enum SharedPlanActivityText {
 
         case .needsDecision:
             let subject = newest.itemName ?? newest.wcID.map(circleName) ?? someItem
-            return String(localized: "Needs a decision: \(subject)", table: "SharedPlans", comment: "Activity: an open question about an item or circle. Keep the part before the item identical to the string \"Needs a decision:\", which is set in bold")
+            return String(localized: "Your choice needed: \(subject)", table: "SharedPlans", comment: "Activity: an open question about an item or circle. Keep the part before the item identical to the string \"Needs a decision:\", which is set in bold")
         }
     }
 

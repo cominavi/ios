@@ -1154,7 +1154,7 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertFalse(host.compassButton.isHidden)
         XCTAssertEqual(
             host.compassButton.accessibilityLabel,
-            String(localized: "Align map to venue grid")
+            String(localized: "Turn map to match the halls")
         )
 
         host.compassButton.sendActions(for: .touchUpInside)
@@ -1168,7 +1168,7 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertTrue(host.compassButton.isGridAligned)
         XCTAssertEqual(
             host.compassButton.accessibilityValue,
-            String(localized: "Grid aligned")
+            String(localized: "Matches the halls")
         )
 
         host.compassButton.sendActions(for: .touchUpInside)

@@ -803,7 +803,7 @@ struct SharedPlanNotificationPresentation {
             guard payload.operationType == .circleResolveParent else { return nil }
             return operation(
                 key: key,
-                title: "Circle conflict resolved",
+                title: "Choice made for a circle",
                 detail: circleDetail(payload.payload, planName: planName),
                 systemImage: "checkmark.circle",
                 publicCircleID: publicCircleID(in: payload.payload)
@@ -839,7 +839,7 @@ struct SharedPlanNotificationPresentation {
             guard payload.operationType == .needResolveParent else { return nil }
             return operation(
                 key: key,
-                title: "Purchase conflict resolved",
+                title: "Choice made for a purchase",
                 detail: circleDetail(payload.payload, planName: planName),
                 systemImage: "checkmark.circle",
                 publicCircleID: publicCircleID(in: payload.payload)
@@ -897,12 +897,12 @@ struct SharedPlanNotificationPresentation {
             )
         case (.conflict, .conflict(let payload)):
             let detail = String.localizedStringWithFormat(
-                String(localized: "%@ • Open the plan to review the conflict."),
+                String(localized: "%@ • Two changes were made at once. Open the plan to choose."),
                 planName ?? String(localized: "Shared Plan")
             )
             return SharedPlanNotificationPresentation(
                 localizationKey: key,
-                title: "Plan conflict needs review",
+                title: "Choose what to keep in a plan",
                 detail: detail,
                 systemImage: "exclamationmark.triangle.fill",
                 isConflict: true,
