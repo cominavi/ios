@@ -605,7 +605,9 @@ enum VenueTableFeatures {
                     ends.insert(key)
                 }
             }
+            chosen = mergedAcrossAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed, moving: true)
             chosen = alignedInAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed)
+            chosen = mergedAcrossAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed, moving: false)
             for (number, _, center) in chosen {
                 let run = hallRuns[number]
                 result.append(
@@ -659,6 +661,67 @@ enum VenueTableFeatures {
                         LabelPlacement(
                             kind: .block, text: run.text, center: center, em: (em * 10).rounded() / 10, levels: levels,
                             blockID: run.blockID))
+                }
+            }
+        }
+        return result
+    }
+
+    /// The distance under which two letters of one block share an aisle:
+    /// two letters with their gaps, side by side.
+    static func aisleShare(em: CGFloat) -> CGFloat {
+        4 * clearance(em: em, characters: 1) + 2 * blockGap
+    }
+
+    /// One letter serves both runs of a block across an aisle (cominavi/cominavi#107
+    /// review of the West halls): two letters of one block closer than
+    /// `aisleShare`, at the ends of two runs across an aisle or a gap in a
+    /// wall row, become one letter in the middle when it is free and nearest
+    /// to its block there (`moving`); otherwise one of them goes, the one
+    /// whose run has another letter if there is one.
+    private static func mergedAcrossAisles(
+        _ chosen: [(run: Int, candidate: Int, center: CGPoint)],
+        runs: [LabelRun],
+        em: CGFloat,
+        index: VenueTableIndex,
+        placed: inout [LabelCircle],
+        moving: Bool
+    ) -> [(run: Int, candidate: Int, center: CGPoint)] {
+        var result = chosen
+        let share = aisleShare(em: em)
+        func without(_ points: [CGPoint]) -> [LabelCircle] {
+            placed.filter { circle in !points.contains { hypot(circle.center.x - $0.x, circle.center.y - $0.y) < 0.001 } }
+        }
+        var merged = true
+        while merged {
+            merged = false
+            search: for i in result.indices {
+                for j in result.indices where j > i {
+                    let one = result[i]
+                    let other = result[j]
+                    let run = runs[one.run]
+                    guard run.blockID == runs[other.run].blockID else { continue }
+                    let gap = CGVector(dx: other.center.x - one.center.x, dy: other.center.y - one.center.y)
+                    let distance = hypot(gap.dx, gap.dy)
+                    guard distance < share else { continue }
+                    let radius = clearance(em: em, characters: run.text.count)
+                    let middle = CGPoint(x: one.center.x + gap.dx / 2, y: one.center.y + gap.dy / 2)
+                    let rest = without([one.center, other.center])
+                    if moving, isFree(LabelCircle(center: middle, radius: radius), rooms: run.rooms, index: index, placed: rest),
+                        index.nearestBlock(to: middle, within: 30) == run.blockID
+                    {
+                        placed = rest + [LabelCircle(center: middle, radius: radius)]
+                        result[i].center = middle
+                        result.remove(at: j)
+                    } else {
+                        // Keep the letter whose run has no other one.
+                        let oneAlone = !result.indices.contains { $0 != i && result[$0].run == one.run }
+                        let drop = oneAlone ? j : i
+                        placed = without([result[drop].center])
+                        result.remove(at: drop)
+                    }
+                    merged = true
+                    break search
                 }
             }
         }

@@ -374,6 +374,11 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   - Every run has a letter. Each end of a run of four or more places has one
     when there is room; one letter in an aisle between two runs of a block
     serves both.
+  - One letter serves both runs of a block across an aisle or a gap in a
+    wall row: two letters of one block in one hall that stand closer than two
+    letters side by side (`aisleShare`) become one letter in the middle of the
+    gap, when the middle is free and nearest to that block. Otherwise one of
+    them goes, and the other stays where it was.
   - All letters of a hall have one size: the largest em, from 3 m down to
     1.4 m, at which every run has its letter. 1.4 m is 11.5 points at zoom
     19, the smallest size that reads on an iPhone. A run with no room at its

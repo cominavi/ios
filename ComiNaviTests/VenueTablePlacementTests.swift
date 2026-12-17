@@ -582,6 +582,7 @@ final class VenueTablePlacementTests: XCTestCase {
         var lettered: [String: Set<Int>] = [:]
         var sizes: [String: Set<CGFloat>] = [:]
         var small: [(hallID: String, label: Label)] = []
+        var full: [(hallID: String, label: Label)] = []
         for label in labels where label.kind == "block" || label.kind == "blockSmall" {
             let blockID = try XCTUnwrap(label.blockID, label.text)
             let nearby = tables.filter { abs($0.quad[0].x - label.center.x) < 25 && abs($0.quad[0].y - label.center.y) < 25 }
@@ -595,15 +596,39 @@ final class VenueTablePlacementTests: XCTestCase {
             // to one clearance.
             let clearance = VenueTableFeatures.clearance(em: label.em, characters: label.text.count)
             let reach = VenueTableFeatures.clearance(em: label.em, characters: 1)
-            XCTAssertLessThanOrEqual(
-                distance(label.center, own), hypot(clearance + VenueTableFeatures.blockGap + reach, clearance) + 0.05,
-                "\(label.text) at \(label.center) floats away from its block")
+            // Or in the middle of an aisle between two runs of its block,
+            // where one letter serves both.
+            let center = { (table: Placed) in
+                CGPoint(x: table.quad.map(\.x).reduce(0, +) / 4, y: table.quad.map(\.y).reduce(0, +) / 4)
+            }
+            let toOwn = CGVector(dx: center(own).x - label.center.x, dy: center(own).y - label.center.y)
+            let between = nearby.contains { table in
+                let to = CGVector(dx: center(table).x - label.center.x, dy: center(table).y - label.center.y)
+                return table.blockID == blockID && to.dx * toOwn.dx + to.dy * toOwn.dy < 0
+                    && distance(label.center, table) <= VenueTableFeatures.aisleShare(em: label.em)
+            }
+            if !between || distance(label.center, own) > VenueTableFeatures.aisleShare(em: label.em) {
+                XCTAssertLessThanOrEqual(
+                    distance(label.center, own), hypot(clearance + VenueTableFeatures.blockGap + reach, clearance) + 0.05,
+                    "\(label.text) at \(label.center) floats away from its block")
+            }
             if label.kind == "blockSmall" {
                 small.append((own.hallID, label))
                 continue
             }
             lettered[own.hallID, default: []].insert(blockID)
             sizes[own.hallID, default: []].insert(label.em)
+            full.append((own.hallID, label))
+        }
+        // One letter serves a block's runs across an aisle: no two letters of
+        // one block in one hall are closer than two letters side by side.
+        for (i, (hallID, one)) in full.enumerated() {
+            for (otherHallID, other) in full[(i + 1)...] where other.blockID == one.blockID && otherHallID == hallID {
+                let distance = hypot(other.center.x - one.center.x, other.center.y - one.center.y)
+                XCTAssertGreaterThanOrEqual(
+                    distance, VenueTableFeatures.aisleShare(em: one.em) - 0.001,
+                    "\(one.text) twice in one aisle at \(one.center) and \(other.center)")
+            }
         }
         // A small letter is smaller than its hall's letters and no smaller
         // than the minimum; its block has a letter at the hall's size, so
