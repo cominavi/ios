@@ -36,10 +36,11 @@ enum InboxDaySections {
     }
 }
 
-/// Which rows the Inbox's Unread filter shows. A row counts as read after a
-/// second on screen, so a filter of what is unread now emptied itself while
-/// the person looked at it. As in Mail, a row that was unread at any time
-/// during this visit stays in Unread until the person leaves the Inbox.
+/// Which rows the Inbox's Unread filter shows, and which rows keep their
+/// unread dot. Every row counts as read as soon as the Inbox opens, so a
+/// filter of what is unread now would be empty. As in Mail, a row that was
+/// unread at any time during this visit stays in Unread, with its dot, until
+/// the person leaves the Inbox.
 struct InboxUnreadFilter: Equatable {
     private(set) var unreadThisVisit: Set<String> = []
 
@@ -54,7 +55,8 @@ struct InboxUnreadFilter: Equatable {
 }
 
 /// The plan activity inbox. A tap leaves Profile for the plan in Shared
-/// Plans; a row counts as read after a second on screen.
+/// Plans. Opening the Inbox marks every loaded row read at once; the rows
+/// that were new keep their dot until the person leaves.
 struct NotificationInboxScreen: View {
     enum Filter: Hashable {
         case all
@@ -103,15 +105,11 @@ struct NotificationInboxScreen: View {
                     ForEach(section.items) { item in
                         InboxRow(
                             item: item,
+                            isNew: unreadFilter.shows(item.id, isUnread: isUnread(item)),
+                            actor: actor(of: item),
                             presentation: presentation(of: item)
                         ) {
                             onOpenPlan(item.primary.planID)
-                        }
-                        .task(id: item.id) {
-                            guard item.isUnread else { return }
-                            try? await Task.sleep(for: .seconds(1))
-                            guard !Task.isCancelled else { return }
-                            await model.markSeen(item, using: store)
                         }
                     }
                 } header: {
@@ -150,7 +148,13 @@ struct NotificationInboxScreen: View {
         .refreshable { await model.refresh(using: store) }
         .task { await model.load(using: store) }
         .onChange(of: unreadIDs, initial: true) { _, ids in
+            // Note the rows first, so they keep their dot, then mark them
+            // read: the Profile count clears at once (owner feedback
+            // 2026-12-18, W7.10). Rows from a later page or a new arrival
+            // come through here too.
             unreadFilter.note(unread: ids)
+            guard !ids.isEmpty else { return }
+            Task { await model.markAllSeen(using: store) }
         }
         // Names of the people and circles the rows mention. Each plan's
         // members load in a task of their own: a task tied to the set of
@@ -175,6 +179,21 @@ struct NotificationInboxScreen: View {
             signedInUserID: AppData.profileStore.profile?.id,
             circle: circleID(of: item).flatMap { circles[$0] }
         )
+    }
+
+    /// The person who made the change, with the face and colour the plan
+    /// gives them.
+    private func actor(of item: SharedPlanNotificationDisplayItem) -> InboxRow.Actor {
+        switch item.primary.payload {
+        case .operation(let operation):
+            let planID = item.primary.planID
+            let identities = SharedPlanBoard.Member.identities(of: store.membersByPlanID[planID] ?? [])
+            return .person(identities[operation.actorUserID])
+        case .conflict:
+            return .conflict
+        default:
+            return .plan
+        }
     }
 
     /// The circle a row is about, when its plan is for the open catalog's
@@ -268,18 +287,32 @@ struct NotificationInboxScreen: View {
 /// run the full width and are never cut; the time and the arrow go under
 /// them.
 private struct InboxRow: View {
+    /// What leads the row.
+    enum Actor {
+        /// The person who made the change. A member the plan no longer lists
+        /// has no face data and shows the neutral "?" face.
+        case person(SharedPlanBoard.Member?)
+        /// A conflict, which no one person made.
+        case conflict
+        /// Activity of a kind this version does not know.
+        case plan
+    }
+
     let item: SharedPlanNotificationDisplayItem
+    /// Unread when the Inbox opened, or when it arrived during this visit.
+    let isNew: Bool
+    let actor: Actor
     let presentation: InboxRowPresentation
     let onOpen: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var faceSize: CGFloat = 32
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.iconToText) {
-                Circle()
-                    .fill(item.isUnread ? Color.accentColor : Color.clear)
-                    .frame(width: 8, height: 8)
-                    .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: Spacing.iconToText) {
+                // The face of the person who did it, as in Messages, with the
+                // unread dot on its corner (owner feedback 2026-12-18, W7.11).
+                leading
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: Spacing.xxSmall) {
                         styledHeadline
@@ -293,32 +326,64 @@ private struct InboxRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-                        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                            styledHeadline
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            time
-                                .fixedSize()
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.iconToText) {
+                        VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                                styledHeadline
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                time
+                                    .fixedSize()
+                            }
+                            Text(presentation.location)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
                         }
-                        Text(presentation.location)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                        arrow
                     }
-                    arrow
                 }
+            }
+            // The separator starts under the text, as in Messages. Without
+            // this a face's monogram letter set where it started.
+            .alignmentGuide(.listRowSeparatorLeading) { _ in
+                min(faceSize, 44) + Spacing.iconToText
             }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityValue(item.isUnread
+        .accessibilityValue(isNew
             ? Text("Unread", tableName: "Profile")
             : Text(verbatim: ""))
     }
 
+    private var leading: some View {
+        let size = min(faceSize, 44)
+        return Group {
+            switch actor {
+            case .person(let member):
+                SharedPlanFace(member: member, size: size)
+            case .conflict:
+                glyphFace("exclamationmark.triangle.fill", color: .orange, size: size)
+            case .plan:
+                glyphFace("list.bullet", color: .secondary, size: size)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if isNew {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 10, height: 10)
+                    .padding(2)
+                    .background(Color(uiColor: .systemBackground), in: .circle)
+                    .offset(x: -3, y: -3)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
     private var styledHeadline: some View {
         headline
-            .font(.body.weight(item.isUnread ? .semibold : .regular))
+            .font(.body.weight(isNew ? .semibold : .regular))
             .foregroundStyle(.primary)
             .accessibilityLabel(Text(presentation.headline))
     }
@@ -337,19 +402,21 @@ private struct InboxRow: View {
             .accessibilityHidden(true)
     }
 
-    /// The headline, led by a warning sign for a conflict. The sign is the
-    /// first glyph of the text, so a second line and the place line under
-    /// it start at the same edge as every other row; in a column of its own
-    /// it pushed the headline in and left the place line under the sign.
+    /// A face-sized circle with a glyph, for a row no person made.
+    private func glyphFace(_ systemName: String, color: Color, size: CGFloat) -> some View {
+        Image(systemName: systemName)
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.semibold)
+            .foregroundStyle(color)
+            .padding(size * 0.26)
+            .frame(width: size, height: size)
+            .background(Color(uiColor: .secondarySystemFill), in: .circle)
+    }
+
+    /// The headline. A conflict's warning sign leads the row in place of a
+    /// face, so the text itself carries no sign.
     private var headline: Text {
-        let text = Text(presentation.headline)
-        guard presentation.isConflict else { return text }
-        // Built in code, so the "%@ %@" key never enters a string catalog;
-        // the no-break space keeps the sign with the first word.
-        var interpolation = LocalizedStringKey.StringInterpolation(literalCapacity: 1, interpolationCount: 2)
-        interpolation.appendInterpolation(Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange))
-        interpolation.appendLiteral("\u{00A0}")
-        interpolation.appendInterpolation(text)
-        return Text(LocalizedStringKey(stringInterpolation: interpolation))
+        Text(presentation.headline)
     }
 }

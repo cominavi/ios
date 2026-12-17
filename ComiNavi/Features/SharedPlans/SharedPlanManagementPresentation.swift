@@ -596,7 +596,25 @@ final class SharedPlanNotificationInboxModel {
         using service: any SharedPlanNotificationServicing,
         now: Date = Date()
     ) async {
-        let unread = displayItem.notifications.filter {
+        await markRead(displayItem.notifications, using: service, now: now)
+    }
+
+    /// Marks every loaded notification read at once, as the Inbox does when
+    /// it opens (owner feedback 2026-12-18, W7.10). The read intents are
+    /// local, so the unread count clears before the service has answered.
+    func markAllSeen(
+        using service: any SharedPlanNotificationServicing,
+        now: Date = Date()
+    ) async {
+        await markRead(notifications, using: service, now: now)
+    }
+
+    private func markRead(
+        _ candidates: [SharedPlanNotificationItem],
+        using service: any SharedPlanNotificationServicing,
+        now: Date
+    ) async {
+        let unread = candidates.filter {
             $0.readAt == nil
                 && !pendingReadIDs.contains($0.id)
                 && !markingSeenIDs.contains($0.id)
@@ -616,6 +634,8 @@ final class SharedPlanNotificationInboxModel {
                 issueMessage = error.localizedDescription
             }
         }
+        // The intents are saved: show them before the service answers.
+        synchronize(from: service)
         await service.drainNotificationReadOutbox()
         synchronize(from: service)
     }
