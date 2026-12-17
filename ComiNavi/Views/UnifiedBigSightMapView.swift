@@ -2780,6 +2780,10 @@ final class UnifiedBigSightScene: SKScene {
     var persistentOverlayShapeCount: Int {
         dynamicRoot.children.compactMap { $0 as? SKShapeNode }.count
     }
+    var favoriteOverlayRectCount: Int { favoriteOverlayFrames.count }
+    var antialiasedOverlayShapeCount: Int {
+        dynamicRoot.children.compactMap { $0 as? SKShapeNode }.filter(\.isAntialiased).count
+    }
     var baseMapAlpha: CGFloat { staticRoot.alpha }
     var isSearchModeActive: Bool { isSearchActive }
     /// Search mode hides the facility icons. Hall badges stay visible so the
@@ -2971,6 +2975,8 @@ final class UnifiedBigSightScene: SKScene {
     /// The scene rects of the circle overlays and of the genre overlays,
     /// taken when they are built.
     private var circleOverlayFrames: [CGRect] = []
+    /// One scene rect per drawn favourite, filled by `addFavoriteOverlays`.
+    private var favoriteOverlayFrames: [CGRect] = []
     private var genreOverlayFrames: [CGRect] = []
     /// The last frame found nothing to draw.
     private var wasOverlayEmpty = false
@@ -4378,12 +4384,16 @@ final class UnifiedBigSightScene: SKScene {
     ) {
         dynamicOverlayRebuildCount += 1
         defer {
-            circleOverlayFrames = dynamicRoot.children.map { $0.calculateAccumulatedFrame() }
+            // A favourite batch spans the campus, so it counts by its rects.
+            circleOverlayFrames = dynamicRoot.children
+                .filter { $0.name != Self.favoriteBatchName }
+                .map { $0.calculateAccumulatedFrame() } + favoriteOverlayFrames
             genreOverlayFrames = genreRoot.children.map { $0.calculateAccumulatedFrame() }
         }
         genreRoot.removeAllChildren()
         dynamicRoot.removeAllChildren()
         destinationRoot.removeAllChildren()
+        favoriteOverlayFrames.removeAll(keepingCapacity: true)
 
         let venuesByMapID = Dictionary(uniqueKeysWithValues: campus.venues.map { ($0.id, $0) })
         if let destination,
@@ -4434,24 +4444,7 @@ final class UnifiedBigSightScene: SKScene {
             }
         }
 
-        for bookmark in bookmarks {
-            guard let venue = venuesByMapID[bookmark.mapID],
-                  let table = venue.scene.tableByID[bookmark.tableID],
-                  isShown(table.id, in: venue),
-                  let tableTransform = venue.transform(for: table.id)
-            else { continue }
-            addRectOverlay(
-                subspaceRect(
-                    table: table,
-                    subspace: bookmark.subspace,
-                    scene: venue.scene
-                ),
-                transform: tableTransform,
-                fill: bookmark.color.uiColor.withAlphaComponent(0.62),
-                stroke: bookmark.color.uiColor,
-                zPosition: 43
-            )
-        }
+        addFavoriteOverlays(bookmarks, venuesByMapID: venuesByMapID)
 
         guard let venue = selectedVenue else { return }
         let scene = venue.scene
@@ -4472,6 +4465,9 @@ final class UnifiedBigSightScene: SKScene {
         addGenreOverlays(genrePlacements, scene: scene, venue: venue)
 
         if zoomFactor >= 32, !searchActive {
+            let favoriteColors = Dictionary(
+                bookmarks.map { ($0.catalogCircleID, $0.color.uiColor) }, uniquingKeysWith: { first, _ in first })
+            let planCircleIDs = Set(primarySharedPlanCircles.map(\.catalogCircleID))
             for placement in circlePlacements {
                 guard let table = scene.tableByID[placement.tableID],
                     isShown(table.id, in: venue),
@@ -4497,12 +4493,8 @@ final class UnifiedBigSightScene: SKScene {
                 )
                 sprite.zRotation = -frame.rotation - geometry.rotation
                 sprite.zPosition = 46
-                let favoriteColor = bookmarks.first(where: {
-                    $0.catalogCircleID == placement.circleID
-                })?.color.uiColor
-                let planColor = primarySharedPlanCircles.contains(where: {
-                    $0.catalogCircleID == placement.circleID
-                }) ? UIColor.systemGreen : nil
+                let favoriteColor = favoriteColors[placement.circleID]
+                let planColor = planCircleIDs.contains(placement.circleID) ? UIColor.systemGreen : nil
                 if let markColor = favoriteColor ?? planColor {
                     let markRect = CircleFavoriteMarkGeometry.rect(in: sprite.size)
                     let mark = SKShapeNode(
@@ -4641,9 +4633,52 @@ final class UnifiedBigSightScene: SKScene {
         let node = SKShapeNode(path: path)
         node.fillColor = fill
         node.strokeColor = stroke
-        node.lineWidth = stroke == .clear ? 0 : 0.07
+        node.lineWidth = stroke == .clear ? 0 : Self.rectOverlayLineWidth
+        // SpriteKit smooths a stroke in scene units, which are metres here:
+        // zoomed in, the smoothing grows into a wide blur around the rect.
+        node.isAntialiased = false
         node.zPosition = zPosition
         dynamicRoot.addChild(node)
+    }
+
+    /// The outline of a rect overlay, in metres.
+    private static let rectOverlayLineWidth: CGFloat = 0.07
+    static let favoriteBatchName = "favorite-overlay"
+
+    /// The favourites, one shape per colour: a map full of them draws as
+    /// at most nine nodes. Each rect still counts on its own for
+    /// `isOverlayEmpty`.
+    private func addFavoriteOverlays(
+        _ bookmarks: [MapBookmark],
+        venuesByMapID: [Int: BigSightVenuePlacement]
+    ) {
+        var pathsByColor: [BookmarkColor: CGMutablePath] = [:]
+        for bookmark in bookmarks {
+            guard let venue = venuesByMapID[bookmark.mapID],
+                  let table = venue.scene.tableByID[bookmark.tableID],
+                  isShown(table.id, in: venue),
+                  let tableTransform = venue.transform(for: table.id)
+            else { continue }
+            var transform = UnifiedMapProjection.sceneTransform(fromCampus: tableTransform)
+            let rect = subspaceRect(table: table, subspace: bookmark.subspace, scene: venue.scene)
+            let path = pathsByColor[bookmark.color] ?? CGMutablePath()
+            path.addRect(rect, transform: transform)
+            pathsByColor[bookmark.color] = path
+            favoriteOverlayFrames.append(
+                CGPath(rect: rect, transform: &transform).boundingBoxOfPath
+                    .insetBy(dx: -Self.rectOverlayLineWidth, dy: -Self.rectOverlayLineWidth))
+        }
+        for color in BookmarkColor.allCases {
+            guard let path = pathsByColor[color] else { continue }
+            let node = SKShapeNode(path: path)
+            node.name = Self.favoriteBatchName
+            node.fillColor = color.uiColor.withAlphaComponent(0.62)
+            node.strokeColor = color.uiColor
+            node.lineWidth = Self.rectOverlayLineWidth
+            node.isAntialiased = false
+            node.zPosition = 43
+            dynamicRoot.addChild(node)
+        }
     }
 
     private func addGenreOverlays(
@@ -4763,7 +4798,9 @@ final class UnifiedBigSightScene: SKScene {
             hasher.combine($0.genreID)
         }
         hasher.combine(bookmarks.count)
-        bookmarks.forEach {
+        // The model's favourites come from a dictionary, whose order changes
+        // with every new copy: sorted, the same favourites hash the same.
+        bookmarks.sorted { $0.publicCircleID < $1.publicCircleID }.forEach {
             hasher.combine($0.publicCircleID)
             hasher.combine($0.mapID)
             hasher.combine($0.tableID)
