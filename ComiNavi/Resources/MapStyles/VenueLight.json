@@ -495,7 +495,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "hsl(30, 10%, 58%)",
+        "line-color": "hsl(30, 10%, 46%)",
         "line-width": [
           "interpolate",
           [
@@ -505,9 +505,11 @@
             "zoom"
           ],
           15.5,
-          1.2,
+          1.5,
+          17,
+          2.2,
           19,
-          3
+          3.5
         ],
         "line-dasharray": [
           2,
