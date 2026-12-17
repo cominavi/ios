@@ -116,6 +116,62 @@ final class FacilityIconsTests: XCTestCase {
         }
     }
 
+    /// A toilet block shows its rooms as its icon, not as its name
+    /// (cominavi/cominavi#104 item W1.7).
+    func testAToiletDrawsItsRoomsAsItsIconAndNoName() throws {
+        func toilet(_ rooms: String?) -> [String: Any] {
+            var properties: [String: Any] = ["kind": "toilet"]
+            properties["toilet"] = rooms
+            return properties
+        }
+        let accessible: [String: Any] = ["kind": "accessibleToilet"]
+        XCTAssertEqual(FacilityIcons.toiletIcon([toilet("men")]), "toilet-men")
+        XCTAssertEqual(FacilityIcons.toiletIcon([toilet("women")]), "toilet-women")
+        XCTAssertEqual(FacilityIcons.toiletIcon([toilet("men"), toilet("women")]), "toilet")
+        XCTAssertEqual(FacilityIcons.toiletIcon([toilet("both")]), "toilet")
+        XCTAssertEqual(FacilityIcons.toiletIcon([toilet(nil)]), "toilet")
+        XCTAssertEqual(FacilityIcons.toiletIcon([toilet("women"), accessible]), "toilet-women-accessible")
+        XCTAssertEqual(FacilityIcons.toiletIcon([accessible, toilet("men"), toilet("women")]), "toilet-accessible")
+        XCTAssertEqual(FacilityIcons.toiletIcon([accessible]), "accessibleToilet")
+        XCTAssertNil(FacilityIcons.toiletIcon([["kind": "food"]]))
+
+        // Every toilet of the bundled map has an icon with an image; a
+        // leader's icon covers its whole group.
+        let bundled = FacilityIcons.withGroups(VenueBaseMap.withLabels(try VenueBaseMap.load(), language: "en"))
+        let features = try XCTUnwrap(bundled["features"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        let toilets = features.filter { ["toilet", "accessibleToilet"].contains($0["kind"] as? String) }
+        XCTAssertFalse(toilets.isEmpty)
+        var icons: Set<String> = []
+        for properties in toilets {
+            let icon = try XCTUnwrap(properties["facilityIcon"] as? String, properties["id"] as? String ?? "")
+            icons.insert(icon)
+            let image = try XCTUnwrap(FacilityIcons.image(named: FacilityIcons.prefix + icon), icon)
+            XCTAssertEqual(image.size.height, FacilityIcons.table.size)
+            XCTAssertEqual(image.size.width > FacilityIcons.table.size, icon.hasSuffix("-accessible"), icon)
+        }
+        XCTAssertTrue(icons.isSuperset(of: ["toilet-men", "toilet-women", "toilet-accessible"]), "\(icons)")
+        let byID = Dictionary(uniqueKeysWithValues: features.compactMap { p in (p["id"] as? String).map { ($0, p) } })
+        for leader in toilets where leader["groupLabel"] != nil {
+            let id = try XCTUnwrap(leader["id"] as? String)
+            let group = [leader] + toilets.filter { $0["groupLeader"] as? String == id }
+            XCTAssertEqual(leader["facilityIcon"] as? String, FacilityIcons.toiletIcon(group), id)
+        }
+        XCTAssertNotNil(byID["facility.toilet-garden"])
+
+        for name in ["VenueLight", "VenueDark"] {
+            let style = try VectorVenueStyle.loadStyle(named: name, bundle: .main)
+            let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
+            let label = try XCTUnwrap(layers.first { $0["id"] as? String == "venue-facility-label" })
+            let filter = String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(label["filter"])), as: UTF8.self)
+            XCTAssertTrue(filter.contains(#"["match",["get","kind"],["toilet","accessibleToilet"],false,true]"#), filter)
+            let icon = try XCTUnwrap(layers.first { $0["id"] as? String == "venue-facility" })
+            let image = String(
+                decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap((icon["layout"] as? [String: Any])?["icon-image"])),
+                as: UTF8.self)
+            XCTAssertTrue(image.hasPrefix(#"["match",["coalesce",["get","facilityIcon"],["get","kind"]]"#), image)
+        }
+    }
+
     func testFacilityLayerDrawsOneIconPerGroupAboveTheOtherSymbols() throws {
         for name in ["VenueLight", "VenueDark"] {
             let style = try VectorVenueStyle.loadStyle(named: name, bundle: .main)

@@ -442,6 +442,14 @@
                   },
                   "detail": {
                     "$ref": "common.v1.schema.json#/$defs/localizedText"
+                  },
+                  "toilet": {
+                    "description": "The rooms of a toilet: men's, women's or both. The map draws them as the icon.",
+                    "enum": [
+                      "men",
+                      "women",
+                      "both"
+                    ]
                   }
                 }
               }

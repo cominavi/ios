@@ -109,6 +109,15 @@ const icons = {
     file: "restroom.svg",
     icon: "wc-rounded",
   },
+  // The vector map's toilet icons say which rooms a toilet block has.
+  BigSightRestroomMen: {
+    file: "restroom-men.svg",
+    icon: "man-rounded",
+  },
+  BigSightRestroomWomen: {
+    file: "restroom-women.svg",
+    icon: "woman-rounded",
+  },
   BigSightSmokingArea: {
     file: "smoking-area.svg",
     icon: "smoking-rooms-rounded",

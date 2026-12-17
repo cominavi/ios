@@ -26,7 +26,10 @@ The vector map draws stairs, escalators and elevators with the
 `BigSightStairs`, `BigSightEscalator` and `BigSightElevator` glyphs as they are:
 the glyph's rounded square in the theme's blue, the pictogram cut out, on a
 plate of the map's halo colour (`VerticalIcons`, `venue-vertical`). Facilities
-use their glyph on a light plate (`FacilityIcons`, `venue-facility`).
+use their glyph on a light plate (`FacilityIcons`, `venue-facility`). A toilet
+uses `BigSightRestroomMen` (blue), `BigSightRestroomWomen` (red) or
+`BigSightRestroom` for its rooms, with `BigSightAccessibleFacilities` beside
+it on a wider plate when the block has an accessible toilet.
 
 Regenerate the complete set with:
 
