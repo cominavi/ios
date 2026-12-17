@@ -150,17 +150,24 @@ final class VenueLevelTests: XCTestCase {
         XCTAssertEqual(atrium[VenueLevels.destinationProperty(level: 4)] as? String, "to 1F")
     }
 
-    func testTheStyleDrawsTheTextAfterThePictogramsOnTheLevel() throws {
+    /// A badge and its "to 2F" are one symbol, so they are placed or
+    /// dropped together (#233 review: a "2Fへ" was left without its badge).
+    func testTheBadgeCarriesItsTextOnTheLevel() throws {
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)
         let layers = VectorVenueStyle.withVerticalDestinationLayer(try XCTUnwrap(venue["layers"] as? [[String: Any]]))
         let ids = layers.compactMap { $0["id"] as? String }
-        let letter = try XCTUnwrap(ids.firstIndex(of: VectorVenueStyle.verticalIconLayerID))
-        XCTAssertEqual(ids[letter + 1], VectorVenueStyle.verticalDestinationLayerID)
+        XCTAssertEqual(ids.count, (venue["layers"] as? [[String: Any]])?.count)
+        let icon = try XCTUnwrap(ids.firstIndex(of: VectorVenueStyle.verticalIconLayerID))
+        XCTAssertEqual(VectorVenueStyle.verticalDestinationLayerID, VectorVenueStyle.verticalIconLayerID)
 
-        let composed = VectorVenueStyle.layer(layer: layers[letter + 1], level: 4, day: nil)
+        let composed = VectorVenueStyle.layer(layer: layers[icon], level: 4, day: nil)
         let filter = try JSONSerialization.data(withJSONObject: try XCTUnwrap(composed["filter"]))
         XCTAssertTrue(String(decoding: filter, as: UTF8.self).contains(#"["in",4,["get","levels"]]"#))
         let layout = try XCTUnwrap(composed["layout"] as? [String: Any])
+        XCTAssertNotNil(layout["icon-image"])
+        XCTAssertEqual(layout["icon-allow-overlap"] as? Bool, false)
+        XCTAssertEqual(layout["text-optional"] as? Bool, true)
+        XCTAssertNil(layout["icon-optional"])
         let text = try JSONSerialization.data(withJSONObject: try XCTUnwrap(layout["text-field"]))
         XCTAssertEqual(String(decoding: text, as: UTF8.self), #"["coalesce",["get","toLevel4"],""]"#)
     }

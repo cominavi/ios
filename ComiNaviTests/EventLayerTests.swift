@@ -629,7 +629,7 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(properties["levels"] as? [Int], [1])
         XCTAssertEqual(properties["days"] as? [Int], [1, 2])
         XCTAssertNil(properties[EventLayerFeatures.closedTextProperty])
-        XCTAssertEqual(properties["label"] as? String, "First aid room (East Hall 1 organizer's office)")
+        XCTAssertEqual(properties["label"] as? String, "First aid room")
         XCTAssertTrue(
             EventLayerFeatures.polygon(
                 Self.eastFirstAidRoom,

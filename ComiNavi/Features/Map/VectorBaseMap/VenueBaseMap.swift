@@ -63,8 +63,44 @@ enum VenueBaseMap {
         return nil
     }
 
+    /// A name as the map writes it. A name longer than `mapLabelBreak`
+    /// characters drops its parenthetical ("救護室（会議棟1階）" becomes
+    /// "救護室"): the place on the map says what the parenthetical says. A
+    /// long name in CJK script breaks at the space nearest its middle
+    /// ("スターバックス コーヒー"). MapLibre would otherwise wrap either
+    /// inside a word ("救護室（会 / 議棟1階）", "スターバック / ス コーヒー").
+    /// The callout and VoiceOver read the whole name (`label(for:language:)`).
+    static func mapLabel(_ text: String) -> String {
+        guard text.count > mapLabelBreak else { return text }
+        var text = text
+        // A full-width parenthesis (U+FF08) or a Latin one after a space.
+        for opener in ["\u{FF08}", " ("] {
+            if let range = text.range(of: opener), range.lowerBound > text.startIndex {
+                text = String(text[..<range.lowerBound])
+                break
+            }
+        }
+        guard text.count > mapLabelBreak, text.unicodeScalars.contains(where: isCJK) else { return text }
+        let middle = text.count / 2
+        let spaces = text.indices.filter { text[$0] == " " || text[$0] == "\u{3000}" }
+        guard let space = spaces.min(by: {
+            abs(text.distance(from: text.startIndex, to: $0) - middle)
+                < abs(text.distance(from: text.startIndex, to: $1) - middle)
+        }) else { return text }
+        return text.replacingCharacters(in: space...space, with: "\n")
+    }
+
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x3040...0x30FF, 0x3400...0x9FFF, 0xAC00...0xD7AF, 0xFF00...0xFFEF: true
+        default: false
+        }
+    }
+
+    static let mapLabelBreak = 8
+
     /// A copy of the collection in which every feature with a `name` has a
-    /// flat `label` in `language`. Nested objects do not reach MapLibre style
+    /// flat `label` in `language`, as the map writes it (`mapLabel`). Nested objects do not reach MapLibre style
     /// expressions, so symbol layers draw `["get", "label"]`.
     static func withLabels(_ collection: [String: Any], language: String) -> [String: Any] {
         var result = collection
@@ -75,7 +111,7 @@ enum VenueBaseMap {
                 let name = properties["name"] as? [String: Any],
                 let label = label(for: name, language: language)
             else { return item }
-            properties["label"] = label
+            properties["label"] = mapLabel(label)
             feature["properties"] = properties
             return feature
         }

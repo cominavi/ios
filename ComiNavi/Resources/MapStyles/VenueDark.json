@@ -1883,63 +1883,6 @@
       }
     },
     {
-      "id": "venue-vertical",
-      "type": "symbol",
-      "source": "venue-base",
-      "minzoom": 16.5,
-      "metadata": {
-        "cominavi:filter": [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "vertical"
-        ],
-        "cominavi:level": "on",
-        "cominavi:textColor": "hsl(220, 62%, 62%)"
-      },
-      "filter": [
-        "all",
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "vertical"
-        ],
-        [
-          "in",
-          1,
-          [
-            "get",
-            "levels"
-          ]
-        ]
-      ],
-      "layout": {
-        "icon-image": [
-          "match",
-          [
-            "get",
-            "kind"
-          ],
-          "stairs",
-          "vertical-dark-stairs",
-          "escalator",
-          "vertical-dark-escalator",
-          "elevator",
-          "vertical-dark-elevator",
-          "vertical-dark-stairs"
-        ],
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-        "icon-rotation-alignment": "viewport",
-        "icon-pitch-alignment": "viewport"
-      }
-    },
-    {
       "id": "venue-station",
       "type": "circle",
       "source": "venue-base",
@@ -2581,34 +2524,24 @@
       "minzoom": 16.5,
       "metadata": {
         "cominavi:filter": [
-          "match",
+          "==",
           [
             "get",
             "class"
           ],
-          [
-            "doorway",
-            "vertical"
-          ],
-          true,
-          false
+          "doorway"
         ],
         "cominavi:level": "on"
       },
       "filter": [
         "all",
         [
-          "match",
+          "==",
           [
             "get",
             "class"
           ],
-          [
-            "doorway",
-            "vertical"
-          ],
-          true,
-          false
+          "doorway"
         ],
         [
           "in",
@@ -2624,16 +2557,7 @@
         "text-font": [
           "Americana-Regular"
         ],
-        "text-size": [
-          "match",
-          [
-            "get",
-            "class"
-          ],
-          "doorway",
-          6.5,
-          14
-        ],
+        "text-size": 6.5,
         "text-padding": 0,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
@@ -3104,6 +3028,76 @@
         "text-color": "hsl(30, 12%, 90%)",
         "text-halo-color": "hsl(30, 20%, 10%)",
         "text-halo-width": 1.4
+      }
+    },
+    {
+      "id": "venue-vertical",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 16.5,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "vertical"
+        ],
+        "cominavi:level": "on",
+        "cominavi:textColor": "hsl(220, 62%, 62%)"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "vertical"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "icon-image": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "stairs",
+          "vertical-dark-stairs",
+          "escalator",
+          "vertical-dark-escalator",
+          "elevator",
+          "vertical-dark-elevator",
+          "vertical-dark-stairs"
+        ],
+        "icon-allow-overlap": false,
+        "icon-ignore-placement": false,
+        "icon-padding": 0,
+        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "viewport",
+        "symbol-sort-key": [
+          "match",
+          [
+            "get",
+            "kind"
+          ],
+          "elevator",
+          0,
+          "escalator",
+          1,
+          2
+        ]
       }
     },
     {

@@ -344,17 +344,13 @@ def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[
     ]
     # A text box is 1.2 em high (the line height) and about 0.8 em wide, so
     # an em of the dot's outer diameter (radius and stroke, doubled) over 1.2
-    # covers the dot from top to bottom and its middle across. The box must
-    # stay inside the dot's own labels: a way up's "to 2F" starts 11 points
-    # below it, less 2 points of padding, so the way up's box is 16.8 points
-    # high, not 18. Facility icons are symbols and hold their own boxes.
-    dot_size = ["match", ["get", "class"], "doorway", 6.5, 14]
+    # covers the dot from top to bottom and its middle across. Facility icons
+    # and the stairs pictograms are symbols and hold their own boxes.
+    dot_size = 6.5
     return [
         layer("venue-table-blocker", "symbol", "venue-tables", TABLE_ZOOM, ["==", ["get", "kind"], "table"],
               layout=box(table_size), paint=hidden),
-        layer("venue-dot-blocker", "symbol", "venue-base", 16.5,
-              ["match", ["get", "class"], ["doorway", "vertical"], True, False],
-              layout=box(dot_size), paint=hidden),
+        layer("venue-dot-blocker", "symbol", "venue-base", 16.5, is_class("doorway"), layout=box(dot_size), paint=hidden),
         layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(12), paint=hidden),
         layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(12), paint=hidden),
     ]
@@ -608,27 +604,6 @@ def layers(theme: str) -> list[dict[str, Any]]:
             is_class("doorway"),
             paint={"circle-color": c["doorway"], "circle-radius": 3, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
         ),
-        # A pictogram per kind (`VERTICAL_ICONS`), always drawn and, like the
-        # circle before it, out of the collision: `venue-dot-blocker` holds
-        # its box. The app adds `venue-vertical-destination` ("to 2F") after
-        # it, in `cominavi:textColor`.
-        {
-            **layer(
-                "venue-vertical",
-                "symbol",
-                "venue-base",
-                16.5,
-                is_class("vertical"),
-                layout={
-                    "icon-image": vertical_image,
-                    "icon-allow-overlap": True,
-                    "icon-ignore-placement": True,
-                    "icon-rotation-alignment": "viewport",
-                    "icon-pitch-alignment": "viewport",
-                },
-            ),
-            "metadata": {"cominavi:filter": is_class("vertical"), "cominavi:level": "on", "cominavi:textColor": c["vertical"]},
-        },
         layer(
             "venue-station",
             "circle",
@@ -759,6 +734,32 @@ def layers(theme: str) -> list[dict[str, Any]]:
             layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0, **upright},
             paint={"text-color": c["text"], **halo},
         ),
+        # Stairs, escalators and elevators: a pictogram per kind
+        # (`VERTICAL_ICONS`), placed after the facility icons and before every
+        # label. A badge that would touch another badge or an icon drops out
+        # until the map is closer (cominavi/cominavi#104 review of W1.5): an
+        # elevator first, then an escalator, then stairs. The app adds the
+        # "to 2F" text under each badge to this layer, in
+        # `cominavi:textColor`, so a badge and its text drop together.
+        {
+            **layer(
+                "venue-vertical",
+                "symbol",
+                "venue-base",
+                16.5,
+                is_class("vertical"),
+                layout={
+                    "icon-image": vertical_image,
+                    "icon-allow-overlap": False,
+                    "icon-ignore-placement": False,
+                    "icon-padding": 0,
+                    "icon-rotation-alignment": "viewport",
+                    "icon-pitch-alignment": "viewport",
+                    "symbol-sort-key": ["match", ["get", "kind"], "elevator", 0, "escalator", 1, 2],
+                },
+            ),
+            "metadata": {"cominavi:filter": is_class("vertical"), "cominavi:level": "on", "cominavi:textColor": c["vertical"]},
+        },
         # Facility icons, one per group (`FACILITY_GROUPS`), placed before
         # every other symbol (the top layer) and always drawn: a toilet, a
         # shop or first aid always shows, and its box keeps the labels off.

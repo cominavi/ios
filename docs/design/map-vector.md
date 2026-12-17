@@ -115,7 +115,8 @@ There is no level 3 in our data: no hall in use is on it.
   The switcher shows only for a Comiket that the app has a map for.
 - Beside each stair, escalator and elevator the app writes where it leads on
   the shown level ("to 4F", "to 1F/2F"), from its `levels`
-  (`venue-vertical-destination`, a layer the app adds to the style).
+  (the text that the app adds to `venue-vertical`, under each pictogram, so
+  a pictogram and its text are placed or dropped together).
 - Rooms on floors that the map does not model (for example the Conference
   Tower's 6F and 7F changing rooms and cloak in C109) are event `area` features
   on level 2, at the building's footprint, with the real floor in their `name`.
@@ -374,8 +375,18 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   plate of the halo colour, so a badge is centred by construction. Each style
   names its own images (`vertical-light-<kind>`, `vertical-dark-<kind>`) and
   carries their table as `cominavi:verticalIcons`; the app (`VerticalIcons`)
-  and the web preview draw them. They take no part in the collision, as the
-  circles did not: `venue-dot-blocker` holds their box.
+  and the web preview draw them. A badge holds its own collision box and is
+  placed after the facility icons and before every label: a badge that would
+  touch another badge or an icon drops out until the map is closer (an
+  elevator first, then an escalator, then stairs), and a label gives way to
+  a badge. A badge's "to 2F" is in the same symbol: it drops with its badge,
+  and a badge whose text has no room shows without it.
+- A name longer than eight characters drops its parenthetical on the map
+  (`VenueBaseMap.mapLabel`): "救護室", not "救護室（会" over "議棟1階）". The
+  place on the map says what the parenthetical says. A long name in CJK
+  script breaks at the space nearest its middle: "スターバックス" over
+  "コーヒー", not "スターバック" over "ス コーヒー". The callout and
+  VoiceOver read the whole name.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,

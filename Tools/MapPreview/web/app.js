@@ -157,6 +157,32 @@ function displayName(name) {
   return name[state.language] ?? name.en ?? name.ja;
 }
 
+// A long name drops its parenthetical on the map, and a long CJK name breaks
+// at the space nearest its middle, as in the app (VenueBaseMap.mapLabel):
+// "救護室", not "救護室（会" over "議棟1階）".
+const MAP_LABEL_BREAK = 8;
+const CJK = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/u;
+function mapLabel(text) {
+  if ([...text].length <= MAP_LABEL_BREAK) return text;
+  for (const opener of ["\uFF08", " ("]) {
+    const at = text.indexOf(opener);
+    if (at > 0) {
+      text = text.slice(0, at);
+      break;
+    }
+  }
+  const chars = [...text];
+  if (chars.length <= MAP_LABEL_BREAK || !CJK.test(text)) return text;
+  const middle = Math.floor(chars.length / 2);
+  let best = -1;
+  chars.forEach((c, i) => {
+    if ((c === " " || c === "\u3000") && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
+  });
+  if (best < 0) return text;
+  chars[best] = "\n";
+  return chars.join("");
+}
+
 // Flatten what the style reads: nested objects do not reach expressions.
 function flatten(feature, extra = {}) {
   const p = feature.properties;
@@ -166,7 +192,7 @@ function flatten(feature, extra = {}) {
   delete properties.source;
   delete properties.shortName;
   const label = displayName(p.name);
-  if (label) properties.label = label;
+  if (label) properties.label = mapLabel(label);
   const shortLabel = displayName(p.shortName);
   if (shortLabel) properties.shortLabel = shortLabel;
   return { type: "Feature", id: undefined, geometry: feature.geometry, properties };
