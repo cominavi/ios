@@ -68,7 +68,9 @@ final class CircleDetailActionsView: UIView {
     }
 
     func update(_ content: Content) {
-        favoriteButton.style = content.isFavorite ? .primary : .secondary
+        // Favorite stays secondary: Add to Plan is the page's one lime
+        // action (owner feedback 2026-12-18). The filled star says it is on.
+        favoriteButton.style = .secondary
         favoriteButton.setTitle(
             content.isFavorite ? String(localized: "Favorited") : String(localized: "Favorite"),
             icon: content.isFavorite ? "star.fill" : "star"
@@ -112,17 +114,20 @@ final class CircleDetailActionsView: UIView {
             row.setButtons([favoriteButton])
             return
         case .unavailable:
+            planButton.style = .primary
             planButton.setTitle(String(localized: LocalizedStringResource("Add to Plan", table: "SharedPlans", comment: "Circle detail button")), icon: "cart.badge.plus")
             planButton.isEnabled = false
             planButton.accessibilityIdentifier = "circle-shared-plan-action"
         case .signedOut:
             // Signed out, the button says what plans are for and opens
             // sign-in, so no caption has to explain it.
+            planButton.style = .secondary
             planButton.setTitle(String(localized: LocalizedStringResource("Plan with Friends", table: "SharedPlans", comment: "Circle detail button when signed out")), icon: "person.2")
             planButton.accessibilityHint = String(localized: "Opens sign-in")
             planButton.accessibilityIdentifier = "circle-shared-plan-action"
         case .available(let model):
             if let current = model.currentPlan, model.contains(planID: current.id) {
+                planButton.style = .tinted
                 planButton.setTitle(String(localized: LocalizedStringResource("In Plan", table: "SharedPlans", comment: "Add to Plan and circle detail: this circle is already in the plan")), icon: "checkmark.circle")
                 planButton.accessibilityIdentifier = "circle-in-plan-action"
                 // Built when it opens: building it reads the plan's model,
@@ -136,6 +141,7 @@ final class CircleDetailActionsView: UIView {
                 ])
                 planButton.showsMenuAsPrimaryAction = true
             } else {
+                planButton.style = .primary
                 planButton.setTitle(String(localized: LocalizedStringResource("Add to Plan", table: "SharedPlans", comment: "Circle detail button")), icon: "cart.badge.plus")
                 planButton.accessibilityIdentifier = "circle-shared-plan-action"
             }

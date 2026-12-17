@@ -11,6 +11,10 @@ final class UIActionButton: UIButton {
         case primary
         case secondary
         case tertiary
+        /// A state that is on, such as "In Plan": accent text on an accent
+        /// tint, so it reads apart from both the lime call to action and
+        /// the plain secondary button.
+        case tinted
     }
 
     var style: Style {
@@ -155,6 +159,10 @@ final class UIActionButton: UIButton {
         case .tertiary:
             foreground = UIColor(named: "AccentColor") ?? tintColor
             fill.backgroundColor = .clear
+            fill.layer.borderColor = UIColor.clear.cgColor
+        case .tinted:
+            foreground = UIColor(named: "AccentColor") ?? tintColor
+            fill.backgroundColor = (UIColor(named: "AccentFill") ?? tintColor).withAlphaComponent(0.18)
             fill.layer.borderColor = UIColor.clear.cgColor
         }
         titleView.textColor = foreground
