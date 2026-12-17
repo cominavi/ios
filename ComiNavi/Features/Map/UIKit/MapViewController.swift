@@ -47,13 +47,23 @@ final class MapViewController: UIViewController {
     private let canvas = UIHostingController(rootView: AnyView(EmptyView()))
     private let compass: MapManualCompassView
     private let trailingColumn: MapTrailingColumnView
+    private let callout: MapFeatureCalloutView
     private let permission = MapPermissionOverlayView()
+    /// The column rests on the bottom margin, or on a callout that spans
+    /// the width of an iPhone in portrait.
+    private var columnOnMargin: NSLayoutConstraint!
+    private var columnOverCallout: NSLayoutConstraint!
+    /// The callout spans the width (iPhone in portrait), or is a card at
+    /// the bottom leading corner (iPad, landscape).
+    private var wideCallout: [NSLayoutConstraint] = []
+    private var cornerCallout: [NSLayoutConstraint] = []
 
     init(state: MapScreenState, wrapEnvironment: @escaping (AnyView) -> AnyView) {
         self.state = state
         self.wrapEnvironment = wrapEnvironment
         topChrome = MapTopChromeView(state: state)
         trailingColumn = MapTrailingColumnView(state: state)
+        callout = MapFeatureCalloutView(state: state)
         compass = MapManualCompassView(state: state)
         super.init(nibName: nil, bundle: nil)
     }
@@ -79,6 +89,11 @@ final class MapViewController: UIViewController {
         topChrome.attach(to: self, wrapEnvironment: wrapEnvironment)
         topChrome.onGoToSpace = { [weak self] in self?.state.showsDestinationPicker = true }
         view.addSubview(trailingColumn)
+        view.addSubview(callout)
+        callout.onVisibilityChange = { [weak self] _, animated in
+            self?.updateCalloutLayout(animated: animated)
+        }
+        callout.onLayout = { [weak self] in self?.reportCalloutFrame() }
         view.addSubview(permission)
         permission.onOpenSettings = { [weak self] in self?.onOpenSettings() }
         permission.onUseManualMode = { [weak self] in self?.state.presentManualLocationPicker() }
@@ -98,6 +113,21 @@ final class MapViewController: UIViewController {
         // The screen's edge inset, 8 pt under the
         // top of the safe area.
         let safe = view.safeAreaLayoutGuide
+        let edge = MapChromeLayout.edgeInset
+        columnOnMargin = trailingColumn.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -edge)
+        columnOverCallout = trailingColumn.bottomAnchor.constraint(equalTo: callout.topAnchor, constant: -Spacing.small)
+        wideCallout = [
+            callout.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -edge),
+        ]
+        cornerCallout = [
+            callout.widthAnchor.constraint(lessThanOrEqualToConstant: ReadableWidth.floatingCard),
+            callout.widthAnchor.constraint(equalToConstant: ReadableWidth.floatingCard).withPriority(.defaultHigh),
+            callout.trailingAnchor.constraint(lessThanOrEqualTo: trailingColumn.leadingAnchor, constant: -Spacing.small),
+        ]
+        NSLayoutConstraint.activate([
+            callout.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: edge),
+            callout.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -edge),
+        ])
         NSLayoutConstraint.activate([
             topChrome.topAnchor.constraint(equalTo: safe.topAnchor, constant: Spacing.small),
             topChrome.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: MapChromeLayout.edgeInset),
@@ -106,7 +136,7 @@ final class MapViewController: UIViewController {
             // trailing and bottom safe area, which leaves out the keyboard,
             // as the UIKit compass beside the buttons does.
             trailingColumn.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -MapChromeLayout.edgeInset),
-            trailingColumn.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -MapChromeLayout.edgeInset),
+            columnOnMargin,
             trailingColumn.topAnchor.constraint(greaterThanOrEqualTo: safe.topAnchor),
             trailingColumn.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor),
             // In the middle of the safe area, 280 pt or less.
@@ -119,6 +149,11 @@ final class MapViewController: UIViewController {
             compass.widthAnchor.constraint(equalToConstant: 280).withPriority(.defaultHigh),
         ])
         observeOverlays()
+        updateCalloutLayout(animated: false)
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) {
+            (self: Self, _) in
+            self.updateCalloutLayout(animated: false)
+        }
 
         let state = state
         canvas.rootView = wrapEnvironment(AnyView(MapCanvasLayer(state: state)))
@@ -134,6 +169,65 @@ final class MapViewController: UIViewController {
             Task { @MainActor [weak self] in
                 self?.observeOverlays()
             }
+        }
+    }
+
+    /// An iPhone in portrait has the room for a card across the screen
+    /// only; the controls then stand over it.
+    private var isCalloutWide: Bool {
+        traitCollection.horizontalSizeClass == .compact && traitCollection.verticalSizeClass == .regular
+    }
+
+    private func updateCalloutLayout(animated: Bool) {
+        let wide = isCalloutWide
+        NSLayoutConstraint.deactivate(wide ? cornerCallout : wideCallout)
+        NSLayoutConstraint.activate(wide ? wideCallout : cornerCallout)
+        let lifts = wide && callout.isShown
+        columnOnMargin.isActive = !lifts
+        columnOverCallout.isActive = lifts
+        guard animated, view.window != nil else {
+            view.setNeedsLayout()
+            return
+        }
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        UIView.animate(
+            withDuration: reduceMotion ? 0.2 : 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction]
+        ) {
+            self.view.layoutIfNeeded()
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        callout.maxHeight = calloutMaxHeight()
+        reportCalloutFrame()
+    }
+
+    /// The tallest the callout can be: half the screen, and no more than the
+    /// room under the selectors, less the controls when they stand over it.
+    private func calloutMaxHeight() -> CGFloat {
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        let bottom = safe.maxY - MapChromeLayout.edgeInset
+        var top = safe.minY
+        if let window = view.window, !state.chromeFrames.selectors.isEmpty {
+            top = max(top, view.convert(state.chromeFrames.selectors, from: window).maxY + Spacing.small)
+        }
+        var room = bottom - top
+        if isCalloutWide {
+            let controls = trailingColumn.controls.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+            room -= controls + Spacing.small
+        }
+        return max(HitArea.minimum * 2, min(room, safe.height / 2))
+    }
+
+    /// The callout is an obstacle that the map keeps labels and markers out
+    /// of while it is open (`MapChromeFrames.callout`).
+    private func reportCalloutFrame() {
+        guard view.window != nil else { return }
+        let frame = callout.isShown ? callout.convert(callout.bounds, to: nil) : .zero
+        if state.chromeFrames.callout != frame {
+            state.chromeFrames.callout = frame
         }
     }
 
