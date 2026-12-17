@@ -281,7 +281,7 @@ Shared Plans tab (NavigationStack; tab badge = unread events that touch you)
 │   ├─ push  Activity                                                §5.17
 │   └─ push  Unsent changes (recovery)                               §5.19
 ├─ sheet  New Plan                                                   §5.16
-├─ sheet  Join with a Link (paste)                                   §5.15
+├─ sheet  Join with an Invite Link (paste)                                   §5.15
 └─ push   Archived Plans                                             §5.11
 App-wide: sheet  Join Plan (from a universal link)                   §5.15
 App-wide on event days: next-circle accessory                        §5.5
@@ -322,7 +322,7 @@ Measurements are for iPhone 17 Pro (402 × 874 pt) at the default text size; eve
 | State | What shows |
 |---|---|
 | Signed out (demo only) | Inline title "Shared Plans". The intro block below with **Sign In** (primary) and **I Have an Invite Link** (secondary, opens the paste sheet; joining then asks for sign-in first). |
-| Signed in, no plans | Same intro block with **New Plan** (primary) and **Join with a Link** (secondary). |
+| Signed in, no plans | Same intro block with **New Plan** (primary) and **Join with an Invite Link** (secondary). |
 | Loading the plan list (first launch only) | The Plan screen's real rows, redacted (§5.2.7). Never a lone spinner. |
 | One or more plans | The Plan screen of the selected plan. |
 
@@ -523,7 +523,7 @@ Opened by selecting an item row. Everything about one item, with every action vi
 
 - Sheet with detents `.fraction(0.64)` and `.large`, so the short detent shows the summary and every want above the bottom capsule; NavigationStack. Inline title = item name; subtitle "QP:flapper · East A04a". Toolbar: close (leading; `role: .close` on iOS 26, "Done" on iOS 18); More menu (trailing): "Edit Name and Price" / 「名前と価格を編集」 or "Fix My Name and Price" (§3.4; your own want only), "Correct Bought Count…" / 「買えた数を直す…」 (when anything is bought), "Remove for Everyone…" / 「全員分を削除…」 (destructive, confirmation "Remove 新刊セット for Aoi, Ren and you?" / 「Aoi、Ren、自分の新刊セットを削除しますか？」; disabled when anything is bought).
 - **List** (inset grouped):
-  1. **Summary** (clear row): `.subheadline` secondary "¥3,000 each · 3 wanted · ¥9,000 in all" / 「1個3,000円・3個・合計9,000円」, then the status (§3.3) at `.headline`, which keeps two lines' room (wrapping freely at accessibility sizes), so a longer status after I'll Buy never moves the wants. When bought and no price: **Add Price** / 「価格を入力」 (alert with a ¥ number field; writes `pp.`).
+  1. **Summary** (clear row): `.subheadline` secondary "¥3,000 × 3 · ¥9,000 in all" / 「3,000円 × 3・合計9,000円」 (the total only from 2; with no price "3 wanted" / 「欲しい数 3」). No counter word: 個 fits neither a set nor a poster (owner feedback 2026-12-18). Under it the status (§3.3) at `.headline`, which keeps two lines' room (wrapping freely at accessibility sizes), so a longer status after I'll Buy never moves the wants. When bought and no price: **Add Price** / 「価格を入力」 (alert with a ¥ number field; writes `pp.`).
   2. **Who Wants It** / 「欲しい人」: one row per want, not a link: 32 pt face, name `.body`, ×N trailing `.body.monospacedDigit()` from 2; subtitle `.footnote` secondary with that want's buyer: "Ren is buying" / 「Renが買う予定」, "Bought by Ren" / 「Renが買えた」, "Needs a buyer" / 「買う人募集中」, "Ren, Hina — check with each other" / 「Ren、Hina — 確認してください」. **Your row** is a `Stepper` labelled "You · ×1" (minimum = bought for you, maximum 999); when editing is off it is the same label without the stepper, since a disabled system stepper still draws its + at full strength. Under it, **Remove My Want** / 「自分の分を削除」 while nothing is bought for you (§3.4). When you are not a wanter, the last row is **I Want This Too** / 「自分も欲しい」 (`plus.circle`, accent text), unless the bottom capsule is already I Want This Too.
   3. **Buying** / 「買う人」, rows that apply:
      - **Put on Someone's List…** / 「誰かの買う物にする…」: a `Menu` of active members other than you ("Put on Aoi's List" / 「Aoiの買う物にする」), when a want needs a buyer.
@@ -564,7 +564,7 @@ From the Plan screen's `plus` and the empty state.
 
 From the Circle screen, a "Nothing wanted yet" row, circle detail, and after adding one circle.
 
-- Sheet, `.large`, NavigationStack. Title "Add an Item" / 「アイテムを追加」, subtitle the circle name. Toolbar: Cancel; **Add** / 「追加」 (disabled until a name is entered). When editing stops while the sheet is open, Add is off and the name section's footer gives the reason (§8.1) with `pencil.slash`. If the circle is not in the plan yet, a last section holds the secondary button **Add the Circle Only** / 「サークルだけ追加」, which adds the circle without an item.
+- Sheet, `.large`, NavigationStack. Title "Add an Item" / 「アイテムを追加」, subtitle the circle name. Toolbar: Cancel; **Add** / 「追加」 (disabled until a name is entered). When editing stops while the sheet is open, Add is off and the name section's footer gives the reason (§8.1) with `pencil.slash`. If the circle is not in the plan yet, Add adds the circle and the item together; this sheet has no way to add a circle without an item (owner feedback 2026-12-18: 「サークルだけ追加」 was unclear). Add Circles (§5.8) can still add a circle on its own.
 - After adding one circle in Add to Plan it is pushed in that sheet's stack instead: no back button, **Not Now** / 「今はしない」 in place of Cancel, and the question "What do you want at QP:flapper?" / 「QP:flapperで欲しい物は？」 as a `.title2.bold` heading above the name field, where a long circle name can wrap; the bar has no title. Not Now and Add close the whole sheet.
 - List:
   1. **Name**: `TextField` focused on open, placeholder "Item name" / 「アイテム名」, `.submitLabel(.done)`; Return adds the item. Under it, preset chips in a wrapping row: 新刊セット, 新刊, 既刊, アクスタ, アクキー, ステッカー, CD, グッズセット. A chip inserts the Japanese term followed by a space and keeps the field focused, so a title can follow. In a non-Japanese UI the chip shows the meaning with the term ("Acrylic stand · アクスタ", "New release · 新刊"); it always inserts the Japanese term, so items added by people in different languages group together.
@@ -593,18 +593,18 @@ Plans                                         (inline Picker)
     Day 2 crew             C104 · 3 people
     C105 Plans  ▸          (submenu, only when plans for other Comikets exist)
 ─────────────
-  Rename                   (owner; RenameButton)
+  Rename…                  (owner; pencil, alert)
   Invite People…
   People and Settings
   Who Owes Whom
 ─────────────
   New Plan…
-  Join with a Link…
+  Join with an Invite Link…
   Archived Plans
 ```
 
 - The plans are an inline `Picker`, so the checkmark and the VoiceOver selection come from the system. A plan with unread events shows a dot in its subtitle row.
-- **Rename** is a `RenameButton` with `.navigationTitle($name)`, editing the title in place (`renamePlan`, store L953). Editors do not see it. It is the one item without an icon: the system draws its label that way in a title menu.
+- **Rename…** / 「名称変更…」 with `pencil` opens the alert "Rename Plan" / 「プラン名を変更」 with the name in a text field, **Cancel** and **Save** (`renamePlan`, store L953). Editors do not see it. It is not the system `RenameButton`, which draws no icon in a title menu: every item of the menu has an icon (owner feedback 2026-12-18). A plain button in the title menu cannot start the in-place title editing of `.navigationTitle($name)`, which only `RenameButton` reaches, so the name is typed in an alert.
 - **Invite People…** pushes People and Settings with the Share Invite Link row (§5.14).
 - Who Owes Whom and the unread dot arrive with Who Owes Whom (§5.18) and Activity (§5.17).
 - A plan's subtitle shows "6 people" once its member list has loaded; the tab loads the member lists of your active plans when it appears, so the menu rarely shows the Comiket alone.
@@ -628,7 +628,8 @@ Push from the people button or the title menu. Inline title "People and Settings
 5. **Leave or archive**:
    - Owner: "Archive Plan…" / 「プランをアーカイブ…」, red text → confirmation "Archive Summer run?" / 「夏コミ買い出しをアーカイブしますか？」, "Nobody can edit it, and invite links stop working. You can reopen it later." / 「誰も編集できなくなり、招待リンクも無効になります。あとで再開できます。」 → `archivePlan`.
    - Editor: "Leave Plan…" / 「プランを抜ける…」, red text → confirmation "Leave Summer run? Your wants stay in the list, and items you were buying will need a buyer." / 「夏コミ買い出しを抜けますか？欲しい物はリストに残り、買う予定だった物は募集中に戻ります。」 (§10). Until the server has Leave Plan, an editor's People and Settings has no last section.
-   - Footer of the last section: "Up to date" / 「最新の状態です」 while the plan is in sync; after that, "Last synced 10:48" / 「最終同期 10:48」, the moment it stopped being in sync in this launch; offline before any sync, the Plan screen's sync text.
+   - No footer: a sync line under the red Archive button read as part of the archive (owner feedback 2026-12-18).
+- Footer of Plan Tools: nothing while the plan is in sync; after that, "Last synced 10:48" / 「最終同期 10:48」, the moment it stopped being in sync in this launch; offline before any sync, the Plan screen's sync text.
 - Confirmations here and on the Person page are alerts (Decision 72): Remove comes from a swipe, which a popover cannot point at.
 
 #### 5.12.1 Spreadsheet export
@@ -668,7 +669,7 @@ One sheet, `SharedPlanJoinSheet`, in two uses. It is as tall as what it shows (a
   - Unavailable link (expired, stopped and unknown look the same; a server refusal also removes the stored copy): "This link doesn't work anymore" / 「このリンクは使えません」 — "Ask someone in the plan for a new link." / 「プランのメンバーに新しいリンクをもらってください。」 — **OK**.
   - Offline or the check failed: "Couldn't check the link" / 「リンクを確認できませんでした」 — "Check your connection and try again." — **Try Again** and **Not Now**.
   - Already a member: the sheet closes and the plan opens.
-- **Join with a Link** (title menu, empty tab): the same sheet starting with "Join with a Link", "Paste the link a friend shared with you.", a field "Paste an invite link" / 「招待リンクを貼り付け」 and the system **Paste** button. Paste checks the link at once; typed text is checked with **Continue** or Return. A whole chat message works, and so does a bare token. Text without a link shows "This isn't a ComiNavi invite link." under the field. A valid link moves to the plan content in the same sheet. **Cancel** leaves.
+- **Join with an Invite Link** (title menu, empty tab): the same sheet starting with "Join with an Invite Link" / 「招待リンクで参加」, "When a friend invites you to their plan, they send you a link. Paste it here to join the plan." / 「友達がプランに招待すると、招待リンクが届きます。ここに貼り付けると、そのプランに参加できます。」 (owner feedback 2026-12-18: the old 「友達から届いたリンクを貼り付けてください。」 did not say what the link is for), a field "Paste an invite link" / 「招待リンクを貼り付け」 and the system **Paste** button. Paste checks the link at once; typed text is checked with **Continue** or Return. A whole chat message works, and so does a bare token. Text without a link shows "This isn't a ComiNavi invite link." under the field. A valid link moves to the plan content in the same sheet. **Cancel** leaves.
 
 ### 5.16 New Plan
 
@@ -975,12 +976,12 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 91. **The Person page reads from your side.** Its rows carry your tick and verbs, so statuses written from the other person's side would describe actions you cannot take.
 92. **People and Settings has no leading glyphs in the People section.** With glyphs, "Link Works Until" and its value broke onto two lines at 402 pt; without them the rows line up with the member faces.
 93. **Plan changes the server refused are listed in People and Settings.** They are the plan's own data (a rename, an archive, a membership change); a list there is where the owner looks for them, and Discard and Try Again need a place.
-94. **The footer says "Up to date" while the plan is in sync and "Last synced" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches.
+94. **The Plan Tools footer says nothing while the plan is in sync and "Last synced" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches. "Up to date" / 「最新の状態です」 under Archive Plan… read as a word about the archive (owner feedback 2026-12-18), and a plan in sync needs no line.
 95. **The Invite notice follows the member list as it is.** A new plan's member list arrives after the plan opens, so a row decided on appear would never show on the plan that needs it most; the row only ever goes away while you look, when someone joins.
 96. **The Join sheet names no inviter and no member count.** The invitation preview returns only the plan's name, Comiket and expiry; faces and a count would need the server change in §10, and an invented line would be wrong.
 97. **Join dismisses as soon as the request is saved, and the tab opens the plan when it arrives.** Acceptance goes through the outbox, so it survives a lost connection; waiting in the sheet for the server would keep a spinner up for something that is already certain to happen.
 98. **An already-joined plan is detected from the preview, not before it.** Only the preview says which plan a token belongs to; the sheet closes and opens that plan instead of offering Join again.
-99. **Join with a Link and the link sheet are one view.** Pasting moves straight to the plan in the same sheet; a second sheet for the plan would first have to wait for the paste sheet to finish dismissing.
+99. **Join with an Invite Link and the link sheet are one view.** Pasting moves straight to the plan in the same sheet; a second sheet for the plan would first have to wait for the paste sheet to finish dismissing.
 100. **The root waits for other presentations by checking the key window every 250 ms.** SwiftUI has no signal for "nothing is presented anywhere", and a sheet requested while another is on screen or dismissing is dropped without an error.
 101. **Requests from outside the tab go through `SharedPlanRouter`.** Joining and Open in Plan come from the root and from circle detail, which do not own the tab's navigation; the router switches tabs, and the tab carries out the request once the plan is in its list.
 102. **Add to Plan searches an in-memory index of the open catalog.** The catalog is local and about 30,000 circles; one pass over normalized strings answers within a keystroke, needs no new database index, and reuses the map's space-code parser and the search normalizer, so "A04a" and kana-insensitive names behave as they do elsewhere.
@@ -1050,7 +1051,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 165. **A circle row stacks when its space line would not fit, at any size.** At xxxLarge the Sold out pill and the count cut "West あ02a · Wall" to "West あ02a ·…"; the space is what people walk to.
 166. **A bought count and an item's copies stay on one line.** "2 of" / "4 bought" and "新刊" / "×2" split across lines; no-break spaces keep each a unit while the sentence still wraps after its separator. A Japanese name may break between any two characters, so a short item name also carries word joiners; at xxxLarge "Hina will buy 新" / "刊 ×2" became "Hina will buy" / "新刊 ×2". Names over 12 characters wrap as usual so they never overflow.
 167. **The Undo toast reads "Marked 新刊セット bought".** It matches "Marked 新刊セット sold out" and "Marked 新刊セット available" beside it.
-168. **Rename stays the system `RenameButton`, without an icon.** In a title menu the system draws it with no icon, so its label sits apart from Invite People and the rest, but it is the only control that starts editing the title in place. A plain button with a pencil reading the environment's rename action did nothing there, and `.labelStyle(.titleAndIcon)` does not add the icon.
+168. **Rename… has the pencil icon and asks for the name in an alert.** The system `RenameButton` is the only control that starts editing the title in place, and in a title menu the system draws it with no icon (a plain button reading the environment's rename action does nothing there, and `.labelStyle(.titleAndIcon)` adds no icon). The owner asked why Rename has no icon (feedback 2026-12-18); an icon like every other item outweighs editing in place, so the title is no longer a binding.
 169. **A claim that names you needs no member list, and the last complete member list is kept on the device.** Buyer checks needed a list fetched in the same launch, so after iOS ended the app at a circle with no signal every tick and I'll Buy failed with a permission error. The server validates every buyer anyway, so a stale list risks only a refused claim for someone who left meanwhile.
 170. **A notice row whose cause clears while you look stays and says so.** Dropping it moved every row below by 44 pt or more exactly when a friend answered the last question or the first sync turned editing on.
 171. **A confirmation that names two or more buyers has its own plural sentence.** A list of names with a singular verb read "Aoi and Sora is buying this"; Japanese, Korean and Chinese keep one sentence.

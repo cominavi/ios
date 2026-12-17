@@ -478,7 +478,7 @@ struct SharedPlanPeopleScreen: View {
         } header: {
             Text("Plan Tools", tableName: "SharedPlans", comment: "People and Settings section header")
         } footer: {
-            if !(isOwner && isActive) { syncFooter }
+            syncFooter
         }
     }
 
@@ -504,16 +504,16 @@ struct SharedPlanPeopleScreen: View {
                     Text("Archive Plan…", tableName: "SharedPlans", comment: "People and Settings: archive the plan")
                 }
                 .disabled(!unsentChanges.isEmpty)
-            } footer: {
-                syncFooter
             }
         }
     }
 
+    /// Says nothing while the plan is in sync: only a plan that fell behind
+    /// needs a word about it (design §5.12, Decision 94).
     private var syncFooter: some View {
         Group {
             if case .synchronized = store.syncStatuses[planID] {
-                Text("Up to date", tableName: "SharedPlans", comment: "Footer: the plan is in sync with everyone's changes")
+                EmptyView()
             } else if let date = store.lastSynchronizedAt[planID] {
                 Text("Last synced \(date.formatted(date: .omitted, time: .shortened))", tableName: "SharedPlans", comment: "Footer: when the plan was last up to date; the argument is a time")
             } else if model.isOffline {
