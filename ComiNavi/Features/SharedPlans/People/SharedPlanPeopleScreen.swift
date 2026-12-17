@@ -1,8 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// People and Settings (design §5.12): the plan, its people with your invite
-/// link (§5.14), plan tools, and archiving.
+/// People and Settings (design §5.12): the plan, its people with the way to
+/// Invite People (§5.14), plan tools, and archiving.
 struct SharedPlanPeopleScreen: View {
     let model: SharedPlanPlanModel
     var features: SharedPlanPresentationFeatures = .production
@@ -12,13 +12,6 @@ struct SharedPlanPeopleScreen: View {
     var onArchived: () -> Void = {}
 
     @State private var management: SharedPlanManagementModel
-    @State private var duration: SharedPlanInviteLinkDuration = .untilEventEnds
-    @State private var hasRestoredDuration = false
-    /// The menu value `restoreDuration` set, whose change must not make a
-    /// new link.
-    @State private var durationSetByRestore: SharedPlanInviteLinkDuration?
-    @State private var isMakingLink = false
-    @State private var linkIssue: String?
     @State private var confirmation: Confirmation?
     @Environment(\.appHapticFeedback) private var hapticFeedback
 
@@ -36,15 +29,11 @@ struct SharedPlanPeopleScreen: View {
     }
 
     enum Confirmation: Identifiable {
-        case stopLink
-        case stopAllLinks
         case archive
         case remove(SharedPlanMember)
 
         var id: String {
             switch self {
-            case .stopLink: "stop-link"
-            case .stopAllLinks: "stop-all-links"
             case .archive: "archive"
             case let .remove(member): "remove-\(member.userID)"
             }
@@ -71,18 +60,8 @@ struct SharedPlanPeopleScreen: View {
         .accessibilityIdentifier("shared-plan-people-screen")
         .task(id: planID) {
             await management.load(using: store)
-            restoreDuration()
-            await prepareLink()
         }
         .refreshable { await management.refresh(using: store) }
-        .onChange(of: duration) { old, new in
-            if let restored = durationSetByRestore {
-                durationSetByRestore = nil
-                if new == restored { return }
-            }
-            guard hasRestoredDuration, old != new else { return }
-            Task { await replaceLink() }
-        }
         .onChange(of: management.actionIssue) { _, message in
             guard let message else { return }
             AppToast.showError(
@@ -141,32 +120,8 @@ struct SharedPlanPeopleScreen: View {
         SharedPlanBoard.Member.identities(of: management.members)
     }
 
-    private var isFull: Bool { activeMembers.count >= SharedPlanInviteLink.memberLimit }
-
     private var peopleSection: some View {
         Section {
-            if isActive {
-                shareRow
-                if management.permitsInvitationCreation, !isFull {
-                    Picker(selection: $duration) {
-                        ForEach(SharedPlanInviteLinkDuration.choices(lastEventDay: lastEventDay, now: .now)) { choice in
-                            Text(verbatim: SharedPlanPeopleText.duration(choice)).tag(choice)
-                        }
-                    } label: {
-                        Text("Link Works Until", tableName: "SharedPlans", comment: "People and Settings: how long a new invite link works")
-                    }
-                    .pickerStyle(.menu)
-                    .tint(.secondary)
-                    .disabled(myLink == nil || isMakingLink)
-                    Button {
-                        confirmation = .stopLink
-                    } label: {
-                        Text("Stop Link and Make New", tableName: "SharedPlans", comment: "People and Settings: revoke your invite link and make another")
-                            .foregroundStyle(myLink == nil || isMakingLink ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.sharedPlanAccentText))
-                    }
-                    .disabled(myLink == nil || isMakingLink)
-                }
-            }
             if management.members.isEmpty, management.isRefreshing {
                 HStack {
                     ProgressView()
@@ -205,169 +160,23 @@ struct SharedPlanPeopleScreen: View {
                     Text("Removed · \(removedMembers.count)", tableName: "SharedPlans", comment: "People and Settings row: people the owner removed; the argument is how many")
                 }
             }
+            // The link, its expiry and stopping links are on their own page
+            // (§5.14): here they pushed the people down (owner feedback
+            // 2026-12-18).
+            if isActive {
+                NavigationLink(value: SharedPlansRoute.invite(planID)) {
+                    Label {
+                        Text("Invite People…", tableName: "SharedPlans", comment: "People and Settings: the last row of the people, which opens Invite People")
+                    } icon: {
+                        Image(systemName: "person.badge.plus")
+                    }
+                    .foregroundStyle(Color.sharedPlanAccentText)
+                }
+                .accessibilityIdentifier("shared-plan-invite-people")
+            }
         } header: {
             Text("People · \(activeMembers.count)", tableName: "SharedPlans", comment: "People and Settings section header; the argument is how many people")
-        } footer: {
-            if isActive {
-                if isFull {
-                    Text("This plan is full (\(SharedPlanInviteLink.memberLimit) people).", tableName: "SharedPlans", comment: "Footer when a plan has the most people it can hold")
-                } else {
-                    Text("Anyone with the link can join and edit this plan.", tableName: "SharedPlans", comment: "Footer of the people section")
-                }
-            }
         }
-    }
-
-    // MARK: Invite link (§5.14)
-
-    private var myLink: SharedPlanCreatedInvitation? {
-        SharedPlanInviteLink.reusable(
-            store.createdInvitations.values,
-            planID: planID,
-            invitations: management.invitations,
-            now: .now
-        )
-    }
-
-    private var linkIsWaiting: Bool {
-        store.pendingRESTWrites.contains { $0.planID == planID && $0.kind == .createInvitation }
-    }
-
-    @ViewBuilder
-    private var shareRow: some View {
-        if let link = myLink, !isFull, !isMakingLink {
-            let message = SharedPlanInviteLink.message(planName: plan?.name ?? "")
-            // The preview names the plan; without it the share sheet fetches
-            // the web page for its title before anyone has joined.
-            ShareLink(
-                item: link.canonicalURL,
-                message: Text(verbatim: message),
-                preview: SharePreview(message, icon: Image("Logo"))
-            ) {
-                HStack {
-                    Text("Share Invite Link", tableName: "SharedPlans", comment: "People and Settings: share your invite link")
-                    Spacer()
-                    Image(systemName: "square.and.arrow.up")
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(Color.sharedPlanAccentText)
-            }
-            .accessibilityIdentifier("shared-plan-share-invite")
-        } else {
-            HStack {
-                Group {
-                    if isFull {
-                        Text("Share Invite Link", tableName: "SharedPlans", comment: "People and Settings: share your invite link")
-                    } else if linkIsWaiting, !isMakingLink, !store.isDrainingOutbox {
-                        Text("The link will be ready when you're online", tableName: "SharedPlans", comment: "Invite row while offline")
-                    } else if let linkIssue, !isMakingLink {
-                        Text(verbatim: linkIssue)
-                    } else {
-                        Text("Share Invite Link", tableName: "SharedPlans", comment: "People and Settings: share your invite link")
-                    }
-                }
-                .foregroundStyle(.secondary)
-                Spacer()
-                if isMakingLink || (linkIsWaiting && store.isDrainingOutbox) {
-                    ProgressView()
-                } else if linkIssue != nil, !linkIsWaiting, management.permitsInvitationCreation {
-                    Button {
-                        Task { await prepareLink() }
-                    } label: {
-                        Text("Try Again", tableName: "SharedPlans", comment: "Button")
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-            .accessibilityIdentifier("shared-plan-share-invite")
-        }
-    }
-
-    /// The menu shows how long your current link works.
-    private func restoreDuration() {
-        let before = duration
-        defer {
-            // Showing the current link's choice is not a change of choice.
-            if duration != before { durationSetByRestore = duration }
-            hasRestoredDuration = true
-        }
-        let choices = SharedPlanInviteLinkDuration.choices(lastEventDay: lastEventDay, now: .now)
-        if !choices.contains(duration) {
-            duration = SharedPlanInviteLinkDuration.defaultChoice(lastEventDay: lastEventDay, now: .now)
-        }
-        guard let link = myLink,
-              let made = management.invitations.first(where: { $0.invitationID == link.invitationID })?.createdAt
-        else { return }
-        duration = SharedPlanInviteLinkDuration.closest(
-            toLinkMadeAt: made,
-            expiringAt: link.expiresAt,
-            lastEventDay: lastEventDay,
-            among: choices
-        )
-    }
-
-    private var lastEventDay: DateComponents? {
-        guard let plan, model.directory.covers(comiketNo: plan.comiketNo) else { return nil }
-        return model.directory.days.max { $0.key < $1.key }?.value
-    }
-
-    /// Makes your link when you have none to share (§5.14).
-    private func prepareLink() async {
-        guard myLink == nil, !linkIsWaiting, !isMakingLink, isActive, !isFull,
-              management.permitsInvitationCreation
-        else { return }
-        await makeLink()
-    }
-
-    private func makeLink() async {
-        isMakingLink = true
-        defer { isMakingLink = false }
-        let expiry = duration.expiry(from: .now, lastEventDay: lastEventDay)
-        let outcome = await management.createInvitation(expiresAt: expiry, using: store)
-        if outcome == nil {
-            linkIssue = String(localized: "Couldn't make a link", table: "SharedPlans", comment: "Invite row when making the link failed")
-            management.dismissActionIssue()
-        } else {
-            linkIssue = nil
-        }
-        await management.refresh(using: store)
-    }
-
-    /// A new link with the chosen expiry replaces yours, which stops.
-    private func replaceLink() async {
-        let previous = SharedPlanInviteLink.superseded(store.createdInvitations.values, planID: planID, keeping: nil)
-        await makeLink()
-        guard let current = myLink else { return }
-        await stop(previous.filter { $0.invitationID != current.invitationID })
-    }
-
-    private func stopAndMakeNew() async {
-        let previous = SharedPlanInviteLink.superseded(store.createdInvitations.values, planID: planID, keeping: nil)
-        await stop(previous)
-        await makeLink()
-    }
-
-    private func stop(_ links: [SharedPlanCreatedInvitation]) async {
-        for link in links {
-            if management.invitations.contains(where: { $0.invitationID == link.invitationID && $0.revokedAt == nil }),
-               management.permitsInvitationRevocation(invitationID: link.invitationID)
-            {
-                await management.perform(.revokeInvitation(invitationID: link.invitationID), using: store)
-            }
-            try? await store.discardCreatedInvitation(requestID: link.requestID)
-        }
-    }
-
-    private func stopAllLinks() async {
-        for invitation in management.invitations where invitation.revokedAt == nil && invitation.expiresAt > .now {
-            guard management.permitsInvitationRevocation(invitationID: invitation.invitationID) else { continue }
-            await management.perform(.revokeInvitation(invitationID: invitation.invitationID), using: store)
-        }
-        for link in store.createdInvitations.values where link.planID == planID {
-            try? await store.discardCreatedInvitation(requestID: link.requestID)
-        }
-        await management.refresh(using: store)
-        await makeLink()
     }
 
     // MARK: Unsent
@@ -464,17 +273,6 @@ struct SharedPlanPeopleScreen: View {
                     }
                 }
             }
-            if isOwner, isActive, management.permitsMembershipAdministration {
-                Button {
-                    confirmation = .stopAllLinks
-                } label: {
-                    Label {
-                        Text("Stop All Invite Links…", tableName: "SharedPlans", comment: "People and Settings: revoke every invite link of the plan")
-                    } icon: {
-                        Image(systemName: "nosign")
-                    }
-                }
-            }
         } header: {
             Text("Plan Tools", tableName: "SharedPlans", comment: "People and Settings section header")
         } footer: {
@@ -528,10 +326,6 @@ struct SharedPlanPeopleScreen: View {
         guard let confirmation else { return "" }
         let name = plan?.name ?? ""
         switch confirmation {
-        case .stopLink:
-            return String(localized: "Stop your invite link?", table: "SharedPlans", comment: "Confirmation title")
-        case .stopAllLinks:
-            return String(localized: "Stop every invite link?", table: "SharedPlans", comment: "Confirmation title")
         case .archive:
             return String(localized: "Archive \(name)?", table: "SharedPlans", comment: "Confirmation title; the argument is the plan name")
         case let .remove(member):
@@ -541,10 +335,6 @@ struct SharedPlanPeopleScreen: View {
 
     private func confirmationMessage(_ item: Confirmation) -> String {
         switch item {
-        case .stopLink:
-            String(localized: "The link you shared stops working, and a new one replaces it.", table: "SharedPlans", comment: "Confirmation message for Stop Link and Make New")
-        case .stopAllLinks:
-            String(localized: "Every link shared for this plan stops working. People already in the plan stay.", table: "SharedPlans", comment: "Confirmation message for Stop All Invite Links")
         case .archive:
             String(localized: "Nobody can edit it, and invite links stop working. You can reopen it later.", table: "SharedPlans", comment: "Confirmation message for Archive Plan")
         case let .remove(member):
@@ -555,18 +345,6 @@ struct SharedPlanPeopleScreen: View {
     @ViewBuilder
     private func confirmationActions(_ item: Confirmation) -> some View {
         switch item {
-        case .stopLink:
-            Button(role: .destructive) {
-                Task { await stopAndMakeNew() }
-            } label: {
-                Text("Stop Link and Make New", tableName: "SharedPlans", comment: "People and Settings: revoke your invite link and make another")
-            }
-        case .stopAllLinks:
-            Button(role: .destructive) {
-                Task { await stopAllLinks() }
-            } label: {
-                Text("Stop All Links", tableName: "SharedPlans", comment: "Confirmation button")
-            }
         case .archive:
             Button(role: .destructive) {
                 Task {

@@ -9,6 +9,8 @@ enum SharedPlansRoute: Hashable {
     /// A member's Person page; your own is Your wants (§5.13).
     case person(planID: String, userID: String)
     case removedPeople(String)
+    /// Invite People (§5.14): the invite link and stopping links.
+    case invite(String)
     case archivedPlans
     /// Who Owes Whom (§5.18), one debt's items, and bought items with no price.
     case owes(String)
@@ -172,6 +174,8 @@ struct SharedPlansScreen: View {
                         }
                     case let .removedPeople(planID):
                         SharedPlanRemovedPeopleScreen(model: model(planID), features: features)
+                    case let .invite(planID):
+                        SharedPlanInviteScreen(model: model(planID), features: features)
                     case .archivedPlans:
                         SharedPlanArchivedPlansScreen(store: store)
                     case let .owes(planID):
@@ -309,6 +313,7 @@ struct SharedPlansScreen: View {
                 openCircle: { navigationPath.append(.circle(planID: planID, wcID: $0)) },
                 openCirclePage: { openCirclePage(planID: planID, wcID: $0) },
                 openPeople: { navigationPath.append(.people(planID)) },
+                openInvite: { navigationPath.append(.invite(planID)) },
                 openYourWants: {
                     guard let currentUserID else { return }
                     navigationPath.append(.person(planID: planID, userID: currentUserID))
@@ -367,8 +372,6 @@ struct SharedPlansScreen: View {
     /// The plan switcher and the plan's actions (design §5.11).
     @ViewBuilder
     private func titleMenu(planID: String, isPushed: Bool) -> some View {
-        let plan = store.plans.first { $0.id == planID }
-        let isActive = plan?.lifecycle == .active
         if !isPushed {
             if !activePlans.isEmpty {
                 planPicker(activePlans, planID: planID) {
@@ -395,17 +398,6 @@ struct SharedPlansScreen: View {
                         Text("Rename…", tableName: "SharedPlans", comment: "Title menu item: rename the plan")
                     } icon: {
                         Image(systemName: "pencil")
-                    }
-                }
-            }
-            if isActive {
-                Button {
-                    navigationPath.append(.people(planID))
-                } label: {
-                    Label {
-                        Text("Invite People…", tableName: "SharedPlans", comment: "Title menu item")
-                    } icon: {
-                        Image(systemName: "person.badge.plus")
                     }
                 }
             }
