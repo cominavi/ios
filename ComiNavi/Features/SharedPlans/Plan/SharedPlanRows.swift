@@ -204,7 +204,9 @@ struct SharedPlanItemRow: View {
                         Text("Me Too", tableName: "SharedPlans")
                     }
                 }
-                .buttonStyle(SharedPlanRowButtonStyle(font: .footnote.weight(.semibold), isDimmed: isOff(data.canEdit)))
+                // A quiet text button: the only filled button in a row is
+                // the next step, I'll Buy or Decide (§5.3.1).
+                .buttonStyle(SharedPlanRowButtonStyle(font: .footnote.weight(.semibold), isDimmed: isOff(data.canEdit), isPlain: true))
                 .accessibilityIdentifier("\(data.id):me-too")
             }
         }
@@ -259,7 +261,7 @@ struct SharedPlanItemRow: View {
         switch data.glyph {
         case .decision: .sharedPlanDecision
         case .bought: .sharedPlanAccentText
-        case .soldOut, .needsBuyer, .combining: .secondary
+        case .soldOut, .needsBuyer: .secondary
         case .buying: .primary
         }
     }
@@ -631,21 +633,31 @@ struct SharedPlanRowButtonStyle: ButtonStyle {
     var isDimmed = false
     /// Accent text on an accent tint instead of grey.
     var isProminent = false
+    /// Secondary text with no capsule, for a button that sits on every row.
+    var isPlain = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         let isOn = isEnabled && !isDimmed
         configuration.label
             .font(font)
-            .foregroundStyle(isOn ? (isProminent ? Color.sharedPlanAccentText : Color.primary) : Color.secondary)
-            .padding(.horizontal, 12)
+            .foregroundStyle(foreground(isOn: isOn))
+            .padding(.horizontal, isPlain ? 4 : 12)
             .frame(minHeight: 30)
-            .background(
-                isProminent && isOn ? Color.accentColor.opacity(0.18) : Color(uiColor: .tertiarySystemFill),
-                in: .capsule
-            )
+            .background(background(isOn: isOn), in: .capsule)
             .opacity(configuration.isPressed ? 0.55 : 1)
             .frame(minHeight: 44)
             .contentShape(.rect)
+    }
+
+    private func foreground(isOn: Bool) -> Color {
+        if isPlain { return isOn ? .secondary : Color(uiColor: .tertiaryLabel) }
+        if !isOn { return .secondary }
+        return isProminent ? .sharedPlanAccentText : .primary
+    }
+
+    private func background(isOn: Bool) -> Color {
+        if isPlain { return .clear }
+        return isProminent && isOn ? Color.accentColor.opacity(0.18) : Color(uiColor: .tertiarySystemFill)
     }
 }

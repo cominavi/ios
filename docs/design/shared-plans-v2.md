@@ -116,7 +116,7 @@ The status line is the last line of every item row. It starts with a glyph, neve
 
 | # | Condition | Glyph | English | Japanese |
 |---|---|---|---|---|
-| 1 | A decision is open on any want of the item (§3.6) | `exclamationmark.triangle.fill` (orange) | Needs a decision; for an over-claimed want: Ren and Hina both buying | 決めることあり / RenとHinaが重複 |
+| 1 | A decision is open on any want of the item (§3.6) | `exclamationmark.triangle.fill` (orange) | What there is to decide, never only "Needs a decision": Ren and Hina both buying / 3 people buying the same copy / Bought count differs / Wanted count differs / Unclear if Ren is buying / Sold out? Answers differ / Price differs / Added twice / Details differ | RenとHinaが重複 / 3人が重複 / 買えた数が食い違い / 欲しい数が食い違い / Renが買うか食い違い / 完売かどうか食い違い / 値段が食い違い / 2回追加された / 内容が食い違い |
 | 2 | The item or the whole circle is sold out, and bought < wanted | `xmark.circle` | Sold out · Hina; with a partial: Sold out · 1 of 3 bought; whole circle: Sold out (whole circle) · Hina | 完売・Hina / 完売・3個中1個買えた / 全部完売・Hina |
 | 3 | bought ≥ wanted | `checkmark.circle.fill` (accent text colour) | Bought by Ren / Bought by Ren and Hina / Bought by you / All bought (3 or more buyers) | Renが買えた / RenとHinaが買えた / 自分が買えた / 全部買えた |
 | 4 | Every want has a buyer | `bag` | Names only the buyers who still have copies to buy (every buyer while attribution is unclear, §3.2): Ren is buying / You're buying / Ren and Hina are buying / 3 people are buying; while nothing is bought, one buyer of 2 or more: Ren is buying both, Ren is buying all 3; then " · 3 of 4 bought" when some are bought, so "Sora is buying · 3 of 4 bought" once the others are done | Renが買う / 自分が買う / RenとHinaが買う / 3人が買う / Renが2個とも買う / 「・4個中3個買えた」 |
@@ -207,7 +207,7 @@ AGENTS requires concurrent changes to stay visible and forbids silently choosing
 | Removed while someone recorded a purchase or added a want | Kept. | "Kept 新刊セット: Ren bought it after Aoi removed it" |
 | Removed while someone only claimed it, changed a quantity, a mark or a price | The removal stands. | "Aoi removed 新刊セット; Ren doesn't need to buy it" |
 
-While a circle is being combined, the board shows the union of both copies' wants (§9.1) and verbs at that circle read "Combining…" / 「まとめています…」, disabled. If the designated device has not settled a conflict 10 minutes after this device first saw it in sync, any member sees it as a one-tap decision ("Combine Lists" / 「リストをまとめる」). The first-seen time is kept on the device for each account, so a relaunch does not restart the 10 minutes, and signing out forgets it; a copy that is not in sync, such as the one read at launch, never adds such a decision.
+While a circle is being combined, the board shows the union of both copies' wants (§9.1) and the rows at that circle keep their status with every control off: no verb, Me Too and the tick dimmed. If the designated device has not settled a conflict 10 minutes after this device first saw it in sync, any member sees it as a one-tap decision ("Combine Lists" / 「リストをまとめる」). The first-seen time is kept on the device for each account, so a relaunch does not restart the 10 minutes, and signing out forgets it; a copy that is not in sync, such as the one read at launch, never adds such a decision.
 
 **Decided by a person** (the Decide sheet, §5.7): everything else. These are rare and real.
 
@@ -445,9 +445,9 @@ One component for every list of items (Plan screen, Circle screen, circle detail
 
 **Wanter faces** (display only): 20 pt faces with a 1.5 pt ring in the cell colour, each overlapping the one before by 30%, earlier faces on top. A fully bought want puts a small `checkmark.circle.fill` in the accent text colour on the face's bottom-trailing edge, so ticking an item changes no width. Your name reads "You" / 「自分」. " ×2" follows a name only when the quantity is 2 or more.
 
-**Row buttons** (Me Too and the verb): a flat capsule, 30 pt visible inside a 44 pt hit area, 12 pt horizontal padding, dimmed while pressed. **I'll Buy** is the row's call to action: accent text on an 18% accent tint. Me Too and Decide are primary text on `tertiarySystemFill`. When off, any button has secondary text on `tertiarySystemFill`.
+**Row buttons** (the verb): a flat capsule, 30 pt visible inside a 44 pt hit area, 12 pt horizontal padding, dimmed while pressed. **I'll Buy** is the row's call to action: accent text on an 18% accent tint. Decide is primary text on `tertiarySystemFill`. When off, the verb has secondary text on `tertiarySystemFill`. Me Too has no capsule (below).
 
-**Me Too**: a row button, `plus` + "Me Too" / 「自分も欲しい」 in `.footnote.semibold`. Hidden when the item is sold out.
+**Me Too**: a quiet text button, `plus` + "Me Too" / 「自分も欲しい」 in `.footnote.semibold`, secondary, with no capsule; the only filled button in a row is the next step (I'll Buy or Decide). Hidden when the item is sold out.
 
 **Verb** (one at most, a row button, `.subheadline.semibold`; none while the circle is being combined, §3.6):
 
@@ -816,7 +816,7 @@ When editing is not possible, verbs, ticks and Me Too are off, and the reason sh
 | Unsent changes in recovery | "Send or discard unsent changes first" / 「未送信の変更を送るか破棄してください」 |
 | 1,000 unsent changes | "Connect to send 1,000 waiting changes" / 「送信待ちの1,000件を送るには接続してください」 |
 | Archived plan | "Archived. Only Mika can reopen it." |
-| A circle being combined (§3.6) | "Combining…" / 「まとめています…」 after an `arrow.triangle.merge` glyph on that circle's rows only; a tap or the Item sheet says "This circle is being combined. Try again in a moment." / 「このサークルはまとめている途中です。少し待ってからもう一度お試しください。」 |
+| A circle being combined (§3.6) | Nothing in the row: the status stays and the controls are dimmed. A tap or the Item sheet says "This circle is being combined. Try again in a moment." / 「このサークルはまとめている途中です。少し待ってからもう一度お試しください。」 |
 
 Your own unsent claims and purchases carry the `clock` glyph (§5.3.3), and the item sheet says "Not sent yet — others can't see this until you're online." / 「未送信 — オンラインになるまで他の人には見えません。」
 
@@ -1027,7 +1027,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 141. **The Item sheet's short detent is 0.64 of the screen.** At `.medium` the bottom capsule covered the last want; 0.64 shows the summary and three wants above it on a 402 pt phone.
 142. **The Item sheet does not repeat "already bought" under your stepper.** The want's own subtitle says "Bought by Aoi", and Remove My Want is simply absent while something is bought for you.
 143. **The Circle screen footer is worded from your side.** Its sum counts only your purchases, so "Nothing bought here yet" was false when a friend had bought here.
-144. **Combining has a sentence of its own.** "Combining…" alone did not say that the wait is short or that trying again works.
+144. **Combining has a sentence of its own.** It appears only when you tap a dimmed control or open the item sheet; it says that the wait is short and that trying again works.
 145. **Japanese dates put the weekday in full-width brackets after the date.** 「8月11日（日）」 is how event pages and catalogs write it; 「日, 8月11日」 copied the English order.
 146. **Hall headers keep the app's hall names.** "West Halls" and "East 1–3" follow the catalog's map grouping, the same names the Map tab uses, so a person never sees two names for one hall.
 147. **The selected lens is stored under a key namespaced by the server environment, and a scenario launch clears it.** Plan IDs repeat across Debug scenarios and environments, so a lens chosen in one leaked into another.
@@ -1042,7 +1042,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 156. **The circle row counts what the lens shows.** In Needs a Buyer, "2" over one row read as a missing item, and the day header already counts the lens.
 157. **The latest-activity row puts the circle on its own line.** Appended to the sentence, a long Japanese circle name broke across the line.
 158. **English totals of Who Owes Whom drop "in all".** "You're owed ¥500 in all" wrapped in the notice row. The catalog keys keep "in all" only to stay apart from "You owe Ren", whose Japanese differs.
-159. **A combining row shows a merge glyph.** The underlying status glyph (`circle.dashed`) said "needs a buyer" next to "Combining…".
+159. **A combining row shows no combining state.** "Combining…" and its merge glyph named an internal step that nobody could act on (owner feedback 2026-12-18). The row keeps its status and dims its controls.
 160. **The wanters line has no member-colour tints.** A row of tinted capsules in up to six colours read as noise; the colour stays in the monogram faces.
 161. **Keeping a value two people both recorded writes it again.** Ticking the same copy on two phones is the commonest disagreement on the day. Automerge's `getAll` returns a set, so the two equal writes looked like one and the answer "1 bought" was dropped as a no-op while the question stayed open; the ledger, which the Decide sheet reads, still had both. The server already treats an equal write over a register conflict as a real write.
 162. **A Decide answer that writes nothing is a failure, not an answer.** Moving on after a no-op told the person the question was settled when it was not.
@@ -1083,3 +1083,5 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 197. **At accessibility sizes the sold-out row stacks Available Again under the line and drops its glyph.** Three columns squeezed the line and the button so that both broke inside words ("Avail- / able", 「取り消 / す」) and the glyph outgrew its column. With the glyph kept, the indented button had too little room for 「完売を取り消す」 at the largest size; the header already drops its cut at these sizes, and the line says what the glyph showed. Without the cut, the header's text moves from the cut's 12 pt to the 16 pt text inset where the sold-out row, the item card's ticks and the notes start, so the header and the stacked row start at one left edge instead of two edges 4 pt apart.
 198. **The Circle screen header's VoiceOver button is its whole cell, with no hint.** Focus outlines the card the user sees, chevron included, rather than only the text inside it; the label ends in "Circle Page" and the button trait says it opens, so a hint repeated both.
 199. **The item sheet has no way to the circle page.** The sheet is about one item and opens over the Circle screen, whose header is that way; a third entry would add a menu item for a page one swipe away.
+200. **A row names what there is to decide.** "Needs a decision" / 「決めることあり」 did not say what was wrong (owner feedback 2026-12-18). Each kind of question has a short status; the activity feed keeps "Needs a decision:" as a label before its own text.
+201. **Me Too is a quiet text button.** A grey pill on every row competed with I'll Buy and Decide, the one step that matters (owner feedback 2026-12-18).

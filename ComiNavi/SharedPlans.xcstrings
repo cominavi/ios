@@ -4063,6 +4063,35 @@
         }
       }
     },
+    "%lld people buying the same copy" : {
+      "comment" : "Item status: more people said they would buy a want than it needs; the argument is a count",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld人が重複"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld명이 중복"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 人重复了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 人重複了"
+          }
+        }
+      }
+    },
     "%lld things to decide" : {
       "comment" : "Notice row: open decisions",
       "localizations" : {
@@ -5027,6 +5056,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加入 %lld 個社團"
+          }
+        }
+      }
+    },
+    "Added twice" : {
+      "comment" : "Item status: two people added the same item at once",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2回追加された"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두 번 추가됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被添加了两次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被加入了兩次"
           }
         }
       }
@@ -6046,6 +6104,35 @@
         }
       }
     },
+    "Bought count differs" : {
+      "comment" : "Item status: two people recorded different numbers of copies bought",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買えた数が食い違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 수가 엇갈림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "买到的数量不一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買到的數量不一致"
+          }
+        }
+      }
+    },
     "Buy It Instead" : {
       "comment" : "Button",
       "localizations" : {
@@ -6746,41 +6833,6 @@
         }
       }
     },
-    "Combining…" : {
-      "comment" : "Status of a circle's items while two copies of the circle are combined",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Combining…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まとめています…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "합치는 중…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合并中…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合併中…"
-          }
-        }
-      }
-    },
     "Comiket" : {
       "comment" : "People and Settings row: which Comiket the plan is for",
       "localizations" : {
@@ -7441,6 +7493,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍後決定"
+          }
+        }
+      }
+    },
+    "Details differ" : {
+      "comment" : "Item status: two people changed the same detail at once",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容が食い違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용이 엇갈림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容不一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內容不一致"
           }
         }
       }
@@ -12869,6 +12950,35 @@
         }
       }
     },
+    "Price differs" : {
+      "comment" : "Item status: two people recorded different prices",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "値段が食い違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격이 엇갈림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格不一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "價格不一致"
+          }
+        }
+      }
+    },
     "Price of %@" : {
       "comment" : "Decide: label of a recorded price",
       "localizations" : {
@@ -14759,6 +14869,35 @@
         }
       }
     },
+    "Sold out? Answers differ" : {
+      "comment" : "Item status: two people disagree whether it is sold out",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完売かどうか食い違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품절 여부가 엇갈림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "是否卖完不一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "是否賣完不一致"
+          }
+        }
+      }
+    },
     "Some changes weren't recorded. Try again." : {
       "comment" : "Toast after a batch stopped part way",
       "localizations" : {
@@ -16264,6 +16403,35 @@
         }
       }
     },
+    "Unclear if %@ is buying" : {
+      "comment" : "Item status: two changes disagree whether this person buys the item",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が買うか食い違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 구매 여부가 엇갈림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@是否购买不一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@是否購買不一致"
+          }
+        }
+      }
+    },
     "Undo" : {
       "comment" : "Button on the toast after a change",
       "localizations" : {
@@ -16505,6 +16673,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想要的人：%@"
+          }
+        }
+      }
+    },
+    "Wanted count differs" : {
+      "comment" : "Item status: a person's wanted quantity was changed twice at once",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欲しい数が食い違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 수가 엇갈림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要数量不一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要數量不一致"
           }
         }
       }

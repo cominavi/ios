@@ -170,10 +170,10 @@ struct SharedPlanItemSheet: View {
                     Image(systemName: SharedPlanText.glyph(for: item.status).systemName)
                         .foregroundStyle(glyphColor(item.status))
                     if dynamicTypeSize.isAccessibilitySize {
-                        Text(verbatim: SharedPlanText.status(of: item, in: board))
+                        Text(verbatim: SharedPlanText.status(of: item, wcID: circle.key.wcID, in: board))
                             .font(.headline)
                     } else {
-                        Text(verbatim: SharedPlanText.status(of: item, in: board))
+                        Text(verbatim: SharedPlanText.status(of: item, wcID: circle.key.wcID, in: board))
                             .font(.headline)
                             .lineLimit(2, reservesSpace: true)
                     }
@@ -590,7 +590,7 @@ struct SharedPlanItemSheet: View {
         switch SharedPlanText.glyph(for: status) {
         case .decision: .sharedPlanDecision
         case .bought: .sharedPlanAccentText
-        case .soldOut, .needsBuyer, .combining: .secondary
+        case .soldOut, .needsBuyer: .secondary
         case .buying: .primary
         }
     }

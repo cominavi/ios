@@ -85,11 +85,11 @@ enum SharedPlanBoardRows {
         context: Context
     ) -> SharedPlanItemRowData {
         let id = itemID(wcID: circle.key.wcID, hash: item.hash)
-        let status = SharedPlanText.status(of: item, in: board)
+        // While two copies of the circle are combined the row keeps its
+        // status and only its controls are off: "Combining…" named an
+        // internal step that nobody could act on (owner feedback 2026-12-18).
+        let statusText = SharedPlanText.status(of: item, wcID: circle.key.wcID, in: board)
         let editable = context.canEdit && !circle.isCombining
-        let statusText = circle.isCombining
-            ? String(localized: "Combining…", table: "SharedPlans", comment: "Status of a circle's items while two copies of the circle are combined")
-            : status
         return SharedPlanItemRowData(
             wcID: circle.key.wcID,
             hash: item.hash,
@@ -99,7 +99,7 @@ enum SharedPlanBoardRows {
             showsAddPrice: item.price == nil && item.bought > 0,
             chips: chips(for: item, in: board),
             showsMeToo: showsMeToo(item, in: circle, me: board.me),
-            glyph: circle.isCombining ? .combining : SharedPlanText.glyph(for: item.status),
+            glyph: SharedPlanText.glyph(for: item.status),
             statusText: statusText,
             isUnsent: context.unsentItemIDs.contains(id),
             isJustChanged: context.justChangedItemIDs.contains(id),

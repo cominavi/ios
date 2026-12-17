@@ -107,8 +107,6 @@ enum SharedPlanText {
         case bought
         case buying
         case needsBuyer
-        /// The circle is being combined (§3.6); nothing on it changes yet.
-        case combining
 
         var systemName: String {
             switch self {
@@ -117,7 +115,6 @@ enum SharedPlanText {
             case .bought: "checkmark.circle.fill"
             case .buying: "bag"
             case .needsBuyer: "circle.dashed"
-            case .combining: "arrow.triangle.merge"
             }
         }
     }
@@ -224,7 +221,10 @@ enum SharedPlanText {
     /// "No buyer yet for 1 of 4" (§3.3). A status that only says someone's
     /// copy needs a buyer left people asking how many (owner feedback
     /// 2026-12-18).
-    static func status(of item: SharedPlanBoard.Item, in board: SharedPlanBoard) -> String {
+    static func status(of item: SharedPlanBoard.Item, wcID: Int, in board: SharedPlanBoard) -> String {
+        if case .needsDecision = item.status {
+            return decisionStatus(of: item, wcID: wcID, in: board)
+        }
         guard case let .needsBuyer(reason) = item.status else { return status(item.status, in: board) }
         if case .buyerLeft = reason { return status(item.status, in: board) }
         let open = item.wants.reduce(0) { $0 + $1.unclaimed }
@@ -236,6 +236,39 @@ enum SharedPlanText {
             return String(localized: "No buyer yet for all \(wanted)", table: "SharedPlans", comment: "Item status: none of the wanted copies has a buyer; the argument is a count of two or more")
         }
         return status(item.status, in: board)
+    }
+
+    /// What there is to decide, in a few words: the row never says only
+    /// "Needs a decision" (owner feedback 2026-12-18).
+    static func decisionStatus(of item: SharedPlanBoard.Item, wcID: Int, in board: SharedPlanBoard) -> String {
+        if case let .needsDecision(buyers) = item.status, buyers.count == 2 {
+            return status(item.status, in: board)
+        }
+        let atCircle = board.decisions.filter { $0.wcID == wcID }
+        let decision = atCircle.first { $0.itemHash == item.hash } ?? atCircle.first { $0.itemHash == nil }
+        switch decision?.kind {
+        case let .overClaimed(buyerUserIDs)?:
+            if buyerUserIDs.count == 2 {
+                return status(.needsDecision(overClaimedBuyers: buyerUserIDs), in: board)
+            }
+            let count = max(buyerUserIDs.count, 2)
+            return String(localized: "\(count) people buying the same copy", table: "SharedPlans", comment: "Item status: more people said they would buy a want than it needs; the argument is a count")
+        case .boughtCount?:
+            return String(localized: "Bought count differs", table: "SharedPlans", comment: "Item status: two people recorded different numbers of copies bought")
+        case .wantedCount?:
+            return String(localized: "Wanted count differs", table: "SharedPlans", comment: "Item status: a person's wanted quantity was changed twice at once")
+        case let .allocation(buyer)?:
+            let who = name(buyer, in: board)
+            return String(localized: "Unclear if \(who) is buying", table: "SharedPlans", comment: "Item status: two changes disagree whether this person buys the item")
+        case .soldOut?:
+            return String(localized: "Sold out? Answers differ", table: "SharedPlans", comment: "Item status: two people disagree whether it is sold out")
+        case .pricePaid?:
+            return String(localized: "Price differs", table: "SharedPlans", comment: "Item status: two people recorded different prices")
+        case .addedTwice?:
+            return String(localized: "Added twice", table: "SharedPlans", comment: "Item status: two people added the same item at once")
+        case .otherValue?, nil:
+            return String(localized: "Details differ", table: "SharedPlans", comment: "Item status: two people changed the same detail at once")
+        }
     }
 
     // MARK: Wants

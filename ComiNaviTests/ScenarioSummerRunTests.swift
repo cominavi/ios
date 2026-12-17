@@ -55,6 +55,24 @@ final class ScenarioSummerRunTests: XCTestCase {
         XCTAssertEqual(try status(ScenarioSeed.smycke, "新刊セット"), .needsBuyer(.forRequesters([ren])))
         XCTAssertEqual(try status(ScenarioSeed.gloomySunday, "グッズセット"), .needsBuyer(.buyerLeft(kai)))
 
+        // A row names what there is to decide, never only "Needs a decision".
+        func words(_ wcID: Int, _ item: String) throws -> String {
+            let circle = try XCTUnwrap(board.circle(wcID), "circle \(wcID)")
+            let key = SharedPlanItemKey.key(for: item)
+            let found = try XCTUnwrap(circle.items.first { $0.key == key }, "\(item) at \(wcID)")
+            return SharedPlanText.status(of: found, wcID: wcID, in: board)
+        }
+        XCTAssertEqual(
+            try words(ScenarioSeed.credensCredit, "新刊"),
+            String(localized: "Bought count differs", table: "SharedPlans")
+        )
+        let vague = String(localized: "Needs a decision", table: "SharedPlans")
+        for circle in board.circles {
+            for item in circle.items {
+                XCTAssertNotEqual(SharedPlanText.status(of: item, wcID: circle.key.wcID, in: board), vague, item.name)
+            }
+        }
+
         XCTAssertTrue(board.decisions.contains {
             if case .boughtCount(base: 0, countBoth: 2) = $0.kind { return true }
             return false
