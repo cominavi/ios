@@ -1,9 +1,9 @@
 import UIKit
 
-/// The cards at the top of the Map screen's trailing column: the genre
-/// legend and the callouts of the base map facilities and of the event
-/// layer features.
-/// Each is at most `ReadableWidth.floatingCard` wide, on a glass panel.
+/// The card at the top of the Map screen's trailing column, the genre
+/// legend, at most `ReadableWidth.floatingCard` wide on a glass panel. The
+/// callouts of the tapped features are a card at the bottom of the screen
+/// (`MapFeatureCalloutView`).
 
 // MARK: - Card
 
@@ -45,231 +45,26 @@ class MapCalloutCard: UIView {
     }
 }
 
-/// A 44 pt close button with a 14 pt secondary xmark, as on the callouts.
-@MainActor
-final class MapCalloutCloseButton: UIControl {
-    private let glyph = UIImageView(image: LucideIcon.uiImage(for: "xmark"))
-    private var glyphSize: [NSLayoutConstraint] = []
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        translatesAutoresizingMaskIntoConstraints = false
-        glyph.tintColor = .secondaryLabel
-        glyph.contentMode = .scaleAspectFit
-        glyph.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glyph)
-        glyphSize = [
-            glyph.widthAnchor.constraint(equalToConstant: IconSize.caption),
-            glyph.heightAnchor.constraint(equalToConstant: IconSize.caption),
-        ]
-        NSLayoutConstraint.activate(glyphSize + [
-            widthAnchor.constraint(equalToConstant: HitArea.minimum),
-            heightAnchor.constraint(equalToConstant: HitArea.minimum),
-            glyph.centerXAnchor.constraint(equalTo: centerXAnchor),
-            glyph.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-        accessibilityLabel = String(localized: "Close")
-        updateGlyphSize()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
-            self.updateGlyphSize()
-        }
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override var isHighlighted: Bool {
-        didSet { glyph.alpha = isHighlighted ? 0.5 : 1 }
-    }
-
-    private func updateGlyphSize() {
-        let side = LucideIcon.scaledDimension(
-            IconSize.caption,
-            scale: UIFontMetrics(forTextStyle: .body).scaledValue(for: 1, compatibleWith: traitCollection)
-        )
-        glyphSize.forEach { $0.constant = side }
+extension UILabel {
+    /// A Dynamic Type label that wraps, as the map's cards use.
+    static func mapWrapping(_ font: UIFont, color: UIColor) -> UILabel {
+        let label = UILabel()
+        label.font = font
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = color
+        label.numberOfLines = 0
+        return label
     }
 }
 
-private func wrappingLabel(_ font: UIFont, color: UIColor) -> UILabel {
-    let label = UILabel()
-    label.font = font
-    label.adjustsFontForContentSizeCategory = true
-    label.textColor = color
-    label.numberOfLines = 0
-    return label
-}
-
-private func separator() -> UIView {
-    let line = UIView()
-    line.backgroundColor = .separator
-    line.translatesAutoresizingMaskIntoConstraints = false
-    line.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
-    return line
-}
-
-// MARK: - Event feature
-
-/// The detail of the tapped event layer features or base map facilities:
-/// what each is, its tickets and time, and its official source, which opens
-/// in the browser. A long detail scrolls
-/// inside `maxHeight`, so the close button stays in view.
-@MainActor
-final class MapEventFeatureCalloutView: MapCalloutCard {
-    var onClose: () -> Void = {}
-    /// The space between the top panel and the controls under the callout.
-    var maxHeight: CGFloat? {
-        didSet { if maxHeight != oldValue { setNeedsLayout() } }
-    }
-
-    private let scroll = UIScrollView()
-    private let list = UIStackView()
-    private let close = MapCalloutCloseButton()
-    private var scrollHeight: NSLayoutConstraint!
-    private var details: [EventLayerFeatureDetail] = []
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        list.axis = .vertical
-        list.spacing = Spacing.small
-        list.alignment = .fill
-        list.translatesAutoresizingMaskIntoConstraints = false
-        scroll.addSubview(list)
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.alwaysBounceVertical = false
-        scroll.isAccessibilityElement = false
-        scroll.accessibilityIdentifier = "map-event-feature-callout"
-        close.accessibilityIdentifier = "map-event-feature-callout-close"
-        close.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
-        close.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(scroll)
-        contentView.addSubview(close)
-        scrollHeight = scroll.heightAnchor.constraint(equalToConstant: 0)
-        NSLayoutConstraint.activate([
-            scrollHeight,
-            scroll.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Spacing.small),
-            scroll.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Spacing.small),
-            scroll.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Spacing.large),
-            close.leadingAnchor.constraint(equalTo: scroll.trailingAnchor, constant: Spacing.medium),
-            close.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            close.topAnchor.constraint(equalTo: scroll.topAnchor),
-            list.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            list.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            list.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            list.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            list.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
-        ])
-    }
-
-    func update(_ details: [EventLayerFeatureDetail]) {
-        guard details != self.details else { return }
-        self.details = details
-        list.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (index, detail) in details.enumerated() {
-            if index > 0 { list.addArrangedSubview(separator()) }
-            list.addArrangedSubview(MapFeatureDetailView(detail: detail))
-        }
-        // The event features of one callout come from one layer, so the
-        // statement shows once, under their sources.
-        if let information = details.lazy.compactMap(\.information).first {
-            let label = wrappingLabel(.preferredFont(forTextStyle: .caption1), color: .label)
-            label.text = information
-            label.accessibilityIdentifier = "map-event-feature-information"
-            list.addArrangedSubview(label)
-        }
-        scroll.contentOffset = .zero
-        setNeedsLayout()
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        // As tall as the details, and no taller than `maxHeight`; longer
-        // details scroll.
-        list.layoutIfNeeded()
-        let content = list.systemLayoutSizeFitting(
-            CGSize(width: scroll.bounds.width, height: 0),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        ).height
-        let available = maxHeight.map { $0 - 2 * Spacing.small } ?? .greatestFiniteMagnitude
-        let height = min(content, available)
-        scroll.isScrollEnabled = content > available
-        if abs(scrollHeight.constant - height) > 0.5 {
-            scrollHeight.constant = height
-            super.layoutSubviews()
-        }
-    }
-}
-
-/// One feature of the event callout (`FeatureDetail`).
-@MainActor
-private final class MapFeatureDetailView: UIStackView {
-    private let sourceURL: URL?
-
-    init(detail: EventLayerFeatureDetail) {
-        sourceURL = detail.sourceURL
-        super.init(frame: .zero)
-        axis = .vertical
-        alignment = .leading
-        spacing = Spacing.xxSmall
-        let meta = UIFont.preferredFont(forTextStyle: .footnote)
-
-        let kind = wrappingLabel(meta, color: .secondaryLabel)
-        kind.text = detail.kind
-        addArrangedSubview(kind)
-        let title = wrappingLabel(UIActionButton.controlFont, color: .label)
-        title.text = detail.title
-        addArrangedSubview(title)
-        for ticket in detail.tickets {
-            let label = wrappingLabel(meta, color: .label)
-            label.text = ticket
-            addArrangedSubview(label)
-        }
-        if let when = detail.when {
-            let label = wrappingLabel(meta, color: .label)
-            label.text = when
-            addArrangedSubview(label)
-        }
-
-        let sourceText = String(
-            localized: "Source: \(detail.source)",
-            comment: "On the event map: the official source of a feature, e.g. Source: comiket.co.jp, p. 18"
-        )
-        if detail.sourceURL != nil {
-            // A label, not a button: a wrapped button title can draw past
-            // its leading edge. The accent color and the underline of a
-            // SwiftUI `Link`.
-            let link = wrappingLabel(meta, color: UIColor(named: "AccentColor") ?? .tintColor)
-            link.attributedText = NSAttributedString(
-                string: sourceText,
-                attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue]
-            )
-            link.isUserInteractionEnabled = true
-            link.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openSource)))
-            link.accessibilityTraits = .link
-            link.accessibilityIdentifier = "map-event-feature-source"
-            addArrangedSubview(link)
-        } else {
-            let label = wrappingLabel(meta, color: .secondaryLabel)
-            label.text = sourceText
-            addArrangedSubview(label)
-        }
-        setCustomSpacing(Spacing.xxSmall * 2, after: arrangedSubviews[arrangedSubviews.count - 2])
-        arrangedSubviews.forEach { $0.setContentCompressionResistancePriority(.required, for: .vertical) }
-    }
-
-    @available(*, unavailable)
-    required init(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    @objc private func openSource() {
-        guard let sourceURL else { return }
-        UIApplication.shared.open(sourceURL)
+extension UIView {
+    /// A one-pixel separator line, as the map's cards use.
+    static func mapSeparator() -> UIView {
+        let line = UIView()
+        line.backgroundColor = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        line.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
+        return line
     }
 }
 
@@ -297,7 +92,7 @@ final class MapLegendPanelView: MapCalloutCard {
         contentView.addSubview(stack)
         header.addAction(UIAction { [weak self] _ in self?.onToggle() }, for: .touchUpInside)
 
-        let line = separator()
+        let line = UIView.mapSeparator()
         divider.addSubview(line)
         NSLayoutConstraint.activate([
             line.topAnchor.constraint(equalTo: divider.topAnchor),
@@ -308,7 +103,7 @@ final class MapLegendPanelView: MapCalloutCard {
 
         let spinner = UIActivityIndicatorView(style: .medium)
         spinner.startAnimating()
-        let loadingLabel = wrappingLabel(.preferredFont(forTextStyle: .footnote), color: .secondaryLabel)
+        let loadingLabel = UILabel.mapWrapping(.preferredFont(forTextStyle: .footnote), color: .secondaryLabel)
         loadingLabel.text = String(localized: "Loading genre colors…")
         loading.addArrangedSubview(spinner)
         loading.addArrangedSubview(loadingLabel)
@@ -501,9 +296,9 @@ private final class MapLegendRow: UIStackView {
             swatch.widthAnchor.constraint(equalToConstant: 34),
             swatch.heightAnchor.constraint(equalToConstant: 24),
         ])
-        let name = wrappingLabel(.textStyle(.footnote, weight: .semibold), color: .label)
+        let name = UILabel.mapWrapping(.textStyle(.footnote, weight: .semibold), color: .label)
         name.text = genre.name
-        let count = wrappingLabel(.textStyle(.caption2, weight: .semibold), color: .secondaryLabel)
+        let count = UILabel.mapWrapping(.textStyle(.caption2, weight: .semibold), color: .secondaryLabel)
         count.text = String(localized: "\(genre.spaceCount) table spaces")
         let text = UIStackView(arrangedSubviews: [name, count])
         text.axis = .vertical
@@ -524,9 +319,9 @@ private final class MapLegendRow: UIStackView {
 
 // MARK: - Column
 
-/// The trailing column of the Map screen: the
-/// legend and the open callouts over the level switcher and the location
-/// buttons. It reports its frames to `MapScreenState.chromeFrames`.
+/// The trailing column of the Map screen: the legend over the level
+/// switcher and the location buttons. It reports its frames to
+/// `MapScreenState.chromeFrames`.
 @MainActor
 final class MapTrailingColumnView: MapPassthroughStackView {
     let controls: MapTrailingControlsView
@@ -534,11 +329,6 @@ final class MapTrailingColumnView: MapPassthroughStackView {
     private var model: MapScreenModel { state.model }
 
     private let legend = MapLegendPanelView()
-    private let venueFacilities = MapEventFeatureCalloutView()
-    private let eventFeatures = MapEventFeatureCalloutView()
-    /// Rechecks the event features as the clock passes a time window, as
-    /// the map does: a detail shows only while its feature draws.
-    private var clock: Timer?
 
     init(state: MapScreenState) {
         self.state = state
@@ -548,12 +338,9 @@ final class MapTrailingColumnView: MapPassthroughStackView {
         axis = .vertical
         alignment = .trailing
         spacing = Spacing.small
-        for view in [legend, venueFacilities, eventFeatures, controls] as [UIView] {
-            addArrangedSubview(view)
-        }
+        addArrangedSubview(legend)
+        addArrangedSubview(controls)
         legend.onToggle = { state.isMapLegendExpanded.toggle() }
-        venueFacilities.onClose = { state.selectedVenueFacilityIDs = [] }
-        eventFeatures.onClose = { state.selectedEventFeatureIDs = [] }
         // The buttons lay out after the column; their frames count then.
         controls.onLayout = { [weak self] in self?.reportFrames() }
         observe()
@@ -586,35 +373,6 @@ final class MapTrailingColumnView: MapPassthroughStackView {
         if !legend.isHidden {
             legend.update(placements: model.genrePlacements, isExpanded: state.isMapLegendExpanded)
         }
-
-        let maxHeight = calloutMaxHeight(showsLegend: showsLegend)
-        let venueDetails = isReady && !state.selectedVenueFacilityIDs.isEmpty ? state.selectedVenueFacilities : []
-        venueFacilities.isHidden = venueDetails.isEmpty
-        venueFacilities.update(venueDetails)
-        venueFacilities.maxHeight = maxHeight
-
-        let showsEventFeatures = isReady && !state.selectedEventFeatureIDs.isEmpty
-        let eventDetails = showsEventFeatures ? state.selectedEventFeatures(at: .now) : []
-        eventFeatures.isHidden = eventDetails.isEmpty
-        eventFeatures.update(eventDetails)
-        eventFeatures.maxHeight = maxHeight
-        if showsEventFeatures, clock == nil {
-            clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.render() }
-            }
-        } else if !showsEventFeatures {
-            clock?.invalidate()
-            clock = nil
-        }
-    }
-
-    /// The tallest a callout can be: the space between the top panel and the
-    /// controls under it, less the legend (`MapChromeFrames`). The legend's
-    /// own frame is measured here; the rest comes from the state.
-    private func calloutMaxHeight(showsLegend: Bool) -> CGFloat? {
-        var frames = state.chromeFrames
-        frames.legend = showsLegend && !legend.isHidden && window != nil ? legend.convert(legend.bounds, to: nil) : .zero
-        return frames.calloutMaxHeight(showsLegend: showsLegend)
     }
 
     /// The frames the map keeps its overview and markers clear of, in window
@@ -623,9 +381,7 @@ final class MapTrailingColumnView: MapPassthroughStackView {
         guard window != nil else { return }
         var frames = state.chromeFrames
         frames.locationControls = controls.locationControlsFrame
-        frames.belowCallouts = controls.columnFrame
         frames.trailingColumn = convert(bounds, to: nil)
-        frames.legend = legend.isHidden ? frames.legend : legend.convert(legend.bounds, to: nil)
         if frames != state.chromeFrames {
             state.chromeFrames = frames
         }

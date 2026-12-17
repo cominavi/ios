@@ -39,19 +39,9 @@ struct MapChromeFrames: Equatable {
     var locationControls: CGRect = .zero
     /// The location buttons plus the genre legend above them.
     var trailingColumn: CGRect = .zero
-    /// The genre legend at the top of the trailing column.
-    var legend: CGRect = .zero
-    /// The level switcher and the location buttons, under the callouts.
-    var belowCallouts: CGRect = .zero
-
-    /// The tallest a callout in the trailing column can be: the space
-    /// between the top panel and the controls under it, less the legend.
-    /// Nil until the frames are known.
-    func calloutMaxHeight(showsLegend: Bool) -> CGFloat? {
-        guard !panel.isEmpty, !belowCallouts.isEmpty else { return nil }
-        let legendHeight = showsLegend && !legend.isEmpty ? legend.height + Spacing.small : 0
-        return max(HitArea.minimum * 2, belowCallouts.minY - Spacing.small - panel.maxY - Spacing.small - legendHeight)
-    }
+    /// The callout card at the bottom (`MapFeatureCalloutView`), or zero
+    /// while no callout is open.
+    var callout: CGRect = .zero
 
     private var hasMap: Bool { map.width > 1 && map.height > 1 }
 
@@ -66,10 +56,15 @@ struct MapChromeFrames: Equatable {
         guard hasMap, !selectors.isEmpty, !locationControls.isEmpty else { return nil }
         let selectors = local(self.selectors)
         let controls = local(locationControls)
+        // A callout on an iPhone in portrait lifts the controls over it.
+        // The insets keep the place the controls rest at, so opening a
+        // callout does not refit the campus overview; the callout is an
+        // obstacle instead.
+        let controlsTop = callout.isEmpty ? controls.minY : max(controls.minY, local(callout).maxY - controls.height)
         return MapViewportInsets(
             top: (selectors.maxY + Spacing.small).rounded(),
             left: max(0, selectors.minX).rounded(),
-            bottom: max(0, map.height - controls.minY + Spacing.small).rounded(),
+            bottom: max(0, map.height - controlsTop + Spacing.small).rounded(),
             right: max(0, map.width - controls.maxX).rounded()
         )
     }
@@ -77,7 +72,7 @@ struct MapChromeFrames: Equatable {
     /// Rects that markers must not sit under, in map coordinates.
     var obstacles: [CGRect] {
         guard hasMap else { return [] }
-        return [panel, trailingColumn].filter { !$0.isEmpty }.map { local($0).integral }
+        return [panel, trailingColumn, callout].filter { !$0.isEmpty }.map { local($0).integral }
     }
 }
 

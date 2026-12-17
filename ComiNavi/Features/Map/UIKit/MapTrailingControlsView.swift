@@ -3,7 +3,7 @@ import UIKit
 
 /// The bottom of the Map screen's trailing column in UIKit: the level
 /// switcher over the location buttons.
-/// `MapTrailingColumnView` puts the legend and the callouts over it.
+/// `MapTrailingColumnView` puts the legend over it.
 @MainActor
 final class MapTrailingControlsView: MapPassthroughStackView {
     private let state: MapScreenState
@@ -70,11 +70,6 @@ final class MapTrailingControlsView: MapPassthroughStackView {
     /// The location buttons, in window coordinates.
     var locationControlsFrame: CGRect {
         window == nil ? .zero : locationRow.convert(locationRow.bounds, to: nil)
-    }
-
-    /// The level switcher and the location buttons, in window coordinates.
-    var columnFrame: CGRect {
-        window == nil ? .zero : convert(bounds, to: nil)
     }
 
     // MARK: State
