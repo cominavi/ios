@@ -42,6 +42,58 @@ final class UnifiedBigSightMapTests: XCTestCase {
         XCTAssertEqual(renderer.persistentOverlayShapeCount, 1)
     }
 
+    /// Favourites of one colour draw as one sharp shape, each still counted
+    /// on its own, and the same favourites in another order rebuild nothing.
+    @MainActor
+    func testFavoritesOfOneColorDrawAsOneSharpShape() throws {
+        let campus = makeSingleVenueCampus()
+        let venue = try XCTUnwrap(campus.venues.first)
+        let table = try XCTUnwrap(venue.scene.tables.first)
+        let renderer = UnifiedBigSightScene(campus: campus)
+        renderer.reduceMotion = true
+        let bookmarks = [0, 1, 0].enumerated().map { index, subspace in
+            MapBookmark(
+                eventNumber: 108,
+                publicCircleID: 100 + index,
+                catalogCircleID: 7 + index,
+                updateID: 70 + index,
+                day: 1,
+                mapID: venue.id,
+                tableID: table.id,
+                subspace: subspace,
+                color: index == 2 ? .blue : .orange,
+                memo: "",
+                modifiedAt: .now,
+                syncState: .synced
+            )
+        }
+        func show(_ bookmarks: [MapBookmark]) {
+            renderer.update(
+                campus: campus,
+                scope: .venue,
+                selectedMapID: venue.id,
+                selectedTableID: nil,
+                circlePlacements: [],
+                circleArtwork: [:],
+                searchMatches: [],
+                searchActive: false,
+                genrePlacements: [],
+                bookmarks: bookmarks,
+                locatedUser: nil
+            )
+        }
+
+        show(bookmarks)
+        XCTAssertEqual(renderer.persistentOverlayShapeCount, 2)
+        XCTAssertEqual(renderer.favoriteOverlayRectCount, 3)
+        XCTAssertEqual(renderer.antialiasedOverlayShapeCount, 0)
+
+        let rebuilds = renderer.dynamicOverlayRebuildCount
+        show(bookmarks.reversed())
+        XCTAssertEqual(renderer.dynamicOverlayRebuildCount, rebuilds)
+        XCTAssertEqual(renderer.favoriteOverlayRectCount, 3)
+    }
+
     @MainActor
     func testSelectionFavoriteAndSearchOverlaysStayVisibleAtOverviewZoom() throws {
         let campus = makeSingleVenueCampus()

@@ -95,6 +95,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // `-cominavi-scenario <name>`: fake service, seeded friends and plans.
         AppScenario.current?.install()
         #endif
+        #if DEBUG || COMINAVI_STAGING
+        // `-cominavi.seed.favorites <n>`: n favourites per day on the demo map.
+        FavoriteSeed.installIfRequested()
+        #endif
 
         AppTrack.user(AppData.userState.user)
         UNUserNotificationCenter.current().delegate = self
