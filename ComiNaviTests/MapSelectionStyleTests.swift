@@ -49,6 +49,9 @@ final class MapSelectionStyleTests: XCTestCase {
         XCTAssertTrue(line.contains(#"["in",["get","eventFeatureID"],["literal",["area.cosplay-rooftop-d12"]]]"#), line)
         XCTAssertTrue(line.contains(#"["in",4,["get","levels"]]"#), line)
         XCTAssertTrue(line.contains(#"["in",1,["get","days"]]"#), line)
+        // A first-aid room's icon point gets a ring: the icon covers a small room's outline.
+        let ring = try json(filters[VectorVenueStyle.selectionEntranceLayerID])
+        XCTAssertTrue(ring.contains(#"["entrance","firstAidLabel"]"#), ring)
         let facility = try json(filters[VectorVenueStyle.selectionFacilityLayerID])
         XCTAssertTrue(facility.contains(#"["in",["get","id"],["literal",["t-1","t-2"]]]"#), facility)
         XCTAssertFalse(facility.contains("days"), facility)

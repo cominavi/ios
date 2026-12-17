@@ -69,6 +69,11 @@ struct MapChromeFrames: Equatable {
         )
     }
 
+    /// The callout card in map coordinates, or zero while none is open.
+    var calloutInMap: CGRect {
+        hasMap && !callout.isEmpty ? local(callout).integral : .zero
+    }
+
     /// Rects that markers must not sit under, in map coordinates.
     var obstacles: [CGRect] {
         guard hasMap else { return [] }

@@ -148,6 +148,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// What the vector map outlines: the open callout's features
     /// (`MapScreenState.mapSelection`).
     var selection = VectorVenueStyle.Selection()
+    /// The callout card at the bottom, in this view's coordinates, or zero.
+    /// A tapped feature that it covers moves up into view.
+    var calloutFrame: CGRect = .zero
     /// Frames a campus target once per request `id`.
     var cameraFitRequest: MapCameraFitRequest? = nil
 
@@ -212,6 +215,15 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         host.openPartitions = openPartitions
         host.updateEventLayer(eventLayer, day: eventDay)
         host.selection = selection
+        // The tapped place moves out from under the callout once the card
+        // covers it (cominavi/cominavi#106 W2.1). The card's first frames
+        // come while it lays out, so the point waits for one that covers it,
+        // until a gesture moves the map.
+        if let point = host.selectionPoint, !calloutFrame.isEmpty,
+            renderer.reveal(point: point, above: calloutFrame.minY, in: host.mapView)
+        {
+            host.selectionPoint = nil
+        }
         renderer.update(
             campus: campus,
             scope: scope,
@@ -424,7 +436,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         @objc private func pan(_ gesture: UIPanGestureRecognizer) {
             guard let mapView = host?.mapView, let renderer else { return }
             let now = CACurrentMediaTime()
-            if gesture.state == .began { renderer.beginGesture() }
+            if gesture.state == .began {
+                host?.selectionPoint = nil
+                renderer.beginGesture()
+            }
             // Read before `setTranslation`, which resets the velocity.
             let velocity = gesture.velocity(in: mapView)
             let translation = gesture.translation(in: mapView)
@@ -443,7 +458,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         @objc private func pinch(_ gesture: UIPinchGestureRecognizer) {
             guard let mapView = host?.mapView, let renderer else { return }
-            if gesture.state == .began { renderer.beginGesture() }
+            if gesture.state == .began {
+                host?.selectionPoint = nil
+                renderer.beginGesture()
+            }
             renderer.zoom(
                 by: gesture.scale,
                 around: gesture.location(in: mapView),
@@ -457,7 +475,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
 
         @objc private func rotate(_ gesture: UIRotationGestureRecognizer) {
             guard let mapView = host?.mapView, let renderer else { return }
-            if gesture.state == .began { renderer.beginGesture() }
+            if gesture.state == .began {
+                host?.selectionPoint = nil
+                renderer.beginGesture()
+            }
             renderer.rotate(
                 by: gesture.rotation,
                 around: gesture.location(in: mapView),
@@ -502,7 +523,10 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
             }
             onSelectVenueFacilities(venueFacilities)
             onSelectEventFeature(eventFeature?.ids ?? [])
-            if !venueFacilities.isEmpty || eventFeature != nil { return }
+            if !venueFacilities.isEmpty || eventFeature != nil {
+                host?.selectionPoint = point
+                return
+            }
 
             switch hit {
             case nil:
@@ -626,10 +650,15 @@ final class UnifiedMapHostView: UIView {
     /// change sets only those four layers' filters.
     var selection = VectorVenueStyle.Selection() {
         didSet {
+            if selection.isEmpty { selectionPoint = nil }
             guard selection != oldValue, let style = basemapView.style else { return }
             VectorVenueStyle.applySelection(selection, level: venueLevel, day: eventDay, time: eventTime, to: style)
         }
     }
+
+    /// Where the user tapped or activated the selected feature, in this
+    /// view's coordinates, until the callout's frame is known.
+    var selectionPoint: CGPoint?
 
     /// The movable partitions drawn as open; the others are walls.
     var openPartitions: Set<String> = [] {
@@ -1553,7 +1582,9 @@ final class UnifiedMapHostView: UIView {
                 dx: min(0, (target.frame.width - minimumSide) / 2),
                 dy: min(0, (target.frame.height - minimumSide) / 2)
             )
+            let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
             element.onActivate = { [weak self] in
+                self?.selectionPoint = center
                 self?.onActivateVenueFacilities?(ids)
             }
             return element
@@ -1871,7 +1902,9 @@ final class UnifiedMapHostView: UIView {
                 dy: min(0, (target.frame.height - minimumSide) / 2)
             )
             let id = target.id
+            let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
             element.onActivate = { [weak self] in
+                self?.selectionPoint = center
                 self?.onActivateEventFeature?(id)
             }
             return element
@@ -2938,6 +2971,30 @@ final class UnifiedBigSightScene: SKScene {
         mapCamera.removeAllActions()
         // A touch stops a coasting map where it is.
         panInertia = nil
+    }
+
+    /// Moves the camera so that `point`, a view point that the callout
+    /// covers, shows above the card's `top` (cominavi/cominavi#106 W2.1).
+    /// A point already clear of the card keeps the camera where it is.
+    /// Returns whether the camera moves.
+    @discardableResult
+    func reveal(point: CGPoint, above top: CGFloat, in view: SKView) -> Bool {
+        let margin: CGFloat = 56
+        guard point.y > top - margin / 2 else { return false }
+        // The middle of the room between the top chrome (the day banner
+        // and the hall row, about 110 pt under the safe area) and the card.
+        let chromeBottom = view.safeAreaInsets.top + 110
+        let target = min(top - margin, (top + chromeBottom) / 2)
+        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        let before = convertPoint(fromView: center)
+        let after = convertPoint(fromView: CGPoint(x: center.x, y: center.y + target - point.y))
+        var position = mapCamera.position
+        position.x -= after.x - before.x
+        position.y -= after.y - before.y
+        // A resting map pauses its view: wake it for the animation.
+        setNeedsRender()
+        animateCamera(position: position, scale: mapCamera.xScale, rotation: mapCamera.zRotation, animated: true)
+        return true
     }
 
     func pan(by translation: CGPoint, in view: SKView) {

@@ -540,7 +540,11 @@ enum VectorVenueStyle {
             "source": EventLayerFeatures.eventSourceID,
             "minzoom": 15,
             "metadata": [
-                "cominavi:filter": ["==", ["get", "class"], "entrance"],
+                // A first-aid room's 26 pt icon covers the outline of a
+                // small room: its icon point gets the ring too.
+                "cominavi:filter": [
+                    "match", ["get", "class"], ["entrance", EventLayerFeatures.firstAidLabelClass], true, false,
+                ] as [Any],
                 "cominavi:level": "on",
                 "cominavi:day": true,
                 selectionMetadataKey: "event",
@@ -548,7 +552,9 @@ enum VectorVenueStyle {
             "filter": ids(EventLayerFeatures.featureIDProperty),
             "layout": ["visibility": "none"],
             "paint": [
-                "circle-radius": 12,
+                // 4 pt clear of the entrance dot's 6 pt and of the first-aid
+                // icon's 13 pt.
+                "circle-radius": ["match", ["get", "class"], EventLayerFeatures.firstAidLabelClass, 17, 12] as [Any],
                 "circle-color": "rgba(0, 0, 0, 0)",
                 "circle-stroke-color": color,
                 "circle-stroke-width": 3,
