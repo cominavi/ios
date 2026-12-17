@@ -47,7 +47,7 @@ enum EventLayerFeatures {
             else { continue }
             properties[featureIDProperty] = id
             if let label = feature.name.flatMap({ VenueBaseMap.label(for: $0, language: language) }) {
-                properties["label"] = label
+                properties["label"] = VenueBaseMap.mapLabel(label)
             }
             let shortLabel = feature.shortName.flatMap { VenueBaseMap.label(for: $0, language: language) }
             properties[shortLabelProperty] = shortLabel

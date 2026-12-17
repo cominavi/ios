@@ -184,7 +184,7 @@ final class VectorBaseMapTests: XCTestCase {
                 XCTAssertNil(properties["label"])
                 continue
             }
-            XCTAssertEqual(properties["label"] as? String, name["ja"] as? String)
+            XCTAssertEqual(properties["label"] as? String, (name["ja"] as? String).map(VenueBaseMap.mapLabel))
             if properties["class"] as? String == "label" { labelPoints += 1 }
         }
         XCTAssertGreaterThan(labelPoints, 0)
@@ -473,7 +473,7 @@ final class VectorBaseMapTests: XCTestCase {
     }
 
     /// The live floor change on a map whose style loaded on 4F installs the
-    /// 1F text and font of `venue-vertical-destination`.
+    /// 1F "to 2F" text and font of `venue-vertical`.
     @MainActor
     func testAFloorChangeInstallsTheDestinationFontOfTheNewFloor() throws {
         let json = try VectorVenueStyle.styleJSON(for: .light, level: 4, language: "ja")
@@ -490,6 +490,20 @@ final class VectorBaseMapTests: XCTestCase {
         let font = try installed()
         XCTAssertTrue(font.contains("toLevel1@localCJK"), font)
         XCTAssertFalse(font.contains("toLevel4"), font)
+    }
+
+    /// A long name drops its parenthetical on the map, so the map does not
+    /// wrap it inside a word (cominavi/cominavi#104 review of W1.5).
+    func testALongMapLabelDropsItsParenthetical() {
+        XCTAssertEqual(VenueBaseMap.mapLabel("救護室（会議棟1階）"), "救護室")
+        XCTAssertEqual(VenueBaseMap.mapLabel("First aid room (Conference Tower 1F)"), "First aid room")
+        XCTAssertEqual(VenueBaseMap.mapLabel("喫煙所（屋上）"), "喫煙所（屋上）")
+        XCTAssertEqual(VenueBaseMap.mapLabel("（会議棟1階）の救護室です"), "（会議棟1階）の救護室です")
+        XCTAssertEqual(VenueBaseMap.mapLabel("エントランスホール"), "エントランスホール")
+        XCTAssertEqual(VenueBaseMap.mapLabel("スターバックス コーヒー"), "スターバックス\nコーヒー")
+        XCTAssertEqual(VenueBaseMap.mapLabel("うどんとおむすび 大吉"), "うどんとおむすび\n大吉")
+        XCTAssertEqual(VenueBaseMap.mapLabel("日比谷 松本楼"), "日比谷 松本楼")
+        XCTAssertEqual(VenueBaseMap.mapLabel("Starbucks Coffee"), "Starbucks Coffee")
     }
 
     func testComposeFailsWithoutASite() throws {

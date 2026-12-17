@@ -30,12 +30,15 @@ enum VectorVenueStyle {
     static let spaceNumbersSourceID = "venue-space-numbers"
     static let blockLabelsSourceID = "venue-block-labels"
     static let venueLayerPrefix = "venue-"
-    /// The "to 4F" text beside stairs, escalators and elevators
-    /// (`docs/design/map-vector.md`, "Base map classes"). The app adds this
-    /// layer after `venue-vertical-letter`: its text depends on the level,
-    /// which a style file cannot hold.
-    static let verticalDestinationLayerID = "venue-vertical-destination"
-    static let verticalLetterLayerID = "venue-vertical-letter"
+    /// The pictograms of the stairs, escalators and elevators
+    /// (`VerticalIcons`).
+    static let verticalIconLayerID = "venue-vertical"
+    /// The layer of the "to 4F" text under each of those pictograms
+    /// (`docs/design/map-vector.md`, "Base map classes"): the pictograms'
+    /// own layer. The app adds the text to it, because the text depends on
+    /// the level, which a style file cannot hold. A badge and its text are
+    /// placed or dropped together.
+    static let verticalDestinationLayerID = verticalIconLayerID
     /// The "to 2F" / "from 1F" text where a route changes level, after the
     /// route arrows (`EventLayerFeatures.routeLinks`).
     static let routeLinkLayerID = "venue-event-route-link"
@@ -348,43 +351,41 @@ enum VectorVenueStyle {
         return result
     }
 
-    /// The venue layers with `venue-vertical-destination` after the
-    /// letters of the stairs, escalators and elevators, in their colour on
-    /// the halo of the facility names.
+    /// The venue layers with the "to 2F" text added to `venue-vertical`,
+    /// under each pictogram, in its colour (`cominavi:textColor`) on the
+    /// halo of the facility names. One symbol holds the badge and its text,
+    /// so a badge that gives way to another takes its text with it, and no
+    /// "to 2F" is left without its badge (#233 review). The text starts 12
+    /// points below the badge's centre, clear of the badge's 9-point half;
+    /// it is optional, so a badge whose text has no room still shows.
     static func withVerticalDestinationLayer(_ layers: [[String: Any]]) -> [[String: Any]] {
-        guard let index = layers.firstIndex(where: { $0["id"] as? String == verticalLetterLayerID }) else {
+        guard let index = layers.firstIndex(where: { $0["id"] as? String == verticalIconLayerID }) else {
             return layers
         }
-        let letter = layers[index]
-        let circlePaint = layers.first { $0["id"] as? String == "venue-vertical" }?["paint"] as? [String: Any]
+        var icon = layers[index]
+        let textColor = (icon["metadata"] as? [String: Any])?["cominavi:textColor"]
         let labelPaint = layers.first { $0["id"] as? String == "venue-facility-label" }?["paint"] as? [String: Any]
-        let destination: [String: Any] = [
-            "id": verticalDestinationLayerID,
-            "type": "symbol",
-            "source": letter["source"] ?? baseSourceID,
-            "minzoom": letter["minzoom"] ?? 16.5,
-            "metadata": letter["metadata"] ?? [:],
-            "layout": [
-                "text-field": verticalDestinationText(level: VenueStyleFilter.defaultLevel),
-                "text-font": verticalDestinationFonts,
-                "text-size": 10,
-                "text-offset": [0, 1.1],
-                "text-anchor": "top",
-                "text-rotation-alignment": "viewport",
-                "text-pitch-alignment": "viewport",
-            ] as [String: Any],
-            "paint": [
-                "text-color": circlePaint?["circle-color"] ?? "hsl(220, 62%, 42%)",
-                "text-halo-color": labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)",
-                "text-halo-width": 1.4,
-            ] as [String: Any],
-        ]
+        var layout = (icon["layout"] as? [String: Any]) ?? [:]
+        layout["text-field"] = verticalDestinationText(level: VenueStyleFilter.defaultLevel)
+        layout["text-font"] = verticalDestinationFonts
+        layout["text-size"] = 10
+        layout["text-offset"] = [0, 1.2]
+        layout["text-anchor"] = "top"
+        layout["text-optional"] = true
+        layout["text-rotation-alignment"] = "viewport"
+        layout["text-pitch-alignment"] = "viewport"
+        icon["layout"] = layout
+        var paint = (icon["paint"] as? [String: Any]) ?? [:]
+        paint["text-color"] = textColor ?? "hsl(220, 62%, 42%)"
+        paint["text-halo-color"] = labelPaint?["text-halo-color"] ?? "hsl(0, 0%, 100%)"
+        paint["text-halo-width"] = 1.4
+        icon["paint"] = paint
         var result = layers
-        result.insert(destination, at: index + 1)
+        result[index] = icon
         return result
     }
 
-    /// The text of `venue-vertical-destination` on `level`: the property
+    /// The "to 2F" text of `venue-vertical` on `level`: the property
     /// that `VenueLevels.withVerticalDestinations` wrote, or none.
     static func verticalDestinationText(level: Int) -> [Any] {
         ["coalesce", ["get", VenueLevels.destinationProperty(level: level)], ""]
@@ -392,7 +393,7 @@ enum VectorVenueStyle {
 
     static let verticalDestinationFonts = ["Americana-Bold"]
 
-    /// The font of `venue-vertical-destination` on `level`, which tests the
+    /// The font of the "to 2F" text on `level`, which tests the
     /// local-glyph flag of that level's property, as `LocalCJKBaseline`
     /// gives it at composition. A floor change sets it with the text.
     static func verticalDestinationFont(level: Int) -> Any {

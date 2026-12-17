@@ -157,6 +157,32 @@ function displayName(name) {
   return name[state.language] ?? name.en ?? name.ja;
 }
 
+// A long name drops its parenthetical on the map, and a long CJK name breaks
+// at the space nearest its middle, as in the app (VenueBaseMap.mapLabel):
+// "救護室", not "救護室（会" over "議棟1階）".
+const MAP_LABEL_BREAK = 8;
+const CJK = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/u;
+function mapLabel(text) {
+  if ([...text].length <= MAP_LABEL_BREAK) return text;
+  for (const opener of ["\uFF08", " ("]) {
+    const at = text.indexOf(opener);
+    if (at > 0) {
+      text = text.slice(0, at);
+      break;
+    }
+  }
+  const chars = [...text];
+  if (chars.length <= MAP_LABEL_BREAK || !CJK.test(text)) return text;
+  const middle = Math.floor(chars.length / 2);
+  let best = -1;
+  chars.forEach((c, i) => {
+    if ((c === " " || c === "\u3000") && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
+  });
+  if (best < 0) return text;
+  chars[best] = "\n";
+  return chars.join("");
+}
+
 // Flatten what the style reads: nested objects do not reach expressions.
 function flatten(feature, extra = {}) {
   const p = feature.properties;
@@ -166,7 +192,7 @@ function flatten(feature, extra = {}) {
   delete properties.source;
   delete properties.shortName;
   const label = displayName(p.name);
-  if (label) properties.label = label;
+  if (label) properties.label = mapLabel(label);
   const shortLabel = displayName(p.shortName);
   if (shortLabel) properties.shortLabel = shortLabel;
   return { type: "Feature", id: undefined, geometry: feature.geometry, properties };
@@ -502,7 +528,33 @@ async function prepareFacilityIcons() {
   await Promise.all([
     ...Object.entries(kinds).map(([kind, icon]) => draw(`facility-${kind}`, icon.image, icon.color)),
     draw("facility-other", null, "#211714"),
+    ...Object.values(state.venueStyles).flatMap((style) => {
+      const table = style.metadata["cominavi:verticalIcons"];
+      return Object.entries(table.kinds).map(([kind, image]) => drawVertical(table, kind, image));
+    }),
   ]);
+}
+
+// The stairs, escalator and elevator pictograms (`VerticalIcons`): the
+// glyph's cut-out square in the theme's colour on a plate of its halo.
+async function drawVertical(table, kind, image) {
+  const { size, prefix, color, plate } = table;
+  const ratio = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, size * 0.22);
+  ctx.fillStyle = plate;
+  ctx.fill();
+  const svg = (await (await fetch(`/icons/${image}.svg`)).text()).replace(/fill="#[0-9a-fA-F]{6}"/g, `fill="${color}"`);
+  const glyph = new Image();
+  glyph.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await glyph.decode();
+  const glyphSide = ((size - 2) * 24) / 18;
+  ctx.drawImage(glyph, (size - glyphSide) / 2, (size - glyphSide) / 2, glyphSide, glyphSide);
+  facilityIcons.set(prefix + kind, ctx.getImageData(0, 0, canvas.width, canvas.height));
 }
 
 function addFacilityIcons() {
