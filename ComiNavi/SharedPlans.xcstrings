@@ -9165,8 +9165,37 @@
         }
       }
     },
+    "Invite People" : {
+      "comment" : "Screen title: share the plan's invite link",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メンバーを招待"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사람 초대"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请他人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀請他人"
+          }
+        }
+      }
+    },
     "Invite People…" : {
-      "comment" : "Title menu item",
+      "comment" : "People and Settings: the last row of the people, which opens Invite People",
       "localizations" : {
         "en" : {
           "stringUnit" : {

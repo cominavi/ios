@@ -6,6 +6,8 @@ struct SharedPlanPlanNavigation {
     /// The circle's catalog page (§5.10), from a circle row's menu.
     var openCirclePage: (Int) -> Void = { _ in }
     var openPeople: () -> Void = {}
+    /// Invite People (§5.14), from the notice shown while you are alone.
+    var openInvite: () -> Void = {}
     var openYourWants: () -> Void = {}
     var openOwes: () -> Void = {}
     var openActivity: () -> Void = {}
@@ -369,7 +371,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             } else if id == "you:wants" {
                 navigation.openYourWants()
             } else if id == "notice:invite" {
-                navigation.openPeople()
+                navigation.openInvite()
             } else if id == "notice:unsent" {
                 navigation.openUnsent()
             } else if id == "notice:decide" {

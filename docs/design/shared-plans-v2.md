@@ -378,7 +378,7 @@ Top to bottom:
    - Decide: `exclamationmark.triangle.fill` (orange) + "1 thing to decide" / 「決めることが1件」 → the Decide sheet for the oldest open decision (§5.7).
    - Can't edit yet: §8.1's reason, when edits are disabled.
    - Other Comiket: "This plan is for C105. Open the C105 catalog to see circle names and spaces." / 「このプランはC105用です。C105のカタログを開くとサークル名とスペースが表示されます。」 with a **Switch to C105** button.
-   - Invite (while you are the only member): `person.badge.plus` + "Invite friends to this plan" → People and Settings with the Share Invite Link row (§5.14).
+   - Invite (while you are the only member): `person.badge.plus` + "Invite friends to this plan" → Invite People with the Share Invite Link row (§5.14).
    - Who owes whom (after the plan's last event day): `yensign.circle` + "Who owes whom · You owe ¥4,700" / 「精算・4,700円の支払い」 → §5.18.
    A decision that arrives while you are looking shows on its item's status line and is announced; the notice row appears the next time the screen appears.
 2. **You section** (no header), decided on appear like the notices:
@@ -593,7 +593,6 @@ Plans                                         (inline Picker)
     C105 Plans  ▸          (submenu, only when plans for other Comikets exist)
 ─────────────
   Rename…                  (owner; pencil, alert)
-  Invite People…
   People and Settings
   Who Owes Whom
 ─────────────
@@ -604,7 +603,7 @@ Plans                                         (inline Picker)
 
 - The plans are an inline `Picker`, so the checkmark and the VoiceOver selection come from the system. A plan with unread events shows a dot in its subtitle row.
 - **Rename…** / 「名称変更…」 with `pencil` opens the alert "Rename Plan" / 「プラン名を変更」 with the name in a text field, **Cancel** and **Save** (`renamePlan`, store L953). Editors do not see it. It is not the system `RenameButton`, which draws no icon in a title menu: every item of the menu has an icon (owner feedback 2026-12-18). A plain button in the title menu cannot start the in-place title editing of `.navigationTitle($name)`, which only `RenameButton` reaches, so the name is typed in an alert.
-- **Invite People…** pushes People and Settings with the Share Invite Link row (§5.14).
+- The menu has no Invite People…: it pushed the same screen as People and Settings, so two items did one thing (owner feedback 2026-12-18). Invite People is the last row of the people in People and Settings, and the notice "Invite friends to this plan" opens it (§5.14).
 - Who Owes Whom and the unread dot arrive with Who Owes Whom (§5.18) and Activity (§5.17).
 - A plan's subtitle shows "6 people" once its member list has loaded; the tab loads the member lists of your active plans when it appears, so the menu rarely shows the Comiket alone.
 - **Archived Plans** (shown when there are archived plans or unsent copies) pushes a list: archived plans with "C104 · Archived Aug 14", then, under "Unsent Changes", copies of changes that could not be sent before a plan went away, each with **Save a Copy** (§5.19). Opening an archived plan shows the Plan screen read-only with the notice "Archived. Only Mika can reopen it." / 「アーカイブ済み。再開できるのはMikaだけです。」, or for the owner "Archived. You can reopen it." with **Reopen** (`reopenPlan`). Empty circles there read "Nothing wanted yet" without Add an Item. Its title menu holds only that plan's actions.
@@ -614,16 +613,13 @@ Plans                                         (inline Picker)
 Push from the people button or the title menu. Inline title "People and Settings" / 「メンバーと設定」. List, inset grouped (dx Rule 3):
 
 1. **Plan**: "Name" `LabeledContent` (rename is in the title menu); "Comiket" `LabeledContent` "C104 · Aug 11–12" / 「C104・8月11–12日」.
-2. **People · 6** / 「メンバー・6人」:
-   - **Share Invite Link** / 「招待リンクを共有」 (accent text, trailing `square.and.arrow.up`): a `ShareLink` (§5.14). The rows of this section have no leading glyphs, so "Link Works Until" and its value fit on one line at 402 pt and every row starts at the edge of the member faces.
-   - "Link Works Until" / 「リンクの有効期限」: `Picker(.menu)`, value in secondary text (§5.14).
-   - **Stop Link and Make New** / 「リンクを無効にして作り直す」 (confirmation).
+2. **People · 6** / 「メンバー・6人」, only people (owner feedback 2026-12-18: the link rows above them pushed the people down):
    - One row per active member, each a `NavigationLink` → Person page (yours → Your wants): 32 pt face, name `.body`, `.footnote` secondary "Owner" / 「オーナー」 or "Joined Aug 2" / 「8月2日に参加」, trailing "You" / 「自分」 for you. The owner can swipe a member's row to **Remove…** (the same confirmation as the Person page).
    - "Removed · 1" / 「外したメンバー・1」 (owner only, when any) → list "Removed" with "Removed on Aug 9" under each name and **Add Back** / 「戻す」 (`reinstateMember`, store L1286); footer "A person you add back sees the plan again and can edit it."
-   - Footer: "Anyone with the link can join and edit this plan." / 「リンクを知っている人は誰でも参加して編集できます。」
+   - Last, while the plan is active: **Invite People…** / 「メンバーを招待…」 (`person.badge.plus`, accent text), a `NavigationLink` to Invite People (§5.14). No footer.
 3. **Notifications** / 「通知」: `Picker(.menu)` "For This Plan" / 「このプラン」: "Everything" / 「すべて」, "My Items and Decisions" / 「自分の分と決めること」, "Off" / 「オフ」 (§10, server preference). Footer: "Your inbox keeps everything either way." / 「どの設定でも受信箱にはすべて残ります。」 The section appears when the server stores the preference.
    - **Some changes weren't sent** (only when the server refused a plan change, such as a rename while someone else renamed): one row per change ("Rename to “Summer run”", "Change who is in the plan"), each swiped to **Discard**; **Try Again** with the footer "Someone changed the plan at the same time." when that is why every change was refused; and **Discard All**. Archive Plan… is disabled until the list is empty.
-4. **Plan Tools**: "Activity" / 「アクティビティ」 → §5.17; "Who Owes Whom" / 「精算」 → §5.18, trailing "You owe ¥4,700" / 「4,700円の支払い」; "Export as Spreadsheet" / 「表計算ファイルに書き出す」 → share sheet with a CSV (§5.12.1); "Import Circle.ms Favorites" (when linked); for the owner, "Stop All Invite Links…" / 「すべての招待リンクを無効にする…」, which revokes every link of the plan and makes you a new one. Activity and Who Owes Whom appear with their screens.
+4. **Plan Tools**: "Activity" / 「アクティビティ」 → §5.17; "Who Owes Whom" / 「精算」 → §5.18, trailing "You owe ¥4,700" / 「4,700円の支払い」; "Export as Spreadsheet" / 「表計算ファイルに書き出す」 → share sheet with a CSV (§5.12.1); "Import Circle.ms Favorites" (when linked). Activity and Who Owes Whom appear with their screens.
 5. **Leave or archive**:
    - Owner: "Archive Plan…" / 「プランをアーカイブ…」, red text → confirmation "Archive Summer run?" / 「夏コミ買い出しをアーカイブしますか？」, "Nobody can edit it, and invite links stop working. You can reopen it later." / 「誰も編集できなくなり、招待リンクも無効になります。あとで再開できます。」 → `archivePlan`.
    - Editor: "Leave Plan…" / 「プランを抜ける…」, red text → confirmation "Leave Summer run? Your wants stay in the list, and items you were buying will need a buyer." / 「夏コミ買い出しを抜けますか？欲しい物はリストに残り、買う予定だった物は買う人未定に戻ります。」 (§10). Until the server has Leave Plan, an editor's People and Settings has no last section.
@@ -645,9 +641,11 @@ Push from a member row; Your wants is your own Person page, pushed from the "You
 
 ### 5.14 Inviting
 
-One link per member per plan, shared from a row you tap.
+One link per member per plan, shared from a row you tap, on its own page.
 
-- People and Settings prepares your link when it appears: it reuses the link you created for this plan if it is still in the created-invitation vault (`createdInvitations`) with at least 24 hours left; otherwise `createInvitation(planID:expiresAt:)` (store L1371) with the default expiry: the end of the day after the plan's last event day (JST), clamped to between 1 and 90 days from now; 7 days when the event dates are unknown or past.
+**Invite People** / 「メンバーを招待」: pushed from the last row of the people in People and Settings and from the notice "Invite friends to this plan"; inline title, list inset grouped. First section: Share Invite Link, Link Works Until, Stop Link and Make New, with the footer "Anyone with the link can join and edit this plan." / 「リンクを知っている人は誰でも参加して編集できます。」 (or the full-plan footer). Second section, for the owner: **Stop All Invite Links…** / 「すべての招待リンクを無効にする…」 (`nosign`).
+
+- Invite People prepares your link when it appears: it reuses the link you created for this plan if it is still in the created-invitation vault (`createdInvitations`) with at least 24 hours left; otherwise `createInvitation(planID:expiresAt:)` (store L1371) with the default expiry: the end of the day after the plan's last event day (JST), clamped to between 1 and 90 days from now; 7 days when the event dates are unknown or past.
 - **Share Invite Link** is a `ShareLink` with the text "Join my Comiket plan “Summer run” on ComiNavi" / 「ComiNaviの共有プラン「夏コミ買い出し」に参加してね」 and the HTTPS link `https://cominavi.net/join/<token>`. The share sheet's preview is that same text with the ComiNavi logo. The `cominavi://` link is never the shared URL (AGENTS "Invitations and links"). The share sheet opens only from this tap.
 - While the link is being created, the row shows a spinner at its trailing edge and is disabled. If creating it fails, the row says why with **Try Again**. Offline: the row reads "The link will be ready when you're online" / 「オンラインになるとリンクを作成します」, disabled.
 - **Link Works Until** `Picker(.menu)`: "1 Day", "1 Week", "Until the Event Ends" (default), "30 Days", "90 Days" / 「1日」「1週間」「イベント終了まで」「30日」「90日」. Once the plan's last event day has passed, "Until the Event Ends" is not offered and "1 Week" is the default; an existing link shows the closest choice the menu offers. Choosing another value makes a new link and revokes your previous one.
@@ -1086,3 +1084,4 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 201. **Me Too is a quiet text button.** A grey pill on every row competed with I'll Buy and Decide, the one step that matters (owner feedback 2026-12-18).
 202. **The clock waits 5 seconds online.** A glyph that appeared for every tap and vanished a moment later was an internal state that nobody could read (owner feedback 2026-12-18). Offline, the clock shows at once, because the change will not reach the plan soon.
 203. **Sold Out is a grey capsule beside the next step, and marking asks once.** As a section at the bottom of the list it was out of sight, and a swipe marked an item sold out with no word, which stops friends from buying it (owner feedback 2026-12-18). The question costs one tap; Undo stays for the rest.
+204. **Invite People is its own page.** The link, its expiry and the stop buttons sat above the people in People and Settings, and the title menu had Invite People… and People and Settings opening the same screen (owner feedback 2026-12-18). People and Settings now lists people, then one row to Invite People.
