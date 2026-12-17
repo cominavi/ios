@@ -145,6 +145,9 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     /// Screen rects of SwiftUI chrome over the map, in this view's
     /// coordinates. Facility icons and titles stay out of them.
     var chromeObstacles: [CGRect] = []
+    /// What the vector map outlines: the open callout's features
+    /// (`MapScreenState.mapSelection`).
+    var selection = VectorVenueStyle.Selection()
     /// Frames a campus target once per request `id`.
     var cameraFitRequest: MapCameraFitRequest? = nil
 
@@ -208,6 +211,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         host.venueLevel = venueLevel
         host.openPartitions = openPartitions
         host.updateEventLayer(eventLayer, day: eventDay)
+        host.selection = selection
         renderer.update(
             campus: campus,
             scope: scope,
@@ -615,6 +619,15 @@ final class UnifiedMapHostView: UIView {
         didSet {
             guard venueLevel != oldValue else { return }
             applyVenueFilters()
+        }
+    }
+
+    /// What the selection layers outline (cominavi/cominavi#106 W2.1). A
+    /// change sets only those four layers' filters.
+    var selection = VectorVenueStyle.Selection() {
+        didSet {
+            guard selection != oldValue, let style = basemapView.style else { return }
+            VectorVenueStyle.applySelection(selection, level: venueLevel, day: eventDay, time: eventTime, to: style)
         }
     }
 
@@ -1304,6 +1317,7 @@ final class UnifiedMapHostView: UIView {
             time: eventTime,
             hiddenFacilityIDs: hiddenFacilityIDs,
             openPartitions: openPartitions,
+            selection: selection,
             to: style
         )
         if Set(hiddenFacilityIDs) != self.hiddenFacilityIDs {

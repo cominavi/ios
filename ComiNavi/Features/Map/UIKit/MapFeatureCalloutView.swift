@@ -31,6 +31,7 @@ final class MapFeatureCalloutView: UIView {
     private let close = MapCalloutCloseButton()
     private var scrollHeight: NSLayoutConstraint!
     private var details: [EventLayerFeatureDetail] = []
+    private var timelineRows: [MapTimelineRow] = []
     private(set) var isShown = false
     /// New details: flash the scroll bar if they do not fit.
     private var needsScrollHint = false
@@ -132,6 +133,10 @@ final class MapFeatureCalloutView: UIView {
         let eventDetails = showsEventFeatures ? state.selectedEventFeatures(at: .now) : []
         let venueDetails = isReady && !state.selectedVenueFacilityIDs.isEmpty ? state.selectedVenueFacilities : []
         update(eventDetails + venueDetails)
+        let focused = state.focusedEventFeatureID
+        for row in timelineRows {
+            row.dimmed = focused != nil && row.featureID != focused
+        }
         if showsEventFeatures, clock == nil {
             clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.render() }
@@ -151,6 +156,7 @@ final class MapFeatureCalloutView: UIView {
             return
         }
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        timelineRows = []
         // Several event features under one tap are one place with a time
         // line for the shown day, by time (cominavi/cominavi#106 W4.1).
         // A group of base map facilities has no times, so it stays a list.
@@ -169,7 +175,15 @@ final class MapFeatureCalloutView: UIView {
             rows.axis = .vertical
             let sorted = details.sorted(by: EventLayerFeatureDetail.timeOrder)
             for (index, detail) in sorted.enumerated() {
-                rows.addArrangedSubview(MapTimelineRow(detail: detail, isLast: index == sorted.count - 1))
+                let row = MapTimelineRow(detail: detail, isLast: index == sorted.count - 1)
+                // A tap on a row outlines only its feature on the map; a
+                // second tap outlines them all again.
+                row.onTap = { [weak self] in
+                    guard let state = self?.state else { return }
+                    state.focusedEventFeatureID = state.focusedEventFeatureID == detail.id ? nil : detail.id
+                }
+                timelineRows.append(row)
+                rows.addArrangedSubview(row)
             }
             list.addArrangedSubview(rows)
         } else {
@@ -486,6 +500,17 @@ private final class MapFeatureDetailView: UIStackView {
 /// what the feature is, its tickets and its source.
 @MainActor
 private final class MapTimelineRow: UIView {
+    let featureID: String
+    var onTap: () -> Void = {}
+    /// Another row is the one the map outlines.
+    var dimmed = false {
+        didSet {
+            guard dimmed != oldValue else { return }
+            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2) {
+                self.alpha = self.dimmed ? 0.45 : 1
+            }
+        }
+    }
     private let sourceURL: URL?
     private let dot = UIView()
     private let rail = UIView()
@@ -495,6 +520,7 @@ private final class MapTimelineRow: UIView {
     private static let railWidth: CGFloat = 2
 
     init(detail: EventLayerFeatureDetail, isLast: Bool) {
+        featureID = detail.id
         sourceURL = detail.sourceURL
         time = UILabel.mapWrapping(.textStyle(.subheadline, weight: .semibold, monospacedDigits: true), color: .label)
         super.init(frame: .zero)
@@ -558,11 +584,22 @@ private final class MapTimelineRow: UIView {
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
         content.arrangedSubviews.forEach { $0.setContentCompressionResistancePriority(.required, for: .vertical) }
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
+        title.accessibilityCustomActions = [
+            UIAccessibilityCustomAction(name: String(localized: "Show on map")) { [weak self] _ in
+                self?.onTap()
+                return true
+            },
+        ]
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    @objc private func tap() {
+        onTap()
     }
 
     @objc private func openSource() {

@@ -100,7 +100,8 @@ struct MapCanvasLayer: View {
                         }
                     },
                     overviewChromeInsets: state.chromeFrames.viewportInsets,
-                    chromeObstacles: state.chromeFrames.obstacles
+                    chromeObstacles: state.chromeFrames.obstacles,
+                    selection: state.mapSelection
                 )
                 .allowsHitTesting(model.phase == .ready)
             } else if case .failed(let message) = model.phase {
