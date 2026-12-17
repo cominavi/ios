@@ -1,5 +1,5 @@
 {
- "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk, the two stations and the garden toilets. Selected from Overpass queries of the Big Sight area (the toilets: 2026-12-06T01:57:21Z). (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "note": "OpenStreetMap nodes and one way (its centre) for the base map's facilities: shops, food, an ATM, an information desk, the three stations and the garden toilets. Selected from Overpass queries of the Big Sight area (the toilets: 2026-12-06T01:57:21Z); Ariake station (node 3349961077, version 27) from the OpenStreetMap API on 2026-12-18. (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
  "timestamp_osm_base": "2026-12-06T01:06:19Z",
  "elements": [
   {
@@ -341,6 +341,27 @@
    "tags": {
     "amenity": "toilets",
     "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3349961077,
+   "lat": 35.6345339,
+   "lon": 139.7933259,
+   "tags": {
+    "contact:website": "https://www.yurikamome.co.jp/station-timetable/u-12.html",
+    "light_rail": "yes",
+    "name": "有明",
+    "name:en": "Ariake",
+    "name:ja": "有明",
+    "name:ja-Hira": "ありあけ",
+    "name:ja-Latn": "Ariake",
+    "operator": "ゆりかもめ",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "U12",
+    "station": "light_rail",
+    "wikidata": "Q17719"
    }
   }
  ]

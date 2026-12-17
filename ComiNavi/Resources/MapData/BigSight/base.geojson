@@ -13446,6 +13446,35 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     139.7933259,
+     35.6345339
+    ]
+   },
+   "properties": {
+    "id": "facility.station-ariake",
+    "class": "facility",
+    "kind": "station",
+    "name": {
+     "ja": "有明駅（ゆりかもめ）",
+     "en": "Ariake Station (Yurikamome)"
+    },
+    "levels": [
+     1
+    ],
+    "source": {
+     "kind": "osm",
+     "url": "https://www.openstreetmap.org/node/3349961077",
+     "osm": "node/3349961077",
+     "note": "Elevated; its east steps and escalator lead down to the sidewalk toward the East halls (1F)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      139.793582,
      35.6311241
     ]

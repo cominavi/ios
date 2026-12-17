@@ -824,6 +824,12 @@ OSM_FACILITIES = [
      "Elevated; the deck from the Entrance Plaza (2F) leads to it"),
     ("facility.station-kokusai-tenjijo", "station", 1, "node/6214783969",
      "国際展示場駅（りんかい線）", "Kokusai-tenjijo Station (Rinkai Line)", "Underground; entrances at street level"),
+    # The International Map's route from Ariake (U12) to the East Entry starts
+    # here; without the station the route began at an unexplained point
+    # (cominavi/cominavi#104 item W1.2).
+    ("facility.station-ariake", "station", 1, "node/3349961077",
+     "有明駅（ゆりかもめ）", "Ariake Station (Yurikamome)",
+     "Elevated; its east steps and escalator lead down to the sidewalk toward the East halls (1F)"),
     # The garden south of the Reception Hall: the floor guide's and the wheelchair
     # guide's outdoor restroom. OpenStreetMap has two toilets there.
     ("facility.toilet-garden", "toilet", 1, "node/3850712996",
