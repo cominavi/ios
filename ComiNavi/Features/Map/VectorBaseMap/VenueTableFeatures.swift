@@ -37,6 +37,9 @@ enum VenueTableFeatures {
     struct LabelPlacement: Equatable {
         enum Kind: String {
             case block
+            /// A block letter smaller than its hall's letters, drawn only
+            /// from the zoom at which it is readable.
+            case smallBlock = "blockSmall"
             case hallCode
         }
 
@@ -51,9 +54,14 @@ enum VenueTableFeatures {
     }
 
     /// Block letters: the largest em they take, and the smallest a letter
-    /// may shrink to before its run goes without one.
+    /// may shrink to before its run goes without one (11.6 points from zoom
+    /// 19.5, where the small letters appear).
     static let blockMaximumEm: CGFloat = 3.0
-    static let blockMinimumEm: CGFloat = 1.2
+    static let blockMinimumEm: CGFloat = 1.0
+    /// The smallest em of a hall's letters: 11.5 points at zoom 19. A run
+    /// with no room at it takes a small letter of its own instead of
+    /// shrinking the hall (cominavi/cominavi#107 review of the West halls).
+    static let blockReadableEm: CGFloat = 1.4
     static let emStep: CGFloat = 0.1
     /// The gap between a run of tables and its letter's free circle.
     static let blockGap: CGFloat = 0.25
@@ -506,7 +514,9 @@ enum VenueTableFeatures {
         let hallIDs = Array(Set(runs.map(\.hallID))).sorted()
         for hallID in hallIDs {
             let hallRuns = runs.filter { $0.hallID == hallID && ($0.fits.max() ?? 0) > 0 }
-            guard var em = hallRuns.map({ $0.fits.max() ?? 0 }).min() else { continue }
+            guard let smallest = hallRuns.map({ $0.fits.max() ?? 0 }).min() else { continue }
+            var em = max(smallest, blockReadableEm)
+            var missingRuns: [Int] = []
             var chosen: [(run: Int, candidate: Int, center: CGPoint)] = []
             var letters: [(circle: LabelCircle, blockID: Int)] = []
             // Whether a letter of the run's block already stands at this end.
@@ -548,6 +558,7 @@ enum VenueTableFeatures {
                     return left != right ? left < right : hallRuns[lhs].candidates.count > hallRuns[rhs].candidates.count
                 }
                 var missing = false
+                missingRuns = []
                 for number in order {
                     let run = hallRuns[number]
                     let spots = alone.filter { $0.run == number }.sorted {
@@ -564,9 +575,12 @@ enum VenueTableFeatures {
                         found = true
                         break
                     }
-                    if !found { missing = true }
+                    if !found {
+                        missing = true
+                        missingRuns.append(number)
+                    }
                 }
-                if missing, em > blockMinimumEm + 0.001 {
+                if missing, em > blockReadableEm + 0.001 {
                     em = ((em - emStep) * 10).rounded() / 10
                     continue
                 }
@@ -591,7 +605,9 @@ enum VenueTableFeatures {
                     ends.insert(key)
                 }
             }
+            chosen = mergedAcrossAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed, moving: true)
             chosen = alignedInAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed)
+            chosen = mergedAcrossAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed, moving: false)
             for (number, _, center) in chosen {
                 let run = hallRuns[number]
                 result.append(
@@ -603,6 +619,132 @@ enum VenueTableFeatures {
                         levels: halls.levels[run.hallID] ?? [VenueStyleFilter.defaultLevel],
                         blockID: run.blockID
                     ))
+            }
+            // A run with no room at the hall's em: a smaller letter of its
+            // own, shown from zoom 19.5, when its block has a letter at the
+            // hall's em; otherwise a letter at the hall's em at its roomiest
+            // end, so that no block goes without a letter at zoom 19.
+            for number in missingRuns where !chosen.contains(where: { $0.run == number }) {
+                let run = hallRuns[number]
+                let levels = halls.levels[run.hallID] ?? [VenueStyleFilter.defaultLevel]
+                if letters.contains(where: { $0.blockID == run.blockID }) {
+                    var small = ((em - emStep) * 10).rounded() / 10
+                    var center: CGPoint?
+                    while center == nil, small >= blockMinimumEm - 0.001 {
+                        let circles = placed
+                        for candidate in run.candidates where center == nil {
+                            center = spot(run, candidate, em: small, placed: circles)
+                        }
+                        if center == nil { small = ((small - emStep) * 10).rounded() / 10 }
+                    }
+                    guard let center else { continue }
+                    placed.append(LabelCircle(center: center, radius: clearance(em: small, characters: run.text.count)))
+                    result.append(
+                        LabelPlacement(
+                            kind: .smallBlock, text: run.text, center: center, em: small, levels: levels, blockID: run.blockID))
+                } else {
+                    let radius = clearance(em: em, characters: run.text.count)
+                    let spots = run.candidates.map { candidate in
+                        CGPoint(
+                            x: candidate.origin.x + candidate.direction.dx * (radius + blockGap),
+                            y: candidate.origin.y + candidate.direction.dy * (radius + blockGap))
+                    }
+                    let own = spots.filter { index.nearestBlock(to: $0, within: radius + blockGap + 2) == run.blockID }
+                    guard
+                        let center = (own.isEmpty ? spots : own).max(by: {
+                            index.distance(from: $0, within: 20) < index.distance(from: $1, within: 20)
+                        })
+                    else { continue }
+                    placed.append(LabelCircle(center: center, radius: radius))
+                    letters.append((LabelCircle(center: center, radius: radius), run.blockID))
+                    result.append(
+                        LabelPlacement(
+                            kind: .block, text: run.text, center: center, em: (em * 10).rounded() / 10, levels: levels,
+                            blockID: run.blockID))
+                }
+            }
+        }
+        return result
+    }
+
+    /// The distance under which two letters of one block share an aisle:
+    /// two letters with their gaps, side by side.
+    static func aisleShare(em: CGFloat) -> CGFloat {
+        4 * clearance(em: em, characters: 1) + 2 * blockGap
+    }
+
+    /// One letter serves both runs of a block across an aisle (cominavi/cominavi#107
+    /// review of the West halls): two letters of one block closer than
+    /// `aisleShare`, at the ends of two runs across an aisle or a gap in a
+    /// wall row, become one letter: in the middle when it is free, nearest
+    /// to its block, and on a line with as many letters of the aisle as
+    /// either of the two (`moving`); otherwise the one on the aisle's line
+    /// stays, or, when neither is, the one whose run has no other letter.
+    private static func mergedAcrossAisles(
+        _ chosen: [(run: Int, candidate: Int, center: CGPoint)],
+        runs: [LabelRun],
+        em: CGFloat,
+        index: VenueTableIndex,
+        placed: inout [LabelCircle],
+        moving: Bool
+    ) -> [(run: Int, candidate: Int, center: CGPoint)] {
+        var result = chosen
+        let share = aisleShare(em: em)
+        func without(_ points: [CGPoint]) -> [LabelCircle] {
+            placed.filter { circle in !points.contains { hypot(circle.center.x - $0.x, circle.center.y - $0.y) < 0.001 } }
+        }
+        var merged = true
+        while merged {
+            merged = false
+            search: for i in result.indices {
+                for j in result.indices where j > i {
+                    let one = result[i]
+                    let other = result[j]
+                    let run = runs[one.run]
+                    guard run.blockID == runs[other.run].blockID else { continue }
+                    let gap = CGVector(dx: other.center.x - one.center.x, dy: other.center.y - one.center.y)
+                    let distance = hypot(gap.dx, gap.dy)
+                    guard distance < share else { continue }
+                    let radius = clearance(em: em, characters: run.text.count)
+                    let middle = CGPoint(x: one.center.x + gap.dx / 2, y: one.center.y + gap.dy / 2)
+                    let rest = without([one.center, other.center])
+                    // The letters of other blocks in this aisle that stand on
+                    // one line with a point, across the run's way.
+                    let way = run.candidates[one.candidate].direction
+                    let reach = clearance(em: em, characters: 1)
+                    func inLine(_ point: CGPoint) -> Int {
+                        result.indices.filter { k in
+                            guard k != i, k != j, runs[result[k].run].blockID != run.blockID else { return false }
+                            let offset = CGVector(dx: result[k].center.x - point.x, dy: result[k].center.y - point.y)
+                            let along = offset.dx * way.dx + offset.dy * way.dy
+                            let across = offset.dx * way.dy - offset.dy * way.dx
+                            return abs(along) < reach && abs(across) < 30
+                        }.count
+                    }
+                    let middleFits =
+                        moving && isFree(LabelCircle(center: middle, radius: radius), rooms: run.rooms, index: index, placed: rest)
+                        && index.nearestBlock(to: middle, within: 30) == run.blockID
+                    let keepOne = inLine(one.center)
+                    let keepOther = inLine(other.center)
+                    if middleFits, inLine(middle) >= max(keepOne, keepOther) {
+                        placed = rest + [LabelCircle(center: middle, radius: radius)]
+                        result[i].center = middle
+                        result.remove(at: j)
+                    } else if keepOne != keepOther {
+                        // Keep the letter that stands on its aisle's line.
+                        let drop = keepOne > keepOther ? j : i
+                        placed = without([result[drop].center])
+                        result.remove(at: drop)
+                    } else {
+                        // Keep the letter whose run has no other one.
+                        let oneAlone = !result.indices.contains { $0 != i && result[$0].run == one.run }
+                        let drop = oneAlone ? j : i
+                        placed = without([result[drop].center])
+                        result.remove(at: drop)
+                    }
+                    merged = true
+                    break search
+                }
             }
         }
         return result

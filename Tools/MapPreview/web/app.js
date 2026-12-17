@@ -446,6 +446,7 @@ function blockLabelFeatures() {
     const lines = new Map();
     rows.forEach((row, i) => lines.set(find(i), [...(lines.get(find(i)) ?? []), ...row.run]));
 
+    const letters = [];
     for (const run of [...islands, ...lines.values()]) {
       const { u } = axis(run);
       const [u0, u1] = extent(run, u);
@@ -456,13 +457,30 @@ function blockLabelFeatures() {
       };
       const distance = clearance + BLOCK_GAP;
       for (const [along, vm] of [[u0 - distance, middle(0)], [u1 + distance, middle(1)]]) {
-        const metres = [u[0] * along - u[1] * vm, u[1] * along + u[0] * vm];
-        out.push({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: frame.toDegrees(metres) },
-          properties: { levels, kind: "block", size: BLOCK_EM, label: run[0].block, blockId: run[0].blockId },
-        });
+        letters.push({ metres: [u[0] * along - u[1] * vm, u[1] * along + u[0] * vm], run });
       }
+    }
+    // One letter serves both runs of a block across an aisle or a gap in a
+    // wall row: two letters of one block closer than two letters side by
+    // side become one in the middle (the app also checks that the middle is
+    // free, and keeps one of the two when it is not).
+    const share = 4 * clearance + 2 * BLOCK_GAP;
+    for (let i = 0; i < letters.length; i++) {
+      for (let j = i + 1; j < letters.length; j++) {
+        const [one, other] = [letters[i], letters[j]];
+        if (one.run[0].blockId !== other.run[0].blockId) continue;
+        if (Math.hypot(one.metres[0] - other.metres[0], one.metres[1] - other.metres[1]) >= share) continue;
+        one.metres = [(one.metres[0] + other.metres[0]) / 2, (one.metres[1] + other.metres[1]) / 2];
+        letters.splice(j, 1);
+        j = i;
+      }
+    }
+    for (const { metres, run } of letters) {
+      out.push({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: frame.toDegrees(metres) },
+        properties: { levels, kind: "block", size: BLOCK_EM, label: run[0].block, blockId: run[0].blockId },
+      });
     }
   }
   return out;
