@@ -261,7 +261,10 @@ so a bare "to 2F" does not leave the user to guess how. The segment ends and
 the next one starts at those landings, so the route runs into the marker. The
 vertical's own "to 2F" text is hidden where a marker of that day sits on it,
 because it would say the same thing at the same place. A tap on the marker
-shows the other level and opens the route segment there. It draws the segments
+shows the other level and opens the route segment there. The route runs
+under its marker, so with the line in reach of the finger only a tap right
+on the marker changes the floor; a tap on the end of the line opens the
+route on this floor. It draws the segments
 of the other levels faint and dashed, without arrows, so the routes do not
 vanish when the user changes floor and no arrow points along a floor the path
 does not run on.
@@ -461,7 +464,10 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   sets only these four filters. A tap on a row of the callout's time line
   outlines only that feature. When the card covers the tapped place, the
   camera moves it up between the top chrome and the card, at the same zoom
-  (`UnifiedBigSightScene.reveal`); a place clear of the card stays.
+  (`UnifiedBigSightScene.revealSelection`); a place clear of the card, such
+  as beside the corner card on an iPad, stays. The scene keeps the tapped
+  place in map coordinates until the card covers it; a gesture or another
+  camera move drops it.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,

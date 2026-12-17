@@ -183,8 +183,10 @@ final class MapViewController: UIViewController {
         NSLayoutConstraint.deactivate(wide ? cornerCallout : wideCallout)
         NSLayoutConstraint.activate(wide ? wideCallout : cornerCallout)
         let lifts = wide && callout.isShown
-        columnOnMargin.isActive = !lifts
-        columnOverCallout.isActive = lifts
+        // The two column bottoms conflict: the old one goes first, or the
+        // layout engine breaks a constraint while both are active.
+        NSLayoutConstraint.deactivate([lifts ? columnOnMargin : columnOverCallout])
+        NSLayoutConstraint.activate([lifts ? columnOverCallout : columnOnMargin])
         guard animated, view.window != nil else {
             view.setNeedsLayout()
             return
