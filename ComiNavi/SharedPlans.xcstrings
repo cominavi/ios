@@ -106,6 +106,35 @@
         }
       }
     },
+    " · not sent yet" : {
+      "comment" : "Appended to a row whose change by you has not reached the plan; starts with a separator",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "・未送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 아직 보내지 않음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 尚未发送"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 尚未傳送"
+          }
+        }
+      }
+    },
     "%@ (left)" : {
       "comment" : "A person who left the plan",
       "localizations" : {
@@ -11594,41 +11623,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有要買的"
-          }
-        }
-      }
-    },
-    "Not sent yet — others can't see this until you're online." : {
-      "comment" : "Item sheet: your change is not sent",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not sent yet — others can't see this until you're online."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未送信 — オンラインになるまで他の人には見えません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 보내지 않음 — 온라인이 될 때까지 다른 사람에게 보이지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未发送 — 联网前其他人看不到"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未傳送 — 連網前其他人看不到"
           }
         }
       }

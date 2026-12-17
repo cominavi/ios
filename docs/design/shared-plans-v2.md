@@ -476,7 +476,7 @@ About 80 pt. Line 2 is "for" / 「〜の分」 followed by the chips of the want
 
 #### 5.3.3 The tick
 
-The tick is the one control that records a purchase, on every screen and every day, as Reminders' circle is. Its effect is §3.4 "Bought": immediate for one copy of your own part; otherwise one alert that holds the confirmation and the count together. An answer never opens a second alert. While you are buying part of the item, the tick is filled once every copy you took is bought, whoever still has copies to buy; otherwise it is filled when every wanted copy is bought. Tapping a filled tick is Not Bought. Haptic `.success` and `.symbolEffect(.bounce)` on the check. Off (dimmed, empty or filled, with the row's reason as its VoiceOver hint) while edits are not allowed (§8.1); a tap then shows the reason (§5.3.1). An item you ticked offline shows a `clock` glyph after its status, VoiceOver "Not sent yet", until the change is acknowledged.
+The tick is the one control that records a purchase, on every screen and every day, as Reminders' circle is. Its effect is §3.4 "Bought": immediate for one copy of your own part; otherwise one alert that holds the confirmation and the count together. An answer never opens a second alert. While you are buying part of the item, the tick is filled once every copy you took is bought, whoever still has copies to buy; otherwise it is filled when every wanted copy is bought. Tapping a filled tick is Not Bought. Haptic `.success` and `.symbolEffect(.bounce)` on the check. Off (dimmed, empty or filled, with the row's reason as its VoiceOver hint) while edits are not allowed (§8.1); a tap then shows the reason (§5.3.1). An item with a change of yours that is late shows a `clock` glyph after its status, VoiceOver "not sent yet", until the change is acknowledged. Late means: the plan is offline, or the change has waited 5 seconds for the server. A change that the server takes at once draws no glyph.
 
 #### 5.3.4 Swipe actions and context menu
 
@@ -818,7 +818,7 @@ When editing is not possible, verbs, ticks and Me Too are off, and the reason sh
 | Archived plan | "Archived. Only Mika can reopen it." |
 | A circle being combined (§3.6) | Nothing in the row: the status stays and the controls are dimmed. A tap or the Item sheet says "This circle is being combined. Try again in a moment." / 「このサークルはまとめている途中です。少し待ってからもう一度お試しください。」 |
 
-Your own unsent claims and purchases carry the `clock` glyph (§5.3.3), and the item sheet says "Not sent yet — others can't see this until you're online." / 「未送信 — オンラインになるまで他の人には見えません。」
+Your own claims and purchases carry the `clock` glyph (§5.3.3) only while offline or after 5 seconds without an acknowledgement. The item sheet has no unsent line; the Unsent Changes screen (§5.19) still recovers changes that the server refuses.
 
 ### 8.2 Sync text
 
@@ -1085,3 +1085,4 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 199. **The item sheet has no way to the circle page.** The sheet is about one item and opens over the Circle screen, whose header is that way; a third entry would add a menu item for a page one swipe away.
 200. **A row names what there is to decide.** "Needs a decision" / 「決めることあり」 did not say what was wrong (owner feedback 2026-12-18). Each kind of question has a short status; the activity feed keeps "Needs a decision:" as a label before its own text.
 201. **Me Too is a quiet text button.** A grey pill on every row competed with I'll Buy and Decide, the one step that matters (owner feedback 2026-12-18).
+202. **The clock waits 5 seconds online.** A glyph that appeared for every tap and vanished a moment later was an internal state that nobody could read (owner feedback 2026-12-18). Offline, the clock shows at once, because the change will not reach the plan soon.

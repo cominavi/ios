@@ -178,15 +178,6 @@ struct SharedPlanItemSheet: View {
                             .lineLimit(2, reservesSpace: true)
                     }
                 }
-                if model.unsentItemIDs.contains(reference.id) {
-                    Label {
-                        Text("Not sent yet — others can't see this until you're online.", tableName: "SharedPlans", comment: "Item sheet: your change is not sent")
-                    } icon: {
-                        Image(systemName: "clock")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
                 if item.price == nil, item.bought > 0 {
                     Button {
                         actions.addPrice(item, in: circle)
