@@ -13,7 +13,9 @@ final class AppHapticFeedback {
         var sensoryFeedback: SensoryFeedback {
             switch self {
             case .copyConfirmation:
-                .impact(weight: .light, intensity: 0.9)
+                // A light impact was too weak to notice on a copy
+                // (owner feedback 2026-12-18, cominavi/cominavi#108 W6.4).
+                .success
             case .completion:
                 .success
             case .warning:
