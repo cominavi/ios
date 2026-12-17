@@ -119,6 +119,7 @@ final class VenueLevelTests: XCTestCase {
     /// Only the vector map has levels: a catalog without a bundled
     /// registration keeps the raster map and no level switcher (#87, #91).
     func testOnlyARegisteredCatalogHasALevelSwitcher() {
+        useVectorVenueMap()
         XCTAssertNotNil(VenueLevelResolver.current(eventNumber: 104))
         XCTAssertNil(VenueLevelResolver.current(eventNumber: 105))
     }

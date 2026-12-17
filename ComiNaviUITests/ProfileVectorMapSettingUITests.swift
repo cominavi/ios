@@ -21,18 +21,18 @@ final class ProfileVectorMapSettingUITests: XCTestCase {
         app.launch()
 
         let setting = app.switches["profile-vector-map"]
-        for _ in 0..<6 where !setting.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(setting.waitForExistence(timeout: 30))
-        XCTAssertEqual(setting.value as? String, "1")
         // The stored choice outlives this test: leave it on, the default,
-        // for the others.
+        // for the others, also after a failed assertion below.
         addTeardownBlock { @MainActor in
             if setting.exists, setting.value as? String == "0" {
                 setting.switches.firstMatch.tap()
             }
         }
+        for _ in 0..<6 where !setting.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(setting.waitForExistence(timeout: 30))
+        XCTAssertEqual(setting.value as? String, "1")
 
         setting.switches.firstMatch.tap()
         let off = expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: setting)

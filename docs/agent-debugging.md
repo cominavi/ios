@@ -196,7 +196,10 @@ the switch when it is created.
 
 ```sh
 $S launch -cominavi-demo-data -cominavi-ui-testing-initial-tab map -cominavi.map.vectorBaseMap NO
-xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write llc.mikunet.cominavi.debug cominavi.map.vectorBaseMap -bool NO   # every launch
+# Every launch: the stored Profile choice, which the app applies at launch.
+# `defaults` reaches the app's settings only through the container path.
+prefs="$(xcrun simctl get_app_container "$COMINAVI_SIM_UDID" llc.mikunet.cominavi.debug data)/Library/Preferences/llc.mikunet.cominavi.debug"
+xcrun simctl spawn "$COMINAVI_SIM_UDID" defaults write "$prefs" cominavi.map.vectorBaseMap.requested -bool NO
 ```
 
 With the switch on, MapLibre draws the venue under the SpriteKit scene. The
@@ -214,7 +217,7 @@ does not depend on which network tiles have loaded. The venue artwork is
 unchanged. The New Map keeps its style, because its venue is part of it.
 
 ```sh
-$S scenario team map -cominavi-ui-testing-blank-basemap
+$S scenario team map -cominavi.map.vectorBaseMap NO -cominavi-ui-testing-blank-basemap
 ```
 
 ### Event layer

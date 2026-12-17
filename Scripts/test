@@ -172,6 +172,16 @@ fi
 xcrun simctl boot "${simulator}" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "${simulator}" -b >/dev/null 2>&1 || true
 
+# The map setting that Profile stores outlives every run on this simulator
+# and applies at each launch, unit-test host included. Clear it, so every run
+# starts from the default map (VectorBaseMapSwitch).
+if container="$(xcrun simctl get_app_container "${simulator}" llc.mikunet.cominavi.debug data 2>/dev/null)"; then
+  for key in cominavi.map.vectorBaseMap.requested cominavi.map.vectorBaseMap; do
+    xcrun simctl spawn "${simulator}" defaults delete \
+      "${container}/Library/Preferences/llc.mikunet.cominavi.debug" "${key}" >/dev/null 2>&1 || true
+  done
+fi
+
 common=(
   -project ComiNavi.xcodeproj
   -scheme ComiNavi
