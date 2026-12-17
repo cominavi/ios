@@ -82,7 +82,6 @@ PALETTES: dict[str, dict[str, str]] = {
         "arrival": "hsl(145, 63%, 32%)",
         "exit": "hsl(0, 72%, 48%)",
         "transfer": "hsl(265, 50%, 50%)",
-        "doorway": "hsl(28, 80%, 42%)",
         "vertical": "hsl(220, 62%, 42%)",
         "facility": "hsl(200, 72%, 36%)",
         "station": "hsl(214, 80%, 32%)",
@@ -117,7 +116,6 @@ PALETTES: dict[str, dict[str, str]] = {
         "arrival": "hsl(145, 55%, 52%)",
         "exit": "hsl(0, 75%, 66%)",
         "transfer": "hsl(265, 55%, 70%)",
-        "doorway": "hsl(28, 80%, 58%)",
         "vertical": "hsl(220, 62%, 62%)",
         "facility": "hsl(200, 65%, 55%)",
         "station": "hsl(214, 70%, 60%)",
@@ -310,6 +308,22 @@ def hex_color(value: str) -> str:
     return "#" + "".join(f"{round(channel * 255):02X}" for channel in _hsl_to_rgb(value))
 
 
+# A doorway (`class: doorway`) is a gap in the wall it opens, with a jamb
+# mark at each end, in the wall colour, turned along the wall
+# (`wallBearing`): an orange dot meant nothing to the attendee and did
+# nothing on a tap (cominavi/cominavi#104 item W1.8). The gap's fill is the
+# walkway colour, which covers the wall line under it. One image per style,
+# `doorway-<theme>`; the app (`DoorwayIcon`) and the web preview draw it from
+# the style's `cominavi:doorwayIcon`.
+DOORWAY_ZOOM = 18
+DOORWAY_ICON = {"width": 12, "height": 7, "gap": 4, "jamb": 1.5}
+
+
+def doorway_icon(theme: str) -> dict[str, Any]:
+    c = PALETTES[theme]
+    return {"name": f"doorway-{theme}", **DOORWAY_ICON, "gapColor": hex_color(c["walkway"]), "wallColor": hex_color(c["hallLine"])}
+
+
 def vertical_icons(theme: str) -> dict[str, Any]:
     c = PALETTES[theme]
     return {
@@ -361,14 +375,13 @@ def blockers(c: dict[str, str], layer: Any, facility_station: Any) -> list[dict[
         24, round(TABLE_METERS * TABLE_BLOCKER_EM * POINTS_PER_METER_Z0 * 2**24, 3),
     ]
     # A text box is 1.2 em high (the line height) and about 0.8 em wide, so
-    # an em of the dot's outer diameter (radius and stroke, doubled) over 1.2
-    # covers the dot from top to bottom and its middle across. Facility icons
-    # and the stairs pictograms are symbols and hold their own boxes.
-    dot_size = 6.5
+    # an em of a station's or an entrance's dot over 1.2 covers it from top
+    # to bottom and its middle across. Facility icons and the stairs
+    # pictograms are symbols and hold their own boxes. A doorway has none: it
+    # is a gap in a wall line, which no label keeps off either.
     return [
         layer("venue-table-blocker", "symbol", "venue-tables", TABLE_ZOOM, ["==", ["get", "kind"], "table"],
               layout=box(table_size), paint=hidden),
-        layer("venue-dot-blocker", "symbol", "venue-base", 16.5, is_class("doorway"), layout=box(dot_size), paint=hidden),
         layer("venue-station-blocker", "symbol", "venue-base", 14, facility_station, layout=box(12), paint=hidden),
         layer("venue-event-entrance-blocker", "symbol", "venue-event", 15, is_class("entrance"), layout=box(12), paint=hidden),
     ]
@@ -482,6 +495,22 @@ def layers(theme: str) -> list[dict[str, Any]]:
             paint=other_level_paint,
         ),
         layer("venue-hall-other-level-partition", "line", "venue-base", 14, is_class("partition"), level="off", partition="closed", paint=other_level_paint),
+        # 18: doorways, gaps in the walls above, under the routes that pass them.
+        layer(
+            "venue-doorway",
+            "symbol",
+            "venue-base",
+            DOORWAY_ZOOM,
+            is_class("doorway"),
+            layout={
+                "icon-image": doorway_icon(theme)["name"],
+                "icon-rotate": ["-", ["coalesce", ["get", "wallBearing"], 90], 90],
+                "icon-rotation-alignment": "map",
+                "icon-pitch-alignment": "map",
+                "icon-allow-overlap": True,
+                "icon-ignore-placement": True,
+            },
+        ),
         # 16.5: event areas; 15.5: queue areas.
         layer(
             "venue-event-area-fill",
@@ -615,15 +644,7 @@ def layers(theme: str) -> list[dict[str, Any]]:
             },
             paint={"text-color": route_color, **halo},
         ),
-        # 16.5: doorways, stairs, escalators, elevators and facilities; 14: stations.
-        layer(
-            "venue-doorway",
-            "circle",
-            "venue-base",
-            16.5,
-            is_class("doorway"),
-            paint={"circle-color": c["doorway"], "circle-radius": 3, "circle-stroke-color": c["halo"], "circle-stroke-width": 1},
-        ),
+        # 14: stations.
         layer(
             "venue-station",
             "circle",
@@ -805,6 +826,7 @@ def style(theme: str) -> dict[str, Any]:
                 "priorityOther": FACILITY_PRIORITY_OTHER,
             },
             "cominavi:verticalIcons": vertical_icons(theme),
+            "cominavi:doorwayIcon": doorway_icon(theme),
         },
         "glyphs": GLYPHS,
         "sources": {name: {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, **SOURCE_OPTIONS.get(name, {})} for name in SOURCES},

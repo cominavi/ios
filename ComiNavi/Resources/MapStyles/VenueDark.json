@@ -98,6 +98,15 @@
         "escalator": "BigSightEscalator",
         "elevator": "BigSightElevator"
       }
+    },
+    "cominavi:doorwayIcon": {
+      "name": "doorway-dark",
+      "width": 12,
+      "height": 7,
+      "gap": 4,
+      "jamb": 1.5,
+      "gapColor": "#322E29",
+      "wallColor": "#AEB4C2"
     }
   },
   "glyphs": "https://font.americanamap.org/{fontstack}/{range}.pbf",
@@ -1008,6 +1017,61 @@
       }
     },
     {
+      "id": "venue-doorway",
+      "type": "symbol",
+      "source": "venue-base",
+      "minzoom": 18,
+      "metadata": {
+        "cominavi:filter": [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "doorway"
+        ],
+        "cominavi:level": "on"
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "doorway"
+        ],
+        [
+          "in",
+          1,
+          [
+            "get",
+            "levels"
+          ]
+        ]
+      ],
+      "layout": {
+        "icon-image": "doorway-dark",
+        "icon-rotate": [
+          "-",
+          [
+            "coalesce",
+            [
+              "get",
+              "wallBearing"
+            ],
+            90
+          ],
+          90
+        ],
+        "icon-rotation-alignment": "map",
+        "icon-pitch-alignment": "map",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true
+      }
+    },
+    {
       "id": "venue-event-area-fill",
       "type": "fill",
       "source": "venue-event",
@@ -1867,48 +1931,6 @@
       }
     },
     {
-      "id": "venue-doorway",
-      "type": "circle",
-      "source": "venue-base",
-      "minzoom": 16.5,
-      "metadata": {
-        "cominavi:filter": [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "doorway"
-        ],
-        "cominavi:level": "on"
-      },
-      "filter": [
-        "all",
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "doorway"
-        ],
-        [
-          "in",
-          1,
-          [
-            "get",
-            "levels"
-          ]
-        ]
-      ],
-      "paint": {
-        "circle-color": "hsl(28, 80%, 58%)",
-        "circle-radius": 3,
-        "circle-stroke-color": "hsl(30, 20%, 10%)",
-        "circle-stroke-width": 1
-      }
-    },
-    {
       "id": "venue-station",
       "type": "circle",
       "source": "venue-base",
@@ -2558,58 +2580,6 @@
           24,
           1139.254
         ],
-        "text-padding": 0,
-        "text-rotation-alignment": "viewport",
-        "text-pitch-alignment": "viewport",
-        "text-allow-overlap": true,
-        "text-ignore-placement": false
-      },
-      "paint": {
-        "text-opacity": 0,
-        "icon-opacity": 0
-      }
-    },
-    {
-      "id": "venue-dot-blocker",
-      "type": "symbol",
-      "source": "venue-base",
-      "minzoom": 16.5,
-      "metadata": {
-        "cominavi:filter": [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "doorway"
-        ],
-        "cominavi:level": "on"
-      },
-      "filter": [
-        "all",
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "doorway"
-        ],
-        [
-          "in",
-          1,
-          [
-            "get",
-            "levels"
-          ]
-        ]
-      ],
-      "layout": {
-        "text-field": "M",
-        "text-font": [
-          "Americana-Regular"
-        ],
-        "text-size": 6.5,
         "text-padding": 0,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",

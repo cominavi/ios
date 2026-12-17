@@ -204,7 +204,7 @@ enum FacilityIcons {
     /// The image of a style image name, or nil when it is not a facility
     /// icon or a stairs, escalator or elevator pictogram (`VerticalIcons`).
     static func image(named name: String) -> UIImage? {
-        if let image = VerticalIcons.image(named: name) { return image }
+        if let image = VerticalIcons.image(named: name) ?? DoorwayIcon.image(named: name) { return image }
         guard name.hasPrefix(prefix) else { return nil }
         if name == otherName { return plate(glyph: nil, color: otherColor, size: table.size) }
         guard let icon = table.kinds[String(name.dropFirst(prefix.count))] else { return nil }
@@ -222,7 +222,7 @@ enum FacilityIcons {
 
     @MainActor
     static func install(in style: MLNStyle) {
-        for name in names + VerticalIcons.names where style.image(forName: name) == nil {
+        for name in names + VerticalIcons.names + DoorwayIcon.names where style.image(forName: name) == nil {
             if let image = image(named: name) { style.setImage(image, forName: name) }
         }
     }
@@ -359,6 +359,61 @@ enum VerticalIcons {
             let glyphSide = square * 24 / 18
             let box = CGRect(x: (side - glyphSide) / 2, y: (side - glyphSide) / 2, width: glyphSide, height: glyphSide)
             glyph?.withTintColor(table.color, renderingMode: .alwaysOriginal).draw(in: box)
+        }
+    }
+}
+
+/// The doorway image (`venue-doorway`): a gap in a wall line with a jamb
+/// mark at each end, which the style turns along the wall (`wallBearing`).
+/// The gap's fill is the walkway colour and covers the wall line under it;
+/// the jambs have the wall colour. Each venue style names its own image
+/// (`doorway-light`, `doorway-dark`) and carries its measures as
+/// `cominavi:doorwayIcon`, which `Tools/MapPreview/make_styles.py` writes.
+enum DoorwayIcon {
+    struct Table: Equatable {
+        var name: String
+        var size: CGSize
+        var gap: CGFloat
+        var jamb: CGFloat
+        var gapColor: UIColor
+        var wallColor: UIColor
+    }
+
+    static let tables: [Table] = ["VenueLight", "VenueDark"].compactMap { name in
+        guard let style = try? VectorVenueStyle.cachedVenueStyle(named: name),
+            let icon = (style["metadata"] as? [String: Any])?["cominavi:doorwayIcon"] as? [String: Any]
+        else { return nil }
+        return table(from: icon)
+    }
+
+    static func table(from icon: [String: Any]) -> Table? {
+        guard let name = icon["name"] as? String,
+            let width = icon["width"] as? Double, let height = icon["height"] as? Double,
+            let gap = icon["gap"] as? Double, let jamb = icon["jamb"] as? Double,
+            let gapColor = (icon["gapColor"] as? String).flatMap(FacilityIcons.color(hex:)),
+            let wallColor = (icon["wallColor"] as? String).flatMap(FacilityIcons.color(hex:))
+        else { return nil }
+        return Table(
+            name: name, size: CGSize(width: width, height: height), gap: gap, jamb: jamb,
+            gapColor: gapColor, wallColor: wallColor)
+    }
+
+    static var names: [String] { tables.map(\.name) }
+
+    static func image(named name: String) -> UIImage? {
+        guard let table = tables.first(where: { $0.name == name }) else { return nil }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: table.size, format: format).image { _ in
+            let size = table.size
+            table.gapColor.setFill()
+            UIRectFill(CGRect(x: 0, y: (size.height - table.gap) / 2, width: size.width, height: table.gap))
+            table.wallColor.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: table.jamb, height: size.height), cornerRadius: table.jamb / 2).fill()
+            UIBezierPath(
+                roundedRect: CGRect(x: size.width - table.jamb, y: 0, width: table.jamb, height: size.height),
+                cornerRadius: table.jamb / 2
+            ).fill()
         }
     }
 }

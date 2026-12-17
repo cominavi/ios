@@ -172,6 +172,36 @@ final class FacilityIconsTests: XCTestCase {
         }
     }
 
+    /// A doorway is a gap in its wall from zoom 18, turned along the wall,
+    /// not an orange dot (cominavi/cominavi#104 item W1.8).
+    func testADoorwayIsAGapInItsWall() throws {
+        let doorways = try XCTUnwrap(VenueBaseMap.load()["features"] as? [[String: Any]])
+            .compactMap { $0["properties"] as? [String: Any] }
+            .filter { $0["class"] as? String == "doorway" }
+        XCTAssertFalse(doorways.isEmpty)
+        for doorway in doorways {
+            let bearing = try XCTUnwrap(doorway["wallBearing"] as? Int, doorway["id"] as? String ?? "")
+            XCTAssertTrue((0..<180).contains(bearing))
+        }
+        XCTAssertEqual(DoorwayIcon.tables.count, 2)
+        for (name, theme) in [("VenueLight", "light"), ("VenueDark", "dark")] {
+            let style = try VectorVenueStyle.loadStyle(named: name, bundle: .main)
+            let layers = try XCTUnwrap(style["layers"] as? [[String: Any]])
+            let layer = try XCTUnwrap(layers.first { $0["id"] as? String == "venue-doorway" })
+            XCTAssertEqual(layer["type"] as? String, "symbol")
+            XCTAssertEqual(layer["minzoom"] as? Double, 18)
+            let layout = try XCTUnwrap(layer["layout"] as? [String: Any])
+            XCTAssertEqual(layout["icon-image"] as? String, "doorway-\(theme)")
+            XCTAssertEqual(layout["icon-rotation-alignment"] as? String, "map")
+            let image = try XCTUnwrap(FacilityIcons.image(named: "doorway-\(theme)"))
+            XCTAssertGreaterThan(image.size.width, image.size.height)
+            XCTAssertTrue(DoorwayIcon.names.contains("doorway-\(theme)"))
+            // Under the routes that pass through it.
+            let ids = layers.compactMap { $0["id"] as? String }
+            XCTAssertLessThan(try XCTUnwrap(ids.firstIndex(of: "venue-doorway")), try XCTUnwrap(ids.firstIndex(of: "venue-event-route-line")))
+        }
+    }
+
     func testFacilityLayerDrawsOneIconPerGroupAboveTheOtherSymbols() throws {
         for name in ["VenueLight", "VenueDark"] {
             let style = try VectorVenueStyle.loadStyle(named: name, bundle: .main)

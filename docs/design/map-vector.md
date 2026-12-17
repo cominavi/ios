@@ -132,7 +132,7 @@ There is no level 3 in our data: no hall in use is on it.
 | `wall` | LineString | `hall`: a hall `id` | A hall's outline without its partitions. The map draws this and not the `hall` polygon, so an open partition has no wall under it. Together with its partitions it is exactly the hall's ring (`check.py`). |
 | `pillar` | Polygon | — | A fixed piece on a partition line: the block at each end and the short wall in the middle. It stays when the partition is open. |
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations. |
-| `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s | Between a hall and a walkway, or two walkways. |
+| `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s; `wallBearing`: the direction of the wall it opens, in degrees clockwise from north, below 180 (`build_basemap.py` measures it on the nearest outline edge) | Between a hall and a walkway, or two walkways. Drawn from z18 as a gap in the wall with a jamb mark at each end, in the wall colour: an orange dot meant nothing to the owner and did nothing on a tap (cominavi/cominavi#104 item W1.8). No tap, no legend. |
 | `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
 | `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`); `toilet` optional on a `toilet`: `men`, `women` or `both`, the rooms its plan shows | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). |
 | `label` | Point | `labelFor`: an `id`; `name` required | The anchor of a hall or building name. |
@@ -350,11 +350,12 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   favourites, plans, search matches) draw above the whole vector map, so they
   cover the numbers as they cover the ones printed on the official map.
 - Other labels (facilities, stations, entrances, hall names) never cover a
-  table, a dot or another label. MapLibre's collision index holds only
-  symbols, and the tables are fills and the dots circles, so invisible
-  blocker symbols (`venue-table-blocker`, `venue-dot-blocker`,
-  `venue-station-blocker`, `venue-event-entrance-blocker`) hold a box on each
-  of them. They sit above those labels in the layer order, which MapLibre
+  table, a dot, an icon or another label. MapLibre's collision index holds
+  only symbols, and the tables are fills and the dots circles, so invisible
+  blocker symbols (`venue-table-blocker`, `venue-station-blocker`,
+  `venue-event-entrance-blocker`) hold a box on each of them. Facility icons
+  and the stairs pictograms are symbols and hold their own boxes; a doorway
+  is a gap in a wall line and holds none. They sit above those labels in the layer order, which MapLibre
   places first. A facility label tries below, above, left and right of its
   dot (`text-variable-anchor`), and drops out when no place is free.
 - Facilities draw as icons (`venue-facility`): the app's marker glyphs
@@ -438,8 +439,9 @@ The whole venue fits a phone screen at about zoom 15.5.
 | 15 | Hall names (until 16, where tables replace them), entrances |
 | 15.5 | Walkways, queue areas, routes with direction arrows, hall purposes |
 | 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17), route short names |
-| 16.5 | Doorways, stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas and their short names |
+| 16.5 | Stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas and their short names |
 | 17 | Block letters |
+| 18 | Doorways (a gap in the wall), facility names |
 | 19 | Circle names and artwork (existing close-zoom drawing) |
 
 ## Taps and the hall chip
