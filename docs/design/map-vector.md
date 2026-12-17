@@ -151,7 +151,7 @@ From decision 8 in #70. Nothing else is drawn.
 | `firstAid` | yes | no |
 | `smoking` | yes | no |
 | `parcelDelivery`, `luggage` | yes | no |
-| `station`, `stationExit` | — | yes (Kokusai-tenjijo, Tokyo Big Sight) |
+| `station`, `stationExit` | — | yes (Kokusai-tenjijo, Tokyo Big Sight, Ariake: the three stations that the C109 International Map draws routes from) |
 
 Entrances, changing rooms and cosplay areas change with each Comiket, so they are
 in the event layer, not here. Underground parking, the cruise terminal and
