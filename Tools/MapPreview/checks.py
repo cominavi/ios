@@ -442,9 +442,13 @@ def connectivity_problems(document: Any, file: str = "base map") -> list[Problem
     return problems
 
 
-def check_event_layer(document: Any, file: str = "event layer", basemap: Any = None) -> list[Problem]:
+def check_event_layer(document: Any, file: str = "event layer", basemap: Any = None,
+                      surroundings: "Surroundings | None" = None) -> list[Problem]:
     """Schema, a source with url or document+page and a checkedOn on every
-    feature and ticket, and references to the base map and other routes."""
+    feature and ticket, references to the base map and other routes, and the
+    shape of each route (`route_shape_problems`). With `surroundings`
+    (OpenStreetMap around the venue), also the queue and outdoor areas against
+    the roads, buildings and street bearings (`surroundings_problems`)."""
     schema = schema_problems("event-layer", document, file)
     problems = list(schema)
     # Every feature and ticket needs a source and a date: say so plainly, even
@@ -503,8 +507,12 @@ def check_event_layer(document: Any, file: str = "event layer", basemap: Any = N
                         needed |= set(_props(by_id[target]).get("levels") or [])
                     if not needed <= joined:
                         problems.append(Problem(file, where, f"via {via!r} does not join levels {sorted(needed)}"))
-    if basemap is not None and not schema_problems("basemap", basemap, file):
+    base_ok = basemap is not None and not schema_problems("basemap", basemap, file)
+    problems += route_shape_problems(document, file, basemap if base_ok else None)
+    if base_ok:
         problems += event_fit_problems(document, basemap, file)
+    if surroundings is not None:
+        problems += surroundings_problems(document, file, basemap if base_ok else None, surroundings)
     return _dedupe(problems)
 
 
@@ -669,6 +677,279 @@ def event_fit_problems(document: Any, basemap: Any, file: str = "event layer") -
                         at = f"vertex {index}" if worst[0] == 0 else f"the segment after vertex {index}"
                         problems.append(Problem(file, where, f"{at} is {worst[1][1]:.1f} m inside {worst[1][0]!r} "
                                                 f"on level {level}, off the walkways"))
+    return problems
+
+
+# Route and area shapes -----------------------------------------------------------
+# Two vertices of a route closer than this are one: a duplicate.
+DUPLICATE_VERTEX_METERS = 0.5
+# A route that turns by more than this, with a leg shorter than the next
+# value on either side, doubles back: a spike, not a corner.
+REVERSAL_DEGREES = 100.0
+REVERSAL_LEG_METERS = 12.0
+# A turn sharper than this goes back the way it came, whatever its legs.
+U_TURN_DEGREES = 150.0
+# Three or more turns in a row, each sharper than this, each the other way,
+# with legs shorter than the next value between them, are a zigzag. A street
+# crossing (a turn, the crossing, a turn back) has only two.
+ZIGZAG_DEGREES = 30.0
+ZIGZAG_LEG_METERS = 25.0
+ZIGZAG_TURNS = 3
+# An area edge at least this long should run along a street, a wall or a
+# parking lot edge within the next distance, to within the next angle.
+AREA_EDGE_METERS = 5.0
+AREA_EDGE_NEIGHBOUR_METERS = 30.0
+AREA_EDGE_DEGREES = 10.0
+# An edge this close to north-south or east-west is drawn along the axes.
+AXIS_DEGREES = 1.0
+# Half the width of a road whose `width` and `lanes` OpenStreetMap does not
+# give, in metres, by `highway`.
+ROAD_HALF_WIDTHS = {
+    "motorway": 7.0, "trunk": 7.0, "primary": 6.0, "secondary": 5.0, "tertiary": 4.0,
+    "unclassified": 3.0, "residential": 3.0, "living_street": 2.5, "service": 2.5,
+}
+LANE_METERS = 3.25
+# Service roads that are part of a parking lot or the way into one: a queue on
+# a parking lot stands on its aisles.
+IGNORED_SERVICE_ROADS = ("parking_aisle", "driveway")
+# Area kinds that stand in the open, as a queue does.
+OUTDOOR_AREA_KINDS = ("cosplay", "ticketExchange", "other")
+
+
+def _bearing(frame: mapdata.LocalFrame, a: Sequence[float], b: Sequence[float]) -> float:
+    ax, ay = frame.to_meters(a[0], a[1])
+    bx, by = frame.to_meters(b[0], b[1])
+    return math.degrees(math.atan2(bx - ax, by - ay)) % 360
+
+
+def _turn(first: float, second: float) -> float:
+    """Signed turn in degrees from bearing `first` to bearing `second`, -180 to 180."""
+    return (second - first + 180) % 360 - 180
+
+
+def route_shape_problems(document: Any, file: str = "event layer", basemap: Any = None) -> list[Problem]:
+    """A route draws as a clean line: no duplicate vertex, no spike where it
+    doubles back within a few metres, no U-turn, no zigzag. With the base map, also no
+    spike where a segment meets the stairs, escalator or elevator in its `via`:
+    the direction from one landing to the other is the leg between the two
+    segments."""
+    problems: list[Problem] = []
+    routes = {_props(f).get("id"): f for f in _features(document)
+              if _props(f).get("class") == "route" and isinstance(f.get("geometry"), dict)
+              and f["geometry"].get("type") == "LineString"}
+    verticals = {_props(f).get("id"): _props(f) for f in _features(basemap) if _props(f).get("class") == "vertical"} \
+        if basemap is not None else {}
+    for rid, feature in routes.items():
+        line = feature["geometry"]["coordinates"]
+        where = str(rid)
+        if len(line) < 2:
+            continue
+        frame = mapdata.LocalFrame(*line[0][:2])
+        for index, (a, b) in enumerate(zip(line, line[1:])):
+            if mapdata.distance_meters(a, b) < DUPLICATE_VERTEX_METERS:
+                problems.append(Problem(file, where, f"vertex {index + 1} repeats vertex {index} "
+                                        f"({mapdata.distance_meters(a, b):.2f} m apart)"))
+        # Legs without the duplicates, so a repeat does not hide a turn.
+        points = [line[0]]
+        indices = [0]
+        for index, point in enumerate(line[1:], start=1):
+            if mapdata.distance_meters(points[-1], point) >= DUPLICATE_VERTEX_METERS:
+                points.append(point)
+                indices.append(index)
+        legs = [(_bearing(frame, a, b), mapdata.distance_meters(a, b)) for a, b in zip(points, points[1:])]
+        turns = []
+        for k in range(1, len(legs)):
+            turn = _turn(legs[k - 1][0], legs[k][0])
+            turns.append((indices[k], turn, legs[k - 1][1], legs[k][1]))
+            if abs(turn) > U_TURN_DEGREES or (abs(turn) > REVERSAL_DEGREES
+                                              and min(legs[k - 1][1], legs[k][1]) < REVERSAL_LEG_METERS):
+                problems.append(Problem(file, where, f"doubles back at vertex {indices[k]}: it turns {abs(turn):.0f}° "
+                                        f"after {legs[k - 1][1]:.1f} m and goes on for {legs[k][1]:.1f} m"))
+        run: list[tuple[int, float, float, float]] = []
+        for item in turns + [None]:
+            joined = (item is not None and abs(item[1]) > ZIGZAG_DEGREES and run
+                      and (item[1] > 0) != (run[-1][1] > 0) and item[2] < ZIGZAG_LEG_METERS)
+            if joined:
+                run.append(item)
+                continue
+            if len(run) >= ZIGZAG_TURNS:
+                problems.append(Problem(file, where, f"zigzags from vertex {run[0][0]} to vertex {run[-1][0]}: "
+                                        f"{len(run)} turns of more than {ZIGZAG_DEGREES:.0f}°, each the other way"))
+            run = [item] if item is not None and abs(item[1]) > ZIGZAG_DEGREES else []
+        # Where a segment meets its stairs and the next segment.
+        props = _props(feature)
+        vertical = verticals.get(props.get("via"))
+        following = routes.get(props.get("continuesTo"))
+        landings = (vertical or {}).get("landings") or {}
+        if following is None or not props.get("levels") or not _props(following).get("levels"):
+            continue
+        here, there = landings.get(str(props["levels"][0])), landings.get(str(_props(following)["levels"][0]))
+        if here is None or there is None:
+            continue
+        stairs = (_bearing(frame, here, there), mapdata.distance_meters(here, there))
+        next_line = following["geometry"]["coordinates"]
+        checks_at = [((legs[-1] if legs else None), stairs, f"where it meets {props['via']!r}"),
+                     (stairs, (_bearing(frame, next_line[0], next_line[1]), mapdata.distance_meters(next_line[0], next_line[1]))
+                      if len(next_line) > 1 else None, f"where {props['via']!r} meets {props['continuesTo']!r}")]
+        for before, after, at in checks_at:
+            if before is None or after is None:
+                continue
+            turn = _turn(before[0], after[0])
+            if abs(turn) > U_TURN_DEGREES or (abs(turn) > REVERSAL_DEGREES
+                                              and min(before[1], after[1]) < REVERSAL_LEG_METERS):
+                problems.append(Problem(file, where, f"doubles back {at}: it turns {abs(turn):.0f}° between legs of "
+                                        f"{before[1]:.1f} m and {after[1]:.1f} m"))
+    return problems
+
+
+@dataclass
+class Surroundings:
+    """OpenStreetMap ways around the venue in local metres
+    (`mapdata.OSM_CONTEXT`): ground-level roads with half their width, building
+    rings, and every edge of roads, buildings, parking lots and the coastline
+    with its bearing."""
+
+    frame: mapdata.LocalFrame
+    roads: list[tuple[str, float, list[tuple[float, float]]]]
+    buildings: list[tuple[str, list[tuple[float, float]]]]
+    edges: list[tuple[tuple[float, float], tuple[float, float], float]]
+
+    @staticmethod
+    def load(path: Path | None = None) -> "Surroundings":
+        data = mapdata.load_json(path or mapdata.OSM_CONTEXT)
+        ways = data["ways"]
+        first = ways[0]["coordinates"][0]
+        frame = mapdata.LocalFrame(first[0], first[1])
+        roads, buildings, edges = [], [], []
+        for way in ways:
+            local = [frame.to_meters(p[0], p[1]) for p in way["coordinates"]]
+            name = f"{way.get('highway') or way['kind']} (OSM way {way['id']})"
+            ground = way.get("layer") in (None, "0") and "bridge" not in way and "tunnel" not in way
+            if way["kind"] == "road" and ground and way.get("highway") != "pedestrian" \
+                    and way.get("service") not in IGNORED_SERVICE_ROADS:
+                roads.append((name, _road_half_width(way), local))
+            if way["kind"] == "building" and len(local) >= 4 and local[0] == local[-1] \
+                    and way.get("building") != "roof":
+                buildings.append((f"building (OSM way {way['id']})", local))
+            for a, b in zip(local, local[1:]):
+                if math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5:
+                    edges.append((a, b, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 180))
+        return Surroundings(frame, roads, buildings, edges)
+
+
+def _road_half_width(way: dict[str, Any]) -> float:
+    try:
+        return float(str(way["width"]).split()[0]) / 2
+    except (KeyError, ValueError):
+        pass
+    try:
+        return int(way["lanes"]) * LANE_METERS / 2
+    except (KeyError, ValueError):
+        pass
+    highway = str(way.get("highway", "service")).removesuffix("_link")
+    return ROAD_HALF_WIDTHS.get(highway, ROAD_HALF_WIDTHS["service"])
+
+
+def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length2 = dx * dx + dy * dy
+    t = 0.0 if length2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2))
+    return math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1])
+
+
+def _local_ring_contains(point: tuple[float, float], ring: list[tuple[float, float]]) -> bool:
+    return mapdata.point_in_polygon(point, [ring])
+
+
+def surroundings_problems(document: Any, file: str = "event layer", basemap: Any = None,
+                          surroundings: Surroundings | None = None) -> list[Problem]:
+    """Warnings for the queue areas and the outdoor areas (cosplay, ticket
+    exchange, other) on level 1, against OpenStreetMap around the venue:
+
+    - an area on a road (a sample point within half the road's width of a
+      ground-level road, other than a parking aisle or a driveway);
+    - an area more than 1 m into a building that the base map does not draw,
+      unless it surrounds the whole building (a kiosk, a toilet block);
+    - an edge drawn along the longitude and latitude axes, or an edge that is
+      neither parallel nor at right angles, to within 10°, to any street, wall,
+      parking lot edge or shore within 30 m (the base map's buildings, halls
+      and walkways count too).
+    """
+    surroundings = surroundings or Surroundings.load()
+    frame = surroundings.frame
+    problems: list[Problem] = []
+    base_rings: list[list[tuple[float, float]]] = []
+    base_edges: list[tuple[tuple[float, float], tuple[float, float], float]] = []
+    for feature in _features(basemap):
+        props = _props(feature)
+        geometry = feature.get("geometry") or {}
+        if props.get("class") not in ("building", "hall", "walkway", "site"):
+            continue
+        rings, lines = _space_lines(geometry)
+        for line in rings + lines:
+            local = [frame.to_meters(p[0], p[1]) for p in line]
+            if props.get("class") in ("building", "hall") and line in rings:
+                base_rings.append(local)
+            for a, b in zip(local, local[1:]):
+                if math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5:
+                    base_edges.append((a, b, math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 180))
+    edges = surroundings.edges + base_edges
+
+    for feature in _features(document):
+        props = _props(feature)
+        geometry = feature.get("geometry") or {}
+        outdoor = props.get("class") == "queueArea" or (props.get("class") == "area" and props.get("kind") in OUTDOOR_AREA_KINDS)
+        if not outdoor or geometry.get("type") != "Polygon" or 1 not in (props.get("levels") or []):
+            continue
+        where = str(props.get("id", "?"))
+        rings = geometry["coordinates"]
+        samples = [frame.to_meters(p[0], p[1]) for p in _interior_samples(rings)]
+        xs, ys = [s[0] for s in samples], [s[1] for s in samples]
+        box = (min(xs) - 10, min(ys) - 10, max(xs) + 10, max(ys) + 10)
+
+        def near(points: list[tuple[float, float]]) -> bool:
+            """Whether the bounding box of `points` meets the area's, grown by 10 m."""
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            return min(xs) <= box[2] and max(xs) >= box[0] and min(ys) <= box[3] and max(ys) >= box[1]
+
+        for name, half, line in surroundings.roads:
+            if not near(line):
+                continue
+            # Each segment with its box grown by half the road's width.
+            segments = [(a, b, min(a[0], b[0]) - half, min(a[1], b[1]) - half, max(a[0], b[0]) + half,
+                         max(a[1], b[1]) + half) for a, b in zip(line, line[1:])]
+            hits = sum(1 for s in samples if any(x0 <= s[0] <= x1 and y0 <= s[1] <= y1 and _segment_distance(s, a, b) < half
+                                                 for a, b, x0, y0, x1, y1 in segments))
+            if hits:
+                problems.append(Problem(file, where, f"stands on the {name}: {hits} of its sample points are on the "
+                                        "road. A queue stands on a sidewalk, a plaza or a parking lot", "warning"))
+        local_rings = [[frame.to_meters(p[0], p[1]) for p in ring] for ring in rings]
+        for name, ring in surroundings.buildings:
+            # A kiosk or a toilet block that the area surrounds is not in the way.
+            if not near(ring) or all(mapdata.point_in_polygon(p, local_rings) for p in ring):
+                continue
+            depth = max([min(_segment_distance(s, a, b) for a, b in zip(ring, ring[1:]))
+                         for s in samples if _local_ring_contains(s, ring)
+                         and not any(_local_ring_contains(s, base) for base in base_rings)], default=0.0)
+            if depth > OVERLAP_TOLERANCE_METERS:
+                problems.append(Problem(file, where, f"reaches {depth:.1f} m into the {name}", "warning"))
+        outer = [frame.to_meters(p[0], p[1]) for p in rings[0]]
+        for index, (a, b) in enumerate(zip(outer, outer[1:])):
+            length = math.hypot(b[0] - a[0], b[1] - a[1])
+            if length < AREA_EDGE_METERS:
+                continue
+            bearing = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 180
+            middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            off = min([abs((bearing - e[2] + 45) % 90 - 45) for e in edges
+                       if _segment_distance(middle, e[0], e[1]) < AREA_EDGE_NEIGHBOUR_METERS], default=None)
+            axis = min(bearing % 90, 90 - bearing % 90) < AXIS_DEGREES
+            if axis and (off is None or off > AXIS_DEGREES):
+                problems.append(Problem(file, where, f"edge {index} ({length:.0f} m) runs along a longitude or "
+                                        "latitude line: draw it along the streets and walls", "warning"))
+            elif off is not None and off > AREA_EDGE_DEGREES:
+                problems.append(Problem(file, where, f"edge {index} ({length:.0f} m, bearing {bearing:.0f}°) is "
+                                        f"{off:.0f}° off the lines of every street, wall and shore within "
+                                        f"{AREA_EDGE_NEIGHBOUR_METERS:.0f} m", "warning"))
     return problems
 
 

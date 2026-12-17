@@ -29,6 +29,9 @@ SERVER_EVENT_LAYERS = PROJECT_ROOT.parent / "server" / "src" / "lib" / "event-la
 STYLE_DIR = PROJECT_ROOT / "ComiNavi" / "Resources" / "MapStyles"
 STYLE_FILES = {"light": STYLE_DIR / "VenueLight.json", "dark": STYLE_DIR / "VenueDark.json"}
 STREET_STYLE_FILES = {"light": STYLE_DIR / "StreetsLight.json", "dark": STYLE_DIR / "StreetsDark.json"}
+# OpenStreetMap roads, buildings, parking and coastline around the venue, for
+# the event layer's area checks (`checks.surroundings_problems`).
+OSM_CONTEXT = TOOL_ROOT / "osm-context.json"
 
 FIXTURE_BASE_MAP = FIXTURES_DIR / "basemap.fixture.geojson"
 FIXTURE_EVENT_LAYER = FIXTURES_DIR / "event-layer.fixture.json"
