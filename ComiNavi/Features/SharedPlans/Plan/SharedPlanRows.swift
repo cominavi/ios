@@ -253,8 +253,14 @@ struct SharedPlanItemRow: View {
     /// VoiceOver hears "just now" after a friend's change. On screen the
     /// highlight says it, so the status line never gains a line (§7.2).
     private var accessibilityLabel: String {
-        guard data.isJustChanged else { return data.accessibilityLabel }
-        return data.accessibilityLabel + String(localized: " · just now", table: "SharedPlans", comment: "Appended to a status a friend changed in the last few seconds; starts with a separator")
+        var label = data.accessibilityLabel
+        if data.isJustChanged {
+            label += String(localized: " · just now", table: "SharedPlans", comment: "Appended to a status a friend changed in the last few seconds; starts with a separator")
+        }
+        if data.isUnsent {
+            label += String(localized: " · not sent yet", table: "SharedPlans", comment: "Appended to a row whose change by you has not reached the plan; starts with a separator")
+        }
+        return label
     }
 
     private var glyphColor: Color {

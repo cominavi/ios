@@ -24,18 +24,29 @@ final class SharedPlanPlanModel {
     @ObservationIgnored private var seenOperationIDs: Set<UUID>?
     @ObservationIgnored private var expiry: [String: Task<Void, Never>] = [:]
 
+    /// When each of your pending changes was first seen (§5.3.3).
+    @ObservationIgnored private var unsentGrace = SharedPlanUnsentGrace()
+    @ObservationIgnored private var unsentGraceTask: Task<Void, Never>?
+    @ObservationIgnored private var unsentGraceDeadline: Date?
+    /// Counts the moments a pending change became late, so the rows that
+    /// read `unsentItemIDs` draw their clock then.
+    private var unsentGraceTick = 0
+    @ObservationIgnored private let now: @MainActor () -> Date
+
     init(
         store: SharedPlanStore,
         planID: String,
         me: String?,
         directory: SharedPlanCatalogDirectory,
-        catalogDataSource: CirclemsDataSource?
+        catalogDataSource: CirclemsDataSource?,
+        now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.store = store
         self.planID = planID
         self.me = me
         self.directory = directory
         self.catalogDataSource = catalogDataSource
+        self.now = now
     }
 
     var plan: SharedPlan? { store.plans.first { $0.id == planID } }
@@ -218,19 +229,42 @@ final class SharedPlanPlanModel {
         )
     }
 
-    /// Items whose last change by you has not been acknowledged.
+    /// Items with a change of yours that is late: not acknowledged while
+    /// offline, or after 5 seconds online (§5.3.3). A change that is sent
+    /// at once never draws the clock (owner feedback 2026-12-18).
     var unsentItemIDs: Set<String> {
-        guard let pending = store.documentSnapshots[planID]?.pendingOperationIDs,
-              !pending.isEmpty,
+        _ = unsentGraceTick
+        let pendingIDs = Set(store.documentSnapshots[planID]?.pendingOperationIDs ?? [])
+        let time = now()
+        unsentGrace.update(pending: pendingIDs, now: time)
+        scheduleUnsentGrace(now: time)
+        guard !pendingIDs.isEmpty,
               let source = store.boardSources[planID],
               let board
         else { return [] }
-        let pendingIDs = Set(pending)
+        let offline = isOffline
         var result: Set<String> = []
-        for entry in source.ledger where pendingIDs.contains(entry.operationID) {
+        for entry in source.ledger
+        where pendingIDs.contains(entry.operationID)
+            && unsentGrace.isLate(entry.operationID, offline: offline, now: time) {
             if let id = itemID(for: entry, in: board) { result.insert(id) }
         }
         return result
+    }
+
+    /// Wakes the rows when the next pending change turns late.
+    private func scheduleUnsentGrace(now time: Date) {
+        guard let deadline = unsentGrace.nextDeadline(now: time) else { return }
+        if unsentGraceTask != nil, let scheduled = unsentGraceDeadline, scheduled <= deadline { return }
+        unsentGraceTask?.cancel()
+        unsentGraceDeadline = deadline
+        unsentGraceTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(deadline.timeIntervalSince(time)))
+            guard !Task.isCancelled, let self else { return }
+            self.unsentGraceTask = nil
+            self.unsentGraceDeadline = nil
+            self.unsentGraceTick += 1
+        }
     }
 
     // MARK: Changes from others (§7.2)
