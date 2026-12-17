@@ -10407,6 +10407,96 @@
   {
    "type": "Feature",
    "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7995117,
+      35.6312131
+     ],
+     [
+      139.7969361,
+      35.6298319
+     ],
+     [
+      139.7968283,
+      35.6298403
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-apron-north",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東展示棟 北側通路",
+     "en": "Walk north of the East Halls"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "1F, outdoors along the north wall of E1-E3: the apron between the halls' loading bays and the curb of the ring road, from the corner by E8 to the corner by E1"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      139.7968283,
+      35.6298403
+     ],
+     [
+      139.7963218,
+      35.6304518
+     ],
+     [
+      139.7961097,
+      35.6309121
+     ],
+     [
+      139.7959185,
+      35.6314277
+     ],
+     [
+      139.7957391,
+      35.6317731
+     ],
+     [
+      139.7951403,
+      35.6320062
+     ]
+    ]
+   },
+   "properties": {
+    "id": "walkway.path-east-apron-west",
+    "class": "walkway",
+    "kind": "path",
+    "levels": [
+     1
+    ],
+    "name": {
+     "ja": "東展示棟 西側通路",
+     "en": "Walk west of the East Halls"
+    },
+    "source": {
+     "kind": "official",
+     "url": "https://www.bigsight.jp/organizer/facilities/pdf/Facility_all_df.pdf",
+     "page": 1,
+     "note": "1F, outdoors along the end walls of E1 and E4, past E1's outdoor stairs, between the halls and the curb of the ring road, to the sidewalk by the walkway from the Connecting Bridge (OSM node 3850485896)"
+    },
+    "checkedOn": "2026-12-06"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
     "type": "Point",
     "coordinates": [
      139.7993038,

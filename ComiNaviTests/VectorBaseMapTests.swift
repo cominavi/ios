@@ -164,6 +164,23 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertFalse(EventLayerFeatures.polygon(rings, contains: [139.79400, 35.63165]), "豊洲有明線")
     }
 
+    /// The East halls' aprons are neutral 1F paths that join the street
+    /// paths, so the map shows that the ground around the halls can be walked
+    /// (cominavi/cominavi#104 W5.7).
+    func testTheEastHallsApronsArePathsOnTheFirstFloor() throws {
+        let features = try XCTUnwrap(try VenueBaseMap.load()["features"] as? [[String: Any]])
+        func properties(_ id: String) throws -> [String: Any] {
+            let feature = try XCTUnwrap(features.first { ($0["properties"] as? [String: Any])?["id"] as? String == id }, id)
+            return try XCTUnwrap(feature["properties"] as? [String: Any])
+        }
+        for id in ["walkway.path-east-apron-north", "walkway.path-east-apron-west"] {
+            let path = try properties(id)
+            XCTAssertEqual(path["kind"] as? String, "path", id)
+            XCTAssertEqual(path["levels"] as? [Int], [1], id)
+            XCTAssertNil(path["closed"], id)
+        }
+    }
+
     func testMalformedBaseMapIsRejected() {
         XCTAssertThrowsError(try VenueBaseMap.load(from: Data(#"{"type": "Feature"}"#.utf8))) { error in
             XCTAssertEqual(error as? VenueBaseMap.LoadError, .notAFeatureCollection)
