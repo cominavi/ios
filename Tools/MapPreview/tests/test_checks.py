@@ -1173,6 +1173,7 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(minzoom["venue-table-fill"], 16)
         self.assertEqual(minzoom["venue-hall-code"], 16)
         self.assertEqual(minzoom["venue-block-label"], 17)
+        self.assertEqual(minzoom["venue-block-label-small"], 19.5)
         maxzoom = {l["id"]: l.get("maxzoom") for l in self.light["layers"]}
         self.assertEqual(maxzoom["venue-hall-label"], 16)
 

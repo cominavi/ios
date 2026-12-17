@@ -581,7 +581,8 @@ final class VenueTablePlacementTests: XCTestCase {
         }
         var lettered: [String: Set<Int>] = [:]
         var sizes: [String: Set<CGFloat>] = [:]
-        for label in labels where label.kind == "block" {
+        var small: [(hallID: String, label: Label)] = []
+        for label in labels where label.kind == "block" || label.kind == "blockSmall" {
             let blockID = try XCTUnwrap(label.blockID, label.text)
             let nearby = tables.filter { abs($0.quad[0].x - label.center.x) < 25 && abs($0.quad[0].y - label.center.y) < 25 }
             let nearest = try XCTUnwrap(nearby.min { distance(label.center, $0) < distance(label.center, $1) }, label.text)
@@ -597,14 +598,28 @@ final class VenueTablePlacementTests: XCTestCase {
             XCTAssertLessThanOrEqual(
                 distance(label.center, own), hypot(clearance + VenueTableFeatures.blockGap + reach, clearance) + 0.05,
                 "\(label.text) at \(label.center) floats away from its block")
+            if label.kind == "blockSmall" {
+                small.append((own.hallID, label))
+                continue
+            }
             lettered[own.hallID, default: []].insert(blockID)
             sizes[own.hallID, default: []].insert(label.em)
+        }
+        // A small letter is smaller than its hall's letters and no smaller
+        // than the minimum; its block has a letter at the hall's size, so
+        // every block has a letter at zoom 19.
+        for (hallID, label) in small {
+            let hallEm = try XCTUnwrap(sizes[hallID]?.max(), hallID)
+            XCTAssertLessThan(label.em, hallEm, "\(hallID) \(label.text)")
+            XCTAssertGreaterThanOrEqual(label.em, VenueTableFeatures.blockMinimumEm - 0.001)
+            XCTAssertTrue(lettered[hallID]?.contains(label.blockID ?? -1) ?? false, "\(hallID) \(label.text) has only a small letter")
         }
         let blocksByHall = Dictionary(grouping: tables, by: \.hallID).mapValues { Set($0.map(\.blockID)) }
         for (hallID, blocks) in blocksByHall {
             let names = Set(tables.filter { $0.hallID == hallID && !(lettered[hallID] ?? []).contains($0.blockID) }.map(\.name))
             XCTAssertTrue(blocks.isSubset(of: lettered[hallID] ?? []), "\(hallID): no letter for \(names.sorted())")
             XCTAssertEqual(sizes[hallID]?.count, 1, "\(hallID): letters of sizes \((sizes[hallID] ?? []).sorted())")
+            XCTAssertGreaterThanOrEqual(sizes[hallID]?.min() ?? 0, VenueTableFeatures.blockReadableEm - 0.001, hallID)
         }
     }
 

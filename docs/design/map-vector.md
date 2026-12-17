@@ -375,9 +375,14 @@ inferred routes, and the one-way rules and closures that only appear on the day.
     when there is room; one letter in an aisle between two runs of a block
     serves both.
   - All letters of a hall have one size: the largest em, from 3 m down to
-    1.2 m, at which every run has its letter. Where the islands of a hall face
-    each other across narrow aisles (West 1 and 2), the letters are small;
-    one letter never shrinks alone.
+    1.4 m, at which every run has its letter. 1.4 m is 11.5 points at zoom
+    19, the smallest size that reads on an iPhone. A run with no room at its
+    hall's size (West 1 and 2, where middle islands face each other across
+    narrow aisles) does not shrink the hall: when its block has a letter at
+    the hall's size elsewhere, it takes a smaller letter of its own, 1.0 to
+    1.3 m, drawn from zoom 19.5 (`venue-block-label-small`, at least 11.6
+    points there); when it does not, it takes a letter at the hall's size at
+    its roomiest end, so that every block has a letter at zoom 19.
   - A run that stands across an open partition may have its letter on the
     partition line; the app finds such runs by where their tables stand, not
     from `acrossPartition`.
@@ -495,6 +500,7 @@ The whole venue fits a phone screen at about zoom 15.5.
 | 16 | Tables, hall codes (a whole hall fills a phone at about zoom 16 to 17), route short names |
 | 16.5 | Stairs, escalators, elevators, toilets, information, first aid, convenience stores, food, ATMs, smoking, parcel and luggage counters, event areas and their short names |
 | 17 | Block letters |
+| 19.5 | Block letters smaller than their hall's (`kind` `blockSmall`) |
 | 18 | Doorways (a gap in the wall), facility names |
 | 19 | Circle names and artwork (existing close-zoom drawing) |
 

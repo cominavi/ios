@@ -177,6 +177,9 @@ POINTS_PER_METER_Z0 = 512 / (40_075_016.686 * math.cos(math.radians(35.6304)))
 # later stops at the size it would have at the second.
 GEO_TEXT_FULL_ZOOM = 19
 GEO_TEXT_CAP_ZOOM = 19.5
+# A block letter smaller than its hall's letters (1.0-1.3 m) appears from
+# this zoom, where it is at least 11.6 points (`VenueTableFeatures.blockMinimumEm`).
+SMALL_BLOCK_ZOOM = 19.5
 # Tables, block letters and hall codes appear from this zoom; hall names at
 # the hall's middle give way to them.
 TABLE_ZOOM = 16
@@ -775,6 +778,18 @@ def layers(theme: str) -> list[dict[str, Any]]:
             layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0, **upright},
             paint={"text-color": c["text"], **halo},
         ),
+        # A letter smaller than its hall's (a run with no room for the hall's
+        # size, whose block has a letter at that size elsewhere): from the
+        # zoom where 1 m of text is about 11.6 points.
+        layer(
+            "venue-block-label-small",
+            "symbol",
+            "venue-block-labels",
+            SMALL_BLOCK_ZOOM,
+            ["==", ["get", "kind"], "blockSmall"],
+            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": geo_text_size(), "text-padding": 0, **upright},
+            paint={"text-color": c["text"], **halo},
+        ),
         # Stairs, escalators and elevators: a pictogram per kind
         # (`VERTICAL_ICONS`), placed after the facility icons and before every
         # label. A badge that would touch another badge or an icon drops out
@@ -871,6 +886,7 @@ LABEL_COLORS = {
     "venue-hall-name-detail": "text",
     "venue-hall-code": "hallCode",
     "venue-block-label": "text",
+    "venue-block-label-small": "text",
     "venue-hall-other-level-label": "textFaint",
     "venue-facility-label": "facility",
     "venue-station-label": "station",
