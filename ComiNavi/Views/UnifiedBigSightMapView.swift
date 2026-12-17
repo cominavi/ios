@@ -76,8 +76,8 @@ struct UnifiedMapPalette {
 }
 
 extension UnifiedMapPalette {
-    /// The halo behind map text, so roads, footways, and floor artwork never
-    /// cross a label. It matches the floor the labels mostly sit on.
+    /// The halo behind map text, so roads and the venue never cross a
+    /// label. It matches the floor the labels mostly sit on.
     var labelHalo: UIColor { floor.withAlphaComponent(0.9) }
 }
 
@@ -113,8 +113,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
     let locatedUser: LocatedMapUser?
     let destination: MapDestination?
     let locationFocusBottomInset: CGFloat
-    /// The level the vector map shows (`VenueStyleFilter.levels`). The
-    /// raster map has no levels and ignores it.
+    /// The level the map shows (`VenueStyleFilter.levels`).
     var venueLevel = VenueStyleFilter.defaultLevel
     /// The movable partitions that the Comiket opens
     /// (`TableRegistration.openPartitions`), for the vector map.
@@ -3265,7 +3264,7 @@ final class UnifiedBigSightScene: SKScene {
     }
 
     /// The halls and the stations attendees walk from, in scene coordinates.
-    /// `campus.bounds` also holds every facility and footway, which leaves
+    /// `campus.bounds` also holds every facility and the walkways, which leaves
     /// the halls small on a large screen such as iPad.
     private var campusOverviewSceneRect: CGRect {
         var rect = campus.venues.reduce(CGRect.null) { $0.union($1.bounds) }

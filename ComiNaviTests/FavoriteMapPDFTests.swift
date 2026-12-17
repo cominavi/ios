@@ -118,10 +118,9 @@ final class FavoriteMapPDFTests: XCTestCase {
             )
         ])
 
-        let interactive = try await dataSource.mapCatalog.mapScene(
+        let interactive = try await dataSource.mapCatalog.sceneWithoutArtwork(
             day: day.dayIndex,
-            mapID: hall.externalMapId,
-            comiketNo: dataSource.comiket.number
+            mapID: hall.externalMapId
         )
         XCTAssertNil(interactive.artwork)
         let document = try await FavoriteMapPDFLoader.load(from: dataSource, colorLabels: [:])

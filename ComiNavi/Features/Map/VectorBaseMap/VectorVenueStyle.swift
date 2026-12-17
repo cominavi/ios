@@ -55,7 +55,7 @@ enum VectorVenueStyle {
     static let firstAidLayerID = "venue-event-first-aid"
     static let firstAidIconName = "cominavi-first-aid"
     /// The first-aid green when a style has no entrance label to take it
-    /// from: the raster map's facility marker.
+    /// from: `FirstAidIcon.accent`.
     static let firstAidColor = "hsl(144, 100%, 30%)"
     /// The base map facility layers, which hide the facilities in a closed
     /// area. The icons hold their own collision boxes, so a hidden facility

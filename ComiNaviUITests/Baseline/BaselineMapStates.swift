@@ -118,7 +118,7 @@ enum BaselineMapStates {
         BaselineState(
             "M02-map-campus-vector", .mapScope, .launch(team),
             mask: .canvas, settle: .map, layoutSensitive: true,
-            note: "New Map, level switcher 4F/2F/1F with 1F selected"
+            note: "Level switcher 4F/2F/1F with 1F selected"
         ),
         BaselineState(
             "M03-map-campus-signed-out", .mapScope, .launch(signedOut),

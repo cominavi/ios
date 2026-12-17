@@ -581,7 +581,7 @@ enum WhereAmIResolver {
 
     /// The nearest table that answers for the base map hall that holds the fix
     /// (`BigSightVenuePlacement.nearestTable(toCampus:in:)`), trying the
-    /// halls there in `VenueHallFootprints` order; nil on the raster map,
+    /// halls there in `VenueHallFootprints` order; nil without registered tables,
     /// outside every hall, or when no venue places a table in those halls.
     ///
     /// A hall on `shownLevel` that has no tables ends the search: West 3 on

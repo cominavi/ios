@@ -361,11 +361,7 @@ final class MapScreenModel {
                         continue
                     }
                     do {
-                        let loaded = try await catalog.mapScene(
-                            day: day,
-                            mapID: hall.externalMapId,
-                            comiketNo: eventNumber
-                        )
+                        let loaded = try await catalog.sceneWithoutArtwork(day: day, mapID: hall.externalMapId)
                         try Task.checkCancellation()
                         scenes[hall.externalMapId] = loaded
                     } catch is CancellationError {
@@ -501,7 +497,7 @@ final class MapScreenModel {
                 continue
             }
             do {
-                let loaded = try await catalog.mapScene(day: day, mapID: hall.externalMapId, comiketNo: eventNumber)
+                let loaded = try await catalog.sceneWithoutArtwork(day: day, mapID: hall.externalMapId)
                 try Task.checkCancellation()
                 if selectedDay == day {
                     // Only the selected day's scenes enter the map's cache.
@@ -611,9 +607,8 @@ final class MapScreenModel {
 
     // MARK: Levels
 
-    /// Whether the map shows the level switcher: only the vector map has
-    /// levels. The raster map keeps its look (cominavi/cominavi#70
-    /// decision 12).
+    /// Whether the map shows the level switcher: only a Comiket that the app
+    /// has a map for has levels.
     var showsLevelControl: Bool { levelResolver != nil }
 
     func select(level: Int) {
@@ -1080,7 +1075,7 @@ final class MapScreenModel {
         if let cached = sceneCache[sceneID] {
             return cached
         }
-        let loaded = try await catalog.mapScene(day: day, mapID: mapID, comiketNo: eventNumber)
+        let loaded = try await catalog.sceneWithoutArtwork(day: day, mapID: mapID)
         sceneCache[loaded.id] = loaded
         return loaded
     }

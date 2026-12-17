@@ -319,15 +319,15 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
         transform(for: tableID) != nil
     }
 
-    /// Whether the table shows on `level` of the vector map. The raster map
-    /// has no levels, so it shows every table.
+    /// Whether the table shows on `level` of the map. A venue placed as one
+    /// rigid map (tests) has no levels, so it shows every table.
     func shows(_ tableID: CatalogMapTable.ID, on level: Int) -> Bool {
         guard let registeredTables else { return true }
         return registeredTables.places(tableID, on: level)
     }
 
-    /// The table under a campus point, with the point in map units. With
-    /// the vector map, only a table on `level` (any level when nil).
+    /// The table under a campus point, with the point in map units: only a
+    /// table on `level` (any level when nil).
     func table(atCampus point: CGPoint, level: Int? = nil) -> (table: CatalogMapTable, localPoint: CGPoint)? {
         guard let registeredTables else {
             let local = point.applying(transform.inverted())
@@ -340,8 +340,8 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
 
     /// The table nearest a campus point (by the distance to its rectangle),
     /// with the point in that table's map units, so a space, a pin and the
-    /// camera agree. With the raster map, every table shares the venue's
-    /// frame.
+    /// camera agree. In a venue placed as one rigid map, every table shares
+    /// the venue's frame.
     func nearestTable(toCampus point: CGPoint, level: Int? = nil) -> (table: CatalogMapTable, localPoint: CGPoint)? {
         guard let registeredTables else {
             let local = point.applying(transform.inverted())
@@ -351,8 +351,8 @@ struct BigSightVenuePlacement: Identifiable, Equatable, Sendable {
     }
 
     /// The table nearest a campus point of those that answer for `hall`,
-    /// with the point in that table's map units; nil on the raster map or
-    /// when none does.
+    /// with the point in that table's map units; nil for a venue placed as
+    /// one rigid map or when none does.
     ///
     /// A table answers for the hall the catalog gives it to, and for a hall
     /// on the same floor that it reaches into: C109's block ハ is East 2's
@@ -679,8 +679,8 @@ enum BigSightCampusLayout {
 
     /// The south-west and north-east corners of the OpenStreetMap walkways
     /// around the halls. The campus bounds keep them, so the zoom limits and
-    /// the zoom levels at which the map changes stay as they were with the
-    /// raster map, which drew the walkways.
+    /// the zoom levels at which the map changes stay as they were when the
+    /// app drew the walkways itself.
     static let walkwayCorners = [
         GeographicCoordinate(latitude: 35.6263367, longitude: 139.7915542),
         GeographicCoordinate(latitude: 35.6328831, longitude: 139.7992015),

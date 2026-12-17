@@ -306,9 +306,11 @@ struct CatalogMapViewport: Equatable, Sendable {
 }
 
 protocol MapCatalog: Sendable {
+    /// The scene with the official raster map (`artwork`), which only the
+    /// Printable Map reads.
     func scene(day: Int, mapID: Int) async throws -> CatalogMapScene
-    /// The scene without the official raster map (`artwork` nil), for the
-    /// vector map, which never reads the raster.
+    /// The scene without the official raster map (`artwork` nil): the
+    /// scene that the map draws.
     func sceneWithoutArtwork(day: Int, mapID: Int) async throws -> CatalogMapScene
     func tableRegistration(comiketNo: Int) -> TableRegistration?
     func circles(day: Int, tableID: CatalogMapTable.ID) async throws -> [CatalogMapCircle]
@@ -334,12 +336,6 @@ struct CatalogMapDayTable: Hashable, Sendable {
 extension MapCatalog {
     func sceneWithoutArtwork(day: Int, mapID: Int) async throws -> CatalogMapScene {
         try await scene(day: day, mapID: mapID).withoutArtwork
-    }
-
-    /// The scene the interactive map draws: without the official raster,
-    /// which only the Printable Map reads.
-    func mapScene(day: Int, mapID: Int, comiketNo: Int) async throws -> CatalogMapScene {
-        try await sceneWithoutArtwork(day: day, mapID: mapID)
     }
 
     /// Where the map places this Comiket's tables: the registration that the
