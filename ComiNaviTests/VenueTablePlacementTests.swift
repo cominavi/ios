@@ -428,6 +428,44 @@ final class VenueTablePlacementTests: XCTestCase {
         }
     }
 
+    /// The letters in one aisle of the C104 demo's East halls stand on one
+    /// line (cominavi/cominavi#107): rows of letters that point the same way
+    /// share their distance along that way.
+    func testC104LettersInOneAisleStandOnOneLine() async throws {
+        let vector = try await Self.c104Campus()
+        let output = VenueTableFeatures.make(venues: vector.venues, baseMap: try VenueBaseMap.load(), language: "en")
+        let east = vector.venues.filter { $0.id == 1 }
+        let letters = try labelPlacements(output).filter { label in
+            label.kind == "block" && east.contains { venue in
+                VenueTableIndex(venue: venue).distance(from: label.center, within: 6) < 6
+            }
+        }
+        XCTAssertGreaterThan(letters.count, 100)
+        // East 1–3 stands at one bearing: its islands run along the axis of
+        // its first table's transform.
+        let venue = try XCTUnwrap(east.first)
+        let table = try XCTUnwrap(venue.scene.tables.first)
+        let transform = try XCTUnwrap(venue.transform(for: table.id))
+        let origin = CGPoint.zero.applying(transform)
+        let ahead = CGPoint(x: 0, y: 1).applying(transform)
+        let length = hypot(ahead.x - origin.x, ahead.y - origin.y)
+        let axis = CGVector(dx: (ahead.x - origin.x) / length, dy: (ahead.y - origin.y) / length)
+        let along = letters.map { $0.center.x * axis.dx + $0.center.y * axis.dy }.sorted()
+        let reach = VenueTableFeatures.clearance(em: try XCTUnwrap(letters.first).em, characters: 1)
+        // Rows split where letters are a clearance apart; in a row, nearly
+        // every letter is on the row's line.
+        var rows: [[CGFloat]] = [[along[0]]]
+        for value in along.dropFirst() {
+            if value - rows[rows.count - 1].last! <= reach { rows[rows.count - 1].append(value) } else { rows.append([value]) }
+        }
+        var off = 0
+        for row in rows where row.count > 2 {
+            let line = row.sorted()[row.count / 2]
+            off += row.filter { abs($0 - line) > 0.05 }.count
+        }
+        XCTAssertLessThanOrEqual(Double(off), Double(letters.count) * 0.1, "\(off) of \(letters.count) letters are off their aisle's line")
+    }
+
     /// ハ and ス stand across East 2's open partitions. They have a letter
     /// at both ends, as large as the other letters of their hall
     /// (`checkLabels` checks one size per hall), and the East halls keep
@@ -551,11 +589,13 @@ final class VenueTablePlacementTests: XCTestCase {
                 nearby.filter { $0.blockID == blockID }.min { distance(label.center, $0) < distance(label.center, $1) },
                 "\(label.text) at \(label.center) has no table of its block near it")
             XCTAssertEqual(nearest.blockID, blockID, "\(label.text) at \(label.center) is nearest to \(nearest.name)")
-            // Close beyond an end: its clearance and gap, slid sideways by
-            // up to one clearance.
+            // Close beyond an end: its clearance and gap, moved along by up
+            // to one clearance onto its aisle's line, and slid sideways by up
+            // to one clearance.
             let clearance = VenueTableFeatures.clearance(em: label.em, characters: label.text.count)
+            let reach = VenueTableFeatures.clearance(em: label.em, characters: 1)
             XCTAssertLessThanOrEqual(
-                distance(label.center, own), hypot(clearance + VenueTableFeatures.blockGap, clearance) + 0.05,
+                distance(label.center, own), hypot(clearance + VenueTableFeatures.blockGap + reach, clearance) + 0.05,
                 "\(label.text) at \(label.center) floats away from its block")
             lettered[own.hallID, default: []].insert(blockID)
             sizes[own.hallID, default: []].insert(label.em)

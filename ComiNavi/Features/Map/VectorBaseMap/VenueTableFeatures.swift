@@ -591,6 +591,7 @@ enum VenueTableFeatures {
                     ends.insert(key)
                 }
             }
+            chosen = alignedInAisles(chosen, runs: hallRuns, em: em, index: index, placed: &placed)
             for (number, _, center) in chosen {
                 let run = hallRuns[number]
                 result.append(
@@ -602,6 +603,103 @@ enum VenueTableFeatures {
                         levels: halls.levels[run.hallID] ?? [VenueStyleFilter.defaultLevel],
                         blockID: run.blockID
                     ))
+            }
+        }
+        return result
+    }
+
+    /// Letters in one aisle stand on one line (cominavi/cominavi#107): the
+    /// letters whose runs point the same way and whose distances along that
+    /// way differ by less than a clearance form a row, and the row moves to
+    /// the line on which the most of them stay free and nearest to their own
+    /// block. A letter that cannot move keeps its place.
+    private static func alignedInAisles(
+        _ chosen: [(run: Int, candidate: Int, center: CGPoint)],
+        runs: [LabelRun],
+        em: CGFloat,
+        index: VenueTableIndex,
+        placed: inout [LabelCircle]
+    ) -> [(run: Int, candidate: Int, center: CGPoint)] {
+        guard chosen.count > 1 else { return chosen }
+        var result = chosen
+        let reach = clearance(em: em, characters: 1)
+        // The axis of the first letter's run; letters at right angles to it
+        // (beside a wall row's end) take no part.
+        let reference = runs[chosen[0].run].candidates[chosen[0].candidate].direction
+        var axes: [CGVector] = []
+        var members: [Int] = []
+        for (number, letter) in chosen.enumerated() {
+            let direction = runs[letter.run].candidates[letter.candidate].direction
+            let cross = direction.dx * reference.dy - direction.dy * reference.dx
+            guard abs(cross) <= 0.09 else { continue }
+            let sign: CGFloat = direction.dx * reference.dx + direction.dy * reference.dy >= 0 ? 1 : -1
+            axes.append(CGVector(dx: direction.dx * sign, dy: direction.dy * sign))
+            members.append(number)
+        }
+        guard members.count > 1 else { return chosen }
+        // One mean axis, so every row is measured the same way.
+        let sum = axes.reduce(CGVector.zero) { CGVector(dx: $0.dx + $1.dx, dy: $0.dy + $1.dy) }
+        let length = max(hypot(sum.dx, sum.dy), .ulpOfOne)
+        let axis = CGVector(dx: sum.dx / length, dy: sum.dy / length)
+        func along(_ point: CGPoint) -> CGFloat { point.x * axis.dx + point.y * axis.dy }
+
+        // Rows: sorted along the axis, split where two letters are a
+        // clearance apart.
+        let sorted = members.sorted { along(chosen[$0].center) < along(chosen[$1].center) }
+        var rows: [[Int]] = [[sorted[0]]]
+        for number in sorted.dropFirst() {
+            if along(chosen[number].center) - along(chosen[rows[rows.count - 1].last!].center) <= reach {
+                rows[rows.count - 1].append(number)
+            } else {
+                rows.append([number])
+            }
+        }
+        for row in rows where row.count > 1 {
+            let positions = row.map { along(result[$0].center) }
+            let mean = positions.reduce(0, +) / CGFloat(positions.count)
+            // The moved centre of a letter, if it stays free and nearest to
+            // its own block there.
+            func moved(_ number: Int, to line: CGFloat, others: [LabelCircle]) -> CGPoint? {
+                let letter = result[number]
+                let run = runs[letter.run]
+                let shift = line - along(letter.center)
+                if abs(shift) < 0.001 { return letter.center }
+                guard abs(shift) <= reach else { return nil }
+                let center = CGPoint(x: letter.center.x + axis.dx * shift, y: letter.center.y + axis.dy * shift)
+                let radius = clearance(em: em, characters: run.text.count)
+                guard isFree(LabelCircle(center: center, radius: radius), rooms: run.rooms, index: index, placed: others)
+                else { return nil }
+                if let nearest = index.nearestBlock(to: center, within: radius + blockGap + 2), nearest != run.blockID {
+                    return nil
+                }
+                return center
+            }
+            let own = row.map {
+                LabelCircle(center: result[$0].center, radius: clearance(em: em, characters: runs[result[$0].run].text.count))
+            }
+            let others = placed.filter { !own.contains($0) }
+            // The line with the most letters on it: the middle of the row
+            // first, then each letter's own line, then every 0.1 m between.
+            let low = positions.min()!
+            let high = positions.max()!
+            let steps = Int(((high - low) / 0.1).rounded(.down))
+            let lines = [mean] + positions + (0...steps).map { low + CGFloat($0) * 0.1 }
+            var best: (line: CGFloat, count: Int, shift: CGFloat)?
+            for line in lines {
+                let fits = row.filter { moved($0, to: line, others: others) != nil }
+                let shift = row.map { abs(along(result[$0].center) - line) }.reduce(0, +)
+                if best == nil || fits.count > best!.count || (fits.count == best!.count && shift < best!.shift) {
+                    best = (line, fits.count, shift)
+                }
+            }
+            guard let line = best?.line else { continue }
+            for number in row {
+                let old = LabelCircle(
+                    center: result[number].center, radius: clearance(em: em, characters: runs[result[number].run].text.count))
+                let rest = placed.filter { $0 != old }
+                guard let center = moved(number, to: line, others: rest) else { continue }
+                placed = rest + [LabelCircle(center: center, radius: old.radius)]
+                result[number].center = center
             }
         }
         return result

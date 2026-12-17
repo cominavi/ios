@@ -349,6 +349,12 @@ inferred routes, and the one-way rules and closures that only appear on the day.
     in line with its end tables, as on the official maps. It may slide
     sideways by up to its own clearance, off a wall. A wall row may instead have it on its open side at an end table.
     No letter stands beside the middle of a run or in the middle of an aisle.
+  - Letters in one aisle stand on one line: letters whose runs point the same
+    way and lie within a clearance of each other along that way move, by up
+    to one clearance each, to the line that most of them can take while they
+    stay free and nearest to their own block. Where islands end at different
+    places and no common line keeps that rule (the top row of East 2 beside
+    the wall row A), a letter keeps the end of its own island.
   - A letter is nearer to a table of its own block than to any other table.
   - Every run has a letter. Each end of a run of four or more places has one
     when there is room; one letter in an aisle between two runs of a block
