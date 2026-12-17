@@ -1246,7 +1246,38 @@ def build(osm_path, paths_path, node_shifts=True):
         checkedOn=CHECKED_ON))
 
     features.extend(labels)
+    add_wall_bearings(features)
     return {"type": "FeatureCollection", "schema": "cominavi.basemap", "schemaVersion": 1, "features": features}
+
+
+def add_wall_bearings(features):
+    """Each doorway's `wallBearing`: the direction, in whole degrees clockwise
+    from north and below 180, of the outline edge of the features it
+    `connects` nearest to its point. The map draws a doorway as a gap in
+    that wall (cominavi/cominavi#104 item W1.8)."""
+    by_id = {f["properties"].get("id"): f for f in features}
+    for f in features:
+        props = f["properties"]
+        if props.get("class") != "doorway":
+            continue
+        lng0, lat0 = f["geometry"]["coordinates"]
+        kx, ky = 111320.0 * math.cos(math.radians(lat0)), 110540.0
+        best = None
+        for fid in props["connects"]:
+            geometry = by_id[fid]["geometry"]
+            polygons = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
+            for ring in (r for poly in polygons for r in poly):
+                pts = [((x - lng0) * kx, (y - lat0) * ky) for x, y in ring]
+                for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                    dx, dy = x1 - x0, y1 - y0
+                    length2 = dx * dx + dy * dy
+                    if length2 == 0:
+                        continue
+                    t = max(0.0, min(1.0, -(x0 * dx + y0 * dy) / length2))
+                    distance = math.hypot(x0 + t * dx, y0 + t * dy)
+                    if best is None or distance < best[0]:
+                        best = (distance, dx, dy)
+        props["wallBearing"] = round(math.degrees(math.atan2(best[1], best[2]))) % 180
 
 
 def site_polygon(rings):

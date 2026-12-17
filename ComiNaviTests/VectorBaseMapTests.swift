@@ -377,7 +377,7 @@ final class VectorBaseMapTests: XCTestCase {
         }
         // The blockers draw a fixed Latin letter and keep their font. (The
         // route arrows lose their text for an icon.)
-        for id in ["venue-table-blocker", "venue-dot-blocker", "venue-station-blocker"] {
+        for id in ["venue-table-blocker", "venue-station-blocker"] {
             let layout = try XCTUnwrap(layers.first { $0["id"] as? String == id }?["layout"] as? [String: Any], id)
             let before = try XCTUnwrap(original[id]?["layout"] as? [String: Any], id)
             XCTAssertEqual(json(layout["text-font"] ?? NSNull()), json(before["text-font"] ?? NSNull()), id)

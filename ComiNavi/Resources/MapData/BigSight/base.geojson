@@ -6222,7 +6222,8 @@
      "page": 1,
      "note": "E1's doors on the Galleria, bank 1 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6251,7 +6252,8 @@
      "page": 1,
      "note": "E1's doors on the Galleria, bank 2 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6280,7 +6282,8 @@
      "page": 1,
      "note": "E2's doors on the Galleria, bank 1 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6309,7 +6312,8 @@
      "page": 1,
      "note": "E2's doors on the Galleria, bank 2 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6338,7 +6342,8 @@
      "page": 1,
      "note": "E3's doors on the Galleria, bank 1 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6367,7 +6372,8 @@
      "page": 1,
      "note": "E3's doors on the Galleria, bank 2 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6396,7 +6402,8 @@
      "page": 1,
      "note": "E4's doors on the Galleria, bank 1 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6425,7 +6432,8 @@
      "page": 1,
      "note": "E4's doors on the Galleria, bank 2 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6454,7 +6462,8 @@
      "page": 1,
      "note": "E5's doors on the Galleria, bank 1 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6483,7 +6492,8 @@
      "page": 1,
      "note": "E5's doors on the Galleria, bank 2 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6512,7 +6522,8 @@
      "page": 1,
      "note": "E6's doors on the Galleria, bank 1 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6541,7 +6552,8 @@
      "page": 1,
      "note": "E6's doors on the Galleria, bank 2 of 2"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6570,7 +6582,8 @@
      "page": 1,
      "note": "From E1's anteroom 1 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6599,7 +6612,8 @@
      "page": 1,
      "note": "From E1's anteroom 2 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6628,7 +6642,8 @@
      "page": 1,
      "note": "From E2's anteroom 1 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6657,7 +6672,8 @@
      "page": 1,
      "note": "From E2's anteroom 2 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6686,7 +6702,8 @@
      "page": 1,
      "note": "From E3's anteroom 1 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6715,7 +6732,8 @@
      "page": 1,
      "note": "From E3's anteroom 2 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6744,7 +6762,8 @@
      "page": 1,
      "note": "From E4's anteroom 1 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6773,7 +6792,8 @@
      "page": 1,
      "note": "From E4's anteroom 2 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6802,7 +6822,8 @@
      "page": 1,
      "note": "From E5's anteroom 1 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6831,7 +6852,8 @@
      "page": 1,
      "note": "From E5's anteroom 2 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6860,7 +6882,8 @@
      "page": 1,
      "note": "From E6's anteroom 1 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6889,7 +6912,8 @@
      "page": 1,
      "note": "From E6's anteroom 2 onto its floor"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6918,7 +6942,8 @@
      "page": 1,
      "note": "E7's wall on the Link Space"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6947,7 +6972,8 @@
      "page": 1,
      "note": "E8's wall on the Link Space"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -6976,7 +7002,8 @@
      "page": 1,
      "note": "W1's wall on the Atrium"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7005,7 +7032,8 @@
      "page": 1,
      "note": "W2's wall on the Atrium"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7034,7 +7062,8 @@
      "page": 1,
      "note": "W3's wall on the 4F Atrium gallery; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7063,7 +7092,8 @@
      "page": 1,
      "note": "W4's wall on the 4F Atrium gallery; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 57
    }
   },
   {
@@ -7092,7 +7122,8 @@
      "page": 2,
      "note": "The door from the 2F passage into the S1 entrance lobby"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7121,7 +7152,8 @@
      "page": 2,
      "note": "The door from the 2F passage into the S2 entrance lobby"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7150,7 +7182,8 @@
      "page": 1,
      "note": "S3's entrance from its 4F lobby (the wheelchair guide, South 4F, marks it); 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7179,7 +7212,8 @@
      "page": 1,
      "note": "The door between the S3 lobby and the 4F passage; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7208,7 +7242,8 @@
      "page": 1,
      "note": "S4's entrance from its 4F lobby (the wheelchair guide, South 4F, marks it); 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7237,7 +7272,8 @@
      "page": 1,
      "note": "The door between the S4 lobby and the 4F passage; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {
@@ -7266,7 +7302,8 @@
      "page": 1,
      "note": "W4's wall on the Rooftop Exhibition Area; 4F inset of page 1"
     },
-    "checkedOn": "2026-12-06"
+    "checkedOn": "2026-12-06",
+    "wallBearing": 146
    }
   },
   {

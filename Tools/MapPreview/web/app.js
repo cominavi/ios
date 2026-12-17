@@ -563,6 +563,27 @@ async function prepareFacilityIcons() {
       return Object.entries(table.kinds).map(([kind, image]) => drawVertical(table, kind, image));
     }),
   ]);
+  for (const style of Object.values(state.venueStyles)) drawDoorway(style.metadata["cominavi:doorwayIcon"]);
+}
+
+// The doorway, a gap in a wall line with a jamb mark at each end
+// (`DoorwayIcon`).
+function drawDoorway({ name, width, height, gap, jamb, gapColor, wallColor }) {
+  const ratio = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  ctx.fillStyle = gapColor;
+  ctx.fillRect(0, (height - gap) / 2, width, gap);
+  ctx.fillStyle = wallColor;
+  for (const x of [0, width - jamb]) {
+    ctx.beginPath();
+    ctx.roundRect(x, 0, jamb, height, jamb / 2);
+    ctx.fill();
+  }
+  facilityIcons.set(name, ctx.getImageData(0, 0, canvas.width, canvas.height));
 }
 
 // The stairs, escalator and elevator pictograms (`VerticalIcons`): the

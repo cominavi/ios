@@ -342,6 +342,12 @@
                     },
                     "minItems": 2,
                     "maxItems": 2
+                  },
+                  "wallBearing": {
+                    "description": "The direction of the wall it opens, in degrees clockwise from north, below 180. The map draws the doorway as a gap in that wall.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 179
                   }
                 }
               }
