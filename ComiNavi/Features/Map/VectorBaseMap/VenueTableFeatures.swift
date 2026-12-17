@@ -46,6 +46,8 @@ enum VenueTableFeatures {
         /// The em in metres.
         let em: CGFloat
         let levels: [Int]
+        /// The block a block letter names.
+        var blockID: Int? = nil
     }
 
     /// Block letters: the largest em they take, and the smallest a letter
@@ -160,14 +162,15 @@ enum VenueTableFeatures {
         }
 
         var labelFeatures = labels.map { label -> [String: Any] in
-            pointFeature(
-                at: label.center,
-                properties: [
-                    "kind": label.kind.rawValue,
-                    "label": label.text,
-                    "size": Double(label.em),
-                    "levels": label.levels,
-                ])
+            var properties: [String: Any] = [
+                "kind": label.kind.rawValue,
+                "label": label.text,
+                "size": Double(label.em),
+                "levels": label.levels,
+            ]
+            // The check of the letters reads it (`VenueTablePlacementTests`).
+            if let blockID = label.blockID { properties["block"] = blockID }
+            return pointFeature(at: label.center, properties: properties)
         }
         // Halls without tables keep their name at every zoom.
         for hallID in halls.labelPoints.keys.sorted() where !hallsWithTables.contains(hallID) {
@@ -267,10 +270,54 @@ enum VenueTableFeatures {
         return result
     }
 
+    /// One run's possible letter spots: a start on the run's outline and
+    /// the direction away from the run, and the end of the run it serves.
     private struct Candidate {
-        let center: (CGFloat) -> CGPoint
+        let origin: CGPoint
+        let direction: CGVector
+        /// 0 and 1 are the two ends along the run; 2 and 3 the sides of a
+        /// square run. A wall row's spots beside an end serve that end.
+        let end: Int
     }
 
+    /// A run of one block's tables in campus metres, ready for its letter.
+    private struct LabelRun {
+        let text: String
+        let blockID: Int
+        let hallID: String
+        /// The outlines its letter may stand in: its hall's, and those of
+        /// the halls on the same floor that its tables reach into across an
+        /// open partition (C109's ハ and ス).
+        let rooms: [[CGPoint]]
+        let candidates: [Candidate]
+        /// Places, not tables: two ends need a run of four or more.
+        let length: Int
+        /// The largest em of each candidate alone, 0 for none.
+        var fits: [CGFloat] = []
+    }
+
+    /// The sideways slides of a spot, in clearances: a wall row's axis is
+    /// half a table from the wall, so its letter moves off the wall.
+    static let blockSlides: [CGFloat] = [0, 0.5, -0.5, 1, -1]
+    /// Wall rows of one block in one hall, with gaps up to this in metres
+    /// (doors, alcoves), take letters as one run.
+    static let wallLineGap: CGFloat = 25
+    /// The sideways step in metres up to which wall rows still make one
+    /// line: a hall wall steps around its pillars and alcoves.
+    static let wallLineStep: CGFloat = 10
+
+    /// Block letters (cominavi/cominavi#107 W3.4–W3.7, `docs/design/map-vector.md`):
+    ///
+    /// - A letter stands close beyond an end of its run, on the run's axis
+    ///   or slid sideways off a wall, never beside the middle of a run. A
+    ///   wall row may also have it on its open side at an end table.
+    /// - A letter is nearer to a table of its own block than to any other.
+    /// - Every run has a letter, and each end of a run of four or more places
+    ///   has one where there is room. One letter in an aisle serves the runs
+    ///   of its block on both sides.
+    /// - Wall rows of one block along one wall of a hall are one run.
+    /// - All letters of a hall have one size: the largest at which every run
+    ///   has its letter.
     private static func blockLabels(
         venue: BigSightVenuePlacement,
         halls: BaseMapHalls,
@@ -280,63 +327,131 @@ enum VenueTableFeatures {
         guard let registered = venue.registeredTables else { return [] }
         let scene = venue.scene
         let placedTables = scene.tables.filter { registered.groupByTable[$0.id] != nil }
+        let tableSize = scene.tableSize
 
-        struct Run {
-            let text: String
-            let hallID: String
-            /// The outlines its letter may stand in: its hall's, and those
-            /// of the halls on the same floor that its tables reach into
-            /// across an open partition (C109's ハ and ス).
-            let rooms: [[CGPoint]]
-            let candidates: [Candidate]
-            var bestFit: CGFloat
+        func quad(_ table: CatalogMapTable) -> [CGPoint] {
+            guard let transform = venue.transform(for: table.id) else { return [] }
+            let rect = CGRect(origin: table.origin, size: tableSize)
+            return [
+                CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+            ].map { $0.applying(transform) }
         }
-        var runs: [Run] = []
-        for run in Self.runs(of: placedTables, tableSize: scene.tableSize) {
-            // The run's middle table gives the transform: a run sits inside
-            // one hall, and a region's edge never splits a run in two halls.
+        // The run's long catalog axis in campus metres, by its middle
+        // table's transform, and whether it is one table thick.
+        func axis(_ run: [CatalogMapTable]) -> (CGVector, Bool)? {
+            guard let transform = venue.transform(for: run[run.count / 2].id) else { return nil }
+            let xs = run.map(\.origin.x)
+            let ys = run.map(\.origin.y)
+            let spanX = xs.max()! - xs.min()! + tableSize.width
+            let spanY = ys.max()! - ys.min()! + tableSize.height
+            let horizontal = spanX >= spanY
+            let origin = CGPoint.zero.applying(transform)
+            let ahead = (horizontal ? CGPoint(x: 1, y: 0) : CGPoint(x: 0, y: 1)).applying(transform)
+            let length = max(hypot(ahead.x - origin.x, ahead.y - origin.y), .ulpOfOne)
+            let thin = horizontal ? spanY <= 1.25 * tableSize.height : spanX <= 1.25 * tableSize.width
+            return (CGVector(dx: (ahead.x - origin.x) / length, dy: (ahead.y - origin.y) / length), thin)
+        }
+        // The run's extent along `u` and across it.
+        func extent(_ quads: [[CGPoint]], _ u: CGVector) -> (CGFloat, CGFloat, CGFloat, CGFloat) {
+            var result = (CGFloat.infinity, -CGFloat.infinity, CGFloat.infinity, -CGFloat.infinity)
+            for corner in quads.joined() {
+                let along = corner.x * u.dx + corner.y * u.dy
+                let across = -corner.x * u.dy + corner.y * u.dx
+                result = (min(result.0, along), max(result.1, along), min(result.2, across), max(result.3, across))
+            }
+            return result
+        }
+
+        // Runs, with the wall rows of one line joined.
+        var islands: [[CatalogMapTable]] = []
+        var rows: [(tables: [CatalogMapTable], axis: CGVector, quads: [[CGPoint]], group: Int?)] = []
+        for run in Self.runs(of: placedTables, tableSize: tableSize) {
+            guard let (u, thin) = axis(run) else { continue }
+            if thin || run.count == 1 {
+                rows.append((run, u, run.map(quad), registered.groupByTable[run[run.count / 2].id]))
+            } else {
+                islands.append(run)
+            }
+        }
+        var parent = Array(rows.indices)
+        func root(_ index: Int) -> Int {
+            var index = index
+            while parent[index] != index {
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            }
+            return index
+        }
+        for i in rows.indices {
+            for j in rows.indices
+            where j > i && rows[i].tables[0].id.blockID == rows[j].tables[0].id.blockID && rows[i].group == rows[j].group {
+                let one = rows[i]
+                let other = rows[j]
+                // A single table takes the axis of the row it may join.
+                let u = one.tables.count > 1 || other.tables.count == 1 ? one.axis : other.axis
+                if one.tables.count > 1, other.tables.count > 1,
+                    abs(one.axis.dx * other.axis.dy - one.axis.dy * other.axis.dx) > 0.09
+                {
+                    continue
+                }
+                let a = extent(one.quads, u)
+                let b = extent(other.quads, u)
+                guard abs((a.2 + a.3) / 2 - (b.2 + b.3) / 2) <= wallLineStep else { continue }
+                if max(b.0 - a.1, a.0 - b.1) <= wallLineGap {
+                    parent[root(i)] = root(j)
+                }
+            }
+        }
+        var lines: [Int: [CatalogMapTable]] = [:]
+        var lineOrder: [Int] = []
+        for index in rows.indices {
+            let key = root(index)
+            if lines[key] == nil { lineOrder.append(key) }
+            lines[key, default: []] += rows[index].tables
+        }
+        let allRuns = islands + lineOrder.compactMap { lines[$0] }
+
+        var runs: [LabelRun] = []
+        for run in allRuns {
             let middle = run[run.count / 2]
-            guard let group = registered.groupByTable[middle.id] else { continue }
-            let transform = registered.transforms[group]
-            let minX = run.map(\.origin.x).min() ?? 0
-            let maxX = (run.map(\.origin.x).max() ?? 0) + scene.tableSize.width
-            let minY = run.map(\.origin.y).min() ?? 0
-            let maxY = (run.map(\.origin.y).max() ?? 0) + scene.tableSize.height
-            let midX = (minX + maxX) / 2
-            let midY = (minY + maxY) / 2
-            let ends: [(CGPoint, CGVector)] = [
-                (CGPoint(x: minX, y: midY), CGVector(dx: -1, dy: 0)),
-                (CGPoint(x: maxX, y: midY), CGVector(dx: 1, dy: 0)),
+            guard let group = registered.groupByTable[middle.id], let (u, thin) = axis(run) else { continue }
+            let v = CGVector(dx: -u.dy, dy: u.dx)
+            let quads = run.map(quad)
+            let (u0, u1, v0, v1) = extent(quads, u)
+            func at(_ a: CGFloat, _ b: CGFloat) -> CGPoint {
+                CGPoint(x: u.dx * a + v.dx * b, y: u.dy * a + v.dy * b)
+            }
+            // Each end on the line of its own end tables, as a wall line
+            // may step sideways: the middle and half width across them.
+            let pieces = quads.map { extent([$0], u) }
+            func across(atEnd end: Int) -> (CGFloat, CGFloat) {
+                let near = pieces.filter { end == 0 ? $0.0 <= u0 + 0.5 : $0.1 >= u1 - 0.5 }
+                let low = near.map(\.2).min() ?? v0
+                let high = near.map(\.3).max() ?? v1
+                return ((low + high) / 2, (high - low) / 2)
+            }
+            let ends = [across(atEnd: 0), across(atEnd: 1)]
+            let back = CGVector(dx: -u.dx, dy: -u.dy)
+            var candidates = [
+                Candidate(origin: at(u0, ends[0].0), direction: back, end: 0),
+                Candidate(origin: at(u1, ends[1].0), direction: u, end: 1),
             ]
-            let sides: [(CGPoint, CGVector)] = [
-                (CGPoint(x: midX, y: minY), CGVector(dx: 0, dy: -1)),
-                (CGPoint(x: midX, y: maxY), CGVector(dx: 0, dy: 1)),
-            ]
-            // Beside the run a quarter from each end, for a run whose ends
-            // and middle have no room.
-            let horizontal = maxX - minX >= maxY - minY
-            let quarters: [(CGPoint, CGVector)] = horizontal
-                ? [0.25, 0.75].flatMap { t -> [(CGPoint, CGVector)] in
-                    let x = minX + (maxX - minX) * t
-                    return [(CGPoint(x: x, y: minY), CGVector(dx: 0, dy: -1)), (CGPoint(x: x, y: maxY), CGVector(dx: 0, dy: 1))]
-                }
-                : [0.25, 0.75].flatMap { t -> [(CGPoint, CGVector)] in
-                    let y = minY + (maxY - minY) * t
-                    return [(CGPoint(x: minX, y: y), CGVector(dx: -1, dy: 0)), (CGPoint(x: maxX, y: y), CGVector(dx: 1, dy: 0))]
-                }
-            // Letters go at the ends of a run along its long side, as on the
-            // official maps; beside it only when no end has room.
-            let along = (horizontal ? ends + sides : sides + ends) + quarters
-            let text = displayName(forBlock: middle.blockName)
-            let characters = text.count
-            let candidates = along.map { start, direction -> Candidate in
-                let origin = start.applying(transform)
-                let ahead = CGPoint(x: start.x + direction.dx, y: start.y + direction.dy).applying(transform)
-                let length = max(hypot(ahead.x - origin.x, ahead.y - origin.y), .ulpOfOne)
-                let unit = CGVector(dx: (ahead.x - origin.x) / length, dy: (ahead.y - origin.y) / length)
-                return Candidate { em in
-                    let distance = clearance(em: em, characters: characters) + blockGap
-                    return CGPoint(x: origin.x + unit.dx * distance, y: origin.y + unit.dy * distance)
+            let left = CGVector(dx: -v.dx, dy: -v.dy)
+            if abs((u1 - u0) - (v1 - v0)) < 0.5 {
+                candidates += [
+                    Candidate(origin: at((u0 + u1) / 2, v0), direction: left, end: 2),
+                    Candidate(origin: at((u0 + u1) / 2, v1), direction: v, end: 3),
+                ]
+            } else if thin {
+                // Beside the end tables, on the open side; the wall side
+                // fails the room test.
+                for (end, a) in [(0, u0 + ends[0].1), (1, u1 - ends[1].1)] {
+                    let (middle, half) = ends[end]
+                    candidates += [
+                        Candidate(origin: at(a, middle - half), direction: left, end: end),
+                        Candidate(origin: at(a, middle + half), direction: v, end: end),
+                    ]
                 }
             }
             let hallID = registered.baseMapHallIDs[group]
@@ -345,57 +460,149 @@ enum VenueTableFeatures {
                 id != hallID && !levels.isDisjoint(with: halls.levels[id] ?? [])
                     && run.contains { venue.reaches($0, into: ring) }
             }
-            let rooms = (halls.rings[hallID].map { [$0] } ?? []) + beside.values
-            var fit: CGFloat = 0
-            var em = blockMaximumEm
-            while em >= blockMinimumEm - 0.001, fit == 0 {
-                let radius = clearance(em: em, characters: characters)
-                if candidates.contains(where: {
-                    isFree(LabelCircle(center: $0.center(em), radius: radius), rooms: rooms, index: index, placed: [])
-                }) {
-                    fit = em
-                }
-                em -= emStep
-            }
-            guard fit > 0 else { continue }
-            runs.append(Run(text: text, hallID: hallID, rooms: rooms, candidates: candidates, bestFit: fit))
+            let rooms = (halls.rings[hallID].map { [$0] } ?? []) + beside.keys.sorted().compactMap { beside[$0] }
+            runs.append(
+                LabelRun(
+                    text: displayName(forBlock: middle.blockName),
+                    blockID: middle.id.blockID,
+                    hallID: hallID,
+                    rooms: rooms,
+                    candidates: candidates,
+                    length: Set(run.map { "\($0.origin.x),\($0.origin.y)" }).count
+                ))
         }
-        guard !runs.isEmpty else { return [] }
 
-        // One size for most letters of a venue: the median fit. A run with
-        // less room keeps a smaller letter only when its block has no other.
-        let fits = runs.map(\.bestFit).sorted()
-        let uniform = fits[fits.count / 2]
-        let blocksWithRoom = Set(runs.filter { $0.bestFit >= uniform * 0.6 }.map(\.text))
+        func spot(_ run: LabelRun, _ candidate: Candidate, em: CGFloat, placed: [LabelCircle]) -> CGPoint? {
+            let radius = clearance(em: em, characters: run.text.count)
+            let distance = radius + blockGap
+            let u = candidate.direction
+            for slide in blockSlides {
+                let center = CGPoint(
+                    x: candidate.origin.x + u.dx * distance - u.dy * slide * radius,
+                    y: candidate.origin.y + u.dy * distance + u.dx * slide * radius
+                )
+                let circle = LabelCircle(center: center, radius: radius)
+                guard isFree(circle, rooms: run.rooms, index: index, placed: placed) else { continue }
+                // Nearer to its own block than to any other.
+                if let nearest = index.nearestBlock(to: center, within: distance + 2), nearest != run.blockID {
+                    continue
+                }
+                return center
+            }
+            return nil
+        }
+        for number in runs.indices {
+            runs[number].fits = runs[number].candidates.map { candidate in
+                var em = blockMaximumEm
+                while em >= blockMinimumEm - 0.001 {
+                    if spot(runs[number], candidate, em: em, placed: []) != nil { return em }
+                    em -= emStep
+                }
+                return 0
+            }
+        }
+
         var result: [LabelPlacement] = []
-        let order = runs.indices.sorted { runs[$0].bestFit > runs[$1].bestFit }
-        for runIndex in order {
-            let run = runs[runIndex]
-            if run.bestFit < uniform * 0.6, blocksWithRoom.contains(run.text) { continue }
-            var em = min(run.bestFit, uniform)
-            let characters = run.text.count
-            var chosen: (CGPoint, CGFloat)?
-            while chosen == nil, em >= blockMinimumEm - 0.001 {
-                let radius = clearance(em: em, characters: characters)
-                for candidate in run.candidates {
-                    let circle = LabelCircle(center: candidate.center(em), radius: radius)
-                    if isFree(circle, rooms: run.rooms, index: index, placed: placed) {
-                        chosen = (circle.center, em)
-                        placed.append(circle)
-                        break
+        let hallIDs = Array(Set(runs.map(\.hallID))).sorted()
+        for hallID in hallIDs {
+            let hallRuns = runs.filter { $0.hallID == hallID && ($0.fits.max() ?? 0) > 0 }
+            guard var em = hallRuns.map({ $0.fits.max() ?? 0 }).min() else { continue }
+            var chosen: [(run: Int, candidate: Int, center: CGPoint)] = []
+            var letters: [(circle: LabelCircle, blockID: Int)] = []
+            // Whether a letter of the run's block already stands at this end.
+            func covered(_ run: LabelRun, _ candidate: Candidate) -> Bool {
+                let radius = clearance(em: em, characters: run.text.count)
+                let center = CGPoint(
+                    x: candidate.origin.x + candidate.direction.dx * (radius + blockGap),
+                    y: candidate.origin.y + candidate.direction.dy * (radius + blockGap)
+                )
+                return letters.contains {
+                    $0.blockID == run.blockID
+                        && hypot($0.circle.center.x - center.x, $0.circle.center.y - center.y) < 2 * radius + blockGap
+                }
+            }
+            // One letter for every run, at one em: the runs with the fewest
+            // ends first, each at the end that blocks the fewest others. A
+            // run without a letter shrinks every letter of the hall.
+            while true {
+                chosen = []
+                letters = []
+                var circles = placed
+                var alone: [(run: Int, candidate: Int, center: CGPoint)] = []
+                for (number, run) in hallRuns.enumerated() {
+                    for (index, candidate) in run.candidates.enumerated() where run.fits[index] + 0.001 >= em {
+                        if let center = spot(run, candidate, em: em, placed: []) {
+                            alone.append((number, index, center))
+                        }
                     }
                 }
-                em -= emStep
+                let radius = clearance(em: em, characters: 1)
+                func blocking(_ spot: (run: Int, candidate: Int, center: CGPoint)) -> Int {
+                    alone.filter {
+                        $0.run != spot.run && hypot($0.center.x - spot.center.x, $0.center.y - spot.center.y) < 2 * radius
+                    }.count
+                }
+                let order = hallRuns.indices.sorted { lhs, rhs in
+                    let left = alone.filter { $0.run == lhs }.count
+                    let right = alone.filter { $0.run == rhs }.count
+                    return left != right ? left < right : hallRuns[lhs].candidates.count > hallRuns[rhs].candidates.count
+                }
+                var missing = false
+                for number in order {
+                    let run = hallRuns[number]
+                    let spots = alone.filter { $0.run == number }.sorted {
+                        (blocking($0), $0.candidate) < (blocking($1), $1.candidate)
+                    }
+                    if spots.contains(where: { covered(run, run.candidates[$0.candidate]) }) { continue }
+                    var found = false
+                    for option in spots {
+                        guard let center = spot(run, run.candidates[option.candidate], em: em, placed: circles) else { continue }
+                        let circle = LabelCircle(center: center, radius: clearance(em: em, characters: run.text.count))
+                        circles.append(circle)
+                        letters.append((circle, run.blockID))
+                        chosen.append((number, option.candidate, center))
+                        found = true
+                        break
+                    }
+                    if !found { missing = true }
+                }
+                if missing, em > blockMinimumEm + 0.001 {
+                    em = ((em - emStep) * 10).rounded() / 10
+                    continue
+                }
+                placed = circles
+                break
             }
-            guard let (center, chosenEm) = chosen else { continue }
-            result.append(
-                LabelPlacement(
-                    kind: .block,
-                    text: run.text,
-                    center: center,
-                    em: (chosenEm * 10).rounded() / 10,
-                    levels: halls.levels[run.hallID] ?? [VenueStyleFilter.defaultLevel]
-                ))
+            // The other end of every run of four or more places.
+            var ends = Set(chosen.map { "\($0.run).\(hallRuns[$0.run].candidates[$0.candidate].end)" })
+            for (number, run) in hallRuns.enumerated() where run.length >= 4 {
+                for (index, candidate) in run.candidates.enumerated() where run.fits[index] + 0.001 >= em {
+                    let key = "\(number).\(candidate.end)"
+                    guard !ends.contains(key) else { continue }
+                    if covered(run, candidate) {
+                        ends.insert(key)
+                        continue
+                    }
+                    guard let center = spot(run, candidate, em: em, placed: placed) else { continue }
+                    let circle = LabelCircle(center: center, radius: clearance(em: em, characters: run.text.count))
+                    placed.append(circle)
+                    letters.append((circle, run.blockID))
+                    chosen.append((number, index, center))
+                    ends.insert(key)
+                }
+            }
+            for (number, _, center) in chosen {
+                let run = hallRuns[number]
+                result.append(
+                    LabelPlacement(
+                        kind: .block,
+                        text: run.text,
+                        center: center,
+                        em: (em * 10).rounded() / 10,
+                        levels: halls.levels[run.hallID] ?? [VenueStyleFilter.defaultLevel],
+                        blockID: run.blockID
+                    ))
+            }
         }
         return result
     }
@@ -686,11 +893,13 @@ struct LabelCircle: Equatable {
     let radius: CGFloat
 }
 
-/// The tables of a venue as quadrilaterals in campus metres, in a grid of
-/// buckets for distance queries.
+/// The tables of a venue as quadrilaterals in campus metres, with their
+/// blocks, in a grid of buckets for distance queries.
 struct VenueTableIndex {
     private static let bucket: CGFloat = 4
-    private var buckets: [Key: [[CGPoint]]] = [:]
+    private var buckets: [Key: [Int]] = [:]
+    private var quads: [[CGPoint]] = []
+    private var blockIDs: [Int] = []
 
     private struct Key: Hashable {
         let x: Int
@@ -705,38 +914,66 @@ struct VenueTableIndex {
                 CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
                 CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
             ].map { $0.applying(transform) }
-            insert(quad)
+            insert(quad, blockID: table.id.blockID)
         }
     }
 
     init(quads: [[CGPoint]]) {
-        quads.forEach { insert($0) }
+        quads.forEach { insert($0, blockID: -1) }
     }
 
-    private mutating func insert(_ quad: [CGPoint]) {
+    private mutating func insert(_ quad: [CGPoint], blockID: Int) {
+        let number = quads.count
+        quads.append(quad)
+        blockIDs.append(blockID)
         let xs = quad.map(\.x)
         let ys = quad.map(\.y)
         for keyX in Self.cell(xs.min()!)...Self.cell(xs.max()!) {
             for keyY in Self.cell(ys.min()!)...Self.cell(ys.max()!) {
-                buckets[Key(x: keyX, y: keyY), default: []].append(quad)
+                buckets[Key(x: keyX, y: keyY), default: []].append(number)
             }
         }
     }
 
     private static func cell(_ value: CGFloat) -> Int { Int((value / bucket).rounded(.down)) }
 
+    /// The tables whose buckets lie within `limit` of the point; a table can
+    /// come more than once.
+    private func nearby(_ point: CGPoint, within limit: CGFloat) -> [Int] {
+        var result: [Int] = []
+        for keyX in Self.cell(point.x - limit)...Self.cell(point.x + limit) {
+            for keyY in Self.cell(point.y - limit)...Self.cell(point.y + limit) {
+                result += buckets[Key(x: keyX, y: keyY)] ?? []
+            }
+        }
+        return result
+    }
+
+    private func distance(from point: CGPoint, to number: Int) -> CGFloat {
+        let quad = quads[number]
+        return PlanarGeometry.contains(quad, point) ? 0 : PlanarGeometry.distance(from: point, toRing: quad)
+    }
+
     /// The distance to the nearest table, or `limit` when none is nearer.
     func distance(from point: CGPoint, within limit: CGFloat) -> CGFloat {
         var nearest = limit
-        for keyX in Self.cell(point.x - limit)...Self.cell(point.x + limit) {
-            for keyY in Self.cell(point.y - limit)...Self.cell(point.y + limit) {
-                for quad in buckets[Key(x: keyX, y: keyY)] ?? [] {
-                    if PlanarGeometry.contains(quad, point) { return 0 }
-                    nearest = min(nearest, PlanarGeometry.distance(from: point, toRing: quad))
-                }
-            }
+        for number in nearby(point, within: limit) {
+            nearest = min(nearest, distance(from: point, to: number))
+            if nearest == 0 { return 0 }
         }
         return nearest
+    }
+
+    /// The block of the nearest table within `limit`, or nil.
+    func nearestBlock(to point: CGPoint, within limit: CGFloat) -> Int? {
+        var nearest: (distance: CGFloat, blockID: Int)?
+        for number in nearby(point, within: limit) {
+            let distance = distance(from: point, to: number)
+            if distance < nearest?.distance ?? limit {
+                nearest = (distance, blockIDs[number])
+            }
+        }
+        return nearest?.blockID
     }
 }
 

@@ -337,13 +337,32 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   at zoom 20 (hall codes stop at 22 points). The stops of such a size must be
   on whole zooms: MapLibre drops the others, and `Scripts/check` rejects them. The app places each one in a circle that holds the
   text at any rotation and that no table or hall wall enters, so a label never
-  overlaps a table at any zoom or rotation. A block letter goes beyond an end of
-  each run of its block's tables (beside the run when no end has room), with one
-  size for most letters of a hall. A run that stands across an open partition may
-  have its letter on the partition line; the app finds such runs by where their
-  tables stand, not from `acrossPartition`. A hall code goes in the hall's largest free
-  spot, or just outside the hall when that spot is too small to read with the
-  whole hall on screen.
+  overlaps a table at any zoom or rotation. A hall code goes in the hall's
+  largest free spot, or just outside the hall when that spot is too small to
+  read with the whole hall on screen.
+- Block letters (cominavi/cominavi#107). A *run* is a block's tables within 1.6
+  table sizes of each other; rows one table thick of one block along one wall
+  of a hall, with gaps up to 25 m (doors, alcoves) and sideways steps up to
+  10 m (pillars), are one run, so a wall row has a letter at each end and no
+  pile of letters between. The rules:
+  - A letter stands close beyond an end of its run, on the run's long axis and
+    in line with its end tables, as on the official maps. It may slide
+    sideways by up to its own clearance, off a wall. A wall row may instead have it on its open side at an end table.
+    No letter stands beside the middle of a run or in the middle of an aisle.
+  - A letter is nearer to a table of its own block than to any other table.
+  - Every run has a letter. Each end of a run of four or more places has one
+    when there is room; one letter in an aisle between two runs of a block
+    serves both.
+  - All letters of a hall have one size: the largest em, from 3 m down to
+    1.2 m, at which every run has its letter. Where the islands of a hall face
+    each other across narrow aisles (West 1 and 2), the letters are small;
+    one letter never shrinks alone.
+  - A run that stands across an open partition may have its letter on the
+    partition line; the app finds such runs by where their tables stand, not
+    from `acrossPartition`.
+  `VenueTablePlacementTests` checks these rules on every hall of each catalog
+  the Mac has (the C104 demo, the C108 and C109 catalog seeds); the preview
+  tool's `blockLabelFeatures` draws the same runs and ends.
 - Space numbers (`venue-space-number`, from zoom 19) are sized the same way.
   Each one has two digits, as on the official map, and the largest em that
   stays inside its table at any rotation. The app's overlays (circle images,

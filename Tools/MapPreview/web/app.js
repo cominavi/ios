@@ -349,47 +349,118 @@ function spaceNumberFeatures() {
   });
 }
 
-// Each block gets one letter per connected run of its tables.
+// Block letters, as `VenueTableFeatures.blockLabels` in the app places them
+// (docs/design/map-vector.md, "Style"). A run is a block's tables within 1.6
+// table sizes of each other; one-table-thick rows of one block along one wall
+// of a hall, with gaps up to WALL_LINE_GAP metres and sideways steps up to
+// WALL_LINE_STEP metres, are one run. Each run has a letter close beyond each
+// end of its long axis, in line with its end tables. The app also slides a letter off a
+// wall, puts a wall row's letter beside an end table when the end has no
+// room, keeps every letter nearer to its own block than to any other, lets
+// one letter serve both runs of a block across an aisle, drops an end with
+// no room, and gives all letters of a hall one size. The preview draws the
+// ends at one size.
+const BLOCK_EM = 2.4;
+const BLOCK_GAP = 0.25;
+const WALL_LINE_GAP = 25;
+const WALL_LINE_STEP = 10;
+
 function blockLabelFeatures() {
   const [w, h] = state.config.catalog?.tableSize || [40, 40];
   const reach = 1.6 * Math.max(w, h);
+  const clearance = Math.hypot(0.92 * BLOCK_EM, 0.92 * BLOCK_EM) / 2 + 0.06 * BLOCK_EM;
   const out = [];
   for (const hall of registeredHalls()) {
     const levels = baseHall(hall.hall)?.properties.levels || [1];
+    const tables = state.tables.filter((t) => t.hallId === hall.areaId);
+    if (!tables.length) continue;
+    const frame = localFrame(...applyTransform(hall.transform, tables[0].x, tables[0].y));
+    const corners = (t) => {
+      const transform = tableTransform(hall, t.block, t.space);
+      return [[t.x, t.y], [t.x + w, t.y], [t.x + w, t.y + h], [t.x, t.y + h]].map(([x, y]) => frame.toMeters(applyTransform(transform, x, y)));
+    };
+    // The long catalog axis in metres, by the middle table's transform, and
+    // whether the run is one table thick.
+    const axis = (run) => {
+      const xs = run.map((t) => t.x);
+      const ys = run.map((t) => t.y);
+      const spanX = Math.max(...xs) - Math.min(...xs) + w;
+      const spanY = Math.max(...ys) - Math.min(...ys) + h;
+      const horizontal = spanX >= spanY;
+      const middle = run[Math.floor(run.length / 2)];
+      const transform = tableTransform(hall, middle.block, middle.space);
+      const o = frame.toMeters(applyTransform(transform, 0, 0));
+      const a = frame.toMeters(applyTransform(transform, horizontal ? 1 : 0, horizontal ? 0 : 1));
+      const length = Math.hypot(a[0] - o[0], a[1] - o[1]) || 1e-9;
+      return { u: [(a[0] - o[0]) / length, (a[1] - o[1]) / length], thin: horizontal ? spanY <= 1.25 * h : spanX <= 1.25 * w };
+    };
+    const extent = (run, u) => {
+      let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const [x, y] of run.flatMap(corners)) {
+        const along = x * u[0] + y * u[1];
+        const across = -x * u[1] + y * u[0];
+        [u0, u1, v0, v1] = [Math.min(u0, along), Math.max(u1, along), Math.min(v0, across), Math.max(v1, across)];
+      }
+      return [u0, u1, v0, v1];
+    };
+
+    // Connected runs of each block.
     const byBlock = new Map();
-    for (const t of state.tables) {
-      if (t.hallId !== hall.areaId) continue;
+    for (const t of tables) {
       if (!byBlock.has(t.blockId)) byBlock.set(t.blockId, []);
       byBlock.get(t.blockId).push(t);
     }
-    for (const tables of byBlock.values()) {
-      const parent = tables.map((_, i) => i);
+    const islands = [];
+    const rows = [];
+    for (const block of byBlock.values()) {
+      const parent = block.map((_, i) => i);
       const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-      for (let i = 0; i < tables.length; i++) {
-        for (let j = i + 1; j < tables.length; j++) {
-          if (Math.abs(tables[i].x - tables[j].x) <= reach && Math.abs(tables[i].y - tables[j].y) <= reach) {
-            parent[find(i)] = find(j);
-          }
+      for (let i = 0; i < block.length; i++) {
+        for (let j = i + 1; j < block.length; j++) {
+          if (Math.abs(block[i].x - block[j].x) <= reach && Math.abs(block[i].y - block[j].y) <= reach) parent[find(i)] = find(j);
         }
       }
       const groups = new Map();
-      tables.forEach((t, i) => {
-        const root = find(i);
-        if (!groups.has(root)) groups.set(root, []);
-        groups.get(root).push(t);
-      });
-      for (const group of groups.values()) {
-        // Place each table by its own transform (a run can cross a region's
-        // edge), then take the mean.
-        const centres = group.map((t) => applyTransform(tableTransform(hall, t.block, t.space), t.x + w / 2, t.y + h / 2));
-        const lng = centres.reduce((s, c) => s + c[0], 0) / centres.length;
-        const lat = centres.reduce((s, c) => s + c[1], 0) / centres.length;
+      block.forEach((t, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), t]));
+      for (const run of groups.values()) {
+        const { u, thin } = axis(run);
+        if (thin || run.length === 1) rows.push({ run, u });
+        else islands.push(run);
+      }
+    }
+    // Wall rows of one block on one line become one run.
+    const parent = rows.map((_, i) => i);
+    const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    for (let i = 0; i < rows.length; i++) {
+      for (let j = i + 1; j < rows.length; j++) {
+        const [one, other] = [rows[i], rows[j]];
+        if (one.run[0].blockId !== other.run[0].blockId) continue;
+        const u = one.run.length > 1 || other.run.length === 1 ? one.u : other.u;
+        if (one.run.length > 1 && other.run.length > 1 && Math.abs(one.u[0] * other.u[1] - one.u[1] * other.u[0]) > 0.09) continue;
+        const a = extent(one.run, u);
+        const b = extent(other.run, u);
+        if (Math.abs((a[2] + a[3]) / 2 - (b[2] + b[3]) / 2) > WALL_LINE_STEP) continue;
+        if (Math.max(b[0] - a[1], a[0] - b[1]) <= WALL_LINE_GAP) parent[find(i)] = find(j);
+      }
+    }
+    const lines = new Map();
+    rows.forEach((row, i) => lines.set(find(i), [...(lines.get(find(i)) ?? []), ...row.run]));
+
+    for (const run of [...islands, ...lines.values()]) {
+      const { u } = axis(run);
+      const [u0, u1] = extent(run, u);
+      const pieces = run.map((t) => extent([t], u));
+      const middle = (end) => {
+        const near = pieces.filter((p) => (end === 0 ? p[0] <= u0 + 0.5 : p[1] >= u1 - 0.5));
+        return (Math.min(...near.map((p) => p[2])) + Math.max(...near.map((p) => p[3]))) / 2;
+      };
+      const distance = clearance + BLOCK_GAP;
+      for (const [along, vm] of [[u0 - distance, middle(0)], [u1 + distance, middle(1)]]) {
+        const metres = [u[0] * along - u[1] * vm, u[1] * along + u[0] * vm];
         out.push({
           type: "Feature",
-          geometry: { type: "Point", coordinates: [lng, lat] },
-          // `kind` and `size` (the em in metres) as the app's runtime source
-          // has them; the app also moves the letter off the tables.
-          properties: { levels, kind: "block", size: 2.4, label: group[0].block, blockId: group[0].blockId },
+          geometry: { type: "Point", coordinates: frame.toDegrees(metres) },
+          properties: { levels, kind: "block", size: BLOCK_EM, label: run[0].block, blockId: run[0].blockId },
         });
       }
     }
