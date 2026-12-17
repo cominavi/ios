@@ -54,6 +54,24 @@ final class IssueReportTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
     }
 
+    func testLengthWarningAppearsOnlyNearTheLimit() {
+        let model = IssueReportModel(context: fixtureContext(publicUserID: nil))
+
+        model.message = String(repeating: "a", count: IssueReportModel.lengthWarningThreshold)
+        XCTAssertNil(model.remainingCharactersWhenNearLimit)
+        XCTAssertTrue(model.canSubmit)
+
+        model.message += "a"
+        XCTAssertEqual(
+            model.remainingCharactersWhenNearLimit,
+            IssueReportModel.maximumMessageLength - IssueReportModel.lengthWarningThreshold - 1
+        )
+
+        model.message = String(repeating: "a", count: IssueReportModel.maximumMessageLength + 3)
+        XCTAssertEqual(model.remainingCharactersWhenNearLimit, -3)
+        XCTAssertFalse(model.canSubmit)
+    }
+
     func testSubmitIncludesOnlyExplicitlyAttachedScreenshot() {
         let reporter = RecordingIssueReportReporter()
         let context = fixtureContext(publicUserID: "user-public-42")

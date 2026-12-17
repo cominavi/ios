@@ -1,4 +1,5 @@
 @testable import ComiNavi
+import UIKit
 import XCTest
 
 @MainActor
@@ -14,6 +15,15 @@ final class ProfileToolsTests: XCTestCase {
 
         XCTAssertTrue(ComiketChecklistStore(eventNumber: 104, defaults: defaults).isCompleted(item))
         XCTAssertFalse(ComiketChecklistStore(eventNumber: 105, defaults: defaults).isCompleted(item))
+    }
+
+    func testEveryXAccountLinkShowsTheXLogo() {
+        for resource in ComiketToolboxCatalog.resources {
+            // An account page, not a single post such as a bus notice.
+            let isXAccount = resource.url.host() == "x.com" && resource.url.pathComponents.count == 2
+            XCTAssertEqual(resource.icon == "simple-icons-x", isXAccount, resource.id)
+            XCTAssertNotNil(UIImage(named: LucideIcon.assetName(for: resource.icon)), resource.id)
+        }
     }
 
     func testAComiketIsOverOnceItsLastDayHasEndedInTokyo() throws {

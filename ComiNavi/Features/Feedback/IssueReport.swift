@@ -188,6 +188,9 @@ struct SentryIssueReporter: IssueReportSubmitting {
 @Observable
 final class IssueReportModel {
     static let maximumMessageLength = 8_000
+    /// The length from which the form warns about the limit. Below it the
+    /// form shows no count at all.
+    static let lengthWarningThreshold = 7_500
 
     var message = ""
     var contactEmail = ""
@@ -214,6 +217,14 @@ final class IssueReportModel {
         !trimmedMessage.isEmpty
             && message.count <= Self.maximumMessageLength
             && !isLoadingScreenshot
+    }
+
+    /// The characters left before the limit (negative when over it), or nil
+    /// while the message is short enough that no warning is needed.
+    var remainingCharactersWhenNearLimit: Int? {
+        let count = message.count
+        guard count > Self.lengthWarningThreshold else { return nil }
+        return Self.maximumMessageLength - count
     }
 
     func loadScreenshot(from item: PhotosPickerItem) async {
@@ -378,15 +389,21 @@ struct IssueReportScreen: View {
                     .accessibilityIdentifier("issue-report-message")
             }
 
-            Text(verbatim: "\(model.message.count) / \(IssueReportModel.maximumMessageLength)")
+            // No counter while the message is short (owner feedback
+            // 2026-12-18, W8.4): a warning appears only near the limit.
+            if let remaining = model.remainingCharactersWhenNearLimit {
+                Group {
+                    if remaining >= 0 {
+                        Text("\(remaining) characters left")
+                    } else {
+                        Text("\(-remaining) characters over the limit")
+                    }
+                }
                 .font(.meta.monospacedDigit())
-                .foregroundStyle(
-                    model.message.count > IssueReportModel.maximumMessageLength
-                        ? .red
-                        : .secondary
-                )
-                .singleLineToken()
+                .foregroundStyle(.red)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("issue-report-length-warning")
+            }
         }
 
         Section {
@@ -454,33 +471,62 @@ struct IssueReportScreen: View {
                 .foregroundStyle(.secondary)
         }
 
-        Section("Included diagnostics") {
-            if let publicUserID = model.context.publicUserID {
-                LabeledContent("ComiNavi account ID") {
-                    // An ID is a value from data: one line, both ends kept.
-                    Text(verbatim: publicUserID)
-                        .font(.meta.monospaced())
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                }
+        // One short line instead of the whole list (owner feedback
+        // 2026-12-18, W8.2). The details stay one tap away.
+        Section {
+            DisclosureGroup {
+                diagnosticsDetails
+            } label: {
+                Text("App diagnostics are sent with your report.")
+                    .font(.meta)
+                    .foregroundStyle(.secondary)
+                    .wrapsFully()
             }
+            .accessibilityIdentifier("issue-report-diagnostics")
+        }
+    }
 
-            LabeledContent("App installation ID") {
-                Text(verbatim: model.context.installationID)
+    @ViewBuilder
+    private var diagnosticsDetails: some View {
+        // The name goes with the report (Sentry's user name), so the form
+        // shows it with the other data (research R12, Apple's App Privacy
+        // Details for feedback forms).
+        if let displayName = model.context.displayName {
+            LabeledContent("Your name") {
+                Text(verbatim: displayName)
+                    .lineLimit(1)
+            }
+        }
+
+        if let publicUserID = model.context.publicUserID {
+            LabeledContent("ComiNavi account ID") {
+                // An ID is a value from data: one line, both ends kept.
+                Text(verbatim: publicUserID)
                     .font(.meta.monospaced())
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
             }
-
-            LucideLabel("App version, device model, and operating system", icon: "smartphone")
-            LucideLabel("Recent app actions and network breadcrumbs", icon: "list.bullet")
-
-            Text("Passwords, authentication tokens, and catalog contents are not included. A screenshot is attached only when you choose one.")
-                .font(.meta)
-                .foregroundStyle(.secondary)
         }
+
+        LabeledContent("App installation ID") {
+            Text(verbatim: model.context.installationID)
+                .font(.meta.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+
+        LucideLabel("App version, device model, and operating system", icon: "smartphone")
+        LucideLabel("Recent app actions and network breadcrumbs", icon: "list.bullet")
+
+        Text("Passwords, authentication tokens, and catalog contents are not included. A screenshot is attached only when you choose one.")
+            .font(.meta)
+            .foregroundStyle(.secondary)
+        // Who receives it (App Store Review Guideline 5.1.2(i), research R12).
+        Text("ComiNavi receives reports through Sentry, an error reporting service.")
+            .font(.meta)
+            .foregroundStyle(.secondary)
     }
 
     @ViewBuilder

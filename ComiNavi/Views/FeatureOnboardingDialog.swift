@@ -203,10 +203,13 @@ private enum ExploreGalleryZoomOnboardingPhase: CaseIterable {
     case zoomedIn
     case released
 
-    var galleryScale: CGFloat {
+    /// The gallery is a grid, like the real Explore gallery: many small
+    /// columns before the pinch, fewer and larger columns after it (owner
+    /// feedback 2026-12-18, W6.2: one row did not read as the gallery).
+    var isZoomedIn: Bool {
         switch self {
-        case .overview, .touching: 0.76
-        case .zoomedIn, .released: 1.08
+        case .overview, .touching: false
+        case .zoomedIn, .released: true
         }
     }
 
@@ -234,6 +237,53 @@ private enum ExploreGalleryZoomOnboardingPhase: CaseIterable {
     }
 }
 
+/// Where each tile of the illustration sits for a column count; the row of
+/// the anchor tile is at the vertical centre, where the two fingers are.
+/// The pinch grows the grid of 7 columns about the centre while the grid of
+/// 4 grows into place over it: a reflow of every tile crossed tiles over
+/// each other mid-way.
+struct ExploreGalleryZoomOnboardingGrid {
+    static let overviewColumns = 7
+    static let zoomedColumns = 4
+    static let tileCount = 21
+    static let anchorIndex = 10
+    static let spacing: CGFloat = 4
+    static let inset: CGFloat = 8
+    /// Width over height of a tile: a circle cut is a portrait image.
+    static let tileAspectRatio: CGFloat = 0.75
+
+    let size: CGSize
+    let columns: Int
+
+    /// The tiles under the fingers, in the anchor row.
+    var highlightedIndices: Set<Int> {
+        columns == Self.zoomedColumns ? [8, 11] : [9, 11]
+    }
+
+    /// How much larger a zoomed tile is than an overview tile.
+    static func zoomScale(in size: CGSize) -> CGFloat {
+        let overview = ExploreGalleryZoomOnboardingGrid(size: size, columns: overviewColumns).tileSize.width
+        let zoomed = ExploreGalleryZoomOnboardingGrid(size: size, columns: zoomedColumns).tileSize.width
+        return zoomed / max(overview, 1)
+    }
+
+    var tileSize: CGSize {
+        let available = size.width - 2 * Self.inset - CGFloat(columns - 1) * Self.spacing
+        let width = max(available / CGFloat(columns), 1)
+        return CGSize(width: width, height: width / Self.tileAspectRatio)
+    }
+
+    func center(of index: Int) -> CGPoint {
+        let tile = tileSize
+        let column = index % columns
+        let row = index / columns
+        let anchorRow = Self.anchorIndex / columns
+        let x = Self.inset + tile.width / 2 + CGFloat(column) * (tile.width + Self.spacing)
+        let y = size.height / 2 + CGFloat(row - anchorRow) * (tile.height + Self.spacing)
+        return CGPoint(x: x, y: y)
+    }
+}
+
 private struct ExploreGalleryZoomOnboardingScene: View {
     let phase: ExploreGalleryZoomOnboardingPhase
 
@@ -241,12 +291,17 @@ private struct ExploreGalleryZoomOnboardingScene: View {
         ZStack {
             Color(uiColor: .tertiarySystemBackground)
 
-            HStack(spacing: Spacing.small) {
-                ForEach(0 ..< 5, id: \.self) { index in
-                    ExploreGalleryZoomOnboardingTile(index: index)
+            GeometryReader { proxy in
+                let zoom = ExploreGalleryZoomOnboardingGrid.zoomScale(in: proxy.size)
+                ZStack {
+                    grid(columns: ExploreGalleryZoomOnboardingGrid.overviewColumns, size: proxy.size)
+                        .scaleEffect(phase.isZoomedIn ? zoom : 1)
+                        .opacity(phase.isZoomedIn ? 0 : 1)
+                    grid(columns: ExploreGalleryZoomOnboardingGrid.zoomedColumns, size: proxy.size)
+                        .scaleEffect(phase.isZoomedIn ? 1 : 1 / zoom)
+                        .opacity(phase.isZoomedIn ? 1 : 0)
                 }
             }
-            .scaleEffect(phase.galleryScale)
 
             ForEach([-1.0, 1.0], id: \.self) { direction in
                 Circle()
@@ -266,33 +321,40 @@ private struct ExploreGalleryZoomOnboardingScene: View {
         .compositingGroup()
         .clipShape(.rect(cornerRadius: Radius.control, style: .continuous))
     }
+
+    private func grid(columns: Int, size: CGSize) -> some View {
+        let grid = ExploreGalleryZoomOnboardingGrid(size: size, columns: columns)
+        let tile = grid.tileSize
+        return ZStack {
+            ForEach(0 ..< ExploreGalleryZoomOnboardingGrid.tileCount, id: \.self) { index in
+                ExploreGalleryZoomOnboardingTile(
+                    isHighlighted: grid.highlightedIndices.contains(index),
+                    size: tile
+                )
+                .position(grid.center(of: index))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+    }
 }
 
 private struct ExploreGalleryZoomOnboardingTile: View {
-    let index: Int
+    let isHighlighted: Bool
+    let size: CGSize
 
     var body: some View {
         RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-            .fill(tileColor)
-            .frame(width: 52, height: 78)
+            .fill(isHighlighted ? Color.accentColor.opacity(0.2) : Color(uiColor: .tertiarySystemFill))
             .overlay {
-                LucideIcon("photo.stack", size: IconSize.action)
-                    .foregroundStyle(iconColor)
+                // The glyph grows with its tile, so the zoom reads at a glance.
+                Image(LucideIcon.assetName(for: "photo.stack"))
+                    .resizable()
+                    .renderingMode(.template)
+                    .scaledToFit()
+                    .frame(width: size.width * 0.4, height: size.width * 0.4)
+                    .foregroundStyle(isHighlighted ? Color.accentColor : Color.secondary.opacity(0.7))
             }
-    }
-
-    private var tileColor: Color {
-        switch index {
-        case 1, 3: Color.accentColor.opacity(0.2)
-        default: Color(uiColor: .tertiarySystemFill)
-        }
-    }
-
-    private var iconColor: Color {
-        switch index {
-        case 1, 3: Color.accentColor
-        default: Color.secondary.opacity(0.7)
-        }
+            .frame(width: size.width, height: size.height)
     }
 }
 

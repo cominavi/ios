@@ -766,13 +766,23 @@ struct ProfileRowLabel: View {
 
     private var plate: some View {
         let size = min(plateSize, 40)
+        // The glyph fits a box of 58 % of the plate, so a wide symbol (tray,
+        // person.2) keeps the same even inset as a tall one (bell). A font
+        // size alone let wide symbols run almost edge to edge (owner
+        // feedback 2026-12-18, W8.7).
+        let glyph = (size * Self.glyphShare).rounded()
         return Image(systemName: systemImage)
-            .font(.system(size: size * 15 / 28, weight: .semibold))
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.medium)
             .foregroundStyle(glyphColor)
+            .frame(width: glyph, height: glyph)
             .frame(width: size, height: size)
             .background(
-                Color(uiColor: .tertiarySystemFill),
+                Color(uiColor: .secondarySystemFill),
                 in: .rect(cornerRadius: size / 4, style: .continuous)
             )
     }
+
+    static let glyphShare: CGFloat = 0.58
 }
