@@ -266,6 +266,13 @@ of the other levels faint and dashed, without arrows, so the routes do not
 vanish when the user changes floor and no arrow points along a floor the path
 does not run on.
 
+A route runs along the walkways that the map draws: the footways of the street
+map and the venue walkways. The official maps draw a route as a schematic
+line; where a walkway runs within about 10 m of that line, the route follows
+the walkway, and only where none does it keeps its own straight line. A route
+that cuts its own line beside a drawn walkway looks wrong to anyone who knows
+the place (owner review of cominavi/cominavi#105 W4.8).
+
 Each route keeps to the left of its direction of travel by half its width
 (`line-offset`, and the same offset on its arrows). Two routes that run in
 opposite directions along one walk share its vertices and draw side by side;
