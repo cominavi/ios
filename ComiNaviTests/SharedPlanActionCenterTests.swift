@@ -43,6 +43,18 @@ final class SharedPlanActionCenterTests: XCTestCase {
         XCTAssertEqual(screen.undoOffer?.message, "Offered late")
     }
 
+    /// The Undo toast clears the item sheet's bottom bar in every layout,
+    /// including Sold Out alone and the marks-full reason line.
+    func testTheItemSheetToastClearsEveryBottomBar() {
+        let clearance = SharedPlanItemSheet.toastClearance
+        XCTAssertEqual(clearance(false, true, nil), 58, "Sold Out alone")
+        XCTAssertEqual(clearance(true, true, nil), 58)
+        XCTAssertEqual(clearance(true, false, "Full"), 84)
+        XCTAssertEqual(clearance(false, true, "Full"), 84, "Sold Out under the marks-full line")
+        XCTAssertEqual(clearance(false, false, "Off"), 30)
+        XCTAssertEqual(clearance(false, false, nil), 0)
+    }
+
     /// Every way to mark an item sold out asks once first; Available Again
     /// does not ask (owner feedback 2026-12-18, §5.6).
     func testMarkingSoldOutAsksOnceAndWritesOnlyOnTheAnswer() async throws {
@@ -87,6 +99,56 @@ final class SharedPlanActionCenterTests: XCTestCase {
         center.setSoldOut(sold, in: soldCircle, false)
         XCTAssertNil(center.question, "Available Again does not ask")
         try await waitUntil("the item to be available") { try item().0.soldOut == nil }
+    }
+
+    /// A friend marks the item sold out while the question is open. The
+    /// answer plans from the board at that time: the write is empty, so
+    /// there is no Undo that would clear the friend's mark. Planned from
+    /// the item read at the tap, Undo held a previous value of nil.
+    func testMarkingSoldOutPlansFromTheBoardAtTheAnswer() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .summerRun, restLatency: .zero)
+        let store = SharedPlanStore(
+            persistence: InMemorySharedPlanPersistence(),
+            remote: server,
+            syncRequestAuthorizer: server,
+            syncConnector: server,
+            actorUserID: { ScenarioCast.mika.userID }
+        )
+        let planID = ScenarioSeed.summerRun.id
+        let me = ScenarioCast.mika.userID
+        await store.refresh()
+        await store.startSync(planID: planID)
+        try await waitUntil("Summer Run to synchronize") {
+            if case .synchronized(let mutationsEnabled, _) = store.syncStatuses[planID] { return mutationsEnabled }
+            return false
+        }
+        try await store.refreshAllAllocationMembers(planID: planID)
+        await store.loadBoard(planID: planID)
+        let board = { store.board(planID: planID, me: me) }
+        let center = SharedPlanActionCenter(store: store, planID: planID, board: board)
+        let other = SharedPlanActionCenter(store: store, planID: planID, board: board)
+        func item() throws -> (SharedPlanBoard.Item, SharedPlanBoard.Circle) {
+            let board = try XCTUnwrap(board())
+            let circle = try XCTUnwrap(board.circle(ScenarioSeed.sabotagest))
+            let key = SharedPlanItemKey.key(for: "既刊セット")
+            return (try XCTUnwrap(circle.items.first { $0.key == key }), circle)
+        }
+
+        // Read at the tap, before the other mark.
+        let (unsold, circle) = try item()
+        XCTAssertNil(unsold.soldOut)
+        XCTAssertFalse(try center.soldOutPlan(unsold, in: circle, true).isEmpty)
+
+        other.setSoldOut(unsold, in: circle, true)
+        let question = try XCTUnwrap(other.question)
+        other.answer(question, with: question.choices[0])
+        try await waitUntil("the other mark") { try item().0.soldOut != nil }
+
+        XCTAssertTrue(
+            try center.soldOutPlan(unsold, in: circle, true).isEmpty,
+            "the mark is already there: nothing to write, nothing to undo"
+        )
+        XCTAssertFalse(try center.soldOutPlan(unsold, in: circle, false).isEmpty)
     }
 
     private func waitUntil(

@@ -602,11 +602,14 @@ final class SharedPlanNotificationInboxModel {
     /// Marks every loaded notification read at once, as the Inbox does when
     /// it opens (owner feedback 2026-12-18, W7.10). The read intents are
     /// local, so the unread count clears before the service has answered.
+    /// A notification whose read the service rejected is skipped: it stays
+    /// unread, and sending it again on every round trip looped while the
+    /// Inbox was open. Its row's retry still sends it.
     func markAllSeen(
         using service: any SharedPlanNotificationServicing,
         now: Date = Date()
     ) async {
-        await markRead(notifications, using: service, now: now)
+        await markRead(notifications.filter { readIssues[$0.id] == nil }, using: service, now: now)
     }
 
     private func markRead(
@@ -625,13 +628,14 @@ final class SharedPlanNotificationInboxModel {
         markingSeenIDs.formUnion(ids)
         defer { markingSeenIDs.subtract(ids) }
 
-        do {
-            for notification in unread {
+        // Each row on its own: one that fails does not keep the rest unread.
+        for notification in unread {
+            do {
                 try await service.markNotificationRead(id: notification.id, now: now)
-            }
-        } catch {
-            if !SharedPlanErrorHandling.isCancellation(error), !Task.isCancelled {
-                issueMessage = error.localizedDescription
+            } catch {
+                if !SharedPlanErrorHandling.isCancellation(error), !Task.isCancelled {
+                    issueMessage = error.localizedDescription
+                }
             }
         }
         // The intents are saved: show them before the service answers.
