@@ -311,12 +311,15 @@ final class SharedPlanActionCenter {
     /// stray swipe did that without a word (owner feedback 2026-12-18).
     /// Available Again needs no question; both keep the Undo toast.
     func setSoldOut(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, _ soldOut: Bool) {
+        // Planned from the board at the answer, not at the tap, so a
+        // friend's mark while the question was open is not undone.
         let write = { [weak self] in
-            self?.run(undo: soldOut
+            guard let self else { return }
+            run(undo: soldOut
                 ? String(localized: "Marked \(item.name) sold out", table: "SharedPlans", comment: "Undo toast after Mark as Sold Out")
                 : String(localized: "Marked \(item.name) available", table: "SharedPlans", comment: "Undo toast after Available Again")
             ) {
-                try SharedPlanWritePlanner.setSoldOut(item, soldOut, in: circle)
+                try soldOutPlan(item, in: circle, soldOut)
             }
         }
         guard soldOut else {
@@ -330,15 +333,31 @@ final class SharedPlanActionCenter {
         )
     }
 
+    /// The sold-out write, planned from the board now. A friend's mark that
+    /// landed since `item` was read is Undo's previous value, or makes the
+    /// write empty when it already says the same.
+    func soldOutPlan(
+        _ item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        _ soldOut: Bool
+    ) throws -> SharedPlanWritePlan {
+        let board = board()
+        let current = board?.item(wcID: circle.key.wcID, hash: item.hash) ?? item
+        let currentCircle = board?.circle(circle.key.wcID) ?? circle
+        return try SharedPlanWritePlanner.setSoldOut(current, soldOut, in: currentCircle)
+    }
+
     /// Everything Here Sold Out asks once too, from the Circle screen and a
     /// circle row's menu.
     func setEverythingSoldOut(_ circle: SharedPlanBoard.Circle, circleName: String, _ soldOut: Bool) {
         let write = { [weak self] in
-            self?.run(undo: soldOut
+            guard let self else { return }
+            let currentCircle = board()?.circle(circle.key.wcID) ?? circle
+            run(undo: soldOut
                 ? String(localized: "Marked everything at \(circleName) sold out", table: "SharedPlans", comment: "Undo toast after Everything Here Sold Out")
                 : String(localized: "Marked \(circleName) available", table: "SharedPlans", comment: "Undo toast after Available Again")
             ) {
-                try SharedPlanWritePlanner.setEverythingSoldOut(soldOut, in: circle)
+                try SharedPlanWritePlanner.setEverythingSoldOut(soldOut, in: currentCircle)
             }
         }
         guard soldOut else {

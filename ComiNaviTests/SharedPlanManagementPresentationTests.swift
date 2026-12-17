@@ -473,6 +473,33 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertEqual(store.drainReadCount, 1, "nothing left to mark")
     }
 
+    /// A read the service rejects (400, 404, 409, 422) stays unread. The
+    /// Inbox does not send it again on each round trip; the row's retry
+    /// still does.
+    func testNotificationInboxDoesNotResendARejectedRead() async {
+        let createdAt = Date(timeIntervalSince1970: 1_786_320_000)
+        let rejected = makeNotification(idCharacter: "a", operationType: .circleMemoSplice, createdAt: createdAt)
+        let store = ManagementStoreStub(plan: makePlan())
+        store.notifications = [rejected]
+        store.rejectedNotificationReadIDs = [rejected.id]
+        let model = SharedPlanNotificationInboxModel()
+        model.synchronize(from: store)
+
+        await model.markAllSeen(using: store)
+        XCTAssertEqual(store.markedNotificationIDs, [rejected.id])
+        XCTAssertNotNil(model.readIssues[rejected.id])
+        XCTAssertEqual(model.unreadCount, 1)
+
+        await model.markAllSeen(using: store)
+        await model.markAllSeen(using: store)
+        XCTAssertEqual(store.markedNotificationIDs, [rejected.id], "a rejected read is not sent again")
+        XCTAssertEqual(store.drainReadCount, 1)
+
+        guard let item = model.displayItems.first else { return XCTFail("the row is gone") }
+        await model.retryRead(item, using: store)
+        XCTAssertEqual(store.markedNotificationIDs, [rejected.id, rejected.id], "the row's retry sends it")
+    }
+
     func testNotificationInboxDoesNotCollapseUnrelatedAdditions() {
         let createdAt = Date(timeIntervalSince1970: 1_786_320_000)
         let circle = makeNotification(
@@ -599,6 +626,9 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
     /// Runs when the read outbox starts to drain, before any notification
     /// is acknowledged.
     var beforeDrain: (() -> Void)?
+    /// Reads the service rejects with a terminal status: they stay unread
+    /// and get a read issue.
+    var rejectedNotificationReadIDs: Set<String> = []
 
     var firstMembers: [SharedPlanMember] = []
     var nextMembers: [SharedPlanMember] = []
@@ -765,6 +795,10 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
         drainReadCount += 1
         beforeDrain?()
         for id in pendingNotificationReadIDs {
+            if rejectedNotificationReadIDs.contains(id) {
+                notificationReadIssues[id] = "rejected"
+                continue
+            }
             guard let index = notifications.firstIndex(where: { $0.id == id }) else { continue }
             notifications[index].readAt = notificationReadAt ?? Date()
         }

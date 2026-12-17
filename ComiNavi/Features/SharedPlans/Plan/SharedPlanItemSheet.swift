@@ -56,8 +56,8 @@ struct SharedPlanItemSheet: View {
         }
         .sharedPlanSheetDetents(Self.detents)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
-        // The toast sits above the bottom capsule: 50 pt and its 8 pt
-        // margin, and the reason line above it when editing is off.
+        // The toast sits above the bottom bar: the capsule row, 50 pt and
+        // its 8 pt margin, and the reason line above it.
         .sharedPlanActions(actions, toastClearance: toastClearance)
         .sheet(item: $editing) { target in
             if let item, let circle {
@@ -84,12 +84,18 @@ struct SharedPlanItemSheet: View {
 
     private var toastClearance: CGFloat {
         guard let board, let circle, let item else { return 0 }
-        let hasCapsule = nextStep(item: item, circle: circle, board: board) != .none
-        switch (hasCapsule, disabledReason != nil) {
-        case (true, false): return 58
-        case (true, true): return 84
-        case (false, true): return 30
-        case (false, false): return 0
+        let bar = bottomBar(item: item, circle: circle, board: board)
+        return Self.toastClearance(hasStep: bar.step != .none, showsSoldOut: bar.showsSoldOut, reason: bar.reason)
+    }
+
+    /// How far the Undo toast sits above the sheet's bottom: over the
+    /// capsule row (a step, Sold Out, or both) and the reason line.
+    static func toastClearance(hasStep: Bool, showsSoldOut: Bool, reason: String?) -> CGFloat {
+        switch (hasStep || showsSoldOut, reason != nil) {
+        case (true, false): 58
+        case (true, true): 84
+        case (false, true): 30
+        case (false, false): 0
         }
     }
 
@@ -131,14 +137,15 @@ struct SharedPlanItemSheet: View {
         .listSectionSpacing(.compact)
         .modifier(SharedPlanHardBottomEdge())
         .modifier(SharedPlanBottomBar {
-            let step = nextStep(item: item, circle: circle, board: board)
-            // With no next step the bar is empty: the summary at the top
+            // With nothing to show the bar is empty: the summary at the top
             // already says the status, and rows never pass under a bar
             // that only repeats it.
-            let showsSoldOut = !SharedPlanBoardRows.isSoldOut(item, in: circle)
-            if disabledReason != nil || step != .none || showsSoldOut {
+            let bar = bottomBar(item: item, circle: circle, board: board)
+            let step = bar.step
+            let showsSoldOut = bar.showsSoldOut
+            if bar.reason != nil || step != .none || showsSoldOut {
                 VStack(spacing: 6) {
-                    if let reason = disabledReason ?? marksFullReason(item: item, circle: circle) {
+                    if let reason = bar.reason {
                         Text(verbatim: reason)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -154,6 +161,20 @@ struct SharedPlanItemSheet: View {
                 }
             }
         })
+    }
+
+    /// What the bottom bar shows. The toast clearance reads the same
+    /// values, so the Undo toast never covers the bar.
+    private func bottomBar(
+        item: SharedPlanBoard.Item,
+        circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) -> (step: NextStep, showsSoldOut: Bool, reason: String?) {
+        (
+            nextStep(item: item, circle: circle, board: board),
+            !SharedPlanBoardRows.isSoldOut(item, in: circle),
+            disabledReason ?? marksFullReason(item: item, circle: circle)
+        )
     }
 
     private func summary(
