@@ -641,22 +641,6 @@ final class VectorBaseMapTests: XCTestCase {
     // MARK: Scene
 
     @MainActor
-    func testSceneHidesTheRasterVenueWhenTheVectorMapDrawsIt() {
-        let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
-            id: .init(day: 1, mapIDs: []),
-            venues: [],
-            connections: [],
-            bounds: CGRect(x: 0, y: 0, width: 100, height: 100)
-        ))
-        XCTAssertFalse(renderer.isRasterVenueHidden)
-        renderer.drawsVenueFromVectorMap = true
-        XCTAssertTrue(renderer.isRasterVenueHidden)
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
-        renderer.drawsVenueFromVectorMap = false
-        XCTAssertFalse(renderer.isRasterVenueHidden)
-    }
-
-    @MainActor
     func testFacilityIconsStayUntilTheBaseMapHasFacilities() {
         let renderer = UnifiedBigSightScene(campus: BigSightCampusScene(
             id: .init(day: 1, mapIDs: []),
@@ -667,8 +651,6 @@ final class VectorBaseMapTests: XCTestCase {
         ))
         let rasterCount = renderer.visibleFacilityMarkerCount
         XCTAssertGreaterThan(rasterCount, 0)
-        renderer.drawsVenueFromVectorMap = true
-        XCTAssertEqual(renderer.visibleFacilityMarkerCount, rasterCount)
         renderer.drawsFacilitiesFromVectorMap = true
         XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
     }
@@ -686,7 +668,6 @@ final class VectorBaseMapTests: XCTestCase {
         )
         let raster = UnifiedBigSightScene(campus: campus)
         let renderer = UnifiedBigSightScene(campus: campus, drawsFacilitiesFromVectorMap: true)
-        renderer.drawsVenueFromVectorMap = true
         XCTAssertEqual(renderer.facilityMarkerCount, 0)
         XCTAssertEqual(renderer.visibleFacilityMarkerCount, 0)
         renderer.drawsFacilitiesFromVectorMap = false
