@@ -20,7 +20,11 @@ What it checks:
   into a building off its walkways; an indoor area (changing room, closed,
   corporate, first aid) inside the halls, buildings and walkways to within 1 m (a
   warning when it is more than 100 m from all of them: a building that the
-  base map does not draw).
+  base map does not draw). A route has no repeated vertex, no spike where it
+  doubles back and no zigzag. A queue area or an outdoor area is not on a
+  road or in a building of OpenStreetMap (`osm-context.json`), and its edges
+  run along the streets and walls near it, not along the longitude and
+  latitude lines (warnings).
 - Every registration: the schema, halls that exist in the base map, and stored
   residuals and transforms that agree with a refit of the control points.
   With an event layer for the same Comiket, it registers exactly the halls
@@ -117,10 +121,11 @@ def main(argv: list[str] | None = None) -> int:
     if mapdata.BUNDLED_EVENT_LAYERS.is_dir():
         event_layers += sorted(p for p in mapdata.BUNDLED_EVENT_LAYERS.glob("comiket-*.json") if wanted(p))
     layers_by_comiket: dict[object, object] = {}
+    surroundings = checks.Surroundings.load() if mapdata.OSM_CONTEXT.exists() else None
     for path in event_layers:
         name = checks.display(path)
         layer = mapdata.load_json(path)
-        run(name, checks.check_event_layer(layer, name, basemap))
+        run(name, checks.check_event_layer(layer, name, basemap, surroundings))
         if isinstance(layer, dict):
             layers_by_comiket.setdefault(layer.get("comiketNo"), layer)
 

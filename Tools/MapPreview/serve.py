@@ -173,7 +173,8 @@ def problems() -> list[dict[str, str]]:
     s = SETTINGS
     basemap = mapdata.load_json(s.base_map)
     found = checks.check_basemap(basemap, checks.display(s.base_map))
-    found += checks.check_event_layer(mapdata.load_json(s.event_layer), checks.display(s.event_layer), basemap)
+    surroundings = checks.Surroundings.load() if mapdata.OSM_CONTEXT.exists() else None
+    found += checks.check_event_layer(mapdata.load_json(s.event_layer), checks.display(s.event_layer), basemap, surroundings)
     if s.registration.exists():
         registration = mapdata.load_json(s.registration)
         found += checks.check_registration(registration, checks.display(s.registration), basemap)

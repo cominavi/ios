@@ -434,6 +434,152 @@ class EventLayerTests(unittest.TestCase):
         self.assertIn("area.ticket-exchange-rinkai: from 13:00 is not before until 12:30", self.check())
 
 
+def offset(origin: list[float], east: float, north: float) -> list[float]:
+    """A point `east` and `north` metres from `origin`, rounded to 7 decimals."""
+    frame = mapdata.LocalFrame(origin[0], origin[1])
+    lng, lat = frame.to_degrees(east, north)
+    return [round(lng, 7), round(lat, 7)]
+
+
+class RouteShapeTests(unittest.TestCase):
+    """`checks.route_shape_problems`: duplicates, spikes and zigzags."""
+
+    ORIGIN = [139.7915, 35.6305]
+
+    def setUp(self) -> None:
+        self.layer = load(mapdata.FIXTURE_EVENT_LAYER)
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+
+    def shape(self, *points: tuple[float, float]) -> list[str]:
+        route = feature(self.layer, "route.am-queue-to-west.1f")
+        route["geometry"]["coordinates"] = [offset(self.ORIGIN, e, n) for e, n in points]
+        return messages(checks.route_shape_problems(self.layer, "event layer"))
+
+    def test_a_clean_corner_passes(self) -> None:
+        self.assertEqual(self.shape((0, 0), (40, 0), (40, 40)), [])
+
+    def test_duplicate_vertex_fails(self) -> None:
+        found = self.shape((0, 0), (40, 0), (40.1, 0.1), (40, 40))
+        self.assertTrue(any("vertex 2 repeats vertex 1" in m for m in found), found)
+
+    def test_spike_fails(self) -> None:
+        # East 1.7 m, then back south-west: the start of the C109 r03 routes.
+        found = self.shape((0, 0), (1.7, 0), (-30, -30))
+        self.assertTrue(any("doubles back at vertex 1" in m for m in found), found)
+
+    def test_sharp_turn_after_long_legs_passes(self) -> None:
+        # A turn of 120° with long legs is a real corner, not a spike.
+        self.assertEqual(self.shape((0, 0), (40, 0), (20, 35)), [])
+
+    def test_u_turn_fails(self) -> None:
+        found = self.shape((0, 0), (40, 0), (0, 5))
+        self.assertTrue(any("doubles back at vertex 1: it turns 173°" in m for m in found), found)
+
+    def test_zigzag_fails(self) -> None:
+        found = self.shape((0, 0), (0, -20), (-8, -30), (0, -40), (-8, -50), (0, -60), (0, -90))
+        self.assertTrue(any("zigzags from vertex" in m for m in found), found)
+
+    def test_street_crossing_passes(self) -> None:
+        # Along the sidewalk, across the street, along the other sidewalk.
+        self.assertEqual(self.shape((0, 0), (50, 0), (50, -15), (100, -15)), [])
+
+    def test_spike_at_the_stairs_fails(self) -> None:
+        stairs = next(f for f in self.base["features"] if f["properties"]["id"] == "vertical.plaza-stairs-1")
+        foot = stairs["geometry"]["coordinates"]
+        stairs["properties"]["landings"] = {"1": foot, "2": offset(foot, 10, -10)}
+        upper = feature(self.layer, "route.am-queue-to-west.2f")
+        # From the top of the stairs (heading south-east) back north-east 5 m, then on.
+        top = offset(foot, 10, -10)
+        upper["geometry"]["coordinates"] = [top, offset(top, 3, 5), offset(top, 40, -40)]
+        found = messages(checks.route_shape_problems(self.layer, "event layer", self.base))
+        self.assertTrue(any("doubles back where 'vertical.plaza-stairs-1' meets" in m for m in found), found)
+        self.assertTrue(any("route.am-queue-to-west.2f: doubles back at vertex 1" in m for m in found), found)
+
+    def test_fixture_routes_are_clean(self) -> None:
+        self.assertEqual(messages(checks.route_shape_problems(self.layer, "event layer", self.base)), [])
+
+
+class SurroundingsTests(unittest.TestCase):
+    """`checks.surroundings_problems` with a small made-up street map."""
+
+    ORIGIN = (139.7915, 35.6305)
+
+    def setUp(self) -> None:
+        self.layer = load(mapdata.FIXTURE_EVENT_LAYER)
+        self.base = load(mapdata.FIXTURE_BASE_MAP)
+        frame = mapdata.LocalFrame(*self.ORIGIN)
+        # A street running north-east (bearing 56°, as around Big Sight) 6 m
+        # half-width, through the origin; a 20 m square building, turned the
+        # same way, 60 m south-east of it.
+        along = (mathlib.sin(mathlib.radians(56)), mathlib.cos(mathlib.radians(56)))
+        across = (along[1], -along[0])
+        street = [(-200 * along[0], -200 * along[1]), (200 * along[0], 200 * along[1])]
+        corner = (60 * across[0], 60 * across[1])
+        building = [corner,
+                    (corner[0] + 20 * along[0], corner[1] + 20 * along[1]),
+                    (corner[0] + 20 * along[0] + 20 * across[0], corner[1] + 20 * along[1] + 20 * across[1]),
+                    (corner[0] + 20 * across[0], corner[1] + 20 * across[1]),
+                    corner]
+        edges = [(a, b, mathlib.degrees(mathlib.atan2(b[0] - a[0], b[1] - a[1])) % 180)
+                 for line in (street, building) for a, b in zip(line, line[1:])]
+        self.surroundings = checks.Surroundings(frame, [("tertiary (OSM way 1)", 6.0, street)],
+                                                [("building (OSM way 2)", building)], edges)
+        self.along, self.across = along, across
+
+    def area(self, center: tuple[float, float], length: float, width: float, turned: bool = True) -> list[str]:
+        """Put the fixture's queue area as a box around `center` (metres east,
+        north of the origin), along the street, or along the axes."""
+        a = self.along if turned else (0.0, 1.0)
+        c = self.across if turned else (1.0, 0.0)
+        corners = [(-length / 2, -width / 2), (length / 2, -width / 2), (length / 2, width / 2), (-length / 2, width / 2)]
+        # Counter-clockwise in east/north: along, then across.
+        ring = [offset(list(self.ORIGIN), center[0] + u * a[0] + v * c[0], center[1] + u * a[1] + v * c[1])
+                for u, v in corners]
+        if mapdata.signed_area(ring + [ring[0]]) < 0:
+            ring.reverse()
+        feature(self.layer, "queue.am-day1")["geometry"]["coordinates"] = [ring + [ring[0]]]
+        found = checks.surroundings_problems(self.layer, "event layer", None, self.surroundings)
+        return [m for m in messages(found, "warning") if m.startswith("queue.am-day1")]
+
+    def beside_street(self, distance: float) -> tuple[float, float]:
+        return (distance * self.across[0], distance * self.across[1])
+
+    def test_area_on_the_sidewalk_passes(self) -> None:
+        self.assertEqual(self.area(self.beside_street(15), 40, 8), [])
+
+    def test_area_on_the_road_warns(self) -> None:
+        found = self.area(self.beside_street(3), 40, 8)
+        self.assertTrue(any("stands on the tertiary (OSM way 1)" in m for m in found), found)
+
+    def test_area_in_a_building_warns(self) -> None:
+        # The middle of the building: 70 m from the street, 10 m along it.
+        middle = (70 * self.across[0] + 10 * self.along[0], 70 * self.across[1] + 10 * self.along[1])
+        found = self.area(middle, 10, 10)
+        self.assertTrue(any("into the building (OSM way 2)" in m for m in found), found)
+
+    def test_area_around_a_whole_building_passes(self) -> None:
+        # A 40 m box around the 20 m building: people stand around a kiosk.
+        middle = (70 * self.across[0] + 10 * self.along[0], 70 * self.across[1] + 10 * self.along[1])
+        found = self.area(middle, 40, 40)
+        self.assertFalse(any("into the building" in m for m in found), found)
+
+    def test_box_along_the_axes_warns(self) -> None:
+        found = self.area(self.beside_street(20), 20, 10, turned=False)
+        self.assertTrue(any("runs along a longitude or latitude line" in m for m in found), found)
+
+    def test_edge_off_the_street_bearing_warns(self) -> None:
+        # Turned 20° from the street: not on the axes, not along or across the street.
+        self.along = (mathlib.sin(mathlib.radians(76)), mathlib.cos(mathlib.radians(76)))
+        self.across = (self.along[1], -self.along[0])
+        found = self.area((15 * mathlib.sin(mathlib.radians(146)), 15 * mathlib.cos(mathlib.radians(146))), 20, 8)
+        self.assertTrue(any("off the lines of every street, wall and shore" in m for m in found), found)
+
+    def test_osm_snapshot_loads(self) -> None:
+        surroundings = checks.Surroundings.load()
+        self.assertGreater(len(surroundings.roads), 100)
+        self.assertGreater(len(surroundings.buildings), 100)
+
+
 class StyleSizeTests(unittest.TestCase):
     SIZE = ["*", ["get", "size"], 2]
 

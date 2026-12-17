@@ -248,6 +248,15 @@ level the app draws only that level's segment and puts a "to 2F" (or "from 1F")
 marker at the `via` point, so no arrow is drawn on a floor the path does not
 run on.
 
+A route is a clean line: no repeated vertex, no spike where it doubles back
+within a few metres (also where a segment meets its stairs), and no zigzag.
+Two routes that run the same way along the same walk share its vertices, so
+they draw as one line. A queue area or an outdoor area stands on sidewalks,
+plazas, parks or parking lots, not on a road or in a building, and its edges
+follow the streets and walls around it. `Tools/MapPreview/check.py` fails on
+the route rules and warns on the area rules, against an OpenStreetMap snapshot
+of the roads and buildings around the venue.
+
 `hallUse` features have no geometry. The app and the preview tool join them to
 the base map hall with the same `id` as `hall`, for the selected day, and draw
 the result from a source made at run time, `venue-hall-use`. A hall with no
