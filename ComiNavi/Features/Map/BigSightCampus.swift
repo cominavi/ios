@@ -706,7 +706,8 @@ struct RegisteredVenueTables: Equatable, Sendable {
 /// How `BigSightCampusLayout` places venues and their tables.
 enum VenuePlacementSource: Equatable, Sendable {
     /// The hand calibration of the official raster map, per event. The map
-    /// that ships while `VectorBaseMapSwitch` is off.
+    /// of a Comiket without a bundled registration, and of every catalog
+    /// while `VectorBaseMapSwitch` is off.
     case handCalibration
     /// The Comiket's registration (`TableRegistration`), for the vector map.
     /// Nothing here reads the hand calibration; with no registration no

@@ -14,8 +14,8 @@
 #   Scripts/test --repeat 5 unit SomeTests         # flake hunt: 5 iterations
 #   Scripts/test --no-build unit                   # reuse the last build
 #   Scripts/test --parallel 3 unit                 # 3 simulator clones
-#   Scripts/test --vector-map ui-smoke             # every UI test with the
-#                                                  # vector map switch on
+#   Scripts/test --raster-map ui-smoke             # every UI test with the
+#                                                  # raster venue map
 #
 # Environment:
 #   DEVELOPER_DIR             Xcode to use (default: the newest Xcode*.app in
@@ -65,7 +65,7 @@ while [[ $# -gt 0 ]]; do
     # UI tests: `XCUIApplication.cominavi` adds these launch arguments to
     # every app it launches. xcodebuild passes a TEST_RUNNER_ variable to the
     # test runner without the prefix.
-    --vector-map) export TEST_RUNNER_COMINAVI_UI_APP_ARGUMENTS="-cominavi.map.vectorBaseMap YES"; shift ;;
+    --raster-map) export TEST_RUNNER_COMINAVI_UI_APP_ARGUMENTS="-cominavi.map.vectorBaseMap NO"; shift ;;
     -h|--help) usage ;;
     --) shift; break ;;
     -*) echo "Unknown option: $1" >&2; usage ;;
@@ -171,6 +171,16 @@ print(runtimes[-1]["identifier"] if runtimes else "")
 fi
 xcrun simctl boot "${simulator}" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "${simulator}" -b >/dev/null 2>&1 || true
+
+# The map setting that Profile stores outlives every run on this simulator
+# and applies at each launch, unit-test host included. Clear it, so every run
+# starts from the default map (VectorBaseMapSwitch).
+if container="$(xcrun simctl get_app_container "${simulator}" llc.mikunet.cominavi.debug data 2>/dev/null)"; then
+  for key in cominavi.map.vectorBaseMap.requested cominavi.map.vectorBaseMap; do
+    xcrun simctl spawn "${simulator}" defaults delete \
+      "${container}/Library/Preferences/llc.mikunet.cominavi.debug" "${key}" >/dev/null 2>&1 || true
+  done
+fi
 
 common=(
   -project ComiNavi.xcodeproj

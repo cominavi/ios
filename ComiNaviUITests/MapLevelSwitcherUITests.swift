@@ -12,8 +12,8 @@ final class MapLevelSwitcherUITests: XCTestCase {
     func testTheSwitcherNamesEachLevelAndKeepsItAcrossTabs() throws {
         let app = XCUIApplication.cominavi([
             "-cominavi-demo-data",
-            // The switch is off by default (#70 decision 12); only the
-            // vector map has levels.
+            // Only the vector map has levels. On by default; this keeps it
+            // on under `Scripts/test --raster-map`.
             "-cominavi.map.vectorBaseMap", "YES",
             // A level kept by an earlier run must not decide the start.
             "-cominavi.map.venueLevel", "1",

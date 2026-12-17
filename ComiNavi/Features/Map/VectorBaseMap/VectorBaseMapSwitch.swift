@@ -6,8 +6,9 @@ import Foundation
 /// A user setting in every build, App Store included: "New Map (Beta)" in
 /// Profile (`VectorMapSettingSection`). One TestFlight binary serves internal
 /// and external testers and App Review, so the setting is not a test tool
-/// (`TestBuildTools`). Off by default until acceptance round 2
-/// (cominavi/cominavi#86) passes (#70 decision 12).
+/// (`TestBuildTools`). On by default since acceptance round 2
+/// (cominavi/cominavi#86, #87); a user who turns it off keeps the raster
+/// map.
 ///
 /// The setting stores a request (`requestKey`) that takes effect the next
 /// time the app opens (`applyRequest`). A catalog whose Comiket has no
@@ -15,16 +16,16 @@ import Foundation
 /// (`isEnabled(forComiket:)`, #91), and the Printable Map always uses the
 /// raster (#70 decision 13).
 ///
-/// In Debug and Staging builds, turn it on for one launch with the launch
-/// argument `-cominavi.map.vectorBaseMap YES` (UserDefaults reads launch
-/// arguments). The map reads the switch when it is created.
+/// In Debug and Staging builds, draw the raster map for one launch with the
+/// launch argument `-cominavi.map.vectorBaseMap NO` (UserDefaults reads
+/// launch arguments). The map reads the switch when it is created.
 enum VectorBaseMapSwitch {
     static let defaultsKey = "cominavi.map.vectorBaseMap"
     /// What the Profile setting stores. `applyRequest` copies it to
     /// `defaultsKey` at launch, so the map, the event layer and the catalog
     /// never disagree about the switch within one launch.
     static let requestKey = "cominavi.map.vectorBaseMap.requested"
-    static let defaultValue = false
+    static let defaultValue = true
 
     /// Fixed for a launch: `defaultsKey` changes only at launch
     /// (`applyRequest`).

@@ -148,8 +148,8 @@ final class MapScreenState {
         VectorBaseMapSwitch.isEnabled(forComiket: model.eventNumber)
     }
 
-    /// The event layer, only on the vector map: the shipping map stays as
-    /// it is until acceptance round 1 (cominavi/cominavi#70 decision 12).
+    /// The event layer, only on the vector map: the raster map stays as it
+    /// is (cominavi/cominavi#70 decision 12).
     var eventLayer: EventLayer? {
         guard usesVectorMap else { return nil }
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
