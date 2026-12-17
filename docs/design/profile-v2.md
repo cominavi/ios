@@ -385,7 +385,7 @@ Push. Inline title "Storage" / 「ストレージ」. Replaces Image cache (audi
 
 ### 4.14 Needs Your Attention
 
-Push from the attention row. Inline title "Needs Your Attention" / 「対応が必要」 (a word no other screen uses; plan disagreements are 「決める」 and unsent plan changes are 「未送信の変更」). One section per issue; each says what happened, what it affects, and its actions as rows:
+Push from the attention row. Inline title "Needs Your Attention" / 「対応が必要」 (a word no other screen uses; plan questions are 「選んでください」 and plan changes that did not reach friends are 「共有できなかった変更」). One section per issue; each says what happened, what it affects, and its actions as rows:
 
 | Issue | Text | Actions |
 |---|---|---|

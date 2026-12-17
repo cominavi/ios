@@ -840,9 +840,21 @@
       "comment" : "Sign Out sheet: a warning when changes made on this iPhone have not reached the ComiNavi server.",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld changes haven't reached ComiNavi yet. Signing out loses them."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change hasn't reached ComiNavi yet. Signing out loses it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes haven't reached ComiNavi yet. Signing out loses them."
+                }
+              }
+            }
           }
         },
         "ja" : {

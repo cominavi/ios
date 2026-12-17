@@ -66,7 +66,7 @@ final class ScenarioSummerRunTests: XCTestCase {
             try words(ScenarioSeed.credensCredit, "新刊"),
             String(localized: "Bought count differs", table: "SharedPlans")
         )
-        let vague = String(localized: "Needs a decision", table: "SharedPlans")
+        let vague = String(localized: "Friends' changes differ", table: "SharedPlans")
         for circle in board.circles {
             for item in circle.items {
                 XCTAssertNotEqual(SharedPlanText.status(of: item, wcID: circle.key.wcID, in: board), vague, item.name)

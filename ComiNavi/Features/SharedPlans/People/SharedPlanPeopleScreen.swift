@@ -210,7 +210,7 @@ struct SharedPlanPeopleScreen: View {
                     Text("Discard All", tableName: "SharedPlans", comment: "Button: throw away every unsent change")
                 }
             } header: {
-                Text("Some changes weren't sent", tableName: "SharedPlans", comment: "Sync text")
+                Text("Some changes didn't reach your friends", tableName: "SharedPlans", comment: "Sync text")
             } footer: {
                 if unsentChanges.allSatisfy({ $0.quarantineReason == .revisionConflict }) {
                     Text("Someone changed the plan at the same time.", tableName: "SharedPlans", comment: "Why a plan change was not sent")
@@ -313,7 +313,7 @@ struct SharedPlanPeopleScreen: View {
             if case .synchronized = store.syncStatuses[planID] {
                 EmptyView()
             } else if let date = store.lastSynchronizedAt[planID] {
-                Text("Last synced \(date.formatted(date: .omitted, time: .shortened))", tableName: "SharedPlans", comment: "Footer: when the plan was last up to date; the argument is a time")
+                Text("Shows the plan as of \(date.formatted(date: .omitted, time: .shortened))", tableName: "SharedPlans", comment: "Footer: when the plan was last up to date; the argument is a time")
             } else if model.isOffline {
                 Text(verbatim: model.subtitle)
             }

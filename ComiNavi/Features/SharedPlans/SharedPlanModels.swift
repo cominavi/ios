@@ -337,7 +337,7 @@ enum SharedPlanError: LocalizedError, Equatable {
         case .insufficientRole:
             String(localized: "You do not have permission to edit this plan.")
         case .membershipRevoked:
-            String(localized: "Your access to this plan was removed. Your unsent changes are still on this device.")
+            String(localized: "Your access to this plan was removed. Changes that didn't reach your friends are still on this device.")
         case .invalidInvite:
             String(localized: "This invitation link is not valid.")
         case .removedMember:

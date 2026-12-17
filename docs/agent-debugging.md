@@ -43,7 +43,7 @@ that language instead.
 | `x-import` | `signed-in`, with a working Find Circles from X. | Find Circles from X: the form, progress, review and result. |
 | `summer-run` | Mika and five friends in one plan, Summer Run, with Day 1 and Day 2 circles, every item status and every kind of decision. Friends edit only when asked. | Shared Plans board, item statuses, decisions, notes, people. |
 | `summer-run-no-lease` | `summer-run` on a device that has never connected to the plan: the sync socket is refused and editing is disabled. | The disabled-editing state (design §8.1). |
-| `summer-run-unsent` | `summer-run` where the server refuses the first sync frame as an invalid change (`SP-SC-001`); later sessions sync normally. | The "Some changes weren't sent" notice and Unsent Changes (design §5.19): Try Again clears it. |
+| `summer-run-unsent` | `summer-run` where the server refuses the first sync frame as an invalid change (`SP-SC-001`); later sessions sync normally. | The "Some changes didn't reach your friends" notice and Changes Not Shared (design §5.19): Try Again clears it. |
 
 These launch arguments change a scenario for Profile work:
 

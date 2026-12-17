@@ -4,6 +4,35 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ • Two changes were made at once. Open the plan to choose." : {
+      "comment" : "Notification detail. %@ is the plan's name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@・同時に2つの変更がありました。プランを開いて選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ • 두 변경이 동시에 이루어졌습니다. 플랜을 열어 선택해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ • 有两项更改同时进行，请打开计划进行选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ • 有兩項更改同時進行，請打開計畫進行選擇"
+          }
+        }
+      }
+    },
     "%@, p. %lld" : {
       "comment" : "A source on the event map: a site or document and its page, e.g. comiket.co.jp, p. 18",
       "localizations" : {
@@ -413,34 +442,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ • 分配數量：%2$lld"
-          }
-        }
-      }
-    },
-    "%@ • Open the plan to review the conflict." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@・プランを開いて競合を確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@·플랜을 열어 충돌을 확인해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ • 打开计划查看冲突"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@・請開啟計畫檢查衝突"
           }
         }
       }
@@ -1740,6 +1741,122 @@
       },
       "shouldTranslate" : false
     },
+    "Choice made for a circle" : {
+      "comment" : "Notification title: someone chose which of two changes to a circle stays.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークルに残す内容が選ばれました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클에 남길 내용이 선택되었습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择社团要保留的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選擇社團要保留的內容"
+          }
+        }
+      }
+    },
+    "Choice made for a purchase" : {
+      "comment" : "Notification title: someone chose which of two changes to a purchase stays.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買い物に残す内容が選ばれました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 항목에 남길 내용이 선택되었습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择购买项目要保留的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選擇購買項目要保留的內容"
+          }
+        }
+      }
+    },
+    "Choose what to keep in a plan" : {
+      "comment" : "Notification title: two changes to the same thing in a plan were made at once; someone has to choose one.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランで残す内容を選んでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜에서 남길 내용을 선택해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择计划中要保留的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請選擇計畫中要保留的內容"
+          }
+        }
+      }
+    },
+    "Compass" : {
+      "comment" : "VoiceOver label of the compass on the map.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンパス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나침반"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指南针"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指南針"
+          }
+        }
+      }
+    },
     "Elevator from %@" : {
       "comment" : "On the map where an entry route arrives by an elevator from another floor, e.g. Elevator from 1F",
       "localizations" : {
@@ -1852,6 +1969,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搭手扶梯去%@"
+          }
+        }
+      }
+    },
+    "Matches the halls" : {
+      "comment" : "VoiceOver value of the compass button when the map is turned to the halls.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホールの向きに合わせています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홀 방향에 맞춤"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已与展馆方向一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已與展館方向一致"
+          }
+        }
+      }
+    },
+    "Show Compass" : {
+      "comment" : "Map menu: shows the compass on the map.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンパスを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나침반 표시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示指南针"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示指南針"
           }
         }
       }
@@ -3657,6 +3832,64 @@
         }
       }
     },
+    "Tokyo Big Sight map" : {
+      "comment" : "VoiceOver label of the map that shows the whole Tokyo Big Sight.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "東京ビッグサイトの地図"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도쿄 빅사이트 지도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokyo Big Sight 地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokyo Big Sight 地圖"
+          }
+        }
+      }
+    },
+    "Too many changes in this plan were made at the same time." : {
+      "comment" : "Shared Plans error: too many changes to the same things were made at once.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランでは同時に行われた変更が多すぎます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랜에서 동시에 이루어진 변경이 너무 많습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此计划中同时进行的更改过多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此計畫中同時進行的更改過多"
+          }
+        }
+      }
+    },
     "Transfer Route" : {
       "comment" : "Kind of a line on the event map: the official way between two places",
       "localizations" : {
@@ -3714,6 +3947,35 @@
         }
       }
     },
+    "Turn map to match the halls" : {
+      "comment" : "VoiceOver label of the map's compass button: turns the map so the halls stand straight.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地図をホールの向きに合わせる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도를 홀 방향에 맞추기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将地图转到与展馆方向一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將地圖轉到與展館方向一致"
+          }
+        }
+      }
+    },
     "Until %@" : {
       "comment" : "A time window on the event map that has only an end, e.g. Until 12:00",
       "localizations" : {
@@ -3743,6 +4005,93 @@
         }
       }
     },
+    "Venue map" : {
+      "comment" : "VoiceOver label of the map of the halls.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会場マップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "회장 지도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会场地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會場地圖"
+          }
+        }
+      }
+    },
+    "You can't edit this plan yet. Try again later." : {
+      "comment" : "Shared Plans: ComiNavi does not allow edits to this plan yet.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランはまだ編集できません。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 이 플랜을 편집할 수 없습니다. 나중에 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法编辑此计划，请稍后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫時無法編輯此計畫，請稍後再試"
+          }
+        }
+      }
+    },
+    "Your access to this plan was removed. Changes that didn't reach your friends are still on this device." : {
+      "comment" : "Shared Plans: the person lost access; their changes that friends cannot see stay on this device.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランへの参加権限が取り消されました。メンバーに届いていない変更はこの端末に残っています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랜에 대한 참여 권한이 취소되었습니다. 멤버에게 전달되지 않은 변경 사항은 이 기기에 남아 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你对此计划的访问权限已被移除。未送达成员的更改仍保留在此设备上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你對此計畫的存取權限已被移除。未送達成員的更改仍保留在此裝置上"
+          }
+        }
+      }
+    },
     "Your name" : {
       "comment" : "Report an issue > diagnostics details: the person's display name, which is sent with the report.",
       "localizations" : {
@@ -3768,6 +4117,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名字"
+          }
+        }
+      }
+    },
+    "Zoom %@ times, %lld circle images, %lld favorites, %lld circles in your plan" : {
+      "comment" : "VoiceOver value of the venue map.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ズーム%1$@倍、サークル画像%2$lld件、お気に入り%3$lld件、プランのサークル%4$lld件"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@배 확대, 서클 이미지 %2$lld개, 즐겨찾기 %3$lld개, 플랜의 서클 %4$lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缩放%1$@倍，%2$lld张社团图片，%3$lld个收藏，计划中的社团%4$lld个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮放%1$@倍，%2$lld張社團圖片，%3$lld個收藏，計畫中的社團%4$lld個"
           }
         }
       }
@@ -4810,34 +5188,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Align map to venue grid" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地図を会場グリッドに合わせる"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지도를 행사장 격자에 맞추기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将地图与会场网格对齐"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將地圖與會場網格對齊"
           }
         }
       }
@@ -7509,34 +7859,6 @@
         }
       }
     },
-    "Circle conflict resolved" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サークルの競合を解決しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서클의 충돌을 해결했습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社团冲突已解决"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社團衝突已解決"
-          }
-        }
-      }
-    },
     "Circle content is unavailable" : {
       "localizations" : {
         "ja" : {
@@ -9141,34 +9463,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "羅盤的方向・%1$lld° %2$@"
-          }
-        }
-      }
-    },
-    "Compass overlay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンパスオーバーレイ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "나침반 오버레이"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "指南针浮层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "指南針浮層"
           }
         }
       }
@@ -14037,34 +14331,6 @@
         }
       }
     },
-    "Grid aligned" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会場グリッドに整列"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "행사장 격자에 맞춤"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已与会场网格对齐"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已與會場網格對齊"
-          }
-        }
-      }
-    },
     "Haneda airport limousine bus" : {
       "localizations" : {
         "ja" : {
@@ -14756,34 +15022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "諮詢處"
-          }
-        }
-      }
-    },
-    "Interactive unified venue map" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会場内統合マップ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현장 내 통합 지도"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会场内综合地图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會場內綜合地圖"
           }
         }
       }
@@ -19688,34 +19926,6 @@
         }
       }
     },
-    "Plan conflict needs review" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プランの競合を確認してください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜의 충돌을 확인해 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请检查计划冲突"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請檢查計畫衝突"
-          }
-        }
-      }
-    },
     "Plan content" : {
       "localizations" : {
         "ja" : {
@@ -20698,34 +20908,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已新增購買項目"
-          }
-        }
-      }
-    },
-    "Purchase conflict resolved" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "買い物の競合を解決しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 항목의 충돌을 해결했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已解决购物项冲突"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "購買項目衝突已解決"
           }
         }
       }
@@ -23890,34 +24072,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示社團"
-          }
-        }
-      }
-    },
-    "Show Compass Overlay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンパスオーバーレイを表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "나침반 오버레이 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示指南针浮层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示指南針浮層"
           }
         }
       }
@@ -27742,34 +27896,6 @@
         }
       }
     },
-    "This plan has too many conflicts." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プラン内の競合が上限を超えています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플랜 내 충돌이 상한을 초과하고 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "计划中的冲突数量超过上限"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "計畫內的衝突數量已超過上限"
-          }
-        }
-      }
-    },
     "This plan has too many pending changes" : {
       "localizations" : {
         "ja" : {
@@ -28494,34 +28620,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tokyo Big Sight 計程車乘車處"
-          }
-        }
-      }
-    },
-    "Tokyo Big Sight unified campus map" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "東京ビッグサイト統合会場マップ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "도쿄 빅사이트 통합 회장 지도"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tokyo Big Sight 场馆综合地图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tokyo Big Sight 場館綜合地圖"
           }
         }
       }
@@ -30913,34 +31011,6 @@
         }
       }
     },
-    "You can edit this plan after collaborative editing turns on." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共同編集が有効になるまで内容は変更できません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공동 편집이 활성화될 때까지 내용은 변경할 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在共同编辑生效之前，内容不能更改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在共同編輯生效之前，內容不能更改"
-          }
-        }
-      }
-    },
     "You can have up to 50 active plans for this Comiket." : {
       "localizations" : {
         "ja" : {
@@ -31301,34 +31371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你之前以 %@ 的身分登入"
-          }
-        }
-      }
-    },
-    "Your access to this plan was removed. Your unsent changes are still on this device." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプランへの参加権限が取り消されました。未送信の変更は残っています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 플랜의 참여 권한이 취소되었습니다. 전송하지 않은 변경 사항은 남아 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已被撤销此计划的访问权限。未发送的更改仍会保留"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的計畫參與權限已被撤銷。未傳送的更改仍會保留"
           }
         }
       }
@@ -31777,34 +31819,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yurikamome C108 時刻表"
-          }
-        }
-      }
-    },
-    "Zoom %@ times, %lld circle images, %lld favorites, %lld primary plan circles" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ズーム%1$@倍、サークル画像%2$lld件、お気に入り%3$lld件、メインプランのサークル%4$lld件"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@배 확대, 서클 이미지 %2$lld개, 즐겨찾기 %3$lld개, 기본 플랜 서클 %4$lld개"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放%1$@倍，%2$lld张社团图片，%3$lld个收藏，主要计划社团%4$lld个"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放%1$@倍，%2$lld張社團圖片，%3$lld個收藏，主要計畫社團%4$lld個"
           }
         }
       }

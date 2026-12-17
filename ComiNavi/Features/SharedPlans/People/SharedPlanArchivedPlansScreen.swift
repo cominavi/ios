@@ -56,7 +56,7 @@ struct SharedPlanArchivedPlansScreen: View {
                         }
                     }
                 } header: {
-                    Text("Unsent Changes", tableName: "SharedPlans", comment: "Archived Plans section: copies of changes that were not sent")
+                    Text("Changes Not Shared", tableName: "SharedPlans", comment: "Archived Plans section: copies of changes that were not sent")
                 } footer: {
                     Text("These changes couldn't be sent. Save a copy to keep them.", tableName: "SharedPlans", comment: "Footer of unsent changes in Archived Plans")
                 }

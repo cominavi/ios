@@ -139,7 +139,7 @@ enum SharedPlanText {
                 let second = name(ordered[1], in: board, subject: false)
                 return String(localized: "\(first) and \(second) both buying", table: "SharedPlans", comment: "Two people both said they would buy the same want")
             }
-            return String(localized: "Needs a decision", table: "SharedPlans", comment: "Item status: friends disagree and someone has to choose")
+            return String(localized: "Friends' changes differ", table: "SharedPlans", comment: "Item status: friends disagree and someone has to choose")
 
         case let .soldOut(reporter, bought, wanted, wholeCircle):
             if bought > 0, !wholeCircle {

@@ -204,13 +204,13 @@ final class SharedPlanPlanModel {
         if let limit = store.localEditLimits[planID] {
             switch limit {
             case let .syncBacklog(_, pending):
-                return String(localized: "Connect to send \(pending) waiting changes", table: "SharedPlans", comment: "Why editing is off")
+                return String(localized: "Go online to share \(pending) earlier changes", table: "SharedPlans", comment: "Why editing is off")
             case .compactionRequired:
                 return String(localized: "This plan is too large to add more. Remove old items or start a new plan.", table: "SharedPlans", comment: "Why editing is off")
             }
         }
         if store.documentSnapshots[planID]?.syncIssue != nil {
-            return String(localized: "Send or discard unsent changes first", table: "SharedPlans", comment: "Why editing is off")
+            return String(localized: "Share or discard your earlier changes first", table: "SharedPlans", comment: "Why editing is off")
         }
         if !store.permitsContentMutations(planID: planID) {
             return String(localized: "Connect once to start editing", table: "SharedPlans", comment: "Why editing is off")
@@ -321,7 +321,7 @@ final class SharedPlanPlanModel {
         }
         let status = store.syncStatuses[planID] ?? .idle
         if case .quarantined = status {
-            return String(localized: "Some changes weren't sent", table: "SharedPlans", comment: "Sync text")
+            return String(localized: "Some changes didn't reach your friends", table: "SharedPlans", comment: "Sync text")
         }
         // Why editing is off says more than "Offline" (§8.1): a device that
         // has never connected is refused, not out of signal.
@@ -332,7 +332,7 @@ final class SharedPlanPlanModel {
         case .connecting, .reconnecting:
             let pending = store.documentSnapshots[planID]?.pendingOperationIDs.count ?? 0
             if pending > 0 {
-                return String(localized: "Offline · \(pending) changes will send later", table: "SharedPlans", comment: "Sync text")
+                return String(localized: "Offline · \(pending) changes shared once online", table: "SharedPlans", comment: "Sync text")
             }
             return String(localized: "Offline", table: "SharedPlans", comment: "Sync text")
         case .idle, .connected, .synchronized:

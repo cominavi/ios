@@ -35,7 +35,7 @@ final class MapManualCompassView: UIView {
             pointer.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
         isAccessibilityElement = true
-        accessibilityLabel = String(localized: "Compass overlay")
+        accessibilityLabel = String(localized: "Compass")
         accessibilityIdentifier = "manual-compass-overlay"
         applyColors()
         updatePointerSize()

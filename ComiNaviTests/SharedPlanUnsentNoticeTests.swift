@@ -1,7 +1,7 @@
 @testable import ComiNavi
 import XCTest
 
-/// The "Some changes weren't sent" notice and Unsent Changes (design §5.19):
+/// The "Some changes didn't reach your friends" notice and Unsent Changes (design §5.19):
 /// the notice goes the moment nothing is unsent, and the screen never warns
 /// about changes that were sent.
 @MainActor
@@ -31,7 +31,7 @@ final class SharedPlanUnsentNoticeTests: XCTestCase {
         XCTAssertNotEqual(settled, refused)
         XCTAssertEqual(
             settled,
-            String(localized: "Everything on this iPhone was sent to the plan.", table: "SharedPlans")
+            String(localized: "Your friends can now see all your changes.", table: "SharedPlans")
         )
     }
 }

@@ -76,7 +76,7 @@ enum BaselineMapStates {
 
     static let compassOverlayRow = BaselineSelector.anyOf([
         .id("manual-compass-overlay-toggle"),
-        .localized(en: "Show Compass Overlay", ja: "コンパスオーバーレイを表示", zhHans: "显示指南针浮层"),
+        .localized(en: "Show Compass", ja: "コンパスを表示", zhHans: "显示指南针"),
     ])
 
     static let circleSheet = BaselineSelector.id("map-circle-sheet")

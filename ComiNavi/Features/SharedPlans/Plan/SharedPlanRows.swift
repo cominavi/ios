@@ -258,7 +258,7 @@ struct SharedPlanItemRow: View {
             label += String(localized: " · just now", table: "SharedPlans", comment: "Appended to a status a friend changed in the last few seconds; starts with a separator")
         }
         if data.isUnsent {
-            label += String(localized: " · not sent yet", table: "SharedPlans", comment: "Appended to a row whose change by you has not reached the plan; starts with a separator")
+            label += String(localized: " · friends can't see this yet", table: "SharedPlans", comment: "Appended to a row whose change by you has not reached the plan; starts with a separator")
         }
         return label
     }

@@ -87,7 +87,7 @@ final class SharedPlanBoardUITests: XCTestCase {
     func testDecideToastsShowOverTheSheetAndThenThePlan() throws {
         let app = launchSummerRun()
         XCTAssertTrue(app.buttons[standRow].waitForExistence(timeout: 60))
-        let notice = app.cells.matching(NSPredicate(format: "label == %@", "2 things to decide")).firstMatch
+        let notice = app.cells.matching(NSPredicate(format: "label == %@", "2 items need your choice")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 15))
         notice.tap()
 
@@ -111,7 +111,7 @@ final class SharedPlanBoardUITests: XCTestCase {
         XCTAssertTrue(wait(for: toast, toExist: false))
 
         // Count Both has no Undo, so it shows no toast.
-        let remaining = app.cells.matching(NSPredicate(format: "label == %@", "1 thing to decide")).firstMatch
+        let remaining = app.cells.matching(NSPredicate(format: "label == %@", "1 item needs your choice")).firstMatch
         XCTAssertTrue(remaining.waitForExistence(timeout: 5))
         remaining.tap()
         XCTAssertTrue(countBoth.waitForExistence(timeout: 5))

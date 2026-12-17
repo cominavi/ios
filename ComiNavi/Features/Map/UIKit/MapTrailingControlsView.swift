@@ -147,7 +147,7 @@ final class MapTrailingControlsView: MapPassthroughStackView {
         var options: [UIMenuElement] = []
         if mode == .manual {
             let compass = UIAction(
-                title: String(localized: "Show Compass Overlay"),
+                title: String(localized: "Show Compass"),
                 image: LucideIcon.uiImage(for: "safari"),
                 state: state.isManualCompassEnabled ? .on : .off
             ) { _ in

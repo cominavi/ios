@@ -42,7 +42,7 @@ The UI never says request, requester, assign, allocation, purchase need, fulfil,
 | Nobody buying | no buyer yet | 買う人未定 | "No buyer yet" / 「買う人未定」, with the count when several copies are wanted (§3.3). 「募集中」 read as "recruiting" and said nothing about how many (owner feedback 2026-12-18). |
 | Unavailable | sold out | 完売 | Per item, or for the whole circle. |
 | Me | You | 自分 | "You're buying" / 「自分が買う予定」; chips read "You" / 「自分」. |
-| A disagreement to settle | decide | 決める | Only for plan disagreements. Unsent changes are 「未送信の変更」 and the Profile attention page is 「対応が必要」, so the three never share a word. |
+| A disagreement to settle | decide | 決める | Only for plan disagreements. Changes that did not reach friends are 「共有できなかった変更」 and the Profile attention page is 「対応が必要」, so the three never share a word. |
 
 English buttons and menu items use Title Case ("I'll Buy", "Mark as Bought"). Status lines, footers and body text use sentence case. Japanese uses plain forms without honorifics and says 自分 for the person holding the phone everywhere; names appear exactly as members set them.
 
@@ -374,7 +374,7 @@ The selected lens persists per plan, in this device's defaults under a key names
 Top to bottom:
 
 1. **Notice section** (no header). Which rows it holds is decided when the screen appears and when you return to it, never while you look at it; the catalog's days, which say whether the event is over, arrive just after the screen appears and are part of that first decision; a row's text updates in place. A row whose cause clears while you look stays and says so: "Nothing left to decide" / 「決めることはもうありません」 and "You can edit now" / 「編集できるようになりました」, which open nothing, and "Who owes whom · Nothing for you to settle" / 「精算・自分の精算はありません」, which still opens Who Owes Whom. Invite is the exception: it follows the member list as it is, because a new plan's member list arrives after the plan opens, and the row goes once someone joins.
-   - Unsent changes: `exclamationmark.icloud` + "Some changes weren't sent" / 「未送信の変更があります」 → Unsent changes (§5.19).
+   - Unsent changes: `exclamationmark.icloud` + "Some changes didn't reach your friends" / 「一部の変更がメンバーに届いていません」 → Unsent changes (§5.19).
    - Decide: `exclamationmark.triangle.fill` (orange) + "1 thing to decide" / 「決めることが1件」 → the Decide sheet for the oldest open decision (§5.7).
    - Can't edit yet: §8.1's reason, when edits are disabled.
    - Other Comiket: "This plan is for C105. Open the C105 catalog to see circle names and spaces." / 「このプランはC105用です。C105のカタログを開くとサークル名とスペースが表示されます。」 with a **Switch to C105** button.
@@ -621,13 +621,13 @@ Push from the people button or the title menu. Inline title "People and Settings
    - "Removed · 1" / 「外したメンバー・1」 (owner only, when any) → list "Removed" with "Removed on Aug 9" under each name and **Add Back** / 「戻す」 (`reinstateMember`, store L1286); footer "A person you add back sees the plan again and can edit it."
    - Last, while the plan is active: **Invite People…** / 「メンバーを招待…」 (`person.badge.plus`, accent text), a `NavigationLink` to Invite People (§5.14). No footer.
 3. **Notifications** / 「通知」: `Picker(.menu)` "For This Plan" / 「このプラン」: "Everything" / 「すべて」, "My Items and Decisions" / 「自分の分と決めること」, "Off" / 「オフ」 (§10, server preference). Footer: "Your inbox keeps everything either way." / 「どの設定でも受信箱にはすべて残ります。」 The section appears when the server stores the preference.
-   - **Some changes weren't sent** (only when the server refused a plan change, such as a rename while someone else renamed): one row per change ("Rename to “Summer run”", "Change who is in the plan"), each swiped to **Discard**; **Try Again** with the footer "Someone changed the plan at the same time." when that is why every change was refused; and **Discard All**. Archive Plan… is disabled until the list is empty.
+   - **Some changes didn't reach your friends** (only when the server refused a plan change, such as a rename while someone else renamed): one row per change ("Rename to “Summer run”", "Change who is in the plan"), each swiped to **Discard**; **Try Again** with the footer "Someone changed the plan at the same time." when that is why every change was refused; and **Discard All**. Archive Plan… is disabled until the list is empty.
 4. **Plan Tools**: "Activity" / 「アクティビティ」 → §5.17; "Who Owes Whom" / 「精算」 → §5.18, trailing "You owe ¥4,700" / 「4,700円の支払い」; "Export as Spreadsheet" / 「表計算ファイルに書き出す」 → share sheet with a CSV (§5.12.1); "Import Circle.ms Favorites" (when linked). Activity and Who Owes Whom appear with their screens.
 5. **Leave or archive**:
    - Owner: "Archive Plan…" / 「プランをアーカイブ…」, red text → confirmation "Archive Summer run?" / 「夏コミ買い出しをアーカイブしますか？」, "Nobody can edit it, and invite links stop working. You can reopen it later." / 「誰も編集できなくなり、招待リンクも無効になります。あとで再開できます。」 → `archivePlan`.
    - Editor: "Leave Plan…" / 「プランを抜ける…」, red text → confirmation "Leave Summer run? Your wants stay in the list, and items you were buying will need a buyer." / 「夏コミ買い出しを抜けますか？欲しい物はリストに残り、買う予定だった物は買う人未定に戻ります。」 (§10). Until the server has Leave Plan, an editor's People and Settings has no last section.
    - No footer: a sync line under the red Archive button read as part of the archive (owner feedback 2026-12-18).
-- Footer of Plan Tools: nothing while the plan is in sync; after that, "Last synced 10:48" / 「最終同期 10:48」, the moment it stopped being in sync in this launch; offline before any sync, the Plan screen's sync text.
+- Footer of Plan Tools: nothing while the plan is in sync; after that, "Shows the plan as of 10:48" / 「10:48時点のプランを表示しています」, the moment it stopped being in sync in this launch; offline before any sync, the Plan screen's sync text.
 - Confirmations here and on the Person page are alerts (Decision 72): Remove comes from a swipe, which a popover cannot point at.
 
 #### 5.12.1 Spreadsheet export
@@ -691,7 +691,7 @@ Push from the latest-activity row or People and Settings. It is the Profile inbo
 - Tap → Circle screen; a single-item group opens its Item sheet too; a decision opens the Decide sheet. Rows are marked read when they have been on screen for a second, by the group's event-ID range (batched `markNotificationRead`).
 - Pull to refresh.
 - Your own changes are not listed: the server never sends an event to the person who made it, and Activity reads only the inbox.
-- A "Needs a decision" line stays while the question is open and drops out once it is settled.
+- A "Your choice needed" line stays while the question is open and drops out once it is settled.
 - The Plan screen's latest-activity row (§5.2) shows the newest group that is not a question, from the last 24 hours; open questions are already counted by the decide notice above it.
 
 **Where a line opens.** A group opens the Item sheet when all its events are about one item, even across several wants of it; the Circle screen when they span items of one circle; the Decide sheet for an open question. A line that spans circles opens the first of them.
@@ -713,7 +713,7 @@ Push from the latest-activity row or People and Settings. It is the Profile inbo
 | circle | `circle.presence` | "Aoi added 4 circles" | 「Aoiが4サークルを追加」 |
 | notes | `circle.memo.splice` | "Hina edited the notes for 636GAMES" | 「Hinaが636GAMESのメモを編集」 |
 | decided | `*.resolve_parent`, a write that closes a disagreement, automatic resolutions | "Sora decided: Ren buys it"; "Combined two copies of QP:flapper" | 「Soraが決定：Renが買う」 |
-| needs decision | `shared_plan.conflict` still open | "Needs a decision: 新作カードゲーム" | 「決めることあり：新作カードゲーム」 |
+| needs decision | `shared_plan.conflict` still open | "Your choice needed: 新作カードゲーム" | 「選んでください：新作カードゲーム」 |
 
 **Pushes** are coalesced and name the item on the server (§10): "Ren bought 新刊セット ×3 at QP:flapper (1 for you)", one per actor, circle and short window, with `thread-id` per plan. The client sets nothing that would hide inbox history.
 
@@ -730,7 +730,7 @@ Push from People and Settings or the after-event notice. Arithmetic plus one dev
 
 ### 5.19 Unsent changes (recovery)
 
-Push from the notice row "Some changes weren't sent" (§5.2.4), which also shows at the local edit limit. Title "Unsent Changes" / 「未送信の変更」. An inset grouped list.
+Push from the notice row "Some changes didn't reach your friends" (§5.2.4), which also shows at the local edit limit. Title "Changes Not Shared" / 「共有できなかった変更」. An inset grouped list.
 
 - **What happened**, with the support code under it ("Support code: SP-SC-001" / 「サポートコード：SP-SC-001」) when the server gave one:
   - Refused: "These changes couldn't be sent to the plan. Your copy on this iPhone still has them." / 「この変更はプランに送信できませんでした。このiPhoneのコピーには残っています。」
@@ -739,8 +739,8 @@ Push from the notice row "Some changes weren't sent" (§5.2.4), which also shows
   - Local edit limit (1,000 unacknowledged operations): "This iPhone has 1,000 changes waiting. Connect to send them before making more." / 「送信待ちの変更が1,000件あります。続けるには接続して送信してください。」
   - Nothing unsent any more (the screen reached just as Try Again finished): "Everything on this iPhone was sent to the plan." / 「このiPhoneの変更はすべてプランに送信されました。」, with no actions.
 - "3 changes waiting" / 「送信待ちの変更：3件」 when any are pending.
-- **Try Again** / 「もう一度送る」 (`arrow.clockwise`, a progress view while it runs) → `rebaseUnsyncedContent(planID:now:)`. **Export a Copy** / 「コピーを書き出す」 (`square.and.arrow.up`) → a `ShareLink` of the store's recovery document as a JSON file named "Summer Run unsent changes" / 「Summer Run 未送信の変更」; a failure to build it shows in the section footer. Try Again appears only when the store can rebuild this copy.
-- **Discard My Unsent Changes…** / 「送信できなかった変更を破棄…」 (red, its own section; confirmation "Discard your unsent changes?" / 「送信できなかった変更を破棄しますか？」 with "The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them." and **Discard Changes**) → `discardUnsyncedContentAndRebootstrap(planID:)`.
+- **Try Again** / 「もう一度送る」 (`arrow.clockwise`, a progress view while it runs) → `rebaseUnsyncedContent(planID:now:)`. **Export a Copy** / 「コピーを書き出す」 (`square.and.arrow.up`) → a `ShareLink` of the store's recovery document as a JSON file named "Summer Run – my changes" / 「Summer Run 自分の変更」; a failure to build it shows in the section footer. Try Again appears only when the store can rebuild this copy.
+- **Discard My Changes…** / 「自分の変更を破棄…」 (red, its own section; confirmation "Discard your changes?" / 「自分の変更を破棄しますか？」 with "The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them." and **Discard Changes**) → `discardUnsyncedContentAndRebootstrap(planID:)`.
 - The screen closes by itself once nothing is unsent, and the notice goes with it at once, even while the board waits for the member list of the fresh sync session that Try Again starts; the other notices are decided again when the board is back.
 
 ### 5.20 Map
@@ -813,7 +813,7 @@ When editing is not possible, verbs, ticks and Me Too are off, and the reason sh
 | Cause | Text |
 |---|---|
 | This device has never connected since joining | "Connect once to start editing" / 「編集を始めるには一度接続してください」 |
-| Unsent changes in recovery | "Send or discard unsent changes first" / 「未送信の変更を送るか破棄してください」 |
+| Unsent changes in recovery | "Share or discard your earlier changes first" / 「先に、前の変更を共有するか破棄してください」 |
 | 1,000 unsent changes | "Connect to send 1,000 waiting changes" / 「送信待ちの1,000件を送るには接続してください」 |
 | Archived plan | "Archived. Only Mika can reopen it." |
 | A circle being combined (§3.6) | Nothing in the row: the status stays and the controls are dimmed. A tap or the Item sheet says "This circle is being combined. Try again in a moment." / 「このサークルはまとめている途中です。少し待ってからもう一度お試しください。」 |
@@ -830,7 +830,7 @@ Shown in the navigation subtitle (iOS 26), the iOS 18 sync glyph's popover, and 
 | connected, changes pending for 3 s or more | "Saving…" / 「保存中…」 | none |
 | connecting / reconnecting with pending changes | "Offline · 3 changes will send later" / 「オフライン・3件の変更はあとで送信」 | `icloud.slash` |
 | connecting / reconnecting, nothing pending | "Offline" / 「オフライン」 | `icloud.slash` |
-| quarantined | "Some changes weren't sent" / 「未送信の変更があります」 | `exclamationmark.icloud` |
+| quarantined | "Some changes didn't reach your friends" / 「一部の変更がメンバーに届いていません」 | `exclamationmark.icloud` |
 
 ### 8.3 Errors
 
@@ -976,7 +976,7 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 91. **The Person page reads from your side.** Its rows carry your tick and verbs, so statuses written from the other person's side would describe actions you cannot take.
 92. **People and Settings has no leading glyphs in the People section.** With glyphs, "Link Works Until" and its value broke onto two lines at 402 pt; without them the rows line up with the member faces.
 93. **Plan changes the server refused are listed in People and Settings.** They are the plan's own data (a rename, an archive, a membership change); a list there is where the owner looks for them, and Discard and Try Again need a place.
-94. **The Plan Tools footer says nothing while the plan is in sync and "Last synced" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches. "Up to date" / 「最新の状態です」 under Archive Plan… read as a word about the archive (owner feedback 2026-12-18), and a plan in sync needs no line.
+94. **The Plan Tools footer says nothing while the plan is in sync and "Shows the plan as of" with the moment it stopped.** The time a plan became synchronized says nothing about how fresh it is an hour later, and the store keeps no sync time across launches. "Up to date" / 「最新の状態です」 under Archive Plan… read as a word about the archive (owner feedback 2026-12-18), and a plan in sync needs no line.
 95. **The Invite notice follows the member list as it is.** A new plan's member list arrives after the plan opens, so a row decided on appear would never show on the plan that needs it most; the row only ever goes away while you look, when someone joins.
 96. **The Join sheet names no inviter and no member count.** The invitation preview returns only the plan's name, Comiket and expiry; faces and a count would need the server change in §10, and an invented line would be wrong.
 97. **Join dismisses as soon as the request is saved, and the tab opens the plan when it arrives.** Acceptance goes through the outbox, so it survives a lost connection; waiting in the sheet for the server would keep a spinner up for something that is already certain to happen.
@@ -1089,3 +1089,4 @@ Badge placement and Leave Plan need no AGENTS change: AGENTS keeps the inbox in 
 203. **Sold Out is a grey capsule beside the next step, and marking asks once.** As a section at the bottom of the list it was out of sight, and a swipe marked an item sold out with no word, which stops friends from buying it (owner feedback 2026-12-18). The question costs one tap; Undo stays for the rest.
 204. **Invite People is its own page.** The link, its expiry and the stop buttons sat above the people in People and Settings, and the title menu had Invite People… and People and Settings opening the same screen (owner feedback 2026-12-18). People and Settings now lists people, then one row to Invite People.
 205. **Add to Plan is lime; Favorite is never lime.** Both buttons looked the same, and Favorited took the lime fill, so the plan action did not stand out on the page where friends add circles (owner feedback 2026-12-18).
+206. **No text names an internal state.** 未送信, 送信待ち, 最終同期, 競合 and 決めることあり told a first-time attendee nothing (owner feedback 2026-12-18, #109 W7.4). Changes that did not reach friends say so (「メンバーに届いていません」, 「共有できなかった変更」); the Plan Tools footer says which moment the plan shows; an open question says 「選んでください」, and a row whose question has no name says that friends' changes differ.

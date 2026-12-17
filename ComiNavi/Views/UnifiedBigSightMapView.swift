@@ -877,7 +877,7 @@ final class UnifiedMapHostView: UIView {
         configuration.baseForegroundColor = .label
         configuration.cornerStyle = .capsule
         compassButton.configuration = configuration
-        compassButton.accessibilityLabel = String(localized: "Align map to venue grid")
+        compassButton.accessibilityLabel = String(localized: "Turn map to match the halls")
         compassButton.accessibilityIdentifier = "map-compass-button"
         compassButton.translatesAutoresizingMaskIntoConstraints = false
         addSubview(compassButton)
@@ -1733,12 +1733,12 @@ final class UnifiedMapHostView: UIView {
     private func updateCompassAccessibility() {
         switch compassState {
         case .north:
-            compassButton.accessibilityLabel = String(localized: "Align map to venue grid")
+            compassButton.accessibilityLabel = String(localized: "Turn map to match the halls")
         case .gridAligned, .free:
             compassButton.accessibilityLabel = String(localized: "Reset map to north")
         }
         compassButton.accessibilityValue = compassState == .gridAligned
-            ? String(localized: "Grid aligned")
+            ? String(localized: "Matches the halls")
             : nil
     }
 
@@ -1796,8 +1796,8 @@ final class UnifiedMapHostView: UIView {
             accessibilityScope = scope
             mapView.accessibilityLabel =
                 scope == .campus
-                ? String(localized: "Tokyo Big Sight unified campus map")
-                : String(localized: "Interactive unified venue map")
+                ? String(localized: "Tokyo Big Sight map")
+                : String(localized: "Venue map")
             // The proxies only mark the scope for UI automation. They carry
             // no label, so assistive technology meets one map canvas, not two.
             campusAccessibilityProxy.isHidden = scope != .campus
@@ -2679,7 +2679,7 @@ final class UnifiedBigSightScene: SKScene {
         } else {
             summary = String(
                 localized:
-                    "Zoom \(zoom) times, \(artworkCount) circle images, \(favoriteCount) favorites, \(primarySharedPlanCircleCount) primary plan circles"
+                    "Zoom \(zoom) times, \(artworkCount) circle images, \(favoriteCount) favorites, \(primarySharedPlanCircleCount) circles in your plan"
             )
         }
         if let locatedUserSummary {
