@@ -69,6 +69,11 @@ struct MapChromeFrames: Equatable {
         )
     }
 
+    /// The callout card in map coordinates, or zero while none is open.
+    var calloutInMap: CGRect {
+        hasMap && !callout.isEmpty ? local(callout).integral : .zero
+    }
+
     /// Rects that markers must not sit under, in map coordinates.
     var obstacles: [CGRect] {
         guard hasMap else { return [] }
@@ -105,7 +110,16 @@ final class MapScreenState {
     var gpsSession: GPSLocationSession?
     var locationBeforeManualPicker: LocatedMapUser?
     var isMapLegendExpanded = true
-    var selectedEventFeatureIDs: [String] = []
+    var selectedEventFeatureIDs: [String] = [] {
+        didSet {
+            if let focused = focusedEventFeatureID, !selectedEventFeatureIDs.contains(focused) {
+                focusedEventFeatureID = nil
+            }
+        }
+    }
+    /// The row of the callout's time line that the user tapped: the map
+    /// outlines only that feature (cominavi/cominavi#106 W2.1, W4.2).
+    var focusedEventFeatureID: String?
     /// The base map facility group that the user tapped on the vector map.
     var selectedVenueFacilityIDs: [String] = []
     /// The base map facilities that a closed area hides now.
@@ -179,6 +193,17 @@ final class MapScreenState {
         }
     }
 
+
+    /// What the map outlines (`VectorVenueStyle.Selection`): the open
+    /// callout's features, or the one row of its time line that the user
+    /// tapped. The style filters leave out what the level, day and time
+    /// do not draw, as the callout does.
+    var mapSelection: VectorVenueStyle.Selection {
+        VectorVenueStyle.Selection(
+            eventFeatureIDs: focusedEventFeatureID.map { [$0] } ?? selectedEventFeatureIDs,
+            facilityIDs: selectedVenueFacilityIDs
+        )
+    }
 
     /// The query survives closing search, but matches only highlight the
     /// map while search is open.

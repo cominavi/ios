@@ -397,6 +397,20 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   script breaks at the space nearest its middle: "スターバックス" over
   "コーヒー", not "スターバック" over "ス コーヒー". The callout and
   VoiceOver read the whole name.
+- The open callout's features are outlined in the app's accent colour
+  (cominavi/cominavi#106 W2.1), by four layers that the app adds to the style
+  (`VectorVenueStyle.withSelectionLayers`): `venue-selection-event-line`
+  along an area, a queue or a route (over the tables, under the routes, so
+  a route keeps its colour inside the outline), `venue-selection-hall` along
+  a hall with a purpose, and `venue-selection-entrance` and
+  `venue-selection-facility`, rings under an entrance's dot, a first-aid
+  room's icon (which covers a small room's outline) and a facility's icon. They are lines and circles, not symbols, and are hidden while no
+  callout is open, so they cost nothing then. Their filter is the class
+  filter for the level and day, and the selected ids; a selection change
+  sets only these four filters. A tap on a row of the callout's time line
+  outlines only that feature. When the card covers the tapped place, the
+  camera moves it up between the top chrome and the card, at the same zoom
+  (`UnifiedBigSightScene.reveal`); a place clear of the card stays.
 - Kana and kanji draw with the device font (`localIdeographFontFamily` on the
   web, the default on iOS). Latin glyphs come from the base style's glyph
   server; the app bundles the ranges that venue labels need (`0-255`,
