@@ -697,12 +697,9 @@ final class MapScreenModel {
         mapID: Int? = nil
     ) -> LocatedMapUser? {
         let targetMapID = mapID ?? selectedMapID
-        let placement =
-            campusScene?.venues.first { venue in
-                venue.id == targetMapID && venue.scene.tableByID[table.id] == table
-            } ?? standalonePlacement(mapID: targetMapID, table: table)
-        guard let placement
-        else {
+        guard let placement = campusScene?.venues.first(where: { venue in
+            venue.id == targetMapID && venue.scene.tableByID[table.id] == table
+        }) else {
             return nil
         }
 
@@ -723,24 +720,6 @@ final class MapScreenModel {
         )
         locateUser(user)
         return user
-    }
-
-    private func standalonePlacement(
-        mapID: Int,
-        table: CatalogMapTable
-    ) -> BigSightVenuePlacement? {
-        guard let scene,
-            scene.id == CatalogMapScene.ID(day: selectedDay, mapID: mapID),
-            scene.tableByID[table.id] == table,
-            let campus = BigSightCampusLayout.make(
-                eventNumber: eventNumber,
-                day: selectedDay,
-                halls: halls,
-                scenes: [mapID: scene],
-                placement: placementSource
-            )
-        else { return nil }
-        return campus.venues.first
     }
 
     func select(circle: CatalogMapCircle) {
@@ -958,11 +937,9 @@ final class MapScreenModel {
     func pinSelectionAsDestination() {
         guard let selection else { return }
         let table = selection.table
-        let placement =
-            campusScene?.venues.first { venue in
-                venue.scene.id.day == selectedDay && venue.scene.tableByID[table.id] == table
-            } ?? standalonePlacement(mapID: selectedMapID, table: table)
-        guard let placement else { return }
+        guard let placement = campusScene?.venues.first(where: { venue in
+            venue.scene.id.day == selectedDay && venue.scene.tableByID[table.id] == table
+        }) else { return }
         let venue = WhereAmIVenueOption(
             displayName: halls.first(where: { $0.externalMapId == placement.id })
                 .map(BigSightVenue.localizedHallName(for:))

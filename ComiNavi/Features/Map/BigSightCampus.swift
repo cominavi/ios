@@ -833,9 +833,6 @@ enum BigSightCampusLayout {
     static let metersPerMapPoint: CGFloat = 1.8 / 40
     static let mapBoundaryPaddingMeters: CGFloat = 70
     static let additionalNorthBoundaryMeters: CGFloat = 100
-    static let westHallGridAlignedCameraRotation = MapCameraMath.nearestQuarterTurnEquivalent(
-        -degreesToRadians(westHallBaseRotationDegrees)
-    )
 
     private static let westHallBaseRotationDegrees: CGFloat = 146.97977914964463
 

@@ -20,14 +20,14 @@ struct MapCanvasLayer: View {
             // network: `ContentView` refreshes it at launch and on each
             // return to the foreground.
             .task(id: state.eventLayerComiketNo) {
-                guard state.usesVectorMap else { return }
+                guard state.hasVenueMap else { return }
                 EventLayerStore.shared.load(comiketNo: state.eventLayerComiketNo)
             }
             .task { UnifiedMapHostView.prewarmChrome() }
             // While the catalog opens, compose the vector style off the
             // main thread, so the map does not compose it when it appears.
-            .task(id: state.usesVectorMap) {
-                guard state.usesVectorMap else { return }
+            .task(id: state.hasVenueMap) {
+                guard state.hasVenueMap else { return }
                 VectorVenueStyle.prewarm(UnifiedMapAppearance(colorScheme))
             }
             .onChange(of: state.eventLayer?.publishedAt) {
@@ -53,7 +53,6 @@ struct MapCanvasLayer: View {
         ZStack {
             if let campus = model.campusScene {
                 UnifiedBigSightMapView(
-                    usesVectorBaseMap: state.usesVectorMap,
                     campus: campus,
                     scope: model.scope,
                     selectedMapID: model.selectedMapID,
@@ -116,44 +115,6 @@ struct MapCanvasLayer: View {
                     overviewChromeInsets: state.chromeFrames.viewportInsets,
                     chromeObstacles: state.chromeFrames.obstacles
                 )
-                // The map reads the mode when it is created, so a catalog
-                // with the other mode gets a new map.
-                .id(state.usesVectorMap)
-                .allowsHitTesting(model.phase == .ready)
-            } else if let scene = model.scene {
-                InteractiveMapCanvas(
-                    scene: scene,
-                    selectedTableID: model.selection?.table.id,
-                    circlePlacements: model.visibleCirclePlacements,
-                    circleArtwork: model.visibleCircleArtwork,
-                    searchMatches: state.isSearchHighlightActive
-                        ? model.searchMatches.filter { $0.mapID == scene.id.mapID }
-                        : [],
-                    searchActive: state.isSearchHighlightActive,
-                    genrePlacements: model.genrePlacements,
-                    bookmarks: Array(model.favoriteBookmarks.values),
-                    primarySharedPlanCircles: model.primarySharedPlanCircles,
-                    locatedUser: model.locatedUser,
-                    locationFocusBottomInset: currentLocationMapBottomInset,
-                    onViewportChange: model.updateViewport,
-                    onCameraRotationChange: { rotation in
-                        state.mapRotation = rotation
-                    },
-                    onSelect: model.select(table:preferredSubspace:),
-                    onSelectLocatedUser: {
-                        state.showsCurrentLocation = true
-                    },
-                    onLocate: { point, table, subspace in
-                        state.activateManualLocationModeForMapPress()
-                        if model.locateUser(
-                            at: point,
-                            nearest: table,
-                            subspace: subspace
-                        ) != nil {
-                            state.showsCurrentLocation = true
-                        }
-                    }
-                )
                 .allowsHitTesting(model.phase == .ready)
             } else if case .failed(let message) = model.phase {
                 ContentUnavailableView {
@@ -161,13 +122,16 @@ struct MapCanvasLayer: View {
                 } description: {
                     Text(message)
                 } actions: {
-                    Button {
-                        model.load()
-                    } label: {
-                        LucideLabel("Try Again", icon: "arrow.clockwise")
+                    // A Comiket with no map has nothing to retry.
+                    if state.hasVenueMap {
+                        Button {
+                            model.load()
+                        } label: {
+                            LucideLabel("Try Again", icon: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("map-retry-button")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("map-retry-button")
                 }
             } else {
                 MapLoadingView(

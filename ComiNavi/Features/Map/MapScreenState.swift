@@ -144,13 +144,13 @@ final class MapScreenState {
 
     /// Whether the map can place this catalog's venue: the app has its
     /// registration (`TableRegistration`).
-    var usesVectorMap: Bool {
+    var hasVenueMap: Bool {
         model.levelResolver != nil
     }
 
     /// The event layer of a Comiket that has a map.
     var eventLayer: EventLayer? {
-        guard usesVectorMap else { return nil }
+        guard hasVenueMap else { return nil }
         return EventLayerStore.shared.layer(comiketNo: eventLayerComiketNo)
     }
 
