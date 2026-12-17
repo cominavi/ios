@@ -1246,9 +1246,12 @@ def build(osm_path, paths_path, node_shifts=True):
             name={"ja": ja, "en": en}, source=osm_source(way_id, note), checkedOn=CHECKED_ON))
 
     features.insert(0, feature(
-        site_polygon(building_rings + hall_rings + walkway_rings), id="site.bigsight", **{"class": "site"}, levels=[1, 2, 4],
+        site_polygon(building_rings + hall_rings + walkway_rings + SITE_GROUND),
+        id="site.bigsight", **{"class": "site"}, levels=[1, 2, 4],
         name={"ja": "東京ビッグサイト", "en": "Tokyo Big Sight"},
-        source={"kind": "aerial", "url": AERIAL_URL, "note": "Envelope of the exhibition buildings and their decks"},
+        source={"kind": "aerial", "url": AERIAL_URL,
+                "note": "Envelope of the exhibition buildings and their decks, and the ground north of "
+                        "the Conference Tower up to the sidewalk of 豊洲有明線 (OpenStreetMap way 381863136)"},
         checkedOn=CHECKED_ON))
 
     features.extend(labels)
@@ -1284,6 +1287,32 @@ def add_wall_bearings(features):
                     if best is None or distance < best[0]:
                         best = (distance, dx, dy)
         props["wallBearing"] = round(math.degrees(math.atan2(best[1], best[2]))) % 180
+
+
+# The venue's ground north of the Conference Tower: from the Entrance Plaza
+# and the Conference Tower up to the sidewalk of 豊洲有明線 (OpenStreetMap way
+# 381863136), between Yagura Bridge and the walkway from the Connecting
+# Bridge. No building or deck reaches into it, so without it the site has a
+# notch there, and the street map's garden, footpaths and a second, offset
+# outline of the walkway showed through on every floor
+# (cominavi/cominavi#104 W4.4, W4.5). The map covers it as plain site ground:
+# no source says which way across the garden is open (research R2).
+SITE_GROUND = [
+    [
+        (139.79518, 35.63129),  # the walkway from the Connecting Bridge, north end
+        (139.79506, 35.63056),  # its west side, down to the Entrance Hall
+        (139.79451, 35.63080),  # the Conference Tower, north side
+        (139.79379, 35.63092),
+        (139.79345, 35.63073),  # Yagura Bridge, east side
+        (139.79321, 35.63104),  # where the sidewalk passes under Yagura Bridge
+        (139.79353, 35.63120),  # the sidewalk (way 381863136), eastward
+        (139.79376, 35.63132),
+        (139.79413, 35.63152),
+        (139.79431, 35.63161),
+        (139.79446, 35.63170),
+        (139.79465, 35.63180),
+    ],
+]
 
 
 def site_polygon(rings):
