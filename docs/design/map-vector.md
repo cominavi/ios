@@ -38,7 +38,7 @@ Every feature in the base map and the event layer has these properties.
 | `levels` | array of integers from `1`, `2`, `4`, at least one | `[4]` | The levels on which the feature exists. Stairs, escalators and elevators list every level they join. |
 | `name` | object of language to string; `ja` and `en` required when present | `{"ja": "西3ホール", "en": "West Hall 3"}` | Shown text. Other keys: `ko`, `zh-Hans`, `zh-Hant`. The app falls back to `en`, then `ja`. |
 | `source` | object, required | see below | Where the feature comes from. |
-| `checkedOn` | string, `YYYY-MM-DD`, required | `"2026-12-08"` | The date a person last checked the feature against its source. |
+| `checkedOn` | string, `YYYY-MM-DD`, required | `"2026-12-08"` | The date a person last checked the feature against its source. The map data credits use it; the callout does not show it. |
 
 `source` has a `kind` and either a `url`, or a `document` and a `page`:
 
@@ -52,6 +52,10 @@ Every feature in the base map and the event layer has these properties.
 A `url` is an absolute `https` URL with a host.
 
 Example: `{"kind": "official", "url": "https://www.bigsight.jp/english/download/pdf/bigsight_map_color_e.pdf", "page": 1, "note": "West Hall 4F escalators"}`.
+
+A `note` is for the people who check the data: it says how the feature was
+mapped. The callout shows the source and its link, never the note
+(cominavi/cominavi#106 W4.2).
 
 ## Levels
 
@@ -212,7 +216,7 @@ The file is a GeoJSON FeatureCollection with these members at the top:
 | `schemaVersion` | integer | `1` | The app ignores a file with a higher version than it knows. |
 | `comiketNo` | integer | `109` | |
 | `publishedAt` | date-time | `"2026-12-20T09:00:00+09:00"` | When this version of the file was made. Used to pick the newer of cache and snapshot. |
-| `informationAsOf` | date | `"2026-12-18"` | The date of the newest official information in the file. An event feature's callout and the map data credits show it with "Staff directions on the day take priority"; the map canvas does not. |
+| `informationAsOf` | date | `"2026-12-18"` | The date of the newest official information in the file. An event feature's callout and the map data credits show it with "Staff directions on the day take priority"; the map canvas does not. It is the only date in the callout (cominavi/cominavi#106 W2.2). |
 | `days` | `[{day, date}]` | `[{"day": 1, "date": "2026-12-29"}]` | |
 | `tickets` | `[{id, name, entryTime?, source, checkedOn}]` | `{"id": "am", "name": {"ja": "午前入場券", "en": "Morning entry"}, "entryTime": "10:30"}` | The ticket types that features refer to. |
 | `pending` | `[{what, expectedBy?}]` | `{"what": "Station-to-queue routes", "expectedBy": "2026-12-20"}` | What is not yet published. Not drawn. |

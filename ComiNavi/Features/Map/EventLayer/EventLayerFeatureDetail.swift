@@ -14,14 +14,15 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
     let tickets: [String]
     /// The event days and the time window, e.g. "Day 1, 2 · 10:30–16:30".
     let when: String?
-    /// The source: its site or document and page, and its note.
+    /// The source: its site or document and page. The callout shows no
+    /// source note: a note says how the feature was mapped, for the people
+    /// who check the data, not for the attendee (cominavi/cominavi#106 W4.2).
     let source: String
-    let sourceNote: String?
     let sourceURL: URL?
-    /// `YYYY-MM-DD`, as the file has it.
+    /// `YYYY-MM-DD`, as the file has it. The callout does not show it: one
+    /// date, the layer's `information`, is enough (cominavi/cominavi#106
+    /// W2.2); the map data credits keep it.
     let checkedOn: String
-    /// `checkedOn` for people, e.g. "Dec 6, 2026" or "2026/12/06".
-    let checkedOnText: String
     /// For an event layer feature: the date of the layer's official
     /// information and that staff directions on the day take priority
     /// (`EventLayerFeatures.informationText`). Nil for a base map facility.
@@ -34,10 +35,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         tickets: [String] = [],
         when: String?,
         source: String,
-        sourceNote: String?,
         sourceURL: URL?,
         checkedOn: String,
-        checkedOnText: String,
         information: String? = nil
     ) {
         self.id = id
@@ -46,10 +45,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         self.tickets = tickets
         self.when = when
         self.source = source
-        self.sourceNote = sourceNote
         self.sourceURL = sourceURL
         self.checkedOn = checkedOn
-        self.checkedOnText = checkedOnText
         self.information = information
     }
 
@@ -70,10 +67,8 @@ struct EventLayerFeatureDetail: Equatable, Identifiable {
         tickets = EventLayerFeatures.ticketLines(feature.tickets, layer: layer, language: language)
         when = Self.whenText(feature, layer: layer)
         source = Self.sourceText(feature.source)
-        sourceNote = feature.source.note.flatMap { $0.isEmpty ? nil : $0 }
         sourceURL = feature.source.link
         checkedOn = feature.checkedOn
-        checkedOnText = EventLayerFeatures.dateText(feature.checkedOn, locale: locale)
         information = EventLayerFeatures.informationText(asOf: layer.informationAsOf, locale: locale)
     }
 
