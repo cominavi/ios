@@ -43,6 +43,10 @@ reference device is an iPhone 17 Pro.
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture                 # all 77 states, en/ja/zh-Hans, light and dark
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states M22,C1 --languages en --appearances light
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --test testMapSearch --no-build
+# The visual sweep (cominavi/cominavi#110): all five app languages
+COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states M --languages en,ja,zh-Hans,zh-Hant,ko
+# The sweep's own Map states (BaselineMapSweepStates.swift, M46-M68): event layer, table zoom, each callout
+COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states @sweep --languages en,ja,zh-Hans,zh-Hant,ko
 # Layout extras: light only, layout-sensitive states only
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states @layout --appearances light --content-size AccessibilityXL
 COMINAVI_SIM_UDID=<duo-udid> Scripts/uikit-baseline/capture --states @layout --appearances light

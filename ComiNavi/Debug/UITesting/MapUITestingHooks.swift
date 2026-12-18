@@ -23,6 +23,9 @@ import SwiftUI
 ///   so "Loading circles…" in the circle sheet can be photographed.
 /// - `-cominavi-ui-testing-day <n>`: the event day at launch, instead of the
 ///   remembered one.
+/// - `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>`: the camera at
+///   launch, its centre and its zoom as a multiple of the campus limit
+///   (12 is table zoom), so a capture reaches any place without a pinch.
 enum MapUITestingHooks {
     // MARK: Day (hook F)
 
@@ -189,6 +192,41 @@ enum MapUITestingHooks {
     static func takeSheetDetent() -> PresentationDetent? {
         defer { pendingSheetDetent = nil }
         return pendingSheetDetent
+    }
+
+    // MARK: Camera (hook G)
+
+    struct Camera {
+        let coordinate: GeographicCoordinate
+        /// A multiple of the campus limit, as `zoomFactor` in the map.
+        let zoomFactor: CGFloat
+    }
+
+    /// `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>`.
+    static var camera: Camera? {
+        guard let value = value(of: "-cominavi-ui-testing-map-camera") else { return nil }
+        let parts = value.split(separator: ",", omittingEmptySubsequences: false)
+            .compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 3, parts.allSatisfy(\.isFinite),
+            (-90...90).contains(parts[0]), (-180...180).contains(parts[1]), parts[2] >= 1
+        else {
+            invalid("-cominavi-ui-testing-map-camera", value)
+        }
+        return Camera(
+            coordinate: GeographicCoordinate(latitude: parts[0], longitude: parts[1]),
+            zoomFactor: CGFloat(parts[2])
+        )
+    }
+
+    @MainActor private static var hasPlacedCamera = false
+
+    /// The camera of `-cominavi-ui-testing-map-camera`, once: the map's
+    /// first fit after its campus loaded takes it.
+    @MainActor
+    static func takeCamera() -> Camera? {
+        guard !hasPlacedCamera, let camera else { return nil }
+        hasPlacedCamera = true
+        return camera
     }
 
     // MARK: Map phase (hook D)

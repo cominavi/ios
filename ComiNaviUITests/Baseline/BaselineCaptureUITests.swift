@@ -42,6 +42,9 @@ final class BaselineCaptureUITests: XCTestCase {
     func testMapLoading() throws { try capture(.mapLoading) }
 
     @MainActor
+    func testMapSweep() throws { try capture(.mapSweep) }
+
+    @MainActor
     func testCircleBasics() throws { try capture(.circleBasics) }
 
     @MainActor

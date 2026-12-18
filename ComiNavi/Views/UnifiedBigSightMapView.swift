@@ -3428,6 +3428,23 @@ final class UnifiedBigSightScene: SKScene {
         if !hasFittedInitialCamera { hallBadgeFade.reset() }
         hasFittedInitialCamera = true
         applyLevelOfDetail()
+        #if DEBUG
+            // After this update: the scope that `update(...)` sets later in
+            // the same call would undo the hall the camera lands in.
+            if !campus.venues.isEmpty, let camera = MapUITestingHooks.takeCamera() {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    let campusPoint = BigSightCampusLayout.project(camera.coordinate)
+                    animateCamera(
+                        position: UnifiedMapProjection.scenePoint(fromCampus: campusPoint),
+                        scale: minimumCameraScale / camera.zoomFactor,
+                        rotation: 0,
+                        animated: false,
+                        updatesSemanticScope: true
+                    )
+                }
+            }
+        #endif
     }
 
     private func focusCampus(animated: Bool) {

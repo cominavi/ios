@@ -41,10 +41,10 @@ struct BaselineConfiguration {
                 .filter { !$0.isEmpty }
         }
         let languageTokens = list("BASELINE_LANGUAGES")
-        let languages = try (languageTokens.isEmpty ? BaselineLanguage.allCases.map(\.rawValue) : languageTokens)
+        let languages = try (languageTokens.isEmpty ? BaselineLanguage.defaults.map(\.rawValue) : languageTokens)
             .map { token in
                 guard let language = BaselineLanguage(rawValue: token) else {
-                    throw SnapshotDriver.Failure("BASELINE_LANGUAGES: unknown language \(token); use en, ja, zh-Hans")
+                    throw SnapshotDriver.Failure("BASELINE_LANGUAGES: unknown language \(token); use en, ja, zh-Hans, zh-Hant, ko")
                 }
                 return language
             }
@@ -77,6 +77,13 @@ struct BaselineConfiguration {
     }
 
     func selects(_ state: BaselineState) -> Bool {
+        // The sweep's states are outside the 77: only `@sweep` or a token
+        // longer than the bare `M` (M5, M46-sweep-campus-event) picks them.
+        if state.group == .mapSweep {
+            return stateFilter.contains { token in
+                token == "@sweep" || (token.count > 1 && state.id.hasPrefix(token))
+            }
+        }
         guard !stateFilter.isEmpty else { return true }
         return stateFilter.contains { token in
             token == "@layout" ? state.layoutSensitive : state.id == token || state.id.hasPrefix(token)

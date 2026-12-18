@@ -20,9 +20,11 @@
 #   --label <label>         appended to the default output folder name
 #   --out <dir>             output folder (overrides the default)
 #   --states <list>         comma-separated ids or id prefixes (M22, C1,
-#                           M22-map-sheet-ab), or @layout for the
-#                           layout-sensitive states; default: all 77
-#   --languages <list>      en,ja,zh-Hans (default: all three)
+#                           M22-map-sheet-ab), @layout for the
+#                           layout-sensitive states, or @sweep for the visual
+#                           sweep's Map states (M46-M68, never in the
+#                           default); default: all 77
+#   --languages <list>      en,ja,zh-Hans,zh-Hant,ko (default: en,ja,zh-Hans)
 #   --appearances <list>    light,dark (default: both)
 #   --content-size <name>   a UIContentSizeCategory name, such as
 #                           AccessibilityXL; default: L, passed explicitly
