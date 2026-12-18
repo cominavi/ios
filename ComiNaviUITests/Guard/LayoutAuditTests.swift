@@ -320,7 +320,8 @@ final class LayoutAuditTests: XCTestCase {
 
     func testAStringItsTranslationKeepsIsNotUntranslated() throws {
         let tree = app([AuditNode("StaticText", "Circle.ms", frame: rect(16, 100, 160, 22))])
-        XCTAssertEqual(findings(tree, language: "ja", strings: try strings()), [])
+        let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
+        XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
     }
 
     /// cominavi/cominavi#110 map-4 and map-6: a place name from the map
@@ -358,7 +359,8 @@ final class LayoutAuditTests: XCTestCase {
         ])
         XCTAssertEqual(findings(tree, language: "en", strings: try strings()).map(\.rule), [.untranslated, .untranslated])
         XCTAssertEqual(findings(tree, language: "zh-Hant", strings: try strings()).map(\.rule), [.untranslated])
-        XCTAssertEqual(findings(tree, language: "ja", strings: try strings()), [])
+        let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
+        XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
     }
 
     func testAnUnfilledPlaceholderIsARawKey() throws {
@@ -384,6 +386,22 @@ final class LayoutAuditTests: XCTestCase {
         )
         XCTAssertEqual(LayoutGuardAllowlist.split([finding], state: "M01-x", entries: [entry]).kept, [])
         XCTAssertEqual(LayoutGuardAllowlist.split([finding], state: "C01-x", entries: [entry]).kept, [finding])
+    }
+
+    /// C09 in ko: the scenario plan's name inside the button's sentence.
+    /// C26: a long post clamps under its More toggle. A cut X handle stays.
+    func testTheAllowlistExcusesScenarioDataAndClampedPosts() {
+        let plan = AuditFinding(
+            rule: .untranslated, element: "Button #circle-plan-open \"Day 1 West에서 열기\"", other: nil,
+            detail: "\"Day %@\" is English; the ko catalog has its own text"
+        )
+        let post = AuditFinding(
+            rule: .truncated, element: "UILabel #shinagaki-post-text-scenario-9721-2 \"夏コミ\"", other: nil, detail: ""
+        )
+        let handle = AuditFinding(rule: .truncated, element: "UILabel #circle-x-profile-row \"@kasei_428\"", other: nil, detail: "")
+        XCTAssertEqual(LayoutGuardAllowlist.split([plan], state: "C09-plan").kept, [])
+        XCTAssertEqual(LayoutGuardAllowlist.split([post], state: "C26-data").kept, [])
+        XCTAssertEqual(LayoutGuardAllowlist.split([handle], state: "C01-bare").kept, [handle])
     }
 
     // MARK: Declarations

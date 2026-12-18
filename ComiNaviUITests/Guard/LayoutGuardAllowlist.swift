@@ -29,14 +29,31 @@ enum LayoutGuardAllowlist {
     }
 
     static let entries: [Entry] = scenarioPlanNames.map { name in
+        // The name alone or inside a sentence ("Day 1 West에서 열기").
         Entry(
-            rule: .untranslated, states: [], element: "\"\(name)\"", other: nil,
+            rule: .untranslated, states: [], element: name, other: nil,
             reason: "a plan's name in the scenarios (docs/agent-debugging.md): people type it, the app never translates it"
         )
-    }
+    } + scenarioTags.map { tag in
+        Entry(
+            rule: .untranslated, states: ["C"], element: "\"\(tag)\"", other: nil,
+            reason: "a tag of the scenario circle (ScenarioEnrichment): tags are the circle's own words"
+        )
+    } + [
+        Entry(
+            rule: .truncated, states: ["C24"], element: "A remarkably long tag", other: nil,
+            reason: "the scenario's tag that is made too long for the card, to show that it truncates"
+        ),
+        Entry(
+            rule: .truncated, states: ["C"], element: "#shinagaki-post-text-", other: nil,
+            reason: "a long post clamps at four lines under a More toggle (CircleShinagakiSectionView)"
+        ),
+    ]
 
     /// The plan names of the debug scenarios.
     static let scenarioPlanNames = ["Day 1 West", "Day 2 Sweets", "Day 2 Kabe", "C104 trial", "Summer Run"]
+    /// The English tags of the scenario circle with more than one word.
+    static let scenarioTags = ["Rhythm games", "Full color", "Fan art", "Free paper"]
 
     static func split(
         _ findings: [AuditFinding],

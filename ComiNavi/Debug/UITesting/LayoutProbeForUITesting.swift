@@ -175,8 +175,9 @@ enum LayoutProbeForUITesting {
         // "タ"). Japanese may break between kanji or kana, not inside these.
         func isKatakana(_ unit: UInt16) -> Bool { (0x30A1 ... 0x30FC).contains(unit) }
         func isCJK(_ unit: UInt16) -> Bool { (0x3040 ... 0x9FFF).contains(unit) || (0xAC00 ... 0xD7A3).contains(unit) }
-        // A last line of one or two characters ("か？" alone): an orphan.
-        if breaks.count >= 2, characters.contains(where: isCJK) {
+        // A title or a button whose last line holds one or two characters
+        // ("か？" alone): an orphan. A paragraph keeps the system's breaks.
+        if (2 ... 3).contains(breaks.count), characters.contains(where: isCJK) {
             let lastStart = breaks[breaks.count - 2]
             let last = (storage.string as NSString)
                 .substring(from: lastStart)
