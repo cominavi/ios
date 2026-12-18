@@ -30,6 +30,9 @@ struct ClipboardPasteButton: UIViewRepresentable {
     var accessibilityIdentifier: String?
     var style: Style
     let onPaste: ([String]) -> Void
+    /// Read so that SwiftUI updates and measures the control again when
+    /// the text size changes (cominavi/cominavi#110 PA14).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         accessibilityIdentifier: String? = nil,
@@ -67,6 +70,7 @@ struct ClipboardPasteButton: UIViewRepresentable {
         return PasteControlHost(
             control: control,
             fillsHeight: style == .prominent,
+            measuresLabel: style == .rowAccessory,
             backing: style == .rowAccessory ? Self.rowAccessoryBackground : nil
         )
     }
@@ -74,6 +78,11 @@ struct ClipboardPasteButton: UIViewRepresentable {
     func updateUIView(_ host: PasteControlHost, context: Context) {
         context.coordinator.onPaste = onPaste
         host.control.accessibilityIdentifier = accessibilityIdentifier
+        if host.measuredTypeSize != dynamicTypeSize {
+            host.measuredTypeSize = dynamicTypeSize
+            host.invalidateIntrinsicContentSize()
+            host.setNeedsLayout()
+        }
     }
 
     func sizeThatFits(
@@ -81,7 +90,14 @@ struct ClipboardPasteButton: UIViewRepresentable {
         uiView host: PasteControlHost,
         context: Context
     ) -> CGSize? {
-        let natural = host.naturalSize
+        // Measure at the environment's text size. The host's own traits can
+        // still hold the previous size when SwiftUI asks: after the text got
+        // smaller, the capsule kept its large size and squeezed the row's
+        // title into a column (cominavi/cominavi#110 PA14).
+        let traits = host.traitCollection.modifyingTraits {
+            $0.preferredContentSizeCategory = UIContentSizeCategory(dynamicTypeSize)
+        }
+        let natural = host.naturalSize(traits: traits)
         return CGSize(width: natural.width, height: max(natural.height, HitArea.minimum))
     }
 
@@ -98,6 +114,15 @@ struct ClipboardPasteButton: UIViewRepresentable {
     final class PasteControlHost: UIView {
         let control: HitAreaPasteControl
         private let fillsHeight: Bool
+        /// Measure the capsule from the "Paste" title, never from the
+        /// control. A label-only control reports no size of its own, or,
+        /// after a larger text size, the size it had then: the capsule
+        /// kept its large size after the text got smaller again and
+        /// squeezed the row's title into a column (cominavi/cominavi#110
+        /// PA14).
+        private let measuresLabel: Bool
+        /// The text size of the last update from SwiftUI.
+        var measuredTypeSize: DynamicTypeSize?
         /// A capsule of the control's own fill behind it. The system fades
         /// the whole control while the clipboard holds no text, which left
         /// only a ghost of the capsule; with this behind it, the capsule
@@ -105,9 +130,10 @@ struct ClipboardPasteButton: UIViewRepresentable {
         /// behind the control, so it never covers the secure control.
         private let backing: UIView?
 
-        init(control: HitAreaPasteControl, fillsHeight: Bool, backing: UIColor? = nil) {
+        init(control: HitAreaPasteControl, fillsHeight: Bool, measuresLabel: Bool = false, backing: UIColor? = nil) {
             self.control = control
             self.fillsHeight = fillsHeight
+            self.measuresLabel = measuresLabel
             self.backing = backing.map { color in
                 let view = UIView()
                 view.backgroundColor = color
@@ -117,6 +143,16 @@ struct ClipboardPasteButton: UIViewRepresentable {
             super.init(frame: .zero)
             if let backingView = self.backing { addSubview(backingView) }
             addSubview(control)
+            // The capsule's height follows the text size: lay it out again
+            // when the text size changes.
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (host: Self, _) in
+                host.invalidateIntrinsicContentSize()
+                host.setNeedsLayout()
+            }
+        }
+
+        override var intrinsicContentSize: CGSize {
+            naturalSize()
         }
 
         @available(*, unavailable)
@@ -128,12 +164,14 @@ struct ClipboardPasteButton: UIViewRepresentable {
         /// of its own (zero by both `intrinsicContentSize` and
         /// `sizeThatFits`), so its capsule is measured from the system's
         /// "Paste" title instead.
-        var naturalSize: CGSize {
+        /// `traits` defaults to the host's own.
+        func naturalSize(traits: UITraitCollection? = nil) -> CGSize {
+            if measuresLabel { return Self.labelCapsuleSize(traits: traits ?? traitCollection) }
             let intrinsic = control.intrinsicContentSize
             if intrinsic.width > 0, intrinsic.height > 0 { return intrinsic }
             let fitted = control.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: HitArea.minimum))
             if fitted.width > 0, fitted.height > 0 { return fitted }
-            return Self.labelCapsuleSize(traits: traitCollection)
+            return Self.labelCapsuleSize(traits: traits ?? traitCollection)
         }
 
         /// A capsule around the system's "Paste" title in the body font,
@@ -153,7 +191,7 @@ struct ClipboardPasteButton: UIViewRepresentable {
             super.layoutSubviews()
             let height = fillsHeight
                 ? bounds.height
-                : min(naturalSize.height, bounds.height)
+                : min(naturalSize().height, bounds.height)
             control.frame = CGRect(
                 x: 0,
                 y: (bounds.height - height) / 2,

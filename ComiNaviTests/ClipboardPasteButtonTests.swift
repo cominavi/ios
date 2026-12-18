@@ -28,6 +28,27 @@ final class ClipboardPasteButtonTests: XCTestCase {
         }
     }
 
+    /// The row accessory's capsule is measured at the text size it is
+    /// given, not at the host's own, which can still hold the previous
+    /// size: after the text got smaller, the capsule kept its large size
+    /// and squeezed the row's title into a column (cominavi/cominavi#110
+    /// PA14).
+    func testRowAccessoryCapsuleFollowsTheGivenTextSize() {
+        let configuration = UIPasteControl.Configuration()
+        configuration.displayMode = .labelOnly
+        configuration.cornerStyle = .capsule
+        let host = ClipboardPasteButton.PasteControlHost(
+            control: ClipboardPasteButton.HitAreaPasteControl(configuration: configuration),
+            fillsHeight: false,
+            measuresLabel: true
+        )
+        host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        let regular = host.naturalSize(traits: UITraitCollection(preferredContentSizeCategory: .large))
+        let large = host.naturalSize(traits: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge))
+        XCTAssertLessThan(regular.width, large.width)
+        XCTAssertLessThan(regular.height, large.height)
+    }
+
     private func contrastRatio(_ first: UIColor, _ second: UIColor) throws -> Double {
         let lighter = max(try luminance(first), try luminance(second))
         let darker = min(try luminance(first), try luminance(second))
