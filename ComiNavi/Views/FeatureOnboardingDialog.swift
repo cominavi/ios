@@ -347,7 +347,10 @@ private struct ExploreGalleryZoomOnboardingTile: View {
             .fill(isHighlighted ? Color.accentColor.opacity(0.2) : Color(uiColor: .tertiarySystemFill))
             .overlay {
                 // The glyph grows with its tile, so the zoom reads at a glance.
-                Image(LucideIcon.assetName(for: "photo.stack"))
+                // Decorative: `.accessibilityHidden` on the illustration does
+                // not reach into the PhaseAnimator, and VoiceOver read every
+                // tile as "lucide-images" (cominavi/cominavi#110 PA13).
+                Image(decorative: LucideIcon.assetName(for: "photo.stack"))
                     .resizable()
                     .renderingMode(.template)
                     .scaledToFit()
