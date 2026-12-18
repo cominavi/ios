@@ -335,7 +335,9 @@ private final class CircleDetailAboutSection: UICardSection {
 /// `LabeledContent` outside a form: the label on the leading side, the
 /// value in secondary color on the trailing side. When both do not fit on
 /// one line, the narrower takes at most half the width, as an HStack shares
-/// it, and both wrap.
+/// it, and both wrap. At accessibility sizes the value goes under the label:
+/// side by side, "Publication" broke as "Publi-cation" beside a column of
+/// two or three characters a line.
 @MainActor
 final class UILabeledValueView: UIView {
     private let labelView = UILabel()
@@ -400,6 +402,17 @@ final class UILabeledValueView: UIView {
 
     private func layout(width: CGFloat) -> (label: CGRect, value: CGRect, height: CGFloat) {
         guard width > 0 else { return (.zero, .zero, 0) }
+        if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+            let fitting = CGSize(width: width, height: .greatestFiniteMagnitude)
+            let labelHeight = labelView.sizeThatFits(fitting).height
+            let valueHeight = valueView.sizeThatFits(fitting).height
+            let valueY = labelHeight + Spacing.xxSmall
+            return (
+                CGRect(x: 0, y: 0, width: width, height: labelHeight),
+                CGRect(x: 0, y: valueY, width: width, height: valueHeight),
+                valueY + valueHeight
+            )
+        }
         let unlimited = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         let labelIdeal = labelView.sizeThatFits(unlimited).width
         let valueIdeal = valueView.sizeThatFits(unlimited).width

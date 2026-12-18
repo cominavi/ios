@@ -157,11 +157,14 @@ struct ChipButtonStyle: ButtonStyle {
     var tone: Tone = .neutral
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.control)
-            .lineLimit(1)
+            // One line; two at accessibility sizes, where one chip of a
+            // flow can be wider than the screen ("Not in favori…").
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             .foregroundStyle(isSelected ? Color.onAccentFill : Color.primary)
             .padding(.horizontal, Spacing.medium)
             // 6 pt: a control-font line plus 12 pt makes the 32 pt capsule.

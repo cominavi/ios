@@ -123,7 +123,7 @@ Rules:
 | Hold to confirm | `HoldToConfirmButton(title:accessibilityTitle:onConfirm:onReleaseEarly:)` | A red capsule that fills while held and confirms after 1.5 s, for an action that can't be undone, in place of a confirmation alert. Opaque (`DestructiveCapsule`), so it can sit in a bottom bar over content. Letting go early empties it; say "Keep holding" in the caption under it. VoiceOver activates it at once. |
 | Large button | `ActionButtonStyle(role: .primary, size: .large)` | 50 pt min height for onboarding and sign-in. |
 | Button row | `AdaptiveButtonRow { … }` | Equal widths, or a column when a title would wrap. |
-| Chip | `.buttonStyle(.chip(selected:))` | 32 pt capsule, 44 pt hit area, one line. Tones: `.neutral` on a grouped background, `.inset` inside a card or `Form` row, `.accentTint` for tags. Do not draw a chip with `.bordered` or your own padding. |
+| Chip | `.buttonStyle(.chip(selected:))` | 32 pt capsule, 44 pt hit area, one line (two at accessibility sizes). Tones: `.neutral` on a grouped background, `.inset` inside a card or `Form` row, `.accentTint` for tags. Do not draw a chip with `.bordered` or your own padding. |
 | Paste control | `ClipboardPasteButton(accessibilityIdentifier:) { strings in … }` | The system paste control, 44 pt tall, `Radius.control`. Do not use a bare `PasteButton`: it draws 34 pt tall and ignores `.controlSize` and `.frame`. |
 | Badge | `StatusBadge("Demo", tone: .accent)` | Never wraps, never truncates. One or two words. |
 | Section header | `SectionHeader("Quick access")` | Only outside a `List`. In a `List`, use `Section`. |
@@ -270,7 +270,7 @@ most of the "mysterious" wraps.
 | Sentences: body, subtitles, captions, banners, error text | Wrap fully. `.wrapsFully()`. No `lineLimit`. |
 | Titles of rows and cards | Wrap fully. A circle name may use `lineLimit(2)` in a dense grid only. |
 | Button titles | Wrap only as a last resort. Put sibling buttons in `AdaptiveButtonRow`. |
-| Chip and segmented titles | One line. Let the chip row scroll or flow. |
+| Chip and segmented titles | One line. Let the chip row scroll or flow. At accessibility sizes a chip title takes two lines. |
 | Badges, counts, space codes, times | Non-breaking token. `.singleLineToken()`. |
 | Values from data (URLs, handles, file names) | One line, `.truncationMode(.middle)`. |
 

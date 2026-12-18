@@ -695,6 +695,8 @@ private struct ExploreResultsHeader: View {
     let onRemove: (ExploreActiveFilterKind) -> Void
     let onClearAll: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     /// The row shows only when something narrows the results. The full
     /// day count alone ("11,348 circles") pushed the second row of cards
     /// under the tab bar on iPhone and told the attendee nothing new.
@@ -716,15 +718,42 @@ private struct ExploreResultsHeader: View {
         }
     }
 
+    /// At accessibility sizes the count takes its own line above the
+    /// chips: in one row it filled the width and pushed the first chip
+    /// under the status column.
+    @ViewBuilder
     private var row: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                count
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, horizontalPadding)
+                    .padding(.top, Spacing.small)
+                if !activeFilters.isEmpty {
+                    chipScroller(showsCount: false)
+                }
+            }
+            .background(Color(uiColor: .systemBackground))
+        } else {
+            chipScroller(showsCount: true)
+        }
+    }
+
+    private var count: some View {
+        Text("\(visibleCount) of \(totalCount) circles")
+            .font(.meta.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("explore-results-count")
+    }
+
+    private func chipScroller(showsCount: Bool) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: Spacing.small) {
-                Text("\(visibleCount) of \(totalCount) circles")
-                    .font(.meta.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .singleLineToken()
-                    .padding(.trailing, activeFilters.isEmpty ? 0 : Spacing.xSmall)
-                    .accessibilityIdentifier("explore-results-count")
+                if showsCount {
+                    count
+                        .singleLineToken()
+                        .padding(.trailing, activeFilters.isEmpty ? 0 : Spacing.xSmall)
+                }
 
                 ForEach(activeFilters) { filter in
                     FilterChip(

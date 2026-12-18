@@ -460,7 +460,12 @@ struct SharedPlanBandLayout: Layout {
         }
         if stacked {
             let leading = first.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            return Plan(stacked: true, leading: leading, trailing: CGSize(width: min(trailing.width, width), height: trailing.height))
+            // Under the text a button wider than the band wraps: on one
+            // line it lost its end ("自分も欲…" at AX5 on the circle page).
+            let under = trailing.width > width
+                ? subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+                : trailing
+            return Plan(stacked: true, leading: leading, trailing: CGSize(width: min(under.width, width), height: under.height))
         }
         let leading = first.sizeThatFits(ProposedViewSize(width: beside, height: nil))
         return Plan(stacked: false, leading: leading, trailing: trailing)

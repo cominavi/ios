@@ -162,6 +162,7 @@ final class CircleXProfileCardView: UIControl {
             handleLabel.text = "@\(profile.handle)"
             handleLabel.isHidden = false
         }
+        applyLineLimits()
         accessibilityLabel = String(localized: "X profile, \(profile.displayName), @\(profile.handle)")
         if avatarChanged { loadAvatar(profile.avatarURL) }
     }
@@ -170,8 +171,19 @@ final class CircleXProfileCardView: UIControl {
         didSet { alpha = isHighlighted ? 0.7 : 1 }
     }
 
+    /// At accessibility sizes a display name wraps: on one line beside the
+    /// avatar it kept a single character ("の…").
+    private func applyLineLimits() {
+        let wraps = !prefersHandle && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        titleLabel.numberOfLines = wraps ? 0 : 1
+        titleLabel.lineBreakMode = wraps ? .byWordWrapping : (prefersHandle ? .byTruncatingMiddle : .byTruncatingTail)
+    }
+
     private func applyMetrics() {
-        let size = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 40)
+        // The avatar grows with the text up to 64 pt. Past that it took a
+        // third of the row at the largest sizes and left the name and the
+        // handle a few characters.
+        let size = min(UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 40), 64)
         avatarSize.constant = size
         badgeSize.constant = size * 0.4
         avatar.layer.cornerRadius = size / 2
@@ -188,6 +200,7 @@ final class CircleXProfileCardView: UIControl {
         if let profile, !prefersHandle {
             titleLabel.attributedText = Self.dimmedDisplayName(profile.displayName)
         }
+        applyLineLimits()
     }
 
     private func loadAvatar(_ url: URL?) {

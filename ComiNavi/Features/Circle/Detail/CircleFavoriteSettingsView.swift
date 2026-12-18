@@ -191,7 +191,9 @@ private final class FavoriteColorFlowView: UIView {
 // MARK: - Status row
 
 /// The star, "Saved to favorites" with its explanation, and the selected
-/// label's badge, on the title's first baseline.
+/// label's badge, on the title's first baseline. At accessibility sizes the
+/// badge goes under the text: beside it, the badge squeezed the title until
+/// "Saved" broke inside the word.
 @MainActor
 private final class FavoriteStatusRow: UIView {
     private let star = UIImageView(image: LucideIcon.uiImage(for: "star.fill"))
@@ -202,6 +204,9 @@ private final class FavoriteStatusRow: UIView {
     private var badgeBaseline: NSLayoutConstraint?
     private var textTrailingToEdge: NSLayoutConstraint!
     private var textTrailingToBadge: NSLayoutConstraint!
+    private var badgeTrailing: NSLayoutConstraint!
+    private var badgeBelowText: [NSLayoutConstraint] = []
+    private var color: BookmarkColor?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -229,6 +234,12 @@ private final class FavoriteStatusRow: UIView {
         starSize = star.widthAnchor.constraint(equalToConstant: Self.starDimension)
         textTrailingToEdge = text.trailingAnchor.constraint(equalTo: trailingAnchor)
         textTrailingToBadge = badge.leadingAnchor.constraint(equalTo: text.trailingAnchor, constant: Spacing.iconToText)
+        badgeTrailing = badge.trailingAnchor.constraint(equalTo: trailingAnchor)
+        badgeBelowText = [
+            badge.leadingAnchor.constraint(equalTo: text.leadingAnchor),
+            badge.topAnchor.constraint(equalTo: text.bottomAnchor, constant: Spacing.small),
+            badge.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+        ]
         NSLayoutConstraint.activate([
             starSize,
             star.heightAnchor.constraint(equalTo: star.widthAnchor),
@@ -236,7 +247,6 @@ private final class FavoriteStatusRow: UIView {
             // An image's baseline is its bottom edge.
             star.bottomAnchor.constraint(equalTo: title.firstBaselineAnchor),
             text.leadingAnchor.constraint(equalTo: star.trailingAnchor, constant: Spacing.iconToText),
-            badge.trailingAnchor.constraint(equalTo: trailingAnchor),
             text.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
             star.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
             badge.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
@@ -256,6 +266,7 @@ private final class FavoriteStatusRow: UIView {
         accessibilityIdentifier = "circle-favorite-status"
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: FavoriteStatusRow, _) in
             row.starSize.constant = Self.starDimension
+            row.placeBadge()
         }
     }
 
@@ -269,16 +280,36 @@ private final class FavoriteStatusRow: UIView {
     }
 
     func update(color: BookmarkColor?, label: String?) {
+        self.color = color
         badge.isHidden = color == nil
-        textTrailingToEdge.isActive = color == nil
-        textTrailingToBadge.isActive = color != nil
         if let color { badge.update(color: color, label: label) }
-        badgeBaseline?.isActive = false
-        badgeBaseline = badge.baselineAnchor.constraint(equalTo: title.firstBaselineAnchor)
-        badgeBaseline?.isActive = color != nil
+        placeBadge()
         accessibilityLabel = [
             title.text, subtitle.text, color == nil ? nil : badge.accessibilityLabel,
         ].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private func placeBadge() {
+        let isStacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let isBeside = color != nil && !isStacked
+        badge.maximumWidth = isStacked ? .greatestFiniteMagnitude : FavoriteColorBadge.defaultMaximumWidth
+        // Under the text a long label may still pass the row's width: then
+        // the row's edge wins and the label is cut at its tail.
+        badge.setContentCompressionResistancePriority(isStacked ? .defaultHigh : .required, for: .horizontal)
+        // Deactivate before activating, so the two placements never hold
+        // the badge at once.
+        NSLayoutConstraint.deactivate([textTrailingToBadge, badgeTrailing] + badgeBelowText)
+        badgeBaseline?.isActive = false
+        textTrailingToEdge.isActive = !isBeside
+        if isBeside {
+            badgeBaseline = badge.baselineAnchor.constraint(equalTo: title.firstBaselineAnchor)
+            NSLayoutConstraint.activate([textTrailingToBadge, badgeTrailing, badgeBaseline!])
+        } else if color != nil {
+            NSLayoutConstraint.activate(badgeBelowText)
+        } else {
+            // Hidden, but still placed, so the layout stays unambiguous.
+            badgeTrailing.isActive = true
+        }
     }
 }
 
@@ -312,6 +343,13 @@ final class FavoriteColorBadge: UIView {
             case .control: .caption1
             }
         }
+    }
+
+    /// One line, cut at the tail beyond this width.
+    static let defaultMaximumWidth: CGFloat = 140
+
+    var maximumWidth = FavoriteColorBadge.defaultMaximumWidth {
+        didSet { if maximumWidth != oldValue { invalidateIntrinsicContentSize() } }
     }
 
     private let badgeSize: Size
@@ -375,7 +413,7 @@ final class FavoriteColorBadge: UIView {
         // One line, cut at the tail beyond 140 pt. A badge fits its text:
         // a full 140 pt beside "Saved to favorites" squeezed the title into
         // three lines on a narrow screen.
-        let width = min(140, text.width + 2 * padding)
+        let width = min(maximumWidth, text.width + 2 * padding)
         return CGSize(width: width, height: max(circleHeight, text.height))
     }
 

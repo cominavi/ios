@@ -547,13 +547,16 @@ struct SharedPlanListRowView: View {
 struct SharedPlanNoticeRow: View {
     let data: SharedPlanNoticeRowData
     let button: () -> Void
+    /// The glyph's column grows with the text: a fixed 24 pt column let
+    /// the AX5 glyph overlap the first word ("⚠ needs").
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: data.symbol)
                 .font(.body)
                 .foregroundStyle(glyphColor)
-                .frame(width: 24)
+                .frame(width: glyphWidth)
                 .accessibilityHidden(true)
             Text(verbatim: data.text)
                 .font(.subheadline)
@@ -588,13 +591,14 @@ struct SharedPlanNoticeRow: View {
 
 struct SharedPlanLineRow: View {
     let data: SharedPlanLineRowData
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 12) {
             if let symbol = data.symbol {
                 Image(systemName: symbol)
                     .font(.body)
-                    .frame(width: 24)
+                    .frame(width: glyphWidth)
                     .accessibilityHidden(true)
             }
             Text(verbatim: data.text)
