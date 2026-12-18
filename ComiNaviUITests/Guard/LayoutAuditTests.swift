@@ -198,6 +198,17 @@ final class LayoutAuditTests: XCTestCase {
 
     // MARK: Shapes that overlap by design
 
+    /// M62: the tap areas of two food marks overlap; their icons stand apart.
+    func testMapMarksWhoseTapAreasOverlapAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "Cafeteria Mermaid", id: "map-venue-facility-facility.food-mermaid",
+                      frame: rect(271, 284, 44, 44)),
+            AuditNode("Button", "Starbucks", id: "map-venue-facility-facility.food-starbucks",
+                      frame: rect(297, 312, 44, 44)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     func testTabItemsThatShareAStripOfTapAreaAreNotAnOverlap() {
         let tree = app([
             AuditNode("Button", "Map", frame: rect(352, 444, 44, 58)),

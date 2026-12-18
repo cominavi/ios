@@ -127,6 +127,14 @@ enum LayoutAudit {
     /// A canvas element larger than this on a side is an area (a hall's
     /// use, a queue, a route), not a mark: areas overlap by nature.
     static let markSize: CGFloat = 64
+    /// A mark's element is its tap area, at least 44 pt
+    /// (`MapChromeLayout.controlSize`) around the drawn icon of about 20 pt.
+    /// Two marks collide when their drawn icons do, not their tap areas.
+    static let markTapInset: CGFloat = 12
+
+    static func drawnMark(_ frame: CGRect) -> CGRect {
+        frame.insetBy(dx: min(markTapInset, frame.width / 2 - 1), dy: min(markTapInset, frame.height / 2 - 1))
+    }
 
     static func isCanvas(_ identifier: String) -> Bool {
         canvasIDs.contains(identifier)
@@ -270,7 +278,17 @@ enum LayoutAudit {
                 // The map moves under its chrome; its marks only collide
                 // with each other.
                 if a.inCanvas != b.inCanvas { continue }
-                if a.inCanvas, [a, b].contains(where: { $0.node.frame.width > markSize || $0.node.frame.height > markSize }) {
+                if a.inCanvas {
+                    if [a, b].contains(where: { $0.node.frame.width > markSize || $0.node.frame.height > markSize }) {
+                        continue
+                    }
+                    let drawn = drawnMark(a.node.frame).intersection(drawnMark(b.node.frame))
+                    guard !drawn.isNull, drawn.width >= overlapSlack, drawn.height >= overlapSlack else { continue }
+                    findings.append(AuditFinding(
+                        rule: .overlap, element: a.node.name, other: b.node.name,
+                        detail: "the drawn marks in \(format(drawnMark(a.node.frame))) and "
+                            + "\(format(drawnMark(b.node.frame))) overlap by \(format(drawn.size))"
+                    ))
                     continue
                 }
                 if a.node.type == "Button", b.node.type == "Button",
