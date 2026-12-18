@@ -87,7 +87,11 @@ struct SharedPlanUnsentScreen: View {
                 Text("Discard Changes", tableName: "SharedPlans", comment: "Unsent Changes: confirm dropping the unsent changes")
             }
         } message: {
-            Text("The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them.", tableName: "SharedPlans", comment: "Unsent Changes: what discarding does")
+            if Self.isPad {
+                Text("The plan on this iPad goes back to what everyone else sees. Export a copy first if you might need them.", tableName: "SharedPlans", comment: "Unsent Changes: what discarding does")
+            } else {
+                Text("The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them.", tableName: "SharedPlans", comment: "Unsent Changes: what discarding does")
+            }
         }
         .onChange(of: isSettled) { _, settled in
             if settled { dismiss() }
@@ -125,15 +129,24 @@ struct SharedPlanUnsentScreen: View {
         case .membershipRevoked, .roleChanged:
             return String(localized: "You can no longer edit this plan, so these changes can't be shared. Export a copy to keep them.", table: "SharedPlans", comment: "Unsent Changes: the person lost edit access")
         case .conflict:
-            return String(localized: "This iPhone's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes.", table: "SharedPlans", comment: "Unsent Changes: the copy cannot be repaired")
+            return isPad
+                ? String(localized: "This iPad's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes.", table: "SharedPlans", comment: "Unsent Changes: the copy cannot be repaired")
+                : String(localized: "This iPhone's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes.", table: "SharedPlans", comment: "Unsent Changes: the copy cannot be repaired")
         default:
             break
         }
         if case let .syncBacklog(_, pending) = limit {
-            return String(localized: "This iPhone has \(pending.formatted()) changes your friends can't see yet. Go online to share them before you make more.", table: "SharedPlans", comment: "Unsent Changes: too many changes are waiting to be sent")
+            return isPad
+                ? String(localized: "This iPad has \(pending.formatted()) changes your friends can't see yet. Go online to share them before you make more.", table: "SharedPlans", comment: "Unsent Changes: too many changes are waiting to be sent")
+                : String(localized: "This iPhone has \(pending.formatted()) changes your friends can't see yet. Go online to share them before you make more.", table: "SharedPlans", comment: "Unsent Changes: too many changes are waiting to be sent")
         }
-        return String(localized: "These changes didn't reach your friends. This iPhone still has them.", table: "SharedPlans", comment: "Unsent Changes: what happened")
+        return isPad
+            ? String(localized: "These changes didn't reach your friends. This iPad still has them.", table: "SharedPlans", comment: "Unsent Changes: what happened")
+            : String(localized: "These changes didn't reach your friends. This iPhone still has them.", table: "SharedPlans", comment: "Unsent Changes: what happened")
     }
+
+    /// The device the copy is on, named as the person knows it.
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     /// Try Again and Discard rebuild this iPhone's copy from the plan; they
     /// are offered when the store can do that.
