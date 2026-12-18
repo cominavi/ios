@@ -15,3 +15,18 @@ final class FullWidthLatinTests: XCTestCase {
         XCTAssertEqual(FullWidthLatin.folded("ｶﾀｶﾅ"), "ｶﾀｶﾅ")
     }
 }
+
+final class JapaneseTextTests: XCTestCase {
+    func testKanaWithoutHangulIsJapanese() {
+        XCTAssertTrue(JapaneseText.isLikely("サンプルを一枚だけ先に載せます。"))
+        XCTAssertTrue(JapaneseText.isLikely("C104 1日目 西あ02a お品書き"))
+        XCTAssertTrue(JapaneseText.isLikely("ｶﾀｶﾅ"))
+    }
+
+    func testHangulOrKanjiAloneIsNot() {
+        XCTAssertFalse(JapaneseText.isLikely("신간 세트"))
+        XCTAssertFalse(JapaneseText.isLikely("新刊セット 신간"))
+        XCTAssertFalse(JapaneseText.isLikely("新刊"))
+        XCTAssertFalse(JapaneseText.isLikely("New book"))
+    }
+}

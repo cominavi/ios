@@ -80,6 +80,27 @@ enum NonBreaking {
     }
 }
 
+/// Tells Japanese text from other text, to set it with Japanese glyphs and
+/// line breaks in an app language that is not Japanese.
+enum JapaneseText {
+    /// True when the text has kana and no Hangul. Kanji alone can be
+    /// Chinese, so it does not count.
+    static func isLikely(_ text: String) -> Bool {
+        var hasKana = false
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x1100...0x11FF, 0x3130...0x318F, 0xAC00...0xD7AF:
+                return false
+            case 0x3041...0x309F, 0x30A0...0x30FF, 0x31F0...0x31FF, 0xFF66...0xFF9F:
+                hasKana = true
+            default:
+                break
+            }
+        }
+        return hasKana
+    }
+}
+
 /// Full-width Latin letters, digits and punctuation (Ｕ+FF01–FF5E) as
 /// their ASCII forms, for display. A name typed as "ｃｏｌｏｒｆｕｌ　ｒａｂｂｉｔｓ"
 /// is drawn letter-spaced, and the line breaker may break it between any two
