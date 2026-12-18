@@ -376,7 +376,14 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P31-profile-inbox", .sweepPlans, .launch(profile("team")),
-            steps: [.tap(.id("profile-inbox"))],
+            // Needs Your Attention can appear above Inbox after the first
+            // snapshot and take the tap; then the Inbox title never shows
+            // and the state fails instead of shooting the wrong screen.
+            steps: [
+                .tap(.id("profile-inbox")),
+                .waitGone(.id("profile-inbox")),
+                .wait(.localized(en: "Inbox", ja: "受信箱", zhHans: "收件箱", zhHant: "收件匣", ko: "받은 편지함")),
+            ],
             mask: .none, settle: BaselineSettle(stableFor: 1, cap: 8), layoutSensitive: true,
             note: "Ten notifications with a conflict"
         ),
