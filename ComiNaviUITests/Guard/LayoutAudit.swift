@@ -340,6 +340,11 @@ enum LayoutAudit {
                     if [a, b].contains(where: { $0.node.frame.width > markSize || $0.node.frame.height > markSize }) {
                         continue
                     }
+                    // Two features at one point draw as one mark with one
+                    // label (the West/South entrance and its afternoon slot,
+                    // M47): the tap opens both.
+                    let gap = max(abs(a.node.frame.midX - b.node.frame.midX), abs(a.node.frame.midY - b.node.frame.midY))
+                    if gap < 1 { continue }
                     let drawn = drawnMark(a.node.frame).intersection(drawnMark(b.node.frame))
                     guard !drawn.isNull, drawn.width >= overlapSlack, drawn.height >= overlapSlack else { continue }
                     findings.append(AuditFinding(

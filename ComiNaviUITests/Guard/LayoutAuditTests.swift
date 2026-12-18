@@ -304,6 +304,18 @@ final class LayoutAuditTests: XCTestCase {
 
     // MARK: Shapes that overlap by design
 
+    /// cominavi/cominavi#110 g5: the two West/South entrance features stand
+    /// at one point and the map draws them as one mark (S1's decision).
+    func testTwoMapMarksAtOnePointAreOneMark() {
+        let tree = app([
+            AuditNode("Button", "West/South Entry", id: "map-event-feature-entrance.west-south",
+                      frame: rect(207, 490, 44, 44)),
+            AuditNode("Button", "West/South Entry", id: "map-event-feature-entrance.west-south-after-noon",
+                      frame: rect(207, 490, 44, 44)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     /// M62: the tap areas of two food marks overlap; their icons stand apart.
     func testMapMarksWhoseTapAreasOverlapAreNotAnOverlap() {
         let tree = app([
