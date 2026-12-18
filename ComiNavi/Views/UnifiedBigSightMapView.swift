@@ -747,6 +747,10 @@ final class UnifiedMapHostView: UIView {
     /// The base map facilities that a closed area hides now, which their
     /// callout and VoiceOver leave out.
     private(set) var hiddenFacilityIDs: Set<String> = []
+    /// The stairs, escalators and elevators that a route on this level goes
+    /// through (`EventLayerFeatures.linkedVerticalIDs`): the route's mark
+    /// answers a tap there, not the stair's callout.
+    private(set) var linkedVerticalIDs: Set<String> = []
     var onHiddenFacilitiesChange: ((Set<String>) -> Void)?
     private var venueFacilityAccessibilityElements: [String: MapVenueAccessibilityElement] = [:]
     private var venueFacilityAccessibilityTargets: [(id: String, frame: CGRect)] = []
@@ -1367,6 +1371,7 @@ final class UnifiedMapHostView: UIView {
             self.hiddenFacilityIDs = Set(hiddenFacilityIDs)
             onHiddenFacilitiesChange?(self.hiddenFacilityIDs)
         }
+        self.linkedVerticalIDs = Set(linkedVerticalIDs)
         markEventAccessibilityStale()
     }
 
@@ -1550,7 +1555,7 @@ final class UnifiedMapHostView: UIView {
     /// `side` points around the finger (44 by default; 0 is the icon right
     /// under it): the icon nearest to it. Empty when none.
     func venueFacilities(at point: CGPoint, side: CGFloat = HitArea.minimum) -> [String] {
-        let layers: Set<String> = [VectorVenueStyle.facilityIconLayerID]
+        let layers = VectorVenueStyle.calloutLayerIDs
         let features =
             side > 0
             ? basemapView.visibleFeatures(
@@ -1559,7 +1564,9 @@ final class UnifiedMapHostView: UIView {
             : basemapView.visibleFeatures(at: point, styleLayerIdentifiers: layers)
         let nearest = features
             .compactMap { feature -> (id: String, distance: CGFloat)? in
-                guard let id = Self.venueFeatureID(feature) else { return nil }
+                // A stair that a route goes through: its "Stairs to 2F" mark
+                // opens the route on 2F instead.
+                guard let id = Self.venueFeatureID(feature), !linkedVerticalIDs.contains(id) else { return nil }
                 let center = basemapView.convert(feature.coordinate, toPointTo: self)
                 // Right under the finger: on the plate itself, as wide as it
                 // is drawn (a toilet with a wheelchair is two glyphs wide)
@@ -1596,8 +1603,10 @@ final class UnifiedMapHostView: UIView {
             venueFacilityAccessibilityKey = key
             var frames: [String: CGRect] = [:]
             var order: [String] = []
-            for feature in basemapView.visibleFeatures(in: bounds, styleLayerIdentifiers: [VectorVenueStyle.facilityIconLayerID]) {
-                guard let id = Self.venueFeatureID(feature), frames[id] == nil else { continue }
+            for feature in basemapView.visibleFeatures(in: bounds, styleLayerIdentifiers: VectorVenueStyle.calloutLayerIDs) {
+                guard let id = Self.venueFeatureID(feature), frames[id] == nil, !linkedVerticalIDs.contains(id) else {
+                    continue
+                }
                 let center = basemapView.convert(feature.coordinate, toPointTo: self)
                 // An icon whose point is off screen is not read either.
                 guard bounds.contains(center) else { continue }
@@ -1617,7 +1626,7 @@ final class UnifiedMapHostView: UIView {
                 venueFacilityAccessibilityElements[target.id]
                 ?? MapVenueAccessibilityElement(accessibilityContainer: venueAccessibilityContainer)
             venueFacilityAccessibilityElements[target.id] = element
-            // "Accessible toilet, Toilets (men)": every name of the group.
+            // "Accessible restroom, Restrooms (men)": every name of the group.
             element.accessibilityLabel = details.map(\.title).joined(separator: ", ")
             element.accessibilityValue = [first.kind, VenueLevels.accessibilityName(venueLevel)].joined(separator: ", ")
             element.accessibilityHint = String(

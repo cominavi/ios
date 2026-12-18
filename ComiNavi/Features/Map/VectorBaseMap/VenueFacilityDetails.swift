@@ -3,7 +3,9 @@ import Foundation
 /// The callout of the base map's facilities on the vector map: a tap on a
 /// facility icon, or its VoiceOver button, shows the facility's group (a
 /// toilet block's men's, women's and accessible toilets), the accessible
-/// toilet first, each with its name, kind, level and official source.
+/// toilet first, each with its name, kind, level and official source. A
+/// stair, escalator or elevator (`vertical`) and a station show the same
+/// callout; a vertical also names the levels it leads to.
 enum VenueFacilityDetails {
     /// A base map facility point, as the callout needs it.
     struct Facility: Sendable, Equatable {
@@ -49,11 +51,13 @@ enum VenueFacilityDetails {
             let kind = kindText(facility.kind)
             let url = facility.sourceURL
             let checkedOn = facility.checkedOn
+            // "1F · to 2F" for stairs: where the user is, and where it leads.
+            let levels = [VenueLevels.name(level), VenueLevels.destinationText(on: level, levels: facility.levels)]
             return EventLayerFeatureDetail(
                 id: id,
                 title: VenueBaseMap.label(for: facility.name, language: language) ?? kind,
                 kind: kind,
-                when: VenueLevels.name(level),
+                when: levels.compactMap { $0 }.joined(separator: " · "),
                 source: url.flatMap { $0.host() }.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? "",
                 sourceURL: url,
                 checkedOn: checkedOn
@@ -75,17 +79,23 @@ enum VenueFacilityDetails {
         case "atm": String(localized: "ATM")
         case "luggage":
             String(localized: "Luggage Storage", comment: "Kind of a facility on the map: where visitors leave bags or coats")
+        case "stairs": String(localized: "Stairs", comment: "Kind of a place on the map: a staircase between floors")
+        case "escalator": String(localized: "Escalator", comment: "Kind of a place on the map: an escalator between floors")
+        case "elevator": String(localized: "Elevator", comment: "Kind of a place on the map: an elevator between floors")
+        case "station": String(localized: "Station", comment: "Kind of a place on the map: a train station near the venue")
+        case "stationExit":
+            String(localized: "Station Exit", comment: "Kind of a place on the map: an exit of a train station near the venue")
         default: String(localized: "Facility", comment: "Kind of a facility on the map that has no kind of its own")
         }
     }
 
-    /// The facility points of a base map, by id. Run `FacilityIcons.withGroups`
-    /// first for the groups.
+    /// The facility points, stations, stairs, escalators and elevators of a
+    /// base map, by id. Run `FacilityIcons.withGroups` first for the groups.
     static func facilities(in baseMap: [String: Any]) -> [String: Facility] {
         var result: [String: Facility] = [:]
         for item in (baseMap["features"] as? [[String: Any]]) ?? [] {
             guard let properties = item["properties"] as? [String: Any],
-                properties["class"] as? String == "facility",
+                ["facility", "vertical"].contains(properties["class"] as? String),
                 let id = properties["id"] as? String
             else { continue }
             result[id] = Facility(

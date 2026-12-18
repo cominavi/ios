@@ -1857,6 +1857,35 @@
         }
       }
     },
+    "Elevator" : {
+      "comment" : "Kind of a place on the map: an elevator between floors",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エレベーター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "엘리베이터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電梯"
+          }
+        }
+      }
+    },
     "Elevator from %@" : {
       "comment" : "On the map where an entry route arrives by an elevator from another floor, e.g. Elevator from 1F",
       "localizations" : {
@@ -1911,6 +1940,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搭電梯去%@"
+          }
+        }
+      }
+    },
+    "Escalator" : {
+      "comment" : "Kind of a place on the map: an escalator between floors",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エスカレーター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에스컬레이터"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动扶梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電扶梯"
           }
         }
       }
@@ -2027,6 +2085,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示指南針"
+          }
+        }
+      }
+    },
+    "Stairs" : {
+      "comment" : "Kind of a place on the map: a staircase between floors",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "階段"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계단"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "楼梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樓梯"
           }
         }
       }
@@ -3656,6 +3743,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來源：%@"
+          }
+        }
+      }
+    },
+    "Station" : {
+      "comment" : "Kind of a place on the map: a train station near the venue",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站"
+          }
+        }
+      }
+    },
+    "Station Exit" : {
+      "comment" : "Kind of a place on the map: an exit of a train station near the venue",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駅出口"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역 출구"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站出口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站出口"
           }
         }
       }

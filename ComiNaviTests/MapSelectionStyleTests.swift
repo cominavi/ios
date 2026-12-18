@@ -55,6 +55,8 @@ final class MapSelectionStyleTests: XCTestCase {
         let facility = try json(filters[VectorVenueStyle.selectionFacilityLayerID])
         XCTAssertTrue(facility.contains(#"["in",["get","id"],["literal",["t-1","t-2"]]]"#), facility)
         XCTAssertFalse(facility.contains("days"), facility)
+        // Stairs, escalators and elevators open the callout, so they take the ring too.
+        XCTAssertTrue(facility.contains(#"["literal",["facility","vertical"]]"#), facility)
 
         // The level filters of a loaded style keep the selection.
         let venue = try VectorVenueStyle.loadStyle(named: "VenueLight", bundle: .main)

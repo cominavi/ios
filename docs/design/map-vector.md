@@ -134,7 +134,7 @@ There is no level 3 in our data: no hall in use is on it.
 | `walkway` | Polygon or LineString | `kind`: `galleria`, `bridge`, `corridor`, `atrium`, `plaza`, `deck`, `path` | Polygons for indoor and covered spaces; `path` lines for outdoor footways to the stations and for the on-site outdoor walks around the halls (around the East halls, E7 and E8, and along the East parking lot to the C109 East entrance). A `path` is neutral: it says the ground is there, not that it is open on the day. It is a dashed line, thinner than a route, with at least 3:1 contrast on the site, walkway and building fills and on the street map's land, plaza and building fills in both themes (`make_styles.py --contrast`). |
 | `doorway` | Point | `kind`: `door`, `shutter`, `opening`; `connects`: two `id`s; `wallBearing`: the direction of the wall it opens, in degrees clockwise from north, below 180 (`build_basemap.py` measures it on the nearest outline edge) | Between a hall and a walkway, or two walkways. Drawn from z18 as a gap in the wall with a jamb mark at each end, in the wall colour: an orange dot meant nothing to the owner and did nothing on a tap (cominavi/cominavi#104 item W1.8). No tap, no legend. |
 | `vertical` | Point | `kind`: `stairs`, `escalator`, `elevator`; `levels`: two or more; optional `landings`: an object keyed by level (`"1"`, `"2"`, `"4"`, a subset of `levels`) whose values are `[lng, lat]` points where the way up meets that floor | Drawn on each listed level, with the other levels as "to 4F". No direction: no official source gives a fixed one. The point is the icon and label position; `landings` are for routing and the connectivity check, for a long flight whose ends are far from its point. |
-| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`); `toilet` optional on a `toilet`: `men`, `women` or `both`, the rooms its plan shows | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). |
+| `facility` | Point | `kind` from the facilities list; `name` required; `detail` optional (same shape as `name`); `toilet` optional on a `toilet`: `men`, `women` or `both`, the rooms its plan shows | Tapping its icon, or its VoiceOver button, shows its group (accessible toilet first) with each name, kind, level and source (`VenueFacilityDetails`). A station's dot and name do the same. |
 | `label` | Point | `labelFor`: an `id`; `name` required | The anchor of a hall or building name. |
 
 ## Facilities list
@@ -533,6 +533,12 @@ hall. It never limits what a tap opens (cominavi/cominavi#107).
   road, it keeps its hall. At campus zoom it shows 会場全体 ("Campus"). While a
   circle sheet is open, the chip keeps the sheet's hall.
 - A choice in the chip's menu moves the camera to that hall.
+- A tap on a facility icon, a station, or a stair, escalator or elevator
+  opens the place callout (`VectorVenueStyle.calloutLayerIDs`); each has a
+  VoiceOver button too. A stair's callout says "1F · to 2F". A stair that a
+  route on this floor goes through answers with the route's "Stairs to 2F"
+  mark instead, which changes the floor. Before cominavi/cominavi#110, a
+  station or a stair did nothing on a tap.
 - "Show on Map" (地図に表示) in a circle's details or in Shared Plans shows the
   space's hall in the chip and closes an open event or facility callout.
 
