@@ -46,6 +46,29 @@ extension View {
         lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
+
+    /// Korean wraps between words, as a `UILabel` with Hangul word priority
+    /// does. Under a Korean app language SwiftUI `Text` breaks between any
+    /// two characters and ignores word joiners (U+2060), so "グッズセット을(를)"
+    /// broke as "グッズセッ / ト" and "을 / (를)". English typesetting
+    /// breaks Korean at its spaces and keeps joined characters together.
+    /// Other languages are unchanged. Use on a sentence that holds a name or
+    /// a particle with a choice, such as an Activity line.
+    func koreanWordWrap() -> some View {
+        modifier(KoreanWordWrap())
+    }
+}
+
+private struct KoreanWordWrap: ViewModifier {
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        if locale.language.languageCode == .korean {
+            content.typesettingLanguage(Locale.Language(identifier: "en"))
+        } else {
+            content
+        }
+    }
 }
 
 /// Text helpers that stop a line break inside a unit that must stay whole,
@@ -85,10 +108,13 @@ enum NonBreaking {
     static func unit(_ text: String) -> String {
         var result = ""
         result.reserveCapacity(text.count * 2)
+        var previous: Character?
         for character in text {
-            if !result.isEmpty {
+            // A text that has joiners already keeps one between two characters.
+            if let previous, previous != wordJoiner, character != wordJoiner {
                 result.append(wordJoiner)
             }
+            previous = character
             result.append(character == " " ? space : character)
         }
         return result

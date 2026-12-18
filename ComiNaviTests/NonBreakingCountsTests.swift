@@ -10,4 +10,12 @@ final class NonBreakingCountsTests: XCTestCase {
     func testLeavesTextWithoutCounts() {
         XCTAssertEqual(NonBreaking.counts("No buyer yet"), "No buyer yet")
     }
+
+    @MainActor
+    func testUnitJoinsEachPairOnce() {
+        let once = NonBreaking.unit("新刊")
+        XCTAssertEqual(once, "新\u{2060}刊")
+        XCTAssertEqual(NonBreaking.unit(once), once)
+        XCTAssertEqual(SharedPlanText.keepingWhole(once), once)
+    }
 }

@@ -167,6 +167,7 @@ struct SharedPlanActivityRow: View {
                 // The sentence is one Text, so it wraps as one.
                 Text(SharedPlanActivityText.styled(sentence))
                     .font(.subheadline)
+                    .koreanWordWrap()
                     .foregroundStyle(.primary)
                     .lineLimit(isCompact && !isStacked ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)

@@ -386,6 +386,7 @@ private struct InboxRow: View {
             .font(.body.weight(isNew ? .semibold : .regular))
             .foregroundStyle(.primary)
             .accessibilityLabel(Text(presentation.headline))
+            .koreanWordWrap()
     }
 
     private var time: some View {

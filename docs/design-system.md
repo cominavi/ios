@@ -361,6 +361,12 @@ Rules:
   `PhraseBreakingTests` checks that each catalog title has its marks.
   Where such a title is used as something else, such as an accessibility
   label or an inline status, use `title.withoutPhraseMarks`.
+- Under a Korean app language, SwiftUI `Text` breaks between any two
+  characters and ignores word joiners: an Activity line broke as
+  "グッズセッ / ト" and "을 / (를)". A sentence that holds a name or a
+  particle with a choice uses `.koreanWordWrap()`. It typesets Korean as
+  English, so the sentence breaks at its spaces and joined characters stay
+  together. The Activity lines and the Inbox headlines use it.
 - Check every new screen in Japanese at the default size and at XXXL.
 
 ### Scaling

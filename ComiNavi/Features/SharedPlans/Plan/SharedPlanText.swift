@@ -89,7 +89,9 @@ enum SharedPlanText {
         var result = ""
         var previous: Character?
         for character in name {
-            if let previous, !previous.isWhitespace, !character.isWhitespace {
+            if let previous, !previous.isWhitespace, !character.isWhitespace,
+               previous != NonBreaking.wordJoiner, character != NonBreaking.wordJoiner
+            {
                 result.append("\u{2060}")
             }
             result.append(character)
