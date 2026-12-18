@@ -121,6 +121,18 @@ enum LayoutAudit {
     /// The marks drawn on the map canvas (hall badges, facilities). They are
     /// not children of the canvas element in the accessibility tree.
     static let canvasPrefixes = ["map-venue-badge-", "map-venue-facility-"]
+    /// The event layer's features (`map-event-feature-<kind>.<id>`): marks,
+    /// areas and routes. `map-event-feature-callout` and its texts are not.
+    static let canvasFeaturePrefix = "map-event-feature-"
+    /// A canvas element larger than this on a side is an area (a hall's
+    /// use, a queue, a route), not a mark: areas overlap by nature.
+    static let markSize: CGFloat = 64
+
+    static func isCanvas(_ identifier: String) -> Bool {
+        canvasIDs.contains(identifier)
+            || canvasPrefixes.contains { identifier.hasPrefix($0) }
+            || (identifier.hasPrefix(canvasFeaturePrefix) && identifier.contains("."))
+    }
     /// Bars float over scrolling content by design.
     static let barTypes: Set<String> = ["NavigationBar", "TabBar", "Toolbar", "Keyboard"]
     /// The keyboard and the suggestion bar above it, which is not part of the
@@ -182,8 +194,7 @@ enum LayoutAudit {
             inBar: Bool, inKeyboard: Bool, inCanvas: Bool, types: [String]
         ) {
             let isKeyboard = node.type == "Keyboard" || keyboardIDs.contains(node.identifier)
-            let isCanvas = canvasIDs.contains(node.identifier)
-                || canvasPrefixes.contains { node.identifier.hasPrefix($0) }
+            let isCanvas = isCanvas(node.identifier)
             let inKeyboard = inKeyboard || isKeyboard
             let inCanvas = inCanvas || isCanvas
             let visible = node.frame.isEmpty ? .null : node.frame.intersection(clip)
@@ -251,6 +262,9 @@ enum LayoutAudit {
                 // The map moves under its chrome; its marks only collide
                 // with each other.
                 if a.inCanvas != b.inCanvas { continue }
+                if a.inCanvas, [a, b].contains(where: { $0.node.frame.width > markSize || $0.node.frame.height > markSize }) {
+                    continue
+                }
                 if a.node.type == "Button", b.node.type == "Button",
                    min(overlap.width, overlap.height) < tapAreaSliver { continue }
                 if [a, b].allSatisfy({ $0.visible.width <= glyphSize && $0.visible.height <= glyphSize }) { continue }

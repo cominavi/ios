@@ -149,6 +149,30 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    /// The event layer's areas overlap each other and the chrome by nature.
+    func testEventLayerAreasAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "C104 · Day 1", id: "global-event-day-banner", frame: rect(16, 67, 297, 44)),
+            AuditNode("Button", "East Hall 6", id: "map-event-feature-hall-use.e6", frame: rect(0, 0, 156, 86)),
+            AuditNode("Button", "East Hall 3", id: "map-event-feature-hall-use.e3", frame: rect(100, 40, 156, 86)),
+            AuditNode("Button", "Station route", id: "map-event-feature-route.station-u11-to-east", frame: rect(200, 700, 80, 90)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// M13: the callout card covers the compass. The card scrolls and the
+    /// compass floats; one covers the other.
+    func testACalloutOverTheCompassIsAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "Reset map to north", id: "map-compass-button", frame: rect(270, 584, 44, 44)),
+            AuditNode("ScrollView", id: "map-event-feature-callout", frame: rect(16, 430, 350, 200), children: [
+                AuditNode("StaticText", "Official information as of Dec 4, 2026", id: "map-event-feature-information",
+                          frame: rect(32, 582, 318, 30)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree).map(\.rule), [.overlap])
+    }
+
     /// Two marks on the map that cover each other (M06: the first-aid room
     /// over a toilet).
     func testTwoMapMarksThatCollideAreAnOverlap() {
@@ -281,7 +305,9 @@ final class LayoutAuditTests: XCTestCase {
         {"sourceLanguage": "en", "strings": {
           "Women's toilets": {"localizations": {"zh-Hant": {"stringUnit": {"value": "女洗手間"}}}},
           "First aid room": {"localizations": {"zh-Hant": {"stringUnit": {"value": "救護室"}}}},
-          "Conference Tower": {"localizations": {"zh-Hant": {"stringUnit": {"value": "會議棟"}}}}
+          "Conference Tower": {"localizations": {"zh-Hant": {"stringUnit": {"value": "會議棟"}}}},
+          "Comic Market %lld": {"localizations": {"zh-Hant": {"stringUnit": {"value": "Comic Market %lld"}}}},
+          "Market hours": {"localizations": {"zh-Hant": {"stringUnit": {"value": "Comic Market 開放時間"}}}}
         }}
         """
         try index.add(catalog: Data(catalog.utf8))
@@ -290,6 +316,7 @@ final class LayoutAuditTests: XCTestCase {
             AuditNode("StaticText", "Toilets (women)", frame: rect(16, 130, 160, 22)),
             AuditNode("StaticText", "First aid room (Conference Tower 1F)", frame: rect(16, 160, 300, 22)),
             AuditNode("StaticText", "GLOOMY SUNDAY", frame: rect(16, 190, 160, 22)),
+            AuditNode("Button", "Comic Market 104, 第1天", frame: rect(16, 220, 160, 22)),
         ])
         let found = findings(tree, language: "zh-Hant", strings: index)
         XCTAssertEqual(found.map(\.rule), [.untranslated, .untranslated])

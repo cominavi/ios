@@ -23,6 +23,9 @@ struct StringCatalogIndex {
     /// Every word of three letters or more in the English strings, lowercased:
     /// the app's English vocabulary.
     private(set) var vocabulary: Set<String> = []
+    /// The Latin words each language's own strings keep ("Comic Market"
+    /// in zh-Hans): English words that language uses on purpose.
+    private(set) var keptWords: [String: Set<String>] = [:]
 
     /// `%@`, `%lld`, `%1$@`, `%.1f`: a placeholder that was never filled in.
     static let placeholder = try! NSRegularExpression(
@@ -75,6 +78,11 @@ struct StringCatalogIndex {
     private mutating func add(english: String, translations: [String: Set<String>]) {
         // Too short or without a word to tell a language by ("OK", "·").
         guard english.range(of: #"[A-Za-z]{3,}"#, options: .regularExpression) != nil else { return }
+        for (language, values) in translations {
+            for value in values {
+                keptWords[language, default: []].formUnion(Self.words(in: value).filter { $0.allSatisfy(\.isASCII) })
+            }
+        }
         if !translations.isEmpty {
             vocabulary.formUnion(Self.words(in: english.replacingOccurrences(
                 of: Self.placeholder.pattern, with: " ", options: .regularExpression
@@ -175,7 +183,8 @@ struct StringCatalogIndex {
             guard trimmed.unicodeScalars.allSatisfy({ $0.isASCII || $0 == "–" || $0 == "’" }) else { continue }
             let words = Self.words(in: trimmed)
             guard words.count >= 2 else { continue }
-            let known = words.filter(vocabulary.contains).count
+            let kept = keptWords[language] ?? []
+            let known = words.filter { vocabulary.contains($0) && !kept.contains($0) }.count
             if known * 3 >= words.count * 2 { return trimmed }
         }
         return nil
