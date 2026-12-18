@@ -167,6 +167,7 @@ struct SharedPlanActivityRow: View {
                 // The sentence is one Text, so it wraps as one.
                 Text(SharedPlanActivityText.styled(sentence))
                     .font(.subheadline)
+                    .koreanWordWrap()
                     .foregroundStyle(.primary)
                     .lineLimit(isCompact && !isStacked ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
@@ -192,6 +193,10 @@ struct SharedPlanActivityRow: View {
             }
             // Separators start under the text, past the face or glyph.
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            // The sentence takes the width the time leaves. Without this the
+            // spacer takes half of it, and a short line breaks inside an item
+            // name: "グッズセッ / ト" (cominavi/cominavi#110).
+            .layoutPriority(1)
             if !isStacked {
                 Spacer(minLength: 8)
                 // "For you" sits under the time, off the sentence and the
@@ -200,6 +205,8 @@ struct SharedPlanActivityRow: View {
                     time
                     if showsForYou { forYou }
                 }
+                // The sentence has the priority; the time keeps its own width.
+                .fixedSize()
             }
         }
         .padding(.vertical, isCompact ? 8 : 2)

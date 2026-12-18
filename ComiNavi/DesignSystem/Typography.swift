@@ -46,6 +46,29 @@ extension View {
         lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
+
+    /// Korean wraps between words, as a `UILabel` with Hangul word priority
+    /// does. Under a Korean app language SwiftUI `Text` breaks between any
+    /// two characters and ignores word joiners (U+2060), so "グッズセット을(를)"
+    /// broke as "グッズセッ / ト" and "을 / (를)". English typesetting
+    /// breaks Korean at its spaces and keeps joined characters together.
+    /// Other languages are unchanged. Use on a sentence that holds a name or
+    /// a particle with a choice, such as an Activity line.
+    func koreanWordWrap() -> some View {
+        modifier(KoreanWordWrap())
+    }
+}
+
+private struct KoreanWordWrap: ViewModifier {
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        if locale.language.languageCode == .korean {
+            content.typesettingLanguage(Locale.Language(identifier: "en"))
+        } else {
+            content
+        }
+    }
 }
 
 /// Text helpers that stop a line break inside a unit that must stay whole,
@@ -63,6 +86,21 @@ enum NonBreaking {
         String(text.map { $0 == " " ? space : $0 })
     }
 
+    /// Replaces each space next to a digit with a no-break space, so a
+    /// count stays with its words: "No buyer yet for 1 of 4" can break
+    /// only before "for 1 of 4". Other spaces stay.
+    static func counts(_ text: String) -> String {
+        let characters = Array(text)
+        var result = ""
+        result.reserveCapacity(text.utf8.count)
+        for (index, character) in characters.enumerated() {
+            let touchesDigit = (index > 0 && characters[index - 1].isNumber)
+                || (index + 1 < characters.count && characters[index + 1].isNumber)
+            result.append(character == " " && touchesDigit ? space : character)
+        }
+        return result
+    }
+
     /// Joins every character with a word joiner and replaces spaces with
     /// no-break spaces. Use for CJK space codes such as "西あ01a", where the
     /// line breaker otherwise may break between any two characters. Use the
@@ -70,10 +108,13 @@ enum NonBreaking {
     static func unit(_ text: String) -> String {
         var result = ""
         result.reserveCapacity(text.count * 2)
+        var previous: Character?
         for character in text {
-            if !result.isEmpty {
+            // A text that has joiners already keeps one between two characters.
+            if let previous, previous != wordJoiner, character != wordJoiner {
                 result.append(wordJoiner)
             }
+            previous = character
             result.append(character == " " ? space : character)
         }
         return result
