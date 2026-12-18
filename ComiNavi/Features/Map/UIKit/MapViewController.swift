@@ -202,6 +202,14 @@ final class MapViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // The search panel ends above the trailing controls when they stand
+        // under it (iPhone in portrait): the results give up rows, and the Go
+        // to Space button stays in sight. In landscape the controls stand
+        // beside the selectors and the panel.
+        let column = trailingColumn.frame
+        let search = view.convert(topChrome.searchArea.bounds, from: topChrome.searchArea)
+        let standsUnder = column.minY > search.minY && column.minX < search.maxX && column.maxX > search.minX
+        topChrome.limitSearch(toBottom: standsUnder ? column.minY - Spacing.small : nil, in: view)
         callout.maxHeight = calloutMaxHeight()
         reportCalloutFrame()
     }
