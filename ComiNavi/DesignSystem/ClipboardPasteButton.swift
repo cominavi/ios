@@ -81,7 +81,14 @@ struct ClipboardPasteButton: UIViewRepresentable {
         uiView host: PasteControlHost,
         context: Context
     ) -> CGSize? {
-        let natural = host.naturalSize
+        // Measure at the environment's text size. The host's own traits can
+        // still hold the previous size when SwiftUI asks: after the text got
+        // smaller, the capsule kept its large size and squeezed the row's
+        // title into a column (cominavi/cominavi#110 PA14).
+        let traits = host.traitCollection.modifyingTraits {
+            $0.preferredContentSizeCategory = UIContentSizeCategory(context.environment.dynamicTypeSize)
+        }
+        let natural = host.naturalSize(traits: traits)
         return CGSize(width: natural.width, height: max(natural.height, HitArea.minimum))
     }
 
@@ -117,6 +124,16 @@ struct ClipboardPasteButton: UIViewRepresentable {
             super.init(frame: .zero)
             if let backingView = self.backing { addSubview(backingView) }
             addSubview(control)
+            // The capsule's height follows the text size: lay it out again
+            // when the text size changes.
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (host: Self, _) in
+                host.invalidateIntrinsicContentSize()
+                host.setNeedsLayout()
+            }
+        }
+
+        override var intrinsicContentSize: CGSize {
+            naturalSize()
         }
 
         @available(*, unavailable)
@@ -128,12 +145,13 @@ struct ClipboardPasteButton: UIViewRepresentable {
         /// of its own (zero by both `intrinsicContentSize` and
         /// `sizeThatFits`), so its capsule is measured from the system's
         /// "Paste" title instead.
-        var naturalSize: CGSize {
+        /// `traits` defaults to the host's own.
+        func naturalSize(traits: UITraitCollection? = nil) -> CGSize {
             let intrinsic = control.intrinsicContentSize
             if intrinsic.width > 0, intrinsic.height > 0 { return intrinsic }
             let fitted = control.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: HitArea.minimum))
             if fitted.width > 0, fitted.height > 0 { return fitted }
-            return Self.labelCapsuleSize(traits: traitCollection)
+            return Self.labelCapsuleSize(traits: traits ?? traitCollection)
         }
 
         /// A capsule around the system's "Paste" title in the body font,
@@ -153,7 +171,7 @@ struct ClipboardPasteButton: UIViewRepresentable {
             super.layoutSubviews()
             let height = fillsHeight
                 ? bounds.height
-                : min(naturalSize.height, bounds.height)
+                : min(naturalSize().height, bounds.height)
             control.frame = CGRect(
                 x: 0,
                 y: (bounds.height - height) / 2,
