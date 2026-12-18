@@ -251,7 +251,7 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P12-plan-decide-next", .sweepPlans, .after("P11-plan-decide-sheet"),
-            steps: [.tap(.id("decide-next"))],
+            steps: [.tap(.id("decide-next")), .wait(.prefix("decide-choice-"))],
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
