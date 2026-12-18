@@ -306,6 +306,9 @@ private final class FavoriteStatusRow: UIView {
             NSLayoutConstraint.activate([textTrailingToBadge, badgeTrailing, badgeBaseline!])
         } else if color != nil {
             NSLayoutConstraint.activate(badgeBelowText)
+        } else {
+            // Hidden, but still placed, so the layout stays unambiguous.
+            badgeTrailing.isActive = true
         }
     }
 }
