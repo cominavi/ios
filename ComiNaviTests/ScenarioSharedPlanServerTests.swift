@@ -177,13 +177,15 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
         await refresh.value
         XCTAssertTrue(store.plans.isEmpty)
         XCTAssertNil(store.issueMessage)
+        XCTAssertFalse(store.planListUnavailable)
 
         let offline = SharedPlanStore(
             persistence: InMemorySharedPlanPersistence(),
             actorUserID: { ScenarioCast.mika.userID }
         )
         await offline.refresh()
-        XCTAssertNotNil(offline.issueMessage, "A real failure is still reported")
+        XCTAssertTrue(offline.planListUnavailable, "A real failure is still reported")
+        XCTAssertNil(offline.issueMessage, "The tab says it, not a toast about a change")
     }
 
     func testStoredXImportMatchesTwelveDemoCircles() {
