@@ -206,6 +206,15 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    /// C23: the lightbox's buttons float over the picture.
+    func testControlsOverAPictureAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("Image", "Shinagaki", id: "shinagaki-zoom-image", frame: rect(0, 100, 400, 560)),
+            AuditNode("Button", "Close", id: "shinagaki-lightbox-close", frame: rect(16, 120, 44, 44)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     func testAStackOfAvatarsIsNotAnOverlap() {
         let tree = app([
             AuditNode("StaticText", "M", frame: rect(74, 244, 20, 20)),

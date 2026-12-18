@@ -150,6 +150,9 @@ enum LayoutAudit {
     /// strip of tap area (a column of tab items 58 pt tall, 50 pt apart); what
     /// they show does not touch.
     static let tapAreaSliver: CGFloat = 10
+    /// An image this large on each side is a picture (a lightbox photo, a
+    /// cover); controls float over a picture by design.
+    static let pictureSize: CGFloat = 120
     /// Elements this small on each side are glyphs: an avatar in a stack of
     /// avatars, a check badge on an avatar. They overlap by design.
     static let glyphSize: CGFloat = 24
@@ -273,6 +276,9 @@ enum LayoutAudit {
                 if a.node.type == "Button", b.node.type == "Button",
                    min(overlap.width, overlap.height) < tapAreaSliver { continue }
                 if [a, b].allSatisfy({ $0.visible.width <= glyphSize && $0.visible.height <= glyphSize }) { continue }
+                if [a, b].contains(where: {
+                    $0.node.type == "Image" && $0.node.frame.width >= pictureSize && $0.node.frame.height >= pictureSize
+                }) { continue }
                 // A control laid over its own card (a row button over the
                 // row's texts) contains them; that is how the row is made.
                 // A toast that floats over a scrolling row is not part of it.
