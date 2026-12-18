@@ -181,12 +181,12 @@ final class MapTrailingControlsView: MapPassthroughStackView {
         sheet.addAction(UIAlertAction(title: String(localized: "Go to Another Space"), style: .default) { _ in
             state.showsDestinationPicker = true
         })
-        let copy = UIAlertAction(title: String(localized: "Copy circle location"), style: .default) { [weak self] _ in
+        let copy = UIAlertAction(title: String(localized: "Copy Circle Location"), style: .default) { [weak self] _ in
             self?.copy(destination)
         }
         copy.accessibilityIdentifier = "copy-destination-button"
         sheet.addAction(copy)
-        let clear = UIAlertAction(title: String(localized: "Clear destination"), style: .destructive) { _ in
+        let clear = UIAlertAction(title: String(localized: "Clear Destination"), style: .destructive) { _ in
             state.model.clearDestination()
         }
         clear.accessibilityIdentifier = "clear-destination-button"

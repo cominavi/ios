@@ -59,6 +59,9 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
             fieldRow.centerYAnchor.constraint(equalTo: fieldContainer.centerYAnchor),
             fieldRow.topAnchor.constraint(greaterThanOrEqualTo: fieldContainer.topAnchor),
             fieldContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: HitArea.minimum),
+            // As short as its row allows: the field never takes the panel's
+            // spare height.
+            fieldContainer.heightAnchor.constraint(equalToConstant: HitArea.minimum).withPriority(.fittingSizeLevel + 1),
         ])
 
         results.onSelect = { [weak self] result in
@@ -192,6 +195,26 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
         field.becomeFirstResponder()
     }
 
+    /// Ends the panel at `bottom` (in `view`'s coordinates) when the
+    /// results would run past it: the results give up rows, and the Go to
+    /// Space button stays above it. `nil` lifts the limit.
+    func limit(toBottom bottom: CGFloat?, in view: UIView) {
+        guard let bottom, !results.isHidden else {
+            results.heightLimit = .greatestFiniteMagnitude
+            return
+        }
+        // The results' top and the button's height do not change with the
+        // results' height, so the limit does not feed back.
+        // Below about two rows (the largest text sizes, where the button
+        // wraps to several lines), the results keep their height: they
+        // matter more than the button.
+        let resultsTop = results.convert(CGPoint.zero, to: view).y
+        let room = bottom - resultsTop - stack.spacing - goToSpace.bounds.height
+        results.heightLimit = room >= Self.minimumResultsHeight ? room : .greatestFiniteMagnitude
+    }
+
+    private static let minimumResultsHeight: CGFloat = 120
+
     @objc private func goToSpaceTapped() {
         field.resignFirstResponder()
         onGoToSpace()
@@ -299,6 +322,10 @@ private final class MapSearchResultsView: UIView, UITableViewDataSource, UITable
     private let emptyLabel = UILabel()
     private let tableHeader = UIView()
     private var panelHeight: NSLayoutConstraint!
+    /// The most room the screen leaves the panel (`MapSearchPanelView.limit`).
+    var heightLimit: CGFloat = .greatestFiniteMagnitude {
+        didSet { if heightLimit != oldValue { setNeedsLayout() } }
+    }
     private var groups: [MapScreenModel.SearchResultGroup] = []
 
     init(model: MapScreenModel) {
@@ -402,7 +429,7 @@ private final class MapSearchResultsView: UIView, UITableViewDataSource, UITable
         }
         table.layoutIfNeeded()
         let maximum: CGFloat = traitCollection.horizontalSizeClass == .regular ? 480 : 280
-        let wanted = min(table.contentSize.height, maximum)
+        let wanted = min(table.contentSize.height, maximum, heightLimit)
         if abs(panelHeight.constant - wanted) > 0.5 {
             panelHeight.constant = wanted
         }

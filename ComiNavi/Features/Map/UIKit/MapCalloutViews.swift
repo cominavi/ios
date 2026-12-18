@@ -124,12 +124,13 @@ final class MapLegendPanelView: MapCalloutCard {
         scroll.accessibilityContainerType = .semanticGroup
         scroll.accessibilityLabel = String(localized: "Genre colors")
         scroll.accessibilityIdentifier = "map-legend-items"
-        // A scroll view takes all the height its frame allows, as SwiftUI's
-        // `ScrollView` with `.frame(maxHeight: 260)` does, short lists too;
-        // less where the column has less room.
+        // The list is as tall as its rows, at most 260 pt, and less where
+        // the column has less room: a short list leaves no empty glass over
+        // the map. Just below the labels' compression resistance: a taller
+        // list scrolls, and its rows never shrink.
         NSLayoutConstraint.activate([
             scroll.heightAnchor.constraint(lessThanOrEqualToConstant: 260),
-            scroll.heightAnchor.constraint(equalToConstant: 260).withPriority(.defaultHigh),
+            scroll.heightAnchor.constraint(equalTo: scroll.contentLayoutGuide.heightAnchor).withPriority(.defaultHigh - 1),
             rows.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: Spacing.medium),
             rows.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -Spacing.medium),
             rows.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: Spacing.large),

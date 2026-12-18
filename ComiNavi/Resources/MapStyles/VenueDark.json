@@ -2324,11 +2324,13 @@
           "Americana-Bold"
         ],
         "text-size": 12,
-        "text-offset": [
-          0,
-          1.2
+        "text-variable-anchor": [
+          "top",
+          "bottom",
+          "right",
+          "left"
         ],
-        "text-anchor": "top",
+        "text-radial-offset": 1.2,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
         "text-allow-overlap": false,
@@ -2385,11 +2387,13 @@
           "Americana-Bold"
         ],
         "text-size": 12,
-        "text-offset": [
-          0,
-          1.2
+        "text-variable-anchor": [
+          "top",
+          "bottom",
+          "right",
+          "left"
         ],
-        "text-anchor": "top",
+        "text-radial-offset": 1.2,
         "text-rotation-alignment": "viewport",
         "text-pitch-alignment": "viewport",
         "text-allow-overlap": false,

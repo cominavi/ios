@@ -411,7 +411,10 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   and the stairs pictograms are symbols and hold their own boxes; a doorway
   is a gap in a wall line and holds none. They sit above those labels in the layer order, which MapLibre
   places first. A facility label tries below, above, left and right of its
-  dot (`text-variable-anchor`), and drops out when no place is free.
+  dot (`text-variable-anchor`), and drops out when no place is free. A
+  station's or an entrance's name tries below, above, right and left of its
+  dot, so two stations close together both keep their names
+  (cominavi/cominavi#110).
 - Facilities draw as icons (`venue-facility`): the app's marker glyphs
   (`ComiNavi/Assets.xcassets`) in their accent colours on a light
   plate, one image per kind (`facility-<kind>`, else `facility-other`). The

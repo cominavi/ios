@@ -412,7 +412,7 @@ enum BaselineMapStates {
         BaselineState(
             "M43-map-loading-campus", .mapLoading,
             .launch(team.adding(["-cominavi-ui-testing-map-phase", "loading"]).waiting(for: [
-                .localized(en: "Loading campus…", ja: "会場全体を読み込み中…", zhHans: "正在加载整个会场…", zhHant: "正在載入會場…", ko: "전체 장소를 불러오는 중…"),
+                .localized(en: "Loading campus…", ja: "会場全体を読み込み中…", zhHans: "正在加载整个会场…", zhHant: "正在載入會場…", ko: "전체 행사장을 불러오는 중…"),
             ])),
             mask: .none, settle: spinner, layoutSensitive: false
         ),

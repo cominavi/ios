@@ -31,6 +31,14 @@ final class MapTopChromeView: MapPassthroughView {
     private let genreButton = MapChromeIconButton(icon: "paintbrush")
     private let searchButton = MapChromeIconButton(icon: "magnifyingglass")
     private let search = MapPassthroughView()
+    /// The search panel's area under the selectors.
+    var searchArea: UIView { search }
+
+    /// Ends the open search panel at `bottom` (in `view`'s coordinates), or
+    /// lets it take its full height.
+    func limitSearch(toBottom bottom: CGFloat?, in view: UIView) {
+        (search.subviews.first as? MapSearchPanelView)?.limit(toBottom: bottom, in: view)
+    }
     private var regularWidth: NSLayoutConstraint!
     /// In the single row, the banner's ideal width: the row gives it that
     /// and the hall selector takes what is left.
