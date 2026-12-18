@@ -17792,41 +17792,6 @@
         }
       }
     },
-    "You'll join as" : {
-      "comment" : "Join sheet: under your name and picture",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You'll join as"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "参加する名前"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "참여할 이름"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你将以此身份加入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你將以此身分加入"
-          }
-        }
-      }
-    },
     "You're buying" : {
       "comment" : "Item status",
       "localizations" : {
@@ -18290,6 +18255,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在 %@ 要買的東西已變回沒人買"
+          }
+        }
+      }
+    },
+    "Your name in the plan" : {
+      "comment" : "Join sheet: under your name and picture",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name in the plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "参加する名前"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "참여할 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你将以此身份加入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你將以此身分加入"
           }
         }
       }
