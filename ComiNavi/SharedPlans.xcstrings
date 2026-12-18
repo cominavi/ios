@@ -3373,7 +3373,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@×%lld"
+            "value" : "%@⁠×⁠%lld"
           }
         },
         "ko" : {
@@ -3385,13 +3385,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@×%lld"
+            "value" : "%@⁠×⁠%lld"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@×%lld"
+            "value" : "%@⁠×⁠%lld"
           }
         }
       }
