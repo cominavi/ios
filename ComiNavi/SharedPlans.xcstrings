@@ -11296,7 +11296,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lldつ中%1$lldつ買う人未定"
+            "value" : "%2$lldつ中%1$lldつ買⁠う⁠人⁠未⁠定"
           }
         },
         "ko" : {
@@ -11331,7 +11331,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldつとも買う人未定"
+            "value" : "%lldつとも買⁠う⁠人⁠未⁠定"
           }
         },
         "ko" : {
