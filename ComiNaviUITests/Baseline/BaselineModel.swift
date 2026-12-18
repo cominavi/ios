@@ -11,12 +11,20 @@ enum BaselineLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case japanese = "ja"
     case simplifiedChinese = "zh-Hans"
+    case traditionalChinese = "zh-Hant"
+    case korean = "ko"
+
+    /// The languages of a run that names none: the three the UIKit
+    /// baseline compares. The visual sweep names all five.
+    static let defaults: [BaselineLanguage] = [.english, .japanese, .simplifiedChinese]
 
     var testLanguage: UITestLanguage {
         switch self {
         case .english: .english
         case .japanese: .japanese
         case .simplifiedChinese: .simplifiedChinese
+        case .traditionalChinese: .traditionalChinese
+        case .korean: .korean
         }
     }
 }
@@ -47,7 +55,9 @@ indirect enum BaselineSelector: Sendable, CustomStringConvertible {
     case text(String)
     /// An exact label in each language, for elements without an identifier
     /// (menu rows, loading text). The values come from the string catalogs.
-    case localized(en: String, ja: String, zhHans: String)
+    /// A state that uses one without `zhHant` and `ko` fails in those
+    /// languages; prefer an identifier.
+    case localized(en: String, ja: String, zhHans: String, zhHant: String? = nil, ko: String? = nil)
     /// The first of these that matches.
     case anyOf([BaselineSelector])
 
@@ -58,11 +68,13 @@ indirect enum BaselineSelector: Sendable, CustomStringConvertible {
         case .prefix(let value): [["prefix", value]]
         case .label(let value): [["label", value]]
         case .text(let value): [["text", value]]
-        case .localized(let en, let ja, let zhHans):
+        case .localized(let en, let ja, let zhHans, let zhHant, let ko):
             switch language {
             case .english: [["label", en]]
             case .japanese: [["label", ja]]
             case .simplifiedChinese: [["label", zhHans]]
+            case .traditionalChinese: zhHant.map { [["label", $0]] } ?? []
+            case .korean: ko.map { [["label", $0]] } ?? []
             }
         case .anyOf(let selectors): selectors.flatMap { $0.alternatives(in: language) }
         }
@@ -74,7 +86,7 @@ indirect enum BaselineSelector: Sendable, CustomStringConvertible {
         case .prefix(let value): "prefix \(value)"
         case .label(let value): "label \(value)"
         case .text(let value): "text \(value)"
-        case .localized(let en, _, _): "label \(en) (localized)"
+        case .localized(let en, _, _, _, _): "label \(en) (localized)"
         case .anyOf(let selectors): selectors.map(\.description).joined(separator: " | ")
         }
     }
@@ -225,6 +237,8 @@ struct BaselineLaunch: Sendable {
 /// per-test limits and can be run alone.
 enum BaselineGroup: String, Sendable {
     case mapScope, mapCallouts, mapSearch, mapCircleSheet, mapDestination, mapLocation, mapLoading
+    /// The visual sweep's Map states (BaselineMapSweepStates), outside the 77.
+    case mapSweep
     case circleBasics, circlePlans, circleFavorites, circleEnrichment, circleLoading
 }
 
@@ -272,6 +286,7 @@ struct BaselineState: Sendable {
 
 enum BaselineCatalog {
     static let all: [BaselineState] = BaselineMapStates.all + BaselineCircleStates.all
+        + BaselineMapSweepStates.all
 
     static func state(_ id: String) -> BaselineState? {
         all.first { $0.id == id }

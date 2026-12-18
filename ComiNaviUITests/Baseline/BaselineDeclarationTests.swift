@@ -8,7 +8,7 @@ final class BaselineDeclarationTests: XCTestCase {
     func testStateDeclarationsAreConsistent() throws {
         let ids = BaselineCatalog.all.map(\.id)
         XCTAssertEqual(
-            ids.count + BaselineMapStates.dropped.count, 77,
+            ids.count - BaselineMapSweepStates.all.count + BaselineMapStates.dropped.count, 77,
             "docs/uikit-baseline.md lists 77 states; a dropped state is listed in `dropped`"
         )
         for id in BaselineMapStates.dropped {

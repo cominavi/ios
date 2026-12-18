@@ -71,12 +71,12 @@ enum BaselineMapStates {
 
     static let gpsModeRow = BaselineSelector.anyOf([
         .id("location-mode-gps"),
-        .localized(en: "GPS Mode", ja: "GPSモード", zhHans: "GPS 模式"),
+        .localized(en: "GPS Mode", ja: "GPSモード", zhHans: "GPS 模式", zhHant: "GPS 模式", ko: "GPS 모드"),
     ])
 
     static let compassOverlayRow = BaselineSelector.anyOf([
         .id("manual-compass-overlay-toggle"),
-        .localized(en: "Show Compass", ja: "コンパスを表示", zhHans: "显示指南针"),
+        .localized(en: "Show Compass", ja: "コンパスを表示", zhHans: "显示指南针", zhHant: "顯示指南針", ko: "나침반 표시"),
     ])
 
     static let circleSheet = BaselineSelector.id("map-circle-sheet")
@@ -412,7 +412,7 @@ enum BaselineMapStates {
         BaselineState(
             "M43-map-loading-campus", .mapLoading,
             .launch(team.adding(["-cominavi-ui-testing-map-phase", "loading"]).waiting(for: [
-                .localized(en: "Loading campus…", ja: "会場全体を読み込み中…", zhHans: "正在加载整个会场…"),
+                .localized(en: "Loading campus…", ja: "会場全体を読み込み中…", zhHans: "正在加载整个会场…", zhHant: "正在載入會場…", ko: "전체 장소를 불러오는 중..."),
             ])),
             mask: .none, settle: spinner, layoutSensitive: false
         ),

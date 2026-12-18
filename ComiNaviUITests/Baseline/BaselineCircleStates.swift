@@ -146,8 +146,8 @@ enum BaselineCircleStates {
             "C08-circle-remove-from-plan-dialog", .circlePlans, .launch(circle("summer-run", 9724)),
             steps: [
                 .tap(.id("circle-in-plan-action")),
-                .tap(.localized(en: "Remove from Plan…", ja: "プランから外す…", zhHans: "移出计划…")),
-                .wait(.localized(en: "Remove from Plan", ja: "プランから外す", zhHans: "移出计划")),
+                .tap(.localized(en: "Remove from Plan…", ja: "プランから外す…", zhHans: "移出计划…", zhHant: "移出計畫…", ko: "플랜에서 내보내기…")),
+                .wait(.localized(en: "Remove from Plan", ja: "プランから外す", zhHans: "移出计划", zhHant: "移出計畫", ko: "플랜에서 내보내기")),
             ],
             mask: .none, layoutSensitive: false,
             note: "Remove サボタージェスト from Summer Run?"
