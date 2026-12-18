@@ -67,7 +67,7 @@ final class LayoutAuditTests: XCTestCase {
                 AuditNode("Button", "Undo", id: "shared-plan-undo", frame: rect(296, 706, 80, 32)),
             ]),
         ])
-        XCTAssertEqual(findings(tree).map(\.rule), [.overlap, .overlap])
+        XCTAssertEqual(findings(tree).map(\.rule), [.overlap], "Undo over Sold Out")
     }
 
     /// P02: the plan's header pins over the board; its lens chips scroll
