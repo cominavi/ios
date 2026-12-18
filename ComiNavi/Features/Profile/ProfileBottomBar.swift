@@ -10,10 +10,31 @@ struct ProfileBottomBarButton: View {
         case secondary
     }
 
-    let title: Text
-    var prominence = Prominence.primary
-    var isBusy = false
-    let action: () -> Void
+    private let title: AnyView
+    private let prominence: Prominence
+    private let isBusy: Bool
+    private let action: () -> Void
+
+    init(title: Text, prominence: Prominence = .primary, isBusy: Bool = false, action: @escaping () -> Void) {
+        self.title = AnyView(title)
+        self.prominence = prominence
+        self.isBusy = isBusy
+        self.action = action
+    }
+
+    /// A title that breaks only at its spaces, so a name in it such as
+    /// "Circle.ms" stays whole (`PhraseText(breakingAtSpaces:)`).
+    init(
+        breakingAtSpaces title: String,
+        prominence: Prominence = .primary,
+        isBusy: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        self.title = AnyView(PhraseText(breakingAtSpaces: title, alignment: .center))
+        self.prominence = prominence
+        self.isBusy = isBusy
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {

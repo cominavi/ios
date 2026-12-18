@@ -68,29 +68,6 @@ extension View {
     func koreanWordWrap() -> some View {
         modifier(KoreanWordWrap())
     }
-
-    /// Keeps a Latin word such as "Circle.ms" whole under a Chinese or
-    /// Korean app language. There SwiftUI `Text` may break the word after
-    /// its full stop and ignores word joiners (U+2060): the button read
-    /// "关联 Circle. / ms 账户" at accessibility sizes (cominavi/cominavi#110
-    /// PA18). English typesetting breaks at spaces and between ideographs
-    /// and keeps the word together. Japanese and English are unchanged.
-    func latinWordWrap() -> some View {
-        modifier(LatinWordWrap())
-    }
-}
-
-private struct LatinWordWrap: ViewModifier {
-    @Environment(\.locale) private var locale
-
-    func body(content: Content) -> some View {
-        switch locale.language.languageCode {
-        case .chinese?, .korean?:
-            content.typesettingLanguage(Locale.Language(identifier: "en"))
-        default:
-            content
-        }
-    }
 }
 
 private struct KoreanWordWrap: ViewModifier {

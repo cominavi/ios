@@ -375,13 +375,15 @@ Rules:
   particle with a choice uses `.koreanWordWrap()`. It typesets Korean as
   English, so the sentence breaks at its spaces and joined characters stay
   together. The Activity lines and the Inbox headlines use it.
-- Under a Chinese or Korean app language, SwiftUI `Text` can also break a
-  Latin word after its full stop, and word joiners do not stop it: a button
-  read "关联 Circle. / ms 账户". A short title that holds a Latin name uses
-  `.latinWordWrap()`, which typesets Chinese and Korean as English. A text
-  that is only a Latin name, such as a package name in Licenses, uses
-  `.typesettingLanguage(Locale.Language(identifier: "en"))` in every
-  language, so a long name is hyphenated and not cut before its last letter.
+- In Chinese, SwiftUI `Text` broke a button title inside a Latin name at
+  accessibility sizes, "关联 Circle. / ms 账户", with word joiners and with
+  English typesetting alike. A short title that holds such a name uses
+  `PhraseText(breakingAtSpaces:alignment:)` (the bottom bar button takes it
+  as `ProfileBottomBarButton(breakingAtSpaces:)`): it breaks only at the
+  spaces. A text that is only a Latin name, such as a package name in
+  Licenses, uses `.typesettingLanguage(Locale.Language(identifier: "en"))`
+  in every language, so a long name is hyphenated and not cut before its
+  last letter.
 - Check every new screen in Japanese at the default size and at XXXL.
 
 ### Scaling

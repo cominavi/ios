@@ -342,13 +342,9 @@ final class BaselineEngine {
             }
             throw SnapshotDriver.Failure("not above the navigation bar after \(maxSwipes) swipes: \(selector)")
         case .scrollToEnd(let container, let declaredSwipes):
-            var last = try layoutSignature()
-            for _ in 0 ..< swipeBudget(declaredSwipes) {
-                try swipe(.up, in: container)
-                let next = try layoutSignature()
-                if next == last { return }
-                last = next
-            }
+            try scrollUntilStill(.up, in: container, declaredSwipes: declaredSwipes)
+        case .scrollToTop(let container, let declaredSwipes):
+            try scrollUntilStill(.down, in: container, declaredSwipes: declaredSwipes)
         case .dragSheetToTop(let selector):
             let frame = try resolve(selector, timeout: 20)
             let start = CGPoint(x: frame.midX, y: frame.minY + 8)
@@ -368,6 +364,21 @@ final class BaselineEngine {
                 )
             }
             XCUIDevice.shared.orientation = orientation
+        }
+    }
+
+    /// Swipes until the frames on screen stop moving.
+    private func scrollUntilStill(
+        _ direction: BaselineDirection,
+        in container: BaselineSelector?,
+        declaredSwipes: Int
+    ) throws {
+        var last = try layoutSignature()
+        for _ in 0 ..< swipeBudget(declaredSwipes) {
+            try swipe(direction, in: container)
+            let next = try layoutSignature()
+            if next == last { return }
+            last = next
         }
     }
 

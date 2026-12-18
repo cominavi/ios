@@ -139,6 +139,11 @@ enum BaselineStep: Sendable {
     case scrollUntilAbove(BaselineSelector, maxSwipes: Int = 12)
     /// Drags up until the frames on screen stop moving.
     case scrollToEnd(in: BaselineSelector? = nil, maxSwipes: Int = 15)
+    /// Drags down until the frames on screen stop moving: back to the top
+    /// of a list that a pushed page left scrolled. A lazy list drops rows
+    /// far above the screen from the tree, so `scrollUntilVisible` cannot
+    /// find them there.
+    case scrollToTop(in: BaselineSelector? = nil, maxSwipes: Int = 15)
     /// Drags a sheet's top edge (its grabber) to the top of the screen.
     case dragSheetToTop(BaselineSelector)
     case orientation(UIDeviceOrientation)

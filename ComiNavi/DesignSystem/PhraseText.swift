@@ -21,16 +21,28 @@ import SwiftUI
 /// ignored them in these titles and broke "ま / す…".
 struct PhraseText: View {
     private let phrases: [String]
+    private var alignment = HorizontalAlignment.leading
 
     init(_ title: String) {
         phrases = Self.phrases(of: title)
+    }
+
+    /// A short title that breaks only at its spaces, its rows aligned as
+    /// given. A word in it such as "Circle.ms" stays whole unless it is
+    /// wider than a row: SwiftUI `Text` broke a Chinese button title as
+    /// "关联 Circle. / ms 账户" at accessibility sizes, under any
+    /// typesetting language and with word joiners (cominavi/cominavi#110
+    /// PA18). A title without a space, such as Japanese, is one `Text`.
+    init(breakingAtSpaces title: String, alignment: HorizontalAlignment = .leading) {
+        phrases = Self.words(of: title)
+        self.alignment = alignment
     }
 
     var body: some View {
         if phrases.count < 2 {
             Text(verbatim: phrases.first ?? "")
         } else {
-            PhraseRowsLayout {
+            PhraseRowsLayout(alignment: alignment) {
                 ForEach(Array(phrases.enumerated()), id: \.offset) { _, phrase in
                     Text(verbatim: phrase)
                 }
@@ -50,6 +62,22 @@ struct PhraseText: View {
         let phrases = title.split(separator: boundary).map(String.init)
         return phrases.isEmpty ? [title] : phrases
     }
+
+    /// The words of a title, each with the spaces after it, so words that
+    /// share a row stay apart.
+    nonisolated static func words(of title: String) -> [String] {
+        var words: [String] = []
+        var word = ""
+        for character in title {
+            if character != " ", word.last == " " {
+                words.append(word)
+                word = ""
+            }
+            word.append(character)
+        }
+        if !word.isEmpty { words.append(word) }
+        return words.isEmpty ? [title] : words
+    }
 }
 
 extension String {
@@ -66,6 +94,9 @@ extension String {
 /// does not fit. The phrases set their own line height, so rows sit with
 /// the spacing of the lines of one paragraph.
 struct PhraseRowsLayout: Layout {
+    /// Where a row shorter than the widest one stands: leading or centred.
+    var alignment = HorizontalAlignment.leading
+
     func sizeThatFits(
         proposal: ProposedViewSize,
         subviews: Subviews,
@@ -125,6 +156,7 @@ struct PhraseRowsLayout: Layout {
         var frames = Array(repeating: CGRect.zero, count: sizes.count)
         var y: CGFloat = 0
         var usedWidth: CGFloat = 0
+        var rowWidths: [(row: Range<Int>, width: CGFloat)] = []
         for row in Self.rows(widths: sizes.map(\.width), maxWidth: width) {
             var x: CGFloat = 0
             var rowHeight: CGFloat = 0
@@ -134,8 +166,16 @@ struct PhraseRowsLayout: Layout {
                 rowHeight = max(rowHeight, sizes[index].height)
             }
             usedWidth = max(usedWidth, x)
+            rowWidths.append((row, x))
             y += rowHeight
         }
-        return (CGSize(width: min(usedWidth, width), height: y), frames)
+        let size = CGSize(width: min(usedWidth, width), height: y)
+        if alignment == .center {
+            for (row, rowWidth) in rowWidths {
+                let inset = max(0, (size.width - rowWidth) / 2)
+                for index in row { frames[index].origin.x += inset }
+            }
+        }
+        return (size, frames)
     }
 }

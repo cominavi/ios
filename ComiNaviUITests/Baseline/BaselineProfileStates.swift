@@ -229,7 +229,11 @@ enum BaselineProfileStates {
         ),
         BaselineState(
             "U28-attention", .profilePages, .after("U27-circlems-sign-in-again"),
-            steps: [.tap(back), .scrollUntilVisible(.id("profile-attention")), .tap(.id("profile-attention")),
+            // Back on Profile, the list is still scrolled down to Copy
+            // Favorites to Circle.ms; at accessibility sizes the attention
+            // row at the top has left the tree.
+            steps: [.tap(back), .scrollToTop(), .scrollUntilVisible(.id("profile-attention")),
+                    .tap(.id("profile-attention")),
                     .wait(back)],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Needs Your Attention with the Circle.ms sign-in"
@@ -255,10 +259,13 @@ enum BaselineProfileStates {
             "U32-x-search-review", .profilePages, .after("U31-x-search-start"),
             // Return in the field starts the search.
             // At accessibility sizes the field is under the floating Find
-            // Circles button, which takes the tap; at the end of the form it
-            // is above it. At the default size the form fits the screen and
-            // does not move.
-            steps: [.scrollToEnd(), .tap(.id("x-search-username")), .type("mika_cominavi\n"),
+            // Circles button, which takes the tap. Two swipes lift it above
+            // the button or past the top of the screen, and the scroll step
+            // brings it back to the middle; at the end of the long form it
+            // would have left the tree. At the default size the form fits
+            // the screen and does not move.
+            steps: [.swipe(.up), .swipe(.up), .scrollUntilVisible(.id("x-search-username")),
+                    .tap(.id("x-search-username")), .type("mika_cominavi\n"),
                     .wait(.id("x-search-add"), timeout: 90)],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Review matches"
