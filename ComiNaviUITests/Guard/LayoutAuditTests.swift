@@ -329,6 +329,18 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(found.map(\.rule), [.untranslated, .untranslated])
     }
 
+    /// cominavi/cominavi#110 PA4: the Printable Map's hall headers show the
+    /// catalog's Japanese ("Day 1 · 東123", "西12") in en, zh and ko.
+    func testACatalogHallNameOutsideJapaneseIsUntranslated() throws {
+        let tree = app([
+            AuditNode("StaticText", "Day 1 · 東123", frame: rect(16, 100, 160, 22)),
+            AuditNode("StaticText", "東1–3館", frame: rect(16, 130, 160, 22)),
+        ])
+        XCTAssertEqual(findings(tree, language: "en", strings: try strings()).map(\.rule), [.untranslated, .untranslated])
+        XCTAssertEqual(findings(tree, language: "zh-Hant", strings: try strings()).map(\.rule), [.untranslated])
+        XCTAssertEqual(findings(tree, language: "ja", strings: try strings()), [])
+    }
+
     func testAnUnfilledPlaceholderIsARawKey() throws {
         let tree = app([
             AuditNode("StaticText", "%@ added a circle", frame: rect(16, 100, 200, 22)),

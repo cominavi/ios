@@ -67,7 +67,8 @@ struct AuditFinding: Codable, Equatable, CustomStringConvertible {
         case unsafeArea = "unsafe-area"
         /// A label's text does not fit: an ellipsis or a cut line.
         case truncated
-        /// A label's line ends inside a Latin word or after a hyphen.
+        /// A label's line ends inside a Latin or katakana word or after a
+        /// hyphen, or its last line holds one or two characters.
         case brokenWord = "broken-word"
         /// A raw catalog key or a format placeholder such as `%@` is on screen.
         case rawKey = "raw-key"
@@ -392,10 +393,31 @@ enum LayoutAudit {
                         rule: .untranslated, element: node.name, other: nil,
                         detail: "\"\(english)\" is English words in \(language); the data has no \(language) name"
                     ))
+                } else if let hall = japaneseHallName(in: text, language: language) {
+                    findings.append(AuditFinding(
+                        rule: .untranslated, element: node.name, other: nil,
+                        detail: "\"\(hall)\" is the catalog's Japanese hall name; \(language) names the hall its own way"
+                    ))
                 }
             }
         }
         return findings
+    }
+
+    /// A hall as the catalog writes it ("東123", "西12", "Day 1 · 東7")
+    /// outside Japanese. The app names halls through `BigSightVenue` and
+    /// the catalog ("East 1–3", "동 1–3홀", "东1–3馆", "東1–3館"); a hall
+    /// character right before its number and without 館 is the raw value.
+    /// zh-Hant writes 東 too, so there only the missing 館 counts.
+    static func japaneseHallName(in text: String, language: String) -> String? {
+        let pattern: String
+        switch language {
+        case "ja": return nil
+        case "zh-Hant": pattern = #"[東西南][0-9][0-9–-]*(?![0-9–-]*館)"#
+        default: pattern = #"[東西南][0-9][0-9–-]*"#
+        }
+        guard let range = text.range(of: pattern, options: .regularExpression) else { return nil }
+        return String(text[range])
     }
 
     // MARK: - Formatting
