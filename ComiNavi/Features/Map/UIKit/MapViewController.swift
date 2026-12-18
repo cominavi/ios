@@ -57,6 +57,11 @@ final class MapViewController: UIViewController {
     /// the bottom leading corner (iPad, landscape).
     private var wideCallout: [NSLayoutConstraint] = []
     private var cornerCallout: [NSLayoutConstraint] = []
+    /// In iPhone portrait the trailing column stands under the selectors:
+    /// at the largest text sizes the open legend would reach over them.
+    private var columnUnderSelectors: NSLayoutConstraint!
+    /// The keyboard's top in this view, or `nil` while it is down.
+    private var keyboardTop: CGFloat?
 
     init(state: MapScreenState, wrapEnvironment: @escaping (AnyView) -> AnyView) {
         self.state = state
@@ -148,6 +153,12 @@ final class MapViewController: UIViewController {
             compass.heightAnchor.constraint(lessThanOrEqualTo: safe.heightAnchor),
             compass.widthAnchor.constraint(equalToConstant: 280).withPriority(.defaultHigh),
         ])
+        columnUnderSelectors = trailingColumn.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor)
+        columnUnderSelectors.isActive = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(keyboardWillChangeFrame(_:)),
+            name: UIResponder.keyboardWillChangeFrameNotification, object: nil
+        )
         observeOverlays()
         updateCalloutLayout(animated: false)
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) {
@@ -209,7 +220,14 @@ final class MapViewController: UIViewController {
         let column = trailingColumn.frame
         let search = view.convert(topChrome.searchArea.bounds, from: topChrome.searchArea)
         let standsUnder = column.minY > search.minY && column.minX < search.maxX && column.maxX > search.minX
-        topChrome.limitSearch(toBottom: standsUnder ? column.minY - Spacing.small : nil, in: view)
+        // It also ends above the keyboard.
+        let bottoms = [standsUnder ? column.minY : nil, keyboardTop].compactMap { $0 }
+        topChrome.limitSearch(toBottom: bottoms.min().map { $0 - Spacing.small }, in: view)
+        let selectors = view.convert(topChrome.selectorsArea.bounds, from: topChrome.selectorsArea)
+        let columnTop = isCalloutWide ? selectors.maxY + Spacing.small : view.safeAreaInsets.top
+        if abs(columnUnderSelectors.constant - columnTop) > 0.5 {
+            columnUnderSelectors.constant = columnTop
+        }
         callout.maxHeight = calloutMaxHeight()
         reportCalloutFrame()
     }
@@ -233,6 +251,17 @@ final class MapViewController: UIViewController {
 
     /// The callout is an obstacle that the map keeps labels and markers out
     /// of while it is open (`MapChromeFrames.callout`).
+    @objc private func keyboardWillChangeFrame(_ note: Notification) {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = view.window
+        else { return }
+        let frame = view.convert(window.convert(end, from: nil), from: nil)
+        let top: CGFloat? = frame.minY < view.bounds.maxY - 1 ? frame.minY : nil
+        guard top != keyboardTop else { return }
+        keyboardTop = top
+        view.setNeedsLayout()
+    }
+
     private func reportCalloutFrame() {
         guard view.window != nil else { return }
         let frame = callout.isShown ? callout.convert(callout.bounds, to: nil) : .zero
