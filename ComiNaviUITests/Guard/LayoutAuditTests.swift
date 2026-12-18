@@ -125,9 +125,9 @@ final class LayoutAuditTests: XCTestCase {
     func testTheEndOfAListUnderAFloatingButtonIsAnOverlap() throws {
         let tree = app([
             AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
-                AuditNode("Button", "Licenses", frame: rect(16, 700, 368, 52)),
+                AuditNode("Button", "Licenses", frame: rect(16, 680, 368, 52)),
             ]),
-            AuditNode("Button", "Link Circle.ms Account", frame: rect(40, 720, 320, 50)),
+            AuditNode("Button", "Link Circle.ms Account", frame: rect(40, 700, 320, 50)),
         ])
         XCTAssertEqual(findings(tree), [])
         let atTheEnd = LayoutAudit.findings(in: tree, context: AuditContext(
