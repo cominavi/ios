@@ -135,6 +135,10 @@ enum LayoutAudit {
     }
     /// Bars float over scrolling content by design.
     static let barTypes: Set<String> = ["NavigationBar", "TabBar", "Toolbar", "Keyboard"]
+    /// The system's sheet grabber, a button at the top edge of a sheet, by
+    /// its label in each app language. Sheet content scrolls under it as it
+    /// scrolls under a bar.
+    static let grabberLabels: Set<String> = ["Sheet Grabber", "シートグラバー", "시트 손잡이", "表单控制柄", "表單控點"]
     /// The keyboard and the suggestion bar above it, which is not part of the
     /// `Keyboard` element.
     static let keyboardIDs: Set<String> = ["inputView", "SystemInputAssistantView"]
@@ -200,7 +204,8 @@ enum LayoutAudit {
             let visible = node.frame.isEmpty ? .null : node.frame.intersection(clip)
             result.append(Placed(
                 node: node, path: path, visible: visible, scroller: scroller,
-                inBar: inBar || inKeyboard, inKeyboard: inKeyboard, inCanvas: inCanvas, types: types
+                inBar: inBar || inKeyboard || (node.type == "Button" && grabberLabels.contains(node.label)),
+                inKeyboard: inKeyboard, inCanvas: inCanvas, types: types
             ))
             let scrolls = scrollingTypes.contains(node.type)
             let childClip = scrolls && !node.frame.isEmpty ? clip.intersection(node.frame) : clip

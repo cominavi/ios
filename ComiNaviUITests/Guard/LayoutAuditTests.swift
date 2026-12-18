@@ -89,6 +89,17 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    /// M24 (all languages): the sheet's content scrolls under its grabber.
+    func testSheetContentUnderTheGrabberIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "シートグラバー", frame: rect(183, 64, 100, 24)),
+            AuditNode("ScrollView", frame: rect(0, 64, 400, 700), children: [
+                AuditNode("Button", "GLOOMY SUNDAYの詳細を開く", id: "map-circle-artwork-b", frame: rect(201, -100, 161, 350)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     func testTheKeyboardOverAFieldIsAnOverlap() {
         let tree = app([
             AuditNode("TextField", "Plan name", id: "shared-plan-new-plan-name", frame: rect(20, 560, 360, 44)),
