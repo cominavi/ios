@@ -20,6 +20,12 @@
 | On-site outdoor paths (1F, `SITE_PATHS`) | Campus plan, page 1; OpenStreetMap service roads; GSI aerial photo | Line walkways of kind `path`. Around the East halls: the apron between the walls of E1-E3 and the curb of the ring road and along the end walls of E1 and E4 (traced on the campus plan), and the ring road around E4-E6 and between the halls and E7-E8, the driveway north of E7, and the driveway between E7-E8 and the East parking lot past the forecourt south of E8 (OpenStreetMap ways 200603762, 543054547, 577366023, 608585335 and 222078267, kept in `osm-paths.json`). The north aisle of the East parking lot to the C109 East entrance is traced on the aerial photo. The paths join the street paths at OpenStreetMap nodes, so `check.py` finds one network. Neutral: the map draws no open or closed state. OpenStreetMap has almost no footway on the site outside the garden |
 | Site boundary | Union of the buildings, halls and walkways, and the ground north of the Conference Tower up to the sidewalk of 豊洲有明線 (`SITE_GROUND`, traced from OpenStreetMap way 381863136), closed over gaps under 50 m | Computed. Without `SITE_GROUND` the street map's garden, footpaths and an offset second outline of the walkway from the Connecting Bridge showed through a notch on every floor |
 
+## Names
+
+Every `name` has `ja` and `en` from the sources above, and `ko`, `zh-Hans`
+and `zh-Hant` from `name_translations.py`, by English name, in the app's own
+terms. A new place needs a row there, or the build stops.
+
 ## Attribution
 
 Where the app shows this map, credit both:

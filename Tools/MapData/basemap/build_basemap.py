@@ -26,6 +26,9 @@ import os
 import math
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from name_translations import translated  # noqa: E402
+
 CHECKED_ON = "2026-12-06"
 PARTITIONS_CHECKED_ON = "2026-12-11"
 
@@ -511,8 +514,8 @@ TOILETS = [
     ("facility.toilet-conference-1f-04", 1, "conference-2f", 1, (605.5, 479.5), "A", "wheelchair"),
 ]
 TOILET_NAMES = {
-    "M": ("トイレ（男性用）", "Toilets (men)"), "W": ("トイレ（女性用）", "Toilets (women)"),
-    "MW": ("トイレ（男性用・女性用）", "Toilets (men and women)"), "A": ("多目的トイレ", "Accessible toilet"),
+    "M": ("トイレ（男性用）", "Restrooms (men)"), "W": ("トイレ（女性用）", "Restrooms (women)"),
+    "MW": ("トイレ（男性用・女性用）", "Restrooms (men and women)"), "A": ("多目的トイレ", "Accessible restroom"),
 }
 # The rooms of a toilet point, as `toilet` (the map draws them as its icon,
 # not as its name: cominavi/cominavi#104 item W1.7). A toilet whose plan does
@@ -886,9 +889,9 @@ OSM_FACILITIES = [
     # The garden south of the Reception Hall: the floor guide's and the wheelchair
     # guide's outdoor restroom. OpenStreetMap has two toilets there.
     ("facility.toilet-garden", "toilet", 1, "node/3850712996",
-     "トイレ（庭園）", "Toilets (garden)", "The floor guide's outdoor restroom in the garden (1F)"),
+     "トイレ（庭園）", "Restrooms (garden)", "The floor guide's outdoor restroom in the garden (1F)"),
     ("facility.toilet-garden-accessible", "accessibleToilet", 1, "node/3850713024",
-     "多目的トイレ（庭園）", "Accessible toilet (garden)",
+     "多目的トイレ（庭園）", "Accessible restroom (garden)",
      "The wheelchair guide's accessible restroom in the garden (1F); OpenStreetMap tags it wheelchair=yes"),
 ]
 
@@ -1337,6 +1340,9 @@ def build(osm_path, paths_path, node_shifts=True):
 
     features.extend(labels)
     add_wall_bearings(features)
+    for f in features:
+        if "name" in f["properties"]:
+            f["properties"]["name"] = translated(f["properties"]["name"])
     return {"type": "FeatureCollection", "schema": "cominavi.basemap", "schemaVersion": 1, "features": features}
 
 

@@ -108,7 +108,7 @@ enum BaselineMapSweepStates {
             at: (35.631253, 139.799304), note: "base-map facility"
         ),
         callout(
-            "M57-sweep-callout-accessible-toilet", "Accessible toilet",
+            "M57-sweep-callout-accessible-toilet", "Accessible restroom",
             element: "map-venue-facility-facility.toilet-east-1f-07",
             at: (35.631231, 139.796562), note: "base-map facility"
         ),
