@@ -41,6 +41,10 @@ enum LayoutGuardAllowlist {
         )
     } + [
         Entry(
+            rule: .untranslated, states: ["P"], element: "#shared-plan-notes", other: nil,
+            reason: "a plan's note in the scenarios: people type it, the app never translates it"
+        ),
+        Entry(
             rule: .untranslated, states: [], element: "#circle-location-japanese-address", other: nil,
             reason: "the circle's address in Japanese, to match the staff's words and the signs (CircleDetailHeaderView)"
         ),

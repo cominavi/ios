@@ -43,7 +43,8 @@ final class LayoutAuditTests: XCTestCase {
     }
 
     /// A toast over a list row's text is an overlap, even though the list scrolls.
-    func testAToastOverScrollingTextIsAnOverlap() {
+    /// A toast floats over the list, which scrolls out from under it.
+    func testAToastOverScrollingTextIsNotAnOverlap() {
         let tree = app([
             AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
                 AuditNode("Button", "smycke, 新刊セット", frame: rect(16, 640, 368, 56)),
@@ -53,7 +54,50 @@ final class LayoutAuditTests: XCTestCase {
                 AuditNode("Button", "Undo", id: "shared-plan-undo", frame: rect(320, 658, 50, 32)),
             ]),
         ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// cominavi/ios#268: the Undo toast covered the item sheet's lone Sold
+    /// Out capsule. Neither scrolls.
+    func testAToastOverTheSheetsBarIsAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "Sold Out", id: "shared-plan-item-sold-out", frame: rect(262, 700, 100, 50)),
+            AuditNode("Other", id: "shared-plan-toast", frame: rect(16, 696, 368, 52), children: [
+                AuditNode("StaticText", "Marked as bought", frame: rect(32, 710, 200, 22)),
+                AuditNode("Button", "Undo", id: "shared-plan-undo", frame: rect(296, 706, 80, 32)),
+            ]),
+        ])
         XCTAssertEqual(findings(tree).map(\.rule), [.overlap, .overlap])
+    }
+
+    /// P02: the plan's header pins over the board; its lens chips scroll
+    /// sideways in a scroll view of their own, and the rows pass under it.
+    func testRowsUnderAPinnedHeaderAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("Button", "新刊セット, ¥1,500", frame: rect(24, 70, 326, 105)),
+            ]),
+            AuditNode("ScrollView", "Lenses", frame: rect(0, 0, 400, 136), children: [
+                AuditNode("Button", "All", id: "lens:all", frame: rect(16, 92, 94, 34)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// #110 PA2: scrolled to its end, the last row stays under the floating
+    /// button at the bottom.
+    func testTheEndOfAListUnderAFloatingButtonIsAnOverlap() throws {
+        let tree = app([
+            AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("Button", "Licenses", frame: rect(16, 700, 368, 52)),
+            ]),
+            AuditNode("Button", "Link Circle.ms Account", frame: rect(40, 720, 320, 50)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+        let atTheEnd = LayoutAudit.findings(in: tree, context: AuditContext(
+            window: window, safeArea: safeArea, language: "en", strings: nil, scrolledToEnd: true
+        ))
+        XCTAssertEqual(atTheEnd.map(\.rule), [.overlap])
     }
 
     func testTwoSiblingTextsThatOverlapAreAnOverlap() {
