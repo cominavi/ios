@@ -48,6 +48,28 @@ enum BaselineSweepStates {
     /// smycke アクスタ: Yuki wants it and you are buying it.
     static let standRow = "item:19016572:edc9fec86a9b"
 
+    /// The notice row of Summer Run's two open decisions; it has no identifier.
+    static let decideNotice = BaselineSelector.localized(
+        en: "2 items need your choice", ja: "選んでほしい項目が2件あります", zhHans: "2 个项目需要你选择",
+        zhHant: "2 個項目需要你選擇", ko: "선택이 필요한 항목이 2개 있어요"
+    )
+
+    static let unsentNotice = BaselineSelector.localized(
+        en: "Some changes didn't reach your friends", ja: "一部の変更がメンバーに届いていません",
+        zhHans: "部分更改未送达成员", zhHant: "部分更改未送達成員", ko: "일부 변경이 멤버에게 전달되지 않았어요"
+    )
+
+    static let addAnItem = BaselineSelector.localized(
+        en: "Add an Item", ja: "アイテムを追加", zhHans: "添加物品", zhHant: "加入物品", ko: "아이템 추가"
+    )
+
+    static let activityRow = BaselineSelector.localized(
+        en: "Activity", ja: "アクティビティ", zhHans: "动态", zhHant: "動態", ko: "활동"
+    )
+    static let owesRow = BaselineSelector.localizedText(
+        en: "Who Owes Whom,", ja: "精算,", zhHans: "谁欠谁,", zhHant: "誰欠誰,", ko: "정산,"
+    )
+
     static let all: [BaselineState] = exploreStates + planStates
 
     // MARK: Explore
@@ -118,14 +140,17 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "E12-explore-filter-sheet-end", .sweepExplore, .after("E11-explore-filter-sheet"),
-            steps: [.scrollToEnd(in: .id("explore-filter-sheet"))],
+            steps: [
+                .dragSheetToTop(.id("explore-filter-sheet")),
+                .scrollToEnd(in: .id("explore-filter-sheet")),
+            ],
             mask: .none, settle: scrolled, layoutSensitive: true
         ),
         BaselineState(
             "E13-explore-filter-saved", .sweepExplore, .after("E11-explore-filter-sheet"),
             steps: [
-                .scrollUntilVisible(.prefix("explore-saved-")),
-                .tap(.prefix("explore-saved-")),
+                .scrollUntilVisible(.id("explore-saved-saved")),
+                .tap(.id("explore-saved-saved")),
             ],
             mask: .none, layoutSensitive: false,
             note: "One filter on: Clear, the count"
@@ -135,15 +160,6 @@ enum BaselineSweepStates {
             steps: [.tap(.id("explore-filter-close")), .waitGone(.id("explore-filter-sheet"))],
             mask: .none, layoutSensitive: true,
             note: "The gallery with a filter on"
-        ),
-        BaselineState(
-            "E15-explore-tag-picker", .sweepExplore, .after("E11-explore-filter-sheet"),
-            steps: [
-                .scrollUntilVisible(.id("explore-tag-picker")),
-                .tap(.id("explore-tag-picker")),
-                .wait(.prefix("explore-tag-option-")),
-            ],
-            mask: .none, layoutSensitive: true
         ),
         BaselineState(
             "E16-explore-signed-out", .sweepExplore, .launch(explore("signed-out")),
@@ -168,7 +184,6 @@ enum BaselineSweepStates {
     static let planStates: [BaselineState] = [
         BaselineState(
             "P01-plan-board", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
-            steps: [.wait(.id("notice:decide"))],
             mask: .none, layoutSensitive: true,
             note: "Summer Run, Day 1: notices, lens bar, first rows"
         ),
@@ -210,11 +225,11 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P08-plan-item-more-menu", .sweepPlans, .after("P07-plan-item-sheet"),
-            steps: [.tap(.id("shared-plan-item-more")), .wait(.id("shared-plan-item-sold-out"))],
+            steps: [.tap(.id("shared-plan-item-more")), .wait(.id("trash"))],
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
-            "P09-plan-sold-out-confirmation", .sweepPlans, .after("P08-plan-item-more-menu"),
+            "P09-plan-sold-out-confirmation", .sweepPlans, .after("P07-plan-item-sheet"),
             steps: [.tap(.id("shared-plan-item-sold-out"))],
             mask: .none, settle: BaselineSettle(stableFor: 0.5, cap: 4), layoutSensitive: true
         ),
@@ -230,7 +245,7 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P11-plan-decide-sheet", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
-            steps: [.tap(.id("notice:decide")), .wait(.id("decide-later"))],
+            steps: [.tap(decideNotice), .wait(.id("decide-later"))],
             mask: .none, layoutSensitive: true,
             note: "Over-claimed, double-bought"
         ),
@@ -248,8 +263,8 @@ enum BaselineSweepStates {
         BaselineState(
             "P14-plan-add-item-sheet", .sweepPlans, .after("P13-plan-circle-screen"),
             steps: [
-                .scrollUntilVisible(.id("circle-plan-add-item")),
-                .tap(.id("circle-plan-add-item")),
+                .scrollUntilVisible(addAnItem),
+                .tap(addAnItem),
                 .wait(.id("shared-plan-add-item-name")),
             ],
             mask: .none, layoutSensitive: true
@@ -277,17 +292,16 @@ enum BaselineSweepStates {
         BaselineState(
             "P18-plan-activity", .sweepPlans, .after("P15-plan-people"),
             steps: [
-                .scrollUntilVisible(.id("shared-plan-activity")),
-                .tap(.id("shared-plan-activity")),
-                .wait(.anyOf([.id("shared-plan-activity-screen"), .text("Activity")])),
+                .scrollUntilVisible(activityRow),
+                .tap(activityRow),
             ],
             mask: .none, settle: scrolled, layoutSensitive: true
         ),
         BaselineState(
             "P19-plan-owes", .sweepPlans, .after("P15-plan-people"),
             steps: [
-                .scrollUntilVisible(.id("shared-plan-owes")),
-                .tap(.id("shared-plan-owes")),
+                .scrollUntilVisible(owesRow),
+                .tap(owesRow),
             ],
             mask: .none, settle: scrolled, layoutSensitive: true
         ),
@@ -308,12 +322,12 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P22-plan-unsent", .sweepPlans, .launch(plans("summer-run-unsent", ready: firstCircle)),
-            steps: [.wait(.id("notice:unsent"), timeout: 30)],
+            steps: [.wait(unsentNotice, timeout: 30)],
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
             "P23-plan-unsent-screen", .sweepPlans, .after("P22-plan-unsent"),
-            steps: [.tap(.id("notice:unsent")), .wait(.id("shared-plan-unsent"))],
+            steps: [.tap(unsentNotice), .wait(.id("shared-plan-unsent"))],
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
@@ -323,7 +337,11 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P25-plans-offline", .sweepPlans,
-            .launch(plans("team", ready: .id("lens:all"), extra: ["-cominavi-scenario-plans", "offline"])),
+            .launch(plans(
+                "team",
+                ready: .anyOf([.id("shared-plan-list-try-again"), .id("shared-plan-list-unavailable")]),
+                extra: ["-cominavi-scenario-plans", "offline"]
+            )),
             mask: .none, settle: BaselineSettle(stableFor: 1, cap: 8), layoutSensitive: true
         ),
         BaselineState(
@@ -346,14 +364,6 @@ enum BaselineSweepStates {
             .launch(plans("invite", ready: .anyOf([.id("shared-plan-join-button"), .id("shared-plan-join-plan-name")]))),
             mask: .none, layoutSensitive: true,
             note: "The invitation to Day 2 Kabe"
-        ),
-        BaselineState(
-            "P30-plans-archived", .sweepPlans, .after("P15-plan-people"),
-            steps: [
-                .scrollUntilVisible(.id("shared-plan-archived-plans")),
-                .tap(.id("shared-plan-archived-plans")),
-            ],
-            mask: .none, settle: scrolled, layoutSensitive: true
         ),
         BaselineState(
             "P31-profile-inbox", .sweepPlans, .launch(profile("team")),

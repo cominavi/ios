@@ -58,6 +58,9 @@ indirect enum BaselineSelector: Sendable, CustomStringConvertible {
     /// A state that uses one without `zhHant` and `ko` fails in those
     /// languages; prefer an identifier.
     case localized(en: String, ja: String, zhHans: String, zhHant: String? = nil, ko: String? = nil)
+    /// A label substring in each language, case-insensitive, for a row whose
+    /// label goes on with a value ("Who Owes Whom, You owe ¥1,000").
+    case localizedText(en: String, ja: String, zhHans: String, zhHant: String, ko: String)
     /// The first of these that matches.
     case anyOf([BaselineSelector])
 
@@ -76,6 +79,14 @@ indirect enum BaselineSelector: Sendable, CustomStringConvertible {
             case .traditionalChinese: zhHant.map { [["label", $0]] } ?? []
             case .korean: ko.map { [["label", $0]] } ?? []
             }
+        case .localizedText(let en, let ja, let zhHans, let zhHant, let ko):
+            switch language {
+            case .english: [["text", en]]
+            case .japanese: [["text", ja]]
+            case .simplifiedChinese: [["text", zhHans]]
+            case .traditionalChinese: [["text", zhHant]]
+            case .korean: [["text", ko]]
+            }
         case .anyOf(let selectors): selectors.flatMap { $0.alternatives(in: language) }
         }
     }
@@ -87,6 +98,7 @@ indirect enum BaselineSelector: Sendable, CustomStringConvertible {
         case .label(let value): "label \(value)"
         case .text(let value): "text \(value)"
         case .localized(let en, _, _, _, _): "label \(en) (localized)"
+        case .localizedText(let en, _, _, _, _): "text \(en) (localized)"
         case .anyOf(let selectors): selectors.map(\.description).joined(separator: " | ")
         }
     }
