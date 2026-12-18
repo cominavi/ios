@@ -3073,7 +3073,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "판매 목록이 있습니다"
+            "value" : "판매 목록 있음"
           }
         },
         "zh-Hans" : {
@@ -8665,7 +8665,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.ms Web Catalog"
+            "value" : "Circle.ms 网页目录"
           }
         },
         "zh-Hant" : {
@@ -8827,7 +8827,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클리어"
+            "value" : "지우기"
           }
         },
         "zh-Hans" : {
@@ -13578,13 +13578,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서클을 좁히다"
+            "value" : "서클 필터"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "缩小社团范围"
+            "value" : "筛选社团"
           }
         },
         "zh-Hant" : {
@@ -22105,7 +22105,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”(으)로 이름 변경"
+            "value" : "“%@”⁠(으)⁠로 이름 변경"
           }
         },
         "zh-Hans" : {
@@ -24323,7 +24323,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접다"
+            "value" : "접기"
           }
         },
         "zh-Hans" : {
@@ -24351,13 +24351,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추가 표시"
+            "value" : "더 보기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "进一步显示"
+            "value" : "显示更多"
           }
         },
         "zh-Hant" : {
@@ -26114,7 +26114,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전환을 중지하고 %@을(를) 계속 엽니다."
+            "value" : "전환을 중지하고 %@⁠을⁠(를) 계속 엽니다."
           }
         },
         "zh-Hans" : {
@@ -26282,7 +26282,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@(으)로 전환 중…"
+            "value" : "%@⁠(으)⁠로 전환 중…"
           }
         },
         "zh-Hans" : {
@@ -26310,7 +26310,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@(으)로 전환 중… %@"
+            "value" : "%@⁠(으)⁠로 전환 중… %@"
           }
         },
         "zh-Hans" : {
@@ -31503,7 +31503,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@(으)로 로그인되어 있었습니다."
+            "value" : "%@⁠(으)⁠로 로그인되어 있었습니다."
           }
         },
         "zh-Hans" : {
@@ -31783,7 +31783,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "귀하의 일정"
+            "value" : "내 일정"
           }
         },
         "zh-Hans" : {
