@@ -310,12 +310,16 @@ enum LayoutAudit {
                 .first { $0.node.type == "Cell" }
         }
         /// A section's header that pins to the top of its list while the
-        /// rows scroll under it: one text across the list in a cell of its own.
+        /// rows scroll under it: one text across the list in a cell of its
+        /// own, or in a header view that is a child of the list itself (a
+        /// UITableView section header, M18).
         func pinnedHeader(_ element: Placed) -> Bool {
-            guard element.node.type == "StaticText", let area = scrollArea(element), let cell = cell(element) else {
-                return false
+            guard element.node.type == "StaticText", let area = scrollArea(element) else { return false }
+            let holder = cell(element) ?? byPath[Array(element.path.dropLast())].flatMap { parent in
+                parent.node.type == "Other" && byPath[Array(parent.path.dropLast())]?.node.type == "Table" ? parent : nil
             }
-            return element.node.frame.width >= area.width - 1 && element.node.frame == cell.node.frame
+            guard let holder else { return false }
+            return element.node.frame.width >= area.width - 1 && element.node.frame == holder.node.frame
         }
         let content = placed.filter(isContent)
         // The outermost keyboard element: the keyboard with its suggestions.

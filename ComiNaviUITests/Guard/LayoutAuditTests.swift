@@ -304,6 +304,22 @@ final class LayoutAuditTests: XCTestCase {
 
     // MARK: Shapes that overlap by design
 
+    /// M18 at AX5: the list's "Day 1" section header pins to the top while
+    /// the first row scrolls under it. The header is a child of the table.
+    func testATableSectionHeaderOverAScrolledRowIsPinned() {
+        let tree = app([
+            AuditNode("Table", frame: rect(16, 266, 350, 170), children: [
+                AuditNode("Other", id: "Day 1", frame: rect(16, 266, 350, 61), children: [
+                    AuditNode("StaticText", "Day 1", frame: rect(16, 266, 350, 61)),
+                ]),
+                AuditNode("Cell", frame: rect(16, 306, 350, 206), children: [
+                    AuditNode("Button", "しばのしっぽ, East Ａ01b", frame: rect(16, 306, 350, 205)),
+                ]),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     /// M17 after cominavi/ios#296: a result row scrolled out of the list
     /// keeps its cell's right frame, but its button reports the list's top.
     func testARowScrolledOutOfItsListIsNotAnOverlap() {
