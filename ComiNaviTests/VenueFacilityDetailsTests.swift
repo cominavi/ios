@@ -53,10 +53,25 @@ final class VenueFacilityDetailsTests: XCTestCase {
         XCTAssertTrue(detail.tickets.isEmpty)
     }
 
+    /// A stair's callout says where the user is and where it leads, as the
+    /// "to 2F" beside it on the map does.
+    func testAStairsDetailNamesTheLevelsItLeadsTo() throws {
+        var stairs = point("stairs", "stairs", east: 0, levels: [1, 2])
+        stairs["properties"] = (stairs["properties"] as? [String: Any] ?? [:]).merging(["class": "vertical"]) { $1 }
+        let facilities = VenueFacilityDetails.facilities(in: ["type": "FeatureCollection", "features": [stairs]])
+        XCTAssertEqual(VenueFacilityDetails.groupIDs(of: "stairs", in: facilities), ["stairs"])
+        let onFirst = try XCTUnwrap(
+            VenueFacilityDetails.details(ids: ["stairs"], level: 1, facilities: facilities, language: "en").first)
+        XCTAssertEqual(onFirst.kind, VenueFacilityDetails.kindText("stairs"))
+        XCTAssertEqual(onFirst.when, "1F · " + (VenueLevels.destinationText(on: 1, levels: [1, 2]) ?? ""))
+        XCTAssertTrue(VenueFacilityDetails.details(ids: ["stairs"], level: 4, facilities: facilities, language: "en").isEmpty)
+    }
+
     func testEveryBundledFacilityKindHasItsOwnKindText() throws {
         let other = VenueFacilityDetails.kindText("unknown")
-        let kinds = Set(VenueFacilityDetails.bundled.values.map(\.kind)).subtracting(["station", "stationExit"])
-        XCTAssertFalse(kinds.isEmpty)
+        let kinds = Set(VenueFacilityDetails.bundled.values.map(\.kind))
+        // Stations, stairs and elevators open the callout too (cominavi/cominavi#110).
+        XCTAssertTrue(kinds.isSuperset(of: ["station", "stairs", "escalator", "elevator"]), "\(kinds)")
         for kind in kinds { XCTAssertNotEqual(VenueFacilityDetails.kindText(kind), other, kind) }
         // The bundled map has groups led by an accessible toilet.
         let leaders = Set(VenueFacilityDetails.bundled.values.compactMap(\.groupLeader))

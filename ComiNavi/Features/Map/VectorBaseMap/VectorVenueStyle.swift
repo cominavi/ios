@@ -66,6 +66,14 @@ enum VectorVenueStyle {
     static let facilityLayerIDs: Set<String> = [facilityIconLayerID, "venue-facility-label"]
     /// The base map facilities' icons, one per group (`FacilityIcons`).
     static let facilityIconLayerID = "venue-facility"
+    /// The base map's stairs, escalators and elevators, with their "to 2F".
+    static let verticalLayerID = "venue-vertical"
+    /// The stations' dots and names.
+    static let stationLayerIDs: Set<String> = ["venue-station", "venue-station-label"]
+    /// The base map layers whose features a tap or a VoiceOver button opens
+    /// in the callout: the facility icons, the stairs, escalators and
+    /// elevators, and the stations.
+    static let calloutLayerIDs: Set<String> = stationLayerIDs.union([facilityIconLayerID, verticalLayerID])
 
     // MARK: Composition (pure; tested)
 
