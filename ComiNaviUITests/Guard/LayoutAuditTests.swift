@@ -357,6 +357,49 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree).map(\.rule), [.offWindow])
     }
 
+    /// cominavi/cominavi#110 plans-circle 22 (C21 at AX5): "High
+    /// confidence" runs past the sheet's trailing edge.
+    func testTextPastTheSideOfItsCardIsOffContainer() {
+        let tree = app([
+            AuditNode("StaticText", "Post confidence, High confidence", frame: rect(24, 354, 358, 400), children: [
+                AuditNode("StaticText", "High confidence", frame: rect(38, 406, 360, 59)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree).map(\.rule), [.offContainer])
+    }
+
+    /// cominavi/cominavi#110 plans-circle 23 (E14 at AX5): the long count
+    /// pushes the filter chip wholly under the folded Duo's status column.
+    func testAChipPushedBesideTheSafeAreaIsUnsafe() {
+        let duo = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let tree = AuditNode("Application", frame: duo, children: [
+            AuditNode("Window", frame: duo, children: [
+                AuditNode("ScrollView", frame: duo, children: [
+                    AuditNode("StaticText", "4 of 11,348 circles", frame: rect(16, 97, 358, 53)),
+                    AuditNode("ScrollView", frame: rect(0, 82, 466, 83), children: [
+                        AuditNode("Button", "Remove Favorites only filter", frame: rect(386, 82, 387, 83)),
+                    ]),
+                    // A row that only runs under the column is fine.
+                    AuditNode("Button", "Hina marked 1 item", frame: rect(0, 300, 466, 68)),
+                ]),
+            ]),
+        ])
+        let found = LayoutAudit.findings(in: tree, context: AuditContext(
+            window: duo, safeArea: rect(0, 0, 382, 644), language: "en", strings: nil
+        ))
+        XCTAssertEqual(found.map(\.rule), [.unsafeArea])
+    }
+
+    /// P32: a list's section header is a row as wide as the window.
+    func testAHeaderAsWideAsTheWindowIsNotOffContainer() {
+        let tree = app([
+            AuditNode("Other", frame: rect(0, 100, 382, 40), children: [
+                AuditNode("StaticText", "Today", frame: rect(0, 100, 400, 40)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     func testScrollingTextPastTheEdgeIsNotOffWindow() {
         let tree = app([
             AuditNode("ScrollView", frame: window, children: [

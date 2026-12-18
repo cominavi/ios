@@ -65,6 +65,9 @@ struct AuditFinding: Codable, Equatable, CustomStringConvertible {
         /// Text or a control lies under the status bar, the Dynamic Island
         /// or the home indicator, outside any scrolling content.
         case unsafeArea = "unsafe-area"
+        /// Text reaches past the side of the card, row or sheet that holds
+        /// it, where the card's own edge cuts it or another column starts.
+        case offContainer = "off-container"
         /// A label's text does not fit: an ellipsis or a cut line.
         case truncated
         /// A label's line ends inside a Latin or katakana word or after a
@@ -211,6 +214,7 @@ enum LayoutAudit {
             placed, window: context.window, safeArea: context.safeArea, scrolledToEnd: context.scrolledToEnd
         )
         findings += offWindow(placed, window: context.window)
+        findings += offContainer(placed, window: context.window)
         if let safeArea = context.safeArea {
             findings += unsafeArea(placed, safeArea: safeArea)
         }
@@ -419,6 +423,31 @@ enum LayoutAudit {
 
     /// Text, a control or a labeled icon that does not scroll and reaches
     /// past the window's edge. Scrolling content is meant to run off the edge.
+    /// Text that reaches 4 pt or more past the left or right side of the
+    /// element that holds it (C21 at AX5: "High confidence" runs past the
+    /// sheet's trailing edge). Only a holder narrower than the window
+    /// counts: a full-width group is the screen, not a card.
+    static func offContainer(_ placed: [Placed], window: CGRect) -> [AuditFinding] {
+        let byPath = Dictionary(placed.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        return placed.compactMap { element in
+            guard element.node.type == "StaticText", isShown(element), !element.inCanvas, !element.inKeyboard,
+                  let holder = byPath[Array(element.path.dropLast())],
+                  !holder.node.frame.isEmpty, holder.node.frame.width < window.width - 1,
+                  !scrollingTypes.contains(holder.node.type)
+            else { return nil }
+            let text = element.node.frame, box = holder.node.frame
+            // A text as wide as the window is a row (a list's section
+            // header), not the extent of its words.
+            guard text.width < window.width - 1 else { return nil }
+            let past = max(box.minX - text.minX, text.maxX - box.maxX)
+            guard past >= 4 else { return nil }
+            return AuditFinding(
+                rule: .offContainer, element: element.node.name, other: holder.node.name,
+                detail: "frame \(format(text)) reaches \(Int(past.rounded())) pt past \(format(box))"
+            )
+        }
+    }
+
     static func offWindow(_ placed: [Placed], window: CGRect) -> [AuditFinding] {
         placed.filter { element in
             isContent(element) && !moves(element)
@@ -437,7 +466,7 @@ enum LayoutAudit {
     /// column on the right whose inset runs the full height, and the app's
     /// tab bar stands in it below the clock on purpose.
     static func unsafeArea(_ placed: [Placed], safeArea: CGRect) -> [AuditFinding] {
-        placed.filter { element in
+        let fixed = placed.filter { element in
             isContent(element) && !moves(element) && !element.inBar
                 && (element.visible.minY < safeArea.minY - 1 || element.visible.maxY > safeArea.maxY + 1)
         }.map { element in
@@ -446,6 +475,21 @@ enum LayoutAudit {
                 detail: "frame \(format(element.visible)) leaves the safe area \(format(safeArea))"
             )
         }
+        // Scrolling text or a control that shows wholly beside the safe
+        // area: on the folded Duo, under the status column (E14 at AX5: a
+        // long count pushes the filter chip there). A row that only runs
+        // under the column, from inside the safe area, is not.
+        let beside = placed.filter { element in
+            isContent(element) && element.scroller != nil && !element.inCanvas && !element.inBar
+                && isShown(element) && element.visible.width >= overlapSlack
+                && (element.visible.minX >= safeArea.maxX - 1 || element.visible.maxX <= safeArea.minX + 1)
+        }.map { element in
+            AuditFinding(
+                rule: .unsafeArea, element: element.node.name, other: nil,
+                detail: "frame \(format(element.visible)) shows only beside the safe area \(format(safeArea))"
+            )
+        }
+        return fixed + beside
     }
 
     // MARK: - Truncation
