@@ -67,7 +67,7 @@ enum BaselineSweepStates {
         en: "Activity", ja: "アクティビティ", zhHans: "动态", zhHant: "動態", ko: "활동"
     )
     static let owesRow = BaselineSelector.localizedText(
-        en: "Who Owes Whom,", ja: "精算,", zhHans: "谁欠谁,", zhHant: "誰欠誰,", ko: "정산,"
+        en: "Who Owes Whom", ja: "精算", zhHans: "谁欠谁", zhHant: "誰欠誰", ko: "정산"
     )
 
     static let all: [BaselineState] = exploreStates + planStates
