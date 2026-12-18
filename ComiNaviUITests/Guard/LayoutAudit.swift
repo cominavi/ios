@@ -244,7 +244,11 @@ enum LayoutAudit {
                 inKeyboard: inKeyboard, inCanvas: inCanvas, types: types
             ))
             let scrolls = scrollingTypes.contains(node.type)
-            let childClip = scrolls && !node.frame.isEmpty ? clip.intersection(node.frame) : clip
+            // A list cell clips its children too: XCUITest keeps a stale
+            // frame (the list's top) for the content of a cell scrolled out
+            // of view, while the cell's own frame is right (M17, row 21452).
+            let clips = scrolls || node.type == "Cell"
+            let childClip = clips && !node.frame.isEmpty ? clip.intersection(node.frame) : clip
             for (index, child) in node.children.enumerated() {
                 walk(
                     child, path: path + [index], clip: childClip,
