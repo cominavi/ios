@@ -219,6 +219,7 @@ struct UnifiedBigSightMapView: UIViewRepresentable {
         host.openPartitions = openPartitions
         host.updateEventLayer(eventLayer, day: eventDay)
         host.selection = selection
+        host.calloutFrame = calloutFrame
         // The tapped place moves out from under the callout once the card
         // covers it (cominavi/cominavi#106 W2.1).
         if !calloutFrame.isEmpty {
@@ -772,6 +773,16 @@ final class UnifiedMapHostView: UIView {
     /// Number of SwiftUI location buttons trailing the compass.
     private(set) var locationControlCount = 1
     private var compassTrailingConstraint: NSLayoutConstraint!
+    private var compassBottomConstraint: NSLayoutConstraint!
+    /// The callout card at the bottom, in this view's coordinates, or zero.
+    /// The compass and the map data credit stand above it: the card never
+    /// covers the credit (cominavi/cominavi#110 g4).
+    var calloutFrame: CGRect = .zero {
+        didSet {
+            guard calloutFrame != oldValue else { return }
+            setNeedsLayout()
+        }
+    }
 
     private enum CompassState: Equatable {
         case north
@@ -930,6 +941,10 @@ final class UnifiedMapHostView: UIView {
         statusChipStack.addArrangedSubview(basemapStatusChip)
         addSubview(statusChipStack)
 
+        compassBottomConstraint = compassButton.bottomAnchor.constraint(
+            equalTo: safeAreaLayoutGuide.bottomAnchor,
+            constant: -MapChromeLayout.edgeInset
+        )
         compassTrailingConstraint = compassButton.trailingAnchor.constraint(
             equalTo: safeAreaLayoutGuide.trailingAnchor,
             constant: -MapChromeLayout.adjacentChromeTrailingInset(
@@ -949,10 +964,7 @@ final class UnifiedMapHostView: UIView {
             compassButton.widthAnchor.constraint(equalToConstant: MapChromeLayout.controlSize),
             compassButton.heightAnchor.constraint(equalToConstant: MapChromeLayout.controlSize),
             compassTrailingConstraint,
-            compassButton.bottomAnchor.constraint(
-                equalTo: safeAreaLayoutGuide.bottomAnchor,
-                constant: -MapChromeLayout.edgeInset
-            ),
+            compassBottomConstraint,
             dataAttributionButton.leadingAnchor.constraint(
                 greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor,
                 constant: MapChromeLayout.edgeInset
@@ -1116,6 +1128,7 @@ final class UnifiedMapHostView: UIView {
     }
 
     override func layoutSubviews() {
+        liftOrnamentsOverCallout()
         super.layoutSubviews()
         (mapView.scene as? UnifiedBigSightScene)?.setNeedsRender()
         applyPreferredFrameRate()
@@ -1127,6 +1140,24 @@ final class UnifiedMapHostView: UIView {
         // first MapLibre frame cannot remain at its default world camera.
         DispatchQueue.main.async { [weak self] in
             self?.synchronizeBasemapFromScene()
+        }
+    }
+
+    /// Moves the compass and the credit up when the callout card shares
+    /// their columns of the screen; they keep the edge inset otherwise.
+    private func liftOrnamentsOverCallout() {
+        let edge = MapChromeLayout.edgeInset
+        var constant = -edge
+        if !calloutFrame.isEmpty {
+            // Their columns do not change with the lift.
+            let row = dataAttributionButton.frame.union(compassButton.frame)
+            let floor = bounds.maxY - safeAreaInsets.bottom - edge
+            if calloutFrame.minX < row.maxX, calloutFrame.maxX > row.minX, calloutFrame.minY < floor {
+                constant = -(bounds.maxY - safeAreaInsets.bottom - calloutFrame.minY + Spacing.small)
+            }
+        }
+        if abs(compassBottomConstraint.constant - constant) > 0.5 {
+            compassBottomConstraint.constant = constant
         }
     }
 

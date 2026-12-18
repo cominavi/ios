@@ -5,6 +5,7 @@ import UIKit
 struct CircleMapDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appHapticFeedback) private var hapticFeedback
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var copiedAddress = false
 
     let selection: MapScreenModel.Selection
@@ -132,7 +133,12 @@ struct CircleMapDetailSheet: View {
     }
 
     private var circleSummaries: some View {
-        HStack(alignment: .top, spacing: Spacing.medium) {
+        // Side by side, or one over the other at the accessibility text
+        // sizes, where half the sheet's width cuts a name to a few letters.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.medium))
+        return layout {
             ForEach(circleGroups.indices, id: \.self) { index in
                 let circles = circleGroups[index]
                 let circle = circles[0]

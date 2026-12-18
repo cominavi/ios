@@ -33,6 +33,9 @@ final class MapTopChromeView: MapPassthroughView {
     private let search = MapPassthroughView()
     /// The search panel's area under the selectors.
     var searchArea: UIView { search }
+    /// The day banner and the hall selector with the tools, over the
+    /// search panel.
+    var selectorsArea: UIView { selectors }
 
     /// Ends the open search panel at `bottom` (in `view`'s coordinates), or
     /// lets it take its full height.

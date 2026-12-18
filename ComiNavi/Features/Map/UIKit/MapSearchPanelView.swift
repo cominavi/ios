@@ -140,7 +140,9 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
         summary.adjustsFontForContentSizeCategory = true
         summary.textColor = .secondaryLabel
         summary.setContentHuggingPriority(.required, for: .horizontal)
-        summary.setContentCompressionResistancePriority(.required, for: .horizontal)
+        // The count gives way before the query: at large text sizes it is
+        // cut, and the field keeps 40 % of the row (below).
+        summary.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         summary.accessibilityIdentifier = "map-search-summary"
 
         let clearIcon = UIImageView(image: LucideIcon.uiImage(for: "xmark.circle.fill"))
@@ -163,6 +165,7 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
         NSLayoutConstraint.activate(iconSides)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
             self.iconSides.forEach { $0.constant = UIActionButton.iconDimension }
+            self.render()
         }
         clearButton.accessibilityLabel = String(localized: "Clear search")
         clearButton.accessibilityIdentifier = "map-search-clear"
@@ -171,6 +174,8 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
         for view in [magnifier, field, spinner, summary, clearButton] as [UIView] {
             fieldRow.addArrangedSubview(view)
         }
+        field.widthAnchor.constraint(greaterThanOrEqualTo: fieldRow.widthAnchor, multiplier: 0.4)
+            .withPriority(.defaultHigh + 1).isActive = true
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -201,16 +206,24 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
     func limit(toBottom bottom: CGFloat?, in view: UIView) {
         guard let bottom, !results.isHidden else {
             results.heightLimit = .greatestFiniteMagnitude
+            goToSpace.isHidden = false
             return
         }
-        // The results' top and the button's height do not change with the
-        // results' height, so the limit does not feed back.
-        // Below about two rows (the largest text sizes, where the button
-        // wraps to several lines), the results keep their height: they
-        // matter more than the button.
+        // The results' top and the button's fitting height do not change
+        // with the results' height, so the limit does not feed back.
         let resultsTop = results.convert(CGPoint.zero, to: view).y
-        let room = bottom - resultsTop - stack.spacing - goToSpace.bounds.height
-        results.heightLimit = room >= Self.minimumResultsHeight ? room : .greatestFiniteMagnitude
+        let button = goToSpace.systemLayoutSizeFitting(
+            CGSize(width: stack.bounds.width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        let room = bottom - resultsTop - stack.spacing - button
+        // Below about two rows (the largest text sizes, where the button
+        // wraps to several lines, or over the keyboard), the results take
+        // the room and the button waits: the results matter more.
+        let fits = room >= Self.minimumResultsHeight
+        results.heightLimit = max(0, fits ? room : bottom - resultsTop)
+        goToSpace.isHidden = !fits
     }
 
     private static let minimumResultsHeight: CGFloat = 120
@@ -244,7 +257,10 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
         } else {
             spinner.stopAnimating()
         }
-        summary.isHidden = isSearching || !hasQuery || count == 0
+        // At the accessibility sizes the query takes the whole field: the
+        // list under it shows the matches.
+        let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        summary.isHidden = isSearching || !hasQuery || count == 0 || isLarge
         if !summary.isHidden {
             summary.text = String(AttributedString(localized: "^[\(count) circle](inflect: true)").characters)
             summary.accessibilityLabel = String(localized: "\(count) matching circles")
@@ -623,9 +639,19 @@ private final class MapSearchResultCell: UITableViewCell {
             row.axis = .vertical
             row.alignment = .leading
             row.spacing = Spacing.xxSmall
+            // The space code may wrap at the largest sizes, and the floor
+            // badge goes under it: "West あ01a 1F" is wider than the panel.
+            address.axis = .vertical
+            address.alignment = .leading
+            code.numberOfLines = 0
+            code.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             row.addArrangedSubview(names)
             row.addArrangedSubview(address)
         } else {
+            address.axis = .horizontal
+            address.alignment = .firstBaseline
+            code.numberOfLines = 1
+            code.setContentCompressionResistancePriority(.required, for: .horizontal)
             row.axis = .horizontal
             row.alignment = .firstBaseline
             row.spacing = Spacing.medium

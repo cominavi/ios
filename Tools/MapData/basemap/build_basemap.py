@@ -904,7 +904,9 @@ PLAN_FACILITIES = [
      FLOOR_GUIDE_URL, "The floor guide's first-aid mark: East Galleria 1F at E4's end. The Comiket 107 catalog "
      "notes' East Halls map (p13) draws it in the row of rooms between the Galleria and E4, about four fifths of "
      "E4's width from E5: the plan's room at x 418-432 beside the Galleria stair"),
-    ("facility.first-aid-west", "firstAid", 1, "west", 1, (592.0, 386.0), "救護室", "First aid room (West)",
+    # 3 m further from the toilet block than the guide's mark, which is less
+    # exact: at the hall's zoom the two icons touched (cominavi/cominavi#110 g3).
+    ("facility.first-aid-west", "firstAid", 1, "west", 1, (590.5, 387.5), "救護室", "First aid room (West)",
      FLOOR_GUIDE_URL, "The floor guide's first-aid mark: West Atrium 1F, by the toilet block at its corner by W1"),
     ("facility.information-galleria", "information", 2, "east", 2, (450.0, 408.0),
      "東展示棟 案内所（催事により開設）", "Information (East Halls; open for some events)",
