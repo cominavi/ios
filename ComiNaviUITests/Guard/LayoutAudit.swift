@@ -437,12 +437,13 @@ enum LayoutAudit {
     /// outside Japanese. The app names halls through `BigSightVenue` and
     /// the catalog ("East 1–3", "동 1–3홀", "东1–3馆", "東1–3館"); a hall
     /// character right before its number and without 館 is the raw value.
-    /// zh-Hant writes 東 too, so there only the missing 館 counts.
+    /// Chinese writes 西 and 南 (and 東 in zh-Hant) too, so there only the
+    /// missing 館 or 馆 counts.
     static func japaneseHallName(in text: String, language: String) -> String? {
         let pattern: String
         switch language {
         case "ja": return nil
-        case "zh-Hant": pattern = #"[東西南][0-9][0-9–-]*(?![0-9–-]*館)"#
+        case "zh-Hans", "zh-Hant": pattern = #"[東西南][0-9][0-9–-]*(?![0-9–-]*[館馆])"#
         default: pattern = #"[東西南][0-9][0-9–-]*"#
         }
         guard let range = text.range(of: pattern, options: .regularExpression) else { return nil }

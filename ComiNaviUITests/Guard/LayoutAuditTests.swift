@@ -370,6 +370,8 @@ final class LayoutAuditTests: XCTestCase {
         ])
         XCTAssertEqual(findings(tree, language: "en", strings: try strings()).map(\.rule), [.untranslated, .untranslated])
         XCTAssertEqual(findings(tree, language: "zh-Hant", strings: try strings()).map(\.rule), [.untranslated])
+        let simplified = app([AuditNode("StaticText", "西2馆", frame: rect(16, 100, 160, 22))])
+        XCTAssertEqual(findings(simplified, language: "zh-Hans", strings: try strings()), [])
         let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
         XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
     }

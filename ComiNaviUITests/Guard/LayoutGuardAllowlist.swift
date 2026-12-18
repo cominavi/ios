@@ -41,6 +41,10 @@ enum LayoutGuardAllowlist {
         )
     } + [
         Entry(
+            rule: .untranslated, states: [], element: "#circle-location-japanese-address", other: nil,
+            reason: "the circle's address in Japanese, to match the staff's words and the signs (CircleDetailHeaderView)"
+        ),
+        Entry(
             rule: .truncated, states: ["C24"], element: "A remarkably long tag", other: nil,
             reason: "the scenario's tag that is made too long for the card, to show that it truncates"
         ),
