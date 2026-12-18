@@ -151,9 +151,9 @@ final class LayoutGuardInspector {
 
     // MARK: - Settling
 
-    /// Waits until two snapshots 0.5 s apart show the same elements in the
-    /// same places, at most 12 s: a sheet rising or a toast sliding in has
-    /// frames that move.
+    /// Waits until the snapshots, taken every 0.25 s, show the same elements
+    /// in the same places for 0.75 s, at most 12 s: a sheet rising or a
+    /// toast sliding in has frames that move.
     private func settle(_ driver: SnapshotDriver) throws {
         let deadline = Date().addingTimeInterval(12)
         var last = try signature(driver)

@@ -107,7 +107,6 @@ enum LayoutAudit {
         "Switch", "Toggle", "Slider", "SegmentedControl", "Tab", "MenuItem",
         "RadioButton", "PopUpButton", "Image",
     ]
-    static let textTypes: Set<String> = ["StaticText", "Button", "Link", "TextField", "SearchField"]
     /// Content that moves under the bars when it scrolls: being under a bar,
     /// or partly off screen, is how it looks mid-scroll.
     static let scrollingTypes: Set<String> = [
@@ -305,12 +304,11 @@ enum LayoutAudit {
 
     // MARK: - Window and safe area
 
-    /// Text or a control that does not scroll and reaches past the window's
-    /// edge. Scrolling content is meant to run off the edge.
+    /// Text, a control or a labeled icon that does not scroll and reaches
+    /// past the window's edge. Scrolling content is meant to run off the edge.
     static func offWindow(_ placed: [Placed], window: CGRect) -> [AuditFinding] {
         placed.filter { element in
-            textTypes.contains(element.node.type) && !moves(element) && !element.inKeyboard
-                && isShown(element)
+            isContent(element) && !moves(element)
                 && !window.insetBy(dx: -1, dy: -1).contains(element.node.frame)
         }.map { element in
             AuditFinding(
@@ -327,8 +325,7 @@ enum LayoutAudit {
     /// tab bar stands in it below the clock on purpose.
     static func unsafeArea(_ placed: [Placed], safeArea: CGRect) -> [AuditFinding] {
         placed.filter { element in
-            textTypes.contains(element.node.type) && !moves(element) && !element.inBar
-                && isShown(element) && element.node.identifier != probeIdentifier
+            isContent(element) && !moves(element) && !element.inBar
                 && (element.visible.minY < safeArea.minY - 1 || element.visible.maxY > safeArea.maxY + 1)
         }.map { element in
             AuditFinding(

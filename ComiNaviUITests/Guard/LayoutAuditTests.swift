@@ -213,6 +213,13 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree).map(\.rule), [.offWindow])
     }
 
+    func testASwitchPastTheWindowEdgeIsOffWindow() {
+        let tree = app([
+            AuditNode("Switch", "Copy Automatically", value: "1", frame: rect(370, 300, 51, 31)),
+        ])
+        XCTAssertEqual(findings(tree).map(\.rule), [.offWindow])
+    }
+
     func testScrollingTextPastTheEdgeIsNotOffWindow() {
         let tree = app([
             AuditNode("ScrollView", frame: window, children: [

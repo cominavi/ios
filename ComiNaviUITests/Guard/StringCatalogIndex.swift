@@ -140,7 +140,9 @@ struct StringCatalogIndex {
         guard let match = Self.placeholder.firstMatch(in: text, range: range),
               let found = Range(match.range, in: text)
         else { return nil }
-        // "100%" followed by a letter is not a placeholder: "100% done".
+        // A percent sign right after a digit is a percentage, even with a
+        // letter after it ("50%off"); a placeholder never follows a digit
+        // in the app's formats.
         if text[found].count == 2, found.lowerBound > text.startIndex,
            text[text.index(before: found.lowerBound)].isNumber {
             return nil
