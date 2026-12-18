@@ -64,10 +64,11 @@ except in the documented exceptions below.
 `Font.focusedSurfaceTitle` (`.largeTitle`, rounded, bold) is the one
 non-system role. It is only the hero title of a one-message screen: a
 `FocusedActionSurface` ("Downloading catalog"), the Shared Plans intro, and
-the Delete Account sheet. It still scales with Dynamic Type, up to AX2: use
-`focusedSurfaceTitleStyle()`, which stops it there, because at AX3 and larger
-one word such as "Downloading" is wider than an iPhone and breaks inside the
-word.
+the Delete Account sheet. It still scales with Dynamic Type, up to AX1: use
+`focusedSurfaceTitleStyle()`, which stops it there. At AX3 and larger one word
+such as "Downloading" is wider than an iPhone and breaks inside the word, and
+at AX2 the Japanese phrase "ダウンロード中…" is wider than the line, so its "…"
+stands alone on the last line.
 
 Exceptions to Dynamic Type: map chrome that is drawn in map coordinates
 (`MapView`, `UnifiedBigSightMapView`), venue badges (`BigSightVenueBadge`), and
@@ -374,6 +375,13 @@ Rules:
   particle with a choice uses `.koreanWordWrap()`. It typesets Korean as
   English, so the sentence breaks at its spaces and joined characters stay
   together. The Activity lines and the Inbox headlines use it.
+- Under a Chinese or Korean app language, SwiftUI `Text` can also break a
+  Latin word after its full stop, and word joiners do not stop it: a button
+  read "关联 Circle. / ms 账户". A short title that holds a Latin name uses
+  `.latinWordWrap()`, which typesets Chinese and Korean as English. A text
+  that is only a Latin name, such as a package name in Licenses, uses
+  `.typesettingLanguage(Locale.Language(identifier: "en"))` in every
+  language, so a long name is hyphenated and not cut before its last letter.
 - Check every new screen in Japanese at the default size and at XXXL.
 
 ### Scaling

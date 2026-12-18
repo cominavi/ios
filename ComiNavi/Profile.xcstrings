@@ -4943,13 +4943,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关联 Circle.⁠ms 账户"
+            "value" : "关联 Circle.ms 账户"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連結 Circle.⁠ms 帳號"
+            "value" : "連結 Circle.ms 帳號"
           }
         }
       }

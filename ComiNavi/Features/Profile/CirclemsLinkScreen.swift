@@ -50,6 +50,7 @@ struct CirclemsLinkScreen: View {
                         }
                         .disabled(isLinking || !profileStore.isIdentityVerified)
                         .accessibilityIdentifier("profile-link-circlems")
+                        .latinWordWrap()
                     }
             }
         }

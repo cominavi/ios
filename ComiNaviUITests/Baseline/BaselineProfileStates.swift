@@ -212,7 +212,8 @@ enum BaselineProfileStates {
         BaselineState(
             "U26-circlems-refused", .profilePages,
             .launch(profile("team", extra: ["-cominavi-scenario-circlems", "refused"])),
-            steps: push("profile-circlems") + [.tap(.id("profile-circlems-copy-now")),
+            steps: push("profile-circlems") + [.scrollUntilVisible(.id("profile-circlems-copy-now")),
+                                                .tap(.id("profile-circlems-copy-now")),
                                                 .scrollUntilVisible(.id("profile-circlems-sign-in-again"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Couldn't connect to Circle.ms"
@@ -220,7 +221,8 @@ enum BaselineProfileStates {
         BaselineState(
             "U27-circlems-sign-in-again", .profilePages,
             .launch(profile("team", extra: ["-cominavi-scenario-circlems", "sign-in"])),
-            steps: push("profile-circlems") + [.tap(.id("profile-circlems-copy-now")),
+            steps: push("profile-circlems") + [.scrollUntilVisible(.id("profile-circlems-copy-now")),
+                                                .tap(.id("profile-circlems-copy-now")),
                                                 .scrollUntilVisible(.id("profile-circlems-sign-in-again"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Sign in to Circle.ms again"
@@ -253,9 +255,10 @@ enum BaselineProfileStates {
             "U32-x-search-review", .profilePages, .after("U31-x-search-start"),
             // Return in the field starts the search.
             // At accessibility sizes the field is under the floating Find
-            // Circles button, which takes the tap; a swipe lifts it. At the
-            // default size the form fits the screen and does not move.
-            steps: [.swipe(.up), .tap(.id("x-search-username")), .type("mika_cominavi\n"),
+            // Circles button, which takes the tap; at the end of the form it
+            // is above it. At the default size the form fits the screen and
+            // does not move.
+            steps: [.scrollToEnd(), .tap(.id("x-search-username")), .type("mika_cominavi\n"),
                     .wait(.id("x-search-add"), timeout: 90)],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Review matches"

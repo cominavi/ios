@@ -48,12 +48,14 @@ extension View {
     }
 
     /// The hero title of a one-message screen (`Font.focusedSurfaceTitle`).
-    /// It stops growing at AX2: at AX3 and larger, one word such as
+    /// It stops growing at AX1. At AX3 and larger, one word such as
     /// "Downloading" is wider than an iPhone and breaks inside the word
-    /// ("Download- / ing", cominavi/cominavi#110 PA20).
+    /// ("Download- / ing", cominavi/cominavi#110 PA20); at AX2 the phrase
+    /// "ダウンロード中…" is wider than the line and its "…" stands alone on
+    /// the last line (PA22).
     func focusedSurfaceTitleStyle() -> some View {
         font(.focusedSurfaceTitle)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// Korean wraps between words, as a `UILabel` with Hangul word priority
@@ -65,6 +67,29 @@ extension View {
     /// a particle with a choice, such as an Activity line.
     func koreanWordWrap() -> some View {
         modifier(KoreanWordWrap())
+    }
+
+    /// Keeps a Latin word such as "Circle.ms" whole under a Chinese or
+    /// Korean app language. There SwiftUI `Text` may break the word after
+    /// its full stop and ignores word joiners (U+2060): the button read
+    /// "关联 Circle. / ms 账户" at accessibility sizes (cominavi/cominavi#110
+    /// PA18). English typesetting breaks at spaces and between ideographs
+    /// and keeps the word together. Japanese and English are unchanged.
+    func latinWordWrap() -> some View {
+        modifier(LatinWordWrap())
+    }
+}
+
+private struct LatinWordWrap: ViewModifier {
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        switch locale.language.languageCode {
+        case .chinese?, .korean?:
+            content.typesettingLanguage(Locale.Language(identifier: "en"))
+        default:
+            content
+        }
     }
 }
 
