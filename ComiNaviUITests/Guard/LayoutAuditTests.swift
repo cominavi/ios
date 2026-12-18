@@ -304,6 +304,22 @@ final class LayoutAuditTests: XCTestCase {
 
     // MARK: Shapes that overlap by design
 
+    /// M17 after cominavi/ios#296: a result row scrolled out of the list
+    /// keeps its cell's right frame, but its button reports the list's top.
+    func testARowScrolledOutOfItsListIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("Table", frame: rect(16, 266, 350, 280), children: [
+                AuditNode("Cell", frame: rect(16, 266, 350, 206), children: [
+                    AuditNode("Button", "smycke, West あ01a", frame: rect(16, 266, 350, 205)),
+                ]),
+                AuditNode("Cell", frame: rect(16, 1132, 350, 267), children: [
+                    AuditNode("Button", "みずきちゃんくらぶ, West あ01b", frame: rect(16, 266, 350, 267)),
+                ]),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     /// cominavi/cominavi#110 g5: the two West/South entrance features stand
     /// at one point and the map draws them as one mark (S1's decision).
     func testTwoMapMarksAtOnePointAreOneMark() {
