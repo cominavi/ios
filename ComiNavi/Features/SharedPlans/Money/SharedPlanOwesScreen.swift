@@ -8,6 +8,7 @@ struct SharedPlanOwesScreen: View {
 
     /// Bumped when a Paid mark changes, so rows read the marks again.
     @State private var paidGeneration = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var board: SharedPlanBoard? { model.board }
     private var settlement: SharedPlanSettlement? { board.map(SharedPlanSettlement.make) }
@@ -87,6 +88,11 @@ struct SharedPlanOwesScreen: View {
                 SharedPlanFace(member: board.member(other), size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: Self.title(debt, board: board))
+                    // At accessibility sizes the amount takes its own line:
+                    // beside the title it broke inside the number.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        amount(debt, isPaid: isPaid)
+                    }
                     if isPaid {
                         Label {
                             Text("Paid", tableName: "SharedPlans", comment: "Who Owes Whom: this amount was settled")
@@ -98,10 +104,10 @@ struct SharedPlanOwesScreen: View {
                         .labelStyle(.titleAndIcon)
                     }
                 }
-                Spacer(minLength: 8)
-                Text(verbatim: SharedPlanText.yen(debt.amount))
-                    .monospacedDigit()
-                    .foregroundStyle(isPaid ? .secondary : .primary)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                    amount(debt, isPaid: isPaid)
+                }
             }
             .accessibilityElement(children: .combine)
         }
@@ -118,6 +124,12 @@ struct SharedPlanOwesScreen: View {
             }
             .tint(.accentColor)
         }
+    }
+
+    private func amount(_ debt: SharedPlanSettlement.Debt, isPaid: Bool) -> some View {
+        Text(verbatim: SharedPlanText.yen(debt.amount))
+            .monospacedDigit()
+            .foregroundStyle(isPaid ? .secondary : .primary)
     }
 
     /// Reads the mark again whenever one changes here or on a breakdown.

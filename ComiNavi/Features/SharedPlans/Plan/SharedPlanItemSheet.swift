@@ -16,6 +16,9 @@ struct SharedPlanItemSheet: View {
     @State private var editing: EditTarget?
     @State private var correctsBoughtCount = false
     @State private var decide: SharedPlanDecideReference?
+    /// The bottom bar's measured height. At accessibility sizes its
+    /// capsules stack and grow, and the toast must clear them.
+    @State private var barHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -85,7 +88,17 @@ struct SharedPlanItemSheet: View {
     private var toastClearance: CGFloat {
         guard let board, let circle, let item else { return 0 }
         let bar = bottomBar(item: item, circle: circle, board: board)
-        return Self.toastClearance(hasStep: bar.step != .none, showsSoldOut: bar.showsSoldOut, reason: bar.reason)
+        let fixed = Self.toastClearance(hasStep: bar.step != .none, showsSoldOut: bar.showsSoldOut, reason: bar.reason)
+        // The bar sits 8 pt above the sheet's bottom.
+        return fixed > 0 ? max(fixed, barHeight + 8) : 0
+    }
+
+    /// The capsules side by side; at accessibility sizes one above the
+    /// other, so neither is pushed past the sheet's edge.
+    private var capsuleLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
     }
 
     /// How far the Undo toast sits above the sheet's bottom: over the
@@ -152,13 +165,18 @@ struct SharedPlanItemSheet: View {
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                     }
-                    HStack(spacing: 10) {
+                    capsuleLayout {
                         bottomAction(step, item: item, circle: circle)
                         if showsSoldOut {
-                            soldOutButton(item: item, circle: circle, isAlone: step == .none)
+                            soldOutButton(
+                                item: item,
+                                circle: circle,
+                                isAlone: step == .none || dynamicTypeSize.isAccessibilitySize
+                            )
                         }
                     }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             }
         })
     }
