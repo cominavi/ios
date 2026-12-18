@@ -194,7 +194,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 추가했어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 추가했어요"
           }
         },
         "zh-Hans" : {
@@ -754,7 +754,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 샀어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 샀어요"
           }
         },
         "zh-Hans" : {
@@ -789,7 +789,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %3$@ 대신 %2$@을(를) 샀어요"
+            "value" : "%1$@ 님이 %3$@ 대신 %2$@⁠을⁠(를) 샀어요"
           }
         },
         "zh-Hans" : {
@@ -964,7 +964,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@은(는) %1$@ 님이 사요"
+            "value" : "%2$@⁠은⁠(는) %1$@ 님이 사요"
           }
         },
         "zh-Hans" : {
@@ -1034,7 +1034,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) ×%3$lld(으)로 바꿨어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) ×%3$lld⁠(으)⁠로 바꿨어요"
           }
         },
         "zh-Hans" : {
@@ -1279,7 +1279,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 두 번 추가된 %2$@을(를) 합쳤어요"
+            "value" : "%1$@ 님이 두 번 추가된 %2$@⁠을⁠(를) 합쳤어요"
           }
         },
         "zh-Hans" : {
@@ -2049,7 +2049,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 품절로 표시했어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 품절로 표시했어요"
           }
         },
         "zh-Hans" : {
@@ -2189,7 +2189,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 이제 %2$@을(를) 원하지 않아요"
+            "value" : "%1$@ 님이 이제 %2$@⁠을⁠(를) 원하지 않아요"
           }
         },
         "zh-Hans" : {
@@ -2294,7 +2294,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) %3$@ 님이 살 목록에 넣었어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) %3$@ 님이 살 목록에 넣었어요"
           }
         },
         "zh-Hans" : {
@@ -2329,7 +2329,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 내가 살 목록에 넣었어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 내가 살 목록에 넣었어요"
           }
         },
         "zh-Hans" : {
@@ -2574,7 +2574,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 플랜에서 뺐어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 플랜에서 뺐어요"
           }
         },
         "zh-Hans" : {
@@ -2609,7 +2609,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@ 님의 %3$@을(를) 삭제했어요"
+            "value" : "%1$@ 님이 %2$@ 님의 %3$@⁠을⁠(를) 삭제했어요"
           }
         },
         "zh-Hans" : {
@@ -2749,7 +2749,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 내 %2$@을(를) 삭제했어요"
+            "value" : "%1$@ 님이 내 %2$@⁠을⁠(를) 삭제했어요"
           }
         },
         "zh-Hans" : {
@@ -2854,7 +2854,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 사지 않기로 했어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 사지 않기로 했어요"
           }
         },
         "zh-Hans" : {
@@ -2924,7 +2924,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) %3$@ 님이 살 목록에서 뺐어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) %3$@ 님이 살 목록에서 뺐어요"
           }
         },
         "zh-Hans" : {
@@ -2959,7 +2959,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 내가 살 목록에서 뺐어요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 내가 살 목록에서 뺐어요"
           }
         },
         "zh-Hans" : {
@@ -3029,7 +3029,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 원해요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 원해요"
           }
         },
         "zh-Hans" : {
@@ -3099,7 +3099,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@이(가) 두 번 추가됐어요"
+            "value" : "%@⁠이⁠(가) 두 번 추가됐어요"
           }
         },
         "zh-Hans" : {
@@ -3169,7 +3169,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@을(를) 살 예정이에요"
+            "value" : "%1$@ 님이 %2$@⁠을⁠(를) 살 예정이에요"
           }
         },
         "zh-Hans" : {
@@ -3204,7 +3204,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %3$@ 대신 %2$@을(를) 사기로 했어요"
+            "value" : "%1$@ 님이 %3$@ 대신 %2$@⁠을⁠(를) 사기로 했어요"
           }
         },
         "zh-Hans" : {
@@ -5772,7 +5772,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님의 %2$@을(를) 내가 사나요?"
+            "value" : "%1$@ 님의 %2$@⁠을⁠(를) 내가 사나요?"
           }
         },
         "zh-Hans" : {
@@ -5807,7 +5807,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 %@을(를) 직접 사나요?"
+            "value" : "내 %@⁠을⁠(를) 직접 사나요?"
           }
         },
         "zh-Hans" : {
@@ -8852,7 +8852,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님의 %2$@은(는) 몇 개 샀나요?"
+            "value" : "%1$@ 님의 %2$@⁠은⁠(는) 몇 개 샀나요?"
           }
         },
         "zh-Hans" : {
@@ -8887,7 +8887,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 %@은(는) 몇 개 샀나요?"
+            "value" : "내 %@⁠은⁠(는) 몇 개 샀나요?"
           }
         },
         "zh-Hans" : {
@@ -9371,7 +9371,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 %2$@ 님의 %3$@을(를) 사나요?"
+            "value" : "%1$@ 님이 %2$@ 님의 %3$@⁠을⁠(를) 사나요?"
           }
         },
         "zh-Hans" : {
@@ -9406,7 +9406,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님이 내 %2$@을(를) 사나요?"
+            "value" : "%1$@ 님이 내 %2$@⁠을⁠(를) 사나요?"
           }
         },
         "zh-Hans" : {
@@ -9890,7 +9890,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@을(를) 남길까요?"
+            "value" : "%@⁠을⁠(를) 남길까요?"
           }
         },
         "zh-Hans" : {
@@ -13033,7 +13033,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@을(를) %2$@ 님의 살 목록에 넣었어요"
+            "value" : "%1$@⁠을⁠(를) %2$@ 님의 살 목록에 넣었어요"
           }
         },
         "zh-Hans" : {
@@ -13208,7 +13208,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@ 님의 %1$@을(를) 삭제할까요?"
+            "value" : "%2$@ 님의 %1$@⁠을⁠(를) 삭제할까요?"
           }
         },
         "zh-Hans" : {
@@ -13278,7 +13278,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@을(를) 삭제할까요?"
+            "value" : "%@⁠을⁠(를) 삭제할까요?"
           }
         },
         "zh-Hans" : {
@@ -13803,7 +13803,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”(으)로 이름 변경"
+            "value" : "“%@”⁠(으)⁠로 이름 변경"
           }
         },
         "zh-Hans" : {
@@ -16760,7 +16760,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@은(는) 얼마였나요?"
+            "value" : "%@⁠은⁠(는) 얼마였나요?"
           }
         },
         "zh-Hans" : {
@@ -17075,7 +17075,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 님의 %2$@은(는) 누가 살까요?"
+            "value" : "%1$@ 님의 %2$@⁠은⁠(는) 누가 살까요?"
           }
         },
         "zh-Hans" : {
@@ -17110,7 +17110,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 %@은(는) 누가 살까요?"
+            "value" : "내 %@⁠은⁠(는) 누가 살까요?"
           }
         },
         "zh-Hans" : {
