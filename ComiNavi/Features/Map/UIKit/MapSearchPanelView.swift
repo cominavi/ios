@@ -21,6 +21,7 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
     private var iconSides: [NSLayoutConstraint] = []
     private let results: MapSearchResultsView
     private let goToSpace = MapGoToSpaceButton()
+    private let fieldContainer = UIView()
     /// Whether the results show: a pick hides them until the query or the
     /// focus changes.
     private var showsResults = true
@@ -44,7 +45,6 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
         ])
 
         buildField()
-        let fieldContainer = UIView()
         fieldContainer.addSubview(fieldSurface)
         fieldContainer.addSubview(fieldRow)
         fieldContainer.translatesAutoresizingMaskIntoConstraints = false
@@ -202,11 +202,20 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
 
     /// Ends the panel at `bottom` (in `view`'s coordinates) when the
     /// results would run past it: the results give up rows, and the Go to
-    /// Space button stays above it. `nil` lifts the limit.
+    /// Space button stays above it or waits. `nil` lifts the limit.
     func limit(toBottom bottom: CGFloat?, in view: UIView) {
-        guard let bottom, !results.isHidden else {
+        guard let bottom else {
             results.heightLimit = .greatestFiniteMagnitude
             showGoToSpace(true)
+            return
+        }
+        if results.isHidden {
+            // Without results the button stands under the field. At the
+            // largest text sizes it wraps to several lines: it waits while it
+            // would run under the controls or the keyboard.
+            results.heightLimit = .greatestFiniteMagnitude
+            let fieldBottom = fieldContainer.convert(CGPoint(x: 0, y: fieldContainer.bounds.maxY), to: view).y
+            showGoToSpace(fieldBottom + stack.spacing + goToSpaceHeight() <= bottom)
             return
         }
         // The results' top and the button's height do not change with the
