@@ -469,7 +469,7 @@ private final class CircleLocationCardView: UIView {
             label.numberOfLines = 0
             label.adjustsFontForContentSizeCategory = true
         }
-        spaceLabel.numberOfLines = 1
+        applySpaceLineLimit()
 
         addressBlock.axis = .vertical
         addressBlock.alignment = .fill
@@ -557,7 +557,16 @@ private final class CircleLocationCardView: UIView {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: CircleLocationCardView, _) in
             view.updateBorder()
         }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: CircleLocationCardView, _) in
+            view.applySpaceLineLimit()
+        }
         updateBorder()
+    }
+
+    /// One line, except at accessibility sizes: there one line between the
+    /// pin and the copy button held "West …" and lost the space code.
+    private func applySpaceLineLimit() {
+        spaceLabel.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
     }
 
     private var addressSpacerView: UIView!

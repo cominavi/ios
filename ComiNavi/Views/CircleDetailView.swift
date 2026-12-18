@@ -684,6 +684,7 @@ private struct CatalogXEvidence: Identifiable {
 
 struct ShinagakiConfidenceSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let postConfidence: CatalogConfidence
     let placementConfidence: CatalogConfidence
@@ -742,6 +743,14 @@ struct ShinagakiConfidenceSheet: View {
         .accessibilityIdentifier("shinagaki-confidence-sheet")
     }
 
+    /// The level beside the title, or under it at accessibility sizes,
+    /// where "High confidence" on one line ran past the sheet's edge.
+    private var confidenceTitleLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxSmall))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.medium))
+    }
+
     private func confidenceRow(
         title: LocalizedStringResource,
         confidence: CatalogConfidence,
@@ -754,16 +763,22 @@ struct ShinagakiConfidenceSheet: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                confidenceTitleLayout {
                     Text(title)
                         .font(.rowTitle)
                         .layoutPriority(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text(confidence.title)
-                        .font(.control)
-                        .foregroundStyle(confidence.indicatorColor)
-                        .singleLineToken()
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Text(confidence.title)
+                            .font(.control)
+                            .foregroundStyle(confidence.indicatorColor)
+                    } else {
+                        Text(confidence.title)
+                            .font(.control)
+                            .foregroundStyle(confidence.indicatorColor)
+                            .singleLineToken()
+                    }
                 }
 
                 Text(explanation)
