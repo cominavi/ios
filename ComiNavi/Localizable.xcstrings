@@ -1800,6 +1800,35 @@
         }
       }
     },
+    "Clear Destination" : {
+      "comment" : "An action of the destination menu on the Map screen: removes the pinned destination.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行き先を消去"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목적지 삭제"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除目的地"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除目的地"
+          }
+        }
+      }
+    },
     "Compass" : {
       "comment" : "VoiceOver label of the compass on the map.",
       "localizations" : {
@@ -1825,6 +1854,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指南針"
+          }
+        }
+      }
+    },
+    "Copy Circle Location" : {
+      "comment" : "An action of the destination menu on the Map screen: copies the destination circle's space for staff and signs.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル配置をコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 배치 복사"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制社团配置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製社團配置"
           }
         }
       }
@@ -8840,34 +8898,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部清除"
-          }
-        }
-      }
-    },
-    "Clear destination" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行き先を消去"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "목적지를 삭제"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除目的地"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除目的地"
           }
         }
       }
@@ -16247,7 +16277,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전체 장소를 불러오는 중…"
+            "value" : "전체 행사장을 불러오는 중…"
           }
         },
         "zh-Hans" : {
@@ -25939,7 +25969,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld 단계 중 %1$lld"
+            "value" : "%1$lld/%2$lld단계"
           }
         },
         "zh-Hans" : {

@@ -693,13 +693,18 @@ def layers(theme: str) -> list[dict[str, Any]]:
             layout={"text-field": ["get", "shortLabel"], "text-font": BOLD, "text-size": 11, **upright},
             paint={"text-color": c["text"], **halo},
         ),
+        # A station's or an entrance's name below its dot, else above it or
+        # beside it: two stations close together both keep their names.
         layer(
             "venue-station-label",
             "symbol",
             "venue-base",
             14,
             facility_station,
-            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
+            layout={
+                "text-field": ["get", "label"], "text-font": BOLD, "text-size": 12,
+                "text-variable-anchor": ["top", "bottom", "right", "left"], "text-radial-offset": 1.2, **upright,
+            },
             paint={"text-color": c["station"], **halo},
         ),
         layer(
@@ -708,7 +713,10 @@ def layers(theme: str) -> list[dict[str, Any]]:
             "venue-event",
             15,
             is_class("entrance"),
-            layout={"text-field": ["get", "label"], "text-font": BOLD, "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", **upright},
+            layout={
+                "text-field": ["get", "label"], "text-font": BOLD, "text-size": 12,
+                "text-variable-anchor": ["top", "bottom", "right", "left"], "text-radial-offset": 1.2, **upright,
+            },
             paint={"text-color": c["entrance"], **halo},
         ),
         # Hall names give way to the tables; the runtime source
