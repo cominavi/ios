@@ -2955,6 +2955,9 @@ final class UnifiedBigSightScene: SKScene {
         overlayChromeRects = chromeObstacles
         if overviewInsets != self.overviewInsets {
             self.overviewInsets = overviewInsets
+            // The chrome often arrives after the size: the limit taken then
+            // had no insets, and stopped the overview fit short of the room.
+            if size.width > 1, size.height > 1 { updateZoomLimits() }
             if hasFittedInitialCamera, isShowingOverviewFit, self.scope == .campus {
                 focusCampus(animated: false)
             }
@@ -3436,14 +3439,23 @@ final class UnifiedBigSightScene: SKScene {
         markerRoot.addChild(venueMarker.node)
     }
 
+    /// The zoom limits for the viewport and the chrome over it.
+    private func updateZoomLimits() {
+        let bounds = UnifiedMapProjection.sceneBounds(fromCampus: campus.bounds)
+        let viewportLimit = max(
+            bounds.width / (size.width * 0.86), bounds.height / (size.height * 0.76))
+        maximumCameraScale = max(viewportLimit / 180, 0.006)
+        // The overview must fit between the chrome too. On an iPad in
+        // landscape the sidebar covers a quarter of the map, and a limit taken
+        // from the whole view cut the halls and stations at its edges.
+        minimumCameraScale = max(viewportLimit, campusOverviewFit(scaleRange: nil)?.scale ?? 0)
+    }
+
     private func fitCameraIfNeeded(force: Bool) {
         guard size.width > 1, size.height > 1 else { return }
-        let bounds = UnifiedMapProjection.sceneBounds(fromCampus: campus.bounds)
         // The zoom-out limit always follows the current viewport, even when
         // the user's camera is kept.
-        minimumCameraScale = max(
-            bounds.width / (size.width * 0.86), bounds.height / (size.height * 0.76))
-        maximumCameraScale = max(minimumCameraScale / 180, 0.006)
+        updateZoomLimits()
         let refitsOverview = isShowingOverviewFit && scope == .campus
         let refitsVenue = venueFitMapID != nil && scope == .venue
         guard force || !hasFittedInitialCamera || refitsOverview || refitsVenue else {
@@ -3525,16 +3537,38 @@ final class UnifiedBigSightScene: SKScene {
         return UnifiedMapProjection.sceneBounds(fromCampus: rect.isNull ? campus.bounds : rect)
     }
 
+    /// Room for a station's name around its dot, in points. A name stands
+    /// beside or under its dot, and the longest ("東京ビッグサイト駅") is about
+    /// 120 pt wide: a fit to the dot alone cut it at the screen edge.
+    private static let stationNameRoom: CGFloat = 64
+
+    /// The overview between the chrome, with room for the station names. The
+    /// room is in points, so a first fit gives the scale that sizes it.
+    private func campusOverviewFit(scaleRange: ClosedRange<CGFloat>?) -> MapCameraFit? {
+        func fit(_ rect: CGRect) -> MapCameraFit? {
+            MapCameraMath.spriteKitCameraFit(
+                sceneRect: rect,
+                viewportSize: size,
+                insets: effectiveOverviewInsets,
+                padding: MapCameraMath.locationMarkerViewportPadding,
+                scaleRange: scaleRange
+            )
+        }
+        let rect = campusOverviewSceneRect
+        guard let first = fit(rect) else { return nil }
+        let room = Self.stationNameRoom * first.scale
+        var named = rect
+        for station in campus.facilities where station.kind == .train {
+            let point = UnifiedMapProjection.scenePoint(fromCampus: station.center)
+            named = named.union(CGRect(x: point.x - room, y: point.y - room, width: 2 * room, height: 2 * room))
+        }
+        return fit(named) ?? first
+    }
+
     private func campusOverviewFit() -> MapCameraFit {
         let rect = campusOverviewSceneRect
         let closestScale = minimumCameraScale / Self.maximumOverviewZoomFactor
-        return MapCameraMath.spriteKitCameraFit(
-            sceneRect: rect,
-            viewportSize: size,
-            insets: effectiveOverviewInsets,
-            padding: MapCameraMath.locationMarkerViewportPadding,
-            scaleRange: min(closestScale, minimumCameraScale)...minimumCameraScale
-        )
+        return campusOverviewFit(scaleRange: min(closestScale, minimumCameraScale)...minimumCameraScale)
             ?? MapCameraFit(
                 position: CGPoint(x: rect.midX, y: rect.midY),
                 scale: minimumCameraScale
