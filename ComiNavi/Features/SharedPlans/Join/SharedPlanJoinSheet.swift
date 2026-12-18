@@ -209,7 +209,7 @@ struct SharedPlanJoinSheet: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: profile.displayName)
-                        Text("You'll join as", tableName: "SharedPlans", comment: "Join sheet: under your name and picture")
+                        Text("Your name in the plan", tableName: "SharedPlans", comment: "Join sheet: under your name and picture")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

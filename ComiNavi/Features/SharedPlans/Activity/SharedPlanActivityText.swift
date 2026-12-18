@@ -50,6 +50,12 @@ enum SharedPlanActivityText {
 
     // MARK: Sentences
 
+    /// An item name the line breaker may not split, so "新刊" never wraps
+    /// between 新 and 刊 (cominavi/cominavi#110). A long name still wraps.
+    private static func unbroken(_ name: String) -> String {
+        name.count <= 12 ? NonBreaking.unit(name) : name
+    }
+
     private static func body(
         _ group: Group,
         actor: String,
@@ -58,7 +64,7 @@ enum SharedPlanActivityText {
     ) -> String {
         let events = group.events
         let newest = group.newest
-        let items = group.itemNames()
+        let items = group.itemNames().map(unbroken)
         let count = group.itemCount()
         let one = count == 1
         let someItem = String(localized: "an item", table: "SharedPlans", comment: "Activity: an item whose name is unknown")
@@ -85,7 +91,7 @@ enum SharedPlanActivityText {
             if events.contains(where: isBought) {
                 let bought = group.itemCount(where: isBought)
                 if bought == 1 {
-                    let name = group.itemNames(where: isBought).first ?? someItem
+                    let name = group.itemNames(where: isBought).first.map(unbroken) ?? someItem
                     return String(localized: "\(actor) bought \(withCopies(name, group.copies(where: isBought)))", table: "SharedPlans", comment: "Activity: someone bought an item; the second argument is the item and how many")
                 }
                 return String(localized: "\(actor) bought \(bought) items", table: "SharedPlans", comment: "Activity: someone bought several items")
@@ -189,7 +195,7 @@ enum SharedPlanActivityText {
                 if soldOut > 1 {
                     return String(localized: "\(actor) marked \(soldOut) items sold out", table: "SharedPlans", comment: "Activity: someone marked several items sold out")
                 }
-                let name = group.itemNames(where: isSoldOut).first ?? someItem
+                let name = group.itemNames(where: isSoldOut).first.map(unbroken) ?? someItem
                 return String(localized: "\(actor) marked \(name) sold out", table: "SharedPlans", comment: "Activity: someone marked an item sold out")
             }
 
