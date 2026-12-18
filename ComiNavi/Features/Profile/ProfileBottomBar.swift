@@ -82,6 +82,11 @@ extension View {
                     .padding(.horizontal, Spacing.large)
                     .padding(.bottom, Spacing.small)
             }
+            // The soft edge left the rows legible through the glass capsule
+            // and under it, where the bottom inset is tall (the iPhone Duo's
+            // cover display, cominavi/cominavi#110); the hard edge backs the
+            // bar so the rows end above it.
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
         } else {
             safeAreaInset(edge: .bottom) {
                 bar()

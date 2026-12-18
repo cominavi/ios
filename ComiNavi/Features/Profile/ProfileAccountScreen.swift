@@ -33,6 +33,8 @@ struct ProfileAccountScreen: View {
 
     @State private var nameEditor = ProfileNameEditor(saved: "")
     @FocusState private var isNameFocused: Bool
+    /// The caret in the name field; focus puts it after the name.
+    @State private var nameSelection: TextSelection?
     /// Set by Return on a name that is too long, so the focus change that
     /// follows puts the focus back instead of saving.
     @State private var keepsNameFocusAfterReturn = false
@@ -64,7 +66,13 @@ struct ProfileAccountScreen: View {
             if !isNameFocused { nameEditor.savedNameChanged(to: name ?? "") }
         }
         .onChange(of: isNameFocused) { _, focused in
-            guard !focused else { return }
+            guard !focused else {
+                // The name is aligned to the trailing edge, so a tap on the
+                // row's empty middle put the caret before it, and what the
+                // person typed went in front of the name (cominavi/cominavi#110).
+                nameSelection = TextSelection(insertionPoint: nameEditor.draft.endIndex)
+                return
+            }
             if keepsNameFocusAfterReturn {
                 // Return on a name that is too long: SwiftUI ended editing,
                 // so the field takes focus straight back with the draft.
@@ -243,6 +251,7 @@ struct ProfileAccountScreen: View {
                         }
                     }
                 ),
+                selection: $nameSelection,
                 prompt: Text(profileStore.profile?.displayName ?? "")
             ) {
                 Text("Name", tableName: "Profile")
