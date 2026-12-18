@@ -239,6 +239,10 @@ enum BaselineGroup: String, Sendable {
     case mapScope, mapCallouts, mapSearch, mapCircleSheet, mapDestination, mapLocation, mapLoading
     /// The visual sweep's Map states (BaselineMapSweepStates), outside the 77.
     case mapSweep
+    /// The layout guard's own states (`LayoutGuardStates`): the defects
+    /// of cominavi/cominavi#110 the baseline does not reach. The baseline
+    /// shoots none of them.
+    case guardCases
     case circleBasics, circlePlans, circleFavorites, circleEnrichment, circleLoading
 }
 

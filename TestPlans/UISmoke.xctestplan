@@ -18,7 +18,8 @@
         "AgentDriverTests/testServe()",
         "AutopilotUITests/testAutopilot()",
         "BaselineCaptureUITests",
-        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()"
+        "ComiNaviTestSessionUITests/testTestSessionSignsInThroughTheService()",
+        "LayoutGuardUITests"
       ],
       "target" : {
         "containerPath" : "container:ComiNavi.xcodeproj",
