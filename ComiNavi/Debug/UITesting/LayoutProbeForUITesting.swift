@@ -134,8 +134,20 @@ enum LayoutProbeForUITesting {
         // The room the whole text needs at the label's width, on any number
         // of lines. More height than the label has means a line is cut or
         // the last line ends in an ellipsis. A label that shrinks its font
-        // to fit is not cut.
-        if !label.adjustsFontSizeToFitWidth {
+        // to fit is cut only when even its smallest font is too wide on one
+        // line (the X handle at AX5: "@ka…428" at 70 %).
+        if label.adjustsFontSizeToFitWidth, label.numberOfLines == 1, let font = label.font {
+            let smallest = font.withSize(font.pointSize * max(label.minimumScaleFactor, 0.01))
+            let attributed = NSMutableAttributedString(attributedString: label.attributedText ?? NSAttributedString(string: text))
+            attributed.addAttribute(.font, value: smallest, range: NSRange(location: 0, length: attributed.length))
+            let width = attributed.boundingRect(
+                with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin], context: nil
+            ).width
+            if width > bounds.width + 1 {
+                found.append(problem("truncated"))
+            }
+        } else if !label.adjustsFontSizeToFitWidth {
             let needed = label.textRect(
                 forBounds: CGRect(x: 0, y: 0, width: bounds.width, height: .greatestFiniteMagnitude),
                 limitedToNumberOfLines: 0
