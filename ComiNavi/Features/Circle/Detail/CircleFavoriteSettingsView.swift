@@ -197,7 +197,7 @@ private final class FavoriteStatusRow: UIView {
     private let star = UIImageView(image: LucideIcon.uiImage(for: "star.fill"))
     private let title = UILabel()
     private let subtitle = UILabel()
-    private let badge = FavoriteColorBadge(size: .compact, fillsMaxWidth: true)
+    private let badge = FavoriteColorBadge(size: .compact)
     private var starSize: NSLayoutConstraint!
     private var badgeBaseline: NSLayoutConstraint?
     private var textTrailingToEdge: NSLayoutConstraint!
@@ -315,16 +315,12 @@ final class FavoriteColorBadge: UIView {
     }
 
     private let badgeSize: Size
-    /// A label badge takes its full 140 pt where a row offers it, as
-    /// `.frame(maxWidth: 140)` does; otherwise it fits its text.
-    private let fillsMaxWidth: Bool
     private let label = UILabel()
     private let stroke = CAShapeLayer()
     private var hasText = false
 
-    init(size: Size, fillsMaxWidth: Bool = false) {
+    init(size: Size) {
         badgeSize = size
-        self.fillsMaxWidth = fillsMaxWidth
         super.init(frame: .zero)
         label.font = .textStyle(badgeSize.textStyle, weight: .semibold)
         label.adjustsFontForContentSizeCategory = true
@@ -376,8 +372,10 @@ final class FavoriteColorBadge: UIView {
     override var intrinsicContentSize: CGSize {
         guard hasText else { return CGSize(width: circleHeight, height: circleHeight) }
         let text = label.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
-        // One line, cut at the tail beyond 140 pt.
-        let width = fillsMaxWidth ? 140 : min(140, text.width + 2 * padding)
+        // One line, cut at the tail beyond 140 pt. A badge fits its text:
+        // a full 140 pt beside "Saved to favorites" squeezed the title into
+        // three lines on a narrow screen.
+        let width = min(140, text.width + 2 * padding)
         return CGSize(width: width, height: max(circleHeight, text.height))
     }
 
