@@ -230,10 +230,10 @@ enum SharedPlanText {
         let open = item.wants.reduce(0) { $0 + $1.unclaimed }
         let wanted = item.wanted
         if open < wanted, open > 0 {
-            return String(localized: "No buyer yet for \(open) of \(wanted)", table: "SharedPlans", comment: "Item status: this many of the wanted copies have no buyer; the arguments are counts")
+            return NonBreaking.counts(String(localized: "No buyer yet for \(open) of \(wanted)", table: "SharedPlans", comment: "Item status: this many of the wanted copies have no buyer; the arguments are counts"))
         }
         if wanted >= 2 {
-            return String(localized: "No buyer yet for all \(wanted)", table: "SharedPlans", comment: "Item status: none of the wanted copies has a buyer; the argument is a count of two or more")
+            return NonBreaking.counts(String(localized: "No buyer yet for all \(wanted)", table: "SharedPlans", comment: "Item status: none of the wanted copies has a buyer; the argument is a count of two or more"))
         }
         return status(item.status, in: board)
     }
