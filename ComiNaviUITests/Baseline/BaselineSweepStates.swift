@@ -364,7 +364,11 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P27-plans-new-plan", .sweepPlans, .after("P26-plans-empty"),
-            steps: [.tap(.id("shared-plan-create-button")), .wait(.id("shared-plan-new-plan-name"))],
+            steps: [
+                .scrollUntilVisible(.id("shared-plan-create-button")),
+                .tap(.id("shared-plan-create-button")),
+                .wait(.id("shared-plan-new-plan-name")),
+            ],
             mask: .none, settle: BaselineSettle(stableFor: 1, cap: 8), layoutSensitive: true
         ),
         BaselineState(
