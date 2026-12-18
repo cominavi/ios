@@ -89,11 +89,11 @@ final class LayoutAuditTests: XCTestCase {
     func testACarouselPageUnderTheTabBarIsNotAnOverlap() {
         let tree = app([
             AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
-                AuditNode("ScrollView", frame: rect(16, 39, 368, 500), children: [
-                    AuditNode("Button", "Menu picture 1 of 1", frame: rect(16, 39, 368, 500)),
+                AuditNode("ScrollView", frame: rect(16, 79, 368, 500), children: [
+                    AuditNode("Button", "Menu picture 1 of 1", frame: rect(16, 79, 368, 500)),
                 ]),
             ]),
-            AuditNode("Button", "Explore", frame: rect(160, 36, 64, 36)),
+            AuditNode("Button", "Explore", frame: rect(160, 76, 64, 36)),
         ])
         XCTAssertEqual(findings(tree), [])
     }
