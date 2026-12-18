@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shoot the screenshot baseline of the Map screen and the circle details page
-# (docs/uikit-baseline.md) on one simulator.
+# Shoot the screenshot baseline of the Map screen, the circle details page and
+# Profile (docs/uikit-baseline.md) on one simulator.
 #
 #   COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture [options]
 #
@@ -23,7 +23,8 @@
 #                           M22-map-sheet-ab), @layout for the
 #                           layout-sensitive states, or @sweep for the visual
 #                           sweep's Map states (M46-M68, never in the
-#                           default); default: all 77
+#                           default); default: the 77 Map and circle
+#                           states, U and A for Profile
 #   --languages <list>      en,ja,zh-Hans,zh-Hant,ko (default: en,ja,zh-Hans)
 #   --appearances <list>    light,dark (default: both)
 #   --content-size <name>   a UIContentSizeCategory name, such as

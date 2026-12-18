@@ -8,6 +8,11 @@ states are shot again with the UIKit versions on, and
 
 - The states are declared in Swift: `ComiNaviUITests/Baseline/BaselineMapStates.swift`
   (M01–M45) and `BaselineCircleStates.swift` (C01–C32).
+- Profile, its pages and sheets (U01–U47), and the screens before the app
+  (A01–A07: sign-in, the Explore onboarding, the catalog's loading and
+  failure surfaces) are in `BaselineProfileStates.swift`. They are not part of
+  the UIKit comparison; the visual sweep (cominavi/cominavi#110) shoots them
+  with `--states U,A --languages en,ja,zh-Hans,zh-Hant,ko`.
 - `BaselineCaptureUITests` shoots them, one test method per group.
   `BaselineEngine.swift` launches, drives, settles and writes.
 - `Scripts/uikit-baseline/capture` runs it on a simulator;

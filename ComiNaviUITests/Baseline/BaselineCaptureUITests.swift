@@ -1,7 +1,8 @@
 import XCTest
 
-/// Shoots the screenshot baseline of the Map screen and the circle details
-/// page (docs/uikit-baseline.md), one test method per group of states.
+/// Shoots the screenshot baseline of the Map screen, the circle details page,
+/// Profile and the app's entry screens (docs/uikit-baseline.md), one test
+/// method per group of states.
 ///
 /// Opt-in: without `BASELINE_DIR` every method is skipped, and UISmoke lists
 /// the class in `skippedTests`. Run it with Scripts/uikit-baseline/capture,
@@ -64,6 +65,21 @@ final class BaselineCaptureUITests: XCTestCase {
 
     @MainActor
     func testSweepPlans() throws { try capture(.sweepPlans) }
+
+    @MainActor
+    func testProfileRoot() throws { try capture(.profileRoot) }
+
+    @MainActor
+    func testProfileAccount() throws { try capture(.profileAccount) }
+
+    @MainActor
+    func testProfilePages() throws { try capture(.profilePages) }
+
+    @MainActor
+    func testProfileTools() throws { try capture(.profileTools) }
+
+    @MainActor
+    func testAppEntry() throws { try capture(.appEntry) }
 
     @MainActor
     private func capture(_ group: BaselineGroup) throws {

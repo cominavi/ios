@@ -258,6 +258,7 @@ enum BaselineGroup: String, Sendable {
     case circleBasics, circlePlans, circleFavorites, circleEnrichment, circleLoading
     /// The visual sweep (cominavi/cominavi#110): Explore and Shared Plans.
     case sweepExplore, sweepPlans
+    case profileRoot, profileAccount, profilePages, profileTools, appEntry
 }
 
 /// One screenshot state of docs/uikit-baseline.md.
@@ -304,7 +305,7 @@ struct BaselineState: Sendable {
 
 enum BaselineCatalog {
     static let all: [BaselineState] = BaselineMapStates.all + BaselineCircleStates.all
-        + BaselineMapSweepStates.all + BaselineSweepStates.all
+        + BaselineMapSweepStates.all + BaselineSweepStates.all + BaselineProfileStates.all
 
     static func state(_ id: String) -> BaselineState? {
         all.first { $0.id == id }
