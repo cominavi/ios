@@ -36,14 +36,14 @@ struct StringCatalogIndex {
     static func load(repository: URL = repositoryRoot) throws -> StringCatalogIndex {
         let folder = repository.appendingPathComponent("ComiNavi")
         guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else {
-            throw SnapshotDriver.Failure("cannot list \(folder.path)")
+            throw CatalogError("cannot list \(folder.path)")
         }
         var index = StringCatalogIndex()
         for case let url as URL in files where url.pathExtension == "xcstrings" {
             try index.add(catalog: Data(contentsOf: url))
         }
         guard !index.exact.isEmpty else {
-            throw SnapshotDriver.Failure("no string catalog with English strings under \(folder.path)")
+            throw CatalogError("no string catalog with English strings under \(folder.path)")
         }
         return index
     }
@@ -59,7 +59,7 @@ struct StringCatalogIndex {
     mutating func add(catalog data: Data) throws {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let strings = json["strings"] as? [String: [String: Any]]
-        else { throw SnapshotDriver.Failure("not a string catalog") }
+        else { throw CatalogError("not a string catalog") }
         let source = json["sourceLanguage"] as? String ?? "en"
         for (key, entry) in strings {
             if entry["shouldTranslate"] as? Bool == false { continue }
@@ -201,4 +201,11 @@ struct StringCatalogIndex {
         // The translation keeps the English ("Circle.ms", "X"): not a defect.
         return !values.contains(entry.english) && !(text.map(values.contains) ?? false)
     }
+}
+
+/// A string catalog that cannot be read. The guard's rule files build
+/// without XCTest too (Scripts/guard-replay), so this is not SnapshotDriver's.
+struct CatalogError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
 }

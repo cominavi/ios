@@ -198,7 +198,9 @@ enum LayoutAudit {
     static func findings(in root: AuditNode, context: AuditContext) -> [AuditFinding] {
         let placed = place(root, window: context.window)
         var findings: [AuditFinding] = []
-        findings += overlaps(placed, window: context.window, scrolledToEnd: context.scrolledToEnd)
+        findings += overlaps(
+            placed, window: context.window, safeArea: context.safeArea, scrolledToEnd: context.scrolledToEnd
+        )
         findings += offWindow(placed, window: context.window)
         if let safeArea = context.safeArea {
             findings += unsafeArea(placed, safeArea: safeArea)
@@ -271,7 +273,26 @@ enum LayoutAudit {
 
     // MARK: - Overlap
 
-    static func overlaps(_ placed: [Placed], window: CGRect = .infinite, scrolledToEnd: Bool = false) -> [AuditFinding] {
+    static func overlaps(
+        _ placed: [Placed], window: CGRect = .infinite, safeArea: CGRect? = nil, scrolledToEnd: Bool = false
+    ) -> [AuditFinding] {
+        let byPath = Dictionary(placed.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        /// The visible frame of an element's scroll view.
+        func scrollArea(_ element: Placed) -> CGRect? { element.scroller.flatMap { byPath[$0]?.visible } }
+        /// The nearest cell that holds an element.
+        func cell(_ element: Placed) -> Placed? {
+            (0 ..< element.path.count).reversed().lazy
+                .compactMap { byPath[Array(element.path.prefix($0))] }
+                .first { $0.node.type == "Cell" }
+        }
+        /// A section's header that pins to the top of its list while the
+        /// rows scroll under it: one text across the list in a cell of its own.
+        func pinnedHeader(_ element: Placed) -> Bool {
+            guard element.node.type == "StaticText", let area = scrollArea(element), let cell = cell(element) else {
+                return false
+            }
+            return element.node.frame.width >= area.width - 1 && element.node.frame == cell.node.frame
+        }
         let content = placed.filter(isContent)
         // The outermost keyboard element: the keyboard with its suggestions.
         let keyboards = placed.filter { element in
@@ -313,11 +334,21 @@ enum LayoutAudit {
                 // another (a carousel in a list) is one layout: checked.
                 // At the end of the content, what is under chrome at the
                 // bottom can never come out (#110 PA2).
-                if a.scroller != b.scroller, !nested(a.scroller, b.scroller) {
+                // Content mid-scroll under a bar (a navigation bar, the
+                // sheet's grabber), which the system places.
+                if a.scroller != b.scroller, a.inBar != b.inBar, (a.inBar ? b : a).scroller != nil { continue }
+                // The chrome must lie inside the scroll view that passes
+                // under it: a scrolling card that runs into chrome at its
+                // edge (the callout over the compass) collides.
+                if a.scroller != b.scroller, !nested(a.scroller, b.scroller),
+                   [(a, b), (b, a)].contains(where: { over, under in
+                       scrollArea(under).map { contains($0, over.visible) } ?? false
+                   }) {
                     let fixed = [a, b].first { $0.scroller == nil }
                     let moving = [a, b].first { $0.scroller != nil }
+                    let inside = safeArea ?? window
                     if scrolledToEnd, let fixed, let moving, fixed.visible.minY > window.midY,
-                       !fixed.inKeyboard {
+                       inside.contains(CGPoint(x: fixed.visible.midX, y: fixed.visible.midY)), !fixed.inKeyboard {
                         findings.append(AuditFinding(
                             rule: .overlap, element: moving.node.name, other: fixed.node.name,
                             detail: "the end of the scrolled content stays under \(format(fixed.visible)) "
@@ -326,6 +357,9 @@ enum LayoutAudit {
                     }
                     continue
                 }
+                // A list's pinned section header over the rows under it.
+                if a.scroller == b.scroller, [a, b].contains(where: pinnedHeader),
+                   cell(a)?.path != cell(b)?.path { continue }
                 // A control laid over its own card (a row button over the
                 // row's texts) contains them; that is how the row is made.
                 // A toast that floats over a scrolling row is not part of it.
@@ -436,22 +470,27 @@ enum LayoutAudit {
             let node = element.node
             guard node.identifier != probeIdentifier else { continue }
             for text in [node.label, node.value] where !text.isEmpty && seen.insert(text).inserted {
+                // The whole text, for the allowlist: the element's name cuts
+                // a long label ("…, 8:46 PM, Day 1 West").
+                func within(_ part: String) -> String { part == text ? "" : " in \"\(text)\"" }
                 if let problem = strings.rawKeyProblem(in: text) {
                     findings.append(AuditFinding(rule: .rawKey, element: node.name, other: nil, detail: problem))
                 } else if let english = strings.untranslatedEnglish(in: text, language: language) {
                     findings.append(AuditFinding(
                         rule: .untranslated, element: node.name, other: nil,
-                        detail: "\"\(english)\" is English; the \(language) catalog has its own text"
+                        detail: "\"\(english)\" is English; the \(language) catalog has its own text" + within(english)
                     ))
                 } else if let english = strings.englishWords(in: text, language: language) {
                     findings.append(AuditFinding(
                         rule: .untranslated, element: node.name, other: nil,
                         detail: "\"\(english)\" is English words in \(language); the data has no \(language) name"
+                            + within(english)
                     ))
                 } else if let hall = japaneseHallName(in: text, language: language) {
                     findings.append(AuditFinding(
                         rule: .untranslated, element: node.name, other: nil,
                         detail: "\"\(hall)\" is the catalog's Japanese hall name; \(language) names the hall its own way"
+                            + within(hall)
                     ))
                 }
             }

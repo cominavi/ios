@@ -45,6 +45,14 @@ enum LayoutGuardAllowlist {
             reason: "a plan's note in the scenarios: people type it, the app never translates it"
         ),
         Entry(
+            rule: .untranslated, states: [], element: "#issue-report-message", other: nil,
+            reason: "the text a person types into a problem report"
+        ),
+        Entry(
+            rule: .untranslated, states: [], element: "\"App Check", other: nil,
+            reason: "a library's product name on Licenses (Firebase App Check)"
+        ),
+        Entry(
             rule: .untranslated, states: [], element: "#circle-location-japanese-address", other: nil,
             reason: "the circle's address in Japanese, to match the staff's words and the signs (CircleDetailHeaderView)"
         ),

@@ -84,6 +84,42 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    /// P32: the Inbox's "Today" header pins to the top of the list; the
+    /// first row scrolls under it.
+    func testAPinnedSectionHeaderIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("CollectionView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("Cell", frame: rect(0, 10, 400, 68), children: [
+                    AuditNode("Button", "Sora marked 2 items", frame: rect(0, 10, 400, 68), children: [
+                        AuditNode("StaticText", "S", frame: rect(17, 22, 35, 35)),
+                    ]),
+                ]),
+                AuditNode("Cell", frame: rect(0, 24, 400, 40), children: [
+                    AuditNode("StaticText", "Today", frame: rect(0, 24, 400, 40)),
+                ]),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// The folded iPhone Duo's tab bar is a column right of the safe area;
+    /// rows run under it at the end of a list by design (P32).
+    func testTheEndOfAListUnderTheDuosTabColumnIsNotAnOverlap() {
+        let duo = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let tree = AuditNode("Application", frame: duo, children: [
+            AuditNode("Window", frame: duo, children: [
+                AuditNode("CollectionView", frame: duo, children: [
+                    AuditNode("Button", "Hina marked 1 item", frame: rect(0, 508, 466, 68)),
+                ]),
+                AuditNode("Button", "Explore", frame: rect(396, 494, 44, 58)),
+            ]),
+        ])
+        let found = LayoutAudit.findings(in: tree, context: AuditContext(
+            window: duo, safeArea: rect(0, 0, 382, 644), language: "en", strings: nil, scrolledToEnd: true
+        ))
+        XCTAssertEqual(found, [])
+    }
+
     /// #110 PA2: scrolled to its end, the last row stays under the floating
     /// button at the bottom.
     func testTheEndOfAListUnderAFloatingButtonIsAnOverlap() throws {
@@ -220,7 +256,9 @@ final class LayoutAuditTests: XCTestCase {
     func testACalloutOverTheCompassIsAnOverlap() {
         let tree = app([
             AuditNode("Button", "Reset map to north", id: "map-compass-button", frame: rect(270, 584, 44, 44)),
-            AuditNode("ScrollView", id: "map-event-feature-callout", frame: rect(16, 430, 350, 200), children: [
+            // M13's frames: the callout's scroll view ends at 612, inside the
+            // compass, which reaches to 628.
+            AuditNode("ScrollView", id: "map-event-feature-callout", frame: rect(32, 445, 318, 167), children: [
                 AuditNode("StaticText", "Official information as of Dec 4, 2026", id: "map-event-feature-information",
                           frame: rect(32, 582, 318, 30)),
             ]),

@@ -32,6 +32,16 @@ CI has no simulator. Run the guard locally before a pull request that changes
 how a screen looks. `LayoutAuditTests` (in UISmoke) checks the rules on small
 trees without the app.
 
+After a change to a rule or to the allowlist, run the rules again on the
+trees of an earlier run, without a simulator:
+
+```sh
+Scripts/guard-replay ~/repos/cominavi/build/guard/<sha>
+```
+
+It prints every finding that remains, in seconds. XCUITest's clipped-text
+audit needs the app and is not replayed.
+
 ## The rules
 
 `ComiNaviUITests/Guard/LayoutAudit.swift`. Each rule has tests in
