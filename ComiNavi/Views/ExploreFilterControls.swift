@@ -275,7 +275,9 @@ struct ExploreFilterChoice<Label: View>: View {
         Button(action: action) {
             label
         }
-        .buttonStyle(.chip(selected: isSelected))
+        // The choices sit on a card, so the inset fill: the neutral fill
+        // is the card's own and left an unselected choice as bare text.
+        .buttonStyle(ChipButtonStyle(isSelected: isSelected, tone: .inset))
         // The selected trait already announces "Selected"; a matching value
         // would make VoiceOver say it twice.
         .accessibilityAddTraits(isSelected ? .isSelected : [])
