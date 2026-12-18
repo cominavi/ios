@@ -1,0 +1,410 @@
+import CoreGraphics
+import Foundation
+
+// The layout guard (cominavi/cominavi#110): rules that find, in one
+// accessibility tree, the defects a person sees on a screenshot. The rules
+// are pure functions of an `AuditNode` tree, so LayoutAuditTests checks each
+// one on a small tree without a simulator, and LayoutGuardUITests runs them
+// on every state of the app.
+
+/// One element of an accessibility snapshot, as plain data. A guard run
+/// writes the trees of the states it visits in this form; a test builds them
+/// by hand.
+struct AuditNode: Codable, Equatable {
+    /// The `SnapshotDriver.name` of the element type: `StaticText`, `Button`.
+    var type: String
+    var label: String = ""
+    var identifier: String = ""
+    var value: String = ""
+    var frame: CGRect
+    var children: [AuditNode] = []
+
+    init(
+        _ type: String,
+        _ label: String = "",
+        id identifier: String = "",
+        value: String = "",
+        frame: CGRect,
+        children: [AuditNode] = []
+    ) {
+        self.type = type
+        self.label = label
+        self.identifier = identifier
+        self.value = value
+        self.frame = frame
+        self.children = children
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        type = try container.decode(String.self, forKey: .type)
+        label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
+        identifier = try container.decodeIfPresent(String.self, forKey: .identifier) ?? ""
+        value = try container.decodeIfPresent(String.self, forKey: .value) ?? ""
+        frame = try container.decode(CGRect.self, forKey: .frame)
+        children = try container.decodeIfPresent([AuditNode].self, forKey: .children) ?? []
+    }
+
+    /// A short name for a finding: the type, the identifier and the label.
+    var name: String {
+        var parts = [type]
+        if !identifier.isEmpty { parts.append("#" + identifier) }
+        if !label.isEmpty { parts.append("\"" + String(label.prefix(40)) + "\"") }
+        return parts.joined(separator: " ")
+    }
+}
+
+/// What the guard found wrong in one state.
+struct AuditFinding: Codable, Equatable, CustomStringConvertible {
+    enum Rule: String, Codable, CaseIterable {
+        /// A floating element (toast, callout, chip, badge, menu, keyboard)
+        /// or a sibling covers text or a control of another element.
+        case overlap
+        /// Text or a control leaves the window.
+        case offWindow = "off-window"
+        /// Text or a control lies under the status bar, the Dynamic Island
+        /// or the home indicator, outside any scrolling content.
+        case unsafeArea = "unsafe-area"
+        /// A label's text does not fit: an ellipsis or a cut line.
+        case truncated
+        /// A label's line ends inside a Latin word or after a hyphen.
+        case brokenWord = "broken-word"
+        /// A raw catalog key or a format placeholder such as `%@` is on screen.
+        case rawKey = "raw-key"
+        /// An English catalog string shows in another language.
+        case untranslated
+    }
+
+    let rule: Rule
+    /// The element at fault, as `AuditNode.name` gives it.
+    let element: String
+    /// The other element, for an overlap.
+    let other: String?
+    let detail: String
+
+    var description: String {
+        "[\(rule.rawValue)] \(element)" + (other.map { " × \($0)" } ?? "") + ": \(detail)"
+    }
+}
+
+/// What the rules need besides the tree.
+struct AuditContext {
+    /// The app's window in the frames' space.
+    var window: CGRect
+    /// The safe area in the frames' space, from the app's layout probe; nil
+    /// when the app runs without it.
+    var safeArea: CGRect?
+    /// The language of the run: `en`, `ja`, `zh-Hans`, `zh-Hant`, `ko`.
+    var language: String
+    var strings: StringCatalogIndex?
+}
+
+enum LayoutAudit {
+    /// Elements that show text or take a tap. Containers (cells, groups,
+    /// scroll views) are not checked themselves: their children are.
+    static let contentTypes: Set<String> = [
+        "StaticText", "Button", "Link", "TextField", "SearchField", "SecureTextField",
+        "Switch", "Toggle", "Slider", "SegmentedControl", "Tab", "MenuItem",
+        "RadioButton", "PopUpButton", "Image",
+    ]
+    /// Content that moves under the bars when it scrolls: being under a bar,
+    /// or partly off screen, is how it looks mid-scroll.
+    static let scrollingTypes: Set<String> = [
+        "ScrollView", "Table", "CollectionView", "WebView", "Map",
+    ]
+    /// The map canvases: the venue pans and zooms under the chrome, so what
+    /// is drawn on it may lie under a control, past the edge or under the
+    /// status bar. It is checked only against itself (two hall marks that
+    /// collide).
+    static let canvasIDs: Set<String> = ["unified-map-canvas", "campus-map-canvas", "interactive-map-canvas"]
+    /// The marks drawn on the map canvas (hall badges, facilities). They are
+    /// not children of the canvas element in the accessibility tree.
+    static let canvasPrefixes = ["map-venue-badge-", "map-venue-facility-"]
+    /// The event layer's features (`map-event-feature-<kind>.<id>`): marks,
+    /// areas and routes. `map-event-feature-callout` and its texts are not.
+    static let canvasFeaturePrefix = "map-event-feature-"
+    /// A canvas element larger than this on a side is an area (a hall's
+    /// use, a queue, a route), not a mark: areas overlap by nature.
+    static let markSize: CGFloat = 64
+
+    static func isCanvas(_ identifier: String) -> Bool {
+        canvasIDs.contains(identifier)
+            || canvasPrefixes.contains { identifier.hasPrefix($0) }
+            || (identifier.hasPrefix(canvasFeaturePrefix) && identifier.contains("."))
+    }
+    /// Bars float over scrolling content by design.
+    static let barTypes: Set<String> = ["NavigationBar", "TabBar", "Toolbar", "Keyboard"]
+    /// The keyboard and the suggestion bar above it, which is not part of the
+    /// `Keyboard` element.
+    static let keyboardIDs: Set<String> = ["inputView", "SystemInputAssistantView"]
+
+    /// The smallest overlap that counts, in points on each side: frames of
+    /// neighbours often touch or overlap by a hairline.
+    static let overlapSlack: CGFloat = 3
+    /// Two buttons whose frames overlap by less than this on one side share a
+    /// strip of tap area (a column of tab items 58 pt tall, 50 pt apart); what
+    /// they show does not touch.
+    static let tapAreaSliver: CGFloat = 10
+    /// Elements this small on each side are glyphs: an avatar in a stack of
+    /// avatars, a check badge on an avatar. They overlap by design.
+    static let glyphSize: CGFloat = 24
+
+    /// An element with what the rules need to know about where it is.
+    struct Placed {
+        let node: AuditNode
+        /// Indices from the root: an ancestor's path is a prefix.
+        let path: [Int]
+        /// The frame clipped to the window and to every scrolling ancestor.
+        let visible: CGRect
+        /// The innermost scrolling ancestor's path, if any.
+        let scroller: [Int]?
+        let inBar: Bool
+        let inKeyboard: Bool
+        /// Drawn on the map canvas.
+        let inCanvas: Bool
+        let types: [String]
+
+        func isAncestor(of other: Placed) -> Bool {
+            other.path.count > path.count && Array(other.path.prefix(path.count)) == path
+        }
+    }
+
+    static func findings(in root: AuditNode, context: AuditContext) -> [AuditFinding] {
+        let placed = place(root, window: context.window)
+        var findings: [AuditFinding] = []
+        findings += overlaps(placed)
+        findings += offWindow(placed, window: context.window)
+        if let safeArea = context.safeArea {
+            findings += unsafeArea(placed, safeArea: safeArea)
+        }
+        findings += truncations(placed)
+        if let strings = context.strings {
+            findings += text(placed, language: context.language, strings: strings)
+        }
+        return findings
+    }
+
+    // MARK: - Placing
+
+    static func place(_ root: AuditNode, window: CGRect) -> [Placed] {
+        var result: [Placed] = []
+        func walk(
+            _ node: AuditNode, path: [Int], clip: CGRect, scroller: [Int]?,
+            inBar: Bool, inKeyboard: Bool, inCanvas: Bool, types: [String]
+        ) {
+            let isKeyboard = node.type == "Keyboard" || keyboardIDs.contains(node.identifier)
+            let isCanvas = isCanvas(node.identifier)
+            let inKeyboard = inKeyboard || isKeyboard
+            let inCanvas = inCanvas || isCanvas
+            let visible = node.frame.isEmpty ? .null : node.frame.intersection(clip)
+            result.append(Placed(
+                node: node, path: path, visible: visible, scroller: scroller,
+                inBar: inBar || inKeyboard, inKeyboard: inKeyboard, inCanvas: inCanvas, types: types
+            ))
+            let scrolls = scrollingTypes.contains(node.type)
+            let childClip = scrolls && !node.frame.isEmpty ? clip.intersection(node.frame) : clip
+            for (index, child) in node.children.enumerated() {
+                walk(
+                    child, path: path + [index], clip: childClip,
+                    scroller: scrolls ? path : scroller,
+                    inBar: inBar || barTypes.contains(node.type),
+                    inKeyboard: inKeyboard,
+                    inCanvas: inCanvas,
+                    types: types + [node.type]
+                )
+            }
+        }
+        walk(
+            root, path: [], clip: window, scroller: nil,
+            inBar: false, inKeyboard: false, inCanvas: false, types: []
+        )
+        return result
+    }
+
+    /// Content that may run off the edge or under a bar: it scrolls, or it
+    /// is drawn on the map.
+    private static func moves(_ element: Placed) -> Bool {
+        element.scroller != nil || element.inCanvas
+    }
+
+    private static func isShown(_ element: Placed) -> Bool {
+        !element.visible.isNull && element.visible.width >= 2 && element.visible.height >= 2
+    }
+
+    private static func isContent(_ element: Placed) -> Bool {
+        guard contentTypes.contains(element.node.type), !element.inKeyboard, isShown(element) else { return false }
+        // An image without a label is decoration (a glass background, a
+        // divider); with one it is an icon that means something.
+        if element.node.type == "Image" { return !element.node.label.isEmpty }
+        // The probe is a test hook, not content.
+        return element.node.identifier != probeIdentifier
+    }
+
+    static let probeIdentifier = "ui-testing-layout-probe"
+
+    // MARK: - Overlap
+
+    static func overlaps(_ placed: [Placed]) -> [AuditFinding] {
+        let content = placed.filter(isContent)
+        // The outermost keyboard element: the keyboard with its suggestions.
+        let keyboards = placed.filter { element in
+            (element.node.type == "Keyboard" || keyboardIDs.contains(element.node.identifier)) && isShown(element)
+                && !placed.contains { $0.inKeyboard && $0.isAncestor(of: element) }
+        }
+        var findings: [AuditFinding] = []
+        for i in content.indices {
+            for j in content.indices where j > i {
+                let a = content[i], b = content[j]
+                if a.isAncestor(of: b) || b.isAncestor(of: a) { continue }
+                let overlap = a.visible.intersection(b.visible)
+                guard !overlap.isNull, overlap.width >= overlapSlack, overlap.height >= overlapSlack else { continue }
+                // The map moves under its chrome; its marks only collide
+                // with each other.
+                if a.inCanvas != b.inCanvas { continue }
+                if a.inCanvas, [a, b].contains(where: { $0.node.frame.width > markSize || $0.node.frame.height > markSize }) {
+                    continue
+                }
+                if a.node.type == "Button", b.node.type == "Button",
+                   min(overlap.width, overlap.height) < tapAreaSliver { continue }
+                if [a, b].allSatisfy({ $0.visible.width <= glyphSize && $0.visible.height <= glyphSize }) { continue }
+                // A control laid over its own card (a row button over the
+                // row's texts) contains them; that is how the row is made.
+                // A toast that floats over a scrolling row is not part of it.
+                if a.scroller == b.scroller,
+                   contains(a.visible, b.visible) || contains(b.visible, a.visible) { continue }
+                // Content mid-scroll under a bar, and a bar over it.
+                if a.scroller != b.scroller, a.inBar != b.inBar,
+                   (a.inBar ? b : a).scroller != nil { continue }
+                findings.append(AuditFinding(
+                    rule: .overlap, element: a.node.name, other: b.node.name,
+                    detail: "frames \(format(a.visible)) and \(format(b.visible)) overlap by \(format(overlap.size))"
+                ))
+            }
+        }
+        // The keyboard covers the field being typed into, or another field
+        // that does not scroll out from under it. Floating chrome (map
+        // controls) under the keyboard while a person types is expected.
+        let fields: Set<String> = ["TextField", "SearchField", "SecureTextField"]
+        for keyboard in keyboards {
+            for element in content where fields.contains(element.node.type) && !moves(element) && !element.inBar {
+                let overlap = keyboard.visible.intersection(element.visible)
+                guard !overlap.isNull, overlap.width >= overlapSlack, overlap.height >= overlapSlack else { continue }
+                findings.append(AuditFinding(
+                    rule: .overlap, element: element.node.name, other: "Keyboard",
+                    detail: "the keyboard \(format(keyboard.visible)) covers \(format(element.visible))"
+                ))
+            }
+        }
+        return findings
+    }
+
+    private static func contains(_ outer: CGRect, _ inner: CGRect) -> Bool {
+        outer.insetBy(dx: -1, dy: -1).contains(inner)
+    }
+
+    // MARK: - Window and safe area
+
+    /// Text, a control or a labeled icon that does not scroll and reaches
+    /// past the window's edge. Scrolling content is meant to run off the edge.
+    static func offWindow(_ placed: [Placed], window: CGRect) -> [AuditFinding] {
+        placed.filter { element in
+            isContent(element) && !moves(element)
+                && !window.insetBy(dx: -1, dy: -1).contains(element.node.frame)
+        }.map { element in
+            AuditFinding(
+                rule: .offWindow, element: element.node.name, other: nil,
+                detail: "frame \(format(element.node.frame)) leaves the window \(format(window))"
+            )
+        }
+    }
+
+    /// Text or a control that does not scroll and lies under the status bar
+    /// or the home indicator. The system places the bars. Only the top and
+    /// bottom edges count: on the folded iPhone Duo the status bar is a
+    /// column on the right whose inset runs the full height, and the app's
+    /// tab bar stands in it below the clock on purpose.
+    static func unsafeArea(_ placed: [Placed], safeArea: CGRect) -> [AuditFinding] {
+        placed.filter { element in
+            isContent(element) && !moves(element) && !element.inBar
+                && (element.visible.minY < safeArea.minY - 1 || element.visible.maxY > safeArea.maxY + 1)
+        }.map { element in
+            AuditFinding(
+                rule: .unsafeArea, element: element.node.name, other: nil,
+                detail: "frame \(format(element.visible)) leaves the safe area \(format(safeArea))"
+            )
+        }
+    }
+
+    // MARK: - Truncation
+
+    /// The probe's value: the labels the app found cut.
+    struct ProbeLabel: Decodable {
+        let kind: String
+        let text: String
+        let frame: [Int]
+        let owner: String
+        let lines: Int
+        let at: String?
+    }
+
+    static func probeLabels(in placed: [Placed]) -> [ProbeLabel] {
+        guard let probe = placed.first(where: { $0.node.identifier == probeIdentifier }),
+              let data = probe.node.value.data(using: .utf8)
+        else { return [] }
+        return (try? JSONDecoder().decode([ProbeLabel].self, from: data)) ?? []
+    }
+
+    static func truncations(_ placed: [Placed]) -> [AuditFinding] {
+        probeLabels(in: placed).map { label in
+            let element = "UILabel" + (label.owner.isEmpty ? "" : " #" + label.owner) + " \"\(label.text.prefix(40))\""
+            let frame = label.frame.map(String.init).joined(separator: ",")
+            if label.kind == "broken-word" {
+                return AuditFinding(
+                    rule: .brokenWord, element: element, other: nil,
+                    detail: "a line breaks inside a word: \(label.at ?? "?") (frame \(frame))"
+                )
+            }
+            return AuditFinding(
+                rule: .truncated, element: element, other: nil,
+                detail: "the text needs more room than \(frame) (\(label.lines == 0 ? "any" : String(label.lines)) lines)"
+            )
+        }
+    }
+
+    // MARK: - Text
+
+    static func text(_ placed: [Placed], language: String, strings: StringCatalogIndex) -> [AuditFinding] {
+        var findings: [AuditFinding] = []
+        var seen: Set<String> = []
+        for element in placed where !element.inKeyboard && isShown(element) {
+            let node = element.node
+            guard node.identifier != probeIdentifier else { continue }
+            for text in [node.label, node.value] where !text.isEmpty && seen.insert(text).inserted {
+                if let problem = strings.rawKeyProblem(in: text) {
+                    findings.append(AuditFinding(rule: .rawKey, element: node.name, other: nil, detail: problem))
+                } else if let english = strings.untranslatedEnglish(in: text, language: language) {
+                    findings.append(AuditFinding(
+                        rule: .untranslated, element: node.name, other: nil,
+                        detail: "\"\(english)\" is English; the \(language) catalog has its own text"
+                    ))
+                } else if let english = strings.englishWords(in: text, language: language) {
+                    findings.append(AuditFinding(
+                        rule: .untranslated, element: node.name, other: nil,
+                        detail: "\"\(english)\" is English words in \(language); the data has no \(language) name"
+                    ))
+                }
+            }
+        }
+        return findings
+    }
+
+    // MARK: - Formatting
+
+    static func format(_ rect: CGRect) -> String {
+        "\(Int(rect.minX.rounded())),\(Int(rect.minY.rounded())) \(Int(rect.width.rounded()))x\(Int(rect.height.rounded()))"
+    }
+
+    static func format(_ size: CGSize) -> String {
+        "\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+    }
+}

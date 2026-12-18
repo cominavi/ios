@@ -77,6 +77,8 @@ struct BaselineConfiguration {
     }
 
     func selects(_ state: BaselineState) -> Bool {
+        // `@all`: every state, the sweep's included (the layout guard).
+        if stateFilter.contains("@all") { return true }
         // The sweep's states are outside the 77: only `@sweep` or a token
         // longer than the bare `M` (M5, M46-sweep-campus-event) picks them.
         if state.group == .mapSweep {
@@ -110,9 +112,19 @@ struct BaselineConfiguration {
 ///
 /// Launches are kept few: a state that starts `.after` the state just shot
 /// continues in the same app.
+///
+/// With an inspector, the engine reaches the same states and hands each one
+/// to it instead of shooting it: the layout guard (`ComiNaviUITests/Guard`)
+/// checks the states this way, its own included.
 @MainActor
 final class BaselineEngine {
+    /// Looks at the app once it has reached a state. A thrown error fails
+    /// the state as a failed step does.
+    typealias Inspector = @MainActor (BaselineState, XCUIApplication, BaselineLanguage) throws -> Void
+
     private let configuration: BaselineConfiguration
+    private let catalog: [BaselineState]
+    private let inspector: Inspector?
     private var app: XCUIApplication?
     /// Taps and drags are offset from the window, not the app (`coordinate`).
     private var windowAnchored: Bool?
@@ -122,8 +134,14 @@ final class BaselineEngine {
     private(set) var shots = 0
     private(set) var failures: [String] = []
 
-    init(configuration: BaselineConfiguration) {
+    init(
+        configuration: BaselineConfiguration,
+        catalog: [BaselineState] = BaselineCatalog.all,
+        inspector: Inspector? = nil
+    ) {
         self.configuration = configuration
+        self.catalog = catalog
+        self.inspector = inspector
     }
 
     private var driver: SnapshotDriver {
@@ -136,7 +154,7 @@ final class BaselineEngine {
     // MARK: - Run
 
     func run(_ group: BaselineGroup) throws {
-        let states = BaselineCatalog.all.filter { $0.group == group && configuration.selects($0) }
+        let states = catalog.filter { $0.group == group && configuration.selects($0) }
         let filter = configuration.stateFilter.isEmpty ? "all" : configuration.stateFilter.joined(separator: ",")
         print("BASELINE \(group.rawValue): BASELINE_STATES \(filter) selects \(states.count) states: "
             + (states.isEmpty ? "none" : states.map(\.id).joined(separator: " ")))
@@ -166,7 +184,11 @@ final class BaselineEngine {
                 do {
                     let reachStarted = Date()
                     try reach(state)
-                    try shoot(state, reachSeconds: Date().timeIntervalSince(reachStarted))
+                    if let inspector {
+                        try inspector(state, driver.app, language)
+                    } else {
+                        try shoot(state, reachSeconds: Date().timeIntervalSince(reachStarted))
+                    }
                     position = state.id
                 } catch {
                     fail(state, error: error)
@@ -187,7 +209,7 @@ final class BaselineEngine {
         var chain = [state]
         var current = state
         while case .after(let parentID) = current.start {
-            guard let parent = BaselineCatalog.state(parentID) else {
+            guard let parent = catalog.first(where: { $0.id == parentID }) else {
                 throw SnapshotDriver.Failure("\(current.id) continues after \(parentID), which is not declared")
             }
             guard !chain.contains(where: { $0.id == parent.id }) else {
@@ -467,8 +489,10 @@ final class BaselineEngine {
     /// this is the app's frame.
     private func appFrame(in root: any XCUIElementSnapshot) -> CGRect {
         let frame = root.frame
+        // The largest window: the layout guard's probe adds a 1 pt one.
         guard !XCUIDevice.shared.orientation.isLandscape, frame.height > frame.width,
-              let window = root.children.first(where: { $0.elementType == .window }),
+              let window = root.children.filter({ $0.elementType == .window })
+                  .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
               window.frame.width > window.frame.height
         else { return frame }
         return window.frame
