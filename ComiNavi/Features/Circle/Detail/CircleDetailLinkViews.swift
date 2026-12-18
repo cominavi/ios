@@ -150,10 +150,15 @@ final class CircleXProfileCardView: UIControl {
             titleLabel.text = "@\(profile.handle)"
             titleLabel.textColor = .label
             titleLabel.lineBreakMode = .byTruncatingMiddle
+            // Beside the cut on a narrow screen the chip is about 90 pt
+            // wide for text: shrink the handle before it loses its middle.
+            titleLabel.adjustsFontSizeToFitWidth = true
+            titleLabel.minimumScaleFactor = 0.7
             handleLabel.isHidden = true
         } else {
             titleLabel.attributedText = Self.dimmedDisplayName(profile.displayName)
             titleLabel.lineBreakMode = .byTruncatingTail
+            titleLabel.adjustsFontSizeToFitWidth = false
             handleLabel.text = "@\(profile.handle)"
             handleLabel.isHidden = false
         }
