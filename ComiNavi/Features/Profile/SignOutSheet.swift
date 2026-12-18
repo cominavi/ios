@@ -86,7 +86,9 @@ struct SignOutSheet: View {
             ProfileAvatar(profileStore: profileStore, size: 56, held: held?.avatar)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                Text("Sign out of ComiNavi?", tableName: "Profile")
+                // A phrase title: Japanese marks its break, so the sheet
+                // never leaves "か？" alone on the second line (#110).
+                PhraseText(String(localized: "Sign out of ComiNavi?", table: "Profile"))
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 if let name = displayName, !name.isEmpty {

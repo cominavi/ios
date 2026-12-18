@@ -1663,7 +1663,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서클, 스페이스, 서클 컷과 즐겨찾기는 Circle.ms의 코미케Web카탈로그에서 가져옵니다."
+            "value" : "서클, 스페이스, 서클 컷과 즐겨찾기는 Circle.ms의 코⁠미⁠케⁠W⁠e⁠b⁠카⁠탈⁠로⁠그에서 가져옵니다."
           }
         },
         "zh-Hans" : {
@@ -1803,7 +1803,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ComiNavi의 문제에 대해 Comiket 및 Circle.ms는 책임을 지지 않습니다. Circle.ms를 이용하는 기능은 코미케Web카탈로그 유료 플랜(Gold 회원) 계정에서만 이용할 수 있습니다."
+            "value" : "ComiNavi의 문제에 대해 Comiket 및 Circle.ms는 책임을 지지 않습니다. Circle.ms를 이용하는 기능은 코⁠미⁠케⁠W⁠e⁠b⁠카⁠탈⁠로⁠그 유료 플랜(Gold 회원) 계정에서만 이용할 수 있습니다."
           }
         },
         "zh-Hans" : {
@@ -7561,7 +7561,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ComiNaviからログアウトしますか？"
+            "value" : "ComiNaviから​ログアウトしますか？"
           }
         },
         "ko" : {
@@ -8480,7 +8480,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このプランを続けたい場合は、先に共有プランでほかの人をオーナーにしてください。"
+            "value" : "このプランを続けたい場合は、先に共⁠有⁠プ⁠ラ⁠ンでほかの人をオーナーにしてください。"
           }
         },
         "ko" : {
@@ -8514,7 +8514,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "続けたいプランは、先に共有プランでほかの人をオーナーにしてください。"
+            "value" : "続けたいプランは、先に共⁠有⁠プ⁠ラ⁠ンでほかの人をオーナーにしてください。"
           }
         },
         "ko" : {
@@ -10388,7 +10388,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "いまはプランを確認できませんでした。続けたいプランは、先に共有プランでほかの人をオーナーにしてください。"
+            "value" : "いまはプランを確認できませんでした。続けたいプランは、先に共⁠有⁠プ⁠ラ⁠ンでほかの人をオーナーにしてください。"
           }
         },
         "ko" : {

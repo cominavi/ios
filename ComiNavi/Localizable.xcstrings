@@ -6727,7 +6727,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "하루 동안 마실 음료를 준비하세요."
+            "value" : "하루 동안 마실 음료를 준비하십시오."
           }
         },
         "zh-Hans" : {
@@ -9377,13 +9377,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ComiNavi 只能访问您所选择的截图"
+            "value" : "ComiNavi 只能访问你选择的截图"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ComiNavi 只能存取您所選擇的螢幕截圖"
+            "value" : "ComiNavi 只能存取你選擇的螢幕截圖"
           }
         }
       }
@@ -13848,7 +13848,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "急救室・AED資訊"
+            "value" : "救護室・AED資訊"
           }
         }
       }
@@ -19695,13 +19695,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不会包含密码、身份验证令牌和目录内容。仅当您主动选择截图时才会附加"
+            "value" : "不会包含密码、身份验证令牌和目录内容。仅当你主动选择截图时才会附加"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不會包含密碼、驗證權杖和場刊內容。只有在您主動選擇時才會附加螢幕截圖"
+            "value" : "不會包含密碼、驗證權杖和場刊內容。只有在你主動選擇時才會附加螢幕截圖"
           }
         }
       }
@@ -25871,7 +25871,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新しくダウンロードし直します。未完了のデータを削除し、新しいカタログを検証してから開きます。"
+            "value" : "新しくダウンロードし直します。未完了のデ⁠ー⁠タを削除し、新しいカタログを検証してから開きます。"
           }
         },
         "ko" : {
@@ -28970,7 +28970,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다시 시도합니다"
+            "value" : "다시 시도"
           }
         },
         "zh-Hans" : {
@@ -30466,13 +30466,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请说明发生了什么，以及您原本期待的结果"
+            "value" : "请说明发生了什么，以及你原本期待的结果"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請說明發生了什麼，以及您原本預期的結果"
+            "value" : "請說明發生了什麼，以及你原本預期的結果"
           }
         }
       }

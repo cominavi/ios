@@ -91,4 +91,14 @@ final class PhraseBreakingTests: XCTestCase {
             }
         }
     }
+
+    /// The Sign Out sheet's title is a `PhraseText`. Its Japanese marks the
+    /// break before the verb, so the title reads "ComiNaviから /
+    /// ログアウトしますか？" and never leaves "か？" alone on a line (#110).
+    func testTheJapaneseSignOutTitleBreaksBeforeItsVerb() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "ja", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        let title = bundle.localizedString(forKey: "Sign out of ComiNavi?", value: nil, table: "Profile")
+        XCTAssertEqual(PhraseText.phrases(of: title), ["ComiNaviから", "ログアウトしますか？"])
+    }
 }
