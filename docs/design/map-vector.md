@@ -36,7 +36,7 @@ Every feature in the base map and the event layer has these properties.
 | `id` | string, `^[a-z0-9-]+(\.[a-z0-9-]+)+$`, unique in the file | `"hall.w3"` | Stable identifier. Other features and the app refer to it. |
 | `class` | string, one of the classes below | `"hall"` | Selects the schema of the other properties and the style layer. |
 | `levels` | array of integers from `1`, `2`, `4`, at least one | `[4]` | The levels on which the feature exists. Stairs, escalators and elevators list every level they join. |
-| `name` | object of language to string; `ja` and `en` required when present | `{"ja": "西3ホール", "en": "West Hall 3"}` | Shown text. Other keys: `ko`, `zh-Hans`, `zh-Hant`. The app falls back to `en`, then `ja`. |
+| `name` | object of language to string; `ja` and `en` required when present | `{"ja": "西3ホール", "en": "West Hall 3"}` | Shown text. Other keys: `ko`, `zh-Hans`, `zh-Hant`; every name of the base map has all five (`Tools/MapData/basemap/name_translations.py`). The app falls back to `en`, then `ja`. |
 | `source` | object, required | see below | Where the feature comes from. |
 | `checkedOn` | string, `YYYY-MM-DD`, required | `"2026-12-08"` | The date a person last checked the feature against its source. The map data credits use it; the callout does not show it. |
 
@@ -449,7 +449,10 @@ inferred routes, and the one-way rules and closures that only appear on the day.
   (`VenueBaseMap.mapLabel`): "救護室", not "救護室（会" over "議棟1階）". The
   place on the map says what the parenthetical says. A long name in CJK
   script breaks at the space nearest its middle: "スターバックス" over
-  "コーヒー", not "スターバック" over "ス コーヒー". The callout and
+  "コーヒー", not "スターバック" over "ス コーヒー". A hyphen between two
+  letters does not break: "Kokusai-tenjijo Station" became "Kokusai-" over
+  "tenjijo Station" (cominavi/cominavi#110), so `mapLabel` writes it as a
+  non-breaking hyphen (U+2011, in the bundled glyphs). The callout and
   VoiceOver read the whole name.
 - The open callout's features are outlined in the app's accent colour
   (cominavi/cominavi#106 W2.1), by four layers that the app adds to the style

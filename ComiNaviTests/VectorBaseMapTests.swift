@@ -274,6 +274,26 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual((hall["properties"] as? [String: Any])?["label"] as? String, "East Hall 1")
     }
 
+    /// In ko, zh-Hans and zh-Hant the map and the place callout showed the
+    /// English names (cominavi/cominavi#110): every name has all five.
+    func testEveryBaseMapNameIsInEveryAppLanguage() throws {
+        let features = try XCTUnwrap(try VenueBaseMap.load()["features"] as? [[String: Any]])
+        var named = 0
+        for feature in features {
+            guard let properties = feature["properties"] as? [String: Any],
+                let name = properties["name"] as? [String: String]
+            else { continue }
+            named += 1
+            for language in VenueBaseMap.languages {
+                XCTAssertFalse((name[language] ?? "").isEmpty, "\(properties["id"] ?? "?") has no \(language) name")
+            }
+        }
+        XCTAssertGreaterThan(named, 100)
+        let hall = try XCTUnwrap(VenueBaseMap.withLabels(try VenueBaseMap.load(), language: "zh-Hant")["features"] as? [[String: Any]])
+            .first { ($0["properties"] as? [String: Any])?["id"] as? String == "label.hall-e1" }
+        XCTAssertEqual((hall?["properties"] as? [String: Any])?["label"] as? String, "東1館")
+    }
+
     // MARK: Filters
 
     func testFiltersMatchTheGeneratorForTheCommittedStyles() throws {
@@ -583,6 +603,11 @@ final class VectorBaseMapTests: XCTestCase {
         XCTAssertEqual(VenueBaseMap.mapLabel("うどんとおむすび 大吉"), "うどんとおむすび\n大吉")
         XCTAssertEqual(VenueBaseMap.mapLabel("日比谷 松本楼"), "日比谷 松本楼")
         XCTAssertEqual(VenueBaseMap.mapLabel("Starbucks Coffee"), "Starbucks Coffee")
+        // MapLibre breaks after a hyphen: the station's name stays whole.
+        XCTAssertEqual(VenueBaseMap.mapLabel("Kokusai-tenjijo Station"), "Kokusai\u{2011}tenjijo Station")
+        XCTAssertEqual(VenueBaseMap.mapLabel("East 4-6"), "East 4-6")
+        // Korean writes the parenthesis without a space.
+        XCTAssertEqual(VenueBaseMap.mapLabel("국제전시장역(린카이선)"), "국제전시장역")
     }
 
     func testComposeFailsWithoutASite() throws {

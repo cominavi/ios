@@ -462,7 +462,10 @@
     ],
     "name": {
      "ja": "東京ビッグサイト",
-     "en": "Tokyo Big Sight"
+     "en": "Tokyo Big Sight",
+     "ko": "도쿄 빅사이트",
+     "zh-Hans": "Tokyo Big Sight",
+     "zh-Hant": "Tokyo Big Sight"
     },
     "source": {
      "kind": "aerial",
@@ -552,7 +555,10 @@
     ],
     "name": {
      "ja": "東展示棟（東7・8ホール）",
-     "en": "East Exhibition Halls (7–8)"
+     "en": "East Exhibition Halls (7–8)",
+     "ko": "동 전시동(동 7·8홀)",
+     "zh-Hans": "东展示栋（东7・8馆）",
+     "zh-Hant": "東展示棟（東7・8館）"
     },
     "source": {
      "kind": "osm",
@@ -707,7 +713,10 @@
     ],
     "name": {
      "ja": "西展示棟",
-     "en": "West Exhibition Halls"
+     "en": "West Exhibition Halls",
+     "ko": "서 전시동",
+     "zh-Hans": "西展示栋",
+     "zh-Hant": "西展示棟"
     },
     "source": {
      "kind": "osm",
@@ -850,7 +859,10 @@
     ],
     "name": {
      "ja": "南展示棟",
-     "en": "South Exhibition Halls"
+     "en": "South Exhibition Halls",
+     "ko": "남 전시동",
+     "zh-Hans": "南展示栋",
+     "zh-Hant": "南展示棟"
     },
     "source": {
      "kind": "osm",
@@ -945,7 +957,10 @@
     ],
     "name": {
      "ja": "会議棟",
-     "en": "Conference Tower"
+     "en": "Conference Tower",
+     "ko": "회의동",
+     "zh-Hans": "会议楼",
+     "zh-Hant": "會議樓"
     },
     "source": {
      "kind": "osm",
@@ -1084,7 +1099,10 @@
     ],
     "name": {
      "ja": "東展示棟",
-     "en": "East Exhibition Halls"
+     "en": "East Exhibition Halls",
+     "ko": "동 전시동",
+     "zh-Hans": "东展示栋",
+     "zh-Hant": "東展示棟"
     },
     "source": {
      "kind": "official",
@@ -1149,7 +1167,10 @@
     ],
     "name": {
      "ja": "会議棟 低層部（レセプションホール）",
-     "en": "Conference Tower low wing (Reception Hall)"
+     "en": "Conference Tower low wing (Reception Hall)",
+     "ko": "회의동 저층부(리셉션 홀)",
+     "zh-Hans": "会议楼低层部（接待大厅）",
+     "zh-Hant": "會議樓低層部（接待大廳）"
     },
     "source": {
      "kind": "official",
@@ -1254,7 +1275,10 @@
     ],
     "name": {
      "ja": "東1ホール",
-     "en": "East Hall 1"
+     "en": "East Hall 1",
+     "ko": "동 1홀",
+     "zh-Hans": "东1馆",
+     "zh-Hant": "東1館"
     },
     "source": {
      "kind": "official",
@@ -1335,7 +1359,10 @@
     ],
     "name": {
      "ja": "東2ホール",
-     "en": "East Hall 2"
+     "en": "East Hall 2",
+     "ko": "동 2홀",
+     "zh-Hans": "东2馆",
+     "zh-Hant": "東2館"
     },
     "source": {
      "kind": "official",
@@ -1440,7 +1467,10 @@
     ],
     "name": {
      "ja": "東3ホール",
-     "en": "East Hall 3"
+     "en": "East Hall 3",
+     "ko": "동 3홀",
+     "zh-Hans": "东3馆",
+     "zh-Hant": "東3館"
     },
     "source": {
      "kind": "official",
@@ -1489,7 +1519,10 @@
     ],
     "name": {
      "ja": "東4ホール",
-     "en": "East Hall 4"
+     "en": "East Hall 4",
+     "ko": "동 4홀",
+     "zh-Hans": "东4馆",
+     "zh-Hant": "東4館"
     },
     "source": {
      "kind": "official",
@@ -1538,7 +1571,10 @@
     ],
     "name": {
      "ja": "東5ホール",
-     "en": "East Hall 5"
+     "en": "East Hall 5",
+     "ko": "동 5홀",
+     "zh-Hans": "东5馆",
+     "zh-Hant": "東5館"
     },
     "source": {
      "kind": "official",
@@ -1587,7 +1623,10 @@
     ],
     "name": {
      "ja": "東6ホール",
-     "en": "East Hall 6"
+     "en": "East Hall 6",
+     "ko": "동 6홀",
+     "zh-Hans": "东6馆",
+     "zh-Hant": "東6館"
     },
     "source": {
      "kind": "official",
@@ -1640,7 +1679,10 @@
     ],
     "name": {
      "ja": "東7ホール",
-     "en": "East Hall 7"
+     "en": "East Hall 7",
+     "ko": "동 7홀",
+     "zh-Hans": "东7馆",
+     "zh-Hant": "東7館"
     },
     "source": {
      "kind": "official",
@@ -1689,7 +1731,10 @@
     ],
     "name": {
      "ja": "東8ホール",
-     "en": "East Hall 8"
+     "en": "East Hall 8",
+     "ko": "동 8홀",
+     "zh-Hans": "东8馆",
+     "zh-Hant": "東8館"
     },
     "source": {
      "kind": "official",
@@ -1746,7 +1791,10 @@
     ],
     "name": {
      "ja": "西1ホール",
-     "en": "West Hall 1"
+     "en": "West Hall 1",
+     "ko": "서 1홀",
+     "zh-Hans": "西1馆",
+     "zh-Hant": "西1館"
     },
     "source": {
      "kind": "official",
@@ -1803,7 +1851,10 @@
     ],
     "name": {
      "ja": "西2ホール",
-     "en": "West Hall 2"
+     "en": "West Hall 2",
+     "ko": "서 2홀",
+     "zh-Hans": "西2馆",
+     "zh-Hant": "西2館"
     },
     "source": {
      "kind": "official",
@@ -1852,7 +1903,10 @@
     ],
     "name": {
      "ja": "西3ホール",
-     "en": "West Hall 3"
+     "en": "West Hall 3",
+     "ko": "서 3홀",
+     "zh-Hans": "西3馆",
+     "zh-Hant": "西3館"
     },
     "source": {
      "kind": "official",
@@ -1909,7 +1963,10 @@
     ],
     "name": {
      "ja": "西4ホール",
-     "en": "West Hall 4"
+     "en": "West Hall 4",
+     "ko": "서 4홀",
+     "zh-Hans": "西4馆",
+     "zh-Hant": "西4館"
     },
     "source": {
      "kind": "official",
@@ -1958,7 +2015,10 @@
     ],
     "name": {
      "ja": "南1ホール",
-     "en": "South Hall 1"
+     "en": "South Hall 1",
+     "ko": "남 1홀",
+     "zh-Hans": "南1馆",
+     "zh-Hant": "南1館"
     },
     "source": {
      "kind": "official",
@@ -2007,7 +2067,10 @@
     ],
     "name": {
      "ja": "南2ホール",
-     "en": "South Hall 2"
+     "en": "South Hall 2",
+     "ko": "남 2홀",
+     "zh-Hans": "南2馆",
+     "zh-Hant": "南2館"
     },
     "source": {
      "kind": "official",
@@ -2056,7 +2119,10 @@
     ],
     "name": {
      "ja": "南3ホール",
-     "en": "South Hall 3"
+     "en": "South Hall 3",
+     "ko": "남 3홀",
+     "zh-Hans": "南3馆",
+     "zh-Hant": "南3館"
     },
     "source": {
      "kind": "official",
@@ -2105,7 +2171,10 @@
     ],
     "name": {
      "ja": "南4ホール",
-     "en": "South Hall 4"
+     "en": "South Hall 4",
+     "ko": "남 4홀",
+     "zh-Hans": "南4馆",
+     "zh-Hant": "南4館"
     },
     "source": {
      "kind": "official",
@@ -4085,7 +4154,10 @@
     ],
     "name": {
      "ja": "ガレリア",
-     "en": "Galleria"
+     "en": "Galleria",
+     "ko": "갤러리아",
+     "zh-Hans": "连廊",
+     "zh-Hant": "連廊"
     },
     "source": {
      "kind": "official",
@@ -4396,7 +4468,10 @@
     ],
     "name": {
      "ja": "ガレリア",
-     "en": "Galleria"
+     "en": "Galleria",
+     "ko": "갤러리아",
+     "zh-Hans": "连廊",
+     "zh-Hant": "連廊"
     },
     "source": {
      "kind": "official",
@@ -4445,7 +4520,10 @@
     ],
     "name": {
      "ja": "ガレリアエレベーターホール（東3西側）",
-     "en": "Galleria elevator lobby (by E3, west)"
+     "en": "Galleria elevator lobby (by E3, west)",
+     "ko": "갤러리아 엘리베이터 홀(동 3홀 서쪽)",
+     "zh-Hans": "连廊电梯厅（东3馆西侧）",
+     "zh-Hant": "連廊電梯廳（東3館西側）"
     },
     "source": {
      "kind": "official",
@@ -4502,7 +4580,10 @@
     ],
     "name": {
      "ja": "東駐車場方面エレベーターホール",
-     "en": "Lobby to the East Hall underground parking"
+     "en": "Lobby to the East Hall underground parking",
+     "ko": "동 주차장 방면 엘리베이터 홀",
+     "zh-Hans": "通往东停车场的电梯厅",
+     "zh-Hant": "通往東停車場的電梯廳"
     },
     "source": {
      "kind": "official",
@@ -4551,7 +4632,10 @@
     ],
     "name": {
      "ja": "エントランスホール",
-     "en": "Entrance Hall"
+     "en": "Entrance Hall",
+     "ko": "입구 홀",
+     "zh-Hans": "入口大厅",
+     "zh-Hant": "入口大廳"
     },
     "source": {
      "kind": "official",
@@ -4600,7 +4684,10 @@
     ],
     "name": {
      "ja": "エントランスプラザ",
-     "en": "Entrance Plaza"
+     "en": "Entrance Plaza",
+     "ko": "입구 플라자",
+     "zh-Hans": "入口广场",
+     "zh-Hant": "入口廣場"
     },
     "source": {
      "kind": "official",
@@ -4649,7 +4736,10 @@
     ],
     "name": {
      "ja": "イベントプラザ",
-     "en": "Event Plaza"
+     "en": "Event Plaza",
+     "ko": "이벤트 플라자",
+     "zh-Hans": "活动广场",
+     "zh-Hant": "活動廣場"
     },
     "source": {
      "kind": "official",
@@ -4698,7 +4788,10 @@
     ],
     "name": {
      "ja": "南コンコース",
-     "en": "South Concourse"
+     "en": "South Concourse",
+     "ko": "남 콘코스",
+     "zh-Hans": "南大厅",
+     "zh-Hant": "南大廳"
     },
     "source": {
      "kind": "official",
@@ -4755,7 +4848,10 @@
     ],
     "name": {
      "ja": "南1ホール入口ロビー（2階）",
-     "en": "S1 entrance lobby, 2F"
+     "en": "S1 entrance lobby, 2F",
+     "ko": "남 1홀 입구 로비(2F)",
+     "zh-Hans": "南1馆入口门厅（2F）",
+     "zh-Hant": "南1館入口門廳（2F）"
     },
     "source": {
      "kind": "official",
@@ -4804,7 +4900,10 @@
     ],
     "name": {
      "ja": "南2ホール入口ロビー（2階）",
-     "en": "S2 entrance lobby, 2F"
+     "en": "S2 entrance lobby, 2F",
+     "ko": "남 2홀 입구 로비(2F)",
+     "zh-Hans": "南2馆入口门厅（2F）",
+     "zh-Hant": "南2館入口門廳（2F）"
     },
     "source": {
      "kind": "official",
@@ -4885,7 +4984,10 @@
     ],
     "name": {
      "ja": "南展示棟2階連絡通路",
-     "en": "South Halls 2F passage"
+     "en": "South Halls 2F passage",
+     "ko": "남 전시동 2F 통로",
+     "zh-Hans": "南展示栋2F通道",
+     "zh-Hant": "南展示棟2F通道"
     },
     "source": {
      "kind": "official",
@@ -4942,7 +5044,10 @@
     ],
     "name": {
      "ja": "東京ビッグサイト駅連絡デッキ",
-     "en": "Deck to Tokyo Big Sight Station (U11)"
+     "en": "Deck to Tokyo Big Sight Station (U11)",
+     "ko": "도쿄 빅사이트역 연결 데크(U11)",
+     "zh-Hans": "通往 Tokyo Big Sight 站的平台（U11）",
+     "zh-Hant": "通往 Tokyo Big Sight 站的平台（U11）"
     },
     "source": {
      "kind": "official",
@@ -4991,7 +5096,10 @@
     ],
     "name": {
      "ja": "アトリウム",
-     "en": "Atrium"
+     "en": "Atrium",
+     "ko": "아트리움",
+     "zh-Hans": "中庭",
+     "zh-Hant": "中庭"
     },
     "source": {
      "kind": "official",
@@ -5056,7 +5164,10 @@
     ],
     "name": {
      "ja": "会議棟1階 東側前庭",
-     "en": "Conference Tower 1F east forecourt"
+     "en": "Conference Tower 1F east forecourt",
+     "ko": "회의동 1F 동쪽 앞뜰",
+     "zh-Hans": "会议楼1F东侧前庭",
+     "zh-Hant": "會議樓1F東側前庭"
     },
     "source": {
      "kind": "official",
@@ -5129,7 +5240,10 @@
     ],
     "name": {
      "ja": "エントランスホール連絡橋 1階ロビー",
-     "en": "Entrance Hall bridge 1F lobby"
+     "en": "Entrance Hall bridge 1F lobby",
+     "ko": "입구 홀 연결교 1F 로비",
+     "zh-Hans": "入口大厅连接桥1F门厅",
+     "zh-Hant": "入口大廳連接橋1F門廳"
     },
     "source": {
      "kind": "official",
@@ -5178,7 +5292,10 @@
     ],
     "name": {
      "ja": "エントランスホール連絡橋 1階 通路",
-     "en": "Entrance Hall bridge 1F corridor"
+     "en": "Entrance Hall bridge 1F corridor",
+     "ko": "입구 홀 연결교 1F 통로",
+     "zh-Hans": "入口大厅连接桥1F通道",
+     "zh-Hant": "入口大廳連接橋1F通道"
     },
     "source": {
      "kind": "official",
@@ -5227,7 +5344,10 @@
     ],
     "name": {
      "ja": "西展示棟 東側歩道（1階）",
-     "en": "Waterside walk by the West Halls, 1F"
+     "en": "Waterside walk by the West Halls, 1F",
+     "ko": "서 전시동 동쪽 보도(1F)",
+     "zh-Hans": "西展示栋东侧步道（1F）",
+     "zh-Hant": "西展示棟東側步道（1F）"
     },
     "source": {
      "kind": "official",
@@ -5308,7 +5428,10 @@
     ],
     "name": {
      "ja": "会議棟1階ホワイエ",
-     "en": "Conference Tower 1F foyer"
+     "en": "Conference Tower 1F foyer",
+     "ko": "회의동 1F 로비",
+     "zh-Hans": "会议楼1F门厅",
+     "zh-Hant": "會議樓1F門廳"
     },
     "source": {
      "kind": "official",
@@ -5373,7 +5496,10 @@
     ],
     "name": {
      "ja": "リンクスペース",
-     "en": "Link Space"
+     "en": "Link Space",
+     "ko": "링크 스페이스",
+     "zh-Hans": "连接空间",
+     "zh-Hant": "連接空間"
     },
     "source": {
      "kind": "official",
@@ -5422,7 +5548,10 @@
     ],
     "name": {
      "ja": "東1ホール前室",
-     "en": "E1 anteroom"
+     "en": "E1 anteroom",
+     "ko": "동 1홀 전실",
+     "zh-Hans": "东1馆前室",
+     "zh-Hant": "東1館前室"
     },
     "source": {
      "kind": "official",
@@ -5471,7 +5600,10 @@
     ],
     "name": {
      "ja": "東1ホール前室",
-     "en": "E1 anteroom"
+     "en": "E1 anteroom",
+     "ko": "동 1홀 전실",
+     "zh-Hans": "东1馆前室",
+     "zh-Hant": "東1館前室"
     },
     "source": {
      "kind": "official",
@@ -5520,7 +5652,10 @@
     ],
     "name": {
      "ja": "東2ホール前室",
-     "en": "E2 anteroom"
+     "en": "E2 anteroom",
+     "ko": "동 2홀 전실",
+     "zh-Hans": "东2馆前室",
+     "zh-Hant": "東2館前室"
     },
     "source": {
      "kind": "official",
@@ -5569,7 +5704,10 @@
     ],
     "name": {
      "ja": "東2ホール前室",
-     "en": "E2 anteroom"
+     "en": "E2 anteroom",
+     "ko": "동 2홀 전실",
+     "zh-Hans": "东2馆前室",
+     "zh-Hant": "東2館前室"
     },
     "source": {
      "kind": "official",
@@ -5618,7 +5756,10 @@
     ],
     "name": {
      "ja": "東3ホール前室",
-     "en": "E3 anteroom"
+     "en": "E3 anteroom",
+     "ko": "동 3홀 전실",
+     "zh-Hans": "东3馆前室",
+     "zh-Hant": "東3館前室"
     },
     "source": {
      "kind": "official",
@@ -5667,7 +5808,10 @@
     ],
     "name": {
      "ja": "東3ホール前室",
-     "en": "E3 anteroom"
+     "en": "E3 anteroom",
+     "ko": "동 3홀 전실",
+     "zh-Hans": "东3馆前室",
+     "zh-Hant": "東3館前室"
     },
     "source": {
      "kind": "official",
@@ -5716,7 +5860,10 @@
     ],
     "name": {
      "ja": "東4ホール前室",
-     "en": "E4 anteroom"
+     "en": "E4 anteroom",
+     "ko": "동 4홀 전실",
+     "zh-Hans": "东4馆前室",
+     "zh-Hant": "東4館前室"
     },
     "source": {
      "kind": "official",
@@ -5765,7 +5912,10 @@
     ],
     "name": {
      "ja": "東4ホール前室",
-     "en": "E4 anteroom"
+     "en": "E4 anteroom",
+     "ko": "동 4홀 전실",
+     "zh-Hans": "东4馆前室",
+     "zh-Hant": "東4館前室"
     },
     "source": {
      "kind": "official",
@@ -5814,7 +5964,10 @@
     ],
     "name": {
      "ja": "東5ホール前室",
-     "en": "E5 anteroom"
+     "en": "E5 anteroom",
+     "ko": "동 5홀 전실",
+     "zh-Hans": "东5馆前室",
+     "zh-Hant": "東5館前室"
     },
     "source": {
      "kind": "official",
@@ -5863,7 +6016,10 @@
     ],
     "name": {
      "ja": "東5ホール前室",
-     "en": "E5 anteroom"
+     "en": "E5 anteroom",
+     "ko": "동 5홀 전실",
+     "zh-Hans": "东5馆前室",
+     "zh-Hant": "東5館前室"
     },
     "source": {
      "kind": "official",
@@ -5912,7 +6068,10 @@
     ],
     "name": {
      "ja": "東6ホール前室",
-     "en": "E6 anteroom"
+     "en": "E6 anteroom",
+     "ko": "동 6홀 전실",
+     "zh-Hans": "东6馆前室",
+     "zh-Hant": "東6館前室"
     },
     "source": {
      "kind": "official",
@@ -5961,7 +6120,10 @@
     ],
     "name": {
      "ja": "東6ホール前室",
-     "en": "E6 anteroom"
+     "en": "E6 anteroom",
+     "ko": "동 6홀 전실",
+     "zh-Hans": "东6馆前室",
+     "zh-Hant": "東6館前室"
     },
     "source": {
      "kind": "official",
@@ -6010,7 +6172,10 @@
     ],
     "name": {
      "ja": "連絡ブリッジ",
-     "en": "Connecting Bridge"
+     "en": "Connecting Bridge",
+     "ko": "연결 브리지",
+     "zh-Hans": "连接桥",
+     "zh-Hant": "連接橋"
     },
     "source": {
      "kind": "aerial",
@@ -6058,7 +6223,10 @@
     ],
     "name": {
      "ja": "連絡ブリッジ",
-     "en": "Connecting Bridge"
+     "en": "Connecting Bridge",
+     "ko": "연결 브리지",
+     "zh-Hans": "连接桥",
+     "zh-Hant": "連接橋"
     },
     "source": {
      "kind": "aerial",
@@ -7240,7 +7408,10 @@
     ],
     "name": {
      "ja": "屋上展示場",
-     "en": "Rooftop Exhibition Area"
+     "en": "Rooftop Exhibition Area",
+     "ko": "옥상 전시장",
+     "zh-Hans": "屋顶展示场",
+     "zh-Hant": "屋頂展示場"
     },
     "source": {
      "kind": "official",
@@ -7293,7 +7464,10 @@
     ],
     "name": {
      "ja": "南3・4ホール連絡通路",
-     "en": "Corridor to S3/S4"
+     "en": "Corridor to S3/S4",
+     "ko": "남 3·4홀 연결 통로",
+     "zh-Hans": "南3・4馆连接通道",
+     "zh-Hant": "南3・4館連接通道"
     },
     "source": {
      "kind": "official",
@@ -7366,7 +7540,10 @@
     ],
     "name": {
      "ja": "南展示棟4階通路",
-     "en": "South Halls 4F passage"
+     "en": "South Halls 4F passage",
+     "ko": "남 전시동 4F 통로",
+     "zh-Hans": "南展示栋4F通道",
+     "zh-Hant": "南展示棟4F通道"
     },
     "source": {
      "kind": "official",
@@ -7437,7 +7614,10 @@
     ],
     "name": {
      "ja": "南4ホール入口ロビー（4階）",
-     "en": "S4 entrance lobby, 4F"
+     "en": "S4 entrance lobby, 4F",
+     "ko": "남 4홀 입구 로비(4F)",
+     "zh-Hans": "南4馆入口门厅（4F）",
+     "zh-Hant": "南4館入口門廳（4F）"
     },
     "source": {
      "kind": "official",
@@ -7508,7 +7688,10 @@
     ],
     "name": {
      "ja": "南3ホール入口ロビー（4階）",
-     "en": "S3 entrance lobby, 4F"
+     "en": "S3 entrance lobby, 4F",
+     "ko": "남 3홀 입구 로비(4F)",
+     "zh-Hans": "南3馆入口门厅（4F）",
+     "zh-Hant": "南3館入口門廳（4F）"
     },
     "source": {
      "kind": "official",
@@ -7579,7 +7762,10 @@
     ],
     "name": {
      "ja": "アトリウム（4階）",
-     "en": "Atrium, 4F"
+     "en": "Atrium, 4F",
+     "ko": "아트리움(4F)",
+     "zh-Hans": "中庭（4F）",
+     "zh-Hant": "中庭（4F）"
     },
     "source": {
      "kind": "official",
@@ -7660,7 +7846,10 @@
     ],
     "name": {
      "ja": "やぐら橋",
-     "en": "Yagura Bridge"
+     "en": "Yagura Bridge",
+     "ko": "야구라 다리",
+     "zh-Hans": "Yagura 桥",
+     "zh-Hant": "Yagura 橋"
     },
     "source": {
      "kind": "osm",
@@ -7699,7 +7888,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -7746,7 +7938,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -7789,7 +7984,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -7824,7 +8022,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -7859,7 +8060,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -7894,7 +8098,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -7961,7 +8168,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -7996,7 +8206,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -8031,7 +8244,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -8066,7 +8282,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8125,7 +8344,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -8160,7 +8382,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -8283,7 +8508,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -8326,7 +8554,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8385,7 +8616,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -8428,7 +8662,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -8471,7 +8708,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -8506,7 +8746,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8581,7 +8824,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8616,7 +8862,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8659,7 +8908,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8698,7 +8950,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8749,7 +9004,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8784,7 +9042,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8819,7 +9080,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8858,7 +9122,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -8893,7 +9160,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -8932,7 +9202,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -8967,7 +9240,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9010,7 +9286,10 @@
     ],
     "name": {
      "ja": "センタープロムナード",
-     "en": "Center Promenade"
+     "en": "Center Promenade",
+     "ko": "센터 프롬나드",
+     "zh-Hans": "中央步道",
+     "zh-Hant": "中央步道"
     },
     "source": {
      "kind": "osm",
@@ -9053,7 +9332,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9100,7 +9382,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9139,7 +9424,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9262,7 +9550,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -9305,7 +9596,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -9344,7 +9638,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9383,7 +9680,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9426,7 +9726,10 @@
     ],
     "name": {
      "ja": "センタープロムナード",
-     "en": "Center Promenade"
+     "en": "Center Promenade",
+     "ko": "센터 프롬나드",
+     "zh-Hans": "中央步道",
+     "zh-Hant": "中央步道"
     },
     "source": {
      "kind": "osm",
@@ -9461,7 +9764,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9508,7 +9814,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -9543,7 +9852,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9582,7 +9894,10 @@
     ],
     "name": {
      "ja": "イーストプロムナード",
-     "en": "East Promenade"
+     "en": "East Promenade",
+     "ko": "이스트 프롬나드",
+     "zh-Hans": "东侧步道",
+     "zh-Hant": "東側步道"
     },
     "source": {
      "kind": "osm",
@@ -9617,7 +9932,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9652,7 +9970,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9687,7 +10008,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -9726,7 +10050,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -9761,7 +10088,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9812,7 +10142,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -9851,7 +10184,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9886,7 +10222,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9921,7 +10260,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -9956,7 +10298,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -9995,7 +10340,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -10030,7 +10378,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -10065,7 +10416,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -10104,7 +10458,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -10139,7 +10496,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -10178,7 +10538,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -10217,7 +10580,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -10284,7 +10650,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -10323,7 +10692,10 @@
     ],
     "name": {
      "ja": "歩道",
-     "en": "Sidewalk"
+     "en": "Sidewalk",
+     "ko": "보도",
+     "zh-Hans": "人行道",
+     "zh-Hant": "人行道"
     },
     "source": {
      "kind": "osm",
@@ -10358,7 +10730,10 @@
     ],
     "name": {
      "ja": "歩行者通路",
-     "en": "Footway"
+     "en": "Footway",
+     "ko": "보행자 통로",
+     "zh-Hans": "人行通道",
+     "zh-Hant": "人行通道"
     },
     "source": {
      "kind": "osm",
@@ -10393,7 +10768,10 @@
     ],
     "name": {
      "ja": "横断歩道",
-     "en": "Pedestrian crossing"
+     "en": "Pedestrian crossing",
+     "ko": "횡단보도",
+     "zh-Hans": "人行横道",
+     "zh-Hant": "行人穿越道"
     },
     "source": {
      "kind": "osm",
@@ -10432,7 +10810,10 @@
     ],
     "name": {
      "ja": "東展示棟 北側通路",
-     "en": "Walk north of the East Halls"
+     "en": "Walk north of the East Halls",
+     "ko": "동 전시동 북쪽 통로",
+     "zh-Hans": "东展示栋北侧通道",
+     "zh-Hant": "東展示棟北側通道"
     },
     "source": {
      "kind": "official",
@@ -10483,7 +10864,10 @@
     ],
     "name": {
      "ja": "東展示棟 西側通路",
-     "en": "Walk west of the East Halls"
+     "en": "Walk west of the East Halls",
+     "ko": "동 전시동 서쪽 통로",
+     "zh-Hans": "东展示栋西侧通道",
+     "zh-Hant": "東展示棟西側通道"
     },
     "source": {
      "kind": "official",
@@ -10618,7 +11002,10 @@
     ],
     "name": {
      "ja": "東7・東8ホール 西側通路",
-     "en": "Walk between the East Halls and E7-E8"
+     "en": "Walk between the East Halls and E7-E8",
+     "ko": "동 7·8홀 서쪽 통로",
+     "zh-Hans": "东7・8馆西侧通道",
+     "zh-Hant": "東7・8館西側通道"
     },
     "source": {
      "kind": "osm",
@@ -10697,7 +11084,10 @@
     ],
     "name": {
      "ja": "東4〜6ホール 外側通路",
-     "en": "Walk outside E4-E6"
+     "en": "Walk outside E4-E6",
+     "ko": "동 4~6홀 바깥쪽 통로",
+     "zh-Hans": "东4〜6馆外侧通道",
+     "zh-Hant": "東4〜6館外側通道"
     },
     "source": {
      "kind": "osm",
@@ -10760,7 +11150,10 @@
     ],
     "name": {
      "ja": "東7ホール 北側通路",
-     "en": "Walk north of E7"
+     "en": "Walk north of E7",
+     "ko": "동 7홀 북쪽 통로",
+     "zh-Hans": "东7馆北侧通道",
+     "zh-Hant": "東7館北側通道"
     },
     "source": {
      "kind": "osm",
@@ -10811,7 +11204,10 @@
     ],
     "name": {
      "ja": "東駐車場 西側通路",
-     "en": "Walk along the East parking lot"
+     "en": "Walk along the East parking lot",
+     "ko": "동 주차장 서쪽 통로",
+     "zh-Hans": "东停车场西侧通道",
+     "zh-Hant": "東停車場西側通道"
     },
     "source": {
      "kind": "osm",
@@ -10858,7 +11254,10 @@
     ],
     "name": {
      "ja": "東駐車場 北側通路",
-     "en": "Walk across the north of the East parking lot"
+     "en": "Walk across the north of the East parking lot",
+     "ko": "동 주차장 북쪽 통로",
+     "zh-Hans": "东停车场北侧通道",
+     "zh-Hant": "東停車場北側通道"
     },
     "source": {
      "kind": "osm",
@@ -10884,7 +11283,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -10913,7 +11315,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -10942,7 +11347,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -10971,7 +11379,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11000,7 +11411,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11029,7 +11443,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11058,7 +11475,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -11086,7 +11506,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11115,7 +11538,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11144,7 +11570,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11173,7 +11602,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11202,7 +11634,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11231,7 +11666,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11260,7 +11698,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11289,7 +11730,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11318,7 +11762,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11347,7 +11794,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11376,7 +11826,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11405,7 +11858,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11434,7 +11890,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11463,7 +11922,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11492,7 +11954,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11521,7 +11986,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11550,7 +12018,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11579,7 +12050,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11608,7 +12082,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -11637,7 +12114,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11666,7 +12146,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11695,7 +12178,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11724,7 +12210,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11753,7 +12242,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11782,7 +12274,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11811,7 +12306,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11840,7 +12338,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11869,7 +12370,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11898,7 +12402,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11927,7 +12434,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      1
@@ -11956,7 +12466,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      1
@@ -11985,7 +12498,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -12014,7 +12530,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      4
@@ -12043,7 +12562,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      4
@@ -12072,7 +12594,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      4
@@ -12101,7 +12626,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      4
@@ -12130,7 +12658,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -12159,7 +12690,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -12188,7 +12722,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      4
@@ -12217,7 +12754,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      4
@@ -12246,7 +12786,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      4
@@ -12275,7 +12818,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      4
@@ -12304,7 +12850,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      4
@@ -12333,7 +12882,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      4
@@ -12362,7 +12914,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用）",
-     "en": "Toilets (men)"
+     "en": "Restrooms (men)",
+     "ko": "화장실(남성)",
+     "zh-Hans": "卫生间（男）",
+     "zh-Hant": "洗手間（男）"
     },
     "levels": [
      4
@@ -12391,7 +12946,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（女性用）",
-     "en": "Toilets (women)"
+     "en": "Restrooms (women)",
+     "ko": "화장실(여성)",
+     "zh-Hans": "卫生间（女）",
+     "zh-Hant": "洗手間（女）"
     },
     "levels": [
      4
@@ -12420,7 +12978,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12448,7 +13009,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12476,7 +13040,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12504,7 +13071,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12532,7 +13102,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12560,7 +13133,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12588,7 +13164,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -12616,7 +13195,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      4
@@ -12644,7 +13226,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      4
@@ -12672,7 +13257,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      4
@@ -12700,7 +13288,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      4
@@ -12728,7 +13319,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12757,7 +13351,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      2
@@ -12785,7 +13382,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12814,7 +13414,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12843,7 +13446,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12872,7 +13478,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12901,7 +13510,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12930,7 +13542,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      2
@@ -12958,7 +13573,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -12987,7 +13605,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      2
@@ -13015,7 +13636,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -13044,7 +13668,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      2
@@ -13072,7 +13699,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -13101,7 +13731,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      2
@@ -13129,7 +13762,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      2
@@ -13158,7 +13794,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      2
@@ -13186,7 +13825,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -13215,7 +13857,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -13243,7 +13888,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（男性用・女性用）",
-     "en": "Toilets (men and women)"
+     "en": "Restrooms (men and women)",
+     "ko": "화장실(남녀)",
+     "zh-Hans": "卫生间（男・女）",
+     "zh-Hant": "洗手間（男・女）"
     },
     "levels": [
      1
@@ -13272,7 +13920,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ",
-     "en": "Accessible toilet"
+     "en": "Accessible restroom",
+     "ko": "장애인 화장실",
+     "zh-Hans": "无障碍卫生间",
+     "zh-Hant": "無障礙廁所"
     },
     "levels": [
      1
@@ -13300,7 +13951,10 @@
     "kind": "convenienceStore",
     "name": {
      "ja": "ローソン エントランス店",
-     "en": "Lawson (Entrance Hall)"
+     "en": "Lawson (Entrance Hall)",
+     "ko": "로손(입구 홀)",
+     "zh-Hans": "Lawson（入口大厅）",
+     "zh-Hant": "Lawson（入口大廳）"
     },
     "levels": [
      2
@@ -13329,7 +13983,10 @@
     "kind": "convenienceStore",
     "name": {
      "ja": "ファミリーマート",
-     "en": "FamilyMart (Galleria)"
+     "en": "FamilyMart (Galleria)",
+     "ko": "패밀리마트(갤러리아)",
+     "zh-Hans": "FamilyMart（连廊）",
+     "zh-Hant": "FamilyMart（連廊）"
     },
     "levels": [
      2
@@ -13358,7 +14015,10 @@
     "kind": "convenienceStore",
     "name": {
      "ja": "ローソン 南棟店",
-     "en": "Lawson (South Halls)"
+     "en": "Lawson (South Halls)",
+     "ko": "로손(남관)",
+     "zh-Hans": "Lawson（南馆）",
+     "zh-Hant": "Lawson（南館）"
     },
     "levels": [
      2
@@ -13387,7 +14047,10 @@
     "kind": "convenienceStore",
     "name": {
      "ja": "セブン-イレブン",
-     "en": "7-Eleven"
+     "en": "7-Eleven",
+     "ko": "세븐-일레븐",
+     "zh-Hans": "7-Eleven",
+     "zh-Hant": "7-Eleven"
     },
     "levels": [
      2
@@ -13416,7 +14079,10 @@
     "kind": "food",
     "name": {
      "ja": "タリーズコーヒー",
-     "en": "Tully's Coffee"
+     "en": "Tully's Coffee",
+     "ko": "털리스 커피",
+     "zh-Hans": "Tully's Coffee",
+     "zh-Hant": "Tully's Coffee"
     },
     "levels": [
      2
@@ -13445,7 +14111,10 @@
     "kind": "food",
     "name": {
      "ja": "プロント",
-     "en": "PRONTO"
+     "en": "PRONTO",
+     "ko": "프론토",
+     "zh-Hans": "PRONTO",
+     "zh-Hant": "PRONTO"
     },
     "levels": [
      2
@@ -13474,7 +14143,10 @@
     "kind": "food",
     "name": {
      "ja": "フードコート&ビアー Eat iT!",
-     "en": "Eat iT! (food court)"
+     "en": "Eat iT! (food court)",
+     "ko": "Eat iT!(푸드코트)",
+     "zh-Hans": "Eat iT!（美食广场）",
+     "zh-Hant": "Eat iT!（美食廣場）"
     },
     "levels": [
      1
@@ -13503,7 +14175,10 @@
     "kind": "food",
     "name": {
      "ja": "カフェテリア マーメイド",
-     "en": "Cafeteria Mermaid"
+     "en": "Cafeteria Mermaid",
+     "ko": "카페테리아 머메이드",
+     "zh-Hans": "Cafeteria Mermaid",
+     "zh-Hant": "Cafeteria Mermaid"
     },
     "levels": [
      1
@@ -13532,7 +14207,10 @@
     "kind": "food",
     "name": {
      "ja": "スターバックス コーヒー",
-     "en": "Starbucks Coffee"
+     "en": "Starbucks Coffee",
+     "ko": "스타벅스 커피",
+     "zh-Hans": "Starbucks Coffee",
+     "zh-Hant": "Starbucks Coffee"
     },
     "levels": [
      1
@@ -13561,7 +14239,10 @@
     "kind": "food",
     "name": {
      "ja": "日比谷 松本楼",
-     "en": "Hibiya Matsumotoro"
+     "en": "Hibiya Matsumotoro",
+     "ko": "히비야 마쓰모토로",
+     "zh-Hans": "日比谷松本楼",
+     "zh-Hant": "日比谷松本樓"
     },
     "levels": [
      1
@@ -13590,7 +14271,10 @@
     "kind": "food",
     "name": {
      "ja": "東京ベイキッチン",
-     "en": "Tokyo Bay Kitchen"
+     "en": "Tokyo Bay Kitchen",
+     "ko": "도쿄 베이 키친",
+     "zh-Hans": "Tokyo Bay Kitchen",
+     "zh-Hant": "Tokyo Bay Kitchen"
     },
     "levels": [
      2
@@ -13619,7 +14303,10 @@
     "kind": "food",
     "name": {
      "ja": "ロイヤルキャフェテリア",
-     "en": "Royal Cafeteria"
+     "en": "Royal Cafeteria",
+     "ko": "로열 카페테리아",
+     "zh-Hans": "Royal Cafeteria",
+     "zh-Hant": "Royal Cafeteria"
     },
     "levels": [
      2
@@ -13648,7 +14335,10 @@
     "kind": "food",
     "name": {
      "ja": "築地食堂 源ちゃん",
-     "en": "Tsukiji Shokudo Genchan"
+     "en": "Tsukiji Shokudo Genchan",
+     "ko": "쓰키지 식당 겐짱",
+     "zh-Hans": "筑地食堂 Genchan",
+     "zh-Hant": "築地食堂 Genchan"
     },
     "levels": [
      2
@@ -13677,7 +14367,10 @@
     "kind": "atm",
     "name": {
      "ja": "ATM",
-     "en": "ATM"
+     "en": "ATM",
+     "ko": "ATM",
+     "zh-Hans": "ATM",
+     "zh-Hant": "ATM"
     },
     "levels": [
      2
@@ -13706,7 +14399,10 @@
     "kind": "information",
     "name": {
      "ja": "総合案内所",
-     "en": "Information"
+     "en": "Information",
+     "ko": "종합 안내소",
+     "zh-Hans": "综合咨询处",
+     "zh-Hant": "綜合諮詢處"
     },
     "levels": [
      2
@@ -13735,7 +14431,10 @@
     "kind": "station",
     "name": {
      "ja": "東京ビッグサイト駅（ゆりかもめ）",
-     "en": "Tokyo Big Sight Station (Yurikamome)"
+     "en": "Tokyo Big Sight Station (Yurikamome)",
+     "ko": "도쿄 빅사이트역(유리카모메)",
+     "zh-Hans": "Tokyo Big Sight 站（百合海鸥线）",
+     "zh-Hant": "Tokyo Big Sight 站（百合海鷗線）"
     },
     "levels": [
      2
@@ -13764,7 +14463,10 @@
     "kind": "station",
     "name": {
      "ja": "国際展示場駅（りんかい線）",
-     "en": "Kokusai-tenjijo Station (Rinkai Line)"
+     "en": "Kokusai-tenjijo Station (Rinkai Line)",
+     "ko": "국제전시장역(린카이선)",
+     "zh-Hans": "国际展示场站（临海线）",
+     "zh-Hant": "國際展示場站（臨海線）"
     },
     "levels": [
      1
@@ -13793,7 +14495,10 @@
     "kind": "station",
     "name": {
      "ja": "有明駅（ゆりかもめ）",
-     "en": "Ariake Station (Yurikamome)"
+     "en": "Ariake Station (Yurikamome)",
+     "ko": "아리아케역(유리카모메)",
+     "zh-Hans": "有明站（百合海鸥线）",
+     "zh-Hant": "有明站（百合海鷗線）"
     },
     "levels": [
      1
@@ -13822,7 +14527,10 @@
     "kind": "toilet",
     "name": {
      "ja": "トイレ（庭園）",
-     "en": "Toilets (garden)"
+     "en": "Restrooms (garden)",
+     "ko": "화장실(정원)",
+     "zh-Hans": "卫生间（庭园）",
+     "zh-Hant": "洗手間（庭園）"
     },
     "levels": [
      1
@@ -13851,7 +14559,10 @@
     "kind": "accessibleToilet",
     "name": {
      "ja": "多目的トイレ（庭園）",
-     "en": "Accessible toilet (garden)"
+     "en": "Accessible restroom (garden)",
+     "ko": "장애인 화장실(정원)",
+     "zh-Hans": "无障碍卫生间（庭园）",
+     "zh-Hant": "無障礙廁所（庭園）"
     },
     "levels": [
      1
@@ -13880,7 +14591,10 @@
     "kind": "firstAid",
     "name": {
      "ja": "救護室",
-     "en": "First aid room (East)"
+     "en": "First aid room (East)",
+     "ko": "구호실(동)",
+     "zh-Hans": "救护室（东）",
+     "zh-Hant": "急救室（東）"
     },
     "levels": [
      1
@@ -13908,7 +14622,10 @@
     "kind": "firstAid",
     "name": {
      "ja": "救護室",
-     "en": "First aid room (West)"
+     "en": "First aid room (West)",
+     "ko": "구호실(서)",
+     "zh-Hans": "救护室（西）",
+     "zh-Hant": "急救室（西）"
     },
     "levels": [
      1
@@ -13936,7 +14653,10 @@
     "kind": "information",
     "name": {
      "ja": "東展示棟 案内所（催事により開設）",
-     "en": "Information (East Halls; open for some events)"
+     "en": "Information (East Halls; open for some events)",
+     "ko": "동 전시동 안내소(일부 행사 시 운영)",
+     "zh-Hans": "东展示栋咨询处（部分活动开放）",
+     "zh-Hant": "東展示棟諮詢處（部分活動開放）"
     },
     "levels": [
      2
@@ -13964,7 +14684,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (Galleria, E3 end)"
+     "en": "Smoking area (Galleria, E3 end)",
+     "ko": "흡연구역(갤러리아, 동 3홀 쪽)",
+     "zh-Hans": "吸烟区（连廊，东3馆一侧）",
+     "zh-Hant": "吸菸區（連廊，東3館一側）"
     },
     "levels": [
      2
@@ -13992,7 +14715,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (Galleria, Connecting Bridge end)"
+     "en": "Smoking area (Galleria, Connecting Bridge end)",
+     "ko": "흡연구역(갤러리아, 연결 브리지 쪽)",
+     "zh-Hans": "吸烟区（连廊，连接桥一侧）",
+     "zh-Hant": "吸菸區（連廊，連接橋一側）"
     },
     "levels": [
      2
@@ -14020,7 +14746,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (walkway to the Entrance Hall)"
+     "en": "Smoking area (walkway to the Entrance Hall)",
+     "ko": "흡연구역(입구 홀 방면 통로)",
+     "zh-Hans": "吸烟区（通往入口大厅的通道）",
+     "zh-Hant": "吸菸區（通往入口大廳的通道）"
     },
     "levels": [
      2
@@ -14048,7 +14777,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (East, by E8)"
+     "en": "Smoking area (East, by E8)",
+     "ko": "흡연구역(동, 동 8홀 옆)",
+     "zh-Hans": "吸烟区（东，东8馆旁）",
+     "zh-Hant": "吸菸區（東，東8館旁）"
     },
     "levels": [
      1
@@ -14076,7 +14808,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (West Atrium)"
+     "en": "Smoking area (West Atrium)",
+     "ko": "흡연구역(서쪽 아트리움)",
+     "zh-Hans": "吸烟区（西中庭）",
+     "zh-Hant": "吸菸區（西中庭）"
     },
     "levels": [
      1
@@ -14104,7 +14839,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (Conference Tower)"
+     "en": "Smoking area (Conference Tower)",
+     "ko": "흡연구역(회의동)",
+     "zh-Hans": "吸烟区（会议楼）",
+     "zh-Hant": "吸菸區（會議樓）"
     },
     "levels": [
      1
@@ -14132,7 +14870,10 @@
     "kind": "smoking",
     "name": {
      "ja": "喫煙所",
-     "en": "Smoking area (Rooftop)"
+     "en": "Smoking area (Rooftop)",
+     "ko": "흡연구역(옥상)",
+     "zh-Hans": "吸烟区（屋顶）",
+     "zh-Hant": "吸菸區（屋頂）"
     },
     "levels": [
      4
@@ -14160,7 +14901,10 @@
     "kind": "luggage",
     "name": {
      "ja": "ビジター&ビジネスセンター（荷物一時預かり・宅配便）",
-     "en": "Visitor & Business Center (luggage storage, parcel delivery)"
+     "en": "Visitor & Business Center (luggage storage, parcel delivery)",
+     "ko": "비지터 & 비즈니스 센터(짐 보관, 택배)",
+     "zh-Hans": "访客及商务中心（行李寄存、快递）",
+     "zh-Hant": "訪客暨商務中心（行李寄放、宅配）"
     },
     "levels": [
      2
@@ -14188,7 +14932,10 @@
     "kind": "food",
     "name": {
      "ja": "うどんとおむすび 大吉",
-     "en": "Udon & Omusubi Daikichi"
+     "en": "Udon & Omusubi Daikichi",
+     "ko": "우동과 오무스비 다이키치",
+     "zh-Hans": "乌冬与饭团 大吉",
+     "zh-Hant": "烏龍麵與飯糰 大吉"
     },
     "levels": [
      1
@@ -14216,7 +14963,10 @@
     "kind": "food",
     "name": {
      "ja": "カレーショップ C&C ダイニング",
-     "en": "C&C Curry Shop Dining"
+     "en": "C&C Curry Shop Dining",
+     "ko": "C&C 카레 숍 다이닝",
+     "zh-Hans": "C&C Curry Shop Dining",
+     "zh-Hant": "C&C Curry Shop Dining"
     },
     "levels": [
      2
@@ -14248,7 +14998,10 @@
     ],
     "name": {
      "ja": "ガレリア階段",
-     "en": "Galleria stairs"
+     "en": "Galleria stairs",
+     "ko": "갤러리아 계단",
+     "zh-Hans": "连廊楼梯",
+     "zh-Hant": "連廊樓梯"
     },
     "source": {
      "kind": "official",
@@ -14278,7 +15031,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14308,7 +15064,10 @@
     ],
     "name": {
      "ja": "ガレリア階段",
-     "en": "Galleria stairs"
+     "en": "Galleria stairs",
+     "ko": "갤러리아 계단",
+     "zh-Hans": "连廊楼梯",
+     "zh-Hant": "連廊樓梯"
     },
     "source": {
      "kind": "official",
@@ -14338,7 +15097,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14368,7 +15130,10 @@
     ],
     "name": {
      "ja": "ガレリア階段",
-     "en": "Galleria stairs"
+     "en": "Galleria stairs",
+     "ko": "갤러리아 계단",
+     "zh-Hans": "连廊楼梯",
+     "zh-Hant": "連廊樓梯"
     },
     "source": {
      "kind": "official",
@@ -14398,7 +15163,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14428,7 +15196,10 @@
     ],
     "name": {
      "ja": "ガレリア階段",
-     "en": "Galleria stairs"
+     "en": "Galleria stairs",
+     "ko": "갤러리아 계단",
+     "zh-Hans": "连廊楼梯",
+     "zh-Hant": "連廊樓梯"
     },
     "source": {
      "kind": "official",
@@ -14458,7 +15229,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14488,7 +15262,10 @@
     ],
     "name": {
      "ja": "ガレリア階段",
-     "en": "Galleria stairs"
+     "en": "Galleria stairs",
+     "ko": "갤러리아 계단",
+     "zh-Hans": "连廊楼梯",
+     "zh-Hant": "連廊樓梯"
     },
     "source": {
      "kind": "official",
@@ -14518,7 +15295,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14548,7 +15328,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14578,7 +15361,10 @@
     ],
     "name": {
      "ja": "ガレリアエスカレーター",
-     "en": "Galleria escalators"
+     "en": "Galleria escalators",
+     "ko": "갤러리아 에스컬레이터",
+     "zh-Hans": "连廊自动扶梯",
+     "zh-Hant": "連廊電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14608,7 +15394,10 @@
     ],
     "name": {
      "ja": "ガレリアエレベーター（東3西側）",
-     "en": "Galleria elevator (by E3, west)"
+     "en": "Galleria elevator (by E3, west)",
+     "ko": "갤러리아 엘리베이터(동 3홀 서쪽)",
+     "zh-Hans": "连廊电梯（东3馆西侧）",
+     "zh-Hant": "連廊電梯（東3館西側）"
     },
     "source": {
      "kind": "official",
@@ -14638,7 +15427,10 @@
     ],
     "name": {
      "ja": "ガレリアエレベーター（東3）",
-     "en": "Galleria elevator (by E3)"
+     "en": "Galleria elevator (by E3)",
+     "ko": "갤러리아 엘리베이터(동 3홀)",
+     "zh-Hans": "连廊电梯（东3馆）",
+     "zh-Hant": "連廊電梯（東3館）"
     },
     "source": {
      "kind": "official",
@@ -14668,7 +15460,10 @@
     ],
     "name": {
      "ja": "ガレリアエレベーター（東4）",
-     "en": "Galleria elevator (by E4)"
+     "en": "Galleria elevator (by E4)",
+     "ko": "갤러리아 엘리베이터(동 4홀)",
+     "zh-Hans": "连廊电梯（东4馆）",
+     "zh-Hant": "連廊電梯（東4館）"
     },
     "source": {
      "kind": "official",
@@ -14698,7 +15493,10 @@
     ],
     "name": {
      "ja": "東駐車場方面エレベーター",
-     "en": "Elevator toward the East Hall underground parking"
+     "en": "Elevator toward the East Hall underground parking",
+     "ko": "동 주차장 방면 엘리베이터",
+     "zh-Hans": "通往东停车场的电梯",
+     "zh-Hant": "通往東停車場的電梯"
     },
     "source": {
      "kind": "official",
@@ -14728,7 +15526,10 @@
     ],
     "name": {
      "ja": "南1ホール入口エスカレーター",
-     "en": "S1 entrance escalators"
+     "en": "S1 entrance escalators",
+     "ko": "남 1홀 입구 에스컬레이터",
+     "zh-Hans": "南1馆入口自动扶梯",
+     "zh-Hant": "南1館入口電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14758,7 +15559,10 @@
     ],
     "name": {
      "ja": "南1ホール入口階段",
-     "en": "S1 entrance stairs"
+     "en": "S1 entrance stairs",
+     "ko": "남 1홀 입구 계단",
+     "zh-Hans": "南1馆入口楼梯",
+     "zh-Hant": "南1館入口樓梯"
     },
     "source": {
      "kind": "official",
@@ -14788,7 +15592,10 @@
     ],
     "name": {
      "ja": "南2ホール入口エスカレーター",
-     "en": "S2 entrance escalators"
+     "en": "S2 entrance escalators",
+     "ko": "남 2홀 입구 에스컬레이터",
+     "zh-Hans": "南2馆入口自动扶梯",
+     "zh-Hant": "南2館入口電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14818,7 +15625,10 @@
     ],
     "name": {
      "ja": "南2ホール入口階段",
-     "en": "S2 entrance stairs"
+     "en": "S2 entrance stairs",
+     "ko": "남 2홀 입구 계단",
+     "zh-Hans": "南2馆入口楼梯",
+     "zh-Hant": "南2館入口樓梯"
     },
     "source": {
      "kind": "official",
@@ -14848,7 +15658,10 @@
     ],
     "name": {
      "ja": "アトリウムエスカレーター",
-     "en": "Atrium escalator"
+     "en": "Atrium escalator",
+     "ko": "아트리움 에스컬레이터",
+     "zh-Hans": "中庭自动扶梯",
+     "zh-Hant": "中庭電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14879,7 +15692,10 @@
     ],
     "name": {
      "ja": "アトリウムエレベーター",
-     "en": "Atrium elevator"
+     "en": "Atrium elevator",
+     "ko": "아트리움 엘리베이터",
+     "zh-Hans": "中庭电梯",
+     "zh-Hant": "中庭電梯"
     },
     "source": {
      "kind": "official",
@@ -14909,7 +15725,10 @@
     ],
     "name": {
      "ja": "アトリウム南階段",
-     "en": "Atrium south stairs"
+     "en": "Atrium south stairs",
+     "ko": "아트리움 남쪽 계단",
+     "zh-Hans": "中庭南侧楼梯",
+     "zh-Hant": "中庭南側樓梯"
     },
     "source": {
      "kind": "official",
@@ -14939,7 +15758,10 @@
     ],
     "name": {
      "ja": "アトリウム南エスカレーター",
-     "en": "Atrium south escalator"
+     "en": "Atrium south escalator",
+     "ko": "아트리움 남쪽 에스컬레이터",
+     "zh-Hans": "中庭南侧自动扶梯",
+     "zh-Hant": "中庭南側電扶梯"
     },
     "source": {
      "kind": "official",
@@ -14969,7 +15791,10 @@
     ],
     "name": {
      "ja": "2階通路階段（西展示棟）",
-     "en": "2F passage stairs by the West Halls"
+     "en": "2F passage stairs by the West Halls",
+     "ko": "2F 통로 계단(서 전시동)",
+     "zh-Hans": "2F通道楼梯（西展示栋）",
+     "zh-Hant": "2F通道樓梯（西展示棟）"
     },
     "source": {
      "kind": "official",
@@ -14999,7 +15824,10 @@
     ],
     "name": {
      "ja": "2階通路階段（イベントプラザ側）",
-     "en": "2F passage stairs by the Event Plaza"
+     "en": "2F passage stairs by the Event Plaza",
+     "ko": "2F 통로 계단(이벤트 플라자 쪽)",
+     "zh-Hans": "2F通道楼梯（活动广场一侧）",
+     "zh-Hant": "2F通道樓梯（活動廣場一側）"
     },
     "source": {
      "kind": "official",
@@ -15029,7 +15857,10 @@
     ],
     "name": {
      "ja": "2階通路エレベーター（イベントプラザ側）",
-     "en": "2F passage elevator by the Event Plaza"
+     "en": "2F passage elevator by the Event Plaza",
+     "ko": "2F 통로 엘리베이터(이벤트 플라자 쪽)",
+     "zh-Hans": "2F通道电梯（活动广场一侧）",
+     "zh-Hant": "2F通道電梯（活動廣場一側）"
     },
     "source": {
      "kind": "official",
@@ -15059,7 +15890,10 @@
     ],
     "name": {
      "ja": "エントランスプラザエスカレーター",
-     "en": "Entrance Plaza escalator"
+     "en": "Entrance Plaza escalator",
+     "ko": "입구 플라자 에스컬레이터",
+     "zh-Hans": "入口广场自动扶梯",
+     "zh-Hant": "入口廣場電扶梯"
     },
     "source": {
      "kind": "official",
@@ -15089,7 +15923,10 @@
     ],
     "name": {
      "ja": "会議棟エレベーター",
-     "en": "Conference Tower elevators"
+     "en": "Conference Tower elevators",
+     "ko": "회의동 엘리베이터",
+     "zh-Hans": "会议楼电梯",
+     "zh-Hant": "會議樓電梯"
     },
     "source": {
      "kind": "official",
@@ -15119,7 +15956,10 @@
     ],
     "name": {
      "ja": "エントランスホール階段",
-     "en": "Entrance Hall stairs"
+     "en": "Entrance Hall stairs",
+     "ko": "입구 홀 계단",
+     "zh-Hans": "入口大厅楼梯",
+     "zh-Hant": "入口大廳樓梯"
     },
     "source": {
      "kind": "official",
@@ -15149,7 +15989,10 @@
     ],
     "name": {
      "ja": "エントランスホールエレベーター",
-     "en": "Entrance Hall elevator"
+     "en": "Entrance Hall elevator",
+     "ko": "입구 홀 엘리베이터",
+     "zh-Hans": "入口大厅电梯",
+     "zh-Hant": "入口大廳電梯"
     },
     "source": {
      "kind": "official",
@@ -15189,7 +16032,10 @@
     },
     "name": {
      "ja": "やぐら橋北側階段",
-     "en": "Yagura Bridge north stairs"
+     "en": "Yagura Bridge north stairs",
+     "ko": "야구라 다리 북쪽 계단",
+     "zh-Hans": "Yagura 桥北侧楼梯",
+     "zh-Hant": "Yagura 橋北側樓梯"
     },
     "source": {
      "kind": "osm",
@@ -15218,7 +16064,10 @@
     ],
     "name": {
      "ja": "東1ホール",
-     "en": "East Hall 1"
+     "en": "East Hall 1",
+     "ko": "동 1홀",
+     "zh-Hans": "东1馆",
+     "zh-Hant": "東1館"
     },
     "source": {
      "kind": "official",
@@ -15247,7 +16096,10 @@
     ],
     "name": {
      "ja": "東2ホール",
-     "en": "East Hall 2"
+     "en": "East Hall 2",
+     "ko": "동 2홀",
+     "zh-Hans": "东2馆",
+     "zh-Hant": "東2館"
     },
     "source": {
      "kind": "official",
@@ -15276,7 +16128,10 @@
     ],
     "name": {
      "ja": "東3ホール",
-     "en": "East Hall 3"
+     "en": "East Hall 3",
+     "ko": "동 3홀",
+     "zh-Hans": "东3馆",
+     "zh-Hant": "東3館"
     },
     "source": {
      "kind": "official",
@@ -15305,7 +16160,10 @@
     ],
     "name": {
      "ja": "東4ホール",
-     "en": "East Hall 4"
+     "en": "East Hall 4",
+     "ko": "동 4홀",
+     "zh-Hans": "东4馆",
+     "zh-Hant": "東4館"
     },
     "source": {
      "kind": "official",
@@ -15334,7 +16192,10 @@
     ],
     "name": {
      "ja": "東5ホール",
-     "en": "East Hall 5"
+     "en": "East Hall 5",
+     "ko": "동 5홀",
+     "zh-Hans": "东5馆",
+     "zh-Hant": "東5館"
     },
     "source": {
      "kind": "official",
@@ -15363,7 +16224,10 @@
     ],
     "name": {
      "ja": "東6ホール",
-     "en": "East Hall 6"
+     "en": "East Hall 6",
+     "ko": "동 6홀",
+     "zh-Hans": "东6馆",
+     "zh-Hant": "東6館"
     },
     "source": {
      "kind": "official",
@@ -15392,7 +16256,10 @@
     ],
     "name": {
      "ja": "東7ホール",
-     "en": "East Hall 7"
+     "en": "East Hall 7",
+     "ko": "동 7홀",
+     "zh-Hans": "东7馆",
+     "zh-Hant": "東7館"
     },
     "source": {
      "kind": "official",
@@ -15421,7 +16288,10 @@
     ],
     "name": {
      "ja": "東8ホール",
-     "en": "East Hall 8"
+     "en": "East Hall 8",
+     "ko": "동 8홀",
+     "zh-Hans": "东8馆",
+     "zh-Hant": "東8館"
     },
     "source": {
      "kind": "official",
@@ -15450,7 +16320,10 @@
     ],
     "name": {
      "ja": "西1ホール",
-     "en": "West Hall 1"
+     "en": "West Hall 1",
+     "ko": "서 1홀",
+     "zh-Hans": "西1馆",
+     "zh-Hant": "西1館"
     },
     "source": {
      "kind": "official",
@@ -15479,7 +16352,10 @@
     ],
     "name": {
      "ja": "西2ホール",
-     "en": "West Hall 2"
+     "en": "West Hall 2",
+     "ko": "서 2홀",
+     "zh-Hans": "西2馆",
+     "zh-Hant": "西2館"
     },
     "source": {
      "kind": "official",
@@ -15508,7 +16384,10 @@
     ],
     "name": {
      "ja": "西3ホール",
-     "en": "West Hall 3"
+     "en": "West Hall 3",
+     "ko": "서 3홀",
+     "zh-Hans": "西3馆",
+     "zh-Hant": "西3館"
     },
     "source": {
      "kind": "official",
@@ -15537,7 +16416,10 @@
     ],
     "name": {
      "ja": "西4ホール",
-     "en": "West Hall 4"
+     "en": "West Hall 4",
+     "ko": "서 4홀",
+     "zh-Hans": "西4馆",
+     "zh-Hant": "西4館"
     },
     "source": {
      "kind": "official",
@@ -15566,7 +16448,10 @@
     ],
     "name": {
      "ja": "南1ホール",
-     "en": "South Hall 1"
+     "en": "South Hall 1",
+     "ko": "남 1홀",
+     "zh-Hans": "南1馆",
+     "zh-Hant": "南1館"
     },
     "source": {
      "kind": "official",
@@ -15595,7 +16480,10 @@
     ],
     "name": {
      "ja": "南2ホール",
-     "en": "South Hall 2"
+     "en": "South Hall 2",
+     "ko": "남 2홀",
+     "zh-Hans": "南2馆",
+     "zh-Hant": "南2館"
     },
     "source": {
      "kind": "official",
@@ -15624,7 +16512,10 @@
     ],
     "name": {
      "ja": "南3ホール",
-     "en": "South Hall 3"
+     "en": "South Hall 3",
+     "ko": "남 3홀",
+     "zh-Hans": "南3馆",
+     "zh-Hant": "南3館"
     },
     "source": {
      "kind": "official",
@@ -15653,7 +16544,10 @@
     ],
     "name": {
      "ja": "南4ホール",
-     "en": "South Hall 4"
+     "en": "South Hall 4",
+     "ko": "남 4홀",
+     "zh-Hans": "南4馆",
+     "zh-Hant": "南4館"
     },
     "source": {
      "kind": "official",

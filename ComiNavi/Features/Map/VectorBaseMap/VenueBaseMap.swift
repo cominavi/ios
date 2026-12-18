@@ -70,11 +70,15 @@ enum VenueBaseMap {
     /// ("スターバックス コーヒー"). MapLibre would otherwise wrap either
     /// inside a word ("救護室（会 / 議棟1階）", "スターバック / ス コーヒー").
     /// The callout and VoiceOver read the whole name (`label(for:language:)`).
+    /// A hyphen between two letters becomes a non-breaking hyphen (U+2011,
+    /// in the bundled Americana glyphs): MapLibre breaks a line after a
+    /// hyphen, and "Kokusai- / tenjijo Station" split the station's name.
     static func mapLabel(_ text: String) -> String {
+        var text = joiningHyphenatedWords(text)
         guard text.count > mapLabelBreak else { return text }
-        var text = text
-        // A full-width parenthesis (U+FF08) or a Latin one after a space.
-        for opener in ["\u{FF08}", " ("] {
+        // A full-width parenthesis (U+FF08), a Latin one after a space, or
+        // one right after a word, as Korean writes it: "국제전시장역(린카이선)".
+        for opener in ["\u{FF08}", " (", "("] {
             if let range = text.range(of: opener), range.lowerBound > text.startIndex {
                 text = String(text[..<range.lowerBound])
                 break
@@ -88,6 +92,24 @@ enum VenueBaseMap {
                 < abs(text.distance(from: text.startIndex, to: $1) - middle)
         }) else { return text }
         return text.replacingCharacters(in: space...space, with: "\n")
+    }
+
+    /// `text` with each ASCII hyphen that stands between two letters
+    /// replaced by U+2011, so a line never breaks inside the word.
+    static func joiningHyphenatedWords(_ text: String) -> String {
+        guard text.contains("-") else { return text }
+        let characters = Array(text)
+        var result = ""
+        for (index, character) in characters.enumerated() {
+            if character == "-", index > 0, index + 1 < characters.count,
+                characters[index - 1].isLetter, characters[index + 1].isLetter
+            {
+                result.append("\u{2011}")
+            } else {
+                result.append(character)
+            }
+        }
+        return result
     }
 
     private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
