@@ -182,7 +182,7 @@ Full-screen cover after a photo is chosen. Built on `UIScrollView` zooming the i
 
 Account's Sign Out opens a small sheet, as tall as its content (`.height` detent measured from the content and the bars; it scrolls when the text is larger than the screen). `NavigationStack` with no title in the bar; close at the leading edge (`Button(role: .close)` on iOS 26, "Cancel" on iOS 18). Page background `systemGroupedBackground`.
 
-- **Header**: the person's avatar at 56 pt, then "Sign out of ComiNavi?" / 「ComiNaviからログアウトしますか？」 in `.title2.bold` (a header for VoiceOver), then `.body` secondary "Signed in as Mika" / 「Mikaとしてログイン中」.
+- **Header**: the person's avatar at 56 pt, then "Sign out of ComiNavi?" / 「ComiNaviから / ログアウトしますか？」 in `.title2.bold` (a header for VoiceOver), a `PhraseText` whose Japanese marks its break before the verb, so 「か？」 never stands alone on a line, then `.body` secondary "Signed in as Mika" / 「Mikaとしてログイン中」.
 - **One card** of rows, each a glyph on the first line, the title and an optional `.subheadline` secondary line, with separators that start under the text:
   - `checkmark.icloud` green: "Your plans and favorites stay in your account" / 「プランとお気に入りはアカウントに残ります」, "Sign in again, here or on another device, to pick up where you left off."
   - `iphone` secondary: "Copies on this iPhone are removed" / 「このiPhone上のコピーは削除されます」.

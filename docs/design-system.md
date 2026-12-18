@@ -341,6 +341,10 @@ Rules:
   "カタログを開いて / います…"). In a paragraph that is acceptable. Do not
   fight either rule with manual breaks or a smaller font. A large title is
   the exception: see CJK.
+- Korean body text can break inside a word too ("구매 완료로 표시 /
+  했습니다"): SwiftUI `Text` has no Hangul word priority. In a paragraph that
+  is acceptable, as in Japanese. A name inside the sentence is protected with
+  word joiners (U+2060) in the translation, as 코미케Web카탈로그 is.
 
 ### CJK
 
