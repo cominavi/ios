@@ -102,8 +102,21 @@ Japanese primary-language set as the fallback for the English localization.
 ## App Review information
 
 The reviewer notes are committed at
-`fastlane/metadata/review_information/notes.txt`. A working Circle.ms review
-account is mandatory because the production build contains no demo catalog.
+`fastlane/metadata/review_information/notes.txt`. App Review signs in with a
+Circle.ms account that has the paid Comike Web Catalog **Gold** plan: Circle.ms
+refuses its catalog API to any other account ("ユーザ権限不足 APIの利用には
+Gold会員が必要です"), and a new account cannot get past Circle.ms's own
+verification email. Set "Sign-in required" and test the account with its
+email and password before each submission. The 10-tap demo data (C104) stays
+as the second path; it has no Shared Plans.
+
+The 2026-08-19 rejection (submission `029fe289`, reviewed on an iPad Air 11-inch)
+cited 4.8 (Circle.ms sign-in without Sign in with Apple), 2.1 (the review
+account could not sign in), 2.1(b) (business model of the paid Gold plan) and
+2.1(a) (the reviewer's new Circle.ms account got no verification email). The
+notes answer 2.1 and 2.1(b); the reply to App Review also explains that
+Circle.ms sign-in opens the user's own third-party content, which 4.8 does not
+cover, and that Sign in with Apple stands beside Google wherever Google shows.
 
 Keep review contact details and Circle.ms credentials outside Git. The upload
 lane requires these environment variables:
