@@ -32,6 +32,16 @@ CI has no simulator. Run the guard locally before a pull request that changes
 how a screen looks. `LayoutAuditTests` (in UISmoke) checks the rules on small
 trees without the app.
 
+After a change to a rule or to the allowlist, run the rules again on the
+trees of an earlier run, without a simulator:
+
+```sh
+Scripts/guard-replay ~/repos/cominavi/build/guard/<sha>
+```
+
+It prints every finding that remains, in seconds. XCUITest's clipped-text
+audit needs the app and is not replayed.
+
 ## The rules
 
 `ComiNaviUITests/Guard/LayoutAudit.swift`. Each rule has tests in
@@ -39,12 +49,13 @@ trees without the app.
 
 | Rule | Fails on | Leaves alone |
 | --- | --- | --- |
-| `overlap` | Two text or control elements whose frames overlap by 3 pt or more on each side, where neither is the ancestor of the other. The keyboard over a control that does not scroll. | One element that contains the other in the same scrolling context (a row button over the row's texts). Scrolling content under a navigation bar, tab bar or toolbar. |
-| `off-window` | Text or a control that does not scroll and reaches past the window. | Scrolling content, which runs off the edge on purpose. |
-| `unsafe-area` | Text or a control that does not scroll and lies above or below the safe area: under the status bar, the Dynamic Island or the home indicator. | Bars, which the system places. |
+| `overlap` | Two text or control elements whose frames overlap by 3 pt or more on each side, where neither is the ancestor of the other: a card over a row, a toast over a button of a bar, a control under another. At a state scrolled to its end (`-end`), content that stays under fixed chrome at the bottom. Two marks on the map whose drawn icons collide (a mark's element is its 44 pt tap area; the icon is the 20 pt at its center). The keyboard (with its suggestion bar) over a field. | One element that contains the other in the same scrolling context (a row button over the row's texts). Content that scrolls, under anything that does not scroll with it: a bar, a toast, a floating button, a pinned header with its own scroll view. The map's marks and areas under the map chrome, and its areas over each other. Two buttons that share a strip of tap area under 10 pt. Glyphs of 28 pt or less (a stack of avatars, a badge). Map chrome under the keyboard. |
+| `off-window` | Text, a control or a labeled icon that does not scroll and reaches past the window. | Scrolling content and the map, which run off the edge on purpose. |
+| `unsafe-area` | Text, a control or a labeled icon that does not scroll and lies above or below the safe area: under the status bar, the Dynamic Island or the home indicator. | Bars, which the system places. The left and right edges: the folded iPhone Duo's status bar is a column on the right, and the app's tab bar stands in it below the clock. |
 | `truncated` | A visible `UILabel` whose text needs more room than it has (the app's layout probe), or text that XCUITest's clipped-text audit reports (SwiftUI `Text`). | A label that shrinks its font to fit. |
+| `broken-word` | A `UILabel` whose line ends inside a Latin or katakana word or after a hyphen, or whose last line holds one or two characters ("か？"). | Breaks between kanji and between Korean syllables. SwiftUI `Text`: its lines are not visible to the probe. |
 | `raw-key` | A format placeholder such as `%@` or `%lld` on screen. | `100% done`. |
-| `untranslated` | In ja, ko, zh-Hans or zh-Hant, a text (or a `, `-separated part of an accessibility label) that is an English catalog string with another value in that language's catalog. | Strings whose translation keeps the English, such as `Circle.ms`. |
+| `untranslated` | In ja, ko, zh-Hans or zh-Hant, a text (or a `, `-separated part of an accessibility label) that is an English catalog string with another value in that language's catalog. Text from data made of the app's English words ("Toilets (women)"). Outside Japanese, the catalog's hall name ("東123"). | Strings whose translation keeps the English (`Circle.ms`), English words a language's catalog keeps ("Comic Market" in Chinese), Latin circle names, and the allowlisted scenario plan names. |
 
 The app's layout probe (`-cominavi-ui-testing-layout-probe`, Debug only,
 `ComiNavi/Debug/UITesting/LayoutProbeForUITesting.swift`) is one

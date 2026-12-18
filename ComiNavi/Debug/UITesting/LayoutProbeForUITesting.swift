@@ -68,8 +68,9 @@ enum LayoutProbeForUITesting {
     /// A label whose text does not fit, or wraps inside a word.
     struct LabelProblem: Encodable {
         /// `truncated`: an ellipsis or a cut line. `broken-word`: a line
-        /// ends inside a Latin word, or after a hyphen ("Kokusai-" over
-        /// "tenjijo Station").
+        /// ends inside a Latin or katakana word, or after a hyphen
+        /// ("Kokusai-" over "tenjijo Station"), or the last line holds one
+        /// or two characters ("か？").
         let kind: String
         let text: String
         /// The label's frame in screen points: x, y, width, height.
@@ -78,7 +79,8 @@ enum LayoutProbeForUITesting {
         /// ancestor that has one, so the guard can name the element.
         let owner: String
         let lines: Int
-        /// For a broken word: the end of the line and the start of the next.
+        /// For a broken word: the end of the line and the start of the next,
+        /// or the orphan on the last line.
         let at: String?
     }
 
@@ -149,8 +151,9 @@ enum LayoutProbeForUITesting {
         return found
     }
 
-    /// Where the label's lines end inside a Latin word or after a hyphen,
-    /// laid out as the label lays them out: its text, font and width.
+    /// Where the label's lines end inside a Latin or katakana word or after
+    /// a hyphen, or the orphan on its last line, laid out as the label lays
+    /// them out: its text, font and width.
     private static func brokenWord(in label: UILabel, text: String) -> String? {
         let attributed = label.attributedText ?? NSAttributedString(string: text, attributes: [.font: label.font as Any])
         let storage = NSTextStorage(attributedString: attributed)
@@ -168,10 +171,25 @@ enum LayoutProbeForUITesting {
         func isLatinLetter(_ unit: UInt16) -> Bool {
             (65 ... 90).contains(unit) || (97 ... 122).contains(unit) || (0xC0 ... 0x24F).contains(unit)
         }
+        // Katakana and the long vowel mark: a loanword or a name ("デー" over
+        // "タ"). Japanese may break between kanji or kana, not inside these.
+        func isKatakana(_ unit: UInt16) -> Bool { (0x30A1 ... 0x30FC).contains(unit) }
+        func isCJK(_ unit: UInt16) -> Bool { (0x3040 ... 0x9FFF).contains(unit) || (0xAC00 ... 0xD7A3).contains(unit) }
+        // A title or a button whose last line holds one or two characters
+        // ("か？" alone): an orphan. A paragraph keeps the system's breaks.
+        if (2 ... 3).contains(breaks.count), characters.contains(where: isCJK) {
+            let lastStart = breaks[breaks.count - 2]
+            let last = (storage.string as NSString)
+                .substring(from: lastStart)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !last.isEmpty, last.count <= 2 {
+                return "⏎" + last + " (alone on the last line)"
+            }
+        }
         for end in breaks.dropLast() where end > 0 && end < characters.count {
             let before = characters[end - 1], after = characters[end]
             let hyphen = before == 0x2D || before == 0x2010
-            if hyphen || (isLatinLetter(before) && isLatinLetter(after)) {
+            if hyphen || (isLatinLetter(before) && isLatinLetter(after)) || (isKatakana(before) && isKatakana(after)) {
                 let string = storage.string as NSString
                 let head = string.substring(with: NSRange(location: max(0, end - 12), length: min(12, end)))
                 let tail = string.substring(with: NSRange(location: end, length: min(12, characters.count - end)))

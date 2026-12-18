@@ -113,7 +113,8 @@ final class LayoutGuardInspector {
             window: window,
             safeArea: safeArea.flatMap { $0.isEmpty ? nil : $0 },
             language: language.rawValue,
-            strings: strings
+            strings: strings,
+            scrolledToEnd: state.id.hasSuffix("-end")
         ))
         if configuration.accessibilityAudit {
             findings += try clippedText(app)

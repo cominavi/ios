@@ -43,7 +43,8 @@ final class LayoutAuditTests: XCTestCase {
     }
 
     /// A toast over a list row's text is an overlap, even though the list scrolls.
-    func testAToastOverScrollingTextIsAnOverlap() {
+    /// A toast floats over the list, which scrolls out from under it.
+    func testAToastOverScrollingTextIsNotAnOverlap() {
         let tree = app([
             AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
                 AuditNode("Button", "smycke, 新刊セット", frame: rect(16, 640, 368, 56)),
@@ -53,7 +54,86 @@ final class LayoutAuditTests: XCTestCase {
                 AuditNode("Button", "Undo", id: "shared-plan-undo", frame: rect(320, 658, 50, 32)),
             ]),
         ])
-        XCTAssertEqual(findings(tree).map(\.rule), [.overlap, .overlap])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// cominavi/ios#268: the Undo toast covered the item sheet's lone Sold
+    /// Out capsule. Neither scrolls.
+    func testAToastOverTheSheetsBarIsAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "Sold Out", id: "shared-plan-item-sold-out", frame: rect(262, 700, 100, 50)),
+            AuditNode("Other", id: "shared-plan-toast", frame: rect(16, 696, 368, 52), children: [
+                AuditNode("StaticText", "Marked as bought", frame: rect(32, 710, 200, 22)),
+                AuditNode("Button", "Undo", id: "shared-plan-undo", frame: rect(296, 706, 80, 32)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree).map(\.rule), [.overlap], "Undo over Sold Out")
+    }
+
+    /// P02: the plan's header pins over the board; its lens chips scroll
+    /// sideways in a scroll view of their own, and the rows pass under it.
+    func testRowsUnderAPinnedHeaderAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("Button", "新刊セット, ¥1,500", frame: rect(24, 70, 326, 105)),
+            ]),
+            AuditNode("ScrollView", "Lenses", frame: rect(0, 0, 400, 136), children: [
+                AuditNode("Button", "All", id: "lens:all", frame: rect(16, 92, 94, 34)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// P32: the Inbox's "Today" header pins to the top of the list; the
+    /// first row scrolls under it.
+    func testAPinnedSectionHeaderIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("CollectionView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("Cell", frame: rect(0, 10, 400, 68), children: [
+                    AuditNode("Button", "Sora marked 2 items", frame: rect(0, 10, 400, 68), children: [
+                        AuditNode("StaticText", "S", frame: rect(17, 22, 35, 35)),
+                    ]),
+                ]),
+                AuditNode("Cell", frame: rect(0, 24, 400, 40), children: [
+                    AuditNode("StaticText", "Today", frame: rect(0, 24, 400, 40)),
+                ]),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// The folded iPhone Duo's tab bar is a column right of the safe area;
+    /// rows run under it at the end of a list by design (P32).
+    func testTheEndOfAListUnderTheDuosTabColumnIsNotAnOverlap() {
+        let duo = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let tree = AuditNode("Application", frame: duo, children: [
+            AuditNode("Window", frame: duo, children: [
+                AuditNode("CollectionView", frame: duo, children: [
+                    AuditNode("Button", "Hina marked 1 item", frame: rect(0, 508, 466, 68)),
+                ]),
+                AuditNode("Button", "Explore", frame: rect(396, 494, 44, 58)),
+            ]),
+        ])
+        let found = LayoutAudit.findings(in: tree, context: AuditContext(
+            window: duo, safeArea: rect(0, 0, 382, 644), language: "en", strings: nil, scrolledToEnd: true
+        ))
+        XCTAssertEqual(found, [])
+    }
+
+    /// #110 PA2: scrolled to its end, the last row stays under the floating
+    /// button at the bottom.
+    func testTheEndOfAListUnderAFloatingButtonIsAnOverlap() throws {
+        let tree = app([
+            AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("Button", "Licenses", frame: rect(16, 680, 368, 52)),
+            ]),
+            AuditNode("Button", "Link Circle.ms Account", frame: rect(40, 700, 320, 50)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+        let atTheEnd = LayoutAudit.findings(in: tree, context: AuditContext(
+            window: window, safeArea: safeArea, language: "en", strings: nil, scrolledToEnd: true
+        ))
+        XCTAssertEqual(atTheEnd.map(\.rule), [.overlap])
     }
 
     func testTwoSiblingTextsThatOverlapAreAnOverlap() {
@@ -84,6 +164,17 @@ final class LayoutAuditTests: XCTestCase {
             ]),
             AuditNode("TabBar", frame: rect(20, 720, 360, 60), children: [
                 AuditNode("Button", "Map", frame: rect(30, 726, 80, 48)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// M24 (all languages): the sheet's content scrolls under its grabber.
+    func testSheetContentUnderTheGrabberIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "シートグラバー", frame: rect(183, 64, 100, 24)),
+            AuditNode("ScrollView", frame: rect(0, 64, 400, 700), children: [
+                AuditNode("Button", "GLOOMY SUNDAYの詳細を開く", id: "map-circle-artwork-b", frame: rect(201, -100, 161, 350)),
             ]),
         ])
         XCTAssertEqual(findings(tree), [])
@@ -165,7 +256,9 @@ final class LayoutAuditTests: XCTestCase {
     func testACalloutOverTheCompassIsAnOverlap() {
         let tree = app([
             AuditNode("Button", "Reset map to north", id: "map-compass-button", frame: rect(270, 584, 44, 44)),
-            AuditNode("ScrollView", id: "map-event-feature-callout", frame: rect(16, 430, 350, 200), children: [
+            // M13's frames: the callout's scroll view ends at 612, inside the
+            // compass, which reaches to 628.
+            AuditNode("ScrollView", id: "map-event-feature-callout", frame: rect(32, 445, 318, 167), children: [
                 AuditNode("StaticText", "Official information as of Dec 4, 2026", id: "map-event-feature-information",
                           frame: rect(32, 582, 318, 30)),
             ]),
@@ -187,10 +280,30 @@ final class LayoutAuditTests: XCTestCase {
 
     // MARK: Shapes that overlap by design
 
+    /// M62: the tap areas of two food marks overlap; their icons stand apart.
+    func testMapMarksWhoseTapAreasOverlapAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "Cafeteria Mermaid", id: "map-venue-facility-facility.food-mermaid",
+                      frame: rect(271, 284, 44, 44)),
+            AuditNode("Button", "Starbucks", id: "map-venue-facility-facility.food-starbucks",
+                      frame: rect(297, 312, 44, 44)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     func testTabItemsThatShareAStripOfTapAreaAreNotAnOverlap() {
         let tree = app([
             AuditNode("Button", "Map", frame: rect(352, 444, 44, 58)),
             AuditNode("Button", "Explore", frame: rect(352, 494, 44, 58)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
+    /// C23: the lightbox's buttons float over the picture.
+    func testControlsOverAPictureAreNotAnOverlap() {
+        let tree = app([
+            AuditNode("Image", "Shinagaki", id: "shinagaki-zoom-image", frame: rect(0, 100, 400, 560)),
+            AuditNode("Button", "Close", id: "shinagaki-lightbox-close", frame: rect(16, 120, 44, 44)),
         ])
         XCTAssertEqual(findings(tree), [])
     }
@@ -300,7 +413,8 @@ final class LayoutAuditTests: XCTestCase {
 
     func testAStringItsTranslationKeepsIsNotUntranslated() throws {
         let tree = app([AuditNode("StaticText", "Circle.ms", frame: rect(16, 100, 160, 22))])
-        XCTAssertEqual(findings(tree, language: "ja", strings: try strings()), [])
+        let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
+        XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
     }
 
     /// cominavi/cominavi#110 map-4 and map-6: a place name from the map
@@ -329,6 +443,21 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(found.map(\.rule), [.untranslated, .untranslated])
     }
 
+    /// cominavi/cominavi#110 PA4: the Printable Map's hall headers show the
+    /// catalog's Japanese ("Day 1 · 東123", "西12") in en, zh and ko.
+    func testACatalogHallNameOutsideJapaneseIsUntranslated() throws {
+        let tree = app([
+            AuditNode("StaticText", "Day 1 · 東123", frame: rect(16, 100, 160, 22)),
+            AuditNode("StaticText", "東1–3館", frame: rect(16, 130, 160, 22)),
+        ])
+        XCTAssertEqual(findings(tree, language: "en", strings: try strings()).map(\.rule), [.untranslated, .untranslated])
+        XCTAssertEqual(findings(tree, language: "zh-Hant", strings: try strings()).map(\.rule), [.untranslated])
+        let simplified = app([AuditNode("StaticText", "西2馆", frame: rect(16, 100, 160, 22))])
+        XCTAssertEqual(findings(simplified, language: "zh-Hans", strings: try strings()), [])
+        let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
+        XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
+    }
+
     func testAnUnfilledPlaceholderIsARawKey() throws {
         let tree = app([
             AuditNode("StaticText", "%@ added a circle", frame: rect(16, 100, 200, 22)),
@@ -352,6 +481,22 @@ final class LayoutAuditTests: XCTestCase {
         )
         XCTAssertEqual(LayoutGuardAllowlist.split([finding], state: "M01-x", entries: [entry]).kept, [])
         XCTAssertEqual(LayoutGuardAllowlist.split([finding], state: "C01-x", entries: [entry]).kept, [finding])
+    }
+
+    /// C09 in ko: the scenario plan's name inside the button's sentence.
+    /// C26: a long post clamps under its More toggle. A cut X handle stays.
+    func testTheAllowlistExcusesScenarioDataAndClampedPosts() {
+        let plan = AuditFinding(
+            rule: .untranslated, element: "Button #circle-plan-open \"Day 1 West에서 열기\"", other: nil,
+            detail: "\"Day %@\" is English; the ko catalog has its own text"
+        )
+        let post = AuditFinding(
+            rule: .truncated, element: "UILabel #shinagaki-post-text-scenario-9721-2 \"夏コミ\"", other: nil, detail: ""
+        )
+        let handle = AuditFinding(rule: .truncated, element: "UILabel #circle-x-profile-row \"@kasei_428\"", other: nil, detail: "")
+        XCTAssertEqual(LayoutGuardAllowlist.split([plan], state: "C09-plan").kept, [])
+        XCTAssertEqual(LayoutGuardAllowlist.split([post], state: "C26-data").kept, [])
+        XCTAssertEqual(LayoutGuardAllowlist.split([handle], state: "C01-bare").kept, [handle])
     }
 
     // MARK: Declarations

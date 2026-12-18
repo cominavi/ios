@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Run the layout guard's rules again on the trees of an earlier guard run,
+# without a simulator: after a change to a rule or to the allowlist, see
+# which findings it adds or removes in seconds.
+#
+#   Scripts/guard-replay <guard output folder>...
+#
+# It compiles Tools/LayoutGuardReplay with the guard's rule files into
+# build/guard-replay and prints each finding. XCUITest's clipped-text audit
+# is not replayed. Exit status 1 when a finding remains.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# -gt 0 ]] || { sed -n '2,10p' "$0"; exit 2; }
+mkdir -p build
+swiftc -O -o build/guard-replay \
+  ComiNaviUITests/Guard/LayoutAudit.swift \
+  ComiNaviUITests/Guard/StringCatalogIndex.swift \
+  ComiNaviUITests/Guard/LayoutGuardAllowlist.swift \
+  Tools/LayoutGuardReplay/main.swift
+exec build/guard-replay "$@"
