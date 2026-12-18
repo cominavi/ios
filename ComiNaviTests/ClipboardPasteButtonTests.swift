@@ -39,7 +39,8 @@ final class ClipboardPasteButtonTests: XCTestCase {
         configuration.cornerStyle = .capsule
         let host = ClipboardPasteButton.PasteControlHost(
             control: ClipboardPasteButton.HitAreaPasteControl(configuration: configuration),
-            fillsHeight: false
+            fillsHeight: false,
+            measuresLabel: true
         )
         host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
         let regular = host.naturalSize(traits: UITraitCollection(preferredContentSizeCategory: .large))
