@@ -54,6 +54,10 @@ enum LayoutGuardAllowlist {
             reason: "the text a person types into a problem report"
         ),
         Entry(
+            rule: .truncated, states: ["P"], element: "UILabel #Day 1 West", other: nil,
+            reason: "the board's navigation subtitle at large text sizes: the system bar draws and cuts it (cominavi/cominavi#110 plans-circle, not a defect)"
+        ),
+        Entry(
             rule: .untranslated, states: [], element: "\"App Check", other: nil,
             reason: "a library's product name on Licenses (Firebase App Check)"
         ),
