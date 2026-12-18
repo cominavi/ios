@@ -17,7 +17,9 @@
 #     one has, or has an empty value, or the English permission copy differs
 #     from Info.plist;
 #   - a value whose English source ends with "Please try again." does not
-#     contain that language's "Please try again." word for word.
+#     contain that language's "Please try again." word for word;
+#   - a value writes an ellipsis as three full stops (...) instead of the
+#     ellipsis character (…), so one screen never mixes the two.
 #
 # Legitimate exceptions (Japanese data that the app parses or matches, such as
 # hall names and space codes) go in scripts/xcstrings-allowlist.txt, or on a
@@ -190,6 +192,20 @@ for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings")
             for _, value in values(localizations.get(language, {})):
                 if wanted and wanted[0] not in value:
                     errors.append(f"{name}: {language} value must contain the {language} {advice_key!r} ({wanted[0]!r}) word for word: {key!r}")
+
+# The ellipsis. Every language writes "…", the character the English source
+# uses; "..." next to it on one screen looks like a different style.
+for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings"), recursive=True)):
+    name = os.path.relpath(path, root)
+    strings = json.load(open(path, encoding="utf-8")).get("strings", {})
+    for key, entry in strings.items():
+        if "..." in key:
+            errors.append(f"{name}: key writes an ellipsis as three full stops (...), not …: {key!r}")
+        localizations = entry.get("localizations", {})
+        for language in ["en"] + languages:
+            for _, value in values(localizations.get(language, {})):
+                if "..." in value:
+                    errors.append(f"{name}: {language} value writes an ellipsis as three full stops (...), not …: {key!r}")
 
 # InfoPlist.strings. Every language has one with every key of the English
 # file, and the English permission copy matches Info.plist.
