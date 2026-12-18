@@ -512,6 +512,30 @@ struct SharedPlansScreen: View {
         } else if let primaryPlan {
             planScreen(planID: primaryPlan.id)
                 .id(primaryPlan.id)
+        } else if allActivePlans.isEmpty, currentUserID != nil, store.planListUnavailable {
+            // The list is unknown, not empty: never offer a first plan to
+            // someone whose plans just didn't load.
+            ContentUnavailableView {
+                Label {
+                    Text("Couldn't load your plans", tableName: "SharedPlans", comment: "Shared Plans tab when the plan list could not be fetched and none is stored")
+                } icon: {
+                    Image(systemName: "wifi.exclamationmark")
+                }
+            } description: {
+                Text("Check your connection and try again.", tableName: "SharedPlans")
+            } actions: {
+                Button {
+                    Task { await store.refresh() }
+                } label: {
+                    Text("Try Again", tableName: "SharedPlans")
+                }
+                .disabled(store.isRefreshing)
+                .accessibilityIdentifier("shared-plan-list-try-again")
+            }
+            .accessibilityIdentifier("shared-plan-list-unavailable")
+            .navigationTitle(Text("Shared Plans", tableName: "SharedPlans", comment: "Tab title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { planListToolbar }
         } else if allActivePlans.isEmpty {
             SharedPlanIntro(
                 isSignedIn: currentUserID != nil,

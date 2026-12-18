@@ -94,6 +94,10 @@ final class SharedPlanStore {
     private(set) var isDrainingOutbox = false
     private(set) var restWriteIssues: [UUID: String] = [:]
     var issueMessage: String?
+    /// The last plan list fetch failed while no plan is stored, so the list
+    /// is unknown, not empty: the tab says it couldn't load the plans
+    /// instead of inviting the member to make a first one.
+    private(set) var planListUnavailable = false
 
     @ObservationIgnored private let persistence: any SharedPlanPersisting
     @ObservationIgnored private let remote: any SharedPlanRemoteServicing
@@ -359,6 +363,7 @@ final class SharedPlanStore {
             var refreshIssue: String?
             let fetched = try await remote.fetchPlans()
             fetchedPlans = true
+            planListUnavailable = false
             let reinstated = fetched.compactMap { plan -> (
                 SharedPlan,
                 SharedPlanDocumentSnapshot
@@ -507,7 +512,7 @@ final class SharedPlanStore {
             // is no error: the Shared Plans screen restarts its refresh task
             // when the catalog opens during the first fetch.
             if plans.isEmpty, !SharedPlanErrorHandling.isCancellation(error) {
-                issueMessage = error.localizedDescription
+                planListUnavailable = true
             }
         }
         releaseAuthorityOperation()

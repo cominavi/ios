@@ -7183,6 +7183,42 @@
         }
       }
     },
+    "Couldn't load your plans" : {
+      "comment" : "Shared Plans tab when the plan list could not be fetched and none is stored",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load your plans"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランを読み込めませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜을 불러오지 못했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入計畫"
+          }
+        }
+      }
+    },
     "Couldn't make a link" : {
       "comment" : "People and Settings: the invite link could not be made",
       "localizations" : {
