@@ -251,7 +251,14 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P12-plan-decide-next", .sweepPlans, .after("P11-plan-decide-sheet"),
-            steps: [.tap(.id("decide-next")), .wait(.prefix("decide-choice-"))],
+            // The footer sits below the medium detent: a tap there lands
+            // on the board and dismisses the sheet.
+            steps: [
+                .dragSheetToTop(.id("decide-later")),
+                .scrollUntilVisible(.id("decide-next")),
+                .tap(.id("decide-next")),
+                .wait(.prefix("decide-choice-")),
+            ],
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
@@ -327,7 +334,9 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P23-plan-unsent-screen", .sweepPlans, .after("P22-plan-unsent"),
-            steps: [.tap(unsentNotice), .wait(.id("shared-plan-unsent"))],
+            // The notice's label is also the header subtitle, which takes
+            // the tap; the row's icon is only in the row.
+            steps: [.tap(.id("exclamationmark.icloud")), .wait(.id("shared-plan-unsent"))],
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
