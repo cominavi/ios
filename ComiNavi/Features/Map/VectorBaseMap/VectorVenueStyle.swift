@@ -582,7 +582,12 @@ enum VectorVenueStyle {
             "source": baseSourceID,
             "minzoom": 16.5,
             "metadata": [
-                "cominavi:filter": ["all", ["==", ["get", "class"], "facility"], ["!=", ["get", "facilityGroup"], "member"]],
+                // A stair, escalator or elevator opens the same callout
+                // and takes the same ring (cominavi/cominavi#110).
+                "cominavi:filter": [
+                    "all", ["in", ["get", "class"], ["literal", ["facility", "vertical"]]],
+                    ["!=", ["get", "facilityGroup"], "member"],
+                ],
                 "cominavi:level": "on",
                 selectionMetadataKey: "facility",
             ] as [String: Any],
