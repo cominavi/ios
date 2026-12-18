@@ -606,6 +606,8 @@ final class VectorBaseMapTests: XCTestCase {
         // MapLibre breaks after a hyphen: the station's name stays whole.
         XCTAssertEqual(VenueBaseMap.mapLabel("Kokusai-tenjijo Station"), "Kokusai\u{2011}tenjijo Station")
         XCTAssertEqual(VenueBaseMap.mapLabel("East 4-6"), "East 4-6")
+        // Korean writes the parenthesis without a space.
+        XCTAssertEqual(VenueBaseMap.mapLabel("국제전시장역(린카이선)"), "국제전시장역")
     }
 
     func testComposeFailsWithoutASite() throws {

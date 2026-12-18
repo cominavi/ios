@@ -76,8 +76,9 @@ enum VenueBaseMap {
     static func mapLabel(_ text: String) -> String {
         var text = joiningHyphenatedWords(text)
         guard text.count > mapLabelBreak else { return text }
-        // A full-width parenthesis (U+FF08) or a Latin one after a space.
-        for opener in ["\u{FF08}", " ("] {
+        // A full-width parenthesis (U+FF08), a Latin one after a space, or
+        // one right after a word, as Korean writes it: "국제전시장역(린카이선)".
+        for opener in ["\u{FF08}", " (", "("] {
             if let range = text.range(of: opener), range.lowerBound > text.startIndex {
                 text = String(text[..<range.lowerBound])
                 break
