@@ -119,7 +119,7 @@ enum BaselineSweepStates {
         BaselineState(
             "E09-explore-list", .sweepExplore, .after("E08-explore-view-options"),
             steps: [
-                .tap(.localized(en: "List", ja: "リスト", zhHans: "列表", zhHant: "清單", ko: "목록")),
+                .tap(.localized(en: "List", ja: "リスト", zhHans: "列表", zhHant: "清單", ko: "리스트")),
                 .wait(.id("explore-list")),
             ],
             mask: .none, layoutSensitive: true
