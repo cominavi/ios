@@ -116,14 +116,20 @@ final class LayoutGuardInspector {
             strings: strings,
             scrolledToEnd: state.id.hasSuffix("-end")
         ))
-        if configuration.accessibilityAudit {
-            findings += try clippedText(app)
-        }
-        let (kept, excused) = LayoutGuardAllowlist.split(findings, state: state.id)
-
+        // The shot shows the screen the tree describes: the clipped-text
+        // audit below steps the text size and back, and a view can show a
+        // frame of that change (cominavi/cominavi#110 PA14).
         let folder = configuration.engine.folder(language)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try BaselineShot(app).png.write(to: folder.appendingPathComponent(state.id + ".png"), options: .atomic)
+        if configuration.accessibilityAudit {
+            findings += try clippedText(app)
+            // A chained state goes on from this screen: let it come back
+            // to its text size first.
+            try settle(driver)
+        }
+        let (kept, excused) = LayoutGuardAllowlist.split(findings, state: state.id)
+
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try encoder.encode(tree).write(to: folder.appendingPathComponent(state.id + ".tree.json"), options: .atomic)
