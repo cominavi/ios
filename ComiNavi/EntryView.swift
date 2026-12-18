@@ -551,7 +551,7 @@ private struct AccountDeletionPendingView: View {
         ) {
             // The same title style as the catalog status and error surfaces.
             PhraseText(String(localized: "Deleting your account"))
-                .font(.focusedSurfaceTitle)
+                .focusedSurfaceTitleStyle()
                 .wrapsFully()
 
             if let issue {

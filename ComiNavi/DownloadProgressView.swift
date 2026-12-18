@@ -157,7 +157,7 @@ struct CatalogStatusSurface<Content: View>: View {
                 .foregroundStyle(Color.accentColor)
 
             PhraseText(title)
-                .font(.focusedSurfaceTitle)
+                .focusedSurfaceTitleStyle()
                 .foregroundStyle(.primary)
                 .wrapsFully()
                 .padding(.top, Spacing.small)
@@ -231,7 +231,7 @@ struct CatalogErrorSurface<Actions: View>: View {
     var body: some View {
         FocusedActionSurface(symbolName: symbolName, tint: .red) {
             PhraseText(title)
-                .font(.focusedSurfaceTitle)
+                .focusedSurfaceTitleStyle()
                 .foregroundStyle(.primary)
                 .wrapsFully()
 

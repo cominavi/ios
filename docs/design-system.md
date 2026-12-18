@@ -64,7 +64,10 @@ except in the documented exceptions below.
 `Font.focusedSurfaceTitle` (`.largeTitle`, rounded, bold) is the one
 non-system role. It is only the hero title of a one-message screen: a
 `FocusedActionSurface` ("Downloading catalog"), the Shared Plans intro, and
-the Delete Account sheet. It still scales with Dynamic Type.
+the Delete Account sheet. It still scales with Dynamic Type, up to AX2: use
+`focusedSurfaceTitleStyle()`, which stops it there, because at AX3 and larger
+one word such as "Downloading" is wider than an iPhone and breaks inside the
+word.
 
 Exceptions to Dynamic Type: map chrome that is drawn in map coordinates
 (`MapView`, `UnifiedBigSightMapView`), venue badges (`BigSightVenueBadge`), and

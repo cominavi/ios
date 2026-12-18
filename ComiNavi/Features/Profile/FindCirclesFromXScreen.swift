@@ -269,9 +269,13 @@ struct FindCirclesFromXScreen: View {
     /// says when they come back.
     private var nextActions: some View {
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            // At AX5 a chip on one line is wider than the column. The last
+            // choice lets its title wrap: a fixed chip made the summary wider
+            // than the page and cut it at the left (cominavi/cominavi#110 PA19).
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.small) { nextActionButtons }
-                VStack(alignment: .leading, spacing: 0) { nextActionButtons }
+                HStack(spacing: Spacing.small) { nextActionButtons(wraps: false) }
+                VStack(alignment: .leading, spacing: 0) { nextActionButtons(wraps: false) }
+                VStack(alignment: .leading, spacing: 0) { nextActionButtons(wraps: true) }
             }
             if let availableAt = search.availableAt {
                 Text(
@@ -286,7 +290,7 @@ struct FindCirclesFromXScreen: View {
     }
 
     @ViewBuilder
-    private var nextActionButtons: some View {
+    private func nextActionButtons(wraps: Bool) -> some View {
         Button {
             search.searchAgain()
         } label: {
@@ -294,7 +298,7 @@ struct FindCirclesFromXScreen: View {
                 .labelStyle(.titleAndIcon)
         }
         .buttonStyle(.chip(tone: .inset))
-        .fixedSize()
+        .fixedSize(horizontal: !wraps, vertical: true)
         .disabled(search.availableAt != nil || search.isSaving)
         .accessibilityIdentifier("x-search-again")
         // Another account can't be searched until the wait ends either.
@@ -305,7 +309,7 @@ struct FindCirclesFromXScreen: View {
                 .labelStyle(.titleAndIcon)
         }
         .buttonStyle(.chip(tone: .inset))
-        .fixedSize()
+        .fixedSize(horizontal: !wraps, vertical: true)
         .disabled(search.availableAt != nil || search.isSaving)
         .accessibilityIdentifier("x-search-change-account")
     }
