@@ -120,34 +120,6 @@
         }
       }
     },
-    "..." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…"
-          }
-        }
-      }
-    },
     "@%@" : {
       "localizations" : {
         "ja" : {
@@ -5110,7 +5082,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서클을 추가 중..."
+            "value" : "서클을 추가 중…"
           }
         },
         "zh-Hans" : {
@@ -6553,7 +6525,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계산 중..."
+            "value" : "계산 중…"
           }
         },
         "zh-Hans" : {
@@ -7315,7 +7287,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "즐겨찾기를 확인 중..."
+            "value" : "즐겨찾기를 확인 중…"
           }
         },
         "zh-Hans" : {
@@ -13780,7 +13752,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "인기 태그를 집계 중..."
+            "value" : "인기 태그를 집계 중…"
           }
         },
         "zh-Hans" : {
@@ -16135,7 +16107,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.ms를 연동 중..."
+            "value" : "Circle.ms를 연동 중…"
           }
         },
         "zh-Hans" : {
@@ -16275,7 +16247,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전체 장소를 불러오는 중..."
+            "value" : "전체 장소를 불러오는 중…"
           }
         },
         "zh-Hans" : {
@@ -16303,7 +16275,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서클을 불러오는 중..."
+            "value" : "서클을 불러오는 중…"
           }
         },
         "zh-Hans" : {
@@ -16331,7 +16303,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "필요한 충돌을 모두 로드 중입니다..."
+            "value" : "필요한 충돌을 모두 로드 중입니다…"
           }
         },
         "zh-Hans" : {
@@ -16359,7 +16331,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "장르의 색상 구분을 로드 중입니다..."
+            "value" : "장르의 색상 구분을 로드 중입니다…"
           }
         },
         "zh-Hans" : {
@@ -16443,7 +16415,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "장소 지도를 불러오는 중..."
+            "value" : "장소 지도를 불러오는 중…"
           }
         },
         "zh-Hans" : {
@@ -16471,7 +16443,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "장소 지도를 불러오는 중..."
+            "value" : "장소 지도를 불러오는 중…"
           }
         },
         "zh-Hans" : {
@@ -19129,7 +19101,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@를 열고 있습니다..."
+            "value" : "%@를 열고 있습니다…"
           }
         },
         "zh-Hans" : {
@@ -20558,7 +20530,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카탈로그를 준비 중입니다..."
+            "value" : "카탈로그를 준비 중입니다…"
           }
         },
         "zh-Hans" : {
@@ -20614,7 +20586,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일치한 서클을 준비 중입니다..."
+            "value" : "일치한 서클을 준비 중입니다…"
           }
         },
         "zh-Hans" : {
@@ -23126,7 +23098,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "저장 중..."
+            "value" : "저장 중…"
           }
         },
         "zh-Hans" : {
@@ -23154,7 +23126,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "최대 5,000개의 팔로우 계정을 확인하는 중입니다..."
+            "value" : "최대 5,000개의 팔로우 계정을 확인하는 중입니다…"
           }
         },
         "zh-Hans" : {
@@ -23509,41 +23481,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這個標籤內搜尋"
-          }
-        }
-      }
-    },
-    "Search..." : {
-      "comment" : "Search",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Search..."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "검색..."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜尋…"
           }
         }
       }
