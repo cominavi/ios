@@ -84,6 +84,20 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    /// C19 on the iPad: a menu picture in a carousel scrolls with the page
+    /// under the top tab bar, which lies outside the carousel.
+    func testACarouselPageUnderTheTabBarIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("ScrollView", frame: rect(0, 0, 400, 800), children: [
+                AuditNode("ScrollView", frame: rect(16, 39, 368, 500), children: [
+                    AuditNode("Button", "Menu picture 1 of 1", frame: rect(16, 39, 368, 500)),
+                ]),
+            ]),
+            AuditNode("Button", "Explore", frame: rect(160, 36, 64, 36)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     /// P32: the Inbox's "Today" header pins to the top of the list; the
     /// first row scrolls under it.
     func testAPinnedSectionHeaderIsNotAnOverlap() {

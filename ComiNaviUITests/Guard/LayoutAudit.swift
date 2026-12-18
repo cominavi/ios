@@ -288,6 +288,13 @@ enum LayoutAudit {
         let byPath = Dictionary(placed.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         /// The visible frame of an element's scroll view.
         func scrollArea(_ element: Placed) -> CGRect? { element.scroller.flatMap { byPath[$0]?.visible } }
+        /// The visible frames of every scroll view that holds an element: a
+        /// carousel's page also moves with the list around the carousel.
+        func scrollAreas(_ element: Placed) -> [CGRect] {
+            (0 ..< element.path.count).compactMap { byPath[Array(element.path.prefix($0))] }
+                .filter { scrollingTypes.contains($0.node.type) }
+                .map(\.visible)
+        }
         /// The nearest cell that holds an element.
         func cell(_ element: Placed) -> Placed? {
             (0 ..< element.path.count).reversed().lazy
@@ -358,7 +365,7 @@ enum LayoutAudit {
                 // edge (the callout over the compass) collides.
                 if a.scroller != b.scroller, !nested(a.scroller, b.scroller),
                    [(a, b), (b, a)].contains(where: { over, under in
-                       scrollArea(under).map { contains($0, over.visible) } ?? false
+                       scrollAreas(under).contains { contains($0, over.visible) }
                    }) {
                     let fixed = [a, b].first { $0.scroller == nil }
                     let moving = [a, b].first { $0.scroller != nil }
