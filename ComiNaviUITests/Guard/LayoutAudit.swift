@@ -135,6 +135,15 @@ enum LayoutAudit {
     /// Two marks collide when their drawn icons do, not their tap areas.
     static let markTapInset: CGFloat = 12
 
+    static func isGrabber(_ element: Placed) -> Bool {
+        element.node.type == "Button" && grabberLabels.contains(element.node.label)
+    }
+
+    /// The drawn pill of a grabber: the top 12 pt of its frame.
+    static func grabberPill(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: min(frame.height, 12))
+    }
+
     /// One scroll view is inside the other, or both are the same.
     static func nested(_ a: [Int]?, _ b: [Int]?) -> Bool {
         guard let a, let b else { return false }
@@ -306,6 +315,13 @@ enum LayoutAudit {
                 if a.isAncestor(of: b) || b.isAncestor(of: a) { continue }
                 let overlap = a.visible.intersection(b.visible)
                 guard !overlap.isNull, overlap.width >= overlapSlack, overlap.height >= overlapSlack else { continue }
+                // The sheet's grabber draws its pill at the top of a 24 pt
+                // tap area; a title under the pill is not under the grabber.
+                if [a, b].contains(where: isGrabber) {
+                    let pills = [a, b].map { isGrabber($0) ? grabberPill($0.visible) : $0.visible }
+                    let drawn = pills[0].intersection(pills[1])
+                    guard !drawn.isNull, drawn.width >= overlapSlack, drawn.height >= overlapSlack else { continue }
+                }
                 // The map moves under its chrome; its marks only collide
                 // with each other.
                 if a.inCanvas != b.inCanvas { continue }
@@ -503,13 +519,14 @@ enum LayoutAudit {
     /// the catalog ("East 1–3", "동 1–3홀", "东1–3馆", "東1–3館"); a hall
     /// character right before its number and without 館 is the raw value.
     /// Chinese writes 西 and 南 (and 東 in zh-Hant) too, so there only the
-    /// missing 館 or 馆 counts.
+    /// missing 館 or 馆 counts. A whole Japanese address ("1日目 西2ホール
+    /// あ01a", for staff and signs) is Japanese on purpose: ホール follows.
     static func japaneseHallName(in text: String, language: String) -> String? {
         let pattern: String
         switch language {
         case "ja": return nil
-        case "zh-Hans", "zh-Hant": pattern = #"[東西南][0-9][0-9–-]*(?![0-9–-]*[館馆])"#
-        default: pattern = #"[東西南][0-9][0-9–-]*"#
+        case "zh-Hans", "zh-Hant": pattern = #"[東西南][0-9][0-9–-]*(?![0-9–-]*[館馆ホ])"#
+        default: pattern = #"[東西南][0-9][0-9–-]*(?![0-9–-]*ホ)"#
         }
         guard let range = text.range(of: pattern, options: .regularExpression) else { return nil }
         return String(text[range])

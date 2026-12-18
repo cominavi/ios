@@ -169,6 +169,16 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    /// M29 on the iPad: the sheet's title stands under the grabber's tap
+    /// area, not under its pill.
+    func testATitleUnderTheGrabbersTapAreaIsNotAnOverlap() {
+        let tree = app([
+            AuditNode("Button", "Sheet Grabber", frame: rect(160, 457, 100, 24)),
+            AuditNode("StaticText", "柿の種一粒", frame: rect(152, 475, 116, 35)),
+        ])
+        XCTAssertEqual(findings(tree), [])
+    }
+
     /// M24 (all languages): the sheet's content scrolls under its grabber.
     func testSheetContentUnderTheGrabberIsNotAnOverlap() {
         let tree = app([
@@ -413,6 +423,9 @@ final class LayoutAuditTests: XCTestCase {
 
     func testAStringItsTranslationKeepsIsNotUntranslated() throws {
         let tree = app([AuditNode("StaticText", "Circle.ms", frame: rect(16, 100, 160, 22))])
+        // M23, M36: the whole Japanese address, for staff and signs.
+        let address = app([AuditNode("StaticText", "1日目 西2ホール あ01付近", frame: rect(16, 100, 200, 22))])
+        XCTAssertEqual(findings(address, language: "en", strings: try strings()), [])
         let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
         XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
     }
@@ -454,6 +467,9 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree, language: "zh-Hant", strings: try strings()).map(\.rule), [.untranslated])
         let simplified = app([AuditNode("StaticText", "西2馆", frame: rect(16, 100, 160, 22))])
         XCTAssertEqual(findings(simplified, language: "zh-Hans", strings: try strings()), [])
+        // M23, M36: the whole Japanese address, for staff and signs.
+        let address = app([AuditNode("StaticText", "1日目 西2ホール あ01付近", frame: rect(16, 100, 200, 22))])
+        XCTAssertEqual(findings(address, language: "en", strings: try strings()), [])
         let japanese = app([AuditNode("StaticText", "1日目 · 東123", frame: rect(16, 100, 160, 22))])
         XCTAssertEqual(findings(japanese, language: "ja", strings: try strings()), [])
     }

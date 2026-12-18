@@ -45,6 +45,11 @@ enum LayoutGuardAllowlist {
             reason: "a plan's note in the scenarios: people type it, the app never translates it"
         ),
         Entry(
+            rule: .untranslated, states: ["M07"], element: "Button \"", other: nil,
+            reason: "the venue menu's subtitle is the hall's catalog name, to match printed catalogs and signs "
+                + "(MapTopChromeView.venueMenuContent)"
+        ),
+        Entry(
             rule: .untranslated, states: [], element: "#issue-report-message", other: nil,
             reason: "the text a person types into a problem report"
         ),
