@@ -45,6 +45,10 @@ enum BaselineSweepStates {
 
     /// smycke, the first circle of Day 1 in Summer Run.
     static let firstCircle = BaselineSelector.id("circle:19016572")
+    /// Summer Run's board has loaded. The decide notice is the first row at
+    /// every text size; at AX5 the first circle is below the screen, and a
+    /// launch that waited for it timed out.
+    static var boardReady: BaselineSelector { decideNotice }
     /// smycke アクスタ: Yuki wants it and you are buying it.
     static let standRow = "item:19016572:edc9fec86a9b"
 
@@ -183,7 +187,7 @@ enum BaselineSweepStates {
 
     static let planStates: [BaselineState] = [
         BaselineState(
-            "P01-plan-board", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P01-plan-board", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             mask: .none, layoutSensitive: true,
             note: "Summer Run, Day 1: notices, lens bar, first rows"
         ),
@@ -204,7 +208,7 @@ enum BaselineSweepStates {
             mask: .none, settle: scrolled, layoutSensitive: true
         ),
         BaselineState(
-            "P05-plan-lens-to-buy", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P05-plan-lens-to-buy", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             steps: [.tap(.id("lens:toBuy"))],
             mask: .none, layoutSensitive: true
         ),
@@ -214,7 +218,7 @@ enum BaselineSweepStates {
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
-            "P07-plan-item-sheet", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P07-plan-item-sheet", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             steps: [
                 .scrollUntilVisible(.id(standRow)),
                 .tap(.id(standRow)),
@@ -234,7 +238,7 @@ enum BaselineSweepStates {
             mask: .none, settle: BaselineSettle(stableFor: 0.5, cap: 4), layoutSensitive: true
         ),
         BaselineState(
-            "P10-plan-tick-undo-toast", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P10-plan-tick-undo-toast", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             steps: [
                 .scrollUntilVisible(.id("\(standRow):tick")),
                 .tap(.id("\(standRow):tick")),
@@ -244,7 +248,7 @@ enum BaselineSweepStates {
             note: "Bought: the Undo toast over the board"
         ),
         BaselineState(
-            "P11-plan-decide-sheet", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P11-plan-decide-sheet", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             steps: [.tap(decideNotice), .wait(.id("decide-later"))],
             mask: .none, layoutSensitive: true,
             note: "Over-claimed, double-bought"
@@ -262,8 +266,8 @@ enum BaselineSweepStates {
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
-            "P13-plan-circle-screen", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
-            steps: [.tap(firstCircle), .wait(.id("shared-plan-circle-page"))],
+            "P13-plan-circle-screen", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
+            steps: [.scrollUntilVisible(firstCircle), .tap(firstCircle), .wait(.id("shared-plan-circle-page"))],
             mask: .none, layoutSensitive: true,
             note: "smycke in the plan: items, people"
         ),
@@ -277,7 +281,7 @@ enum BaselineSweepStates {
             mask: .none, layoutSensitive: true
         ),
         BaselineState(
-            "P15-plan-people", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P15-plan-people", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             steps: [.tap(.id("shared-plan-people")), .wait(.id("shared-plan-people-screen"))],
             mask: .none, layoutSensitive: true
         ),
@@ -313,7 +317,7 @@ enum BaselineSweepStates {
             mask: .none, settle: scrolled, layoutSensitive: true
         ),
         BaselineState(
-            "P20-plan-add-circles", .sweepPlans, .launch(plans("summer-run", ready: firstCircle)),
+            "P20-plan-add-circles", .sweepPlans, .launch(plans("summer-run", ready: boardReady)),
             steps: [
                 .scrollUntilVisible(.id("shared-plan-add-circles-button")),
                 .tap(.id("shared-plan-add-circles-button")),
@@ -323,12 +327,12 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P21-plan-no-lease", .sweepPlans,
-            .launch(plans("summer-run-no-lease", ready: firstCircle)),
+            .launch(plans("summer-run-no-lease", ready: boardReady)),
             mask: .none, layoutSensitive: true,
             note: "Editing off: the can't-edit notice"
         ),
         BaselineState(
-            "P22-plan-unsent", .sweepPlans, .launch(plans("summer-run-unsent", ready: firstCircle)),
+            "P22-plan-unsent", .sweepPlans, .launch(plans("summer-run-unsent", ready: boardReady)),
             steps: [.wait(unsentNotice, timeout: 30)],
             mask: .none, layoutSensitive: true
         ),
