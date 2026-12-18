@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -544,11 +545,18 @@ private final class ShinagakiExpandableText: UIView {
         // A label's own line breaking; a fresh paragraph style has none and
         // breaks Japanese differently from `Text`.
         style.lineBreakStrategy = .standard
-        label.attributedText = NSAttributedString(string: text, attributes: [
+        var attributes: [NSAttributedString.Key: Any] = [
             .font: UIFont.textStyle(.body),
             .foregroundColor: UIColor.label,
             .paragraphStyle: style,
-        ])
+        ]
+        // A Japanese post keeps Japanese glyphs and line breaks in every app
+        // language. In Korean the system otherwise sets it in a Korean font
+        // and breaks it early, inside a word (cominavi/cominavi#110).
+        if JapaneseText.isLikely(text) {
+            attributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] = "ja"
+        }
+        label.attributedText = NSAttributedString(string: text, attributes: attributes)
         label.numberOfLines = requiresExpansion ? 4 : 0
         label.lineBreakMode = .byTruncatingTail
         label.accessibilityIdentifier = "shinagaki-post-text-\(postID)"

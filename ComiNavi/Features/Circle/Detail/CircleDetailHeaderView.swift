@@ -127,8 +127,8 @@ final class CircleDetailHeaderView: UIView {
         let previous = self.content
         self.content = content
 
-        nameLabel.text = content.displayName
-        penNameLabel.text = content.penName
+        nameLabel.text = FullWidthLatin.folded(content.displayName)
+        penNameLabel.text = content.penName.map(FullWidthLatin.folded)
         penNameLabel.isHidden = content.penName == nil
         artwork.favoriteColor = content.favoriteColor
         artwork.accessibilityName = content.displayName

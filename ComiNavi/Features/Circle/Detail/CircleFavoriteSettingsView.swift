@@ -7,8 +7,7 @@ import UIKit
 final class CircleFavoriteSettingsSection: UICardSection, UITextViewDelegate {
     private let statusRow = FavoriteStatusRow()
     private let colorsTitle = UILabel()
-    private let colorsScroll = UIScrollView()
-    private let colorsStack = UIStackView()
+    private let colorsFlow = FavoriteColorFlowView()
     private var colorButtons: [BookmarkColor: FavoriteColorButton] = [:]
     private let noteTitle = UILabel()
     private let note = PrivateNoteView()
@@ -26,30 +25,18 @@ final class CircleFavoriteSettingsSection: UICardSection, UITextViewDelegate {
         colorsTitle.text = String(localized: "Label color")
         noteTitle.text = String(localized: "Private note")
 
-        colorsScroll.showsHorizontalScrollIndicator = false
-        colorsScroll.alwaysBounceVertical = false
-        colorsStack.axis = .horizontal
-        colorsStack.spacing = Spacing.small
-        colorsStack.alignment = .center
-        colorsStack.translatesAutoresizingMaskIntoConstraints = false
-        colorsScroll.addSubview(colorsStack)
-        NSLayoutConstraint.activate([
-            colorsStack.topAnchor.constraint(equalTo: colorsScroll.contentLayoutGuide.topAnchor),
-            colorsStack.bottomAnchor.constraint(equalTo: colorsScroll.contentLayoutGuide.bottomAnchor),
-            colorsStack.leadingAnchor.constraint(equalTo: colorsScroll.contentLayoutGuide.leadingAnchor),
-            colorsStack.trailingAnchor.constraint(equalTo: colorsScroll.contentLayoutGuide.trailingAnchor),
-            colorsScroll.frameLayoutGuide.heightAnchor.constraint(equalTo: colorsStack.heightAnchor),
-        ])
+        var buttons: [UIView] = []
         for color in BookmarkColor.selectableColors {
             let button = FavoriteColorButton(color: color)
             button.addAction(UIAction { [weak self] _ in self?.model?.selectColor(color) }, for: .touchUpInside)
             colorButtons[color] = button
-            colorsStack.addArrangedSubview(button)
+            buttons.append(button)
         }
+        colorsFlow.setItems(buttons)
 
         note.textView.delegate = self
 
-        let colors = Self.group(colorsTitle, colorsScroll)
+        let colors = Self.group(colorsTitle, colorsFlow)
         let noteGroup = Self.group(noteTitle, note)
         let column = UIStackView(arrangedSubviews: [statusRow, colors, noteGroup])
         column.axis = .vertical
@@ -99,6 +86,8 @@ final class CircleFavoriteSettingsSection: UICardSection, UITextViewDelegate {
         for (color, button) in colorButtons {
             button.update(label: labels.customLabels[color], isSelected: selected == color)
         }
+        // A custom label widens its button.
+        colorsFlow.itemsDidResize()
         // Typing changes the memo; only a change from elsewhere (a load)
         // replaces the text under the caret.
         if !note.textView.isFirstResponder, note.textView.text != model.memo {
@@ -130,6 +119,75 @@ final class CircleFavoriteSettingsSection: UICardSection, UITextViewDelegate {
     }
 }
 
+// MARK: - Color buttons
+
+/// The label colors in rows that wrap, 8 pt apart: a custom label widens
+/// its button, and on a narrow screen a scrolling row hid the last colors
+/// with no sign that more were there. Each button pads itself to a 44 pt
+/// target, so rows have no gap.
+@MainActor
+private final class FavoriteColorFlowView: UIView {
+    private var items: [UIView] = []
+    private var lastHeight: CGFloat = -1
+
+    func setItems(_ items: [UIView]) {
+        self.items.forEach { $0.removeFromSuperview() }
+        self.items = items
+        for item in items {
+            item.translatesAutoresizingMaskIntoConstraints = true
+            addSubview(item)
+        }
+        itemsDidResize()
+    }
+
+    func itemsDidResize() {
+        invalidateIntrinsicContentSize()
+        setNeedsLayout()
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: arrangement(width: bounds.width).height)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let (height, frames) = arrangement(width: bounds.width)
+        for (item, frame) in zip(items, frames) {
+            item.frame = frame
+        }
+        if height != lastHeight {
+            lastHeight = height
+            invalidateIntrinsicContentSize()
+        }
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        itemsDidResize()
+    }
+
+    private func arrangement(width: CGFloat) -> (height: CGFloat, frames: [CGRect]) {
+        guard width > 0 else { return (items.isEmpty ? 0 : HitArea.minimum, []) }
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for item in items {
+            var size = item.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+            size.width = min(size.width, width)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + Spacing.small
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (y + rowHeight, frames)
+    }
+}
+
 // MARK: - Status row
 
 /// The star, "Saved to favorites" with its explanation, and the selected
@@ -139,7 +197,7 @@ private final class FavoriteStatusRow: UIView {
     private let star = UIImageView(image: LucideIcon.uiImage(for: "star.fill"))
     private let title = UILabel()
     private let subtitle = UILabel()
-    private let badge = FavoriteColorBadge(size: .compact, fillsMaxWidth: true)
+    private let badge = FavoriteColorBadge(size: .compact)
     private var starSize: NSLayoutConstraint!
     private var badgeBaseline: NSLayoutConstraint?
     private var textTrailingToEdge: NSLayoutConstraint!
@@ -257,16 +315,12 @@ final class FavoriteColorBadge: UIView {
     }
 
     private let badgeSize: Size
-    /// A label badge takes its full 140 pt where a row offers it, as
-    /// `.frame(maxWidth: 140)` does; otherwise it fits its text.
-    private let fillsMaxWidth: Bool
     private let label = UILabel()
     private let stroke = CAShapeLayer()
     private var hasText = false
 
-    init(size: Size, fillsMaxWidth: Bool = false) {
+    init(size: Size) {
         badgeSize = size
-        self.fillsMaxWidth = fillsMaxWidth
         super.init(frame: .zero)
         label.font = .textStyle(badgeSize.textStyle, weight: .semibold)
         label.adjustsFontForContentSizeCategory = true
@@ -318,8 +372,10 @@ final class FavoriteColorBadge: UIView {
     override var intrinsicContentSize: CGSize {
         guard hasText else { return CGSize(width: circleHeight, height: circleHeight) }
         let text = label.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
-        // One line, cut at the tail beyond 140 pt.
-        let width = fillsMaxWidth ? 140 : min(140, text.width + 2 * padding)
+        // One line, cut at the tail beyond 140 pt. A badge fits its text:
+        // a full 140 pt beside "Saved to favorites" squeezed the title into
+        // three lines on a narrow screen.
+        let width = min(140, text.width + 2 * padding)
         return CGSize(width: width, height: max(circleHeight, text.height))
     }
 

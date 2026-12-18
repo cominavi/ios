@@ -396,13 +396,23 @@ struct CircleDetailView: View {
 
     private var externalLinks: [CircleExternalLink] {
         var seen: Set<String> = []
+        var hasCirclemsLink = false
         return circles.flatMap { member in
             CircleExternalLinkNormalizer.links(
                 circle: member,
                 extensionRecord: extensionsByCircleID[member.id],
                 enrichmentProfileURL: details?.enrichment?.primaryPost?.authorProfileURL
             )
-        }.filter { seen.insert($0.id).inserted }
+        }.filter { link in
+            // A combined space (a+b) is one circle with a Circle.ms page per
+            // space: two chips that both say "Circle.ms" read as a mistake,
+            // so the first space's page stands for both.
+            if link.kind == .circlems {
+                guard !hasCirclemsLink else { return false }
+                hasCirclemsLink = true
+            }
+            return seen.insert(link.id).inserted
+        }
     }
 
     private func xProfile(from links: [CircleExternalLink]) -> CircleXProfile? {

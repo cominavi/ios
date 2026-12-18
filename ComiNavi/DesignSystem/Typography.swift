@@ -80,6 +80,60 @@ enum NonBreaking {
     }
 }
 
+/// Tells Japanese text from other text, to set it with Japanese glyphs and
+/// line breaks in an app language that is not Japanese.
+enum JapaneseText {
+    /// True when the text has kana and no Hangul. Kanji alone can be
+    /// Chinese, so it does not count.
+    static func isLikely(_ text: String) -> Bool {
+        var hasKana = false
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x1100...0x11FF, 0x3130...0x318F, 0xAC00...0xD7AF:
+                return false
+            case 0x3041...0x309F, 0x30A0...0x30FF, 0x31F0...0x31FF, 0xFF66...0xFF9F:
+                hasKana = true
+            default:
+                break
+            }
+        }
+        return hasKana
+    }
+}
+
+/// Full-width Latin letters, digits and punctuation (Ｕ+FF01–FF5E) as
+/// their ASCII forms, for display. A name typed as "ｃｏｌｏｒｆｕｌ　ｒａｂｂｉｔｓ"
+/// is drawn letter-spaced, and the line breaker may break it between any two
+/// letters, as it does CJK text; folded, it wraps at its spaces. An
+/// ideographic space between two folded characters becomes a space. Kana,
+/// kanji and the full-width forms of other scripts stay. Display only:
+/// search and copy the original string.
+enum FullWidthLatin {
+    static func folded(_ text: String) -> String {
+        let scalars = Array(text.unicodeScalars)
+        guard scalars.contains(where: { (0xFF01...0xFF5E).contains($0.value) }) else { return text }
+        func fold(_ scalar: Unicode.Scalar) -> Unicode.Scalar {
+            (0xFF01...0xFF5E).contains(scalar.value)
+                ? Unicode.Scalar(scalar.value - 0xFEE0) ?? scalar
+                : scalar
+        }
+        func isFoldedLatin(_ index: Int) -> Bool {
+            guard scalars.indices.contains(index) else { return false }
+            let value = fold(scalars[index]).value
+            return (0x21...0x7E).contains(value)
+        }
+        var result = String.UnicodeScalarView()
+        for (index, scalar) in scalars.enumerated() {
+            if scalar.value == 0x3000, isFoldedLatin(index - 1), isFoldedLatin(index + 1) {
+                result.append(" ")
+            } else {
+                result.append(fold(scalar))
+            }
+        }
+        return String(result)
+    }
+}
+
 extension Text {
     /// A text view that never breaks inside `unit`. See `NonBreaking.unit(_:)`.
     init(nonBreaking unit: String) {
