@@ -15669,6 +15669,41 @@
         }
       }
     },
+    "The plan on this iPad goes back to what everyone else sees. Export a copy first if you might need them." : {
+      "comment" : "Unsent Changes: what discarding does",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plan on this iPad goes back to what everyone else sees. Export a copy first if you might need them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPadのプランは、ほかのメンバーが見ている内容に戻ります。あとで必要になりそうなら、先にコピーを書き出してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPad의 플랜이 다른 멤버가 보는 내용으로 돌아가요. 나중에 필요할 수도 있다면 먼저 사본을 내보내세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPad 上的计划会恢复成其他成员看到的样子。如果之后可能还要用，请先导出副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPad 上的計畫會恢復成其他成員看到的樣子。如果之後可能還要用，請先匯出副本"
+          }
+        }
+      }
+    },
     "The plan on this iPhone goes back to what everyone else sees. Export a copy first if you might need them." : {
       "comment" : "Unsent Changes: what discarding does",
       "localizations" : {
@@ -15770,6 +15805,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些更改未能傳送，儲存副本即可留存"
+          }
+        }
+      }
+    },
+    "These changes didn't reach your friends. This iPad still has them." : {
+      "comment" : "Unsent Changes: what happened",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These changes didn't reach your friends. This iPad still has them."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この変更はメンバーに届きませんでした。このiPadには残っています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 변경은 멤버에게 전달되지 않았어요. 이 iPad에는 남아 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些更改未送达成员，这台 iPad 上仍保留着"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些更改未送達成員，這台 iPad 上仍保留著"
           }
         }
       }
@@ -15914,6 +15984,41 @@
         }
       }
     },
+    "This iPad has %@ changes your friends can't see yet. Go online to share them before you make more." : {
+      "comment" : "Unsent Changes: too many changes are waiting to be sent",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPad has %@ changes your friends can't see yet. Go online to share them before you make more."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPadに、まだメンバーに届いていない変更が%@件あります。続けるには、オンラインにして共有してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPad에 아직 멤버에게 전달되지 않은 변경이 %@개 있어요. 더 바꾸기 전에 온라인에 연결해서 공유해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPad 有 %@ 项更改成员还看不到。请先联网共享，再继续修改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPad 有 %@ 項更改成員還看不到。請先連線共享，再繼續修改"
+          }
+        }
+      }
+    },
     "This iPhone has %@ changes your friends can't see yet. Go online to share them before you make more." : {
       "comment" : "Unsent Changes: too many changes are waiting to be sent",
       "localizations" : {
@@ -15945,6 +16050,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台 iPhone 有 %@ 項更改成員還看不到。請先連線共享，再繼續修改"
+          }
+        }
+      }
+    },
+    "This iPad's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes." : {
+      "comment" : "Unsent Changes: the copy cannot be repaired",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPad's copy of the plan can't be matched with everyone else's. Export a copy to keep your changes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPadのプランを、ほかのメンバーのプランと合わせられません。変更を残すにはコピーを書き出してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPad의 플랜을 다른 멤버의 플랜과 맞출 수 없어요. 변경을 남겨 두려면 사본을 내보내세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPad 上的计划无法与其他成员的对上。要保留你的更改，请导出副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPad 上的計畫無法與其他成員的對上。要保留你的更改，請匯出副本"
           }
         }
       }
