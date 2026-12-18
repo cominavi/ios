@@ -131,4 +131,11 @@ enum SharedPlanInviteLink {
             comment: "Text shared with an invite link; the argument is the plan name"
         )
     }
+
+    /// The one text item that the share sheet sends: the message, then the
+    /// link on its own line. A URL item beside a message is two items, and
+    /// Copy keeps only the message, so the link is lost.
+    static func shareText(planName: String, url: URL) -> String {
+        message(planName: planName) + "\n" + url.absoluteString
+    }
 }

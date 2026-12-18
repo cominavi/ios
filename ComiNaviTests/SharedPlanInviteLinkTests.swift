@@ -15,6 +15,15 @@ final class SharedPlanInviteLinkTests: XCTestCase {
 
     private let lastDay = DateComponents(year: 2026, month: 8, day: 12)
 
+    /// One text item: Copy in the share sheet keeps only the text items, so
+    /// the link must be inside the text.
+    func testShareTextIsTheMessageAndThenTheLink() {
+        let url = URL(string: "https://cominavi.net/join/tok1")!
+        let text = SharedPlanInviteLink.shareText(planName: "分点锅", url: url)
+        XCTAssertEqual(text, SharedPlanInviteLink.message(planName: "分点锅") + "\nhttps://cominavi.net/join/tok1")
+        XCTAssertTrue(text.contains("分点锅"))
+    }
+
     func testUntilTheEventEndsIsTheEndOfTheDayAfterTheLastDayInTokyo() {
         let now = date(2026, 7, 20, 15)
         XCTAssertEqual(
