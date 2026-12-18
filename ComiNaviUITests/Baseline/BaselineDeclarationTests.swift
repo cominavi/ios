@@ -8,7 +8,8 @@ final class BaselineDeclarationTests: XCTestCase {
     func testStateDeclarationsAreConsistent() throws {
         let ids = BaselineCatalog.all.map(\.id)
         XCTAssertEqual(
-            ids.count - BaselineMapSweepStates.all.count + BaselineMapStates.dropped.count, 77,
+            ids.count - BaselineMapSweepStates.all.count - BaselineSweepStates.all.count
+                + BaselineMapStates.dropped.count, 77,
             "docs/uikit-baseline.md lists 77 states; a dropped state is listed in `dropped`"
         )
         for id in BaselineMapStates.dropped {
@@ -16,7 +17,7 @@ final class BaselineDeclarationTests: XCTestCase {
         }
         XCTAssertEqual(Set(ids).count, ids.count, "duplicate state ids")
         for state in BaselineCatalog.all {
-            XCTAssertNotNil(state.id.range(of: #"^[MC]\d\d-[a-z0-9-]+$"#, options: .regularExpression), state.id)
+            XCTAssertNotNil(state.id.range(of: #"^[MCEP]\d\d-[a-z0-9-]+$"#, options: .regularExpression), state.id)
             if case .after(let parent) = state.start {
                 XCTAssertNotNil(BaselineCatalog.state(parent), "\(state.id) continues after unknown \(parent)")
             }

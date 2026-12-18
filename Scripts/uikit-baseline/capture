@@ -41,6 +41,7 @@
 #                            own; the script boots it but never deletes it.
 #   COMINAVI_BASELINE_ROOT   parent of the default output folders
 #   COMINAVI_BASELINE_DERIVED  DerivedData (default: build/BaselineDerivedData)
+#   COMINAVI_TEST_PACKAGES   resolved Swift packages (default: build/SourcePackages)
 #   COMINAVI_BASELINE_WATCHDOG seconds the build, and each appearance's test
 #                            run, may take before it is stopped (default 7200)
 #   DEVELOPER_DIR            Xcode to use (default: the newest in /Applications)
@@ -147,7 +148,7 @@ run_dir="${out}/_runs/${stamp}"
 mkdir -p "${run_dir}"
 
 derived="${COMINAVI_BASELINE_DERIVED:-${root}/build/BaselineDerivedData}"
-packages="${root}/build/SourcePackages"
+packages="${COMINAVI_TEST_PACKAGES:-${root}/build/SourcePackages}"
 common=(
   -project ComiNavi.xcodeproj
   -scheme ComiNavi

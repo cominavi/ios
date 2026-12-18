@@ -455,7 +455,16 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
 
         func galleryLayoutRestColumns(for arrangements: ExploreGalleryArrangements) -> Int {
             let widthClass = densityClass(for: arrangements)
-            let columns = arrangements.clamped(parent.model.galleryColumnChoices[widthClass] ?? widthClass)
+            var choice = parent.model.galleryColumnChoices[widthClass]
+            #if DEBUG
+            // Screenshots of every column count without a pinch, which the
+            // iPhone Duo simulator cannot send (cominavi/cominavi#110).
+            if choice == nil {
+                let forced = UserDefaults.standard.integer(forKey: "cominavi-ui-testing-explore-columns")
+                if forced > 0 { choice = forced }
+            }
+            #endif
+            let columns = arrangements.clamped(choice ?? widthClass)
             collectionView?.accessibilityValue = String(localized: "\(columns) columns")
             // New arrangements at rest (the first layout among them): the
             // covers a pinch from here shows load a moment later.

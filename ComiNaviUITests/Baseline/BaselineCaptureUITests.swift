@@ -60,6 +60,12 @@ final class BaselineCaptureUITests: XCTestCase {
     func testCircleLoading() throws { try capture(.circleLoading) }
 
     @MainActor
+    func testSweepExplore() throws { try capture(.sweepExplore) }
+
+    @MainActor
+    func testSweepPlans() throws { try capture(.sweepPlans) }
+
+    @MainActor
     private func capture(_ group: BaselineGroup) throws {
         let engine = BaselineEngine(configuration: configuration)
         try engine.run(group)
