@@ -206,24 +206,54 @@ final class MapSearchPanelView: MapPassthroughView, UITextFieldDelegate {
     func limit(toBottom bottom: CGFloat?, in view: UIView) {
         guard let bottom, !results.isHidden else {
             results.heightLimit = .greatestFiniteMagnitude
-            goToSpace.isHidden = false
+            showGoToSpace(true)
             return
         }
-        // The results' top and the button's fitting height do not change
-        // with the results' height, so the limit does not feed back.
+        // The results' top and the button's height do not change with the
+        // results' height or the button's visibility, so the limit does not
+        // feed back.
         let resultsTop = results.convert(CGPoint.zero, to: view).y
-        let button = goToSpace.systemLayoutSizeFitting(
-            CGSize(width: stack.bounds.width, height: 0),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        ).height
+        let button = goToSpaceHeight()
         let room = bottom - resultsTop - stack.spacing - button
         // Below about two rows (the largest text sizes, where the button
         // wraps to several lines, or over the keyboard), the results take
         // the room and the button waits: the results matter more.
         let fits = room >= Self.minimumResultsHeight
         results.heightLimit = max(0, fits ? room : bottom - resultsTop)
-        goToSpace.isHidden = !fits
+        showGoToSpace(fits)
+    }
+
+    /// The button's height at the stack's width and the text size. A hidden
+    /// button measures short (44 pt where it shows 145 pt at XXXL), so the
+    /// height it had while shown is kept. With the short measure the button
+    /// showed and hid again on every layout pass, and the main thread never
+    /// rested (cominavi/cominavi#110 g9).
+    private func goToSpaceHeight() -> CGFloat {
+        let key = GoToSpaceSize(
+            width: stack.bounds.width.rounded(),
+            category: traitCollection.preferredContentSizeCategory
+        )
+        if goToSpace.isHidden, let height = goToSpaceHeights[key] { return height }
+        let height = goToSpace.systemLayoutSizeFitting(
+            CGSize(width: stack.bounds.width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        if !goToSpace.isHidden { goToSpaceHeights[key] = height }
+        return height
+    }
+
+    private struct GoToSpaceSize: Hashable {
+        let width: CGFloat
+        let category: UIContentSizeCategory
+    }
+
+    private var goToSpaceHeights: [GoToSpaceSize: CGFloat] = [:]
+
+    /// A stack view lays out its arranged subviews again on each visibility
+    /// change, so the button changes only when it must.
+    private func showGoToSpace(_ shows: Bool) {
+        if goToSpace.isHidden == shows { goToSpace.isHidden = !shows }
     }
 
     private static let minimumResultsHeight: CGFloat = 120
