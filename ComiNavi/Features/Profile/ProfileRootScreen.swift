@@ -132,8 +132,6 @@ struct ProfileRootScreen: View {
             Section {
                 NavigationLink {
                     StorageScreen(catalogLibrary: catalogLibrary)
-                        // Storage is the page that changes what is stored.
-                        .onDisappear { Task { await loadStorage() } }
                 } label: {
                     LabeledContent {
                         if let storageBytes {
@@ -159,7 +157,10 @@ struct ProfileRootScreen: View {
             await loadPlanNotifications()
         }
         .task {
-            if storageBytes == nil { await loadStorage() }
+            // Every time the root shows: the app keeps writing (the catalog,
+            // its images), and a value read once at launch was a fraction
+            // of the Storage page's (cominavi/cominavi#110).
+            await loadStorage()
             let account = profileStore.profile?.id ?? ""
             guard accountLoadedFor != account else { return }
             accountLoadedFor = account
@@ -597,8 +598,9 @@ struct ProfileRootScreen: View {
         }
     }
 
-    /// Walks the app's files, so it runs when the page first shows, after
-    /// Storage closes and on pull to refresh.
+    /// Walks the app's files off the main actor, each time the page shows
+    /// (after Storage closes too), on return to the app and on pull to
+    /// refresh.
     private func loadStorage() async {
         let storage = StorageModel()
         await storage.load()

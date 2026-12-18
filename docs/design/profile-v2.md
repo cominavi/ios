@@ -78,7 +78,7 @@ Measurements for iPhone 17 Pro (402 × 874 pt) at the default text size; also ch
 | | | Color Labels / 色ラベル | `tag` | — | push §4.10 |
 | 6 | General / 一般 | Check Clipboard for Links / コピーしたリンクを確認 | `doc.on.clipboard` | `Toggle` | — |
 | | | Open a Copied Link / コピーしたリンクを開く | `link` | the system Paste control: "Paste" in the accent colour on a grey capsule, as tall as the switch above, with a 44 pt hit area; while the clipboard holds no text only the word dims and the capsule stays; from xxxLarge text the capsule goes under the title | pastes and opens the location link |
-| 7 | — | Storage / ストレージ | `internaldrive` | "1.4 GB" | push §4.12 |
+| 7 | — | Storage / ストレージ | `internaldrive` | "1.4 GB", the Storage page's total, measured again each time the root shows | push §4.12 |
 | 8 | Support / サポート | Report a Problem / 問題を報告 | `exclamationmark.bubble` | — | sheet (existing `IssueReportScreen`) |
 | | | Privacy Policy / プライバシーポリシー | `hand.raised` | `arrow.up.right` | `Link` to the web page |
 | | | Licenses / ライセンス | `doc.text` | chevron | push §4.13 |
@@ -148,7 +148,7 @@ Push. Inline title "Account" / 「アカウント」. `List`, inset grouped. The
 
 **Name**:
 
-- The row is the label "Name" and a one-line field side by side, trailing-aligned, at every length; at accessibility sizes the field goes under the label. The row never changes shape while typing.
+- The row is the label "Name" and a one-line field side by side, trailing-aligned, at every length; at accessibility sizes the field goes under the label. The row never changes shape while typing. Focus puts the caret after the name, wherever the tap landed in the row, so typing never goes in front of it.
 - Saves when the field loses focus, Return included, and when Account closes with the keyboard up (Back, another tab), once, if the person typed and the name is valid. A name that can't be saved when the page closes is said in a toast, "Your name wasn't changed" / 「名前は変更されませんでした」 with the reason, since the footer is gone; an emptied field keeps the saved name, which it showed as its placeholder. A field left empty or whitespace-only when focus leaves goes back to the saved name, and the footer shows "Enter a name." / 「名前を入力してください。」 in red until the person types again; restoring the field and the saved name arriving never clear it (`ProfileNameEditor`). A name over 80 characters when focus leaves also goes back, with "Use 80 characters or fewer.".
 - Up to 80 characters. Above 60, the footer shows a counter "64/80" (`.footnote.monospacedDigit()` secondary) at the trailing end of the footer's one line, on the same baseline as the hint or the message; red above 80 with "Use 80 characters or fewer." / 「80文字以内で入力してください。」; Return does nothing while it is over: SwiftUI ends editing on Return, so the field takes the focus straight back and keeps the text (`ProfileNameUITests`). These messages come from a profile error type, never `SharedPlanError` (audit E1).
 - Esc on a hardware keyboard restores the saved name.

@@ -150,9 +150,15 @@ struct FavoriteMapPDFCircle: Identifiable, Sendable {
 struct FavoriteMapPDFHall: Identifiable, Sendable {
     var id: CatalogMapScene.ID { scene.id }
 
+    /// The catalog's hall name (東123).
     let name: String
     let scene: CatalogMapScene
     let circles: [FavoriteMapPDFCircle]
+
+    /// The hall in the app's language ("East 1–3"), as the map and the
+    /// other Profile pages name it; the catalog name mixed Japanese into
+    /// the other languages (cominavi/cominavi#110).
+    var displayName: String { BigSightVenue.localizedHallName(forCatalogName: name) }
 
     var groupedCircles: [(color: BookmarkColor, label: String, circles: [FavoriteMapPDFCircle])] {
         BookmarkColor.selectableColors.compactMap { color in
@@ -413,7 +419,7 @@ enum FavoriteMapPDFRenderer {
         pageNumber: Int,
         pageCount: Int
     ) {
-        let title = "\(document.eventTitle) · \(String(localized: "Day \(hall.scene.id.day)")) · \(hall.name)"
+        let title = "\(document.eventTitle) · \(String(localized: "Day \(hall.scene.id.day)")) · \(hall.displayName)"
         drawText(
             title,
             in: CGRect(x: horizontalMargin, y: 17, width: 590, height: 23),
@@ -874,7 +880,7 @@ struct FavoriteMapPDFScreen: View {
                 } header: {
                     // Each unit stays whole; the line can break at " · ".
                     Text(
-                        "\(NonBreaking.spaces(String(localized: "Day \(hall.scene.id.day)"))) · \(NonBreaking.spaces(hall.name))"
+                        "\(NonBreaking.spaces(String(localized: "Day \(hall.scene.id.day)"))) · \(NonBreaking.spaces(hall.displayName))"
                     )
                 }
             }

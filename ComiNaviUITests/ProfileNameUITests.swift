@@ -54,12 +54,14 @@ final class ProfileNameUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("ko")
-        // Where the cursor landed decides where "ko" went, so the test
-        // reads the name back instead of assuming it.
+        // Focus puts the caret after the name, so typing appends
+        // (cominavi/cominavi#110 PA1: it went in front of the name).
         let typed = try XCTUnwrap(field.value as? String)
-        XCTAssertNotEqual(typed, "Mika")
+        XCTAssertEqual(typed, "Mikako")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // The system back button, in the navigation bar or in the floating
+        // chrome of a narrow display such as the iPhone Duo's.
+        app.buttons["BackButton"].firstMatch.tap()
 
         XCTAssertTrue(account.waitForExistence(timeout: 10))
         let saved = expectation(
