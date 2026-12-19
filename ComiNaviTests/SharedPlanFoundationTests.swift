@@ -327,6 +327,27 @@ final class SharedPlanFoundationTests: XCTestCase {
     }
 
     @MainActor
+    func testDraftReadFailureKeepsBoardVisibleAndRetriesOnReload() async throws {
+        let persistence = FaultInjectingSharedPlanPersistence()
+        let plan = makePlan(id: UUID().uuidString.lowercased())
+        let document = try SharedPlanAutomergeDocument(
+            fixturePlanID: plan.id, comiketNo: plan.comiketNo, replicaID: UUID()
+        )
+        try await persistence.saveBootstrappedPlan(
+            plan, document: await document.snapshot(pendingOperationIDs: []), removingWriteID: nil
+        )
+        let store = SharedPlanStore(persistence: persistence, actorUserID: { "user-1" })
+        await store.load()
+        await persistence.setDraftReadFailure(true)
+        await store.loadBoard(planID: plan.id)
+        XCTAssertNotNil(store.board(planID: plan.id, me: "user-1"))
+        XCTAssertNil(store.memoDraftsByPlanID[plan.id])
+        await persistence.setDraftReadFailure(false)
+        await store.loadBoard(planID: plan.id)
+        XCTAssertEqual(store.memoDraftsByPlanID[plan.id], [])
+    }
+
+    @MainActor
     func testMemoDraftCommitIsAtomicAndExactRetryCannotAuthorDuplicateOperation()
         async throws
     {
@@ -4637,8 +4658,13 @@ private actor FaultInjectingSharedPlanPersistence: SharedPlanPersisting {
     func loadNotificationReadIntents() async throws -> [String] {
         try await base.loadNotificationReadIntents()
     }
+    private var failDraftReads = false
+
+    func setDraftReadFailure(_ fail: Bool) { failDraftReads = fail }
+
     func loadMemoDrafts(planID: String) async throws -> [SharedPlanMemoDraft] {
-        try await base.loadMemoDrafts(planID: planID)
+        if failDraftReads { throw SharedPlanError.persistenceFailed }
+        return try await base.loadMemoDrafts(planID: planID)
     }
     func loadMemberLists() async throws -> [String: [SharedPlanMember]] {
         try await base.loadMemberLists()

@@ -1326,7 +1326,58 @@ final class SharedPlanSyncTransportTests: XCTestCase {
     }
 
     @MainActor
+    func testRetryNeverDropsAnUnknownPeerDependencyBesideTheServerHead() async throws {
+        let plan = makePlan(id: UUID().uuidString.lowercased())
+        let server = try SharedPlanAutomergeDocument(
+            fixturePlanID: plan.id, comiketNo: plan.comiketNo, replicaID: UUID()
+        )
+        let local = try SharedPlanAutomergeDocument(data: await server.save(), replicaID: UUID())
+        let peer = try SharedPlanAutomergeDocument(data: await server.save(), replicaID: UUID())
+        let pending = UUID()
+        for (index, document) in [server, peer].enumerated() {
+            let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: plan.comiketNo, wcID: index + 1))
+            try await document.addCircle(key, operationID: UUID(), actorUserID: "peer", authoredAt: Date())
+            try await local.merge(document.save())
+        }
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: plan.comiketNo, wcID: 3))
+        try await local.addCircle(key, operationID: pending, actorUserID: "me", authoredAt: Date())
+        let original = await local.snapshot(
+            pendingOperationIDs: [pending], syncIssue: .rejectedLocalChanges(supportCode: "SP-OP-302")
+        )
+        let persistence = InMemorySharedPlanPersistence()
+        try await persistence.saveBootstrappedPlan(plan, document: original, removingWriteID: nil)
+        let bootstrap = SharedPlanSyncBootstrap(
+            v: 1, document: await server.save().base64URLEncodedString, heads: await server.heads()
+        )
+        let store = SharedPlanStore(
+            persistence: persistence,
+            remote: RebootstrapSharedPlanRemoteStub(plan: plan, bootstrap: bootstrap),
+            actorUserID: { "me" }
+        )
+        await store.load()
+        do {
+            try await store.rebaseUnsyncedContent(planID: plan.id)
+            XCTFail("Missing peer history must leave the branch recoverable")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .revisionConflict)
+        }
+        let persisted = try await persistence.loadDocument(planID: plan.id)
+        XCTAssertEqual(persisted?.document, original.document)
+        XCTAssertEqual(persisted?.pendingOperationIDs, [pending])
+    }
+
+    @MainActor
     func testRetryMergesPeerEditsInsteadOfReplayingOffsetsOnNewText() async throws {
+        try await verifyMemoRebuild(after: .rejectedLocalChanges(supportCode: "SP-OP-302"))
+    }
+
+    @MainActor
+    func testCompactionRecoveryDoesNotReplayOffsetsOnNewText() async throws {
+        try await verifyMemoRebuild(after: .compactionRequired)
+    }
+
+    @MainActor
+    private func verifyMemoRebuild(after issue: SharedPlanSyncIssue) async throws {
         let plan = makePlan(id: UUID().uuidString.lowercased())
         let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: plan.comiketNo, wcID: 42))
         let server = try SharedPlanAutomergeDocument(
@@ -1347,7 +1398,7 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             plan,
             document: await local.snapshot(
                 pendingOperationIDs: [first, second],
-                syncIssue: .rejectedLocalChanges(supportCode: "SP-OP-302")
+                syncIssue: issue
             ),
             removingWriteID: nil
         )

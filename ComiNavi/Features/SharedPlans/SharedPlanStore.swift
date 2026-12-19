@@ -2301,6 +2301,7 @@ final class SharedPlanStore {
         memoDraftsByPlanID[planID]?.removeAll {
             $0.replicaID == currentSnapshot.replicaID
         }
+        memoDraftsByPlanID[planID] = memoDraftsByPlanID[planID] ?? []
         memoDraftsLoadedPlanIDs.insert(planID)
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
@@ -2349,14 +2350,23 @@ final class SharedPlanStore {
         // Replaying a rejected edit directly on newer server heads would
         // turn concurrent assignments into silent overwrites and move memo
         // offsets. Rebuild the local branch, then merge the live server copy.
+        let requiresHistory: Bool
+        if case .rejectedLocalChanges = existingSnapshot.syncIssue {
+            requiresHistory = true
+        } else {
+            // Memo offsets also need their original text during compaction
+            // and backlog recovery. Never apply them to an unrelated base.
+            requiresHistory = remainingOperationIDs.contains { records[$0]?.type == .circleMemoSplice }
+        }
         var replay: SharedPlanAutomergeDocument?
+        var replayedHashes = Set<String>()
         var previousHash: String?
         let serverHeads = await rebuilt.heads()
         for operationID in remainingOperationIDs {
             guard let record = records[operationID] else {
                 throw SharedPlanError.syncProtocolViolation
             }
-            if case .rejectedLocalChanges = existingSnapshot.syncIssue {
+            if requiresHistory {
                 guard rebuilt.replicaID == existingSnapshot.replicaID,
                       record.actorUserID == actorUserID() else { throw SharedPlanError.revisionConflict }
                 let dependencies = try await existing.dependencies(of: record)
@@ -2366,11 +2376,16 @@ final class SharedPlanStore {
                     guard let previousHash, dependencies.contains(previousHash) else {
                         throw SharedPlanError.revisionConflict
                     }
-                    let peerHeads = dependencies.filter { $0 != previousHash }
-                    if replay !== rebuilt, !peerHeads.isEmpty {
+                    let peerHeads = dependencies.filter { !replayedHashes.contains($0) }
+                    if replay === rebuilt {
+                        try await rebuilt.requireKnownChanges(peerHeads)
+                    } else if !peerHeads.isEmpty {
                         try await replay.merge(rebuilt.history(at: peerHeads))
                     }
                 } else if Set(serverHeads).isSubset(of: dependencies) {
+                    // A returning actor may also list an older dependency.
+                    // All of them must exist before we reuse this scratch copy.
+                    try await rebuilt.requireKnownChanges(dependencies)
                     replay = rebuilt
                 } else {
                     replay = try SharedPlanAutomergeDocument(
@@ -2379,7 +2394,9 @@ final class SharedPlanStore {
                         membershipGeneration: rebuilt.membershipGeneration
                     )
                 }
-                previousHash = record.changeHash
+                guard let hash = record.changeHash else { throw SharedPlanError.syncProtocolViolation }
+                replayedHashes.insert(hash)
+                previousHash = hash
             }
             let mutation = try record.durableMutation(comiketNo: plan.comiketNo)
             let applied = try await (replay ?? rebuilt).applyRebasedMutation(
@@ -3595,11 +3612,12 @@ final class SharedPlanStore {
         // The notes editor takes its initial generation from this cache
         // the moment a circle appears, including on an offline cold launch.
         if !memoDraftsLoadedPlanIDs.contains(planID) {
-            guard let drafts = try? await persistence.loadMemoDrafts(planID: planID),
-                  boardSourceRequests[planID] == request,
-                  documents[planID] === document else { return }
-            if memoDraftsLoadedPlanIDs.insert(planID).inserted {
+            let drafts = try? await persistence.loadMemoDrafts(planID: planID)
+            guard boardSourceRequests[planID] == request, documents[planID] === document else { return }
+            if let drafts, memoDraftsLoadedPlanIDs.insert(planID).inserted {
                 memoDraftsByPlanID[planID] = drafts
+            } else if drafts == nil {
+                issueMessage = SharedPlanError.persistenceFailed.localizedDescription
             }
         }
         guard let source = try? await document.boardSource(),

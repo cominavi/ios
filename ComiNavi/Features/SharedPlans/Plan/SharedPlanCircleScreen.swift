@@ -86,6 +86,9 @@ struct SharedPlanCircleScreen: View {
             remove: removeCircle
         )
         .onAppear(perform: prepareNotes)
+        .onChange(of: model.store.memoDraftsByPlanID[model.planID] != nil) { _, ready in
+            if ready { prepareNotes() }
+        }
         .task(id: model.board != nil) { openFocus() }
         .onDisappear {
             guard let notes else { return }
@@ -131,7 +134,10 @@ struct SharedPlanCircleScreen: View {
         else { return }
         let store = model.store
         let planID = model.planID
-        let restored = store.memoDraftsByPlanID[planID]?
+        // Keep the saved memo readable if the draft store is temporarily
+        // unavailable. Starting at generation zero could lose new typing.
+        guard let drafts = store.memoDraftsByPlanID[planID] else { return }
+        let restored = drafts
             .filter { $0.circle == key && $0.replicaID == store.documentSnapshots[planID]?.replicaID }
             .max { $0.generation < $1.generation }
         notes = SharedPlanNotesModel(
@@ -667,7 +673,7 @@ struct SharedPlanNotesField: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(
                 text: Binding(
-                    get: { notes?.text ?? "" },
+                    get: { notes?.text ?? model.board?.circle(wcID)?.memo ?? "" },
                     set: { notes?.edit($0) }
                 ),
                 axis: .vertical
