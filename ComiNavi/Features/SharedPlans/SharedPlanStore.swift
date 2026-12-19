@@ -2346,28 +2346,58 @@ final class SharedPlanStore {
         let records = Dictionary(
             uniqueKeysWithValues: try await existing.operationRecords().map { ($0.id, $0) }
         )
-        var remaining: [UUID] = []
+        // Replaying a rejected edit directly on newer server heads would
+        // turn concurrent assignments into silent overwrites and move memo
+        // offsets. Rebuild the local branch, then merge the live server copy.
+        var replay: SharedPlanAutomergeDocument?
+        var previousHash: String?
+        let serverHeads = await rebuilt.heads()
         for operationID in remainingOperationIDs {
             guard let record = records[operationID] else {
                 throw SharedPlanError.syncProtocolViolation
             }
+            if case .rejectedLocalChanges = existingSnapshot.syncIssue {
+                guard rebuilt.replicaID == existingSnapshot.replicaID,
+                      record.actorUserID == actorUserID() else { throw SharedPlanError.revisionConflict }
+                let dependencies = try await existing.dependencies(of: record)
+                if let replay {
+                    // A later edit may have seen a peer update between two
+                    // pending writes. Bring in just those additional heads.
+                    guard let previousHash, dependencies.contains(previousHash) else {
+                        throw SharedPlanError.revisionConflict
+                    }
+                    let peerHeads = dependencies.filter { $0 != previousHash }
+                    if replay !== rebuilt, !peerHeads.isEmpty {
+                        try await replay.merge(rebuilt.history(at: peerHeads))
+                    }
+                } else if Set(serverHeads).isSubset(of: dependencies) {
+                    replay = rebuilt
+                } else {
+                    replay = try SharedPlanAutomergeDocument(
+                        data: await rebuilt.history(at: dependencies),
+                        replicaID: rebuilt.replicaID,
+                        membershipGeneration: rebuilt.membershipGeneration
+                    )
+                }
+                previousHash = record.changeHash
+            }
             let mutation = try record.durableMutation(comiketNo: plan.comiketNo)
-            let applied = try await rebuilt.applyRebasedMutation(
+            let applied = try await (replay ?? rebuilt).applyRebasedMutation(
                 mutation,
                 operationID: operationID,
                 actorUserID: record.actorUserID,
                 authoredAt: now
             )
             guard applied else { throw SharedPlanError.syncProtocolViolation }
-            remaining.append(operationID)
         }
+        if let replay, replay !== rebuilt { try await rebuilt.merge(replay.save()) }
         plan.circleKeys = try await rebuilt.circleKeys()
         plan.updatedAt = now
         let snapshot = await rebuilt.snapshot(
-            pendingOperationIDs: remaining,
+            pendingOperationIDs: remainingOperationIDs,
             localEditLimit: Self.normalizedLocalEditLimit(
                 nil,
-                pendingCount: remaining.count
+                pendingCount: remainingOperationIDs.count
             )
         )
         try await persistence.saveBootstrappedPlan(

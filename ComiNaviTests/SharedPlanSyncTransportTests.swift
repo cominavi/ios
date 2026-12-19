@@ -1326,6 +1326,49 @@ final class SharedPlanSyncTransportTests: XCTestCase {
     }
 
     @MainActor
+    func testRetryMergesPeerEditsInsteadOfReplayingOffsetsOnNewText() async throws {
+        let plan = makePlan(id: UUID().uuidString.lowercased())
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: plan.comiketNo, wcID: 42))
+        let server = try SharedPlanAutomergeDocument(
+            fixturePlanID: plan.id, comiketNo: plan.comiketNo, replicaID: UUID()
+        )
+        let now = Date()
+        try await server.addCircle(key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+        try await server.updateMemo("ABC", for: key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+        let local = try SharedPlanAutomergeDocument(data: await server.save(), replicaID: UUID())
+        let first = UUID()
+        let second = UUID()
+        try await local.updateMemo("AC", for: key, operationID: first, actorUserID: "me", authoredAt: now)
+        try await local.updateMemo("AC!", for: key, operationID: second, actorUserID: "me", authoredAt: now)
+        try await server.updateMemo("XABC", for: key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+
+        let persistence = InMemorySharedPlanPersistence()
+        try await persistence.saveBootstrappedPlan(
+            plan,
+            document: await local.snapshot(
+                pendingOperationIDs: [first, second],
+                syncIssue: .rejectedLocalChanges(supportCode: "SP-OP-302")
+            ),
+            removingWriteID: nil
+        )
+        let bootstrap = SharedPlanSyncBootstrap(
+            v: 1, document: await server.save().base64URLEncodedString, heads: await server.heads()
+        )
+        let store = SharedPlanStore(
+            persistence: persistence,
+            remote: RebootstrapSharedPlanRemoteStub(plan: plan, bootstrap: bootstrap),
+            actorUserID: { "me" }
+        )
+        await store.load()
+        await store.loadBoard(planID: plan.id)
+        try await store.rebaseUnsyncedContent(planID: plan.id)
+        let recovered = try await store.documentForSync(planID: plan.id)
+        let memo = try await recovered.memo(for: key)
+        XCTAssertEqual(memo, "XAC!")
+        XCTAssertEqual(store.documentSnapshots[plan.id]?.pendingOperationIDs, [first, second])
+    }
+
+    @MainActor
     func testExplicitRebaseReplaysLedgerAndDiscardUsesServerBootstrap() async throws {
         let planID = UUID().uuidString.lowercased()
         let plan = makePlan(id: planID)

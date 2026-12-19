@@ -470,6 +470,25 @@ actor SharedPlanAutomergeDocument {
         )
     }
 
+    /// The precise history an edit was made against. In particular a memo
+    /// splice indexes this text, not the latest text from another device.
+    func dependencies(of record: SharedPlanOperationRecord) throws -> [String] {
+        guard let hash = record.changeHash,
+              let id = Self.changeHashes([hash])?.first,
+              let change = document.change(hash: id)
+        else { throw SharedPlanError.syncProtocolViolation }
+        return change.deps.map(\.debugDescription)
+    }
+
+    /// Only fork trusted history from the fresh server copy. A missing
+    /// dependency leaves the original branch available for export.
+    func history(at dependencies: [String]) throws -> Data {
+        guard !dependencies.isEmpty, let heads = Self.changeHashes(dependencies),
+              heads.allSatisfy({ document.change(hash: $0) != nil })
+        else { throw SharedPlanError.revisionConflict }
+        return try document.forkAt(heads: heads).save()
+    }
+
     /// Replays one already-durable semantic operation into a fresh
     /// server-authored bootstrap during an explicit user-requested rebase.
     /// The caller persists and publishes the fully rebuilt document only after
