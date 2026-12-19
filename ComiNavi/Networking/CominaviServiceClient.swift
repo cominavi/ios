@@ -1518,7 +1518,12 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
                         token: tokenString,
                         apnsEnvironment: environment,
                         bundleID: bundleID,
-                        locale: Locale.current.identifier,
+                        // The server writes the alert in this language. iOS
+                        // relaunches the app when its language changes, and
+                        // every launch registers again.
+                        locale: VenueBaseMap.displayLanguage(
+                            preferredLocalizations: Bundle.main.preferredLocalizations
+                        ),
                         timeZone: TimeZone.current.identifier,
                         enabled: true
                     ))

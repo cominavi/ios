@@ -36,7 +36,11 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertEqual(body["token"] as? String, String(repeating: "ab", count: 32))
         XCTAssertEqual(body["enabled"] as? Bool, true)
         XCTAssertNotNil(body["bundleID"] as? String)
-        XCTAssertNotNil(body["locale"] as? String)
+        // The language on screen, not the device's region ("en", not "en_JP").
+        XCTAssertEqual(
+            body["locale"] as? String,
+            VenueBaseMap.displayLanguage(preferredLocalizations: Bundle.main.preferredLocalizations)
+        )
         XCTAssertNotNil(body["timeZone"] as? String)
     }
 

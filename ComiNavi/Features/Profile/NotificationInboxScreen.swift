@@ -177,7 +177,8 @@ struct NotificationInboxScreen: View {
             planName: model.planNames[planID],
             memberName: { userID in members.first { $0.userID == userID }?.displayName },
             signedInUserID: AppData.profileStore.profile?.id,
-            circle: circleID(of: item).flatMap { circles[$0] }
+            circle: circleID(of: item).flatMap { circles[$0] },
+            purchases: InboxRowPresentation.Purchase.index(model.notifications.filter { $0.planID == planID })
         )
     }
 

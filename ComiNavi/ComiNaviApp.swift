@@ -105,6 +105,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 
         AppTrack.user(AppData.userState.user)
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories([SharedPlanPushEvent.category])
         Task { @MainActor in
             let settings = await UNUserNotificationCenter.current().notificationSettings()
             if [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus),
@@ -166,6 +167,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         )
         let isRealtimeCircleUpdate = notification.request.content.userInfo["cominavi"] != nil
         guard isLocalReminder || isRealtimeCircleUpdate else { return [] }
+        // A routine change to a plan is silent; it must not cover the screen
+        // of someone who is using the app.
+        if notification.request.content.interruptionLevel == .passive { return [.list] }
 
         return [.banner, .list, .sound]
     }

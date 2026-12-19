@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 /// The Shared Plan part of a push notification (design §9 item 6): the
 /// server sends `cominavi: {version: 1, kind: "sharedPlanEvent", eventID,
@@ -6,6 +7,19 @@ import Foundation
 struct SharedPlanPushEvent: Equatable, Sendable {
     let planID: String
     let eventID: String
+
+    /// The category of every plan alert, as the server names it. It says what
+    /// a stack of them, or one with hidden previews, is about.
+    static var category: UNNotificationCategory {
+        UNNotificationCategory(
+            identifier: "shared-plan",
+            actions: [],
+            intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: String(localized: "Changes in a Shared Plan", table: "Profile"),
+            categorySummaryFormat: String(localized: "%u more plan changes", table: "Profile"),
+            options: [.hiddenPreviewsShowTitle]
+        )
+    }
 
     /// Nil for any other notification, or a version this app does not read.
     static func parse(_ userInfo: [AnyHashable: Any]) -> SharedPlanPushEvent? {
