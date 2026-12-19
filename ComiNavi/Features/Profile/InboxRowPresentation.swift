@@ -3,7 +3,10 @@ import Foundation
 /// What an Inbox row says, in Profile's words: who did what on the first
 /// line, then where: the plan, the circle and its space.
 ///
-/// "Ren marked 2 bought" / "Team C104 · Sakura Works · Day 1 A01a".
+/// "Ren marked 2 of “New book” bought" / "Team C104 · Sakura Works · Day 1 A01a".
+///
+/// The headline is also the body of the plan's push alert, which the server
+/// writes (`push-text.ts` there). Change the two together.
 struct InboxRowPresentation: Equatable {
     let headline: String
     let location: String
@@ -16,12 +19,38 @@ struct InboxRowPresentation: Equatable {
         let place: String?
     }
 
+    /// What a purchase was when it was added. Later events name it by ID only.
+    struct Purchase: Equatable {
+        let itemName: String?
+        let requesterUserID: String?
+
+        /// The purchases that `notifications` added, by need ID. The newest
+        /// event comes first and wins.
+        static func index(_ notifications: [SharedPlanNotificationItem]) -> [String: Purchase] {
+            var result: [String: Purchase] = [:]
+            for notification in notifications {
+                guard case .operation(let operation) = notification.payload,
+                      operation.operationType == .needCreate,
+                      let needID = operation.payload["needID"]?.stringValue,
+                      result[needID]?.itemName == nil
+                else { continue }
+                result[needID] = Purchase(
+                    itemName: operation.payload["itemName"]?.stringValue?
+                        .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+                    requesterUserID: operation.payload["requesterUserID"]?.stringValue
+                )
+            }
+            return result
+        }
+    }
+
     static func make(
         item: SharedPlanNotificationDisplayItem,
         planName: String?,
         memberName: (String) -> String?,
         signedInUserID: String?,
-        circle: Circle?
+        circle: Circle?,
+        purchases: [String: Purchase] = [:]
     ) -> InboxRowPresentation {
         let notification = item.primary
         let key = SharedPlanNotificationLocalizationKey(rawValue: notification.i18nKey)
@@ -42,17 +71,20 @@ struct InboxRowPresentation: Equatable {
                 else { return nil }
                 return payload
             }.first
+            let added = operation.payload["needID"]?.stringValue.flatMap { purchases[$0] }
             headline = Self.headline(
                 key: key,
                 actor: actor,
                 actorUserID: operation.actorUserID,
                 payload: (item.isCircleAndPurchaseAddition ? purchase?.payload : nil) ?? operation.payload,
                 isCircleAndPurchase: item.isCircleAndPurchaseAddition,
+                itemName: added?.itemName,
+                isOwnItem: added?.requesterUserID != nil && added?.requesterUserID == signedInUserID,
                 buyer: { userID in
                     if userID == signedInUserID { return .you }
                     return memberName(userID)?.trimmingCharacters(in: .whitespacesAndNewlines)
                         .nilIfEmpty
-                        .map(Buyer.named)
+                        .map { .named(Self.inSentence($0)) }
                 }
             )
         case .conflict:
@@ -77,9 +109,18 @@ struct InboxRowPresentation: Equatable {
     ) -> String {
         if let you, userID == signedInUserID { return you }
         if let name = memberName(userID)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            return name
+            return inSentence(name)
         }
         return String(localized: "A member", table: "Profile")
+    }
+
+    /// A name as a sentence says it: Japanese adds an honorific.
+    private static func inSentence(_ name: String) -> String {
+        String(
+            localized: "inbox.person \(name)",
+            table: "Profile",
+            comment: "A person's name inside an Inbox sentence, with the honorific that the language needs and the sentences do not have"
+        )
     }
 
     /// Who a buyer allocation names: the signed-in person, or a member the
@@ -102,6 +143,8 @@ struct InboxRowPresentation: Equatable {
         actorUserID: String? = nil,
         payload: [String: SharedPlanJSONValue],
         isCircleAndPurchase: Bool,
+        itemName: String? = nil,
+        isOwnItem: Bool = false,
         buyer: (String) -> Buyer? = { _ in nil }
     ) -> String {
         let quantity = payload["quantity"]?.integerValue.map(Int.init)
@@ -125,11 +168,22 @@ struct InboxRowPresentation: Equatable {
             }
             return String(localized: "\(actor) added a purchase", table: "Profile")
         case .needDelete:
+            if let itemName {
+                return isOwnItem
+                    ? String(localized: "\(actor) removed your “\(itemName)”", table: "Profile")
+                    : String(localized: "\(actor) removed “\(itemName)”", table: "Profile")
+            }
             return String(localized: "\(actor) removed a purchase", table: "Profile")
         case .needResolveParent:
+            if let itemName {
+                return String(localized: "\(actor) chose what to keep for “\(itemName)”", table: "Profile")
+            }
             return String(localized: "\(actor) chose what to keep for a purchase", table: "Profile")
         case .needWantedQuantity:
             if let wanted = payload["wantedQuantity"]?.integerValue.map(Int.init) {
+                if let itemName {
+                    return String(localized: "\(actor) changed the wanted quantity of “\(itemName)” to \(wanted)", table: "Profile")
+                }
                 return String(localized: "\(actor) changed the wanted quantity to \(wanted)", table: "Profile")
             }
             return String(localized: "\(actor) changed the wanted quantity", table: "Profile")
@@ -143,12 +197,18 @@ struct InboxRowPresentation: Equatable {
                 // A buyer the plan no longer lists is not named: "A member
                 // assigned 1 to A member" said nothing.
                 buyer: buyer(buyerID),
-                quantity: quantity
+                quantity: quantity,
+                itemName: itemName
             )
         case .needFulfilledQuantity:
             // The service keeps the bought count as a total, so 0 takes
             // back an earlier "bought".
             if let bought = payload["fulfilledQuantity"]?.integerValue.map(Int.init) {
+                if let itemName {
+                    return bought == 0
+                        ? String(localized: "\(actor) marked “\(itemName)” not bought", table: "Profile")
+                        : String(localized: "\(actor) marked \(bought) of “\(itemName)” bought", table: "Profile")
+                }
                 return bought == 0
                     ? String(localized: "\(actor) marked this not bought", table: "Profile")
                     : String(localized: "\(actor) marked \(bought) bought", table: "Profile")
@@ -169,7 +229,8 @@ struct InboxRowPresentation: Equatable {
         actor: String,
         isOwnAllocation: Bool,
         buyer: Buyer?,
-        quantity: Int
+        quantity: Int,
+        itemName: String? = nil
     ) -> String {
         if isOwnAllocation {
             if buyer == .you {
@@ -177,12 +238,25 @@ struct InboxRowPresentation: Equatable {
                     ? String(localized: "You're no longer buying this", table: "Profile")
                     : String(localized: "You'll buy \(quantity)", table: "Profile")
             }
+            if let itemName {
+                return quantity == 0
+                    ? String(localized: "\(actor) is no longer buying “\(itemName)”", table: "Profile")
+                    : String(localized: "\(actor) will buy \(quantity) of “\(itemName)”", table: "Profile")
+            }
             return quantity == 0
                 ? String(localized: "\(actor) is no longer buying this", table: "Profile")
                 : String(localized: "\(actor) will buy \(quantity)", table: "Profile")
         }
         guard let buyer else {
+            if let itemName {
+                return String(localized: "\(actor) changed who buys “\(itemName)”", table: "Profile")
+            }
             return String(localized: "\(actor) changed who buys a purchase", table: "Profile")
+        }
+        if let itemName {
+            return quantity == 0
+                ? String(localized: "\(actor) took \(buyer.name) off “\(itemName)”", table: "Profile")
+                : String(localized: "\(actor) assigned \(quantity) of “\(itemName)” to \(buyer.name)", table: "Profile")
         }
         return quantity == 0
             ? String(localized: "\(actor) took \(buyer.name) off this purchase", table: "Profile")

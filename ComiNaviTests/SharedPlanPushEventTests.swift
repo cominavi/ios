@@ -22,6 +22,16 @@ struct SharedPlanPushEventTests {
         #expect(SharedPlanPushEvent.parse(userInfo) == SharedPlanPushEvent(planID: "plan_7", eventID: "evt_42"))
     }
 
+    @Test("A push with only a key has words in every language", arguments: ["en", "ja", "ko", "zh-Hans", "zh-Hant"])
+    func everyServerKeyIsLocalized(language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        for key in SharedPlanNotificationLocalizationKey.allCases.map(\.rawValue) {
+            let text = bundle.localizedString(forKey: key, value: nil, table: nil)
+            #expect(text != key && !text.isEmpty, "\(language) has no text for \(key)")
+        }
+    }
+
     @Test("Other notifications and other versions are not plan events")
     func ignoresOtherNotifications() {
         let reminder: [AnyHashable: Any] = ["cominavi": ["kind": "eventReminder", "version": 1]]

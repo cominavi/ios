@@ -102,6 +102,38 @@ final class InboxRowPresentationTests: XCTestCase {
         )
     }
 
+    func testAPurchaseGoesByTheNameItWasAddedWith() throws {
+        func headline(_ type: SharedPlanOperationType, _ payload: [String: SharedPlanJSONValue], wantedBy: String) throws -> String {
+            let need = SharedPlanJSONValue.string("need-1")
+            let added = notification(.needCreate, actor: ren, payload: [
+                "needID": need, "itemName": .string("New book"), "requesterUserID": .string(wantedBy),
+            ])
+            let change = notification(type, actor: ren, payload: payload.merging(["needID": need]) { $1 })
+            return InboxRowPresentation.make(
+                item: try XCTUnwrap(SharedPlanNotificationDisplayItem.collapsing([change]).first),
+                planName: "Team C104",
+                memberName: { self.members[$0] },
+                signedInUserID: me,
+                circle: nil,
+                purchases: InboxRowPresentation.Purchase.index([change, added])
+            ).headline
+        }
+        XCTAssertEqual(try headline(.needDelete, [:], wantedBy: me), "Ren removed your “New book”")
+        XCTAssertEqual(try headline(.needDelete, [:], wantedBy: ren), "Ren removed “New book”")
+        XCTAssertEqual(
+            try headline(.needBuyerAllocation, ["buyerUserID": .string(me), "quantity": .integer(2)], wantedBy: ren),
+            "Ren assigned 2 of “New book” to you"
+        )
+        XCTAssertEqual(
+            try headline(.needWantedQuantity, ["wantedQuantity": .integer(3)], wantedBy: ren),
+            "Ren changed the wanted quantity of “New book” to 3"
+        )
+        XCTAssertEqual(
+            try headline(.needFulfilledQuantity, ["fulfilledQuantity": .integer(0)], wantedBy: ren),
+            "Ren marked “New book” not bought"
+        )
+    }
+
     /// The headline of one buyer allocation, built as the Inbox builds it.
     private func allocation(by actor: String, to buyer: String, quantity: Int64) throws -> String {
         let item = try XCTUnwrap(SharedPlanNotificationDisplayItem.collapsing([
