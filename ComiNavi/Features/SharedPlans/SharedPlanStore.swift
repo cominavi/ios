@@ -2272,15 +2272,9 @@ final class SharedPlanStore {
     func discardUnsyncedContentAndRebootstrap(planID: String) async throws {
         await acquireAuthorityOperation()
         await acquireContentOperation()
-        var shouldStartFreshCoordinator = false
         defer {
             releaseContentOperation()
             releaseAuthorityOperation()
-            if shouldStartFreshCoordinator {
-                Task { @MainActor [weak self] in
-                    await self?.startSyncSession(planID: planID)
-                }
-            }
         }
         guard durableStorageAvailable, actorUserID() != nil else {
             throw SharedPlanError.persistenceFailed
@@ -2296,12 +2290,12 @@ final class SharedPlanStore {
         plan.circleKeys = try await rebuilt.circleKeys()
         plan.updatedAt = Date()
         let snapshot = await rebuilt.snapshot(pendingOperationIDs: [])
-        shouldStartFreshCoordinator = await detachSyncCoordinator(planID: planID)
         try await persistence.saveDiscardedContentRebootstrap(
             plan,
             document: snapshot,
             discardingMemoDraftReplicaID: currentSnapshot.replicaID
         )
+        await detachSyncCoordinator(planID: planID)
         documents[planID] = rebuilt
         documentSnapshots[planID] = snapshot
         memoDraftsByPlanID[planID]?.removeAll {
@@ -2310,6 +2304,7 @@ final class SharedPlanStore {
         memoDraftsLoadedPlanIDs.insert(planID)
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
+        resumeSyncAfterRecovery(planID: planID)
     }
 
     /// Rebuilds a quarantined branch from the server's exact root and the
@@ -2319,15 +2314,9 @@ final class SharedPlanStore {
     func rebaseUnsyncedContent(planID: String, now: Date = Date()) async throws {
         await acquireAuthorityOperation()
         await acquireContentOperation()
-        var shouldStartFreshCoordinator = false
         defer {
             releaseContentOperation()
             releaseAuthorityOperation()
-            if shouldStartFreshCoordinator {
-                Task { @MainActor [weak self] in
-                    await self?.startSyncSession(planID: planID)
-                }
-            }
         }
         guard durableStorageAvailable, actorUserID() != nil else {
             throw SharedPlanError.persistenceFailed
@@ -2381,16 +2370,17 @@ final class SharedPlanStore {
                 pendingCount: remaining.count
             )
         )
-        shouldStartFreshCoordinator = await detachSyncCoordinator(planID: planID)
         try await persistence.saveBootstrappedPlan(
             plan,
             document: snapshot,
             removingWriteID: nil
         )
+        await detachSyncCoordinator(planID: planID)
         documents[planID] = rebuilt
         documentSnapshots[planID] = snapshot
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
+        resumeSyncAfterRecovery(planID: planID)
     }
 
     func discardRecoveryDocument(planID: String) async throws {
@@ -3804,6 +3794,17 @@ final class SharedPlanStore {
         return try? recoveryDocument(from: snapshot, matching: plan)
     }
 
+    /// A persisted rejection prevents creating a coordinator on launch. The
+    /// screen or foreground hold still needs sync once the repair commits.
+    private func resumeSyncAfterRecovery(planID: String) {
+        syncStatuses[planID] = .idle
+        Task { @MainActor [weak self] in
+            guard let self, self.explicitSyncPlanIDs.contains(planID)
+                || (self.syncHoldCounts[planID] ?? 0) > 0 else { return }
+            await self.startSyncSession(planID: planID)
+        }
+    }
+
     /// A coordinator owns a session that is permanently bound to one document
     /// actor. Replacing the document must first fence and stop that session;
     /// ordinary mutations of the same actor wake it with localChangesAvailable.
@@ -4295,8 +4296,8 @@ final class SharedPlanStore {
         case .rejectedLocalChanges(let supportCode):
             .documentLimit(
                 supportCode.map {
-                    String(localized: "One or more changes could not be saved. Support code: \($0)")
-                } ?? String(localized: "One or more changes could not be saved.")
+                    String(localized: "Sharing paused. Your edits are saved on this device. Support code: \($0)", table: "SharedPlans", comment: "Rejected plan edit, with support code")
+                } ?? String(localized: "The server couldn’t verify a change. Your edits are still on this device.", table: "SharedPlans", comment: "Why plan editing paused after a rejected change")
             )
         }
     }

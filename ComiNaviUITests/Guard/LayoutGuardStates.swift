@@ -10,5 +10,20 @@ import XCTest
 enum LayoutGuardStates {
     static let catalog: [BaselineState] = BaselineCatalog.all + all
 
-    static let all: [BaselineState] = []
+    static let all: [BaselineState] = [
+        BaselineState(
+            "G01-plan-rejected-item", .sweepPlans, .after("P22-plan-unsent"),
+            steps: [
+                .scrollUntilVisible(.id(BaselineSweepStates.standRow)),
+                .tap(.id(BaselineSweepStates.standRow)),
+                .wait(.id("shared-plan-recovery-details")),
+            ],
+            mask: .none, layoutSensitive: true
+        ),
+        BaselineState(
+            "G02-plan-recovery-options", .sweepPlans, .after("G01-plan-rejected-item"),
+            steps: [.tap(.id("shared-plan-recovery-details")), .wait(.id("shared-plan-unsent"))],
+            mask: .none, layoutSensitive: true
+        ),
+    ]
 }
