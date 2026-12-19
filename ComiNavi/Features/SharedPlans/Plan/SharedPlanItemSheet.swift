@@ -164,6 +164,7 @@ struct SharedPlanItemSheet: View {
             let showsSoldOut = bar.showsSoldOut
             if case .rejectedLocalChanges = model.store.documentSnapshots[model.planID]?.syncIssue {
                 recoveryBar
+                    .padding(.top, 12)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             } else if bar.reason != nil || step != .none || showsSoldOut {
                 VStack(spacing: 6) {

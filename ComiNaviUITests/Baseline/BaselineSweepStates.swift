@@ -338,8 +338,6 @@ enum BaselineSweepStates {
         ),
         BaselineState(
             "P23-plan-unsent-screen", .sweepPlans, .after("P22-plan-unsent"),
-            // The notice's label is also the header subtitle, which takes
-            // the tap; the row's icon is only in the row.
             steps: [.tap(.id("exclamationmark.icloud")), .wait(.id("shared-plan-unsent"))],
             mask: .none, layoutSensitive: true
         ),
