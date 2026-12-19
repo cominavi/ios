@@ -684,6 +684,9 @@ private final class MapSearchResultCell: UITableViewCell {
             address.alignment = .leading
             code.numberOfLines = 0
             code.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+            // No name is cut: one list of pen names fills three lines.
+            title.numberOfLines = 0
+            penName.numberOfLines = 0
             row.addArrangedSubview(names)
             row.addArrangedSubview(address)
         } else {
@@ -691,6 +694,8 @@ private final class MapSearchResultCell: UITableViewCell {
             address.alignment = .firstBaseline
             code.numberOfLines = 1
             code.setContentCompressionResistancePriority(.required, for: .horizontal)
+            title.numberOfLines = 2
+            penName.numberOfLines = 1
             row.axis = .horizontal
             row.alignment = .firstBaseline
             row.spacing = Spacing.medium
