@@ -480,7 +480,18 @@ actor SharedPlanAutomergeDocument {
         actorUserID: String,
         authoredAt: Date
     ) throws -> Bool {
-        try apply(
+        // need.create carries only the root fields. When it reactivates a
+        // tombstone (Undo or rename), preserve descendants on the new base.
+        if case .createNeed(var need, let key) = mutation,
+           let retained = try purchaseNeed(id: need.id, circleKey: key) {
+            need.buyerAllocations = retained.buyerAllocations
+            need.fulfilledQuantity = retained.fulfilledQuantity
+            return try createNeed(
+                need, for: key, operationID: operationID,
+                actorUserID: actorUserID, authoredAt: authoredAt
+            )
+        }
+        return try apply(
             mutation,
             operationID: operationID,
             actorUserID: actorUserID,

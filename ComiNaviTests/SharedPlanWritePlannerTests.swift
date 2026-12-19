@@ -388,6 +388,29 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         )
     }
 
+    func testRebaseOfUndoRemovalRetainsDescendantsOmittedFromCreatePayload() async throws {
+        let plan = try await BoardPlan()
+        let id = try await plan.want("新刊", by: "aoi")
+        try await plan.claim(id, buyer: "ren", 1, by: "ren")
+        let board = try await plan.board(me: "aoi")
+        let item = board.circles[0].items[0]
+        let removal = try Planner.removeMyWant(item.wants[0], item: item, in: board.circles[0], me: "aoi")
+        try await plan.apply(removal.mutations, by: "aoi")
+        let rebuilt = try await plan.fork()
+        let undo = Planner.undo(removal.undoRecord(), board: try await plan.board(me: "aoi"))
+        try await plan.apply(undo.mutations, by: "aoi")
+        let records = try await plan.document.operationRecords()
+        let pending = await plan.document.semanticOperationIDs().subtracting(rebuilt.semanticOperationIDs())
+        let record = try XCTUnwrap(records.first { pending.contains($0.id) })
+        let replayed = try await rebuilt.applyRebasedMutation(
+            record.durableMutation(comiketNo: circle.comiketNo),
+            operationID: record.id, actorUserID: record.actorUserID, authoredAt: Date()
+        )
+        XCTAssertTrue(replayed)
+        let source = try await rebuilt.boardSource()
+        XCTAssertEqual(source.circles.first?.wants.first?.need.buyerAllocations, ["ren": 1])
+    }
+
     func testPartialBatchUndoCoversOnlyCommittedOperations() async throws {
         let plan = try await BoardPlan()
         let aoi = try await plan.want("新刊", by: "aoi")
