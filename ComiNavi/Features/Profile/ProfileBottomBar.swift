@@ -95,11 +95,21 @@ private struct BarButtonStyle: ViewModifier {
 
 extension View {
     /// Attaches `bar` to the bottom edge of a scrolling Profile page.
+    ///
+    /// `maxWidth` is the bar's widest, centred: pass the width of the page's
+    /// cards, so on iPad the capsule lines up with the column above it
+    /// instead of running across the whole screen (cominavi/cominavi#110
+    /// PA15). On iPhone the screen is narrower and the bar fills it.
     @ViewBuilder
-    func profileBottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+    func profileBottomBar<Bar: View>(
+        maxWidth: CGFloat = .infinity,
+        @ViewBuilder _ bar: () -> Bar
+    ) -> some View {
         if #available(iOS 26, *) {
             safeAreaBar(edge: .bottom) {
                 bar()
+                    .frame(maxWidth: maxWidth)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, Spacing.large)
                     .padding(.bottom, Spacing.small)
             }
@@ -111,6 +121,8 @@ extension View {
         } else {
             safeAreaInset(edge: .bottom) {
                 bar()
+                    .frame(maxWidth: maxWidth)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, Spacing.large)
                     .padding(.vertical, Spacing.medium)
                     .background(.bar)

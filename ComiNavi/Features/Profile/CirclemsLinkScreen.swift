@@ -39,7 +39,8 @@ struct CirclemsLinkScreen: View {
                 }
             } else {
                 page { notLinkedContent }
-                    .profileBottomBar {
+                    // The cards' width: the page's column less its gutters.
+                    .profileBottomBar(maxWidth: ReadableWidth.form - 2 * Spacing.screenGutter) {
                         // The title breaks only at its spaces: Chinese broke
                         // it inside the name, "关联 Circle. / ms 账户"
                         // (cominavi/cominavi#110 PA18).

@@ -70,7 +70,8 @@ struct FindCirclesFromXScreen: View {
         .navigationTitle(Text("Find Circles from X", tableName: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
-        .profileBottomBar { bottomBar }
+        // The cards' width: `readableFormWidth` above.
+        .profileBottomBar(maxWidth: ReadableWidth.form) { bottomBar }
         .navigationDestination(item: $openedMatch) { match in
             CircleDetailView(circles: match.imported.circles, dataSource: dataSource)
         }
