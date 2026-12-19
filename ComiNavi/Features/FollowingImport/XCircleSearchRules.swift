@@ -85,7 +85,9 @@ enum XCircleSearchIssue: Equatable, Sendable {
         case .didNotFinish:
             String(localized: "The search didn't finish. Try again in a few minutes.", table: "Profile")
         case .notSaved:
-            String(localized: "The results couldn't be saved on this iPhone. Try again.", table: "Profile")
+            // "device": the issue has no main actor to ask which one it is on
+            // (cominavi/cominavi#110 PA24).
+            String(localized: "The results couldn't be saved on this device. Try again.", table: "Profile")
         }
     }
 }

@@ -2336,6 +2336,40 @@
         }
       }
     },
+    "Any public account works, and you don't sign in to X. ComiNavi's server looks up to 5,000 follows through a third-party service; the matches stay on this iPad. You can search once every 6 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any public account works, and you don't sign in to X. ComiNavi's server looks up to 5,000 follows through a third-party service; the matches stay on this iPad. You can search once every 6 hours."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公開アカウントなら誰でも可能で、Xへのログインは不要です。ComiNaviのサーバーが外部サービス経由で最大5,000件のフォローを取得し、照合結果はこのiPadにだけ保存されます。検索は6時間に1回までです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공개 계정이라면 누구든 가능하며 X에 로그인할 필요가 없습니다. ComiNavi 서버가 외부 서비스를 통해 최대 5,000개의 팔로우를 조회하고, 대조 결과는 이 iPad에만 저장됩니다. 검색은 6시간에 한 번 할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任何公开账号都可以，无需登录 X。ComiNavi 的服务器会通过第三方服务查询最多 5,000 个关注，匹配结果只保存在这台 iPad 上。每 6 小时可以搜索一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任何公開帳號都可以，無需登入 X。ComiNavi 的伺服器會透過第三方服務查詢最多 5,000 個追蹤，比對結果只儲存在這台 iPad 上。每 6 小時可以搜尋一次"
+          }
+        }
+      }
+    },
     "Any public account works, and you don't sign in to X. ComiNavi's server looks up to 5,000 follows through a third-party service; the matches stay on this iPhone. You can search once every 6 hours." : {
       "localizations" : {
         "en" : {
@@ -3318,6 +3352,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ComiNavi 一律儲存你的收藏"
+          }
+        }
+      }
+    },
+    "Copies on this iPad are removed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies on this iPad are removed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPad上のコピーは削除されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPad에 있는 사본은 삭제됩니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPad 上的副本会被移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPad 上的副本會被移除"
           }
         }
       }
@@ -5872,6 +5940,40 @@
         }
       }
     },
+    "Notifications on This iPad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications on This iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPadで通知を受け取る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPad에서 알림 받기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这台 iPad 上接收通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 iPad 上接收通知"
+          }
+        }
+      }
+    },
     "Notifications on This iPhone" : {
       "localizations" : {
         "en" : {
@@ -8027,36 +8129,36 @@
         }
       }
     },
-    "The results couldn't be saved on this iPhone. Try again." : {
+    "The results couldn't be saved on this device. Try again." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The results couldn't be saved on this iPhone. Try again."
+            "value" : "The results couldn't be saved on this device. Try again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "結果をこのiPhoneに保存できませんでした。もう一度お試しください。"
+            "value" : "結果をこのデバイスに保存できませんでした。もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "결과를 이 iPhone에 저장할 수 없습니다. 다시 시도하세요."
+            "value" : "결과를 이 기기에 저장할 수 없습니다. 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法将结果保存到这台 iPhone，请重试"
+            "value" : "无法将结果保存到这台设备，请重试"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法將結果儲存到這部 iPhone，請重試"
+            "value" : "無法將結果儲存到這台裝置，請重試"
           }
         }
       }
@@ -8231,36 +8333,36 @@
         }
       }
     },
-    "This change couldn't be saved on this iPhone." : {
+    "This change couldn't be saved on this device." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This change couldn't be saved on this iPhone."
+            "value" : "This change couldn't be saved on this device."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この変更をiPhoneに保存できませんでした。"
+            "value" : "この変更をこのデバイスに保存できませんでした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 변경 사항을 iPhone에 저장할 수 없습니다."
+            "value" : "이 변경 사항을 이 기기에 저장할 수 없습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法在这台 iPhone 上保存此更改"
+            "value" : "无法在这台设备上保存此更改"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法在這部 iPhone 上儲存此變更"
+            "value" : "無法在這台裝置上儲存此變更"
           }
         }
       }
@@ -8329,6 +8431,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將釋放 %@，之後可以重新下載"
+          }
+        }
+      }
+    },
+    "This iPad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPad"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPad"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPad"
           }
         }
       }

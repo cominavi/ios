@@ -4,6 +4,10 @@ import UIKit
 /// Find Circles from X: start, searching, review and results in one list.
 /// The search lives in `XCircleSearch`, so leaving the page does not stop it.
 struct FindCirclesFromXScreen: View {
+    /// The device the person holds, named as they know it
+    /// (cominavi/cominavi#110 PA24).
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     let dataSource: CirclemsDataSource
     @State private var search: XCircleSearch
     @State private var showsValidation = false
@@ -177,10 +181,17 @@ struct FindCirclesFromXScreen: View {
                     Text("Use letters, numbers and _ (up to 15).", tableName: "Profile")
                         .foregroundStyle(.red)
                 }
-                Text(
-                    "Any public account works, and you don't sign in to X. ComiNavi's server looks up to 5,000 follows through a third-party service; the matches stay on this iPhone. You can search once every 6 hours.",
-                    tableName: "Profile"
-                )
+                if Self.isPad {
+                    Text(
+                        "Any public account works, and you don't sign in to X. ComiNavi's server looks up to 5,000 follows through a third-party service; the matches stay on this iPad. You can search once every 6 hours.",
+                        tableName: "Profile"
+                    )
+                } else {
+                    Text(
+                        "Any public account works, and you don't sign in to X. ComiNavi's server looks up to 5,000 follows through a third-party service; the matches stay on this iPhone. You can search once every 6 hours.",
+                        tableName: "Profile"
+                    )
+                }
             }
         }
     }
