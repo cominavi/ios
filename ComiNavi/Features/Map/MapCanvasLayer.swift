@@ -107,22 +107,16 @@ struct MapCanvasLayer: View {
                 )
                 .allowsHitTesting(model.phase == .ready)
             } else if case .failed(let message) = model.phase {
-                ContentUnavailableView {
-                    LucideLabel("Map unavailable", icon: "map.fill")
-                } description: {
-                    Text(message)
-                } actions: {
-                    // A Comiket with no map has nothing to retry.
-                    if state.hasVenueMap {
-                        Button {
-                            model.load()
-                        } label: {
-                            LucideLabel("Try Again", icon: "arrow.clockwise")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("map-retry-button")
+                // Between the chrome: centered in that room, and scrolled
+                // when the largest text sizes make it taller.
+                GeometryReader { room in
+                    ScrollView {
+                        failure(message)
+                            .frame(maxWidth: .infinity, minHeight: room.size.height)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
                 }
+                .padding(chromeInsets)
             } else {
                 MapLoadingView(
                     message: model.scope == .campus ? "Loading campus…" : "Loading venue…"
@@ -130,6 +124,42 @@ struct MapCanvasLayer: View {
             }
 
         }
+    }
+}
+
+extension MapCanvasLayer {
+    /// A plain stack, not `ContentUnavailableView`: in a scroll view that
+    /// view lays out wider than the room, and its text was cut at the side.
+    fileprivate func failure(_ message: String) -> some View {
+        VStack(spacing: Spacing.medium) {
+            LucideIcon("map.fill", size: 40)
+                .foregroundStyle(.secondary)
+            Text("Map unavailable")
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .foregroundStyle(.secondary)
+            // A Comiket with no map has nothing to retry.
+            if state.hasVenueMap {
+                Button {
+                    model.load()
+                } label: {
+                    LucideLabel("Try Again", icon: "arrow.clockwise")
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("map-retry-button")
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(Spacing.large)
+    }
+
+    /// The room under the selectors and beside the location controls, as
+    /// padding. The canvas ignores the safe area, so these insets also keep
+    /// the text off the iPhone's side tab bar.
+    fileprivate var chromeInsets: EdgeInsets {
+        guard let insets = state.chromeFrames.contentInsets else { return EdgeInsets() }
+        return EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right)
     }
 }
 

@@ -69,6 +69,21 @@ struct MapChromeFrames: Equatable {
         )
     }
 
+    /// The room for content that is not the map, such as the failure
+    /// message, as edge insets: under the selectors and beside the location
+    /// controls, so that no control stands over it.
+    var contentInsets: MapViewportInsets? {
+        guard hasMap, !selectors.isEmpty, !locationControls.isEmpty else { return nil }
+        let selectors = local(self.selectors)
+        let controls = local(locationControls)
+        return MapViewportInsets(
+            top: (selectors.maxY + Spacing.small).rounded(),
+            left: max(0, selectors.minX).rounded(),
+            bottom: max(0, map.height - controls.maxY).rounded(),
+            right: max(0, map.width - controls.minX + Spacing.small).rounded()
+        )
+    }
+
     /// The callout card in map coordinates, or zero while none is open.
     var calloutInMap: CGRect {
         hasMap && !callout.isEmpty ? local(callout).integral : .zero

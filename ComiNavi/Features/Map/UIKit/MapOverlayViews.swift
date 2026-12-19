@@ -116,6 +116,8 @@ final class MapPermissionOverlayView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
+        // The card is modal: VoiceOver does not reach the chrome under the dim.
+        accessibilityViewIsModal = true
         let dim = UIView()
         dim.backgroundColor = UIColor.black.withAlphaComponent(0.22)
         dim.isAccessibilityElement = false
@@ -175,7 +177,13 @@ final class MapPermissionOverlayView: UIView {
         card.translatesAutoresizingMaskIntoConstraints = false
         surface.isUserInteractionEnabled = true
         card.addSubview(surface)
-        surface.contentView.addSubview(stack)
+        // At the largest text sizes the card is taller than the screen: its
+        // content scrolls, and no text is cut.
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.alwaysBounceVertical = false
+        scroll.addSubview(stack)
+        surface.contentView.addSubview(scroll)
         addSubview(card)
         card.accessibilityContainerType = .semanticGroup
         card.accessibilityIdentifier = "gps-location-permission-recovery"
@@ -201,16 +209,26 @@ final class MapPermissionOverlayView: UIView {
             surface.bottomAnchor.constraint(equalTo: card.bottomAnchor),
             surface.leadingAnchor.constraint(equalTo: card.leadingAnchor),
             surface.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: surface.contentView.topAnchor, constant: pad),
-            stack.bottomAnchor.constraint(equalTo: surface.contentView.bottomAnchor, constant: -pad),
-            stack.leadingAnchor.constraint(equalTo: surface.contentView.leadingAnchor, constant: pad),
-            stack.trailingAnchor.constraint(equalTo: surface.contentView.trailingAnchor, constant: -pad),
+            scroll.topAnchor.constraint(equalTo: surface.contentView.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: surface.contentView.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: surface.contentView.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: surface.contentView.trailingAnchor),
+            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            // Just below the labels' compression resistance: a taller card
+            // scrolls, and its labels never shrink.
+            scroll.frameLayoutGuide.heightAnchor.constraint(equalTo: scroll.contentLayoutGuide.heightAnchor)
+                .withPriority(.defaultHigh - 1),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: pad),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -pad),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: pad),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -pad),
             card.widthAnchor.constraint(lessThanOrEqualToConstant: ReadableWidth.floatingCard),
             card.widthAnchor.constraint(equalToConstant: ReadableWidth.floatingCard).withPriority(.defaultHigh),
             card.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor),
             card.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor),
             card.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor, constant: pad),
             card.topAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: pad),
+            card.bottomAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.bottomAnchor, constant: -pad),
         ])
         updateIconSize()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in

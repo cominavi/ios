@@ -374,11 +374,12 @@ enum BaselineMapStates {
         ),
         BaselineState(
             "M39-map-gps-permission-overlay", .mapLocation,
+            // The card is modal: the chrome under its dim is not in the
+            // accessibility tree, so the launch waits for the card itself.
             .launch(team.adding([
                 "-cominavi-ui-testing-location-authorization", "denied",
                 "-cominavi-ui-testing-location-mode", "gps",
-            ])),
-            steps: [.wait(.id("gps-location-permission-recovery"))],
+            ]).waiting(for: [.id("gps-location-permission-recovery")])),
             mask: .canvas, settle: .map, layoutSensitive: true
         ),
         BaselineState(
