@@ -160,8 +160,25 @@ final class SignInViewModel: NSObject, ObservableObject,
                 guard authenticationAttemptID == attemptID else { return }
                 finishAuthentication(attemptID)
                 if isCancellation(error) || error is CancellationError { return }
-                authenticationError = error.localizedDescription
+                authenticationError = Self.message(for: error)
             }
+        }
+    }
+
+    /// The line under "Couldn't sign in". A network error said "The
+    /// operation couldn't be completed. (NSURLErrorDomain error -1009.)",
+    /// which tells the person nothing (cominavi/cominavi#110 PA26).
+    nonisolated static func message(for error: Error) -> String {
+        guard let urlError = error as? URLError else { return error.localizedDescription }
+        switch urlError.code {
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed,
+             .internationalRoamingOff, .callIsActive:
+            return String(localized: "You're offline. Connect to the internet and try again.")
+        case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+             .resourceUnavailable, .badServerResponse:
+            return String(localized: "ComiNavi couldn't reach its server. Try again in a moment.")
+        default:
+            return error.localizedDescription
         }
     }
 
