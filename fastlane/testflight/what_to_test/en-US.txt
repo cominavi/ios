@@ -1,15 +1,13 @@
 What's new in this build:
-- Map: a tap on a booth or a place opens a card at the bottom of the screen. The card keeps the place in view and shows only the times of the shown day.
-- Map: a tap on a table works in every hall, and the hall chip follows the map.
-- Map: toilets, entrances, stairs and other facilities have pictograms. Doorways show as gaps in the walls.
-- Map: block letters stand at both ends of each row of tables, with one size in each hall.
-- Map: walkways around the East halls, the East parking lot and the station. Routes follow the walkways and keep left. Where a route changes floor, one mark shows the floor.
-- Map: cosplay areas, the QR code exchange and the Ariake station have their correct places.
-- Circle details: "Add to Plan" is the main button. Copying a space code gives a stronger vibration.
-- Shared Plans: calmer item rows with clear statuses, a confirmation before "Sold out", and a separate page to invite people.
-- Profile: clearer tool cards, a search for circles from X, a report form, and a Data section in Licenses.
-- Clearer wording in many places, in every language.
+- Large text: Map, circle details, Explore, Shared Plans and Profile fit the largest accessibility text sizes. Text no longer clips or overlaps.
+- Map: place names in every app language, station names on the map, and one term for restrooms.
+- Map: stairs, escalators, elevators and stations open the place card.
+- Map search: "Go to Space" no longer freezes the app.
+- iPad: the Map overview and Profile fit the iPad screen. The whole Sign In row in Profile answers a tap.
+- Sign in: without a connection, the app says that you are offline.
+- Shared Plans: the invite is one text with the link in it. If your plans cannot load, the app says so.
+- Clearer wording and line breaks in Japanese, Korean and Chinese.
 
-Please check: copy a space code on a circle's page and tell us if you feel the vibration.
+Please check: search for a space on the Map, tap "Go to Space", and tell us if the app stops.
 
 App Review demo: tap the ComiNavi logo 10 times on the sign-in screen, then choose “Continue with demo data” to download and explore a C104 sample catalog without a Circle.ms account.
