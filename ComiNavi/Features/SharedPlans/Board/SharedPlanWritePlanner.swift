@@ -656,29 +656,46 @@ enum SharedPlanWritePlanner {
             uniqueKeysWithValues: (circle?.items.flatMap(\.wants) ?? []).map { ($0.needID, $0) }
         )
         var result = SharedPlanUndoPlan(mutations: [], keptLaterChanges: false)
+        // Equal visible values can represent independent purchases. Undo
+        // cannot settle an open decision, even by writing its old value.
+        let conflicts = (board.decisions.compactMap(\.conflict) + board.automaticResolutions.map(\.conflict))
+            .filter { $0.path.starts(with: ["circles", String(key.wcID)]) }
+        guard let circle, !circle.isCombining, !circle.isRemovedPendingDecision,
+              !conflicts.contains(where: { $0.path.count <= 3 })
+        else { return SharedPlanUndoPlan(mutations: [], keptLaterChanges: !record.entries.isEmpty) }
+        let disputed = Set(conflicts.compactMap { conflict -> UUID? in
+            let path = conflict.path
+            guard path.count >= 4, path[2] == "needs" else { return nil }
+            return UUID(uuidString: path[3])
+        })
         var handledNeeds: Set<UUID> = []
 
         for entry in record.entries.reversed() {
             switch entry {
             case let .wantedQuantity(needID, previous, written):
-                guard let want = wants[needID], want.wanted == written else {
+                guard !disputed.contains(needID), let want = wants[needID], want.wanted == written else {
                     result.keptLaterChanges = true
                     continue
                 }
                 result.mutations.append(.setWantedQuantity(previous, needID: needID, circle: key))
 
             case let .allocation(needID, buyer, previous, written):
-                guard let want = wants[needID], (want.allocations[buyer] ?? 0) == written else {
+                guard !disputed.contains(needID), let want = wants[needID],
+                      (want.allocations[buyer] ?? 0) == written
+                else {
                     result.keptLaterChanges = true
                     continue
                 }
-                guard board.isActiveMember(buyer) else { continue }
+                guard board.isActiveMember(buyer) || board.me == buyer else {
+                    result.keptLaterChanges = true
+                    continue
+                }
                 result.mutations.append(
                     .setBuyerAllocation(previous, buyerUserID: buyer, needID: needID, circle: key)
                 )
 
             case let .fulfilled(needID, previous, written):
-                guard let want = wants[needID] else {
+                guard !disputed.contains(needID), let want = wants[needID] else {
                     result.keptLaterChanges = true
                     continue
                 }
@@ -688,7 +705,9 @@ enum SharedPlanWritePlanner {
                 result.mutations.append(.setFulfilledQuantity(inverse, needID: needID, circle: key))
 
             case let .communication(field, previous, written):
-                guard circle?.communication[field] == written else {
+                guard circle.communication[field] == written,
+                      !conflicts.contains(where: { $0.path.suffix(2) == ["communicationState", field] })
+                else {
                     result.keptLaterChanges = true
                     continue
                 }
@@ -698,7 +717,7 @@ enum SharedPlanWritePlanner {
 
             case let .createdNeed(needID):
                 guard let want = wants[needID] else { continue }
-                guard want.bought == 0, want.claimed == 0 else {
+                guard !disputed.contains(needID), want.bought == 0, want.claimed == 0 else {
                     result.keptLaterChanges = true
                     continue
                 }
@@ -706,7 +725,7 @@ enum SharedPlanWritePlanner {
 
             case let .editedNeed(previous, writtenName, writtenPrice):
                 handledNeeds.insert(previous.id)
-                guard let want = wants[previous.id],
+                guard !disputed.contains(previous.id), let want = wants[previous.id],
                       want.itemName == writtenName,
                       want.unitPrice == writtenPrice
                 else {
@@ -721,7 +740,9 @@ enum SharedPlanWritePlanner {
 
             case let .removedNeed(previous):
                 guard !handledNeeds.contains(previous.id) else { continue }
-                guard wants[previous.id] == nil else {
+                guard !disputed.contains(previous.id), wants[previous.id] == nil,
+                      board.me == previous.requesterUserID || board.isActiveMember(previous.requesterUserID)
+                else {
                     result.keptLaterChanges = true
                     continue
                 }

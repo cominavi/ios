@@ -27,6 +27,22 @@ final class SharedPlanNotesModelTests: XCTestCase {
         XCTAssertFalse(model.hasUnsavedText)
     }
 
+    func testNextEditUsesMergedTextIncludingPeerLine() async {
+        let saving = NotesSavingStub()
+        var shown = "9am"
+        let model = SharedPlanNotesModel(
+            planID: "plan", circle: Self.circle, service: saving,
+            replicaID: { self.replicaID }, shownText: { shown }
+        )
+        model.edit("10am")
+        await model.commit()
+        shown = "10am\nEast"
+        model.planShows(shown)
+        model.edit(shown + "!")
+        await model.commit()
+        XCTAssertEqual(saving.committed.last?.baseText, shown)
+    }
+
     func testEveryEditIsKeptOnTheDeviceBeforeItIsSaved() async {
         let saving = NotesSavingStub()
         let model = makeModel(saving, shown: "")

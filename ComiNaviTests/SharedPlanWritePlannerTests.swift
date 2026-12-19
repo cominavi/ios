@@ -323,6 +323,80 @@ final class SharedPlanWritePlannerTests: XCTestCase {
 
     // MARK: Undo
 
+
+    func testUndoDoesNotResolveConcurrentPurchasesEvenWhenCountsMatch() async throws {
+        let plan = try await BoardPlan()
+        let id = try await plan.want("Book", qty: 2, by: "aoi")
+        let peer = try await plan.fork()
+        let board = try await plan.board(me: "mika")
+        let tick = try Planner.markBought(
+            board.circles[0].items[0], quantity: 1, takingOver: false,
+            in: board.circles[0], board: board, me: "mika"
+        )
+        try await plan.apply(tick.mutations, by: "mika")
+        try await plan.claim(id, buyer: "ren", 1, by: "ren", in: peer)
+        try await plan.bought(id, 1, by: "ren", in: peer)
+        try await plan.merge(peer)
+
+        let merged = try await plan.board(me: "mika")
+        XCTAssertEqual(merged.decisions.map(\.kind), [.boughtCount(base: 0, countBoth: 2)])
+        let undo = Planner.undo(tick.undoRecord(), board: merged)
+        XCTAssertTrue(undo.keptLaterChanges)
+        XCTAssertEqual(undo.mutations, [])
+    }
+
+    func testUndoDoesNotRecreateRequestsForDepartedMembers() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Book", by: "kai")
+        let board = try await plan.board(me: "mika")
+        let removal = try Planner.removeForEveryone(board.circles[0].items[0], in: board.circles[0])
+        try await plan.apply(removal.mutations, by: "mika")
+        let undo = Planner.undo(removal.undoRecord(), board: try await plan.board(me: "mika"))
+        XCTAssertTrue(undo.keptLaterChanges)
+        XCTAssertEqual(undo.mutations, [])
+    }
+
+    func testCompetingCircleRootsRequireResolutionBeforeRemoval() async throws {
+        let plan = try await BoardPlan(addCircle: false)
+        let peer = try await plan.fork()
+        try await plan.addCircle(by: "mika")
+        try await plan.addCircle(by: "ren", in: peer)
+        try await plan.merge(peer)
+        let before = await plan.document.heads()
+        do {
+            _ = try await plan.document.removeCircle(
+                circle, operationID: UUID(), actorUserID: "mika", authoredAt: Date()
+            )
+            XCTFail("Remove would target just one root")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .revisionConflict)
+        }
+        let after = await plan.document.heads()
+        XCTAssertEqual(before, after)
+    }
+
+    func testCompetingNeedRootsRequireResolutionBeforeReactivation() async throws {
+        let plan = try await BoardPlan()
+        let peer = try await plan.fork()
+        let need = SharedPlanPurchaseNeed(
+            id: UUID(), requesterUserID: "mika", itemName: "Book", unitPrice: nil, wantedQuantity: 1
+        )
+        for document in [plan.document, peer] {
+            _ = try await document.createNeed(
+                need, for: circle, operationID: UUID(), actorUserID: "mika", authoredAt: Date()
+            )
+        }
+        try await plan.merge(peer)
+        do {
+            _ = try await plan.document.createNeed(
+                need, for: circle, operationID: UUID(), actorUserID: "mika", authoredAt: Date()
+            )
+            XCTFail("Reactivation needs a unique root")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .revisionConflict)
+        }
+    }
+
     func testUndoKeepsAPurchaseRecordedInBetween() async throws {
         let plan = try await BoardPlan()
         let aoi = try await plan.want("新刊", qty: 2, by: "aoi")

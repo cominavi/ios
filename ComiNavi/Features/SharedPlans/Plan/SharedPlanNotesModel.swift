@@ -159,9 +159,10 @@ final class SharedPlanNotesModel {
                 self.isSlowToSave = false
             }
             do {
+                let before = self.shownText()
                 let changed = try await service.commitMemoDraft(draft, now: now)
                 if changed {
-                    self.saved = (draft.generation, draft.text)
+                    self.saved = self.shownText() == before ? (draft.generation, draft.text) : nil
                     // Typing that went on during this save began from the
                     // same base; it continues from the saved text instead.
                     if let newer = self.draft,
@@ -187,9 +188,9 @@ final class SharedPlanNotesModel {
         if saving == task { saving = nil }
     }
 
-    /// Forgets the saved text once the plan shows it.
+    /// A published merge can also contain new lines from another member.
     func planShows(_ note: String) {
-        if let saved, saved.text == note, draft == nil {
+        if draft == nil {
             self.saved = nil
         }
     }

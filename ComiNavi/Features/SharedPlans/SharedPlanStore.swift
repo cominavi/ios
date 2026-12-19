@@ -3382,12 +3382,19 @@ final class SharedPlanStore {
         me: String?,
         now: Date = Date()
     ) async throws -> Bool {
-        await loadBoard(planID: planID)
-        guard let board = board(planID: planID, me: me) else {
-            throw SharedPlanError.planNotFound
+        await acquireAuthorityOperation()
+        await acquireContentOperation()
+        defer {
+            releaseContentOperation()
+            releaseAuthorityOperation()
         }
+
+        let source = try await document(for: planID).boardSource()
+        let board = SharedPlanBoard.make(
+            source: source, members: membersByPlanID[planID] ?? [], me: me
+        )
         let undo = SharedPlanWritePlanner.undo(record, board: board)
-        let (_, failure) = try await performBatch(undo.mutations, planID: planID, now: now)
+        let (_, failure) = try await performLockedBatch(undo.mutations, planID: planID, now: now)
         if let failure { throw failure }
         return undo.keptLaterChanges
     }
@@ -3405,6 +3412,16 @@ final class SharedPlanStore {
             releaseAuthorityOperation()
         }
 
+        return try await performLockedBatch(mutations, planID: planID, now: now)
+    }
+
+    /// Keep the board read and its inverse writes under the same locks.
+    private func performLockedBatch(
+        _ mutations: [SharedPlanDurableMutation],
+        planID: String,
+        now: Date
+    ) async throws -> (completed: Int, failure: SharedPlanError?) {
+        guard !mutations.isEmpty else { return (0, nil) }
         var plan = try editablePlan(id: planID, ownerOnly: false)
         let legalPlanBeforeBatch = plan
         if let limit = localEditLimits[planID] { throw Self.error(for: limit) }
@@ -3574,6 +3591,16 @@ final class SharedPlanStore {
             boardSources[planID] = nil
             boardBuilders[planID] = nil
             return
+        }
+        // The notes editor takes its initial generation from this cache
+        // the moment a circle appears, including on an offline cold launch.
+        if !memoDraftsLoadedPlanIDs.contains(planID) {
+            guard let drafts = try? await persistence.loadMemoDrafts(planID: planID),
+                  boardSourceRequests[planID] == request,
+                  documents[planID] === document else { return }
+            if memoDraftsLoadedPlanIDs.insert(planID).inserted {
+                memoDraftsByPlanID[planID] = drafts
+            }
         }
         guard let source = try? await document.boardSource(),
               boardSourceRequests[planID] == request,
