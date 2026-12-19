@@ -321,7 +321,7 @@ final class SharedPlanPlanModel {
         }
         let status = store.syncStatuses[planID] ?? .idle
         if case .quarantined = status {
-            return String(localized: "Some changes didn't reach your friends", table: "SharedPlans", comment: "Sync text")
+            return String(localized: "Changes Not Shared", table: "SharedPlans", comment: "Short plan subtitle while sharing is paused")
         }
         // Why editing is off says more than "Offline" (§8.1): a device that
         // has never connected is refused, not out of signal.
