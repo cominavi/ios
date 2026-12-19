@@ -58,6 +58,16 @@ enum LayoutGuardAllowlist {
             reason: "the board's navigation subtitle at large text sizes: the system bar draws and cuts it (cominavi/cominavi#110 plans-circle, not a defect)"
         ),
         Entry(
+            rule: .brokenWord, states: ["M34"], element: "#manual-compass-overlay-toggle", other: nil,
+            reason: "the location menu's Show Compass item: iOS lays out a UIAction title and hyphenates it at "
+                + "large text sizes (cominavi/cominavi#110 g14, not a defect)"
+        ),
+        Entry(
+            rule: .brokenWord, states: ["M04"], element: "UILabel #app-shell \"プロフィール\"", other: nil,
+            reason: "the iPad tab sidebar at large text sizes: iOS lays out the tab title, and プロフィール is the "
+                + "fixed term (cominavi/cominavi#110 g15, not a defect)"
+        ),
+        Entry(
             rule: .truncated, states: ["U36", "U37", "U38"], element: "UILabel #Report an issue", other: nil,
             reason: "the sheet's title at large text sizes: the system bar draws and cuts it (cominavi/cominavi#110 profile-app, not a defect)"
         ),
