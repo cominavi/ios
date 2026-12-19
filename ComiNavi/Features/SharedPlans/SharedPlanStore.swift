@@ -5,6 +5,19 @@ import Observation
 @MainActor
 @Observable
 final class SharedPlanStore {
+    @ObservationIgnored private let syncDiagnostics: SharedPlanSyncDiagnostics
+
+    private func reportSyncFailure(_ failure: SharedPlanSyncFailure, planID: String) {
+        syncDiagnostics.failed(
+            failure, planID: planID, snapshot: documentSnapshots[planID], board: boardSources[planID]
+        )
+    }
+
+    private func reportSyncError(_ error: Error, stage: SharedPlanSyncFailure.Stage, planID: String) {
+        guard !SharedPlanErrorHandling.isCancellation(error) else { return }
+        reportSyncFailure(SharedPlanSyncFailure(stage: stage, error: error), planID: planID)
+    }
+
     private(set) var plans: [SharedPlan] = [] {
         didSet {
             publishEditorProjectionChanges(for: Self.changedPlanIDs(
@@ -167,8 +180,10 @@ final class SharedPlanStore {
         allowsUnconnectedContentMutations: Bool = false,
         automaticallySchedulesOutboxDrain: Bool = true,
         automaticResolverStorage: SharedPlanAutomaticResolver.Storage? = nil,
+        syncDiagnostics: SharedPlanSyncDiagnostics = .init(),
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) {
+        self.syncDiagnostics = syncDiagnostics
         self.automaticResolver = SharedPlanAutomaticResolver(storage: automaticResolverStorage)
         self.persistence = persistence
         self.remote = remote
@@ -497,8 +512,10 @@ final class SharedPlanStore {
                         upsert(reinstatedPlan)
                         // A foreground hold or a visible plan can outlive a
                         // failed bootstrap. Only the fresh replica may resume.
+                        syncDiagnostics.repaired(planID: remotePlan.id, action: .reinstate)
                         resumeSyncAfterRecovery(planID: remotePlan.id)
                     } catch {
+                        reportSyncError(error, stage: .reinstate, planID: remotePlan.id)
                         reinstatementIssue = error.localizedDescription
                         if !durableStorageAvailable { break }
                     }
@@ -977,6 +994,9 @@ final class SharedPlanStore {
                     planID: planID,
                     bindingID: bindingID
                 )
+            },
+            reportFailure: { [weak self] failure in
+                await self?.reportBoundFailure(failure, planID: planID, bindingID: bindingID)
             }
         )
         let coordinator = SharedPlanSyncCoordinator(
@@ -1026,6 +1046,7 @@ final class SharedPlanStore {
         let coordinators = Array(syncCoordinators.values)
         syncCoordinators.removeAll()
         syncCoordinatorBindings.removeAll()
+        syncDiagnostics.reset()
         automaticResolver.forgetAll()
         unconfirmedRotatedReplicaIDs.removeAll()
         rejectedReplicaIDs.removeAll()
@@ -2281,6 +2302,16 @@ final class SharedPlanStore {
     /// documents are never bootstrap-replaced during ordinary reconnect; this
     /// path exists only behind a destructive user confirmation.
     func discardUnsyncedContentAndRebootstrap(planID: String) async throws {
+        do {
+            try await discardBranch(planID: planID)
+            syncDiagnostics.repaired(planID: planID, action: .discard)
+        } catch {
+            reportSyncError(error, stage: .discard, planID: planID)
+            throw error
+        }
+    }
+
+    private func discardBranch(planID: String) async throws {
         await acquireAuthorityOperation()
         await acquireContentOperation()
         defer {
@@ -2324,6 +2355,16 @@ final class SharedPlanStore {
     /// operation aborts the whole rebase and leaves the original exportable
     /// document untouched.
     func rebaseUnsyncedContent(planID: String, now: Date = Date()) async throws {
+        do {
+            try await rebuildBranch(planID: planID, now: now)
+            syncDiagnostics.repaired(planID: planID, action: .rebase)
+        } catch {
+            reportSyncError(error, stage: .rebase, planID: planID)
+            throw error
+        }
+    }
+
+    private func rebuildBranch(planID: String, now: Date) async throws {
         await acquireAuthorityOperation()
         await acquireContentOperation()
         defer {
@@ -2631,6 +2672,11 @@ final class SharedPlanStore {
         return documentSnapshots[planID]?.pendingOperationIDs.count ?? 0
     }
 
+    private func reportBoundFailure(_ failure: SharedPlanSyncFailure, planID: String, bindingID: UUID) {
+        guard syncCoordinatorBindings[planID] == bindingID else { return }
+        reportSyncFailure(failure, planID: planID)
+    }
+
     private func updateSyncStatus(
         _ status: SharedPlanSyncConnectionStatus,
         planID: String,
@@ -2638,6 +2684,11 @@ final class SharedPlanStore {
     ) async {
         guard syncCoordinatorBindings[planID] == bindingID else { return }
         syncStatuses[planID] = status
+        if case .synchronized(true, 0) = status {
+            syncDiagnostics.synchronized(
+                planID: planID, snapshot: documentSnapshots[planID], board: boardSources[planID]
+            )
+        }
         if case .synchronized = status {
             // The server answered a frame of the current replica.
             unconfirmedRotatedReplicaIDs[planID] = nil
@@ -2677,6 +2728,7 @@ final class SharedPlanStore {
             try await persistence.saveMutation(plan: plan, document: updated)
             documentSnapshots[planID] = updated
         } catch {
+            reportSyncError(error, stage: .persist, planID: planID)
             await document.setOfflineMutationAuthority(current.offlineMutationAuthority)
             durableStorageAvailable = false
             issueMessage = error.localizedDescription
@@ -2866,6 +2918,7 @@ final class SharedPlanStore {
                 expectedSyncBindingID: bindingID
             )
         } catch {
+            reportSyncError(error, stage: .persist, planID: planID)
             issueMessage = error.localizedDescription
         }
         return issue
@@ -2962,6 +3015,7 @@ final class SharedPlanStore {
             retainedDrafts = try await persistence.loadMemoDrafts(planID: planID)
                 .filter { $0.replicaID == rejectedReplicaID }
         } catch {
+            reportSyncError(error, stage: .rotate, planID: planID)
             return .membershipRevoked
         }
         guard rebuilt.replicaID != rejectedReplicaID else { return .membershipRevoked }
@@ -2986,6 +3040,7 @@ final class SharedPlanStore {
                 )
             }
         } catch {
+            reportSyncError(error, stage: .persist, planID: planID)
             durableStorageAvailable = false
             issueMessage = error.localizedDescription
             return .membershipRevoked
@@ -2998,6 +3053,7 @@ final class SharedPlanStore {
         if let recovery { archivedRecoveries[recovery.id] = recovery }
         documents[planID] = rebuilt
         documentSnapshots[planID] = freshSnapshot
+        syncDiagnostics.repaired(planID: planID, action: .rotate)
         unconfirmedRotatedReplicaIDs[planID] = rebuilt.replicaID
         syncStatuses[planID] = .idle
         updateLocalEditLimit(planID: planID, snapshot: freshSnapshot)
@@ -3693,6 +3749,15 @@ final class SharedPlanStore {
     }
 
     private func document(for planID: String) async throws -> SharedPlanAutomergeDocument {
+        do {
+            return try await openDocument(for: planID)
+        } catch {
+            reportSyncError(error, stage: .bootstrap, planID: planID)
+            throw error
+        }
+    }
+
+    private func openDocument(for planID: String) async throws -> SharedPlanAutomergeDocument {
         if let document = documents[planID] { return document }
         let plan = try plan(id: planID)
         let document: SharedPlanAutomergeDocument
@@ -4441,6 +4506,16 @@ final class SharedPlanStore {
         let limit = snapshot?.localEditLimit
         guard localEditLimits[planID] != limit else { return }
         localEditLimits[planID] = limit
+        switch limit {
+        case .compactionRequired:
+            reportSyncError(SharedPlanError.planCompactionRequired, stage: .local, planID: planID)
+        case .syncBacklog(let maximum, let pending):
+            reportSyncError(
+                SharedPlanError.planSyncBacklogLimit(maximum: maximum, received: pending),
+                stage: .local, planID: planID
+            )
+        case nil: break
+        }
     }
 
     private func scheduleTransientOutboxRetry() {

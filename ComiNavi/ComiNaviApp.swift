@@ -58,6 +58,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             options.enableAutoBreadcrumbTracking = true
             options.enableNetworkBreadcrumbs = true
             options.sendDefaultPii = false
+            options.beforeSend = { SharedPlanSyncDiagnostics.scrub($0) }
             // Screenshot-triggered feedback stays disabled. The report screen uses an explicit Photos picker.
             #if DEBUG
             options.enabled = false

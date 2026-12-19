@@ -1180,11 +1180,13 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             mutationsEnabled: true
         )))
         let connector = CountingSharedPlanSyncConnector(socket: socket)
+        var reported: [[String: String]] = []
         let store = SharedPlanStore(
             persistence: persistence,
             syncRequestAuthorizer: StaticSharedPlanSyncAuthorizer(),
             syncConnector: connector,
             allowsUnconnectedContentMutations: true,
+            syncDiagnostics: .init { reported.append($0.tags ?? [:]) },
             actorUserID: { userID }
         )
         await store.load()
@@ -1210,6 +1212,10 @@ final class SharedPlanSyncTransportTests: XCTestCase {
             )
         )))
         await socket.waitForClose(count: 1)
+        XCTAssertEqual(reported.count, 1)
+        XCTAssertEqual(reported.first?["code"], "invalid_plan_operation")
+        XCTAssertEqual(reported.first?["stage"], "server")
+        XCTAssertEqual(reported.first?["support_code"], "SP-OP-202")
 
         XCTAssertEqual(
             store.documentSnapshots[planID]?.syncIssue,

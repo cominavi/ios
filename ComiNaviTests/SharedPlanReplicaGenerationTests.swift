@@ -277,7 +277,11 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
         try await persistence.saveBootstrappedPlan(
             plan, document: await document.snapshot(pendingOperationIDs: [pending]), removingWriteID: nil
         )
-        let sockets = [GenerationScriptedSocket(), GenerationScriptedSocket(), GenerationScriptedSocket()]
+        let codes = [
+            "sync_session_missing", "sync_sequence_violation",
+            "sync_authority_changed", "sync_temporarily_unavailable",
+        ]
+        let sockets = (0...codes.count).map { _ in GenerationScriptedSocket() }
         for socket in sockets { await socket.enqueue(try hello(planID: plan.id, generation: nil)) }
         let store = SharedPlanStore(
             persistence: persistence, syncRequestAuthorizer: GenerationTestAuthorizer(),
@@ -285,7 +289,6 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
         )
         await store.load()
         await store.startSync(planID: plan.id)
-        let codes = ["sync_session_missing", "sync_sequence_violation"]
         var frames: [SharedPlanClientSyncFrame] = []
         for (index, socket) in sockets.enumerated() {
             let sent = await socket.waitForSentFrame(count: 1)
@@ -300,8 +303,8 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
                 )))
             }
         }
-        XCTAssertEqual(Set(frames.map(\.sessionID)).count, 3)
-        XCTAssertEqual(Set(frames.map(\.frameID)).count, 3)
+        XCTAssertEqual(Set(frames.map(\.sessionID)).count, codes.count + 1)
+        XCTAssertEqual(Set(frames.map(\.frameID)).count, codes.count + 1)
         let saved = try await persistence.loadDocument(planID: plan.id)
         XCTAssertNil(saved?.syncIssue)
         XCTAssertEqual(saved?.pendingOperationIDs, [pending])
