@@ -333,6 +333,82 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testDeferredAcknowledgementKeepsMergedCirclesAfterRelaunch() async throws {
+        var plan = makePlan(id: UUID().uuidString.lowercased())
+        let server = try SharedPlanAutomergeDocument(
+            fixturePlanID: plan.id, comiketNo: plan.comiketNo, replicaID: UUID()
+        )
+        let client = try SharedPlanAutomergeDocument(data: await server.save(), replicaID: UUID())
+        let local = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9_003))
+        let peer = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9_004))
+        let pending = UUID()
+        try await client.addCircle(local, operationID: pending, actorUserID: "me", authoredAt: Date())
+        plan.circleKeys = [local]
+        let persistence = InMemorySharedPlanPersistence()
+        try await persistence.saveBootstrappedPlan(
+            plan, document: await client.snapshot(pendingOperationIDs: [pending]), removingWriteID: nil
+        )
+        let socket = ScriptedSharedPlanSyncSocket()
+        let sessionID = UUID()
+        await server.beginSyncSession(id: sessionID)
+        await socket.enqueue(try JSONEncoder().encode(SharedPlanSyncHello(
+            v: 1, type: "hello", planID: plan.id, sessionID: sessionID,
+            nextClientSeq: 1, nextServerSeq: 1, mutationsEnabled: true
+        )))
+        let store = SharedPlanStore(
+            persistence: persistence, syncRequestAuthorizer: StaticSharedPlanSyncAuthorizer(),
+            syncConnector: CountingSharedPlanSyncConnector(socket: socket), actorUserID: { "me" }
+        )
+        await store.load()
+        await store.startSync(planID: plan.id)
+
+        // Negotiate, then race the remote addition against our first upload.
+        // Its ack names a head the client only learns in the following frame.
+        for sequence in 1 ... 4 {
+            let sent = await socket.waitForSentFrame(count: sequence)
+            let frame = try JSONDecoder().decode(SharedPlanClientSyncFrame.self, from: sent[sequence - 1])
+            if sequence == 2 {
+                try await server.addCircle(peer, operationID: UUID(), actorUserID: "peer", authoredAt: Date())
+            }
+            try await server.receiveSyncMessage(
+                sessionID: sessionID, message: try XCTUnwrap(Data(base64URLString: frame.payload))
+            )
+            if sequence == 2 {
+                await socket.enqueue(try JSONEncoder().encode(SharedPlanSyncAcknowledgement(
+                    v: 1, type: "ack", sessionID: sessionID, ackSeq: frame.seq,
+                    frameID: frame.frameID, documentHeads: await server.heads()
+                )))
+            }
+            let payload = try await server.generateSyncMessage(sessionID: sessionID)
+            let message = try XCTUnwrap(payload)
+            await socket.enqueue(try JSONEncoder().encode(SharedPlanServerSyncFrame(
+                v: 1, type: "sync", planID: plan.id, sessionID: sessionID, seq: UInt64(sequence),
+                frameID: UUID(), payload: message.base64URLEncodedString
+            )))
+            // A Bloom false positive can require one more round.
+            if sequence >= 2 {
+                let deadline = ContinuousClock.now + .seconds(5)
+                while store.documentSnapshots[plan.id]?.pendingOperationIDs.isEmpty != true,
+                      await socket.sentFrameCount <= sequence, ContinuousClock.now < deadline {
+                    await Task.yield()
+                }
+                if store.documentSnapshots[plan.id]?.pendingOperationIDs.isEmpty == true { break }
+                guard await socket.sentFrameCount > sequence else { break }
+            }
+        }
+        await store.stopSync(planID: plan.id)
+        let reopened = SharedPlanStore(persistence: persistence, actorUserID: { "me" })
+        await reopened.load()
+        let snapshot = try await persistence.loadDocument(planID: plan.id)
+        XCTAssertEqual(snapshot?.pendingOperationIDs, [])
+        let saved = try XCTUnwrap(reopened.plans.first)
+        XCTAssertEqual(Set(saved.circleKeys), [local, peer])
+        let loaded = try await reopened.documentForSync(planID: plan.id)
+        let keys = try await loaded.circleKeys()
+        XCTAssertEqual(Set(saved.circleKeys), Set(keys))
+    }
+
     func testConcurrentServerHeadDefersAcknowledgementUntilFollowingSync() async throws {
         let planID = UUID().uuidString.lowercased()
         let seed = try SharedPlanAutomergeDocument(

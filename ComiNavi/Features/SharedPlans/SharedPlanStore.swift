@@ -2715,24 +2715,24 @@ final class SharedPlanStore {
         let pending = currentSnapshot?.pendingOperationIDs ?? []
         let issue = currentSnapshot?.syncIssue
         let localEditLimit = currentSnapshot?.localEditLimit
-        let persistedAt = Date()
-        var stagedPlan = currentPlan
-        stagedPlan.updatedAt = persistedAt
-        let persistedPlan = stagedPlan
+        currentPlan.updatedAt = Date()
         let applied = try await session.receiveServerFrame(
             frame,
             pendingOperationIDs: pending,
             syncIssue: issue,
             localEditLimit: localEditLimit
-        ) { [persistence] snapshot, circleKeys in
-            var plan = persistedPlan
+        ) { [persistence, currentPlan] snapshot, circleKeys in
+            var plan = currentPlan
             plan.circleKeys = circleKeys
             try await persistence.saveMutation(plan: plan, document: snapshot)
         }
         guard applied else { return false }
 
+        // Clearing a deferred receipt writes both records again. Capture
+        // the merged circle index so this save cannot undo the first one.
+        currentPlan.circleKeys = try await document.circleKeys()
         let acknowledged = try await session.resolveDeferredAcknowledgements {
-            [persistence] operationIDs in
+            [persistence, currentPlan] operationIDs in
             guard !operationIDs.isEmpty else { return }
             let remaining = pending.filter { !operationIDs.contains($0) }
             let remainingLocalEditLimit = Self.localEditLimit(
@@ -2744,7 +2744,7 @@ final class SharedPlanStore {
                 syncIssue: issue,
                 localEditLimit: remainingLocalEditLimit
             )
-            try await persistence.saveMutation(plan: persistedPlan, document: snapshot)
+            try await persistence.saveMutation(plan: currentPlan, document: snapshot)
         }
         let remaining = pending.filter { !acknowledged.contains($0) }
         let remainingLocalEditLimit = Self.localEditLimit(
@@ -2752,8 +2752,6 @@ final class SharedPlanStore {
             remainingPendingCount: remaining.count
         )
 
-        currentPlan.circleKeys = try await document.circleKeys()
-        currentPlan.updatedAt = persistedAt
         documentSnapshots[planID] = await document.snapshot(
             pendingOperationIDs: remaining,
             syncIssue: issue,
