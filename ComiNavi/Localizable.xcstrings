@@ -2518,6 +2518,34 @@
         }
       }
     },
+    "ComiNavi couldn't reach its server. Try again in a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNaviのサーバーに接続できませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ComiNavi 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 ComiNavi 服务器，请稍后重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法連接 ComiNavi 伺服器，請稍後重試"
+          }
+        }
+      }
+    },
     "ComiNavi receives reports through Sentry, an error reporting service." : {
       "comment" : "Report an issue > diagnostics details: who receives the report.",
       "localizations" : {
@@ -4234,6 +4262,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫時無法編輯此計畫，請稍後再試"
+          }
+        }
+      }
+    },
+    "You're offline. Connect to the internet and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフラインです。インターネットに接続してもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인 상태입니다. 인터넷에 연결한 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已离线，请连接网络后重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已離線，請連接網路後重試"
           }
         }
       }
