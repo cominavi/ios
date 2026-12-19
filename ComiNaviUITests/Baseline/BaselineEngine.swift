@@ -303,13 +303,14 @@ final class BaselineEngine {
             try swipe(direction, in: container)
         case .flick(let direction, let container):
             try swipe(direction, in: container, fraction: 0.7, velocity: .fast, hold: 0)
-        case .scrollUntilVisible(let selector, let container, let declaredSwipes):
+        case .scrollUntilVisible(let selector, let container, let declaredSwipes, let overlay):
             let maxSwipes = swipeBudget(declaredSwipes)
             for _ in 0 ... maxSwipes {
                 let root = try driver.snapshot()
+                let limit = try overlay.flatMap { try find($0, in: root) }?.frame.minY
                 if let node = try find(selector, in: root) {
-                    if isVisible(node.frame, in: root) { return }
-                    if let distance = dragDown(toShow: node.frame, in: root) {
+                    if isVisible(node.frame, in: root, above: limit) { return }
+                    if let distance = dragDown(toShow: node.frame, in: root, above: limit) {
                         try swipe(.down, in: container, distance: distance)
                         continue
                     }
@@ -459,23 +460,28 @@ final class BaselineEngine {
 
     /// Between the navigation bar and the tab bar: the frame fits, or, when
     /// it is taller than that, its top is in it.
-    private func isVisible(_ frame: CGRect, in root: any XCUIElementSnapshot) -> Bool {
+    /// `limit`, when given, lowers the band's bottom to it: the top of a
+    /// floating button.
+    private func isVisible(_ frame: CGRect, in root: any XCUIElementSnapshot, above limit: CGFloat? = nil) -> Bool {
         guard app != nil, !frame.isEmpty else { return false }
-        let (top, bottom) = visibleBand(in: root)
+        let (top, bottom) = visibleBand(in: root, above: limit)
         guard frame.minY >= top - 1 else { return false }
         return frame.maxY <= bottom + 1 || (frame.height > bottom - top && frame.minY < bottom)
     }
 
     /// The band `isVisible` checks against: below the navigation bar, above
     /// the tab bar.
-    private func visibleBand(in root: any XCUIElementSnapshot) -> (top: CGFloat, bottom: CGFloat) {
+    private func visibleBand(
+        in root: any XCUIElementSnapshot,
+        above limit: CGFloat? = nil
+    ) -> (top: CGFloat, bottom: CGFloat) {
         let elements = (try? driver.allElements(in: root)) ?? []
         let screen = appFrame(in: root)
         let top = elements.filter { $0.elementType == .navigationBar }.map(\.frame.maxY).max()
             ?? screen.minY + 60
         let bottom = elements.filter { $0.elementType == .tabBar }.map(\.frame.minY).min()
             ?? screen.maxY - 34
-        return (top, bottom)
+        return (top, min(bottom, limit ?? bottom))
     }
 
     /// How far to drag down to show an element that fits the band but lies
@@ -486,8 +492,12 @@ final class BaselineEngine {
     /// in the band. Nil when the element is not above the band or does not
     /// fit it; a step that met that case failed before, so steps that passed
     /// scroll as they did.
-    private func dragDown(toShow frame: CGRect, in root: any XCUIElementSnapshot) -> CGFloat? {
-        let (top, bottom) = visibleBand(in: root)
+    private func dragDown(
+        toShow frame: CGRect,
+        in root: any XCUIElementSnapshot,
+        above limit: CGFloat? = nil
+    ) -> CGFloat? {
+        let (top, bottom) = visibleBand(in: root, above: limit)
         guard frame.height <= bottom - top, frame.minY < top - 1 else { return nil }
         // At least 12 pt, so the drag is never taken for a tap.
         return max((top + bottom) / 2 - frame.midY, 12)

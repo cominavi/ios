@@ -127,8 +127,15 @@ enum BaselineStep: Sendable {
     /// a paging scroll view moves on by one page instead of snapping back.
     case flick(BaselineDirection, in: BaselineSelector? = nil)
     /// Drags up until the element is fully between the navigation bar and
-    /// the tab bar (or its top is, when it is taller than that).
-    case scrollUntilVisible(BaselineSelector, in: BaselineSelector? = nil, maxSwipes: Int = 12)
+    /// the tab bar (or its top is, when it is taller than that). With
+    /// `clearOf`, the band ends at the top of that element too: a floating
+    /// button over the page, which would take a tap meant for a row under it.
+    case scrollUntilVisible(
+        BaselineSelector,
+        in: BaselineSelector? = nil,
+        maxSwipes: Int = 12,
+        clearOf: BaselineSelector? = nil
+    )
     /// When the element is taller than the band between the bars, drags up
     /// until its top is at the top of the band, so as much of it shows as
     /// fits. Does nothing to an element that fits the band.

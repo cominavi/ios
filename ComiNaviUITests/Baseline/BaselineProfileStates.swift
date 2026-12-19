@@ -258,13 +258,11 @@ enum BaselineProfileStates {
         BaselineState(
             "U32-x-search-review", .profilePages, .after("U31-x-search-start"),
             // Return in the field starts the search.
-            // At accessibility sizes the field is under the floating Find
-            // Circles button, which takes the tap. Two swipes lift it above
-            // the button or past the top of the screen, and the scroll step
-            // brings it back to the middle; at the end of the long form it
-            // would have left the tree. At the default size the form fits
-            // the screen and does not move.
-            steps: [.swipe(.up), .swipe(.up), .scrollUntilVisible(.id("x-search-username")),
+            // At accessibility sizes the field can be under the floating
+            // Find Circles button, which takes the tap: the field scrolls
+            // clear of it. At the default size the form fits the screen and
+            // does not move.
+            steps: [.scrollUntilVisible(.id("x-search-username"), clearOf: .id("x-search-find")),
                     .tap(.id("x-search-username")), .type("mika_cominavi\n"),
                     .wait(.id("x-search-add"), timeout: 90)],
             mask: .none, settle: rows, layoutSensitive: true,
