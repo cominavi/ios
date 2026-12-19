@@ -365,6 +365,7 @@ struct SharedPlanSyncCoordinatorCallbacks: Sendable {
     ) async throws -> Set<UUID>
     let receiveError: @Sendable (SharedPlanSyncErrorFrame) async -> SharedPlanSyncIssue?
     let updateStatus: @Sendable (SharedPlanSyncConnectionStatus) async -> Void
+    var reportFailure: (@Sendable (SharedPlanSyncFailure) async -> Void)? = nil
 }
 
 private enum SharedPlanInboundSyncMessage {
@@ -453,6 +454,8 @@ actor SharedPlanSyncCoordinator {
     private var idleWaiter: CheckedContinuation<SharedPlanIdleEvent, Never>?
     private var idleWaitToken: UInt64 = 0
     private var hasLocalChanges = false
+    private var stage: SharedPlanSyncFailure.Stage = .authorize
+    private var exactRetryCount = 0
 
     init(
         planID: String,
@@ -525,6 +528,8 @@ actor SharedPlanSyncCoordinator {
         var retryAttempt = 0
         while isCurrent(expectedGeneration) {
             do {
+                exactRetryCount = 0
+                stage = .authorize
                 await callbacks.updateStatus(.connecting)
                 var request = try await authorizer.sharedPlanSyncWebSocketRequest(planID: planID)
                 // A legacy replica presents no generation.
@@ -533,6 +538,7 @@ actor SharedPlanSyncCoordinator {
                     forHTTPHeaderField: SharedPlanSyncRequestHeader.membershipGeneration
                 )
                 guard isCurrent(expectedGeneration) else { return }
+                stage = .connect
                 let connectedSocket = try await connector.connect(request: request)
                 guard isCurrent(expectedGeneration) else {
                     await connectedSocket.close()
@@ -550,6 +556,11 @@ actor SharedPlanSyncCoordinator {
                 break
             } catch {
                 guard isCurrent(expectedGeneration) else { break }
+                if stage != .server, !SharedPlanErrorHandling.isCancellation(error) {
+                    let cause: Error = error is SharedPlanSyncLoopError ? URLError(.timedOut) : error
+                    await report(SharedPlanSyncFailure(stage: stage, error: cause, retryable: true))
+                    guard isCurrent(expectedGeneration) else { break }
+                }
                 await stopSocketOnly()
                 await callbacks.updateStatus(.reconnecting(error.localizedDescription))
                 let multiplier = UInt64(1 << min(retryAttempt, 5))
@@ -572,10 +583,20 @@ actor SharedPlanSyncCoordinator {
         }
     }
 
+    private func report(_ failure: SharedPlanSyncFailure) async {
+        guard let reportFailure = callbacks.reportFailure else { return }
+        var enriched = failure
+        enriched.counters.merge(await session.diagnosticCounters()) { current, _ in current }
+        enriched.counters["exact_retries"] = exactRetryCount
+        enriched.counters["exact_retry_limit"] = maximumExactFrameRetries
+        await reportFailure(enriched)
+    }
+
     private func runLiveSession(
         socket: any SharedPlanSyncSocket,
         generation expectedGeneration: UInt64
     ) async throws {
+        stage = .hello
         let firstData = try await receiveWithTimeout(from: socket)
         guard case .hello(let hello) = try SharedPlanInboundSyncMessage.decode(firstData)
         else { throw SharedPlanError.syncProtocolViolation }
@@ -589,19 +610,23 @@ actor SharedPlanSyncCoordinator {
             // must not receive any frame from it, so end the session before
             // the first frame and let the store replace the replica, as if
             // the server had rejected it.
-            await session.disconnect()
-            let issue = await callbacks.receiveError(SharedPlanSyncErrorFrame(
+            let mismatch = SharedPlanSyncErrorFrame(
                 v: 1,
                 type: "error",
                 code: SharedPlanSyncErrorFrame.unregisteredPlanActorCode,
                 message: "The replica belongs to an earlier membership generation.",
                 retryable: false,
                 details: nil
-            ))
+            )
+            var failure = SharedPlanSyncFailure(server: mismatch)
+            failure.stage = .hello
+            await report(failure)
+            guard isCurrent(expectedGeneration) else { throw CancellationError() }
+            await session.disconnect()
+            let issue = await callbacks.receiveError(mismatch)
             if let issue { await callbacks.updateStatus(.quarantined(issue)) }
             throw SharedPlanSyncLoopError.terminal
         }
-        var exactRetryCount = 0
         var hasSentNegotiation = false
         await publishConnectedStatus(synchronized: false)
         hasSentNegotiation = try await sendNextFrameIfAvailable(
@@ -610,6 +635,7 @@ actor SharedPlanSyncCoordinator {
         ) || hasSentNegotiation
 
         while isCurrent(expectedGeneration) {
+            stage = .receive
             let data: Data
             do {
                 if await session.outboundFrameAwaitingResponse() != nil {
@@ -632,29 +658,35 @@ actor SharedPlanSyncCoordinator {
                         continue
                     }
                 }
-                exactRetryCount = 0
             } catch SharedPlanSyncLoopError.timeout {
                 guard let exactFrame = await session.outboundFrameAwaitingResponse(),
                       exactRetryCount < maximumExactFrameRetries
                 else { throw SharedPlanSyncLoopError.timeout }
+                stage = .send
                 try await socket.send(JSONEncoder().encode(exactFrame))
                 exactRetryCount += 1
                 continue
             }
 
+            stage = .decode
             switch try SharedPlanInboundSyncMessage.decode(data) {
             case .hello:
                 throw SharedPlanError.syncProtocolViolation
 
             case .sync(let frame):
+                stage = .merge
                 _ = try await callbacks.receiveServerFrame(session, frame)
                 await publishConnectedStatus(synchronized: true)
 
             case .acknowledgement(let acknowledgement):
+                stage = .acknowledge
                 _ = try await callbacks.receiveAcknowledgement(session, acknowledgement)
                 await publishConnectedStatus(synchronized: true)
 
             case .error(let error):
+                stage = .server
+                await report(SharedPlanSyncFailure(server: error))
+                guard isCurrent(expectedGeneration) else { throw CancellationError() }
                 await session.receiveError(error)
                 let issue = await callbacks.receiveError(error)
                 if let issue { await callbacks.updateStatus(.quarantined(issue)) }
@@ -664,6 +696,7 @@ actor SharedPlanSyncCoordinator {
                 throw SharedPlanSyncLoopError.timeout
             }
 
+            exactRetryCount = 0
             hasSentNegotiation = try await sendNextFrameIfAvailable(
                 to: socket,
                 hasSentNegotiation: hasSentNegotiation
@@ -676,6 +709,7 @@ actor SharedPlanSyncCoordinator {
         to socket: any SharedPlanSyncSocket,
         hasSentNegotiation: Bool
     ) async throws -> Bool {
+        stage = .send
         let pendingCount = await callbacks.pendingOperationCount()
         let serverAllowsMutations = await session.mutationsEnabled
         // A fresh Automerge state first advertises heads. That read-only

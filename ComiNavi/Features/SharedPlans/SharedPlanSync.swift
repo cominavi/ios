@@ -197,6 +197,7 @@ struct SharedPlanSyncErrorFrame: Codable, Equatable, Sendable {
     let message: String
     let retryable: Bool
     let details: Details?
+    var diagnosticID: String? = nil
 }
 
 enum SharedPlanSyncSessionState: Equatable, Sendable {
@@ -268,6 +269,19 @@ actor SharedPlanSyncSession {
     /// for a legacy replica.
     nonisolated var membershipGeneration: Int64? { document.membershipGeneration }
 
+    private var failedCounters: [String: Int]?
+
+    func diagnosticCounters() -> [String: Int] {
+        failedCounters ?? [
+            "next_client_seq": Int(clamping: nextClientSequence),
+            "next_server_seq": Int(clamping: nextServerSequence),
+            "outstanding_receipts": outboundReceipts.count,
+            "deferred_acks": deferredAcknowledgementProofs.count,
+            "unproven_acks": unprovenAcknowledgementCount,
+            "outbound_base64_bytes": awaitingResponse?.frame.payload.utf8.count ?? 0,
+        ]
+    }
+
     func documentIdentity() async -> SharedPlanSyncDocumentIdentity {
         SharedPlanSyncDocumentIdentity(
             replicaID: document.replicaID,
@@ -277,6 +291,7 @@ actor SharedPlanSyncSession {
     }
 
     func receiveHello(_ hello: SharedPlanSyncHello) async throws {
+        failedCounters = nil
         guard hello.v == 1,
               hello.type == "hello",
               hello.planID == planID,
@@ -585,6 +600,7 @@ actor SharedPlanSyncSession {
     }
 
     func disconnect() async {
+        failedCounters = nil
         if let sessionID { await document.endSyncSession(id: sessionID) }
         sessionID = nil
         awaitingResponse = nil
@@ -602,6 +618,7 @@ actor SharedPlanSyncSession {
     }
 
     private func failProtocol() async {
+        failedCounters = diagnosticCounters()
         if let sessionID { await document.endSyncSession(id: sessionID) }
         sessionID = nil
         awaitingResponse = nil
