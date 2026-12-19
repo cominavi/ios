@@ -167,7 +167,24 @@ enum LayoutProbeForUITesting {
     /// a hyphen, or the orphan on its last line, laid out as the label lays
     /// them out: its text, font and width.
     private static func brokenWord(in label: UILabel, text: String) -> String? {
-        let attributed = label.attributedText ?? NSAttributedString(string: text, attributes: [.font: label.font as Any])
+        let attributed = NSMutableAttributedString(
+            attributedString: label.attributedText ?? NSAttributedString(string: text, attributes: [.font: label.font as Any])
+        )
+        // Lay the lines out as the label does: UIKit's line break strategy
+        // (.pushOut in .standard) moves a word down to keep a short last
+        // line from standing alone. Without it the probe saw "GPSモードを /
+        // 使用" where the screen shows "GPSモード / を使用" (M38, ja, AX5).
+        let whole = NSRange(location: 0, length: attributed.length)
+        attributed.enumerateAttribute(.paragraphStyle, in: whole) { value, range, _ in
+            let style = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                ?? NSMutableParagraphStyle()
+            if value == nil {
+                style.alignment = label.textAlignment
+                style.lineBreakStrategy = label.lineBreakStrategy
+            }
+            style.lineBreakMode = .byWordWrapping
+            attributed.addAttribute(.paragraphStyle, value: style, range: range)
+        }
         let storage = NSTextStorage(attributedString: attributed)
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
