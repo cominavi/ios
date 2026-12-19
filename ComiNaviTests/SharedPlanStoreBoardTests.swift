@@ -267,6 +267,28 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         try await recoverAfterRelaunch(discard: true)
     }
 
+    func testBoardRestoresDurableDraftWithoutOpeningLegacyEditor() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let persistence = InMemorySharedPlanPersistence()
+        let original = makeStore(server, persistence: persistence)
+        await original.refresh()
+        await original.startSync(planID: planA)
+        try await waitUntilSynchronized(original)
+        await original.stopSync(planID: planA)
+        await original.loadBoard(planID: planA)
+        let circle = try XCTUnwrap(original.board(planID: planA, me: me)?.circles.first?.key)
+        let replica = try XCTUnwrap(original.documentSnapshots[planA]?.replicaID)
+        let draft = SharedPlanMemoDraft(
+            planID: planA, replicaID: replica, circle: circle, text: "East",
+            generation: 42, reason: .staged, updatedAt: Date(), recoveryMessage: nil, baseText: ""
+        )
+        try await persistence.saveMemoDraft(draft)
+        let reopened = makeStore(server, persistence: persistence)
+        await reopened.load()
+        await reopened.loadBoard(planID: planA)
+        XCTAssertEqual(reopened.memoDraftsByPlanID[planA]?.first?.generation, 42)
+    }
+
     private func recoverAfterRelaunch(discard: Bool) async throws {
         let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
         let persistence = InMemorySharedPlanPersistence()

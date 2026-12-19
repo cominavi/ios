@@ -867,6 +867,9 @@ actor SharedPlanAutomergeDocument {
     ) throws -> Bool {
         try requireMutationAccess(allowingDurableMutation)
         try validate(key)
+        guard try document.getAll(obj: circlesObject, key: String(key.wcID)).count <= 1 else {
+            throw SharedPlanError.revisionConflict
+        }
         let existing = try circleObject(for: key)
         if existing == nil {
             guard state == .active else { return false }
@@ -1091,6 +1094,9 @@ actor SharedPlanAutomergeDocument {
               let needs = try mapObject(in: circle, key: Key.needs)
         else { throw SharedPlanError.planNotFound }
         let needKey = need.id.uuidString.lowercased()
+        guard try document.getAll(obj: needs, key: needKey).count <= 1 else {
+            throw SharedPlanError.revisionConflict
+        }
         let current = try mapObject(in: needs, key: needKey)
         if let current {
             let currentPresence = try needPresence(in: current)
