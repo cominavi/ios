@@ -368,8 +368,11 @@ final class SharedPlanStore {
                 SharedPlan,
                 SharedPlanDocumentSnapshot
             )? in
+                // Only the authoritative list can restore edit access.
+                // A cached role or an optimistic reopen is insufficient.
                 guard let snapshot = documentSnapshots[plan.id],
-                      snapshot.syncIssue == .membershipRevoked
+                      snapshot.syncIssue == .membershipRevoked || snapshot.syncIssue == .roleChanged,
+                      plan.lifecycle == .active, plan.role == .owner || plan.role == .editor
                 else { return nil }
                 return (plan, snapshot)
             }
@@ -490,8 +493,11 @@ final class SharedPlanStore {
                         for intent in archivedIntents { restWriteIssues[intent.id] = nil }
                         documents[remotePlan.id] = rebuilt
                         documentSnapshots[remotePlan.id] = newSnapshot
-                        syncStatuses[remotePlan.id] = .idle
+                        updateLocalEditLimit(planID: remotePlan.id, snapshot: newSnapshot)
                         upsert(reinstatedPlan)
+                        // A foreground hold or a visible plan can outlive a
+                        // failed bootstrap. Only the fresh replica may resume.
+                        resumeSyncAfterRecovery(planID: remotePlan.id)
                     } catch {
                         reinstatementIssue = error.localizedDescription
                         if !durableStorageAvailable { break }
@@ -918,6 +924,11 @@ final class SharedPlanStore {
         releaseContentOperation()
         releaseAuthorityOperation()
 
+        // A queued restart can outlive its screen while waiting for the
+        // refresh lock or reading the document from disk.
+        guard !isClearingUserData, actorUserID() != nil,
+              explicitSyncPlanIDs.contains(planID) || (syncHoldCounts[planID] ?? 0) > 0
+        else { return }
         let bindingID = UUID()
         let session = SharedPlanSyncSession(planID: planID, document: document)
         let callbacks = SharedPlanSyncCoordinatorCallbacks(
