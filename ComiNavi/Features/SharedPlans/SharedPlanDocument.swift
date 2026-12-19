@@ -480,6 +480,12 @@ actor SharedPlanAutomergeDocument {
         return change.deps.map(\.debugDescription)
     }
 
+    func requireKnownChanges(_ hashes: [String]) throws {
+        guard let changes = Self.changeHashes(hashes),
+              changes.allSatisfy({ document.change(hash: $0) != nil })
+        else { throw SharedPlanError.revisionConflict }
+    }
+
     /// Only fork trusted history from the fresh server copy. A missing
     /// dependency leaves the original branch available for export.
     func history(at dependencies: [String]) throws -> Data {
