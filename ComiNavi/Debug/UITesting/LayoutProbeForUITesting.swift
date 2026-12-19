@@ -167,18 +167,42 @@ enum LayoutProbeForUITesting {
     /// a hyphen, or the orphan on its last line, laid out as the label lays
     /// them out: its text, font and width.
     private static func brokenWord(in label: UILabel, text: String) -> String? {
-        let attributed = label.attributedText ?? NSAttributedString(string: text, attributes: [.font: label.font as Any])
-        let storage = NSTextStorage(attributedString: attributed)
-        let layout = NSLayoutManager()
+        let attributed = NSMutableAttributedString(
+            attributedString: label.attributedText ?? NSAttributedString(string: text, attributes: [.font: label.font as Any])
+        )
+        // Lay the lines out as the label does: UIKit's line break strategy
+        // (.pushOut in .standard) moves a word down to keep a short last
+        // line from standing alone. Without it the probe saw "GPSモードを /
+        // 使用" where the screen shows "GPSモード / を使用" (M38, ja, AX5).
+        let whole = NSRange(location: 0, length: attributed.length)
+        attributed.enumerateAttribute(.paragraphStyle, in: whole) { value, range, _ in
+            let style = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                ?? NSMutableParagraphStyle()
+            if value == nil {
+                style.alignment = label.textAlignment
+                style.lineBreakStrategy = label.lineBreakStrategy
+            }
+            style.lineBreakMode = .byWordWrapping
+            attributed.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+        // TextKit 2 breaks lines as the label draws them (Japanese by
+        // phrase); TextKit 1's typesetter does not.
+        let content = NSTextContentStorage()
+        content.attributedString = attributed
+        let layout = NSTextLayoutManager()
+        content.addTextLayoutManager(layout)
         let container = NSTextContainer(size: CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
-        layout.addTextContainer(container)
-        storage.addLayoutManager(layout)
+        layout.textContainer = container
+        let storage = attributed
         let characters = Array(storage.string.utf16)
         var breaks: [Int] = []
-        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, _, _, glyphs, _ in
-            let range = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-            breaks.append(range.upperBound)
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            let start = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+            for line in fragment.textLineFragments {
+                breaks.append(start + line.characterRange.upperBound)
+            }
+            return true
         }
         func isLatinLetter(_ unit: UInt16) -> Bool {
             (65 ... 90).contains(unit) || (97 ... 122).contains(unit) || (0xC0 ... 0x24F).contains(unit)
