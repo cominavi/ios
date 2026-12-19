@@ -23,7 +23,9 @@ extension ProfileError: LocalizedError {
         case .notSignedIn:
             String(localized: "Sign in again to make changes", table: "Profile")
         case .notSavedOnDevice:
-            String(localized: "This change couldn't be saved on this iPhone.", table: "Profile")
+            // "device": the error has no main actor to ask which one it is on
+            // (cominavi/cominavi#110 PA24).
+            String(localized: "This change couldn't be saved on this device.", table: "Profile")
         case .nameNotSaved:
             String(localized: "Your name couldn't be saved.", table: "Profile")
         case .photoNotUsable:

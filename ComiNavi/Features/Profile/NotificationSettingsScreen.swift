@@ -89,6 +89,10 @@ final class NotificationSettingsModel {
 /// Notification Settings: this iPhone, then the event reminders, which
 /// live only here.
 struct NotificationSettingsScreen: View {
+    /// The device the person holds, named as they know it
+    /// (cominavi/cominavi#110 PA24).
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     let profileStore: CominaviProfileStore
     let catalogLibrary: CatalogLibrary
     @State private var model = NotificationSettingsModel.shared
@@ -162,7 +166,9 @@ struct NotificationSettingsScreen: View {
                         get: { model.isDeviceEnabled },
                         set: { model.setDeviceEnabled($0) }
                     )) {
-                        Text("Notifications on This iPhone", tableName: "Profile")
+                        Self.isPad
+                            ? Text("Notifications on This iPad", tableName: "Profile")
+                            : Text("Notifications on This iPhone", tableName: "Profile")
                     }
                     .toggleStyle(.titleAboveAtAccessibilitySizes)
                     .disabled(model.isUpdating)
@@ -176,7 +182,9 @@ struct NotificationSettingsScreen: View {
                 }
             }
         } header: {
-            Text("This iPhone", tableName: "Profile")
+            Self.isPad
+                ? Text("This iPad", tableName: "Profile")
+                : Text("This iPhone", tableName: "Profile")
         } footer: {
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
                 if let issue = model.issue {

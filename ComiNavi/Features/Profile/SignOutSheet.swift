@@ -102,6 +102,10 @@ struct SignOutSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The device the copies are on, named as the person knows it
+    /// (cominavi/cominavi#110 PA24).
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     private var consequences: some View {
         VStack(alignment: .leading, spacing: 0) {
             SignOutRow(
@@ -112,9 +116,11 @@ struct SignOutSheet: View {
             )
             SignOutDivider()
             SignOutRow(
-                systemImage: "iphone",
+                systemImage: Self.isPad ? "ipad" : "iphone",
                 tint: .secondary,
-                title: Text("Copies on this iPhone are removed", tableName: "Profile")
+                title: Self.isPad
+                    ? Text("Copies on this iPad are removed", tableName: "Profile")
+                    : Text("Copies on this iPhone are removed", tableName: "Profile")
             )
             let unsent = pendingChangeCount
             if unsent > 0 {
