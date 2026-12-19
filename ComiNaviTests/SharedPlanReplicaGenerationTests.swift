@@ -268,6 +268,129 @@ final class SharedPlanReplicaGenerationTests: XCTestCase {
         XCTAssertEqual(reloadedArchives.first?.snapshot.membershipGeneration, 3)
     }
 
+    func testLostSessionRenegotiatesWithoutQuarantiningPendingOperations() async throws {
+        let plan = makePlan()
+        let persistence = InMemorySharedPlanPersistence()
+        let document = try serverDocument(for: plan)
+        let pending = UUID()
+        try await document.addCircle(circle, operationID: pending, actorUserID: "user-1", authoredAt: Date())
+        try await persistence.saveBootstrappedPlan(
+            plan, document: await document.snapshot(pendingOperationIDs: [pending]), removingWriteID: nil
+        )
+        let sockets = [GenerationScriptedSocket(), GenerationScriptedSocket(), GenerationScriptedSocket()]
+        for socket in sockets { await socket.enqueue(try hello(planID: plan.id, generation: nil)) }
+        let store = SharedPlanStore(
+            persistence: persistence, syncRequestAuthorizer: GenerationTestAuthorizer(),
+            syncConnector: GenerationRecordingConnector(sockets: sockets), actorUserID: { "user-1" }
+        )
+        await store.load()
+        await store.startSync(planID: plan.id)
+        let codes = ["sync_session_missing", "sync_sequence_violation"]
+        var frames: [SharedPlanClientSyncFrame] = []
+        for (index, socket) in sockets.enumerated() {
+            let sent = await socket.waitForSentFrame(count: 1)
+            let frame = try JSONDecoder().decode(SharedPlanClientSyncFrame.self, from: sent[0])
+            frames.append(frame)
+            XCTAssertEqual(frame.seq, 1)
+            XCTAssertEqual(frame.replicaID, document.replicaID)
+            if index < codes.count {
+                await socket.enqueue(try JSONEncoder().encode(SharedPlanSyncErrorFrame(
+                    v: 1, type: "error", code: codes[index],
+                    message: "Start a new session.", retryable: true, details: nil
+                )))
+            }
+        }
+        XCTAssertEqual(Set(frames.map(\.sessionID)).count, 3)
+        XCTAssertEqual(Set(frames.map(\.frameID)).count, 3)
+        let saved = try await persistence.loadDocument(planID: plan.id)
+        XCTAssertNil(saved?.syncIssue)
+        XCTAssertEqual(saved?.pendingOperationIDs, [pending])
+        await store.stopSync(planID: plan.id)
+    }
+
+    func testRefreshResumesAnOpenPlanWithOnlyTheReinstatedReplica() async throws {
+        try await verifyResumedReplica(after: .membershipRevoked)
+        try await verifyResumedReplica(after: .roleChanged)
+        try await verifyResumedReplica(after: .roleChanged, live: true)
+    }
+
+    func testRefreshKeepsTheOriginalBranchWhileAccessIsReadOnly() async throws {
+        let cases: [(Bool, SharedPlanSyncIssue)] = [
+            (false, .roleChanged), (true, .roleChanged),
+            (false, .membershipRevoked), (true, .membershipRevoked),
+        ]
+        for (archived, issue) in cases {
+            var plan = makePlan()
+            if archived { plan.lifecycle = .archived } else { plan.role = .viewer }
+            let persistence = InMemorySharedPlanPersistence()
+            let server = try serverDocument(for: plan)
+            try await persistence.saveBootstrappedPlan(
+                plan, document: await server.snapshot(pendingOperationIDs: [], syncIssue: issue),
+                removingWriteID: nil
+            )
+            let remote = GenerationRemoteStub(
+                plan: plan, bootstrap: try await bootstrap(from: server, generation: 5)
+            )
+            let store = SharedPlanStore(persistence: persistence, remote: remote, actorUserID: { "user-1" })
+            await store.load()
+            await store.refresh()
+            let fetches = await remote.bootstrapFetchCount
+            XCTAssertEqual(fetches, 0)
+            XCTAssertEqual(store.documentSnapshots[plan.id]?.syncIssue, issue)
+            XCTAssertTrue(store.archivedRecoveries.isEmpty)
+        }
+    }
+
+    private func verifyResumedReplica(after issue: SharedPlanSyncIssue, live: Bool = false) async throws {
+        let plan = makePlan()
+        let persistence = InMemorySharedPlanPersistence()
+        let server = try serverDocument(for: plan)
+        let old = try SharedPlanAutomergeDocument(
+            data: await server.save(), replicaID: UUID(), membershipGeneration: 3
+        )
+        let pending = UUID()
+        try await old.addCircle(circle, operationID: pending, actorUserID: "user-1", authoredAt: Date())
+        try await persistence.saveBootstrappedPlan(
+            plan, document: await old.snapshot(pendingOperationIDs: [pending], syncIssue: live ? nil : issue),
+            removingWriteID: nil
+        )
+        let remote = GenerationRemoteStub(
+            plan: plan, bootstrap: try await bootstrap(from: server, generation: 5)
+        )
+        let socket = GenerationScriptedSocket()
+        await socket.enqueue(try hello(planID: plan.id, generation: 5))
+        let initial = GenerationScriptedSocket()
+        await initial.enqueue(try hello(planID: plan.id, generation: 3))
+        let connector = GenerationRecordingConnector(sockets: live ? [initial, socket] : [socket])
+        let store = SharedPlanStore(
+            persistence: persistence, remote: remote, syncRequestAuthorizer: GenerationTestAuthorizer(),
+            syncConnector: connector, actorUserID: { "user-1" }
+        )
+        await store.load()
+        await store.startSync(planID: plan.id)
+        if live {
+            _ = await initial.waitForSentFrame(count: 1)
+            await initial.enqueue(try JSONEncoder().encode(SharedPlanSyncErrorFrame(
+                v: 1, type: "error", code: "role_changed",
+                message: "Reload the plan.", retryable: false, details: nil
+            )))
+            await waitUntil(store, planID: plan.id) {
+                store.syncStatuses[plan.id] == .quarantined(issue)
+            }
+        }
+        XCTAssertEqual(store.syncStatuses[plan.id], .quarantined(issue))
+        await store.refresh()
+        let sent = await socket.waitForSentFrame(count: 1)
+        let generations = await connector.presentedGenerations()
+        XCTAssertEqual(generations, live ? ["3", "5"] : ["5"])
+        let frame = try JSONDecoder().decode(SharedPlanClientSyncFrame.self, from: sent[0])
+        XCTAssertEqual(frame.replicaID, store.documentSnapshots[plan.id]?.replicaID)
+        XCTAssertEqual(store.archivedRecoveries.values.first?.snapshot.pendingOperationIDs, [pending])
+        XCTAssertEqual(store.documentSnapshots[plan.id]?.pendingOperationIDs, [])
+        XCTAssertNotEqual(store.documentSnapshots[plan.id]?.replicaID, old.replicaID)
+        await store.stopSync(planID: plan.id)
+    }
+
     func testHelloMismatchRevokesOfflineAuthorityAndKeepsStoredGeneration() async throws {
         let plan = makePlan()
         let path = try temporaryDatabasePath()
