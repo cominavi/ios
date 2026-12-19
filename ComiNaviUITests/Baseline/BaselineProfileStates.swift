@@ -62,7 +62,8 @@ enum BaselineProfileStates {
     static let root: [BaselineState] = [
         BaselineState(
             "U01-profile-team", .profileRoot, .launch(profile("team")),
-            steps: [.wait(.id("profile-inbox"))],
+            // The account row: at AX5 the Inbox row is below the screen.
+            steps: [.wait(.id("profile-account"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Signed in, linked to Circle.ms, X results, inbox count"
         ),
@@ -97,7 +98,7 @@ enum BaselineProfileStates {
         ),
         BaselineState(
             "U07-profile-signed-in", .profileRoot, .launch(profile("signed-in")),
-            steps: [.wait(.id("profile-inbox"))],
+            steps: [.wait(.id("profile-account"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Signed in with Google only: Circle.ms not linked, X not searched"
         ),
@@ -124,14 +125,15 @@ enum BaselineProfileStates {
         ),
         BaselineState(
             "U12-account-sign-out-sheet", .profileAccount, .after("U11-account-end"),
-            steps: [.tap(.id("profile-sign-out")), .wait(.id("profile-sign-out-confirm"))],
+            steps: [.scrollUntilVisible(.id("profile-sign-out")), .tap(.id("profile-sign-out")),
+                    .wait(.id("profile-sign-out-confirm"))],
             mask: .none, layoutSensitive: true,
             note: "Sign Out sheet"
         ),
         BaselineState(
             "U13-account-delete-sheet", .profileAccount, .after("U11-account-end"),
-            steps: [.tap(.id("profile-delete-account")), .wait(.id("profile-delete-account-close")),
-                    .waitGone(.id("profile-delete-plans-checking"))],
+            steps: [.scrollUntilVisible(.id("profile-delete-account")), .tap(.id("profile-delete-account")),
+                    .wait(.id("profile-delete-account-close")), .waitGone(.id("profile-delete-plans-checking"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Delete Account with plans that end"
         ),
@@ -139,7 +141,7 @@ enum BaselineProfileStates {
             "U14-account-delete-plans-offline", .profileAccount,
             .launch(profile("team", extra: ["-cominavi-scenario-plans", "offline"])),
             steps: [.tap(.id("profile-account")), .wait(.id("profile-name-field")), .scrollToEnd(),
-                    .tap(.id("profile-delete-account")), .wait(.id("profile-delete-account-close")),
+                    .scrollUntilVisible(.id("profile-delete-account")), .tap(.id("profile-delete-account")), .wait(.id("profile-delete-account-close")),
                     .waitGone(.id("profile-delete-plans-checking"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Delete Account when the plan list can't be fetched"
@@ -164,7 +166,7 @@ enum BaselineProfileStates {
                     .tap(.id("profile-name-field")),
                     // Eight deletes clear "Mika" when the caret is at its end.
                     .type(String(repeating: "\u{8}", count: 8) + "Mika Kaede\n"), .waitKeyboardGone(), .tap(back),
-                    .wait(.id("profile-inbox"))],
+                    .wait(.id("profile-account"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "A name change that waits for a connection: the account row says so"
         ),
@@ -210,22 +212,28 @@ enum BaselineProfileStates {
         BaselineState(
             "U26-circlems-refused", .profilePages,
             .launch(profile("team", extra: ["-cominavi-scenario-circlems", "refused"])),
-            steps: push("profile-circlems") + [.tap(.id("profile-circlems-copy-now")),
-                                                .wait(.id("profile-circlems-sign-in-again"))],
+            steps: push("profile-circlems") + [.scrollUntilVisible(.id("profile-circlems-copy-now")),
+                                                .tap(.id("profile-circlems-copy-now")),
+                                                .scrollUntilVisible(.id("profile-circlems-sign-in-again"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Couldn't connect to Circle.ms"
         ),
         BaselineState(
             "U27-circlems-sign-in-again", .profilePages,
             .launch(profile("team", extra: ["-cominavi-scenario-circlems", "sign-in"])),
-            steps: push("profile-circlems") + [.tap(.id("profile-circlems-copy-now")),
-                                                .wait(.id("profile-circlems-sign-in-again"))],
+            steps: push("profile-circlems") + [.scrollUntilVisible(.id("profile-circlems-copy-now")),
+                                                .tap(.id("profile-circlems-copy-now")),
+                                                .scrollUntilVisible(.id("profile-circlems-sign-in-again"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Sign in to Circle.ms again"
         ),
         BaselineState(
             "U28-attention", .profilePages, .after("U27-circlems-sign-in-again"),
-            steps: [.tap(back), .scrollUntilVisible(.id("profile-attention")), .tap(.id("profile-attention")),
+            // Back on Profile, the list is still scrolled down to Copy
+            // Favorites to Circle.ms; at accessibility sizes the attention
+            // row at the top has left the tree.
+            steps: [.tap(back), .scrollToTop(), .scrollUntilVisible(.id("profile-attention")),
+                    .tap(.id("profile-attention")),
                     .wait(back)],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Needs Your Attention with the Circle.ms sign-in"
@@ -243,14 +251,19 @@ enum BaselineProfileStates {
         ),
         BaselineState(
             "U31-x-search-start", .profilePages, .launch(profile("x-import")),
-            steps: push("profile-find-circles-from-x") + [.wait(.id("x-search-username"))],
+            steps: push("profile-find-circles-from-x") + [.scrollUntilVisible(.id("x-search-username"))],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Find Circles from X, the form"
         ),
         BaselineState(
             "U32-x-search-review", .profilePages, .after("U31-x-search-start"),
             // Return in the field starts the search.
-            steps: [.tap(.id("x-search-username")), .type("mika_cominavi\n"),
+            // At accessibility sizes the field can be under the floating
+            // Find Circles button, which takes the tap: the field scrolls
+            // clear of it. At the default size the form fits the screen and
+            // does not move.
+            steps: [.scrollUntilVisible(.id("x-search-username"), clearOf: .id("x-search-find")),
+                    .tap(.id("x-search-username")), .type("mika_cominavi\n"),
                     .wait(.id("x-search-add"), timeout: 90)],
             mask: .none, settle: rows, layoutSensitive: true,
             note: "Review matches"

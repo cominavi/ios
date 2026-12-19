@@ -85,7 +85,7 @@ struct AccountDeletionScreen: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.small) {
                 Text("Delete Account", tableName: "Profile")
-                    .font(.focusedSurfaceTitle)
+                    .focusedSurfaceTitleStyle()
                     .accessibilityAddTraits(.isHeader)
                 Text("Your account and what's saved in it are removed from ComiNavi. This can't be undone.", tableName: "Profile")
                     .font(.body)

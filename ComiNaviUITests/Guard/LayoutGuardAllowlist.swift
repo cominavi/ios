@@ -58,6 +58,10 @@ enum LayoutGuardAllowlist {
             reason: "the board's navigation subtitle at large text sizes: the system bar draws and cuts it (cominavi/cominavi#110 plans-circle, not a defect)"
         ),
         Entry(
+            rule: .truncated, states: ["U36", "U37", "U38"], element: "UILabel #Report an issue", other: nil,
+            reason: "the sheet's title at large text sizes: the system bar draws and cuts it (cominavi/cominavi#110 profile-app, not a defect)"
+        ),
+        Entry(
             rule: .untranslated, states: [], element: "\"App Check", other: nil,
             reason: "a library's product name on Licenses (Firebase App Check)"
         ),

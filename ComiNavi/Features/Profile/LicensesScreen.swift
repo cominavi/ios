@@ -103,7 +103,16 @@ struct LicensesScreen: View {
                     NavigationLink {
                         LicenseTextScreen(notice: notice)
                     } label: {
-                        LabeledContent(notice.name, value: notice.license)
+                        LabeledContent {
+                            Text(verbatim: notice.license)
+                        } label: {
+                            // A package name is a Latin word. English
+                            // typesetting hyphenates it ("Swifter- / Swift");
+                            // a CJK language broke it as "SwifterSwif / t"
+                            // (cominavi/cominavi#110 PA21).
+                            Text(verbatim: notice.name)
+                                .typesettingLanguage(Locale.Language(identifier: "en"))
+                        }
                     }
                 }
             } header: {

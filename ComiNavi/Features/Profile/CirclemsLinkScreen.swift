@@ -40,10 +40,13 @@ struct CirclemsLinkScreen: View {
             } else {
                 page { notLinkedContent }
                     .profileBottomBar {
+                        // The title breaks only at its spaces: Chinese broke
+                        // it inside the name, "关联 Circle. / ms 账户"
+                        // (cominavi/cominavi#110 PA18).
                         ProfileBottomBarButton(
-                            title: isLinking
-                                ? Text("Linking…", tableName: "Profile")
-                                : Text("Link Circle.ms Account", tableName: "Profile"),
+                            breakingAtSpaces: isLinking
+                                ? String(localized: "Linking…", table: "Profile")
+                                : String(localized: "Link Circle.ms Account", table: "Profile"),
                             isBusy: isLinking
                         ) {
                             link()

@@ -711,9 +711,11 @@ private struct ProfileAccountRow: View {
             ProfileAvatar(profileStore: profileStore, size: avatarSize)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
+                // At accessibility sizes a name of two words does not fit
+                // on one line (cominavi/cominavi#110 PA16).
                 Text(profileStore.displayName ?? AppData.userState.user?.nickname ?? "Placeholder Name")
                     .font(.title3.weight(.semibold))
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

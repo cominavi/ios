@@ -47,6 +47,17 @@ extension View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
+    /// The hero title of a one-message screen (`Font.focusedSurfaceTitle`).
+    /// It stops growing at AX1. At AX3 and larger, one word such as
+    /// "Downloading" is wider than an iPhone and breaks inside the word
+    /// ("Download- / ing", cominavi/cominavi#110 PA20); at AX2 the phrase
+    /// "ダウンロード中…" is wider than the line and its "…" stands alone on
+    /// the last line (PA22).
+    func focusedSurfaceTitleStyle() -> some View {
+        font(.focusedSurfaceTitle)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
     /// Korean wraps between words, as a `UILabel` with Hangul word priority
     /// does. Under a Korean app language SwiftUI `Text` breaks between any
     /// two characters and ignores word joiners (U+2060), so "グッズセット을(를)"

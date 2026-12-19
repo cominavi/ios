@@ -164,6 +164,7 @@ struct NotificationSettingsScreen: View {
                     )) {
                         Text("Notifications on This iPhone", tableName: "Profile")
                     }
+                    .toggleStyle(.titleAboveAtAccessibilitySizes)
                     .disabled(model.isUpdating)
                     .accessibilityIdentifier("profile-notifications-device")
                 } else {
@@ -223,4 +224,39 @@ struct NotificationSettingsScreen: View {
             }
         }
     }
+}
+
+/// At accessibility sizes the title stands above the switch. Beside it, the
+/// title has a narrow column and "Notifications" breaks inside the word
+/// (cominavi/cominavi#110 PA17).
+private struct TitleAboveAtAccessibilitySizesToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TitleAboveToggle(configuration: configuration)
+    }
+
+    private struct TitleAboveToggle: View {
+        let configuration: ToggleStyleConfiguration
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+        var body: some View {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                    // VoiceOver reads the title once, on the switch.
+                    configuration.label
+                        .accessibilityHidden(true)
+                    // `.switch`: this style is in the environment, and the
+                    // inner toggle would take it again without end.
+                    Toggle(isOn: configuration.$isOn) { configuration.label }
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                }
+            } else {
+                Toggle(configuration)
+            }
+        }
+    }
+}
+
+private extension ToggleStyle where Self == TitleAboveAtAccessibilitySizesToggleStyle {
+    static var titleAboveAtAccessibilitySizes: Self { Self() }
 }

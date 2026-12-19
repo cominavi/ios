@@ -27,6 +27,15 @@ final class PhraseBreakingTests: XCTestCase {
         )
     }
 
+    /// A title that breaks at its spaces keeps each space with the word
+    /// before it, and a name such as "Circle.ms" stays one word.
+    func testWordsKeepTheirSpaces() {
+        XCTAssertEqual(PhraseText.words(of: "关联 Circle.ms 账户"), ["关联 ", "Circle.ms ", "账户"])
+        XCTAssertEqual(PhraseText.words(of: "Link Circle.ms Account"), ["Link ", "Circle.ms ", "Account"])
+        XCTAssertEqual(PhraseText.words(of: "Circle.msアカウントを連携"), ["Circle.msアカウントを連携"])
+        XCTAssertEqual(PhraseText.words(of: ""), [""])
+    }
+
     /// A title used outside `PhraseText`, as a label or a message, drops its
     /// marks and keeps everything else.
     func testATitleOutsidePhraseTextDropsItsMarks() {
