@@ -66,6 +66,21 @@ final class SharedPlanBoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testRejectedChangeCanBeRetriedFromTheItem() throws {
+        let app = launchSummerRun(scenario: "summer-run-unsent")
+        let row = app.buttons[standRow]
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        XCTAssertTrue(app.images["exclamationmark.icloud"].waitForExistence(timeout: 15))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        let details = app.buttons["shared-plan-recovery-details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        app.buttons["Retry Sharing"].tap()
+        XCTAssertTrue(wait(for: details, toExist: false))
+        let soldOut = app.buttons["shared-plan-item-sold-out"]
+        XCTAssertTrue(wait(soldOut, NSPredicate(format: "exists == true AND enabled == true")))
+    }
+
+    @MainActor
     func testAControlThatIsOffSaysWhyAndOpensNothing() throws {
         let app = launchSummerRun(scenario: "summer-run-no-lease")
         let tick = app.buttons["\(standRow):tick"]

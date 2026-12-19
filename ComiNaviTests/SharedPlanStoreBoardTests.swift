@@ -259,6 +259,52 @@ final class SharedPlanStoreBoardTests: XCTestCase {
         XCTAssertEqual(store.syncStatuses[planA], .idle)
     }
 
+    func testRetryAfterRelaunchResumesTheOpenPlan() async throws {
+        try await recoverAfterRelaunch(discard: false)
+    }
+
+    func testDiscardAfterRelaunchResumesTheOpenPlan() async throws {
+        try await recoverAfterRelaunch(discard: true)
+    }
+
+    private func recoverAfterRelaunch(discard: Bool) async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let persistence = InMemorySharedPlanPersistence()
+        let original = makeStore(server, persistence: persistence)
+        await original.refresh()
+        await original.startSync(planID: planA)
+        try await waitUntilSynchronized(original)
+        await original.stopSync(planID: planA)
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: 12345))
+        try await original.addCircle(key, to: planA)
+        let issue = SharedPlanSyncIssue.rejectedLocalChanges(supportCode: "SP-OP-302")
+        try await original.recordSyncIssue(issue, planID: planA)
+
+        let reopened = makeStore(server, persistence: persistence)
+        await reopened.load()
+        await reopened.loadBoard(planID: planA)
+        await reopened.startSync(planID: planA)
+        XCTAssertEqual(reopened.syncStatuses[planA], .quarantined(issue))
+        if discard {
+            try await reopened.discardUnsyncedContentAndRebootstrap(planID: planA)
+        } else {
+            try await reopened.rebaseUnsyncedContent(planID: planA)
+        }
+        try await waitUntil("the recovered plan to sync and acknowledge its edits") {
+            guard case .synchronized = reopened.syncStatuses[self.planA] else { return false }
+            return reopened.documentSnapshots[self.planA]?.pendingOperationIDs.isEmpty == true
+        }
+        XCTAssertTrue(reopened.permitsContentMutations(planID: planA))
+        XCTAssertEqual(reopened.documentSnapshots[planA]?.pendingOperationIDs, [])
+        let shared = try await server.fetchSyncBootstrap(planID: planA)
+        let document = try SharedPlanAutomergeDocument(
+            data: XCTUnwrap(Data(base64URLString: shared.document)), replicaID: UUID()
+        )
+        let circles = try await document.circleKeys()
+        XCTAssertEqual(circles.contains(key), !discard)
+        await reopened.stopSync(planID: planA)
+    }
+
     private func makeStore(
         _ server: ScenarioSharedPlanServer,
         persistence: InMemorySharedPlanPersistence = InMemorySharedPlanPersistence()

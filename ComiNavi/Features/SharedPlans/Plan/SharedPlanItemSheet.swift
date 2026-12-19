@@ -14,6 +14,9 @@ struct SharedPlanItemSheet: View {
 
     @State private var actions: SharedPlanActionCenter
     @State private var editing: EditTarget?
+    @State private var showsUnsentChanges = false
+    @State private var isRetrying = false
+    @State private var retryFailure: String?
     @State private var correctsBoughtCount = false
     @State private var decide: SharedPlanDecideReference?
     /// The bottom bar's measured height. At accessibility sizes its
@@ -56,6 +59,9 @@ struct SharedPlanItemSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .modifier(SharedPlanItemSubtitle(text: subtitle))
             .toolbar { toolbar }
+            .navigationDestination(isPresented: $showsUnsentChanges) {
+                SharedPlanUnsentScreen(model: model)
+            }
         }
         .sharedPlanSheetDetents(Self.detents)
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
@@ -156,7 +162,10 @@ struct SharedPlanItemSheet: View {
             let bar = bottomBar(item: item, circle: circle, board: board)
             let step = bar.step
             let showsSoldOut = bar.showsSoldOut
-            if bar.reason != nil || step != .none || showsSoldOut {
+            if case .rejectedLocalChanges = model.store.documentSnapshots[model.planID]?.syncIssue {
+                recoveryBar
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+            } else if bar.reason != nil || step != .none || showsSoldOut {
                 VStack(spacing: 6) {
                     if let reason = bar.reason {
                         Text(verbatim: reason)
@@ -179,6 +188,40 @@ struct SharedPlanItemSheet: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             }
         })
+    }
+
+    private var recoveryBar: some View {
+        VStack(spacing: 8) {
+            Text("The server couldn’t verify a change. Your edits are still on this device.", tableName: "SharedPlans", comment: "Why plan editing paused after a rejected change")
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+            if let retryFailure {
+                Text(verbatim: retryFailure).font(.footnote).foregroundStyle(.secondary)
+            }
+            capsuleLayout {
+                SharedPlanPrimaryButton(
+                    title: String(localized: "Retry Sharing", table: "SharedPlans", comment: "Reapply unsent changes to the latest plan"),
+                    systemImage: "arrow.clockwise", isEnabled: !isRetrying
+                ) {
+                    isRetrying = true
+                    retryFailure = nil
+                    Task {
+                        defer { isRetrying = false }
+                        do {
+                            try await model.store.rebaseUnsyncedContent(planID: model.planID)
+                        } catch {
+                            guard !SharedPlanErrorHandling.isCancellation(error) else { return }
+                            retryFailure = error.localizedDescription
+                        }
+                    }
+                }
+                SharedPlanSecondaryButton(
+                    title: String(localized: "Details", table: "SharedPlans", comment: "Open recovery options for unsent changes"),
+                    isEnabled: !isRetrying
+                ) { showsUnsentChanges = true }
+                .accessibilityIdentifier("shared-plan-recovery-details")
+            }
+        }
     }
 
     /// What the bottom bar shows. The toast clearance reads the same

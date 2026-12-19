@@ -126,6 +126,8 @@ struct SharedPlanUnsentScreen: View {
             return String(localized: "Your friends can now see all your changes.", table: "SharedPlans", comment: "Unsent Changes: nothing is waiting any more")
         }
         switch issue {
+        case .rejectedLocalChanges:
+            return String(localized: "The server couldn’t verify a change. Try again to apply your saved edits to the latest plan, or discard them to use the shared version.", table: "SharedPlans", comment: "Recovery options for a rejected change")
         case .membershipRevoked, .roleChanged:
             return String(localized: "You can no longer edit this plan, so these changes can't be shared. Export a copy to keep them.", table: "SharedPlans", comment: "Unsent Changes: the person lost edit access")
         case .conflict:
