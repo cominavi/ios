@@ -254,6 +254,10 @@ struct FindCirclesFromXScreen: View {
                         }
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        // The row proposed one line's height and cut the
+                        // Japanese line at accessibility sizes, "…のフォロー…"
+                        // (cominavi/cominavi#110 PA23).
+                        .wrapsFully()
                     }
                 }
                 nextActions
