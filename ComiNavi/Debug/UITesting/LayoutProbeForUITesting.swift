@@ -185,17 +185,24 @@ enum LayoutProbeForUITesting {
             style.lineBreakMode = .byWordWrapping
             attributed.addAttribute(.paragraphStyle, value: style, range: range)
         }
-        let storage = NSTextStorage(attributedString: attributed)
-        let layout = NSLayoutManager()
+        // TextKit 2 breaks lines as the label draws them (Japanese by
+        // phrase); TextKit 1's typesetter does not.
+        let content = NSTextContentStorage()
+        content.attributedString = attributed
+        let layout = NSTextLayoutManager()
+        content.addTextLayoutManager(layout)
         let container = NSTextContainer(size: CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
-        layout.addTextContainer(container)
-        storage.addLayoutManager(layout)
+        layout.textContainer = container
+        let storage = attributed
         let characters = Array(storage.string.utf16)
         var breaks: [Int] = []
-        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, _, _, glyphs, _ in
-            let range = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-            breaks.append(range.upperBound)
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+            let start = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+            for line in fragment.textLineFragments {
+                breaks.append(start + line.characterRange.upperBound)
+            }
+            return true
         }
         func isLatinLetter(_ unit: UInt16) -> Bool {
             (65 ... 90).contains(unit) || (97 ... 122).contains(unit) || (0xC0 ... 0x24F).contains(unit)
