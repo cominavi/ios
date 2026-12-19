@@ -684,6 +684,10 @@ private struct ProfileAccountRow: View {
                     }
                 }
                 .padding(.vertical, Spacing.xxSmall)
+                // The whole row answers, not only the avatar and the text:
+                // on iPad a short Chinese subtitle left the row's middle
+                // dead (cominavi/cominavi#110 PA25).
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -723,6 +727,9 @@ private struct ProfileAccountRow: View {
         }
         .padding(.vertical, Spacing.xxSmall)
         .redacted(reason: isFirstLoad ? .placeholder : [])
+        // As wide as the row, so Sign In Again answers anywhere in it
+        // (cominavi/cominavi#110 PA25).
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 
