@@ -873,6 +873,103 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(finalMemo, secondRound)
     }
 
+    func testBoardUndoAgainstServerBootstrap() async throws {
+        let fixture = try JSONDecoder().decode(
+            BackendAutomergeBootstrapFixture.self,
+            from: try fixtureData(named: "automerge-bootstrap-v1")
+        )
+        let me = "0123456789abcdef0123456789abcdef"
+        let peer = "22222222222222222222222222222222"
+        let members = [me, peer].map { id in
+            SharedPlanMember(
+                userID: id, displayName: id, avatarURL: nil,
+                role: id == me ? .owner : .editor, membershipStatus: .active,
+                joinedAt: .distantPast, removedAt: nil
+            )
+        }
+        let circle = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 9001))
+        let document = try SharedPlanAutomergeDocument(
+            data: XCTUnwrap(Data(base64URLString: fixture.document)),
+            replicaID: XCTUnwrap(UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+        )
+        let mine = UUID()
+        let theirs = UUID()
+        typealias Planner = SharedPlanWritePlanner
+        func board() async throws -> SharedPlanBoard {
+            SharedPlanBoard.make(source: try await document.boardSource(), members: members, me: me, places: [:])
+        }
+        func apply(_ mutations: [SharedPlanDurableMutation]) async throws {
+            let result = try await document.performDurableBatch(
+                mutations.map { ($0, UUID()) }, actorUserID: me,
+                authoredAt: Date(), pendingOperationIDs: []
+            ) { _, _ in }
+            XCTAssertNil(result?.failure)
+            XCTAssertEqual(result?.committedOperationIDs.count, mutations.count)
+        }
+        func roundTrip(_ writes: SharedPlanWritePlan) async throws {
+            try await apply(writes.mutations)
+            let undo = Planner.undo(writes.undoRecord(), board: try await board())
+            XCTAssertFalse(undo.keptLaterChanges)
+            try await apply(undo.mutations)
+        }
+
+        try await apply([
+            .setCirclePresence(circle, .active),
+            .createNeed(.init(id: mine, requesterUserID: me, itemName: "新刊セット", wantedQuantity: 1), circle: circle),
+        ])
+        let initial = try await board()
+        let first = try XCTUnwrap(initial.circle(circle.wcID))
+        let bought = try Planner.markBought(
+            XCTUnwrap(first.items.first), quantity: 1, takingOver: false,
+            in: first, board: initial, me: me
+        )
+        try await apply(bought.mutations)
+
+        // The peer sees my purchase and adds their own want before I tap Undo.
+        // My previous change is now an ancestor of the peer's last change.
+        let other = try SharedPlanAutomergeDocument(
+            data: await document.save(),
+            replicaID: XCTUnwrap(UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
+        )
+        try await other.createNeed(
+            .init(id: theirs, requesterUserID: peer, itemName: "新刊セット", wantedQuantity: 1),
+            for: circle, operationID: UUID(), actorUserID: peer, authoredAt: Date()
+        )
+        try await other.setBuyerAllocation(
+            1, buyerUserID: peer, needID: theirs, circle: circle,
+            operationID: UUID(), actorUserID: peer, authoredAt: Date()
+        )
+        try await document.merge(await other.save())
+        let partial = try await board()
+        XCTAssertEqual(partial.circles.first?.items.first?.bought, 1)
+        let undo = Planner.undo(bought.undoRecord(), board: partial)
+        XCTAssertEqual(undo.mutations, [
+            .setFulfilledQuantity(0, needID: mine, circle: circle),
+            .setBuyerAllocation(0, buyerUserID: me, needID: mine, circle: circle),
+        ])
+        try await apply(undo.mutations)
+        let reset = try await board()
+        let group = try XCTUnwrap(reset.circle(circle.wcID))
+        let item = try XCTUnwrap(group.items.first)
+        let want = try XCTUnwrap(item.wants.first { $0.needID == mine })
+        XCTAssertEqual(item.wanted, 2)
+        XCTAssertEqual(item.bought, 0)
+        XCTAssertEqual(item.buyerUserIDs, [peer])
+        try await roundTrip(Planner.changeQuantity(of: want, to: 2, in: group, me: me))
+        try await roundTrip(Planner.setSoldOut(item, true, in: group))
+        try await roundTrip(Planner.setPricePaid(item, yen: 500, in: group))
+        try await roundTrip(Planner.setEverythingSoldOut(true, in: group))
+        try await roundTrip(Planner.removeMyWant(want, item: item, in: group, me: me))
+        try await roundTrip(Planner.editNameAndPrice(
+            of: want, item: item, in: group, name: "新刊", price: 500, me: me
+        ))
+        try await roundTrip(Planner.meToo(item: item, in: group, me: me))
+        let restored = try await board()
+        XCTAssertEqual(restored.circles.first?.items.first?.wanted, 2)
+        XCTAssertEqual(restored.circles.first?.items.first?.bought, 0)
+        // The server fixture ios-undo.am captures document.save() at this point.
+    }
+
     func testLiteralAutomergeJS326BootstrapLoadsAndCarriesComplexTextSync() async throws {
         let fixture = try JSONDecoder().decode(
             BackendAutomergeBootstrapFixture.self,
