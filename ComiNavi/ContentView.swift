@@ -304,14 +304,17 @@ struct ContentView: View {
     }
 
     /// iPhone uses the same one-line capsule and fitting rule as the Explore
-    /// toolbar; wide layouts have room for the card with the date.
+    /// toolbar; wide layouts have room for the card with the date. At the
+    /// accessibility sizes the card cut its title and date in the 380 pt map
+    /// column, so iPad uses the capsule too, which drops the date first.
     private func eventDayBanner(for circle: CirclemsDataSource) -> CatalogEventDayBanner {
-        CatalogEventDayBanner(
+        let showsCard = horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+        return CatalogEventDayBanner(
             event: catalogLibrary.selectedEvent,
             days: circle.comiket.days,
             selectedDay: selectedDay,
             isDemo: catalogLibrary.mode == .demo && !ScenarioLaunch.isActive,
-            style: horizontalSizeClass == .regular ? .card : .compact
+            style: showsCard ? .card : .compact
         ) {
             showsCatalogSettings = true
         }
