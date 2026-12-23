@@ -552,6 +552,9 @@ def main() -> int:
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     main_db, image_db = out / MAIN, out / IMAGES
+    # The app accepts the folder only with a manifest: drop the old one before the databases
+    # change, so that a failed or partial run cannot be launched.
+    (out / "fictional-catalog.json").unlink(missing_ok=True)
     for name in (MAIN, IMAGES):
         src = args.source / name
         if src.stat().st_size < 1_000_000:
@@ -621,11 +624,11 @@ def main() -> int:
         handle = handle + rng.choice(["", "_art", "_works", "_info", "_c", str(rng.randrange(10, 99))])
         db.execute(
             """UPDATE ComiketCircleWC SET circleName=?, circleKana=?, penName=?, bookName=?, url='', mailAddr='',
-               description=?, memo='', updateData='', rss='' WHERE id=?""",
+               description=?, memo='', updateData='', rss='', circlems='' WHERE id=?""",
             (name, kana, pen, book, desc, c["id"]),
         )
         db.execute(
-            "UPDATE ComiketCircleExtend SET twitterURL=?, pixivURL='' WHERE id=?",
+            "UPDATE ComiketCircleExtend SET twitterURL=?, pixivURL='', CirclemsPortalURL='' WHERE id=?",
             (f"https://twitter.com/{handle}", c["id"]),
         )
         jobs.append((c["id"], name, pen, space, category, motif, SEED + c["id"]))
@@ -664,6 +667,10 @@ def main() -> int:
     idb.execute("VACUUM")
     idb.close()
 
+    if args.limit:
+        # A preview keeps most of the original cuts: never make it launchable.
+        print(f"preview only (--limit {args.limit}): no fictional-catalog.json written")
+        return 0
     manifest = {"mainDigest": sha256(main_db), "imageDigest": sha256(image_db)}
     (out / "fictional-catalog.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
