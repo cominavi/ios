@@ -153,6 +153,7 @@ struct ContentView: View {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
                 catalogLibrary.refreshEventsIfStale()
+                selectTodaysDay()
             }
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
@@ -254,11 +255,24 @@ struct ContentView: View {
         }
     }
 
+    /// On an event day a return to the app shows today's day, once on that
+    /// date. A catalog that opens later gets it from `restoreRememberedDay`.
+    private func selectTodaysDay() {
+        guard let circle = readyDataSource,
+              let today = catalogLibrary.takeTodaysDay(
+                  forEventNumber: circle.comiket.number,
+                  days: circle.comiket.days
+              )
+        else { return }
+        selectedDay = today
+    }
+
+    /// Shows today's day when it is due, else the day last viewed.
     private func restoreRememberedDay() {
         guard let circle = readyDataSource,
-              var rememberedDay = catalogLibrary.preferredDay(
+              var rememberedDay = catalogLibrary.dayToOpen(
                   forEventNumber: circle.comiket.number,
-                  availableDayIndices: circle.comiket.days.map(\.dayIndex)
+                  days: circle.comiket.days
               )
         else { return }
         #if DEBUG
@@ -292,6 +306,11 @@ struct ContentView: View {
             trigger: trigger
         ) {
         case .show:
+            // The link's day wins over today's day for the rest of the date.
+            catalogLibrary.keepCurrentDayToday(
+                forEventNumber: circle.comiket.number,
+                days: circle.comiket.days
+            )
             selectedDay = request.location.sceneID.day
             selection.wrappedValue = .map
         case .open(let event):
