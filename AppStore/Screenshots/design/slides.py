@@ -75,33 +75,27 @@ PROMAX = [
             "title": "気になるサークルを\n[色分け]して整理",
             "sub": "プランとお気に入りが地図に色で並び、\nタップでサークルがわかる",
         },
-        # Raw 26: the plan run on the あ wall at the closest zoom, with the plan status marks
-        # (iPhone draws marks here: its closest zoom stays under the cut threshold).
-        "devices": [{"src": PM("26-map-plan-run-marks.png"), "x": 330, "y": 640, "w": 630, "rot": 2}],
+        # Raw 22: the circle sheet of the tapped table あ03 (苺大福商店 あ03a, 黒猫ラボ あ03b).
+        "devices": [{"src": PM("22-map-circle-sheet-large.png"), "x": 330, "y": 1190, "w": 630, "rot": 2,
+                     # The status rail of raw 24 (dimmed map, no hall label) over the 南2ホール label.
+                     "overlays": [{"src": PM("24-map-table-tap-sheet.png"), "crop": [0, 0, 1320, 165]}]}],
         "callouts": [
             {
-                # Raw 22: the circle sheet of the tapped table あ03 (苺大福商店 あ03a, 黒猫ラボ あ03b).
-                "src": PM("22-map-circle-sheet-large.png"), "crop": [57, 478, 1206, 1100],
-                "x": 40, "y": 1650, "w": 400, "rot": -2, "label": "タップでサークルを表示", "icon": "pin", "z": 62,
-                "anchor": {"device": 0, "rect": [600, 1420, 272, 384], "link": True},
-            },
-            {
-                # Raw 08: the genre colours legend of the same hall.
-                "src": PM("08-map-genre-distribution.png"), "crop": [192, 1462, 1080, 534],
-                "x": 600, "y": 1760, "w": 360, "rot": 3, "label": "ジャンル分布", "icon": "palette",
-                "label_side": "right", "z": 60,
+                # Duo raw 30: the plan run of the あ wall at a high zoom, with the cuts on the tables.
+                # (The iPhone's closest zoom stays under the cut threshold, so a wider screen shows the run.)
+                "src": P("duo", "30-map-cuts-on-tables.png"), "crop": [670, 745, 1730, 575],
+                "x": 40, "y": 730, "w": 920, "rot": -1, "label": "地図で色分け", "icon": "palette", "z": 50,
             },
         ],
         "connectors": [
-            # Map key: lines from the green band of the plan run and from the orange table.
-            {"device": 0, "raw": [360, 1405], "to": [200, 1045]},
-            {"device": 0, "raw": [215, 1610], "to": [215, 1240]},
+            # Map key: the green band of the plan run, and the orange table of くじら舎.
+            {"from": [330, 997], "to": [200, 1100]},
+            {"from": [891, 985], "to": [800, 1100]},
         ],
         "stickers": [
-            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 50, "y": 1000, "size": 40, "rot": -2, "z": 75},
-            {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 50, "y": 1195, "size": 40, "rot": 2, "z": 75},
-            # Covers the event chip (過去の開催).
-            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 560, "y": 740, "size": 30, "rot": 2, "color": "green"},
+            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 60, "y": 1070, "size": 40, "rot": -2, "z": 75},
+            {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 600, "y": 1070, "size": 40, "rot": 2, "z": 75},
+            {"kind": "pill", "text": "タップでサークルを表示", "icon": "pin", "x": 40, "y": 1560, "size": 36, "rot": -3, "color": "green"},
         ],
     },
     # 03 Shared Plans.
