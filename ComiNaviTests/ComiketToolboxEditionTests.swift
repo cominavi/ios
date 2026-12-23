@@ -161,6 +161,8 @@ final class ComiketToolboxEditionTests: XCTestCase {
                     ["id": "ja-only", "text": ["ja": "日本語のみ"]],
                     ["id": "east-entry-moved", "text": ["en": "A repeated id"]],
                     ["id": "empty", "text": [String: String]()],
+                    // Not a notice at all: the others still show.
+                    ["id": 7, "text": "soon"],
                 ]
             )
         )
@@ -232,6 +234,13 @@ final class ComiketToolboxEditionTests: XCTestCase {
         let day = ComiketToolboxEventDay(day: 1, year: 2026, month: 12, date: 29)
         let text = ComiketToolboxDayText.date(day, locale: Locale(identifier: "en_US"))
         XCTAssertEqual(text.replacingOccurrences(of: String(NonBreaking.space), with: " "), "Tue, Dec 29")
+    }
+
+    func testTheCheckedDateIsTheDayInJapan() throws {
+        // 01:00 on December 24 in Japan is still December 23 in New York.
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-23T16:00:00Z"))
+        let text = ComiketToolboxDayText.checked(date, locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(text.replacingOccurrences(of: String(NonBreaking.space), with: " "), "Dec 24, 2026")
     }
 
     private func tokyo(_ text: String) throws -> Date {

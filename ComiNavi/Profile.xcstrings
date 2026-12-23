@@ -2044,7 +2044,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서클 부스"
+            "value" : "서클 스페이스"
           }
         },
         "zh-Hans" : {
@@ -2057,6 +2057,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "社團攤位"
+          }
+        }
+      }
+    },
+    "Circle spaces and corporate booths close in 15 minutes" : {
+      "comment" : "The title of the reminder on a day when the circle spaces and the corporate booths close at one time.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle spaces and corporate booths close in 15 minutes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル頒布と企業ブースの終了まであと15分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 배포와 기업 부스 종료까지 15분 남았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离社团分发和企业展位结束还有15分钟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離社團攤位販售與企業攤位結束還有15分鐘"
           }
         }
       }
@@ -2847,13 +2882,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "东4〜6馆因整修工程而无法使用，社团位于东1〜3馆、东7馆、西1・2馆和南1・2馆"
+            "value" : "东4〜6馆因整修工程而无法使用，社团位于东1〜3馆、东7馆、西1〜2馆和南1〜2馆"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "東4〜6館因整修工程無法使用，社團位於東1〜3館、東7館、西1・2館和南1・2館"
+            "value" : "東4〜6館因整修工程無法使用，社團位於東1〜3館、東7館、西1〜2館和南1〜2館"
           }
         }
       }
@@ -3100,37 +3135,37 @@
         }
       }
     },
-    "No reception. Join the East or the West waiting line; the committee suggests arriving from 07:00. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30." : {
+    "No reception. Join the East or the West waiting line. The committee asks you to arrive at 07:00 or later. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30." : {
       "comment" : "Profile > Tickets and Entry: under AM Entry.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No reception. Join the East or the West waiting line; the committee suggests arriving from 07:00. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30."
+            "value" : "No reception. Join the East or the West waiting line. The committee asks you to arrive at 07:00 or later. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付はありません。東または西の待機列に並んでください。来場の目安は7:00以降です。電子チケットは、国際展示場駅横のQRチケット引換所（8:00〜12:30）で引き換えてください。"
+            "value" : "受付はありません。東または西の待機列に並んでください。来場の目安は07:00以降です。電子チケットは、国際展示場駅横のQRチケット引換所（08:00〜12:30）で引き換えてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 없습니다. 동 또는 서 대기열에 줄을 서 주세요. 준비회는 7:00 이후 도착을 권장합니다. 전자 티켓은 국제전시장역 옆 QR 티켓 교환소(8:00~12:30)에서 교환해 주세요."
+            "value" : "접수는 없습니다. 동 또는 서 대기열에 줄을 서 주세요. 준비회는 07:00 이후 도착을 권장합니다. 전자 티켓은 국제전시장역 옆 QR 티켓 교환소(08:00~12:30)에서 교환해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无需受理，请到东或西等候队列排队，主办方建议7:00以后到场；电子票请在国际展示场站旁的 QR 换票处（8:00–12:30）兑换"
+            "value" : "无需办理受理手续，请到东或西等候队列排队，筹备会建议07:00以后到场；电子票请在国际展示场站旁的 QR 换票处（08:00〜12:30）兑换"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無需受理，請到東或西等候隊列排隊，主辦方建議7:00以後到場；電子票請在國際展示場站旁的 QR 換票處（8:00–12:30）兌換"
+            "value" : "無需辦理受理手續，請到東或西等候隊列排隊，籌備會建議07:00以後到場；電子票請在國際展示場站旁的 QR 換票處（08:00〜12:30）兌換"
           }
         }
       }
@@ -3414,72 +3449,72 @@
         }
       }
     },
-    "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza from about 12:30." : {
+    "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza." : {
       "comment" : "Profile > Notices for C109.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza from about 12:30."
+            "value" : "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "午後入場は西南地区側からのみです。当日販売の午後入場リストバンドは、12:30頃からエントランスプラザ2階で販売されます。"
+            "value" : "午後入場は西南地区側からのみです。当日販売の午後入場リストバンドは、エントランスプラザ2階で販売されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오후 입장은 서남 지구 쪽에서만 가능합니다. 당일 판매 오후 입장 리스트밴드는 12:30경부터 입구 플라자 2층에서 판매됩니다."
+            "value" : "오후 입장은 서남 지구 쪽에서만 가능합니다. 당일 판매 오후 입장 리스트밴드는 입구 플라자 2층에서 판매됩니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下午入场只能从西南区一侧进入，现场销售的下午入场手环约12:30起在入口广场2层发售"
+            "value" : "下午入场只能从西南区一侧进入，现场销售的下午入场手环在入口广场2层发售"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下午入場只能從西南區一側進入，現場販售的下午入場手環約12:30起在入口廣場2樓販售"
+            "value" : "下午入場只能從西南區一側進入，現場販售的下午入場手環在入口廣場2樓販售"
           }
         }
       }
     },
-    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area. Entry to the halls starts at about 11:00." : {
+    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area until entry to the halls starts." : {
       "comment" : "Profile > Tickets and Entry: under Changing Room Early Entry.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area. Entry to the halls starts at about 11:00."
+            "value" : "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area until entry to the halls starts."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付はTFTビルの更衣室で、A枠は8:00から、B枠は9:30からです。着替えたあとは庭園コスプレエリアで待機します。ホールへの入場は11:00頃からです。"
+            "value" : "受付はTFTビルの更衣室で、A枠は08:00から、B枠は09:30からです。着替えたあとは、ホールへの入場が始まるまで庭園コスプレエリアで待機します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 TFT 빌딩 탈의실에서 하며, A타임은 8:00부터, B타임은 9:30부터입니다. 갈아입은 뒤에는 정원 코스프레 구역에서 대기합니다. 홀 입장은 11:00경부터입니다."
+            "value" : "접수는 TFT 빌딩 탈의실에서 하며, A타임은 08:00부터, B타임은 09:30부터입니다. 갈아입은 뒤에는 홀 입장이 시작될 때까지 정원 코스프레 구역에서 대기합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 TFT 大楼更衣室受理：A 时段8:00起，B 时段9:30起；换装后在庭园 Cosplay 区域等候，约11:00起可进入展馆"
+            "value" : "在 TFT 大楼更衣室受理：A 时段08:00起，B 时段09:30起；换装后在庭园 Cosplay 区域等候，直到展馆开始入场"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 TFT 大樓更衣室受理：A 時段8:00起，B 時段9:30起；換裝後在庭園 Cosplay 區域等候，約11:00起可進入展館"
+            "value" : "在 TFT 大樓更衣室受理：A 時段08:00起，B 時段09:30起；換裝後在庭園 Cosplay 區域等候，直到展館開始入場"
           }
         }
       }
@@ -3496,25 +3531,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付は8:00から、東駐車場の東地区受付で行います。チケットをリストバンドに交換し、顔写真付きの本人確認書類を確認します。12:00以降は西南地区側から入場してください。"
+            "value" : "受付は08:00から、東駐車場の東地区受付で行います。チケットをリストバンドに交換し、顔写真付きの本人確認書類を確認します。12:00以降は西南地区側から入場してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 8:00부터 동 주차장의 동 지구 입장 접수에서 합니다. 티켓을 리스트밴드로 교환하며, 사진이 있는 신분증을 확인합니다. 12:00부터는 서남 지구 쪽에서 입장해 주세요."
+            "value" : "접수는 08:00부터 동 주차장의 동 지구 접수처에서 합니다. 티켓을 리스트밴드로 교환하며, 사진이 있는 신분증을 확인합니다. 12:00부터는 서남 지구 쪽에서 입장해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "8:00起在东停车场的东区入场处受理，届时将门票换成手环，并查验带照片的身份证件；12:00起请从西南区一侧入场"
+            "value" : "08:00起在东停车场的东区入场处受理，届时将门票换成手环，并查验带照片的身份证件；12:00起请从西南区一侧入场"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "8:00起在東停車場的東區入場處受理，屆時將門票換成手環，並查驗附照片的身分證件；12:00起請從西南區一側入場"
+            "value" : "08:00起在東停車場的東區入場處受理，屆時將門票換成手環，並查驗附照片的身分證件；12:00起請從西南區一側入場"
           }
         }
       }
@@ -3531,25 +3566,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付は8:00から、エントランスプラザ2階の西南地区受付で行います。チケットをリストバンドに交換し、顔写真付きの本人確認書類を確認します。"
+            "value" : "受付は08:00から、エントランスプラザ2階の西南地区受付で行います。チケットをリストバンドに交換し、顔写真付きの本人確認書類を確認します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 8:00부터 입구 플라자 2층의 서남 지구 입장 접수에서 합니다. 티켓을 리스트밴드로 교환하며, 사진이 있는 신분증을 확인합니다."
+            "value" : "접수는 08:00부터 입구 플라자 2층의 서남 지구 접수처에서 합니다. 티켓을 리스트밴드로 교환하며, 사진이 있는 신분증을 확인합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "8:00起在入口广场2层的西南区入场处受理，届时将门票换成手环，并查验带照片的身份证件"
+            "value" : "08:00起在入口广场2层的西南区入场处受理，届时将门票换成手环，并查验带照片的身份证件"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "8:00起在入口廣場2樓的西南區入場處受理，屆時將門票換成手環，並查驗附照片的身分證件"
+            "value" : "08:00起在入口廣場2樓的西南區入場處受理，屆時將門票換成手環，並查驗附照片的身分證件"
           }
         }
       }
@@ -9519,37 +9554,37 @@
         }
       }
     },
-    "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is open from 08:00 to 12:30." : {
+    "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is there from 08:00 to 12:30. From 12:30 it is at the Entrance Plaza." : {
       "comment" : "Profile > Notices for C109.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is open from 08:00 to 12:30."
+            "value" : "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is there from 08:00 to 12:30. From 12:30 it is at the Entrance Plaza."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電子チケットのQRチケット引換所は、りんかい線 国際展示場駅の横に移動しました。受付は8:00〜12:30です。"
+            "value" : "電子チケットのQRチケット引換所は、りんかい線 国際展示場駅の横に移動しました。そこでの受付は08:00〜12:30です。12:30以降はエントランスプラザで引き換えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "전자 티켓용 QR 티켓 교환소가 린카이선 국제전시장역 옆으로 옮겨졌습니다. 운영 시간은 8:00~12:30입니다."
+            "value" : "전자 티켓용 QR 티켓 교환소가 린카이선 국제전시장역 옆으로 옮겨졌습니다. 그곳에서는 08:00~12:30에 운영합니다. 12:30부터는 입구 플라자에서 교환합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "电子票的 QR 换票处已移至临海线国际展示场站旁，开放时间为 8:00–12:30"
+            "value" : "电子票的 QR 换票处已移至临海线国际展示场站旁，在该处的开放时间为 08:00〜12:30；12:30起改在入口广场兑换"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電子票的 QR 換票處已移至臨海線國際展示場站旁，開放時間為 8:00–12:30"
+            "value" : "電子票的 QR 換票處已移至臨海線國際展示場站旁，在該處的開放時間為 08:00〜12:30；12:30起改在入口廣場兌換"
           }
         }
       }

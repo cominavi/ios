@@ -106,7 +106,7 @@ struct ComiketEntrySchedule: Sendable {
         language: String = displayLanguage
     ) -> ComiketEntrySchedule {
         let layer = layer.flatMap { $0.comiketNo == edition.eventNumber ? $0 : nil }
-        let layerDays = layer.flatMap { days(of: $0) }
+        let layerDays = layer.flatMap { days(of: $0, edition: edition) }
         let layerTimes: [String: ComiketClockTime] = Dictionary(
             (layer?.tickets ?? []).compactMap { ticket in
                 ticket.entryTime.flatMap { ComiketClockTime($0) }.map { (ticket.id, $0) }
@@ -134,12 +134,18 @@ struct ComiketEntrySchedule: Sendable {
     }
 
     /// The layer's days in order, or nil when it has none, or one that is
-    /// not a date, or two with one number: then the edition's days stand.
-    private static func days(of layer: EventLayer) -> [ComiketToolboxEventDay]? {
+    /// not a date, or two with one number, or one far from the edition's
+    /// days: then the edition's days stand. A Comiket moves by a day at
+    /// most; a date in another week or year is a mistake in the file, and
+    /// would drop every reminder as past.
+    private static func days(of layer: EventLayer, edition: ComiketToolboxEdition) -> [ComiketToolboxEventDay]? {
+        let earliest = edition.days.compactMap(\.noon).min().map { $0.addingTimeInterval(-7 * 24 * 60 * 60) }
         let days = layer.days.compactMap { day -> ComiketToolboxEventDay? in
             let parts = day.date.split(separator: "-").compactMap { Int($0) }
             guard day.day > 0, parts.count == 3, EventLayer.isDate(day.date) else { return nil }
-            return ComiketToolboxEventDay(day: day.day, year: parts[0], month: parts[1], date: parts[2])
+            let eventDay = ComiketToolboxEventDay(day: day.day, year: parts[0], month: parts[1], date: parts[2])
+            guard let noon = eventDay.noon, let earliest, noon >= earliest, noon < edition.validUntil else { return nil }
+            return eventDay
         }
         guard !days.isEmpty, days.count == layer.days.count, Set(days.map(\.day)).count == days.count else {
             return nil
@@ -212,7 +218,17 @@ struct ComiketLayerNotices: Decodable {
         let text: [String: String]
     }
 
-    let notices: [Notice]?
+    /// A notice, or nil for a member of the list that is not one: one bad
+    /// notice does not take the others with it.
+    private struct Entry: Decodable {
+        let notice: Notice?
+
+        init(from decoder: Decoder) throws {
+            notice = try? Notice(from: decoder)
+        }
+    }
+
+    private let notices: [Entry]?
 
     /// The layer's notices in `language` (then English, then Japanese), or
     /// nil when the file has none that can be shown. The last answer is
@@ -231,7 +247,7 @@ struct ComiketLayerNotices: Decodable {
               let notices = decoded.notices
         else { return nil }
         var seen = Set<String>()
-        let shown = notices.compactMap { notice -> ComiketToolboxNotice? in
+        let shown = notices.compactMap(\.notice).compactMap { notice -> ComiketToolboxNotice? in
             guard let text = VenueBaseMap.label(for: notice.text, language: language),
                   seen.insert(notice.id).inserted
             else { return nil }

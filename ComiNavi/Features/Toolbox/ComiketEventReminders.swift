@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import UIKit
 import UserNotifications
 
@@ -65,18 +66,18 @@ struct ComiketReminderRequest: Equatable, Sendable {
 enum ComiketEventReminderCatalog {
     static let leadTime: TimeInterval = 15 * 60
 
-    static var tokyoCalendar: Calendar {
+    static let tokyoCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
         return calendar
-    }
+    }()
 
     /// One request for each selected milestone on each selected day whose
     /// alert is still ahead, in the order they fire.
     ///
     /// Where the corporate booths close with the circle spaces (the last
-    /// day), one alert stands for both.
+    /// day), one alert stands for both and names both.
     static func requests(
         schedule: ComiketEntrySchedule,
         enabledKinds: Set<ComiketReminderKind>,
@@ -88,11 +89,14 @@ enum ComiketEventReminderCatalog {
                 let kind = milestone.kind
                 guard enabledKinds.contains(kind) else { return nil }
                 let time = milestone.time(onDay: eventDay.day)
-                if kind == .corporateClose, enabledKinds.contains(.circleClose),
-                    schedule.milestone(.circleClose)?.time(onDay: eventDay.day) == time
-                {
-                    return nil
+                let closesWithOther: (ComiketReminderKind) -> Bool = { other in
+                    enabledKinds.contains(other) && schedule.milestone(other)?.time(onDay: eventDay.day) == time
                 }
+                if kind == .corporateClose, closesWithOther(.circleClose) { return nil }
+                let title =
+                    kind == .circleClose && closesWithOther(.corporateClose)
+                    ? String(localized: "Circle spaces and corporate booths close in 15 minutes", table: "Profile")
+                    : kind.notificationTitle
                 let components = DateComponents(
                     timeZone: tokyoCalendar.timeZone,
                     year: eventDay.year,
@@ -113,7 +117,7 @@ enum ComiketEventReminderCatalog {
                     day: eventDay.day,
                     kind: kind,
                     fireDate: fireDate,
-                    title: kind.notificationTitle,
+                    title: title,
                     body: "\(dayLabel) · \(time.label) · \(kind.notificationDetail)"
                 )
             }
@@ -436,7 +440,7 @@ final class ComiketReminderStore {
             guard case .authorized = authorization else {
                 // The choice is kept, but without permission nothing can be
                 // delivered, so nothing stays pending either.
-                try await scheduler.replaceOwnedRequests(with: [])
+                try await scheduleSelection(permitted: false)
                 return
             }
             try await scheduleSelection()
@@ -470,13 +474,13 @@ final class ComiketReminderStore {
     /// the person chose last.
     private static var lastReplacement: Task<Void, Error>?
 
-    private func scheduleSelection() async throws {
+    private func scheduleSelection(permitted: Bool = true) async throws {
         while true {
             let scheduledRevision = updateRevision
             let replacement = Task { @MainActor [self, previous = Self.lastReplacement] in
                 _ = await previous?.result
                 readStoredSelection()
-                let requests = schedule.map {
+                let requests = !permitted ? [] : schedule.map {
                     ComiketEventReminderCatalog.requests(
                         schedule: $0,
                         enabledKinds: enabledKinds,
@@ -530,6 +534,8 @@ private struct ReminderSelectionMutation: Sendable {
 final class ComiketReminderRefresher {
     static let shared = ComiketReminderRefresher()
 
+    private let makeStore: @MainActor () -> ComiketReminderStore
+    private let log = Logger(subsystem: "ComiNavi", category: "EventReminders")
     private var isStarted = false
     private var scheduled: Signature?
     /// One refresh at a time, in order, so the notifications of an older
@@ -543,29 +549,47 @@ final class ComiketReminderRefresher {
         let milestones: [ComiketReminderMilestone]
     }
 
-    func start(store: EventLayerStore = .shared) {
-        guard !isStarted else { return }
-        isStarted = true
-        if let edition = ComiketToolboxEdition.current(forEventNumber: nil) {
-            store.load(comiketNo: edition.eventNumber)
-        }
-        observe(store: store)
+    init(makeStore: @escaping @MainActor () -> ComiketReminderStore = { ComiketReminderStore() }) {
+        self.makeStore = makeStore
     }
 
-    private func observe(store: EventLayerStore) {
+    /// Reads the layer the app holds, and asks the service for a newer one:
+    /// the map asks only for the open catalog's Comiket, and a person with
+    /// reminders may not open the map before the day.
+    func start(store: EventLayerStore = .shared, now: Date = EventClock.now) {
+        guard !isStarted else { return }
+        isStarted = true
+        if let edition = ComiketToolboxEdition.current(forEventNumber: nil, now: now) {
+            store.load(comiketNo: edition.eventNumber)
+            Task { await store.refresh(comiketNo: edition.eventNumber) }
+        }
+        observe(store: store, now: now)
+    }
+
+    /// The refresh that is running or ran last, for a test to wait for.
+    func settle() async {
+        await refresh?.value
+    }
+
+    private func observe(store: EventLayerStore, now: Date) {
         let signature = withObservationTracking {
-            ComiketEntrySchedule.current(store: store).map {
+            ComiketEntrySchedule.current(now: now, store: store).map {
                 Signature(eventNumber: $0.eventNumber, days: $0.days, milestones: $0.milestones)
             }
         } onChange: { [weak self] in
-            Task { @MainActor in self?.observe(store: store) }
+            Task { @MainActor in self?.observe(store: store, now: now) }
         }
         guard signature != scheduled else { return }
         scheduled = signature
         guard signature != nil else { return }
-        refresh = Task { [previous = refresh] in
+        refresh = Task { [previous = refresh, makeStore, log] in
             await previous?.value
-            await ComiketReminderStore().refresh()
+            let reminders = makeStore()
+            await reminders.refresh()
+            // Nobody is looking at a screen that could show the failure.
+            if let message = reminders.errorMessage {
+                log.error("Event reminders not rescheduled: \(message, privacy: .public)")
+            }
         }
     }
 }

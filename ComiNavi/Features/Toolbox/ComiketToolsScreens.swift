@@ -200,6 +200,7 @@ struct ComiketTicketsScreen: View {
         return LabeledContent {
             Text(verbatim: "\(hours.opens.label)–\(hours.closes.label)")
                 .monospacedDigit()
+                .singleLineToken()
         } label: {
             VStack(alignment: .leading, spacing: Spacing.xxSmall) {
                 Text(hours.title)
@@ -213,13 +214,12 @@ struct ComiketTicketsScreen: View {
         }
     }
 
-    /// The event layer's statement when the schedule is the layer's, and
-    /// the date the edition was checked otherwise.
+    /// The page mixes the edition's own text with the event layer's days
+    /// and times, so it names the newer of the two dates: the day the
+    /// edition was checked, or the layer's when the service sent a later one.
     private func informationText(_ schedule: ComiketEntrySchedule) -> String {
-        if let asOf = schedule.layerInformationAsOf {
-            return EventLayerFeatures.informationText(asOf: asOf)
-        }
-        let checked = NonBreaking.spaces(edition.verifiedAt.formatted(.dateTime.year().month().day()))
+        let layerDay = schedule.layerInformationAsOf.flatMap { EventLayerFeatures.day($0) }
+        let checked = ComiketToolboxDayText.checked(max(edition.verifiedAt, layerDay ?? .distantPast))
         return String(localized: "Official information as of \(checked). Check the latest notices before you travel.")
     }
 }
@@ -232,6 +232,15 @@ enum ComiketToolboxDayText {
         let style = Date.FormatStyle(locale: locale, timeZone: ComiketEventReminderCatalog.tokyoCalendar.timeZone)
             .month(.abbreviated).day().weekday(.abbreviated)
         return NonBreaking.spaces(noon.formatted(style))
+    }
+
+    /// "Dec 24, 2026": the day in Japan on which information was checked,
+    /// kept on one line. The device's own zone would name the day before
+    /// in the Americas.
+    static func checked(_ date: Date, locale: Locale = .current) -> String {
+        let style = Date.FormatStyle(locale: locale, timeZone: ComiketEventReminderCatalog.tokyoCalendar.timeZone)
+            .year().month().day()
+        return NonBreaking.spaces(date.formatted(style))
     }
 
     /// "About 12:30", for a time that the official schedule gives as approximate.
@@ -484,10 +493,10 @@ private struct ToolboxEditionNotice: View {
 
     /// A date such as "Jul 30, 2026" that never splits across two lines.
     private var verifiedDate: String {
-        if served != nil, let layer {
-            return NonBreaking.spaces(EventLayerFeatures.dateText(layer.informationAsOf))
+        if served != nil, let layer, let day = EventLayerFeatures.day(layer.informationAsOf) {
+            return ComiketToolboxDayText.checked(day)
         }
-        return NonBreaking.spaces(edition.verifiedAt.formatted(.dateTime.year().month().day()))
+        return ComiketToolboxDayText.checked(edition.verifiedAt)
     }
 
     var body: some View {

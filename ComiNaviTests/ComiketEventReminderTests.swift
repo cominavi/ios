@@ -78,6 +78,15 @@ final class ComiketEventReminderTests: XCTestCase {
         // day they close with the circle spaces, and one alert stands for both.
         XCTAssertEqual(fireDates(.corporateClose), try ["2026-12-29T07:45:00Z", "2026-12-30T07:45:00Z"].map(date))
         XCTAssertEqual(requests.count, 17)
+        // That one alert names both; on the other days each has its own.
+        let closing = requests.filter { $0.kind == .circleClose }.map(\.title)
+        XCTAssertEqual(closing[0], ComiketReminderKind.circleClose.notificationTitle)
+        XCTAssertEqual(closing[1], ComiketReminderKind.circleClose.notificationTitle)
+        XCTAssertEqual(
+            closing[2],
+            String(localized: "Circle spaces and corporate booths close in 15 minutes", table: "Profile")
+        )
+        XCTAssertNotEqual(closing[2], closing[0])
         XCTAssertEqual(requests.map(\.fireDate), requests.map(\.fireDate).sorted())
         XCTAssertTrue(requests.allSatisfy { $0.eventNumber == 109 })
     }
@@ -94,6 +103,7 @@ final class ComiketEventReminderTests: XCTestCase {
             try ["2026-12-29T07:45:00Z", "2026-12-30T07:45:00Z", "2026-12-31T06:45:00Z"].map(date)
         )
         XCTAssertTrue(try XCTUnwrap(requests.last).body.contains("16:00"))
+        XCTAssertEqual(requests.last?.title, ComiketReminderKind.corporateClose.notificationTitle)
     }
 
     func testADayThatIsTurnedOffGetsNoReminder() throws {
@@ -167,21 +177,21 @@ final class ComiketEventReminderTests: XCTestCase {
 
         XCTAssertEqual(store.eventNumber, 109)
         XCTAssertTrue(store.enabledKinds.isEmpty)
-        let scheduled = await scheduler.latestRequests()
-        XCTAssertTrue(scheduled.isEmpty)
+        let replacements = await scheduler.allReplacements()
+        XCTAssertEqual(replacements, [[]], "one replacement, with nothing in it")
     }
 
     // MARK: The event layer
 
     func testEventLayerDaysAndEntryTimesReplaceTheBundledOnes() throws {
         let layer = try layer(
-            days: [(1, "2026-12-29"), (2, "2026-12-30"), (3, "2026-12-31"), (4, "2027-01-01")],
+            days: [(1, "2026-12-28"), (2, "2026-12-29"), (3, "2026-12-30"), (4, "2026-12-31")],
             entryTimes: ["early-east": "10:40", "early-ws": "10:35", "am": "11:15", "pm": "13:00"]
         )
         let schedule = ComiketEntrySchedule.resolve(edition: .c109, layer: layer)
 
         XCTAssertEqual(schedule.days.map(\.day), [1, 2, 3, 4])
-        XCTAssertEqual(schedule.days.last, ComiketToolboxEventDay(day: 4, year: 2027, month: 1, date: 1))
+        XCTAssertEqual(schedule.days.first, ComiketToolboxEventDay(day: 1, year: 2026, month: 12, date: 28))
         // Both Early Entry tickets share one reminder, at the earlier time.
         XCTAssertEqual(schedule.milestone(.earlyEntry)?.time, ComiketClockTime(10, 35))
         XCTAssertEqual(schedule.milestone(.amEntry)?.time, ComiketClockTime(11, 15))
@@ -197,7 +207,7 @@ final class ComiketEventReminderTests: XCTestCase {
             now: try date("2026-12-24T00:00:00Z")
         )
         XCTAssertEqual(pm.count, 4)
-        XCTAssertEqual(pm.first?.fireDate, try date("2026-12-29T03:45:00Z"))
+        XCTAssertEqual(pm.first?.fireDate, try date("2026-12-28T03:45:00Z"))
         XCTAssertEqual(pm.first?.identifier, "cominavi.event-reminder.c109.day1.pm-entry")
     }
 
@@ -216,6 +226,16 @@ final class ComiketEventReminderTests: XCTestCase {
 
         let noDays = try layer(days: [], entryTimes: [:])
         XCTAssertEqual(ComiketEntrySchedule.resolve(edition: .c109, layer: noDays).days, ComiketToolboxEdition.c109.days)
+
+        // A year typed wrong would make every reminder a past one, and a day
+        // after the edition ends could never show: neither is used.
+        let lastYear = try layer(days: [(1, "2025-12-29"), (2, "2025-12-30"), (3, "2025-12-31")], entryTimes: [:])
+        XCTAssertEqual(ComiketEntrySchedule.resolve(edition: .c109, layer: lastYear).days, ComiketToolboxEdition.c109.days)
+        let tooLate = try layer(
+            days: [(1, "2026-12-29"), (2, "2026-12-30"), (3, "2026-12-31"), (4, "2027-01-01")],
+            entryTimes: [:]
+        )
+        XCTAssertEqual(ComiketEntrySchedule.resolve(edition: .c109, layer: tooLate).days, ComiketToolboxEdition.c109.days)
     }
 
     func testBundledEventLayerAgreesWithTheBundledEdition() throws {
@@ -337,8 +357,107 @@ final class ComiketEventReminderTests: XCTestCase {
         XCTAssertNil(store.errorMessage)
         let authorizationRequestCount = await scheduler.authorizationRequestCount()
         XCTAssertEqual(authorizationRequestCount, 0, "a day choice never asks for permission")
+        // Nothing can be delivered, so the store clears what was pending.
+        let replacements = await scheduler.allReplacements()
+        XCTAssertEqual(replacements, [[]])
+    }
+
+    // MARK: Two stores
+
+    /// Notification Settings and the launch refresher each have a store.
+    /// A refresher that computed its set before the person turned a
+    /// reminder off must not land that set last.
+    func testAnOlderReplacementOfAnotherStoreNeverLandsLast() async throws {
+        let suiteName = "ComiketEventReminderTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let scheduler = ReminderSchedulerSpy(authorization: .authorized(timeSensitiveEnabled: true))
+        let settings = makeStore(scheduler, defaults)
+        await settings.setEnabled(true, for: .pmEntry)
+        let refresher = makeStore(scheduler, defaults)
+
+        // The refresher's replacement, with PM Entry in it, is under way.
+        await scheduler.holdNextReplacement()
+        let refreshing = Task { await refresher.refresh() }
+        await scheduler.waitUntilHeld()
+        // The person turns PM Entry off meanwhile. That change goes as far
+        // as it can before the refresher's replacement lands: it has read
+        // the permission, and then waits its turn.
+        settings.setEnabledOptimistically(false, for: .pmEntry)
+        await scheduler.waitForAuthorizationReads(3)
+        for _ in 0..<50 { await Task.yield() }
+        await scheduler.release()
+        await refreshing.value
+        await scheduler.waitForReplacements(3)
+
+        let replacements = await scheduler.allReplacements()
+        XCTAssertEqual(replacements.map(\.count), [3, 3, 0], "the refresher's set, then the person's choice")
+        XCTAssertFalse(settings.isEnabled(.pmEntry))
+    }
+
+    func testAStoreSchedulesWhatAnotherStoreSavedAfterItWasMade() async throws {
+        let suiteName = "ComiketEventReminderTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let scheduler = ReminderSchedulerSpy(authorization: .authorized(timeSensitiveEnabled: true))
+        let settings = makeStore(scheduler, defaults)
+        await settings.setEnabled(true, for: .pmEntry)
+        let refresher = makeStore(scheduler, defaults)
+        XCTAssertTrue(refresher.isEnabled(.pmEntry))
+
+        await settings.setEnabled(false, for: .pmEntry)
+        await settings.setDayEnabled(false, day: 2)
+        await refresher.refresh()
+
         let scheduled = await scheduler.latestRequests()
         XCTAssertTrue(scheduled.isEmpty)
+        XCTAssertFalse(refresher.isEnabled(.pmEntry))
+        XCTAssertFalse(refresher.isDayEnabled(2))
+    }
+
+    // MARK: The launch refresher
+
+    /// A reminder set for 12:30 moves when the service sends a layer with
+    /// PM Entry at 13:00, without a visit to Notification Settings.
+    func testRefresherMovesASetReminderWhenTheServiceSendsANewTime() async throws {
+        let suiteName = "ComiketEventReminderTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(["pm-entry"], forKey: ComiketReminderStore.enabledKindsKey(eventNumber: 109))
+        let cache = FileManager.default.temporaryDirectory.appending(path: "reminder-refresher-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: cache) }
+        let served = try ToolboxEventLayerFixture.data(entryTimes: ["pm": "13:00"])
+        let service = ServiceGate()
+        let layers = EventLayerStore(
+            fetcher: EventLayerFetcher(origin: URL(string: "https://cominavi.test")!) { request in
+                await service.waitUntilOpen()
+                let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                return (served, response)
+            },
+            files: EventLayerFiles(cacheDirectory: cache, bundle: .main)
+        )
+        let scheduler = ReminderSchedulerSpy(authorization: .authorized(timeSensitiveEnabled: true))
+        let now = try date("2026-12-24T00:00:00Z")
+        let refresher = ComiketReminderRefresher {
+            ComiketReminderStore(scheduler: scheduler, defaults: defaults, now: { now }) {
+                ComiketEntrySchedule.current(now: now, store: layers)
+            }
+        }
+
+        // At launch: the bundled layer, PM Entry at 12:30.
+        refresher.start(store: layers, now: now)
+        await scheduler.waitForReplacements(1)
+        let atLaunch = await scheduler.latestRequests()
+        XCTAssertEqual(atLaunch.map(\.fireDate).first, try date("2026-12-29T03:15:00Z"))
+        XCTAssertEqual(atLaunch.count, 3)
+
+        // The service answers with the new time.
+        await service.open()
+        await scheduler.waitForReplacements(2)
+        let moved = await scheduler.latestRequests()
+        XCTAssertEqual(moved.map(\.fireDate).first, try date("2026-12-29T03:45:00Z"))
+        XCTAssertEqual(moved.map(\.identifier), atLaunch.map(\.identifier))
+        XCTAssertEqual(layers.layer(comiketNo: 109)?.ticket(id: "pm")?.entryTime, "13:00")
     }
 
     func testDeniedPermissionDoesNotEnableReminder() async throws {
@@ -447,6 +566,12 @@ private actor ReminderSchedulerSpy: ComiketNotificationScheduling {
     private let replacementError: ReminderSchedulerTestError?
     private var requestCount = 0
     private var replacements: [[ComiketReminderRequest]] = []
+    private var authorizationReads = 0
+    private var readWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private var holdsNext = false
+    private var held: CheckedContinuation<Void, Never>?
+    private var heldWaiters: [CheckedContinuation<Void, Never>] = []
+    private var countWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     init(
         authorization: ComiketNotificationAuthorization,
@@ -457,7 +582,17 @@ private actor ReminderSchedulerSpy: ComiketNotificationScheduling {
     }
 
     func authorization() async -> ComiketNotificationAuthorization {
-        currentAuthorization
+        authorizationReads += 1
+        let reached = readWaiters.filter { $0.count <= authorizationReads }
+        readWaiters.removeAll { $0.count <= authorizationReads }
+        reached.forEach { $0.continuation.resume() }
+        return currentAuthorization
+    }
+
+    /// Returns once the permission was read `count` times.
+    func waitForAuthorizationReads(_ count: Int) async {
+        guard authorizationReads < count else { return }
+        await withCheckedContinuation { readWaiters.append((count, $0)) }
     }
 
     func requestAuthorization() async throws -> Bool {
@@ -468,7 +603,43 @@ private actor ReminderSchedulerSpy: ComiketNotificationScheduling {
 
     func replaceOwnedRequests(with requests: [ComiketReminderRequest]) async throws {
         if let replacementError { throw replacementError }
+        if holdsNext {
+            holdsNext = false
+            await withCheckedContinuation { continuation in
+                held = continuation
+                heldWaiters.forEach { $0.resume() }
+                heldWaiters = []
+            }
+        }
         replacements.append(requests)
+        let reached = countWaiters.filter { $0.count <= replacements.count }
+        countWaiters.removeAll { $0.count <= replacements.count }
+        reached.forEach { $0.continuation.resume() }
+    }
+
+    /// The next replacement stops before it lands, until `release`.
+    func holdNextReplacement() {
+        holdsNext = true
+    }
+
+    func waitUntilHeld() async {
+        guard held == nil else { return }
+        await withCheckedContinuation { heldWaiters.append($0) }
+    }
+
+    func release() {
+        held?.resume()
+        held = nil
+    }
+
+    /// Returns once `count` replacements have landed.
+    func waitForReplacements(_ count: Int) async {
+        guard replacements.count < count else { return }
+        await withCheckedContinuation { countWaiters.append((count, $0)) }
+    }
+
+    func allReplacements() -> [[ComiketReminderRequest]] {
+        replacements
     }
 
     func authorizationRequestCount() -> Int {
@@ -477,6 +648,23 @@ private actor ReminderSchedulerSpy: ComiketNotificationScheduling {
 
     func latestRequests() -> [ComiketReminderRequest] {
         replacements.last ?? []
+    }
+}
+
+/// Holds the event layer service's answer until the test opens it.
+private actor ServiceGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func waitUntilOpen() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
     }
 }
 

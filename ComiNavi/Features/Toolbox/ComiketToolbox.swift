@@ -186,7 +186,7 @@ enum C109ToolboxNoticeCatalog {
             id: "pm-west-south",
             text: .localized(
                 LocalizedStringResource(
-                    "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza from about 12:30.",
+                    "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza.",
                     table: "Profile"
                 )
             )
@@ -204,7 +204,7 @@ enum C109ToolboxNoticeCatalog {
             id: "qr-exchange-moved",
             text: .localized(
                 LocalizedStringResource(
-                    "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is open from 08:00 to 12:30.",
+                    "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is there from 08:00 to 12:30. From 12:30 it is at the Entrance Plaza.",
                     table: "Profile"
                 )
             )
@@ -394,7 +394,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("Changing Room Early Entry", table: "Profile"),
                 entryTime: ComiketClockTime(11),
                 detail: LocalizedStringResource(
-                    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area. Entry to the halls starts at about 11:00.",
+                    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area until entry to the halls starts.",
                     table: "Profile"
                 )
             ),
@@ -403,7 +403,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("AM Entry", table: "Profile"),
                 entryTime: ComiketClockTime(11),
                 detail: LocalizedStringResource(
-                    "No reception. Join the East or the West waiting line; the committee suggests arriving from 07:00. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30.",
+                    "No reception. Join the East or the West waiting line. The committee asks you to arrive at 07:00 or later. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30.",
                     table: "Profile"
                 )
             ),
