@@ -160,9 +160,10 @@ catalog throughout the review period.
 
 ## Safe metadata upload
 
-The `upload_metadata` lane uploads metadata, screenshots, age rating, and review
-information. It explicitly does not upload a binary or submit the version for
-review.
+The `upload_metadata` lane uploads metadata, age rating, and review
+information. It explicitly does not upload screenshots or a binary, and does
+not submit the version for review. Upload the screenshots with
+`upload_screenshots` (see Screenshots).
 
 The lane requires App Store Connect API-key authentication. Set `ASC_KEY_ID`,
 `ASC_ISSUER_ID`, and `ASC_KEY_FILEPATH`; the `.p8` file must stay outside this
