@@ -294,6 +294,29 @@ actor NetworkFrameworkSharedPlanSyncSocket: SharedPlanSyncSocket {
     }
 }
 
+enum SharedPlanNWConnectionOpening {
+    /// The result that ends the wait for a connection to open, or nil
+    /// while the connection can still open.
+    ///
+    /// `.waiting` is a failure here. Network.framework enters it after a
+    /// refused or timed-out connect, a DNS failure, and a WebSocket upgrade
+    /// that the server answered with a status other than 101. It then stays
+    /// there until the network path changes, which a congested cell never
+    /// does. The coordinator's backoff owns the retry instead.
+    static func result(for state: NWConnection.State) -> Result<Void, Error>? {
+        switch state {
+        case .ready:
+            return .success(())
+        case .waiting(let error), .failed(let error):
+            return .failure(error)
+        case .cancelled:
+            return .failure(CancellationError())
+        default:
+            return nil
+        }
+    }
+}
+
 private final class SharedPlanNWConnectionOpenGate: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Error>?
@@ -305,17 +328,14 @@ private final class SharedPlanNWConnectionOpenGate: @unchecked Sendable {
                 precondition(self.continuation == nil)
                 self.continuation = continuation
                 lock.unlock()
-                connection.stateUpdateHandler = { [weak self] state in
-                    switch state {
-                    case .ready:
-                        self?.complete(.success(()))
-                    case .failed(let error):
-                        self?.complete(.failure(error))
-                    case .cancelled:
-                        self?.complete(.failure(CancellationError()))
-                    default:
-                        break
-                    }
+                connection.stateUpdateHandler = { [weak self, weak connection] state in
+                    guard let result = SharedPlanNWConnectionOpening.result(for: state),
+                          self?.complete(result) == true
+                    else { return }
+                    // A connection that waits can still open later, with
+                    // nobody to use it. An open one holds one of the
+                    // member's sessions on the server.
+                    if case .waiting = state { connection?.cancel() }
                 }
                 connection.start(queue: queue)
             }
@@ -325,12 +345,15 @@ private final class SharedPlanNWConnectionOpenGate: @unchecked Sendable {
         }
     }
 
-    private func complete(_ result: Result<Void, Error>) {
+    /// Returns whether this result ended the wait.
+    @discardableResult
+    private func complete(_ result: Result<Void, Error>) -> Bool {
         lock.lock()
         let continuation = self.continuation
         self.continuation = nil
         lock.unlock()
         continuation?.resume(with: result)
+        return continuation != nil
     }
 }
 
@@ -405,6 +428,29 @@ private enum SharedPlanSyncLoopError: Error {
     case terminal
 }
 
+/// The first of a connect result, the connect deadline, and a cancellation.
+private actor SharedPlanConnectRace {
+    private var outcome: Result<any SharedPlanSyncSocket, any Error>?
+    private var waiter: CheckedContinuation<any SharedPlanSyncSocket, any Error>?
+
+    /// Returns false when another outcome already won.
+    func finish(_ outcome: Result<any SharedPlanSyncSocket, any Error>) -> Bool {
+        guard self.outcome == nil else { return false }
+        self.outcome = outcome
+        waiter?.resume(with: outcome)
+        waiter = nil
+        return true
+    }
+
+    func value() async throws -> any SharedPlanSyncSocket {
+        if let outcome { return try outcome.get() }
+        return try await withCheckedThrowingContinuation { waiter = $0 }
+    }
+}
+
+/// Suspends for a duration. A test passes a clock that it moves by hand.
+typealias SharedPlanSyncSleep = @Sendable (_ nanoseconds: UInt64) async throws -> Void
+
 private actor SharedPlanReceiveRaceGate {
     private var hasWinner = false
 
@@ -443,6 +489,8 @@ actor SharedPlanSyncCoordinator {
     private let receiveTimeoutNanoseconds: UInt64
     private let maximumExactFrameRetries: Int
     private let reconnectBaseDelayNanoseconds: UInt64
+    private let connectTimeoutNanoseconds: UInt64
+    private let sleep: SharedPlanSyncSleep
 
     private var runTask: Task<Void, Never>?
     private var socket: (any SharedPlanSyncSocket)?
@@ -465,7 +513,9 @@ actor SharedPlanSyncCoordinator {
         callbacks: SharedPlanSyncCoordinatorCallbacks,
         receiveTimeoutNanoseconds: UInt64 = 30_000_000_000,
         maximumExactFrameRetries: Int = 2,
-        reconnectBaseDelayNanoseconds: UInt64 = 1_000_000_000
+        reconnectBaseDelayNanoseconds: UInt64 = 1_000_000_000,
+        connectTimeoutNanoseconds: UInt64 = 20_000_000_000,
+        sleep: @escaping SharedPlanSyncSleep = { try await Task.sleep(nanoseconds: $0) }
     ) {
         self.planID = planID
         self.authorizer = authorizer
@@ -475,6 +525,8 @@ actor SharedPlanSyncCoordinator {
         self.receiveTimeoutNanoseconds = receiveTimeoutNanoseconds
         self.maximumExactFrameRetries = maximumExactFrameRetries
         self.reconnectBaseDelayNanoseconds = reconnectBaseDelayNanoseconds
+        self.connectTimeoutNanoseconds = connectTimeoutNanoseconds
+        self.sleep = sleep
     }
 
     func start() {
@@ -548,7 +600,7 @@ actor SharedPlanSyncCoordinator {
                 )
                 guard isCurrent(expectedGeneration) else { return }
                 stage = .connect
-                let connectedSocket = try await connector.connect(request: request)
+                let connectedSocket = try await connectBeforeDeadline(request)
                 guard isCurrent(expectedGeneration) else {
                     await connectedSocket.close()
                     return
@@ -582,7 +634,7 @@ actor SharedPlanSyncCoordinator {
                 )
                 retryAttempt += 1
                 do {
-                    try await Task.sleep(nanoseconds: delay)
+                    try await sleep(delay)
                 } catch {
                     break
                 }
@@ -590,6 +642,42 @@ actor SharedPlanSyncCoordinator {
         }
         if isCurrent(expectedGeneration) {
             await stopSocketOnly()
+        }
+    }
+
+    /// Connects, or fails with a timeout at the deadline. Network.framework
+    /// has no connect timeout of its own: a TCP or TLS handshake, or an
+    /// upgrade request, that gets no answer stays in `.preparing`.
+    ///
+    /// The wait ends at the deadline even when the connector does not react
+    /// to its cancellation. A socket that still opens after that is closed
+    /// here, because nothing else will ever hold it.
+    private func connectBeforeDeadline(
+        _ request: URLRequest
+    ) async throws -> any SharedPlanSyncSocket {
+        let race = SharedPlanConnectRace()
+        let attempt = Task { [connector] in
+            do {
+                let socket = try await connector.connect(request: request)
+                if await !race.finish(.success(socket)) { await socket.close() }
+            } catch {
+                _ = await race.finish(.failure(error))
+            }
+        }
+        let deadline = Task { [sleep, connectTimeoutNanoseconds] in
+            do {
+                try await sleep(connectTimeoutNanoseconds)
+            } catch {
+                return
+            }
+            if await race.finish(.failure(URLError(.timedOut))) { attempt.cancel() }
+        }
+        defer { deadline.cancel() }
+        return try await withTaskCancellationHandler {
+            try await race.value()
+        } onCancel: {
+            attempt.cancel()
+            Task { _ = await race.finish(.failure(CancellationError())) }
         }
     }
 
@@ -863,6 +951,7 @@ actor SharedPlanSyncCoordinator {
         from socket: any SharedPlanSyncSocket
     ) async throws -> Data {
         let timeout = receiveTimeoutNanoseconds
+        let sleep = self.sleep
         let gate = SharedPlanReceiveRaceGate()
         let receive = pendingReceive(on: socket)
         defer { finishReceive(receive) }
@@ -879,7 +968,7 @@ actor SharedPlanSyncCoordinator {
             }
             group.addTask {
                 do {
-                    try await Task.sleep(nanoseconds: timeout)
+                    try await sleep(timeout)
                 } catch {
                     return .ignored
                 }
