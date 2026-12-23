@@ -482,6 +482,10 @@ actor SharedPlanSyncCoordinator {
         launchRunTask()
     }
 
+    /// Whether a run exists. A coordinator that was stopped, or whose run
+    /// ended for good, has none.
+    var hasRun: Bool { runTask != nil }
+
     func documentIdentity() async -> SharedPlanSyncDocumentIdentity {
         await session.documentIdentity()
     }
@@ -497,9 +501,14 @@ actor SharedPlanSyncCoordinator {
 
     func restartAfterNetworkRecovery() async {
         generation &+= 1
+        let restartGeneration = generation
         runTask?.cancel()
         runTask = nil
         await stopSocketOnly()
+        // A stop, a start or another restart can come during the close.
+        // It decides what runs next: a run started here would bring a
+        // stopped coordinator back, or run beside the other one.
+        guard generation == restartGeneration else { return }
         launchRunTask()
     }
 
@@ -651,7 +660,13 @@ actor SharedPlanSyncCoordinator {
             stage = .receive
             let data: Data
             do {
-                if await session.outboundFrameAwaitingResponse() != nil {
+                let awaitsResponse = await session.outboundFrameAwaitingResponse() != nil
+                // A restart can come during that lookup. A replaced run
+                // must not start a receive: the coordinator keeps one
+                // receive in flight, and the new run would take this one,
+                // on the closed socket, for its own.
+                try ensureCurrent(expectedGeneration)
+                if awaitsResponse {
                     data = try await receiveWithTimeout(from: socket)
                 } else {
                     // A quiet synchronized socket is healthy. Response
@@ -914,6 +929,7 @@ actor SharedPlanSyncCoordinator {
         // during the close must not lose its own socket or receive to the
         // end of this call.
         let closingSocket = socket
+        let closingGeneration = generation
         socket = nil
         inFlightReceive = nil
         if let idleWaiter {
@@ -921,6 +937,10 @@ actor SharedPlanSyncCoordinator {
             idleWaiter.resume(returning: .failure(CancellationError()))
         }
         if let closingSocket { await closingSocket.close() }
+        // A restart or a start can come during the close. It ends the
+        // session by itself, and its new run may already have a hello:
+        // a disconnect now would reset that new session.
+        guard generation == closingGeneration else { return }
         await session.disconnect()
     }
 }

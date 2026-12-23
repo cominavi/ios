@@ -94,6 +94,18 @@ actor SharedPlanSyncStatusLog {
         await withCheckedContinuation { waiters.append((matches, $0)) }
     }
 
+    /// The first status that matches among those published after the
+    /// first `count`, once there is one.
+    func firstStatus(
+        after count: Int,
+        where matches: @escaping @Sendable (SharedPlanSyncConnectionStatus) -> Bool
+    ) async -> SharedPlanSyncConnectionStatus {
+        while true {
+            if let found = statuses.dropFirst(count).first(where: matches) { return found }
+            await withCheckedContinuation { waiters.append((matches, $0)) }
+        }
+    }
+
     /// The statuses that say the server does not allow edits. The store
     /// saves such a status as the loss of the offline edit authority.
     var statusesWithMutationsDisabled: [SharedPlanSyncConnectionStatus] {

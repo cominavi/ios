@@ -53,6 +53,10 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
         let connector = ScriptedSharedPlanSyncConnector([.socket(socket)])
         let log = SharedPlanSyncStatusLog()
         let gate = SharedPlanTestGate()
+        // The replaced run reports here when it leaves the gate, as the
+        // last step of its callback.
+        let resumed = SharedPlanTestGate()
+        await resumed.open()
         let pendingCounts = CallCounter()
         let coordinator = SharedPlanSyncCoordinator(
             planID: planID,
@@ -64,6 +68,7 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
                     let call = await pendingCounts.next()
                     if point == .pendingCountBeforeSecondSend, call == 4 {
                         await gate.pass()
+                        await resumed.pass()
                     }
                     // One unsent edit, so a run that reads "edits off" from
                     // a reset session would hold it back and say so.
@@ -73,11 +78,17 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
                     try await session.nextOutboundFrame()
                 },
                 receiveServerFrame: { _, _ in
-                    if point == .frameCallback { await gate.pass() }
+                    if point == .frameCallback {
+                        await gate.pass()
+                        await resumed.pass()
+                    }
                     return true
                 },
                 receiveAcknowledgement: { _, _ in
-                    if point == .acknowledgementCallback { await gate.pass() }
+                    if point == .acknowledgementCallback {
+                        await gate.pass()
+                        await resumed.pass()
+                    }
                     return []
                 },
                 receiveError: { _ in nil },
@@ -120,10 +131,14 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
         let attemptsBeforeResume = await connector.attemptCount
 
         await gate.open()
-        // The new run fails three more connects, each after a backoff. The
-        // replaced run needs a few actor hops to end, so it has ended by
-        // then.
-        await connector.waitForAttempt(count: attemptsBeforeResume + 3)
+        // The replaced run left the gate and is on its way back to the
+        // coordinator: its callback returns next. The new run then fails
+        // three more connects, each after a backoff and many steps on the
+        // same coordinator. Those steps queue behind the replaced run, so
+        // it has ended by then.
+        await resumed.waitForArrival()
+        let attemptsAfterResume = await connector.attemptCount
+        await connector.waitForAttempt(count: attemptsAfterResume + 3)
 
         let disabled = await log.statusesWithMutationsDisabled
         XCTAssertEqual(
@@ -156,6 +171,169 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
         let sentAfterResume = await socket.sentFrameCount
         XCTAssertEqual(sentAfterResume, 1, file: file, line: line)
         await coordinator.stop()
+    }
+
+    // MARK: A stop, or a second restart, during a restart
+
+    /// The close of a socket takes time. A stop that comes during the close
+    /// of a restart must win: the restart must not start a run after it.
+    func testStopDuringARestartLeavesTheCoordinatorStopped() async throws {
+        let live = try await LiveCoordinator(sockets: 2)
+        await live.coordinator.start()
+        _ = await live.sockets[0].waitForSentFrame(count: 1)
+
+        let closeGate = SharedPlanTestGate()
+        await live.sockets[0].suspendNextClose(at: closeGate)
+        let restart = Task { await live.coordinator.restartAfterNetworkRecovery() }
+        await closeGate.waitForArrival()
+        await live.coordinator.stop()
+        await closeGate.open()
+        await restart.value
+
+        let hasRun = await live.coordinator.hasRun
+        XCTAssertFalse(hasRun, "The restart must not bring a stopped coordinator back")
+        let statuses = await live.log.statuses
+        XCTAssertEqual(statuses.last, .idle)
+    }
+
+    /// Two restarts at the same moment, as a network change and a return to
+    /// the foreground give. Exactly one run must follow.
+    func testSecondRestartDuringARestartStartsOneRun() async throws {
+        let live = try await LiveCoordinator(sockets: 3)
+        await live.coordinator.start()
+        _ = await live.sockets[0].waitForSentFrame(count: 1)
+
+        let closeGate = SharedPlanTestGate()
+        await live.sockets[0].suspendNextClose(at: closeGate)
+        let first = Task { await live.coordinator.restartAfterNetworkRecovery() }
+        await closeGate.waitForArrival()
+        await live.coordinator.restartAfterNetworkRecovery()
+        // The second restart started its run, on the second socket.
+        _ = await live.sockets[1].waitForSentFrame(count: 1)
+        let statusCount = await live.log.statuses.count
+        await closeGate.open()
+        await first.value
+
+        // The run of the second restart is still the current one: it takes
+        // the answer to its first frame. A run that the first restart
+        // started after it would publish `.connecting` here.
+        try await live.acknowledgeFirstFrame(socket: 1)
+        let next = await live.log.firstStatus(after: statusCount) { _ in true }
+        guard case .synchronized = next else {
+            return XCTFail("The first restart started a second run: \(next)")
+        }
+        let attempts = await live.connector.attemptCount
+        XCTAssertEqual(attempts, 2)
+        await live.coordinator.stop()
+    }
+
+    /// A run that lost its socket closes it. A restart during that close
+    /// starts a new session. The end of the old close must not reset the
+    /// new session.
+    func testLateCloseOfAFailedRunKeepsTheNewSession() async throws {
+        let live = try await LiveCoordinator(sockets: 2)
+        await live.coordinator.start()
+        _ = await live.sockets[0].waitForSentFrame(count: 1)
+
+        let closeGate = SharedPlanTestGate()
+        await live.sockets[0].suspendNextClose(at: closeGate)
+        await live.sockets[0].failReceive(with: URLError(.networkConnectionLost))
+        // The failed run is in the close of its socket.
+        await closeGate.waitForArrival()
+        await live.coordinator.restartAfterNetworkRecovery()
+        _ = await live.sockets[1].waitForSentFrame(count: 1)
+        let statusCount = await live.log.statuses.count
+
+        await closeGate.open()
+        await live.sockets[0].waitForClose(count: 1)
+        // The close returns to the coordinator next. These calls queue
+        // behind it.
+        _ = await live.coordinator.hasRun
+        _ = await live.coordinator.hasRun
+
+        // The new session still knows its first frame. A session that the
+        // old close reset would refuse the answer and reconnect.
+        try await live.acknowledgeFirstFrame(socket: 1)
+        let next = await live.log.firstStatus(after: statusCount) { _ in true }
+        guard case .synchronized = next else {
+            return XCTFail("The late close reset the new session: \(next)")
+        }
+        let attempts = await live.connector.attemptCount
+        XCTAssertEqual(attempts, 2)
+        await live.coordinator.stop()
+    }
+
+    /// A coordinator on scripted sockets, each with its hello ready.
+    private struct LiveCoordinator {
+        let planID = UUID().uuidString.lowercased()
+        let document: SharedPlanAutomergeDocument
+        let sockets: [ScriptedSharedPlanSyncSocket]
+        let sessionIDs: [UUID]
+        let connector: ScriptedSharedPlanSyncConnector
+        let log = SharedPlanSyncStatusLog()
+        let coordinator: SharedPlanSyncCoordinator
+
+        init(sockets count: Int) async throws {
+            document = try SharedPlanAutomergeDocument(
+                fixturePlanID: planID,
+                comiketNo: 108,
+                replicaID: UUID()
+            )
+            var sockets: [ScriptedSharedPlanSyncSocket] = []
+            var sessionIDs: [UUID] = []
+            for _ in 0..<count {
+                let socket = ScriptedSharedPlanSyncSocket()
+                let sessionID = UUID()
+                await socket.enqueue(try JSONEncoder().encode(
+                    SharedPlanSyncHello.test(planID: planID, sessionID: sessionID)
+                ))
+                sockets.append(socket)
+                sessionIDs.append(sessionID)
+            }
+            self.sockets = sockets
+            self.sessionIDs = sessionIDs
+            connector = ScriptedSharedPlanSyncConnector(sockets.map { .socket($0) })
+            let log = log
+            coordinator = SharedPlanSyncCoordinator(
+                planID: planID,
+                authorizer: StaticSharedPlanSyncAuthorizer(),
+                connector: connector,
+                session: SharedPlanSyncSession(planID: planID, document: document),
+                callbacks: SharedPlanSyncCoordinatorCallbacks(
+                    pendingOperationCount: { 0 },
+                    generateOutboundFrame: { session in
+                        try await session.nextOutboundFrame()
+                    },
+                    receiveServerFrame: { session, frame in
+                        try await session.receiveServerFrame(frame)
+                    },
+                    receiveAcknowledgement: { session, acknowledgement in
+                        try await session.receiveAcknowledgement(acknowledgement)
+                    },
+                    receiveError: { _ in nil },
+                    updateStatus: { await log.record($0) }
+                ),
+                reconnectBaseDelayNanoseconds: 1_000_000
+            )
+        }
+
+        /// The server's answer to the first frame on socket `index`.
+        func acknowledgeFirstFrame(socket index: Int) async throws {
+            let socket = sockets[index]
+            let sent = await socket.waitForSentFrame(count: 1)
+            let negotiation = try JSONDecoder().decode(
+                SharedPlanClientSyncFrame.self,
+                from: sent[0]
+            )
+            await socket.enqueue(try JSONEncoder().encode(SharedPlanSyncAcknowledgement(
+                v: 1,
+                type: "ack",
+                sessionID: sessionIDs[index],
+                ackSeq: negotiation.seq,
+                frameID: negotiation.frameID,
+                documentHeads: await document.heads()
+            )))
+        }
     }
 
     /// The whole path through the store: the network comes back while the
