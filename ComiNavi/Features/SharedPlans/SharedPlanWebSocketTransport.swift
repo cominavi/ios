@@ -562,6 +562,7 @@ actor SharedPlanSyncCoordinator {
                     guard isCurrent(expectedGeneration) else { break }
                 }
                 await stopSocketOnly()
+                guard isCurrent(expectedGeneration) else { break }
                 await callbacks.updateStatus(.reconnecting(error.localizedDescription))
                 let multiplier = UInt64(1 << min(retryAttempt, 5))
                 let (scaledDelay, overflow) = reconnectBaseDelayNanoseconds
@@ -600,7 +601,13 @@ actor SharedPlanSyncCoordinator {
         let firstData = try await receiveWithTimeout(from: socket)
         guard case .hello(let hello) = try SharedPlanInboundSyncMessage.decode(firstData)
         else { throw SharedPlanError.syncProtocolViolation }
+        try ensureCurrent(expectedGeneration)
         try await session.receiveHello(hello)
+        try ensureCurrent(expectedGeneration)
+        // The server's decision for this session. A restart resets the
+        // shared session, so this run never reads the flag from it: a reset
+        // value would look like a server that turned mutations off.
+        let mutationsEnabled = hello.mutationsEnabled
         if let replicaGeneration = session.membershipGeneration,
            let currentGeneration = hello.membershipGeneration,
            replicaGeneration != currentGeneration
@@ -628,10 +635,16 @@ actor SharedPlanSyncCoordinator {
             throw SharedPlanSyncLoopError.terminal
         }
         var hasSentNegotiation = false
-        await publishConnectedStatus(synchronized: false)
+        try await publishConnectedStatus(
+            synchronized: false,
+            mutationsEnabled: mutationsEnabled,
+            generation: expectedGeneration
+        )
         hasSentNegotiation = try await sendNextFrameIfAvailable(
             to: socket,
-            hasSentNegotiation: hasSentNegotiation
+            hasSentNegotiation: hasSentNegotiation,
+            mutationsEnabled: mutationsEnabled,
+            generation: expectedGeneration
         ) || hasSentNegotiation
 
         while isCurrent(expectedGeneration) {
@@ -653,7 +666,9 @@ actor SharedPlanSyncCoordinator {
                     case .localChanges:
                         hasSentNegotiation = try await sendNextFrameIfAvailable(
                             to: socket,
-                            hasSentNegotiation: hasSentNegotiation
+                            hasSentNegotiation: hasSentNegotiation,
+                            mutationsEnabled: mutationsEnabled,
+                            generation: expectedGeneration
                         ) || hasSentNegotiation
                         continue
                     }
@@ -662,12 +677,17 @@ actor SharedPlanSyncCoordinator {
                 guard let exactFrame = await session.outboundFrameAwaitingResponse(),
                       exactRetryCount < maximumExactFrameRetries
                 else { throw SharedPlanSyncLoopError.timeout }
+                try ensureCurrent(expectedGeneration)
                 stage = .send
                 try await socket.send(JSONEncoder().encode(exactFrame))
                 exactRetryCount += 1
                 continue
             }
 
+            // A restart or a stop can come while this run waits. The frame
+            // belongs to a session that the restart ended, so it is not
+            // applied.
+            try ensureCurrent(expectedGeneration)
             stage = .decode
             switch try SharedPlanInboundSyncMessage.decode(data) {
             case .hello:
@@ -676,12 +696,20 @@ actor SharedPlanSyncCoordinator {
             case .sync(let frame):
                 stage = .merge
                 _ = try await callbacks.receiveServerFrame(session, frame)
-                await publishConnectedStatus(synchronized: true)
+                try await publishConnectedStatus(
+                    synchronized: true,
+                    mutationsEnabled: mutationsEnabled,
+                    generation: expectedGeneration
+                )
 
             case .acknowledgement(let acknowledgement):
                 stage = .acknowledge
                 _ = try await callbacks.receiveAcknowledgement(session, acknowledgement)
-                await publishConnectedStatus(synchronized: true)
+                try await publishConnectedStatus(
+                    synchronized: true,
+                    mutationsEnabled: mutationsEnabled,
+                    generation: expectedGeneration
+                )
 
             case .error(let error):
                 stage = .server
@@ -699,19 +727,27 @@ actor SharedPlanSyncCoordinator {
             exactRetryCount = 0
             hasSentNegotiation = try await sendNextFrameIfAvailable(
                 to: socket,
-                hasSentNegotiation: hasSentNegotiation
+                hasSentNegotiation: hasSentNegotiation,
+                mutationsEnabled: mutationsEnabled,
+                generation: expectedGeneration
             ) || hasSentNegotiation
         }
     }
 
+    /// Every `await` here can let a restart or a stop in. The run is checked
+    /// after each one, so a run that is no longer current sends nothing and
+    /// publishes nothing.
     @discardableResult
     private func sendNextFrameIfAvailable(
         to socket: any SharedPlanSyncSocket,
-        hasSentNegotiation: Bool
+        hasSentNegotiation: Bool,
+        mutationsEnabled serverAllowsMutations: Bool,
+        generation expectedGeneration: UInt64
     ) async throws -> Bool {
+        try ensureCurrent(expectedGeneration)
         stage = .send
         let pendingCount = await callbacks.pendingOperationCount()
-        let serverAllowsMutations = await session.mutationsEnabled
+        try ensureCurrent(expectedGeneration)
         // A fresh Automerge state first advertises heads. That read-only
         // negotiation is safe, but once the server asks for local changes the
         // held mutation flag must prevent uploading them.
@@ -725,14 +761,23 @@ actor SharedPlanSyncCoordinator {
         guard let frame = try await callbacks.generateOutboundFrame(session) else {
             return false
         }
+        try ensureCurrent(expectedGeneration)
         try await socket.send(JSONEncoder().encode(frame))
         return true
     }
 
-    private func publishConnectedStatus(synchronized: Bool) async {
+    /// Publishes the hello's `mutationsEnabled`, never the shared session's
+    /// current value: the store saves a published `false` as the loss of
+    /// the offline edit authority.
+    private func publishConnectedStatus(
+        synchronized: Bool,
+        mutationsEnabled enabled: Bool,
+        generation expectedGeneration: UInt64
+    ) async throws {
+        try ensureCurrent(expectedGeneration)
         let status: SharedPlanSyncConnectionStatus
         let pendingCount = await callbacks.pendingOperationCount()
-        let enabled = await session.mutationsEnabled
+        try ensureCurrent(expectedGeneration)
         if synchronized {
             status = .synchronized(
                 mutationsEnabled: enabled,
@@ -782,8 +827,15 @@ actor SharedPlanSyncCoordinator {
             }
         }
         if case .localChanges = event { return event }
-        inFlightReceive = nil
+        finishReceive(receive)
         return event
+    }
+
+    /// Forgets `receive` once it has ended. A run that a restart replaced
+    /// can end its receive late, after the new run started one on the new
+    /// socket, so only the same receive is cleared.
+    private func finishReceive(_ receive: Task<Data, any Error>) {
+        if inFlightReceive == receive { inFlightReceive = nil }
     }
 
     private func finishIdleWait(token: UInt64, with event: SharedPlanIdleEvent) {
@@ -798,7 +850,7 @@ actor SharedPlanSyncCoordinator {
         let timeout = receiveTimeoutNanoseconds
         let gate = SharedPlanReceiveRaceGate()
         let receive = pendingReceive(on: socket)
-        defer { inFlightReceive = nil }
+        defer { finishReceive(receive) }
         return try await withThrowingTaskGroup(
             of: SharedPlanReceiveRaceOutcome.self
         ) { group in
@@ -847,19 +899,28 @@ actor SharedPlanSyncCoordinator {
         generation == expectedGeneration && !Task.isCancelled
     }
 
+    /// Ends a run that a restart or a stop replaced.
+    private func ensureCurrent(_ expectedGeneration: UInt64) throws {
+        guard isCurrent(expectedGeneration) else { throw CancellationError() }
+    }
+
     private func finishedRun(generation finishedGeneration: UInt64) {
         guard generation == finishedGeneration else { return }
         runTask = nil
     }
 
     private func stopSocketOnly() async {
-        if let socket { await socket.close() }
+        // Detach the socket before the first `await`. A run that starts
+        // during the close must not lose its own socket or receive to the
+        // end of this call.
+        let closingSocket = socket
         socket = nil
         inFlightReceive = nil
         if let idleWaiter {
             self.idleWaiter = nil
             idleWaiter.resume(returning: .failure(CancellationError()))
         }
+        if let closingSocket { await closingSocket.close() }
         await session.disconnect()
     }
 }
