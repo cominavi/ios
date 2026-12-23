@@ -95,13 +95,21 @@ Submit an already-uploaded build to External Beta and verify the result
 
 Build a new binary without the Profile Test Build tools, replace the current App Review submission, and verify it
 
+### ios upload_screenshots
+
+```sh
+[bundle exec] fastlane ios upload_screenshots
+```
+
+Replace the App Store screenshots of a version (app_version:1.0.1) with AppStore/Screenshots/ja; the version must be editable
+
 ### ios upload_metadata
 
 ```sh
 [bundle exec] fastlane ios upload_metadata
 ```
 
-Upload App Store metadata and screenshots without uploading or submitting a build
+Upload App Store metadata without screenshots, a binary or a submission
 
 ----
 

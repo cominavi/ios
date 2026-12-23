@@ -89,15 +89,41 @@ answers and manifest can be reduced accordingly.
 
 ## Screenshots
 
-The upload set contains three Japanese screenshots for each required device
-family:
+The App Store screenshots are designed slides: a Japanese headline, the
+app's screen in a drawn device frame, zoom cards of details, and stickers.
+They were made on 2026-12-23 for version 1.0.1. The primary language is
+Japanese, so the other localizations show the Japanese set.
 
-- iPhone 6.5-inch: 1284 x 2778
-- iPad 13-inch: 2064 x 2752
+| Folder in `AppStore/Screenshots/ja` | App Store display type | Size (px) |
+| --- | --- | --- |
+| `iPhone-6.9-inch` (6 slides) | `APP_IPHONE_67` | 1320 x 2868 |
+| `iPad-13-inch` (6 slides) | `APP_IPAD_PRO_3GEN_129` | 2064 x 2752 |
+| `iPhone-Duo` (6 inner, 2 outer) | `APP_IPHONE_DUO` | 2007 x 2853, 1398 x 2034 |
 
-They are staged in Fastlane's locale layout at `fastlane/screenshots/ja`.
-Contact sheets are intentionally excluded. App Store Connect can use the
-Japanese primary-language set as the fallback for the English localization.
+The iPhone Duo set adds the "Made for iPhone Duo" badge to the product page.
+
+**Sources.** `AppStore/Screenshots/design/` contains the renderer
+(`render.sh`, `render.py`, `style.css`), the slide layouts and copy
+(`slides.py`, `slides_ipad.py`) and the spec (`spec.md`). The renderer
+reads raw screenshots from `raw/<device>/` next to the `design` folder and
+writes to `final/<device>/`. The raw screenshots are not in git, because
+they contain catalog data. They were taken in the offline Debug scenarios
+(`team`, `summer-run`) in Japanese, with the status bar at 9:41. To render
+again, copy `design/` into a work folder that holds `raw/`, then run
+`design/render.sh all`.
+
+**Upload.** The fastlane version in this repository has no
+`APP_IPHONE_DUO` display type, so `upload_metadata` skips screenshots and
+`upload_screenshots` uploads them with Spaceship. It deletes the version's
+screenshot sets in every localization and uploads the `ja` set in slide
+order:
+
+```sh
+FASTLANE_SKIP_UPDATE_CHECK=1 fastlane ios upload_screenshots app_version:1.0.1
+```
+
+A version in review is locked. The lane stops then: cancel the review
+submission first, upload, then submit the version again.
 
 ## App Review information
 
@@ -134,9 +160,10 @@ catalog throughout the review period.
 
 ## Safe metadata upload
 
-The `upload_metadata` lane uploads metadata, screenshots, age rating, and review
-information. It explicitly does not upload a binary or submit the version for
-review.
+The `upload_metadata` lane uploads metadata, age rating, and review
+information. It explicitly does not upload screenshots or a binary, and does
+not submit the version for review. Upload the screenshots with
+`upload_screenshots` (see Screenshots).
 
 The lane requires App Store Connect API-key authentication. Set `ASC_KEY_ID`,
 `ASC_ISSUER_ID`, and `ASC_KEY_FILEPATH`; the `.p8` file must stay outside this

@@ -1,0 +1,57 @@
+/* ComiNavi App Store slides: shared styles. Sizes come inline from render.py. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow: hidden; }
+body {
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "palt" 1;
+}
+.canvas { position: relative; overflow: hidden; }
+.overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+.shape { position: absolute; z-index: 1; }
+
+.brand { position: absolute; z-index: 40; display: flex; align-items: center; font-weight: 800; letter-spacing: 0.02em; }
+
+.textblock { position: absolute; z-index: 40; display: flex; flex-direction: column; }
+.textblock h1 {
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: 0.01em;
+}
+.textblock h1 .line { display: block; white-space: nowrap; }
+.textblock h1 .hl {
+  background: linear-gradient(transparent calc(100% - var(--hlh)), var(--hl) calc(100% - var(--hlh)), var(--hl) calc(100% - var(--hlh) * 0.18), transparent calc(100% - var(--hlh) * 0.18));
+  padding: 0 0.04em;
+}
+.textblock p { font-weight: 600; line-height: 1.55; letter-spacing: 0.02em; }
+
+.eyebrow { display: inline-flex; align-items: center; font-weight: 800; letter-spacing: 0.06em; }
+.ebnum {
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; letter-spacing: 0;
+}
+
+.device { position: absolute; background: #161815; transform-origin: center center; }
+.screen { position: relative; overflow: hidden; background: #fff; }
+.island { position: absolute; background: #000; z-index: 3; }
+.hinge { position: absolute; transform: translateX(-50%); background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,.07), rgba(255,255,255,.15), rgba(0,0,0,.07), rgba(0,0,0,0)); z-index: 3; }
+.hlbox { position: absolute; border-style: solid; border-color: #A3D21B; z-index: 4; box-shadow: 0 0 0 4px rgba(255,255,255,.85); }
+
+.callout { position: absolute; background: #fff; transform-origin: center center; }
+.callout .crop { width: 100%; height: 100%; background-repeat: no-repeat; }
+.clabel {
+  position: absolute; display: inline-flex; align-items: center; white-space: nowrap;
+  background: #A3D21B; color: #253200; font-weight: 800; letter-spacing: 0.03em;
+  box-shadow: 0 6px 16px rgba(22,24,21,.18);
+}
+
+.sticker { position: absolute; transform-origin: center center; font-weight: 800; white-space: nowrap; }
+.sticker.pill { display: inline-flex; align-items: center; letter-spacing: 0.03em; }
+.sticker.circle {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 50%; line-height: 1.12; text-align: center; letter-spacing: 0.02em;
+}
+.sticker.circle small { font-weight: 700; letter-spacing: 0.08em; opacity: .85; margin-bottom: 0.25em; }
+.sticker.sign { display: flex; flex-direction: column; align-items: center; }
+.signface { display: flex; align-items: center; justify-content: center; background: #161815; color: #fff; font-weight: 800; line-height: 1; padding-bottom: 0.06em; }
+.signcap { background: #fff; color: #161815; border-radius: 999px; padding: 0.35em 0.9em; font-weight: 800; box-shadow: 0 6px 16px rgba(22,24,21,.18); white-space: nowrap; }
