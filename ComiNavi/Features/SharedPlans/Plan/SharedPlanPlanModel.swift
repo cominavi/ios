@@ -33,12 +33,27 @@ final class SharedPlanPlanModel {
     private var unsentGraceTick = 0
     @ObservationIgnored private let now: @MainActor () -> Date
 
+    /// The session is trying to connect and an attempt has already failed,
+    /// or the first attempt has taken longer than `connectionPatience`. The
+    /// reconnect loop goes back to "connecting" before every attempt, so
+    /// the status alone cannot tell the first attempt from the tenth. A
+    /// session that is connecting reads as offline only while this is set.
+    private(set) var connectionIsFailing = false
+    /// Set with the first `connectionIsFailing` and never cleared: the
+    /// board stops waiting for the connection, and a board that has shown
+    /// does not go back to the skeleton on a later attempt or in the moment
+    /// the session connects at last.
+    private(set) var hasStoppedWaitingForConnection = false
+    @ObservationIgnored private let connectionPatience: Duration
+    @ObservationIgnored private var connectionPatienceTask: Task<Void, Never>?
+
     init(
         store: SharedPlanStore,
         planID: String,
         me: String?,
         directory: SharedPlanCatalogDirectory,
         catalogDataSource: CirclemsDataSource?,
+        connectionPatience: Duration = .seconds(5),
         now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.store = store
@@ -46,7 +61,49 @@ final class SharedPlanPlanModel {
         self.me = me
         self.directory = directory
         self.catalogDataSource = catalogDataSource
+        self.connectionPatience = connectionPatience
         self.now = now
+        followConnection()
+    }
+
+    /// Keeps `connectionIsFailing` in step with the session, whether or
+    /// not a screen is reading the model at that moment.
+    private func followConnection() {
+        let status = withObservationTracking {
+            store.syncStatuses[planID]
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.followConnection() }
+        }
+        switch status {
+        case .connecting?:
+            // An attempt on a network that does not answer can take as long
+            // as the request timeout. The board does not wait that long.
+            guard !connectionIsFailing, connectionPatienceTask == nil else { return }
+            connectionPatienceTask = Task { [weak self, connectionPatience] in
+                try? await Task.sleep(for: connectionPatience)
+                guard !Task.isCancelled, let self else { return }
+                self.connectionPatienceTask = nil
+                self.noteConnectionFailure()
+            }
+        case .reconnecting?, .quarantined?:
+            endConnectionPatience()
+            noteConnectionFailure()
+        case nil, .idle?, .connected?, .synchronized?:
+            // Connected, or no session: the next one starts with a first
+            // attempt of its own.
+            endConnectionPatience()
+            if connectionIsFailing { connectionIsFailing = false }
+        }
+    }
+
+    private func noteConnectionFailure() {
+        if !connectionIsFailing { connectionIsFailing = true }
+        if !hasStoppedWaitingForConnection { hasStoppedWaitingForConnection = true }
+    }
+
+    private func endConnectionPatience() {
+        connectionPatienceTask?.cancel()
+        connectionPatienceTask = nil
     }
 
     var plan: SharedPlan? { store.plans.first { $0.id == planID } }
@@ -60,10 +117,12 @@ final class SharedPlanPlanModel {
     /// connects. A board shown now would name friends "Someone" and you as
     /// having left, and the notices would be decided from it ("Connect once
     /// to start editing" a second before editing turns on), so the board
-    /// waits (§5.2.7). Offline the status moves on and the board shows.
+    /// waits (§5.2.7), for the first attempt only: once the session has
+    /// failed to connect, or has taken too long, the board shows and stays
+    /// through every later attempt.
     var isWaitingForMembers: Bool {
         // An archived plan has no session to wait for.
-        guard plan?.lifecycle == .active else { return false }
+        guard plan?.lifecycle == .active, !hasStoppedWaitingForConnection else { return false }
         let membersUnknown = store.membersByPlanID[planID] == nil && !memberListUnavailable
         // Only the missing connection is waited for; unsent changes keep
         // editing off whatever the session does.
@@ -329,6 +388,9 @@ final class SharedPlanPlanModel {
         switch status {
         case .quarantined:
             break
+        case .connecting where !connectionIsFailing:
+            // The first attempt of a session: not offline yet.
+            break
         case .connecting, .reconnecting:
             let pending = store.documentSnapshots[planID]?.pendingOperationIDs.count ?? 0
             if pending > 0 {
@@ -344,9 +406,12 @@ final class SharedPlanPlanModel {
         return "C\(plan.comiketNo)" + SharedPlanText.separator + people
     }
 
+    /// A session that is connecting for the first time is not offline:
+    /// every open starts there, and most leave it within a second.
     var isOffline: Bool {
         switch store.syncStatuses[planID] ?? .idle {
-        case .connecting, .reconnecting, .quarantined: true
+        case .connecting: connectionIsFailing
+        case .reconnecting, .quarantined: true
         default: false
         }
     }
