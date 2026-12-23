@@ -4879,14 +4879,30 @@ final class SharedPlanStore {
         return byID.values.sorted(by: writeOrder)
     }
 
-    private static func issueMessage(for write: SharedPlanRESTWrite) -> String {
+    /// What a screen says about a write that was set aside. The stored
+    /// `quarantineMessage` is the service's English, or this device's text
+    /// in the language of the day it was stored, so the stored code picks
+    /// the text. Not private: the tests read it.
+    static func issueMessage(for write: SharedPlanRESTWrite) -> String {
         switch write.quarantineReason {
         case .membershipRevoked:
             SharedPlanError.membershipRevoked.localizedDescription
         case .revisionConflict:
             SharedPlanError.revisionConflict.localizedDescription
         case .terminalFailure:
-            write.quarantineMessage ?? SharedPlanError.persistenceFailed.localizedDescription
+            switch write.quarantineCode {
+            case "invite_capability_missing"?:
+                // This device lost its copy of the link; no service said so.
+                String(localized: "Open the invitation link again.")
+            case "invitation_token_already_returned"?:
+                SharedPlanError.invitationTokenAlreadyReturned(
+                    invitationID: write.invitationID ?? ""
+                ).localizedDescription
+            case let code?:
+                CominaviServiceError.localizedDescription(forServiceCode: code)
+            case nil:
+                SharedPlanError.persistenceFailed.localizedDescription
+            }
         case nil:
             ""
         }

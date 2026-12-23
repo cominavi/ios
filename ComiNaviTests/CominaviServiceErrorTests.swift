@@ -10,7 +10,7 @@ final class CominaviServiceErrorTests: XCTestCase {
     /// Every text a Shared Plan refusal can show, with the table it is in.
     private let sharedPlanTexts: [(key: String, table: String?)] = [
         ("This plan is full (%lld people).", "SharedPlans"),
-        ("You cannot rejoin with this invitation. Ask the owner to invite you again.", nil),
+        ("The owner removed you from this plan. Ask the owner to add you back.", "SharedPlans"),
         ("Only the plan's owner can do this.", nil),
         ("Someone else updated this plan. Review your remaining changes.", nil),
         ("Plan not found.", nil),
@@ -30,7 +30,10 @@ final class CominaviServiceErrorTests: XCTestCase {
                 server("member_limit", 409),
                 String(localized: "This plan is full (\(SharedPlanInviteLink.memberLimit) people).", table: "SharedPlans")
             ),
-            (server("plan_membership_revoked", 403), SharedPlanError.removedMember.localizedDescription),
+            (
+                server("plan_membership_revoked", 403),
+                String(localized: "The owner removed you from this plan. Ask the owner to add you back.", table: "SharedPlans")
+            ),
             (
                 .planOwnerRequired(code: "plan_owner_required", message: serviceEnglish),
                 String(localized: "Only the plan's owner can do this.")
@@ -83,6 +86,42 @@ final class CominaviServiceErrorTests: XCTestCase {
                 .errorDescription,
             String(localized: "This account isn't on the ComiNavi invite list. Sign in with Circle.ms instead.")
         )
+    }
+
+    /// A refused change stays in the outbox, set aside, with the service's
+    /// code and English message. The screens show the text for the code,
+    /// also for a write that was stored before this version.
+    @MainActor
+    func testAWriteThatWasSetAsideShowsTheAppsTextForItsCode() {
+        func setAside(_ kind: SharedPlanRESTWriteKind, code: String?, invitationID: String? = nil) -> SharedPlanRESTWrite {
+            SharedPlanRESTWrite(
+                id: UUID(),
+                planID: "11111111-1111-4111-8111-111111111111",
+                kind: kind,
+                baseRevision: 1,
+                name: nil,
+                comiketNo: nil,
+                inviteToken: nil,
+                invitationID: invitationID,
+                createdAt: Date(timeIntervalSince1970: 100)
+            ).quarantined(for: .terminalFailure, code: code, message: code == nil ? nil : serviceEnglish)
+        }
+        let general = String(localized: "Something went wrong on ComiNavi's side. Please try again.")
+        let expected: [(SharedPlanRESTWrite, String)] = [
+            (
+                setAside(.createInvitation, code: "invitation_token_already_returned", invitationID: "i"),
+                SharedPlanError.invitationTokenAlreadyReturned(invitationID: "i").localizedDescription
+            ),
+            (setAside(.transferOwnership, code: "plan_owner_required"), String(localized: "Only the plan's owner can do this.")),
+            (setAside(.rename, code: "validation_failed"), general),
+            (setAside(.acceptInvitation, code: "invite_capability_missing"), String(localized: "Open the invitation link again.")),
+            (setAside(.rename, code: nil), SharedPlanError.persistenceFailed.localizedDescription),
+        ]
+        for (write, text) in expected {
+            let shown = SharedPlanStore.issueMessage(for: write)
+            XCTAssertEqual(shown, text, write.quarantineCode ?? "no code")
+            XCTAssertFalse(shown.contains(serviceEnglish), write.quarantineCode ?? "no code")
+        }
     }
 
     /// The test host runs in English, so the other languages are read from
