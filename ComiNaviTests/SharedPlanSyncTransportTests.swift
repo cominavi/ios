@@ -2399,7 +2399,7 @@ private actor AcknowledgedOperationRecorder {
     }
 }
 
-private struct StaticSharedPlanSyncAuthorizer: SharedPlanSyncRequestAuthorizing {
+struct StaticSharedPlanSyncAuthorizer: SharedPlanSyncRequestAuthorizing {
     func sharedPlanSyncWebSocketRequest(planID: String) async throws -> URLRequest {
         var request = URLRequest(url: try XCTUnwrap(URL(
             string: "wss://cominavi.net/api/v2/plans/\(planID)/sync"
@@ -2461,7 +2461,7 @@ private actor SequencedSharedPlanSyncConnector: SharedPlanSyncConnecting {
     }
 }
 
-private actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
+actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
     private var receivedQueue: [Data] = []
     private var receiveWaiters: [CheckedContinuation<Data, Error>] = []
     private var sentFrames: [Data] = []
