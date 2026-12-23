@@ -230,6 +230,42 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertEqual(model.protectedInvitations, [])
     }
 
+    /// A second tap while the first change is still being sent is not a
+    /// read-only plan: it does nothing and shows no reason.
+    func testATapDuringAnActionShowsNoReadOnlyReason() async {
+        let store = ManagementStoreStub(plan: makePlan())
+        let model = SharedPlanManagementModel(
+            planID: planID,
+            features: SharedPlanPresentationFeatures(writesEnabled: true)
+        )
+        model.synchronize(from: store)
+        let gate = ManagementTestGate()
+        store.administrativeGate = gate
+        let first = Task { @MainActor in
+            await model.perform(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await gate.waitUntilEntered()
+        XCTAssertTrue(model.isPerformingAction)
+
+        await model.perform(.transferOwnership(userID: userB, displayName: "Editor"), using: store)
+        XCTAssertNil(model.actionIssue)
+        let invitation = await model.createInvitation(
+            expiresAt: Date(timeIntervalSince1970: 1_800_000_000),
+            using: store
+        )
+        XCTAssertNil(invitation)
+        XCTAssertNil(model.actionIssue)
+        await model.retryQuarantinedWrites(using: store)
+        XCTAssertNil(model.actionIssue)
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
+
+        await gate.open()
+        await first.value
+        XCTAssertNil(model.actionIssue)
+        XCTAssertFalse(model.isPerformingAction)
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
+    }
+
     func testOwnerActionsAndQuarantineRecoveryUseStoreAuthority() async {
         let store = ManagementStoreStub(plan: makePlan())
         let quarantinedID = UUID()
@@ -651,6 +687,8 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
     var notificationRefreshCount = 0
     var notificationLoadMoreCount = 0
     var memberRefreshGate: ManagementTestGate?
+    /// Holds a member change before it is queued.
+    var administrativeGate: ManagementTestGate?
     var notificationLoadMoreGate: ManagementTestGate?
     private var queuedInvitation: (UUID, Date)?
 
@@ -694,6 +732,7 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
         now: Date
     ) async throws -> UUID {
         administrativeActions.append("revoke:\(userID)")
+        if let administrativeGate { await administrativeGate.wait() }
         return enqueue(kind: .revokeMember, targetUserID: userID, now: now)
     }
 

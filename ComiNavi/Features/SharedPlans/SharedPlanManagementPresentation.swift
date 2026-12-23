@@ -310,7 +310,10 @@ final class SharedPlanManagementModel {
         using service: any SharedPlanManagementServicing,
         now: Date = Date()
     ) async -> SharedPlanInvitationCreationOutcome? {
-        guard permitsInvitationCreation, !isPerformingAction else {
+        // A second tap while a change is being sent is not a read-only
+        // plan. It does nothing and leaves the first change's result.
+        guard !isPerformingAction else { return nil }
+        guard permitsInvitationCreation else {
             actionIssue = String(localized: "Shared Plan changes are currently read-only.")
             return nil
         }
@@ -348,7 +351,8 @@ final class SharedPlanManagementModel {
         using service: any SharedPlanManagementServicing,
         now: Date = Date()
     ) async {
-        guard permits(action), !isPerformingAction else {
+        guard !isPerformingAction else { return }
+        guard permits(action) else {
             actionIssue = String(localized: "Shared Plan changes are currently read-only.")
             return
         }
@@ -398,7 +402,8 @@ final class SharedPlanManagementModel {
         using service: any SharedPlanManagementServicing,
         now: Date = Date()
     ) async {
-        guard permitsQuarantineRetry, !isPerformingAction else {
+        guard !isPerformingAction else { return }
+        guard permitsQuarantineRetry else {
             actionIssue = String(localized: "Shared Plan changes are currently read-only.")
             return
         }
