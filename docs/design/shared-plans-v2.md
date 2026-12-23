@@ -297,7 +297,7 @@ Pushes are places you browse; sheets are tasks that end (add, decide, correct, j
 | From | What | Lands on |
 |---|---|---|
 | Universal link `https://cominavi.net/join/<token>` or `cominavi://join/<token>` | Join Plan sheet over any tab, queued until any sheet or cover on screen has finished dismissing (dx §12.2 #12) | After "Join": Shared Plans tab, the joined plan selected, toast "You joined Summer run" / 「夏コミ買い出しに参加しました」. |
-| Push notification or Profile inbox row | The event's circle | Shared Plans tab → plan selected → Circle screen; an item event also opens the Item sheet; a decision opens the Decide sheet. |
+| Push notification or Profile inbox row | The event's circle | Shared Plans tab → plan selected → Circle screen; an item event also opens the Item sheet; a decision opens the Decide sheet. The plan is the event's own, whichever plan the tab showed. When the plan is not among your plans, the tab asks the service for the list once; if the plan is still absent, the toast "You can no longer open this plan" / 「このプランは開けなくなりました」 shows and nothing opens ("Couldn't load your plans" / 「プランを読み込めませんでした」 when the list can't be fetched). |
 | Next-circle accessory (event days) | The next circle | Shared Plans tab → Circle screen. |
 | Circle detail (Explore, Map, X matches) "Add to Plan" | The Add an Item sheet for that circle | Stays on circle detail; its "In Summer run" section shows the new item (§5.10). |
 | Map selection card "2 items wanted here" | — | Shared Plans tab → Circle screen. |

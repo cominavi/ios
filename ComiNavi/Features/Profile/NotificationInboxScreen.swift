@@ -54,8 +54,8 @@ struct InboxUnreadFilter: Equatable {
     }
 }
 
-/// The plan activity inbox. A tap leaves Profile for the plan in Shared
-/// Plans. Opening the Inbox marks every loaded row read at once; the rows
+/// The plan activity inbox. A tap leaves Profile for the row's event in
+/// its plan in Shared Plans. Opening the Inbox marks every loaded row read at once; the rows
 /// that were new keep their dot until the person leaves.
 struct NotificationInboxScreen: View {
     enum Filter: Hashable {
@@ -66,7 +66,7 @@ struct NotificationInboxScreen: View {
     let store: SharedPlanStore
     /// The open catalog, which names the circles of its own Comiket.
     let dataSource: CirclemsDataSource?
-    let onOpenPlan: (String) -> Void
+    let onOpenEvent: (_ planID: String, _ eventID: String) -> Void
     @State private var model = SharedPlanNotificationInboxModel()
     @State private var filter = Filter.all
     @State private var unreadFilter = InboxUnreadFilter()
@@ -109,7 +109,7 @@ struct NotificationInboxScreen: View {
                             actor: actor(of: item),
                             presentation: presentation(of: item)
                         ) {
-                            onOpenPlan(item.primary.planID)
+                            onOpenEvent(item.primary.planID, item.primary.id)
                         }
                     }
                 } header: {
