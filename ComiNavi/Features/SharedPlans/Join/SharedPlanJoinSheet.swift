@@ -409,11 +409,14 @@ struct SharedPlanJoinSheet: View {
                     invitationInbox.consume(token: token)
                     keepsInvitation = true
                     hapticFeedback?.play(.completion)
-                    AppToast.showSuccess(
-                        String(localized: "You join the plan when you're back online", table: "SharedPlans", comment: "Toast after Join when the request waits for the network"),
-                        subtitle: nil
-                    )
                     dismiss()
+                    // After the sheet has closed, or the toast closes with it.
+                    SharedPlanPresentationGate.whenClear {
+                        AppToast.showSuccess(
+                            String(localized: "You join the plan when you're back online", table: "SharedPlans", comment: "Toast after Join when the request waits for the network"),
+                            subtitle: nil
+                        )
+                    }
                 case .refused(.linkUnavailable):
                     // The link stopped working after the sheet checked it.
                     invitationInbox.removePersistedCapability(token: token)

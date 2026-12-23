@@ -683,10 +683,14 @@ struct SharedPlansScreen: View {
         }
         switch request {
         case let .plan(_, joinedName?):
-            AppToast.showSuccess(
-                String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
-                subtitle: nil
-            )
+            // The join sheet is still closing, and a toast shown now would
+            // close with it.
+            SharedPlanPresentationGate.whenClear {
+                AppToast.showSuccess(
+                    String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
+                    subtitle: nil
+                )
+            }
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
         case let .event(planID, eventID):
