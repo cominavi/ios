@@ -32,6 +32,39 @@ snapshot as authoritative.
   tells attendees to follow current signs and staff instead of presenting a
   static indoor route.
 
+## C109 edition (checked 2026-12-24)
+
+C109 runs on 2026-12-29, 30 and 31. The app carries one edition per Comiket
+(`ComiketToolboxEdition`); the newest one that has not ended applies.
+
+| Fact in the app | Source |
+| --- | --- |
+| Reception for Early Entry opens 08:00; Early Entry 10:30; changing-room early entry 11:00; AM Entry 11:00; PM Entry about 12:30; circle spaces close 16:00 | [C109 admission](https://www.comiket.co.jp/info-a/C109/C109EntryTicket2.html) (page of 2026-12-17) |
+| Corporate booths 10:30–17:00 on Days 1 and 2, until 16:00 on Day 3; cosplay areas end 16:00 on the last day | [C109 overview](https://www.comiket.co.jp/info-a/C109/C109Info.html) |
+| PM Entry from the West and South side only; on-site PM wristbands; East ticket holders enter from West and South after 12:00; the QR Ticket Exchange location and hours | C109 admission page, [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
+| East Halls 4–6 closed; halls in use | [C109 catalog notes](https://www.comiket.co.jp/info-a/C109/C109CtlgNotes.pdf), [C109 circle maps](https://www.comiket.co.jp/info-a/C109/C109CtlgMap.html) |
+| No convenience store in the East area | [C109 food information](https://www.comiket.co.jp/info-a/C109/C109Food.html) (page of 2026-12-22) |
+
+What can change without an app release:
+
+- **Days and entry times.** `ComiketEntrySchedule` reads `days` and the
+  tickets' `entryTime` from the event layer the app holds
+  (`/api/v2/event-layers/109`, bundled snapshot as fallback). The Tickets and
+  Entry page and the reminders follow them. `ComiketReminderRefresher`
+  reschedules set reminders at launch when a time moved. Reception and
+  closing times are not in the layer; they change only with a release.
+- **Notices.** A layer with an optional top-level `notices` member replaces
+  the bundled list:
+  `[{"id": "...", "text": {"ja": "...", "en": "...", "ko": "...", "zh-Hans": "...", "zh-Hant": "..."}}]`.
+  A missing language falls back to English, then Japanese. App 1.0.1 ignores
+  the member.
+
+Reminder identifiers are `cominavi.event-reminder.c<N>.day<D>.<kind>`, and the
+stored choices are keyed by Comiket, so C109 never touches a C108 reminder.
+
+The checklist and the links follow the season: a December Comiket swaps the
+heat item for cold protection and hides the heatstroke and WBGT links.
+
 ## Product boundaries
 
 - Resource descriptions summarize why a link is useful, not its full contents.
