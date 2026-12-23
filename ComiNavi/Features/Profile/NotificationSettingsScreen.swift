@@ -78,6 +78,7 @@ final class NotificationSettingsModel {
                 try await service().disablePushDevice()
                 PushDevicePreference.isEnabled = false
                 UIApplication.shared.unregisterForRemoteNotifications()
+                PushTokenRegistration.isConfirmed = false
             } catch {
                 isDeviceEnabled = true
                 issue = ProfileFailure.message(for: error, after: .turnOffNotifications)

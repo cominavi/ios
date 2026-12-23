@@ -711,7 +711,10 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         }
     }
 
-    func testRepeatedStartIsIdempotentAndQuietSocketDoesNotReconnect() async throws {
+    /// A quiet socket is not left alone any more: the coordinator pings it
+    /// after each idle interval. While the pongs come, it keeps the one
+    /// connection, as it did before the ping existed.
+    func testRepeatedStartIsIdempotentAndQuietSocketThatAnswersPingsDoesNotReconnect() async throws {
         let planID = UUID().uuidString.lowercased()
         let document = try SharedPlanAutomergeDocument(
             fixturePlanID: planID,
@@ -731,6 +734,7 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         )))
         let connector = CountingSharedPlanSyncConnector(socket: socket)
         let status = SharedPlanSyncStatusRecorder()
+        let clock = SharedPlanTestClock()
         let syncSession = SharedPlanSyncSession(planID: planID, document: document)
         let coordinator = SharedPlanSyncCoordinator(
             planID: planID,
@@ -751,8 +755,8 @@ final class SharedPlanSyncTransportTests: XCTestCase {
                 receiveError: { _ in nil },
                 updateStatus: { value in await status.record(value) }
             ),
-            receiveTimeoutNanoseconds: 5_000_000,
-            maximumExactFrameRetries: 0
+            maximumExactFrameRetries: 0,
+            sleep: clock.sleep
         )
 
         await coordinator.start()
@@ -772,12 +776,19 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         )))
         await status.waitForSynchronized()
 
-        try await Task.sleep(nanoseconds: 40_000_000)
+        // Two idle intervals of the production length, 25 s each.
+        for ping in 1...2 {
+            await clock.waitForSleeper(nanoseconds: 25_000_000_000)
+            await clock.advance(nanoseconds: 25_000_000_000)
+            await socket.waitForPing(count: ping)
+        }
+        // The session waits out a third interval: both pongs came.
+        await clock.waitForSleeper(nanoseconds: 25_000_000_000)
         let connectionCount = await connector.connectionCount
         XCTAssertEqual(
             connectionCount,
             1,
-            "Repeated starts and an idle healthy socket must keep one connection"
+            "Repeated starts and an idle socket that answers must keep one connection"
         )
         let closesBeforeStop = await socket.closeCount
         XCTAssertEqual(closesBeforeStop, 0)
@@ -2471,6 +2482,10 @@ actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
     private(set) var closeCount = 0
     private var closeWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
     private var closeGate: SharedPlanTestGate?
+    private var answersPings = true
+    private(set) var pingCount = 0
+    private var pingWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    private var unansweredPings: [CheckedContinuation<Void, any Error>] = []
 
     var sentFrameCount: Int { sentFrames.count }
 
@@ -2491,6 +2506,28 @@ actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
         }
     }
 
+    /// Answers at once, or not before the socket closes after
+    /// `stopAnsweringPings()`, as a connection that the network dropped
+    /// without a close does.
+    func ping() async throws {
+        pingCount += 1
+        let ready = pingWaiters.filter { pingCount >= $0.0 }
+        pingWaiters.removeAll { pingCount >= $0.0 }
+        ready.forEach { $0.1.resume() }
+        guard !isClosed else { throw CancellationError() }
+        guard !answersPings else { return }
+        try await withCheckedThrowingContinuation { unansweredPings.append($0) }
+    }
+
+    func stopAnsweringPings() {
+        answersPings = false
+    }
+
+    func waitForPing(count: Int) async {
+        if pingCount >= count { return }
+        await withCheckedContinuation { pingWaiters.append((count, $0)) }
+    }
+
     /// The next close waits at `gate` before it ends, as a close that
     /// takes time on a real connection.
     func suspendNextClose(at gate: SharedPlanTestGate) {
@@ -2507,6 +2544,9 @@ actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
         let waiters = receiveWaiters
         receiveWaiters.removeAll()
         waiters.forEach { $0.resume(throwing: CancellationError()) }
+        let pings = unansweredPings
+        unansweredPings.removeAll()
+        pings.forEach { $0.resume(throwing: CancellationError()) }
         let ready = closeWaiters.filter { closeCount >= $0.0 }
         closeWaiters.removeAll { closeCount >= $0.0 }
         ready.forEach { $0.1.resume() }

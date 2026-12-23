@@ -43,6 +43,8 @@ struct EntryView: View {
     @SceneStorage("ContentView.selectedTab") private var selectedTab: AppTab = .map
     @State private var googleSpecialEntryActive = false
     @State private var accountDeletionPending = AppData.isAccountDeletionPending
+    /// When the scene went to the background, until it is active again.
+    @State private var enteredBackgroundAt: Date?
     @State private var accountDeletionIssue: String?
     @State private var showsCatalogResetConfirmation = false
     @State private var isResettingAfterCatalogError = false
@@ -144,8 +146,29 @@ struct EntryView: View {
                 }
             }
             .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .background, enteredBackgroundAt == nil {
+                    enteredBackgroundAt = Date()
+                }
                 guard phase == .active else { return }
+                let secondsInBackground = enteredBackgroundAt.map {
+                    Date().timeIntervalSince($0)
+                }
+                enteredBackgroundAt = nil
                 importSharedLocationFromClipboardIfEnabled()
+                // Launch and sign-in register by themselves.
+                if secondsInBackground != nil {
+                    Task { await retryPushRegistrationIfNeeded() }
+                }
+                // Its own task: the REST work below can take a long time on
+                // a bad network, and the sync sessions must not wait for it.
+                Task {
+                    guard await !CominaviServiceClient.shared.hasPendingAccountDeletion(),
+                          await !CominaviServiceClient.shared.hasPendingLogout(),
+                          profileStore.isIdentityVerified,
+                          let userID = profileStore.profile?.id else { return }
+                    await AppData.sharedPlanStore(for: userID)
+                        .sceneBecameActive(secondsInBackground: secondsInBackground)
+                }
                 Task {
                     let deletionPending = await retryPendingAccountDeletionIfNeeded()
                     guard !deletionPending else { return }
@@ -166,6 +189,8 @@ struct EntryView: View {
             }
             .onChange(of: verifiedProfileID, initial: true) { _, userID in
                 guard let userID else { return }
+                // The server has no token for this account yet.
+                PushTokenRegistration.isConfirmed = false
                 googleSpecialEntryActive = false
                 // The provider that signed in has cleared its own flow. Drop
                 // the unused one too, or it reopens the special entry later.
@@ -239,6 +264,20 @@ struct EntryView: View {
             guard !Task.isCancelled, invitationInbox.pending != nil else { return }
             showsInvitationConfirmation = true
         }
+    }
+
+    /// Asks APNs for the device token again while the server has not
+    /// confirmed one in this launch. A registration that failed on a bad
+    /// network is otherwise not tried again before the next launch.
+    @MainActor
+    private func retryPushRegistrationIfNeeded() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        guard PushTokenRegistration.needsRetry(
+            isConfirmed: PushTokenRegistration.isConfirmed,
+            authorizationStatus: settings.authorizationStatus,
+            deviceEnabled: PushDevicePreference.isEnabled
+        ) else { return }
+        UIApplication.shared.registerForRemoteNotifications()
     }
 
     @MainActor

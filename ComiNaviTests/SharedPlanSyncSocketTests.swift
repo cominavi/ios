@@ -57,6 +57,97 @@ final class SharedPlanSyncSocketTests: XCTestCase {
         }
     }
 
+    // MARK: Ping and pong
+
+    /// Network.framework also hands the pong to the receiver, as a message
+    /// with no data. It is not a sync frame, and the frame after it must
+    /// arrive. The receive is open during the pings, as in the coordinator:
+    /// without one, the second pong waits behind the first.
+    func testPingReturnsWithThePongAndTheNextFrameStillArrives() async throws {
+        let server = try LoopbackSyncServer(.webSocket(echo: true))
+        let port = try await server.start()
+        defer { server.stop() }
+
+        let socket = try await NetworkFrameworkSharedPlanSyncConnector()
+            .connect(request: Self.request(port: port))
+        let received = Task { try await socket.receive() }
+        try await socket.ping()
+        try await socket.ping()
+        let envelope = Data(#"{"v":1,"type":"sync"}"#.utf8)
+        try await socket.send(envelope)
+        let echoed = try await received.value
+        XCTAssertEqual(echoed, envelope)
+        await socket.close()
+    }
+
+    /// A ping from the server is answered by Network.framework and is then
+    /// handed to the receiver too.
+    func testAPingFromTheServerIsNotASyncFrame() async throws {
+        let server = try LoopbackSyncServer(.webSocket(echo: true, pingsBeforeEcho: true))
+        let port = try await server.start()
+        defer { server.stop() }
+
+        let socket = try await NetworkFrameworkSharedPlanSyncConnector()
+            .connect(request: Self.request(port: port))
+        let envelope = Data(#"{"v":1,"type":"sync"}"#.utf8)
+        try await socket.send(envelope)
+        let echoed = try await socket.receive()
+        XCTAssertEqual(echoed, envelope)
+        await socket.close()
+    }
+
+    /// With no pong the ping has no end of its own: the coordinator sets
+    /// the deadline and closes the socket, and the close ends the ping.
+    func testPingWithNoPongEndsWhenTheSocketCloses() async throws {
+        let server = try LoopbackSyncServer(.webSocket(echo: false, answersPings: false))
+        let port = try await server.start()
+        defer { server.stop() }
+
+        let socket = try await NetworkFrameworkSharedPlanSyncConnector()
+            .connect(request: Self.request(port: port))
+        let ping = Task { try await socket.ping() }
+        // The server has the ping, and does not answer it.
+        await server.waitForPing()
+        await socket.close()
+        do {
+            try await ping.value
+            XCTFail("No pong came, so the ping must not succeed")
+        } catch {}
+    }
+
+    func testOnlyTextAndBinaryMessagesCarryASyncFrame() throws {
+        let frame = Data("{}".utf8)
+        for opcode in [NWProtocolWebSocket.Opcode.text, .binary] {
+            XCTAssertEqual(
+                try NetworkFrameworkSharedPlanSyncSocket.syncPayload(
+                    data: frame, opcode: opcode, isComplete: true, error: nil
+                ),
+                frame
+            )
+        }
+        for opcode in [NWProtocolWebSocket.Opcode.ping, .pong] {
+            XCTAssertNil(try NetworkFrameworkSharedPlanSyncSocket.syncPayload(
+                data: nil, opcode: opcode, isComplete: true, error: nil
+            ))
+        }
+        // A close frame, an ended connection (no opcode), and a message
+        // that is not complete end the receive.
+        let ended: [(Data?, NWProtocolWebSocket.Opcode?, Bool)] = [
+            (nil, .close, true),
+            (nil, nil, true),
+            (frame, .text, false),
+            (nil, .text, true),
+        ]
+        for (data, opcode, isComplete) in ended {
+            XCTAssertThrowsError(try NetworkFrameworkSharedPlanSyncSocket.syncPayload(
+                data: data, opcode: opcode, isComplete: isComplete, error: nil
+            ))
+        }
+        XCTAssertThrowsError(try NetworkFrameworkSharedPlanSyncSocket.syncPayload(
+            data: frame, opcode: .text, isComplete: true, error: .posix(.ECONNRESET)
+        ))
+    }
+
     private static func request(port: UInt16) throws -> URLRequest {
         var request = URLRequest(url: try XCTUnwrap(
             URL(string: "ws://127.0.0.1:\(port)/api/v2/plans/test/sync")
@@ -70,8 +161,9 @@ final class SharedPlanSyncSocketTests: XCTestCase {
 final class LoopbackSyncServer: @unchecked Sendable {
     enum Behaviour {
         /// Completes the WebSocket upgrade. With `echo` it sends every text
-        /// frame back.
-        case webSocket(echo: Bool)
+        /// frame back, after a ping of its own with `pingsBeforeEcho`.
+        /// With `answersPings` false it sends no pong.
+        case webSocket(echo: Bool, pingsBeforeEcho: Bool = false, answersPings: Bool = true)
         /// Answers the upgrade request with this HTTP status and closes.
         case rejectUpgrade(status: Int)
     }
@@ -83,13 +175,15 @@ final class LoopbackSyncServer: @unchecked Sendable {
     private var connections: [NWConnection] = []
     private var startContinuation: CheckedContinuation<UInt16, any Error>?
     private var stopContinuation: CheckedContinuation<Void, Never>?
+    private var pingCount = 0
+    private var pingContinuation: CheckedContinuation<Void, Never>?
 
     init(_ behaviour: Behaviour) throws {
         self.behaviour = behaviour
         let parameters: NWParameters = .tcp
-        if case .webSocket = behaviour {
+        if case .webSocket(_, _, let answersPings) = behaviour {
             let webSocket = NWProtocolWebSocket.Options(.version13)
-            webSocket.autoReplyPing = true
+            webSocket.autoReplyPing = answersPings
             parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
         }
         // Loopback only: no firewall prompt, and nothing on the network
@@ -151,6 +245,18 @@ final class LoopbackSyncServer: @unchecked Sendable {
         }
     }
 
+    /// Returns once the server has received a ping.
+    func waitForPing() async {
+        await withCheckedContinuation { continuation in
+            let received = lock.withLock {
+                if pingCount > 0 { return true }
+                pingContinuation = continuation
+                return false
+            }
+            if received { continuation.resume() }
+        }
+    }
+
     private func takeStartContinuation() -> CheckedContinuation<UInt16, any Error>? {
         let continuation = startContinuation
         startContinuation = nil
@@ -161,8 +267,8 @@ final class LoopbackSyncServer: @unchecked Sendable {
         lock.withLock { connections.append(connection) }
         connection.start(queue: queue)
         switch behaviour {
-        case .webSocket(let echo):
-            receiveMessages(on: connection, echo: echo)
+        case .webSocket(let echo, let pingsBeforeEcho, _):
+            receiveMessages(on: connection, echo: echo, pingsBeforeEcho: pingsBeforeEcho)
         case .rejectUpgrade(let status):
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) {
                 _, _, _, _ in
@@ -175,13 +281,38 @@ final class LoopbackSyncServer: @unchecked Sendable {
         }
     }
 
-    private func receiveMessages(on connection: NWConnection, echo: Bool) {
+    private func receiveMessages(
+        on connection: NWConnection,
+        echo: Bool,
+        pingsBeforeEcho: Bool
+    ) {
         connection.receiveMessage { [weak self] data, context, _, error in
             guard error == nil,
                   let metadata = context?.protocolMetadata(
                       definition: NWProtocolWebSocket.definition
                   ) as? NWProtocolWebSocket.Metadata
             else { return }
+            if metadata.opcode == .ping, let self {
+                let waiting = self.lock.withLock {
+                    self.pingCount += 1
+                    let continuation = self.pingContinuation
+                    self.pingContinuation = nil
+                    return continuation
+                }
+                waiting?.resume()
+            }
+            if echo, pingsBeforeEcho, metadata.opcode == .text {
+                let ping = NWConnection.ContentContext(
+                    identifier: "ping",
+                    metadata: [NWProtocolWebSocket.Metadata(opcode: .ping)]
+                )
+                connection.send(
+                    content: Data(),
+                    contentContext: ping,
+                    isComplete: true,
+                    completion: .idempotent
+                )
+            }
             if echo, metadata.opcode == .text, let data {
                 let reply = NWConnection.ContentContext(
                     identifier: "echo",
@@ -195,7 +326,11 @@ final class LoopbackSyncServer: @unchecked Sendable {
                 )
             }
             if metadata.opcode != .close {
-                self?.receiveMessages(on: connection, echo: echo)
+                self?.receiveMessages(
+                    on: connection,
+                    echo: echo,
+                    pingsBeforeEcho: pingsBeforeEcho
+                )
             }
         }
     }

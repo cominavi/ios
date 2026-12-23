@@ -909,6 +909,23 @@ final class SharedPlanStore {
         }
     }
 
+    /// A stay in the background at least this long counts as a long
+    /// absence: iOS suspended the app, and nothing read the sockets.
+    static let longBackgroundStaySeconds: TimeInterval = 30
+
+    /// The app is in the foreground again, after `secondsInBackground` in
+    /// the background, or nil when it was only inactive. Each sync session
+    /// that may run checks its socket, or starts again after a long
+    /// absence, so the member does not look at a board that a dead socket
+    /// no longer updates.
+    func sceneBecameActive(secondsInBackground: TimeInterval?) async {
+        let afterLongAbsence = (secondsInBackground ?? 0) >= Self.longBackgroundStaySeconds
+        for (planID, coordinator) in syncCoordinators
+        where Self.permitsSync(documentSnapshots[planID]?.syncIssue) {
+            await coordinator.appBecameActive(afterLongAbsence: afterLongAbsence)
+        }
+    }
+
     /// Starts the plan's sync session for a screen that shows it. The
     /// session runs while any screen asked for it here or a `holdSync` is
     /// active (design §9.5).

@@ -129,8 +129,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         Task {
             do {
                 try await CominaviServiceClient.shared.registerPushToken(deviceToken)
+                await MainActor.run { PushTokenRegistration.isConfirmed = true }
             } catch CominaviServiceError.notLoggedIn {
-                // Registration is retried after a later authorized app launch.
+                // The app asks again when it next comes to the foreground.
             } catch {
                 #if DEBUG
                 print("ComiNavi push registration failed: \(error)")
