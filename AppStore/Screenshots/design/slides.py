@@ -24,9 +24,11 @@ FRAMES = {
     "iphone": {"kind": "phone", "raw": (1320, 2868), "bezel": 0.026, "radius": 0.135, "island": (0.286, 0.084, 0.025)},
     "ipad": {"kind": "tablet", "raw": (2064, 2752), "bezel": 0.022, "radius": 0.045},
     "duo_inner": {"kind": "fold", "raw": (2853, 2007), "bezel": 0.016, "radius": 0.04, "hinge": True,
-                  "status_patch": {"rect": [2618, 150, 184, 168], "c": [2708, 228], "h": 34}},
+                  "status_patch": {"rect": [2618, 150, 184, 168], "c": [2708, 228], "h": 34,
+                                   "glass": [2628, 150, 162, 162, 80]}},
     "duo_cover": {"kind": "phone", "raw": (1398, 2034), "bezel": 0.026, "radius": 0.11,
-                  "status_patch": {"rect": [1163, 316, 194, 164], "c": [1256, 382], "h": 34}},
+                  "status_patch": {"rect": [1163, 316, 194, 164], "c": [1256, 382], "h": 34,
+                                   "glass": [1172, 316, 163, 152, 80]}},
 }
 
 # ---------------------------------------------------------------- iPhone 6.9"
@@ -73,28 +75,33 @@ PROMAX = [
             "title": "気になるサークルを\n[色分け]して整理",
             "sub": "プランとお気に入りが地図に色で並び、\nタップでサークルがわかる",
         },
-        # Raw 24: the plan run on the あ wall (dimmed by the sheet) and the cards of the tapped table あ03.
-        "devices": [{"src": PM("24-map-table-tap-sheet.png"), "x": 330, "y": 700, "w": 630, "rot": 2}],
+        # Raw 26: the plan run on the あ wall at the closest zoom, with the plan status marks
+        # (iPhone draws marks here: its closest zoom stays under the cut threshold).
+        "devices": [{"src": PM("26-map-plan-run-marks.png"), "x": 330, "y": 640, "w": 630, "rot": 2}],
         "callouts": [
+            {
+                # Raw 22: the circle sheet of the tapped table あ03 (苺大福商店 あ03a, 黒猫ラボ あ03b).
+                "src": PM("22-map-circle-sheet-large.png"), "crop": [57, 478, 1206, 1100],
+                "x": 40, "y": 1650, "w": 400, "rot": -2, "label": "タップでサークルを表示", "icon": "pin", "z": 62,
+                "anchor": {"device": 0, "rect": [600, 1420, 272, 384], "link": True},
+            },
             {
                 # Raw 08: the genre colours legend of the same hall.
                 "src": PM("08-map-genre-distribution.png"), "crop": [192, 1462, 1080, 534],
-                "x": 40, "y": 1830, "w": 340, "rot": -3, "label": "ジャンル分布", "icon": "palette", "z": 62,
+                "x": 600, "y": 1760, "w": 360, "rot": 3, "label": "ジャンル分布", "icon": "palette",
+                "label_side": "right", "z": 60,
             },
         ],
         "connectors": [
-            # Map key: lines from a plan table and a favourite table to their key stickers.
-            {"device": 0, "raw": [545, 735], "to": [200, 1105]},
-            {"device": 0, "raw": [462, 875], "to": [215, 1300]},
-            # The tapped table あ03 (苺大福商店 あ03a, 黒猫ラボ あ03b).
-            {"device": 0, "raw": [664, 904], "rect": [608, 722, 116, 166], "to": [220, 1495]},
+            # Map key: lines from the green band of the plan run and from the orange table.
+            {"device": 0, "raw": [360, 1405], "to": [200, 1045]},
+            {"device": 0, "raw": [215, 1610], "to": [215, 1240]},
         ],
         "stickers": [
-            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 50, "y": 1060, "size": 40, "rot": -2, "z": 75},
-            {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 50, "y": 1255, "size": 40, "rot": 2, "z": 75},
-            {"kind": "pill", "text": "タップで表示", "icon": "pin", "x": 40, "y": 1455, "size": 40, "rot": -3, "color": "ink", "z": 75},
+            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 50, "y": 1000, "size": 40, "rot": -2, "z": 75},
+            {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 50, "y": 1195, "size": 40, "rot": 2, "z": 75},
             # Covers the event chip (過去の開催).
-            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 390, "y": 800, "size": 34, "rot": 2, "color": "green"},
+            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 560, "y": 740, "size": 30, "rot": 2, "color": "green"},
         ],
     },
     # 03 Shared Plans.
@@ -167,23 +174,25 @@ PROMAX = [
             "title": "名前も紹介文も\nまとめて[検索]",
             "sub": "サークル名・作家名・紹介文から探して\n地図で場所まで確認",
         },
-        # Raw 16: gallery results for 猫 with the fictional cat cuts; 黒猫ラボ (西あ03b) is first.
-        "devices": [{"src": PM("16-explore-search.png"), "x": 40, "y": 700, "w": 560, "rot": -3}],
+        # Raw 20: the list results for 猫 with the fictional cat cuts; 黒猫ラボ (西あ03b) is first.
+        # The list, not the gallery: on iPhone the gallery cell is 4:5 and frames each cut with grey bars.
+        "devices": [{"src": PM("20-explore-search-ichiji.png"), "x": 40, "y": 700, "w": 560, "rot": -3}],
         "callouts": [
             {
                 # Details of the same circle: cut, pen name, invented X handle and its space.
                 "src": PM("09-circle-details.png"), "crop": [40, 390, 1240, 990],
-                "x": 450, "y": 1090, "w": 520, "rot": 3, "label": "サークル詳細", "icon": "pin", "label_side": "right",
-                "anchor": {"device": 0, "rect": [48, 480, 594, 920], "link": True},
+                "x": 635, "y": 700, "w": 340, "rot": 3, "label": "サークル詳細", "icon": "pin", "label_side": "right",
+                "anchor": {"device": 0, "rect": [48, 500, 1250, 335], "link": True},
             },
             {
-                # The same circle in the list layout: its description matches 猫 as well.
-                "src": PM("20-explore-search-ichiji.png"), "crop": [40, 495, 1240, 340],
-                "x": 330, "y": 1680, "w": 630, "rot": -2, "label": "紹介文もヒット", "icon": "search", "z": 62,
+                # The description of the same row matches 猫 as well (a zoom of the same capture).
+                "src": PM("20-explore-search-ichiji.png"), "crop": [300, 700, 900, 112],
+                "x": 300, "y": 1200, "w": 660, "rot": -2, "label": "紹介文もヒット", "icon": "search", "z": 62,
+                "anchor": {"device": 0, "rect": [300, 700, 900, 112]},
             },
         ],
         "stickers": [
-            {"kind": "pill", "text": "「猫」で9件", "icon": "search", "x": 620, "y": 760, "size": 40, "rot": 4, "color": "green"},
+            {"kind": "pill", "text": "「猫」で9件", "icon": "search", "x": 560, "y": 1560, "size": 40, "rot": 4, "color": "green"},
         ],
     },
     # 06 Where am I.
@@ -242,7 +251,7 @@ DUO_INNER = [
         ],
         "text": {"x": 60, "y": 150, "w": 420, "size": 76, "title": "会場全体を、\n[地図]で\n見渡す",
                  "sub": "東京ビッグサイトのホールと\n配置をフロアマップで確認", "sub_size": 25},
-        "devices": [{"src": DI("01-map-campus.png"), "x": 500, "y": 130, "w": 860, "rot": 2}],
+        "devices": [{"src": DI("01-map-campus.png"), "status": "glass", "x": 500, "y": 130, "w": 860, "rot": 2}],
         "callouts": [
             {"src": DI("09-map-west-hall-located.png"), "crop": [650, 470, 1320, 1060], "x": 60, "y": 650, "w": 320,
              "rot": -3, "label": "ホールの中まで", "icon": "zoom",
@@ -263,24 +272,26 @@ DUO_INNER = [
         ],
         "text": {"x": 60, "y": 60, "w": 420, "size": 76, "eyebrow": "フロアマップ", "title": "気になる\nサークルを\n[色分け]して整理",
                  "sub": "プランとお気に入りが地図に\n色で並び、タップでわかる", "sub_size": 25},
-        "devices": [{"src": DI("02-map-hall-plan-marks.png"), "status": "#EEE8E3", **_DEV}],
+        # Raw 30: the plan run of the あ wall at a high zoom, turned so the cuts stand upright.
+        "devices": [{"src": DI("30-map-cuts-on-tables.png"), "status": "glass", **_DEV}],
         "callouts": [
             # Raw 19: the circle sheet of table あ03 (苺大福商店 あ03a, 黒猫ラボ あ03b).
-            {"src": DI("19-map-circle-sheet-cuts.png"), "crop": [540, 345, 1770, 1500], "x": 60, "y": 585, "w": 380,
+            {"src": DI("19-map-circle-sheet-cuts.png"), "crop": [490, 290, 1880, 1610], "x": 60, "y": 585, "w": 380,
              "rot": -2, "label": "タップでサークルを表示", "icon": "pin",
-             "anchor": {"device": 0, "rect": [1535, 538, 80, 92], "link": True}},
+             "anchor": {"device": 0, "rect": [1448, 868, 354, 329], "start": [1625, 1300], "link": True}},
             {"src": DI("18-map-genre-distribution.png"), "crop": [1476, 757, 1076, 524], "x": 1090, "y": 770, "w": 270,
              "rot": 2, "label": "ジャンル分布", "icon": "palette", "label_side": "right"},
         ],
         "connectors": [
-            {"device": 0, "raw": [1640, 548], "to": [905, 70]},
-            {"device": 0, "raw": [1470, 548], "to": [700, 90]},
+            # Map key: the green band of the plan run, and the orange table of くじら舎.
+            {"device": 0, "raw": [1345, 775], "to": [905, 318]},
+            {"device": 0, "raw": [2275, 1290], "to": [1080, 610]},
         ],
         "stickers": [
-            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 850, "y": 40, "size": 28, "rot": 2, "z": 75},
-            {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 560, "y": 62, "size": 28, "rot": -2, "z": 75},
+            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 840, "y": 290, "size": 28, "rot": 2, "z": 75},
+            {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 900, "y": 590, "size": 28, "rot": -2, "z": 75},
             # Covers the event chip (過去の開催).
-            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 518, "y": 160, "size": 26, "rot": -2, "color": "green"},
+            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 625, "y": 163, "size": 19, "rot": -2, "color": "green"},
         ],
     },
     # 03 Shared Plans: the board, the item sheet, the live activity row.
@@ -312,15 +323,15 @@ DUO_INNER = [
                  "sub": "メンバーの買い物の状況を\nみんなで同じ画面に", "sub_size": 25},
         "devices": [{"src": DI("17-plans-board-statuses-more.png"), "status": "#F2F2F7", **_DEV}],
         "callouts": [
-            {"src": DI("17-plans-board-statuses-more.png"), "crop": [440, 770, 400, 70], "x": 60, "y": 590, "w": 300,
+            {"src": DI("17-plans-board-statuses-more.png"), "crop": [430, 770, 406, 69], "x": 60, "y": 590, "w": 300,
              "rot": 2, "label": "完売", "icon": "check",
-             "anchor": {"device": 0, "rect": [440, 770, 400, 70]}},
-            {"src": DI("17-plans-board-statuses-more.png"), "crop": [440, 1346, 470, 70], "x": 60, "y": 745, "w": 340,
+             "anchor": {"device": 0, "rect": [430, 770, 406, 69]}},
+            {"src": DI("17-plans-board-statuses-more.png"), "crop": [430, 1348, 476, 67], "x": 60, "y": 745, "w": 340,
              "rot": -1.5, "label": "買えた数の食い違い", "icon": "users",
-             "anchor": {"device": 0, "rect": [440, 1346, 470, 70]}},
-            {"src": DI("17-plans-board-statuses-more.png"), "crop": [440, 1879, 540, 70], "x": 60, "y": 900, "w": 380,
+             "anchor": {"device": 0, "rect": [430, 1348, 476, 67]}},
+            {"src": DI("17-plans-board-statuses-more.png"), "crop": [430, 1882, 544, 69], "x": 60, "y": 900, "w": 380,
              "rot": 1.5, "label": "一部だけ買えた", "icon": "bag",
-             "anchor": {"device": 0, "rect": [440, 1879, 540, 70]}},
+             "anchor": {"device": 0, "rect": [430, 1882, 544, 69]}},
         ],
         "stickers": [],
     },
@@ -337,7 +348,7 @@ DUO_INNER = [
         "callouts": [
             {"src": DI("15-circle-details.png"), "crop": [220, 300, 2165, 1490], "x": 60, "y": 590, "w": 420,
              "rot": -2, "label": "サークル詳細", "icon": "pin",
-             "anchor": {"device": 0, "rect": [60, 369, 595, 1024], "link": True}},
+             "anchor": {"device": 0, "rect": [52, 360, 606, 1047], "link": True}},
             {"src": DI("26-explore-search-original.png"), "crop": [55, 388, 1400, 322], "x": 760, "y": 820, "w": 560,
              "rot": -1.5, "label": "紹介文もヒット", "icon": "search", "label_side": "right"},
         ],
@@ -352,13 +363,15 @@ DUO_INNER = [
         ],
         "text": {"x": 60, "y": 60, "w": 420, "size": 76, "eyebrow": "現在地", "title": "見えている\n文字で\n[現在地]を設定",
                  "sub": "位置情報を許可しなくても\n会場を手動で選べます", "sub_size": 25},
-        "devices": [{"src": DI("06-where-am-i-block-letter.png"), **_DEV}],
+        "devices": [{"src": DI("06-where-am-i-block-letter.png"), "status": "glass", **_DEV}],
         "callouts": [
             {"src": DI("05-where-am-i-venue.png"), "crop": [480, 300, 1890, 1540], "x": 60, "y": 665, "w": 290,
              "rot": -4, "label": "会場を選ぶ", "icon": "pin", "z": 15},
         ],
-        "connectors": [{"device": 0, "raw": [643, 1083], "rect": [548, 917, 190, 166], "to": [480, 790]}],
+        "connectors": [{"device": 0, "rect": [548, 917, 190, 166], "to": [480, 790]}],
         "stickers": [
+            # Covers the event chip (過去の開催).
+            {"kind": "pill", "text": "手動で設定", "icon": "pin", "x": 450, "y": 138, "size": 36, "rot": -2, "color": "ink"},
             {"kind": "circle", "text": "3\nステップ", "x": 1250, "y": 30, "d": 130, "size": 28, "rot": 8, "color": "ink"},
             {"kind": "sign", "text": "あ", "caption": "会場の大きな文字", "x": 400, "y": 720, "d": 160, "rot": -6, "z": 80},
             {"kind": "pill", "text": "位置情報は端末内だけで処理", "icon": "lock", "x": 820, "y": 880, "size": 26, "rot": -2, "color": "white"},
@@ -377,7 +390,7 @@ DUO_OUTER = [
         "text": {"x": 70, "y": 200, "w": 860, "size": 100, "title": "会場全体を、\n[地図]で見渡す",
                  "sub": "東京ビッグサイトのホールと配置を\nフロアマップで確認"},
         # The whole cover capture, at its own 1398 x 2034 aspect.
-        "devices": [{"src": DI("21-cover-map-campus.png"), "x": 390, "y": 610, "w": 560, "rot": 3}],
+        "devices": [{"src": DI("21-cover-map-campus.png"), "status": "glass", "x": 390, "y": 610, "w": 560, "rot": 3}],
         "callouts": [
             {"src": DI("09-map-west-hall-located.png"), "crop": [650, 470, 1320, 1060], "x": 40, "y": 1020, "w": 340,
              "rot": -3, "label": "ホールの中まで", "icon": "zoom",

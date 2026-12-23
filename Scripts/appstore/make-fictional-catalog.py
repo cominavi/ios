@@ -340,7 +340,9 @@ CATEGORY_MOTIFS = {
     "illust": ["flower", "planet", "confetti", "moon", "dots"],
     "other": ["confetti", "dots", "flower", "grid"],
 }
-W, H, S = 180, 256, 3
+# A cut is designed on the Circle.ms 180 x 256 grid, drawn at S x and stored at
+# OUT x (360 x 512), so that a large gallery cell or a zoomed slide stays sharp.
+W, H, S, OUT = 180, 256, 3, 2
 
 _font_cache: dict = {}
 
@@ -523,7 +525,7 @@ def render_cut(job) -> tuple[int, bytes]:
     d.text((W / 2 * S, 234 * S), pen_text, font=pf, fill=(98, 104, 95), anchor="mm")
     # No space code on the cut: the app prints it beside every cut, and it
     # paints a favourite's colour over the cut's top-left corner.
-    small = img.resize((W, H), Image.LANCZOS)
+    small = img.resize((W * OUT, H * OUT), Image.LANCZOS)
     buf = io.BytesIO()
     small.save(buf, "PNG", optimize=True)
     return image_id, buf.getvalue()
@@ -646,7 +648,7 @@ def main() -> int:
         for image_id, png in pool.imap_unordered(render_cut, todo, chunksize=64):
             idb.execute(
                 "UPDATE ComiketCircleImage SET cutImage=?, size=?, md5=?, width=?, height=? WHERE id=?",
-                (png, len(png), hashlib.md5(png).digest(), W, H, image_id),
+                (png, len(png), hashlib.md5(png).digest(), W * OUT, H * OUT, image_id),
             )
             done += 1
             if done % 2000 == 0:

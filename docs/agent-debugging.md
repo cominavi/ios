@@ -256,7 +256,7 @@ the app. They live in `ComiNavi/Debug/UITesting/MapUITestingHooks.swift`.
 | `-cominavi-ui-testing-map-sheet-detent medium\|large` | The detent of that sheet; medium is its usual height. |
 | `-cominavi-ui-testing-map-phase loading\|loading-after-first\|failed` | `loading` holds every map load ("Loading campus…"); `loading-after-first` lets the first day's scenes load and holds any other day's ("Loading venue…" after a day change inside a hall); `failed` fails every load ("Map unavailable"). |
 | `-cominavi-ui-testing-map-latency <ms>` | Delays the circle sheet's circle read and map search, so "Loading circles…" stays on screen. |
-| `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>` | The camera starts there once the campus has loaded, at that zoom as a multiple of the campus limit (12 is table zoom). The hall chip follows it. A zoom under 1 or a coordinate out of range stops the app. |
+| `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>[,<turn>]` | The camera starts there once the campus has loaded, at that zoom as a multiple of the campus limit (12 is table zoom). The hall chip follows it. The optional turn is in degrees from north-up, or `hall`, `hall+90`, `hall+180` or `hall+270` from the hall grid, so that the cuts on the tables can face the reader. A zoom under 1, a coordinate out of range or a turn that is not a number stops the app. |
 
 ```sh
 $S scenario team map -cominavi-ui-testing-day 1 -cominavi-ui-testing-map-open 9719 -cominavi-ui-testing-map-sheet-detent large

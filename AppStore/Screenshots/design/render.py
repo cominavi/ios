@@ -265,8 +265,16 @@ class Device:
                 '<path d="M200 34c8 2 13 8 13 16s-5 14-13 16z" fill="#000" fill-opacity=".4"/></svg>'
             )
             parts.append(
-                f'<div style="position:absolute;z-index:3;left:{(px-self.cx0)*s:.1f}px;top:{(py-self.cy0)*s:.1f}px;'
-                f'width:{pw*s:.1f}px;height:{ph*s:.1f}px;background:{self.spec["status"]}"></div>'
+                (f'<div style="position:absolute;z-index:3;left:{(px-self.cx0)*s:.1f}px;top:{(py-self.cy0)*s:.1f}px;'
+                 f'width:{pw*s:.1f}px;height:{ph*s:.1f}px;background:{self.spec["status"]}"></div>')
+                if self.spec["status"] != "glass" else
+                # On a map the rail is a frosted capsule over the map: paint a frosted patch, so that
+                # the map texture stays under it, over the lower part of the capsule.
+                (f'<div style="position:absolute;z-index:3;left:{(sp["glass"][0]-self.cx0)*s:.1f}px;top:{(sp["glass"][1]-self.cy0)*s:.1f}px;'
+                 f'width:{sp["glass"][2]*s:.1f}px;height:{sp["glass"][3]*s:.1f}px;border-radius:0 0 {sp["glass"][4]*s:.1f}px {sp["glass"][4]*s:.1f}px;'
+                 f'backdrop-filter:blur({max(3, 30*s):.1f}px);-webkit-backdrop-filter:blur({max(3, 30*s):.1f}px);background:rgba(239,239,237,.9)"></div>')
+            )
+            parts.append(
                 f'<div style="position:absolute;z-index:3;display:flex;align-items:center;gap:{gap:.1f}px;'
                 f'left:{cxp-tot/2:.1f}px;top:{cyp-ih/2:.1f}px">{wifi}{batt}</div>'
             )
@@ -306,6 +314,38 @@ class Device:
         return "".join(parts)
 
 
+def dot_outside(box, target, off):
+    """The link dot of a highlight box: on the box edge that faces the target rect
+    (x, y, w, h), moved out by `off` so that the dot never covers the boxed text."""
+    bx, by, bw, bh = box
+    tx, ty, tw, th = target
+    tcx, tcy = tx + tw / 2, ty + th / 2
+    clamp = lambda v, lo, hi: max(lo + off, min(hi - off, v)) if hi - lo > 2 * off else (lo + hi) / 2
+    if tx + tw < bx:
+        return bx - off, clamp(tcy, by, by + bh)
+    if tx > bx + bw:
+        return bx + bw + off, clamp(tcy, by, by + bh)
+    if ty + th < by:
+        return clamp(tcx, bx, bx + bw), by - off
+    return clamp(tcx, bx, bx + bw), by + bh + off
+
+
+def check_dot(what, c, r, box):
+    """Fail when a link dot (centre c, radius r) overlaps its highlight box."""
+    bx, by, bw, bh = box
+    nx = max(bx, min(c[0], bx + bw))
+    ny = max(by, min(c[1], by + bh))
+    if math.hypot(c[0] - nx, c[1] - ny) < r - 0.5:
+        raise LayoutError(f"{what}: the link dot at {c[0]:.0f},{c[1]:.0f} covers its highlight box")
+
+
+def check_end(what, e, card, tol):
+    """Fail when a link line does not end on its card (unrotated bounds, tol px)."""
+    x, y, w, h = card
+    if not (x - tol <= e[0] <= x + w + tol and y - tol <= e[1] <= y + h + tol):
+        raise LayoutError(f"{what}: the link line ends at {e[0]:.0f},{e[1]:.0f}, outside its card")
+
+
 def edge_point(x, y, w, h, tx, ty):
     """Point on the border of rect (x,y,w,h) towards (tx,ty)."""
     cx, cy = x + w / 2, y + h / 2
@@ -328,6 +368,8 @@ def render_slide(device_key, idx, slide, cfg):
     title_col = "#FFFFFF" if on_dark else (ACCENT_INK if on_green else INK)
     sub_col = "#C9CEC5" if on_dark else ("#3E5200" if on_green else MUTED)
 
+    # Link lines: the accent green, or dark green on a green slide (green on green is invisible).
+    link_col = ACCENT_INK if on_green else ACCENT
     body = []
     svg = []  # full-canvas overlay paths (connectors)
     under = []  # full-canvas paths under devices (route motif)
@@ -474,15 +516,19 @@ def render_slide(device_key, idx, slide, cfg):
             ax1 = max(p[0] for p in corners)
             ay1 = max(p[1] for p in corners)
             pad = 10 * d.scale
-            sx, sy = edge_point(ax0 - pad, ay0 - pad, ax1 - ax0 + 2 * pad, ay1 - ay0 + 2 * pad, ccx, ccy)
-            ex, ey = edge_point(x - bw, y - bw - lab_pad, cw + 2 * bw, ch + 2 * bw + lab_pad, (ax0 + ax1) / 2, (ay0 + ay1) / 2)
+            box = (ax0 - pad, ay0 - pad, ax1 - ax0 + 2 * pad, ay1 - ay0 + 2 * pad)
+            card = (x - bw, y - bw - lab_pad, cw + 2 * bw, ch + 2 * bw + lab_pad)
+            sx, sy = dot_outside(box, card, u(13) + u(6))
+            ex, ey = edge_point(*card, sx, sy)
             if "end" in a:
                 ex, ey = u(a["end"][0]), u(a["end"][1])
             if "start" in a:
                 sx, sy = d.raw_to_canvas(*a["start"])
+            check_dot(name, (sx, sy), u(13) + u(3), box)
+            check_end(name, (ex, ey), card, u(12))
             sw = u(6)
-            svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}" stroke="{ACCENT}" stroke-width="{sw:.1f}" stroke-linecap="round"/>')
-            svg.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{u(13):.1f}" fill="#fff" stroke="{ACCENT}" stroke-width="{sw:.1f}"/>')
+            svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}" stroke="{link_col}" stroke-width="{sw:.1f}" stroke-linecap="round"/>')
+            svg.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{u(13):.1f}" fill="#fff" stroke="{link_col}" stroke-width="{sw:.1f}"/>')
 
     for cn in slide.get("connectors", []):
         if "from" in cn:
@@ -490,11 +536,21 @@ def render_slide(device_key, idx, slide, cfg):
             sx, sy = u(cn["from"][0]), u(cn["from"][1])
         else:
             d = devices[cn["device"]]
-            sx, sy = d.raw_to_canvas(*cn["raw"])
+            ex, ey = u(cn["to"][0]), u(cn["to"][1])
+            if "rect" in cn and "raw" not in cn:
+                hx, hy, hw, hh = cn["rect"]
+                corners = [d.raw_to_canvas(hx, hy), d.raw_to_canvas(hx + hw, hy + hh)]
+                pad = 10 * d.scale
+                box = (min(p[0] for p in corners) - pad, min(p[1] for p in corners) - pad,
+                       abs(corners[1][0] - corners[0][0]) + 2 * pad, abs(corners[1][1] - corners[0][1]) + 2 * pad)
+                sx, sy = dot_outside(box, (ex, ey, 0, 0), u(13) + u(6))
+                check_dot(f"connector to {cn['to']}", (sx, sy), u(13) + u(3), box)
+            else:
+                sx, sy = d.raw_to_canvas(*cn["raw"])
         ex, ey = u(cn["to"][0]), u(cn["to"][1])
         sw = u(6)
-        svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}" stroke="{cn.get("color", ACCENT)}" stroke-width="{sw:.1f}" stroke-linecap="round"/>')
-        svg.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{u(13):.1f}" fill="#fff" stroke="{cn.get("color", ACCENT)}" stroke-width="{sw:.1f}"/>')
+        svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}" stroke="{cn.get("color", link_col)}" stroke-width="{sw:.1f}" stroke-linecap="round"/>')
+        svg.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{u(13):.1f}" fill="#fff" stroke="{cn.get("color", link_col)}" stroke-width="{sw:.1f}"/>')
 
     # Stickers.
     for st in slide.get("stickers", []):

@@ -41,7 +41,7 @@ IPAD = [
             {"kind": "circle", "text": "無料", "x": 815, "y": 190, "d": 160, "size": 48, "rot": 10, "color": "white"},
         ],
     },
-    # 02 Floor map colours: the plan run on the あ wall with a map key, and the cards of table あ01.
+    # 02 Floor map colours: the plan run on the あ wall with a map key, and the cards of table あ03.
     {
         "bg": "soft",
         "shapes": [
@@ -50,30 +50,28 @@ IPAD = [
         ],
         "text": {"x": 70, "y": 80, "w": 860, "size": 84, "eyebrow": "フロアマップ", "title": "気になるサークルを\n[色分け]して整理",
                  "sub": "プランとお気に入りが地図に色で並び、\nタップでサークルがわかる"},
-        # Raw 30: map zoom 40 on the あ wall; the crop leaves out the status bar (English date).
-        "devices": [{"src": IP("30-favourites-run-zoom.png"), "crop": [0, 70, 2064, 2682],
+        # Raw 33: the plan run on the あ wall at a high zoom, turned so the cuts stand upright;
+        # the crop leaves out the status bar (English date).
+        "devices": [{"src": IP("33-map-cuts-on-tables.png"), "crop": [0, 70, 2064, 2682],
                      "x": 60, "y": 532, "w": 800, "rot": -2}],
         "callouts": [
             {
-                # Raw 07: the circle sheet of table あ01 (星屑観測所 あ01a, 夜更かし喫茶 あ01b).
-                "src": IP("07-booth-callout-sheet.png"), "crop": [500, 1240, 1070, 944],
-                "x": 560, "y": 840, "w": 410, "rot": 3, "label": "タップでサークルを表示", "icon": "pin", "label_side": "right",
-                "anchor": {"device": 0, "rect": [1060, 1075, 180, 180], "link": True},
-            },
-            {
-                "src": IP("03-genre-distribution.png"), "crop": [1313, 1942, 717, 350],
-                "x": 60, "y": 1150, "w": 330, "rot": -2, "label": "ジャンル分布", "icon": "palette",
+                # Raw 34: the circle sheet of table あ03 (苺大福商店 あ03a, 黒猫ラボ あ03b).
+                "src": IP("34-booth-sheet-a03.png"), "crop": [480, 1220, 1100, 970],
+                "x": 590, "y": 640, "w": 380, "rot": 3, "label": "タップでサークルを表示", "icon": "pin", "label_side": "right",
+                "anchor": {"device": 0, "rect": [955, 1395, 255, 242], "start": [1082, 1328], "link": True},
             },
         ],
         "connectors": [
-            {"device": 0, "raw": [960, 1300], "to": [215, 770]},
-            {"device": 0, "raw": [830, 1400], "to": [190, 900]},
+            # Map key: the green band of the plan run, and the orange table of 夜更かし喫茶.
+            {"device": 0, "raw": [893, 1340], "to": [330, 790]},
+            {"device": 0, "raw": [630, 1336], "to": [190, 900]},
         ],
         "stickers": [
-            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 60, "y": 735, "size": 32, "rot": -2, "z": 75},
+            {"kind": "legend", "text": [(*PLAN_GREEN, "プラン")], "x": 250, "y": 760, "size": 32, "rot": -2, "z": 75},
             {"kind": "legend", "text": [(*FAV_ORANGE, "お気に入り")], "x": 60, "y": 870, "size": 32, "rot": 2, "z": 75},
             # Covers the event chip (過去の開催).
-            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 75, "y": 560, "size": 30, "rot": -2, "color": "green"},
+            {"kind": "pill", "text": "Circle.msと同期", "icon": "refresh", "x": 150, "y": 588, "size": 24, "rot": -2, "color": "green"},
         ],
     },
     # 03 Shared Plans: the board, the item sheet card and the live activity row.
@@ -111,15 +109,15 @@ IPAD = [
         # Three status lines at 2x, stacked on the right; lines start at the right end of
         # full-width highlight boxes so they run down the empty right margin of the screen.
         "callouts": [
-            {"src": IP("22-plans-board-statuses.png"), "crop": [450, 1078, 280, 60], "x": 690, "y": 660, "w": 280,
+            {"src": IP("22-plans-board-statuses.png"), "crop": [447, 1082, 275, 50], "x": 690, "y": 660, "w": 280,
              "rot": 2, "label": "完売", "icon": "check", "label_side": "right",
-             "anchor": {"device": 0, "rect": [450, 1078, 280, 60]}},
-            {"src": IP("22-plans-board-statuses.png"), "crop": [450, 1460, 340, 60], "x": 655, "y": 890, "w": 330,
+             "anchor": {"device": 0, "rect": [447, 1082, 275, 50]}},
+            {"src": IP("22-plans-board-statuses.png"), "crop": [447, 1466, 322, 52], "x": 655, "y": 890, "w": 330,
              "rot": -1.5, "label": "食い違い", "icon": "users", "label_side": "right",
-             "anchor": {"device": 0, "rect": [450, 1460, 340, 60]}},
-            {"src": IP("22-plans-board-statuses.png"), "crop": [450, 1820, 370, 60], "x": 630, "y": 1120, "w": 355,
+             "anchor": {"device": 0, "rect": [447, 1466, 322, 52]}},
+            {"src": IP("22-plans-board-statuses.png"), "crop": [447, 1823, 366, 52], "x": 630, "y": 1120, "w": 355,
              "rot": 1.5, "label": "一部だけ買えた", "icon": "bag", "label_side": "right",
-             "anchor": {"device": 0, "rect": [450, 1820, 370, 60]}},
+             "anchor": {"device": 0, "rect": [447, 1823, 366, 52]}},
         ],
         "stickers": [],
     },
@@ -136,14 +134,15 @@ IPAD = [
         "devices": [{"src": IP("29-explore-search-gallery.png"), "crop": [0, 60, 2064, 2692],
                      "x": 40, "y": 545, "w": 760, "rot": -2}],
         "callouts": [
-            {"src": IP("25-circle-details-cat.png"), "crop": [310, 320, 1450, 990], "x": 520, "y": 620, "w": 450,
-             "rot": 3, "label": "サークル詳細", "icon": "pin", "label_side": "right",
-             "anchor": {"device": 0, "rect": [40, 260, 480, 740], "link": True}},
-            {"src": IP("24-explore-search-cat.png"), "crop": [36, 266, 960, 232], "x": 360, "y": 1110, "w": 600,
-             "rot": -1.5, "label": "紹介文もヒット", "icon": "search", "label_side": "right"},
+            # Details of the same circle, under its gallery cell (the line runs down the first column only).
+            {"src": IP("25-circle-details-cat.png"), "crop": [310, 320, 1450, 990], "x": 120, "y": 1068, "w": 370,
+             "rot": -2, "label": "サークル詳細", "icon": "pin",
+             "anchor": {"device": 0, "rect": [36, 256, 488, 816], "link": True}},
+            {"src": IP("24-explore-search-cat.png"), "crop": [36, 266, 960, 232], "x": 470, "y": 640, "w": 490,
+             "rot": 2, "label": "紹介文もヒット", "icon": "search", "label_side": "right"},
         ],
         "stickers": [
-            {"kind": "pill", "text": "「猫」で9件", "icon": "search", "x": 250, "y": 560, "size": 32, "rot": -3, "color": "green"},
+            {"kind": "pill", "text": "「猫」で9件", "icon": "search", "x": 640, "y": 1150, "size": 32, "rot": -3, "color": "green"},
         ],
     },
     # 06 Where am I: step 1 behind, the kana grid as a zoom card, あ sign.
