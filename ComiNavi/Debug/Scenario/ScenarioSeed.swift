@@ -94,6 +94,12 @@ enum ScenarioSeed {
     static let kinokoNomi = 19_008_504
     static let essentia = 19_023_744
 
+    /// The English text, or the Japanese one while the fictional catalog of
+    /// the App Store screenshots is on (`ScenarioFictionalCatalog`).
+    static func text(_ english: String, ja japanese: String) -> String {
+        ScenarioFictionalCatalog.current == nil ? english : japanese
+    }
+
     private static let shinkanSet = "新刊セット"
     private static let acrylicStand = "アクスタ"
     private static let shinkan = "新刊"
@@ -104,7 +110,7 @@ enum ScenarioSeed {
     static let planA = ScenarioPlanSeed(
         key: "A",
         id: ScenarioID.lowercaseUUID("plan:A"),
-        name: "Day 1 West",
+        name: text("Day 1 West", ja: "1日目 西ホール"),
         members: [
             ScenarioCast.mika, ScenarioCast.aoi, ScenarioCast.ren,
             ScenarioCast.hina, ScenarioCast.sora, ScenarioCast.yuki,
@@ -134,7 +140,7 @@ enum ScenarioSeed {
                 .by(yuki, .want(need: "yuki-stand", wcID: gloomySunday, item: acrylicStand, price: 1_000, quantity: 1)),
                 .by(mika, .assign(need: "aoi-stand", wcID: gloomySunday, buyer: mika, quantity: 1)),
                 .by(mika, .assign(need: "yuki-stand", wcID: gloomySunday, buyer: mika, quantity: 1)),
-                .by(mika, .memo(wcID: noukouchi, text: "Opens 10:30. Cash only. Go here first, it sold out by noon last time.")),
+                .by(mika, .memo(wcID: noukouchi, text: text("Opens 10:30. Cash only. Go here first, it sold out by noon last time.", ja: "10時半開始、現金のみ。前回は昼に完売したので最初に行く"))),
                 .by(mika, .outcome(wcID: noukouchi, .deferred)),
                 .by(ren, .want(need: "ren-book", wcID: credensCredit, item: shinkan, price: 800, quantity: 3)),
                 .by(aoi, .assign(need: "ren-book", wcID: credensCredit, buyer: aoi, quantity: 3)),
@@ -158,7 +164,7 @@ enum ScenarioSeed {
     static let planB = ScenarioPlanSeed(
         key: "B",
         id: ScenarioID.lowercaseUUID("plan:B"),
-        name: "Day 2 Sweets",
+        name: text("Day 2 Sweets", ja: "2日目 東ホール"),
         members: [ScenarioCast.aoi, ScenarioCast.mika, ScenarioCast.yuki],
         lifecycle: .active,
         steps: {
@@ -178,7 +184,7 @@ enum ScenarioSeed {
     static let planC = ScenarioPlanSeed(
         key: "C",
         id: ScenarioID.lowercaseUUID("plan:C"),
-        name: "C104 trial",
+        name: text("C104 trial", ja: "C104 おためし"),
         members: [ScenarioCast.mika, ScenarioCast.ren],
         lifecycle: .archived,
         steps: [
@@ -191,7 +197,7 @@ enum ScenarioSeed {
     static let planD = ScenarioPlanSeed(
         key: "D",
         id: ScenarioID.lowercaseUUID("plan:D"),
-        name: "Day 2 Kabe",
+        name: text("Day 2 Kabe", ja: "2日目 壁サークル"),
         members: [ScenarioCast.ren, ScenarioCast.hina],
         lifecycle: .active,
         steps: {
@@ -220,7 +226,7 @@ enum ScenarioSeed {
             .by(sora, .outcome(wcID: sabotagest, .unavailable)),
             .by(ren, .addCircle(wcID: irukaGoya)),
             .by(ren, .want(need: "ren-iruka", wcID: irukaGoya, item: shinkan, price: 700, quantity: 1)),
-            .by(sora, .memo(wcID: credensCredit, text: "Long line here. Coming back after East.")),
+            .by(sora, .memo(wcID: credensCredit, text: text("Long line here. Coming back after East.", ja: "列が長いので東のあとで戻る"))),
             .by(hina, .assign(need: "yuki-set", wcID: smycke, buyer: hina, quantity: 1)),
             .concurrent([
                 ScenarioAuthoredEdit(actor: aoi, edit: .setWanted(need: "yuki-set", wcID: smycke, quantity: 2)),
