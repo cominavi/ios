@@ -18952,6 +18952,35 @@
         }
       }
     },
+    "Only the plan's owner can do this." : {
+      "comment" : "Error: the service refused a change to a shared plan because only its owner can make it",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作はプランのオーナーだけができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 작업은 플랜 소유자만 할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有计划所有者可以执行此操作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有計畫所有者可以執行此操作"
+          }
+        }
+      }
+    },
     "Open %@ details" : {
       "localizations" : {
         "ja" : {
