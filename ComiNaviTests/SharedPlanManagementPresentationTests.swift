@@ -234,11 +234,20 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
     /// read-only plan: it does nothing and shows no reason.
     func testATapDuringAnActionShowsNoReadOnlyReason() async {
         let store = ManagementStoreStub(plan: makePlan())
+        // A change that Try Again could send, so the retry below is one
+        // that would reach the service.
+        store.quarantinedRESTWrites = [makeAdministrativeWrite(
+            id: UUID(),
+            kind: .revokeMember,
+            targetUserID: userB,
+            quarantineReason: .revisionConflict
+        )]
         let model = SharedPlanManagementModel(
             planID: planID,
             features: SharedPlanPresentationFeatures(writesEnabled: true)
         )
         model.synchronize(from: store)
+        XCTAssertTrue(model.permitsQuarantineRetry)
         let gate = ManagementTestGate()
         store.administrativeGate = gate
         let first = Task { @MainActor in
@@ -257,6 +266,7 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertNil(model.actionIssue)
         await model.retryQuarantinedWrites(using: store)
         XCTAssertNil(model.actionIssue)
+        XCTAssertEqual(store.retryQuarantineCount, 0)
         XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
 
         await gate.open()
