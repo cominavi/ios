@@ -98,19 +98,28 @@ Japanese, so the other localizations show the Japanese set.
 | --- | --- | --- |
 | `iPhone-6.9-inch` (6 slides) | `APP_IPHONE_67` | 1320 x 2868 |
 | `iPad-13-inch` (6 slides) | `APP_IPAD_PRO_3GEN_129` | 2064 x 2752 |
-| `iPhone-Duo` (6 inner, 2 outer) | `APP_IPHONE_DUO` | 2007 x 2853, 1398 x 2034 |
+| `iPhone-Duo` (`inner-01`…`inner-06`, `outer-01`, `outer-02`) | `APP_IPHONE_DUO` | inner 2853 x 2007 (landscape), outer 1398 x 2034 |
 
 The iPhone Duo set adds the "Made for iPhone Duo" badge to the product page.
+The app runs in landscape on the unfolded inner display, so the inner slides
+are landscape and show each inner capture whole, at its own aspect.
+
+**Data.** The captures use the fictional demo catalog of the Debug app
+(`-cominavi-scenario-fictional-catalog`, see `docs/agent-debugging.md`). Every
+circle name, pen name, description, X handle and cut on the slides is
+invented. No real circle appears.
 
 **Sources.** `AppStore/Screenshots/design/` contains the renderer
 (`render.sh`, `render.py`, `style.css`), the slide layouts and copy
 (`slides.py`, `slides_ipad.py`) and the spec (`spec.md`). The renderer
-reads raw screenshots from `raw/<device>/` next to the `design` folder and
-writes to `final/<device>/`. The raw screenshots are not in git, because
-they contain catalog data. They were taken in the offline Debug scenarios
-(`team`, `summer-run`) in Japanese, with the status bar at 9:41. To render
-again, copy `design/` into a work folder that holds `raw/`, then run
-`design/render.sh all`.
+reads raw screenshots from `raw2/<device>/` next to the `design` folder and
+writes to `final2/<device>/`. The raw screenshots are not in git. They were
+taken in the offline Debug scenarios (`team`, `summer-run`) with the
+fictional catalog, in Japanese, with the status bar at 9:41. To render
+again, copy `design/` into a work folder that holds `raw2/`, then run
+`design/render.sh all`. The render stops when a slide is not an App Store
+size, when a screen or a zoom card is not a uniform scale of its capture
+(0.5 % tolerance), when a file is missing, or when a PNG is not RGB.
 
 **Upload.** The fastlane version in this repository has no
 `APP_IPHONE_DUO` display type, so `upload_metadata` skips screenshots and

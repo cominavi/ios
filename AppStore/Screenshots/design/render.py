@@ -6,10 +6,20 @@ Usage: render.py <device> [slide-number ...]
 
 Reads the slide layouts from slides.py (same folder), writes one HTML file per
 slide to design/html/<device>/NN.html, and renders it with headless Chrome at
-the exact canvas size into final/<device>/NN.png.
+the exact canvas size into final2/<device>/NN.png (APPSTORE_SHOTS_OUT overrides final2).
 
-Every layout length is in "u": 1u = canvas width / 1000. Raw crop regions are
-in raw screenshot pixels.
+Every layout length is in "u": 1u = canvas width / 1000 (or / the device's
+"units", e.g. 1400 on the landscape Duo inner canvas). Raw crop regions are in
+raw screenshot pixels.
+
+Checks (the render stops on a failure):
+- every slide size is an App Store size of its display type;
+- every device screen and every zoom card is a uniform scale of its raw capture
+  (aspect within 0.5 %), and every crop lies inside its raw capture;
+- a zoom card that is anchored to the same capture highlights a box with the
+  crop's own aspect; a card anchored to another capture is marked as a link;
+- every file:// reference exists;
+- every PNG is RGB without alpha.
 """
 import html
 import math
@@ -23,6 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import slides as S  # noqa: E402
 
+OUT = os.environ.get("APPSTORE_SHOTS_OUT", "final2")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 ACCENT = "#A3D21B"
@@ -69,10 +80,62 @@ def icon(name, size, color, stroke=2.0):
     )
 
 
+# App Store Connect screenshot sizes this renderer may write (width, height).
+APP_STORE_SIZES = {
+    "promax": {(1320, 2868)},
+    "ipad": {(2064, 2752)},
+    "duo-inner": {(2853, 2007), (2007, 2853)},
+    "duo-outer": {(1398, 2034), (2034, 1398)},
+}
+ASPECT_TOL = 0.005  # 0.5 %
+
+
+def png_info(path):
+    """(width, height, colour type) from a PNG header. Colour type 2 is RGB, 6 is RGBA."""
+    with open(path, "rb") as f:
+        head = f.read(26)
+    if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        raise SystemExit(f"not a PNG: {path}")
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big"), head[25]
+
+
+_SIZES = {}
+
+
+def raw_size(path):
+    if path not in _SIZES:
+        if not os.path.isfile(path):
+            raise SystemExit(f"missing raw capture: {path}")
+        _SIZES[path] = png_info(path)[:2]
+    return _SIZES[path]
+
+
+class LayoutError(SystemExit):
+    pass
+
+
+def check_aspect(what, want_w, want_h, got_w, got_h):
+    """Fail when a drawn image is not a uniform scale of its source (more than 0.5 %)."""
+    want = want_w / want_h
+    got = got_w / got_h
+    err = abs(got / want - 1)
+    if err > ASPECT_TOL:
+        raise LayoutError(f"{what}: aspect {got:.4f} != source {want:.4f} ({100*err:.2f} %)")
+    return got, want, err
+
+
+def check_crop(what, src, crop):
+    W, H = raw_size(src)
+    x, y, w, h = crop
+    if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > W + 0.5 or y + h > H + 0.5:
+        raise LayoutError(f"{what}: crop {crop} is outside the raw {W}x{H} ({os.path.basename(src)})")
+
+
 class Canvas:
-    def __init__(self, w, h):
+    def __init__(self, w, h, units=1000):
+        # units: how many u the canvas width holds (1000 by default; more on a landscape canvas).
         self.W, self.H = w, h
-        self.k = w / 1000.0
+        self.k = w / float(units)
 
     def u(self, v):
         return v * self.k
@@ -118,7 +181,7 @@ class Device:
         self.c = c
         self.spec = spec
         self.src = spec["src"]
-        self.fullw, self.fullh = spec.get("raw_size", frame["raw"])
+        self.fullw, self.fullh = raw_size(self.src)
         # Optional crop of the raw screenshot shown in the frame: [x, y, w, h].
         self.cx0, self.cy0, self.rw, self.rh = spec.get("crop", [0, 0, self.fullw, self.fullh])
         self.kind = frame["kind"]
@@ -133,6 +196,11 @@ class Device:
         self.rot = spec.get("rot", 0)
         self.radius_screen = sw * frame["radius"]
         self.frame = frame
+        check_crop(f"device {os.path.basename(self.src)}", self.src, [self.cx0, self.cy0, self.rw, self.rh])
+        # The screen box and the background image must both be uniform scales of the raw.
+        self.aspect = check_aspect(f"device screen {os.path.basename(self.src)}", self.rw, self.rh, sw, self.sh)
+        check_aspect(f"device image {os.path.basename(self.src)}", self.fullw, self.fullh,
+                     self.fullw * self.scale, self.fullh * self.scale)
 
     def raw_to_canvas(self, rx, ry):
         px = self.x + self.bezel + (rx - self.cx0) * self.scale
@@ -207,6 +275,8 @@ class Device:
         for ov in self.spec.get("overlays", []):
             ox, oy, ow, oh = ov["crop"]
             ax, ay = ov.get("at", (ox, oy))
+            ovw, ovh = raw_size(ov["src"])
+            check_crop("overlay", ov["src"], ov["crop"])
             fade = ov.get("fade", 0)
             mask = ""
             if fade:
@@ -216,7 +286,7 @@ class Device:
                 f'<div style="position:absolute;z-index:2;left:{(ax-self.cx0)*self.scale:.1f}px;top:{(ay-self.cy0)*self.scale:.1f}px;'
                 f"width:{ow*self.scale:.1f}px;height:{oh*self.scale:.1f}px;{mask}"
                 f"background-image:url('file://{esc(ov['src'])}');background-repeat:no-repeat;"
-                f'background-size:{self.fullw*self.scale:.2f}px {self.fullh*self.scale:.2f}px;background-position:{-ox*self.scale:.2f}px {-oy*self.scale:.2f}px"></div>'
+                f'background-size:{ovw*self.scale:.2f}px {ovh*self.scale:.2f}px;background-position:{-ox*self.scale:.2f}px {-oy*self.scale:.2f}px"></div>'
             )
         # Optional blurred regions (raw coordinates): hide third-party text that must not be legible.
         for bx, by, bw_, bh in self.spec.get("blurs", []):
@@ -249,7 +319,7 @@ def edge_point(x, y, w, h, tx, ty):
 
 
 def render_slide(device_key, idx, slide, cfg):
-    c = Canvas(cfg["W"], cfg["H"])
+    c = Canvas(cfg["W"], cfg["H"], cfg.get("units", 1000))
     u = c.u
     bg = slide.get("bg", "soft")
     bgcol = {"soft": SOFT, "white": "#FFFFFF", "green": ACCENT, "ink": INK}[bg]
@@ -356,7 +426,20 @@ def render_slide(device_key, idx, slide, cfg):
         cw = u(co["w"])
         scale = cw / rw
         ch = rh * scale
-        rawW, rawH = co.get("raw_size", cfg["frames"][cfg["default_frame"]]["raw"])
+        rawW, rawH = raw_size(src)
+        name = f"callout '{co.get('label', '')}' ({os.path.basename(src)})"
+        check_crop(name, src, co["crop"])
+        # The visible crop box and the scaled raw image are uniform scales of the source.
+        check_aspect(name, rw, rh, cw, ch)
+        check_aspect(name + " image", rawW, rawH, rawW * scale, rawH * scale)
+        if "anchor" in co:
+            a = co["anchor"]
+            dsrc = slide["devices"][a["device"]]["src"]
+            if dsrc == src and not a.get("link"):
+                # A zoom of the same capture: the highlight box is the crop, at the same aspect.
+                check_aspect(name + " highlight box", rw, rh, a["rect"][2], a["rect"][3])
+            elif dsrc != src and not a.get("link"):
+                raise LayoutError(f"{name}: anchored to another capture; mark it as a link")
         x, y = u(co["x"]), u(co["y"])
         bw = u(co.get("border", 9))
         rad = u(co.get("radius", 34))
@@ -435,7 +518,7 @@ def render_slide(device_key, idx, slide, cfg):
 </head><body><div class="canvas" style="width:{c.W}px;height:{c.H}px;background:{bgcol}">
 {und}{"".join(body)}{ov}
 </div></body></html>"""
-    return doc
+    return doc, devices
 
 
 def route_path(pts, r):
@@ -469,6 +552,19 @@ def sticker_html(c, st):
             f'<div class="sticker sign" style="left:{x:.1f}px;top:{y:.1f}px;width:{d:.1f}px;transform:rotate({rot}deg);z-index:{z}">'
             f'<div class="signface" style="width:{d:.1f}px;height:{d:.1f}px;font-size:{d*0.62:.1f}px;border-radius:{d*0.12:.1f}px;'
             f'border:{u(10):.1f}px solid #fff;box-shadow:{shadow}">{esc(text)}</div>{cap}</div>'
+        )
+    if kind == "legend":
+        # A map key: colour swatches with their meaning, on a white card.
+        fs = u(st.get("size", 34))
+        rows = "".join(
+            f'<span style="display:inline-flex;align-items:center;gap:{fs*0.4:.1f}px">'
+            f'<i style="display:block;width:{fs*0.95:.1f}px;height:{fs*0.95:.1f}px;border-radius:{fs*0.22:.1f}px;'
+            f'background:{fill};border:{fs*0.14:.1f}px solid {edge}"></i>{esc(t)}</span>'
+            for fill, edge, t in text)
+        return (
+            f'<div class="sticker pill" style="left:{x:.1f}px;top:{y:.1f}px;background:#fff;color:{INK};font-size:{fs:.1f}px;'
+            f"padding:{fs*0.5:.1f}px {fs*0.75:.1f}px;gap:{fs*0.9:.1f}px;border-radius:{fs*2:.1f}px;"
+            f'transform:rotate({rot}deg);z-index:{z};box-shadow:{shadow}">{rows}</div>'
         )
     if kind == "circle":
         d = u(st.get("d", 200))
@@ -506,7 +602,9 @@ def main():
         sys.exit(f"unknown device {key}; known: {', '.join(S.DEVICES)}")
     for out_key, cfg in groups:
         # Optional output folder and file prefix (e.g. Duo: final/duo/NN.png and outer-NN.png).
-        out_dir = os.path.join(ROOT, "final", cfg.get("out_dir", out_key))
+        out_dir = os.path.join(ROOT, OUT, cfg.get("out_dir", out_key))
+        if (cfg["W"], cfg["H"]) not in APP_STORE_SIZES[cfg["store"]]:
+            sys.exit(f"{out_key}: {cfg['W']}x{cfg['H']} is not an App Store size for {cfg['store']}")
         prefix = cfg.get("prefix", "")
         html_dir = os.path.join(HERE, "html", out_key)
         os.makedirs(out_dir, exist_ok=True)
@@ -515,7 +613,10 @@ def main():
             n = slide.get("n", i)
             if only and n not in only:
                 continue
-            doc = render_slide(out_key, n, slide, cfg)
+            try:
+                doc, devices = render_slide(out_key, n, slide, cfg)
+            except LayoutError as e:
+                sys.exit(f"{out_key} slide {n}: {e}")
             # A missing raw capture would render as an empty frame: stop instead.
             missing = sorted({u for u in re.findall(r"file://([^'\")]+)", doc)
                               if not os.path.isfile(html.unescape(u))})
@@ -538,12 +639,18 @@ def main():
                 f"file://{hp}",
             ]
             subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            # Verify the exact canvas size.
-            out = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", png], capture_output=True, text=True).stdout
-            dims = [int(l.split()[-1]) for l in out.splitlines() if "pixel" in l]
-            alpha = "hasAlpha: yes" in out
-            ok = dims == [cfg["W"], cfg["H"]] and not alpha
-            print(f"{'ok ' if ok else 'BAD'} {png} {dims[0]}x{dims[1]}{' ALPHA' if alpha else ''}")
+            # Verify the exact canvas size and an RGB image without alpha.
+            w, h, ctype = png_info(png)
+            if ctype != 2:
+                # Chrome may write RGBA: flatten it to RGB (the page background is opaque).
+                subprocess.run(["sips", "-s", "format", "png", "-s", "hasAlpha", "no", png, "--out", png],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                w, h, ctype = png_info(png)
+            ok = (w, h) == (cfg["W"], cfg["H"]) and ctype == 2
+            screens = "  ".join(
+                f"screen {os.path.basename(d.src)} {d.w-2*d.bezel:.1f}x{d.sh:.1f} px aspect {d.aspect[0]:.4f} = source {d.rw}x{d.rh} {d.aspect[1]:.4f}"
+                for d in devices)
+            print(f"{'ok ' if ok else 'BAD'} {os.path.relpath(png, ROOT)} {w}x{h} {'RGB' if ctype == 2 else f'colour type {ctype}'}  {screens}")
             if not ok:
                 sys.exit(1)
 
