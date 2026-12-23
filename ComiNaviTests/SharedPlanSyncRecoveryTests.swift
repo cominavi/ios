@@ -111,6 +111,7 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
             )))
         }
         await gate.waitForArrival()
+        let statusCountBeforeRestart = await log.statuses.count
 
         await coordinator.restartAfterNetworkRecovery()
         await connector.waitForAttempt(count: 2)
@@ -132,10 +133,18 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
             file: file,
             line: line
         )
-        let last = await log.statuses.last
-        guard case .reconnecting = last else {
-            return XCTFail("The new run owns the status, got \(String(describing: last))", file: file, line: line)
-        }
+        let statusesAfterRestart = await log.statuses.dropFirst(statusCountBeforeRestart)
+        XCTAssertTrue(
+            statusesAfterRestart.allSatisfy {
+                switch $0 {
+                case .connecting, .reconnecting: true
+                default: false
+                }
+            },
+            "Only the new run publishes after a restart, got \(Array(statusesAfterRestart))",
+            file: file,
+            line: line
+        )
         let countsAfterResume = await pendingCounts.count
         XCTAssertEqual(
             countsAfterResume,
@@ -149,10 +158,16 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
         await coordinator.stop()
     }
 
-    /// The whole path of the defect: the network comes back while the store
-    /// saves a friend's frame, the next connect fails, and the member has an
-    /// unsent edit. The plan must stay editable offline, also after a
+    /// The whole path through the store: the network comes back while the
+    /// store saves a friend's frame, the next connect fails, and the member
+    /// has an unsent edit. The plan must stay editable offline, also after a
     /// relaunch.
+    ///
+    /// The recovery waits for the store's lock, so the restart and the end
+    /// of the frame callback run at the same moment on two actors. The old
+    /// coordinator lost the authority only when the restart won, so this
+    /// test did not fail on it every time. The three tests above fix the
+    /// order and did.
     @MainActor
     func testNetworkRecoveryDuringInboundFrameKeepsOfflineEditAuthority() async throws {
         let planID = UUID().uuidString.lowercased()
