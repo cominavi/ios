@@ -85,7 +85,12 @@ struct ProfileRootScreen: View {
     private var eventName: String? { eventNumber.map { "C\($0)" } }
 
     private var edition: ComiketToolboxEdition? {
-        ComiketToolboxEdition.current(forEventNumber: eventNumber)
+        ComiketToolboxEdition.current(forEventNumber: ComiketToolboxEdition.eventNumber(forCatalog: eventNumber))
+    }
+
+    /// The edition's notices: the event layer's when it carries any.
+    private func notices(of edition: ComiketToolboxEdition) -> [ComiketToolboxNotice] {
+        edition.resolvedNotices(layer: EventLayerStore.shared.layer(comiketNo: edition.eventNumber))
     }
 
     /// The open catalog's Comiket is over.
@@ -182,6 +187,9 @@ struct ProfileRootScreen: View {
         }
         .task(id: catalogLoadKey) {
             checklist = eventNumber.map { ComiketChecklistStore(eventNumber: $0) }
+            // The Toolbox rows read the event layer; the map may not have
+            // loaded it yet.
+            if let edition { EventLayerStore.shared.load(comiketNo: edition.eventNumber) }
             await attention.refresh(dataSource: dataSource)
             if let dataSource, isSignedIn {
                 let search = XCircleSearch.shared(for: dataSource)
@@ -438,20 +446,23 @@ struct ProfileRootScreen: View {
         } header: {
             ProfileSeparatedText(parts: [String(localized: "Comiket Tools", table: "Profile"), eventName ?? ""])
         }
-        // Notices and Color Labels stay rows, in a card of their own under
-        // the tool cards: a row under a clear grid row lost its top corners.
+        // Notices, Tickets and Entry and Color Labels stay rows, in a card of
+        // their own under the tool cards: a row under a clear grid row lost
+        // its top corners.
         Section {
-            if let edition, !edition.notices.isEmpty {
+            let shownNotices = edition.map { notices(of: $0) } ?? []
+            if let edition, !shownNotices.isEmpty {
                 NavigationLink {
                     ComiketNoticesScreen(edition: edition)
                 } label: {
                     // A count is the row's value, as the Inbox's is.
                     LabeledContent {
-                        Text(edition.notices.count, format: .number).monospacedDigit()
+                        Text(shownNotices.count, format: .number).monospacedDigit()
                     } label: {
                         ProfileRowLabel(Text("Notices", tableName: "Profile"), systemImage: "megaphone")
                     }
                 }
+                .accessibilityIdentifier("profile-notices")
             } else if !hasEventEnded {
                 // No notices yet: the row stays in its place and says when
                 // they come, with nothing to open. For a Comiket that is
@@ -465,6 +476,14 @@ struct ProfileRootScreen: View {
                     )
                 )
                 .accessibilityElement(children: .combine)
+            }
+            if let edition, !edition.tickets.isEmpty {
+                NavigationLink {
+                    ComiketTicketsScreen(edition: edition)
+                } label: {
+                    ProfileRowLabel(Text("Tickets and Entry", tableName: "Profile"), systemImage: "ticket")
+                }
+                .accessibilityIdentifier("profile-tickets")
             }
             NavigationLink {
                 FavoriteColorLabelsScreen(store: colorLabels)

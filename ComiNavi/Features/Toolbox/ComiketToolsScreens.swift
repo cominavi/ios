@@ -72,10 +72,11 @@ struct ComiketOfficialLinksScreen: View {
 
 struct ComiketNoticesScreen: View {
     let edition: ComiketToolboxEdition
+    @State private var layers = EventLayerStore.shared
 
     var body: some View {
         List {
-            ToolboxEditionNotice(edition: edition)
+            ToolboxEditionNotice(edition: edition, layer: layers.layer(comiketNo: edition.eventNumber))
         }
         .listSectionSpacing(.compact)
         .readableFormWidth(ReadableWidth.form)
@@ -84,9 +85,165 @@ struct ComiketNoticesScreen: View {
     }
 }
 
+/// Tickets and Entry: each ticket type with its entry time and reception,
+/// the event's days and hours, and the official pages. The days and entry
+/// times follow the event layer (`ComiketEntrySchedule`).
+struct ComiketTicketsScreen: View {
+    let edition: ComiketToolboxEdition
+    @State private var layers = EventLayerStore.shared
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var schedule: ComiketEntrySchedule {
+        .resolve(edition: edition, layer: layers.layer(comiketNo: edition.eventNumber))
+    }
+
+    var body: some View {
+        let schedule = self.schedule
+        List {
+            Section {
+                ForEach(schedule.tickets) { ticket in
+                    ticketRow(ticket)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("toolbox-ticket-\(ticket.id)")
+                }
+            } header: {
+                Text("Entry Times", tableName: "Profile")
+            } footer: {
+                Text("Entry times are the official planned times. They can change on the day.", tableName: "Profile")
+            }
+
+            Section {
+                ForEach(schedule.days) { day in
+                    LabeledContent {
+                        Text(verbatim: ComiketToolboxDayText.date(day))
+                    } label: {
+                        Text("Day \(day.day)", tableName: "Profile")
+                    }
+                }
+            } header: {
+                Text("Dates", tableName: "Profile")
+            }
+
+            if !edition.hours.isEmpty {
+                Section {
+                    ForEach(edition.hours) { hours in
+                        hoursRow(hours)
+                            .accessibilityElement(children: .combine)
+                    }
+                } header: {
+                    Text("Opening Hours", tableName: "Profile")
+                }
+            }
+
+            Section {
+                ForEach(ComiketToolboxCatalog.resources(ids: edition.entryResourceIDs)) { resource in
+                    Link(destination: resource.url) {
+                        ToolboxResourceRow(resource: resource)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("toolbox-resource-\(resource.id)")
+                }
+            } header: {
+                Text("Official Links", tableName: "Profile")
+            } footer: {
+                Text(verbatim: informationText(schedule))
+            }
+        }
+        .readableFormWidth(ReadableWidth.form)
+        .navigationTitle(Text("Tickets and Entry", tableName: "Profile"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            layers.load(comiketNo: edition.eventNumber)
+            await layers.refresh(comiketNo: edition.eventNumber)
+        }
+    }
+
+    /// The ticket's name with its entry time at the trailing edge, and the
+    /// reception details under both. At accessibility sizes the time takes
+    /// its own line, so the name keeps the row's width.
+    @ViewBuilder
+    private func ticketRow(_ ticket: ComiketEntrySchedule.Ticket) -> some View {
+        let name = Text(verbatim: ticket.name)
+            .font(.rowTitle)
+            .wrapsFully()
+        let time = ticket.entryTime.map { time in
+            Text(verbatim: ticket.isApproximate ? ComiketToolboxDayText.about(time) : time.label)
+                .font(.rowTitle.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .singleLineToken()
+        }
+
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            if dynamicTypeSize.isAccessibilitySize {
+                name
+                time
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                    name
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    time
+                }
+            }
+            if let detail = ticket.detail {
+                Text(verbatim: detail)
+                    .font(.rowSubtitle)
+                    .foregroundStyle(.secondary)
+                    .wrapsFully()
+            }
+        }
+    }
+
+    private func hoursRow(_ hours: ComiketToolboxHours) -> some View {
+        let exceptions = hours.closesByDay.sorted { $0.key < $1.key }.map { day, time in
+            String(localized: "Until \(time.label) on Day \(day)", table: "Profile")
+        }
+        return LabeledContent {
+            Text(verbatim: "\(hours.opens.label)–\(hours.closes.label)")
+                .monospacedDigit()
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(hours.title)
+                if !exceptions.isEmpty {
+                    Text(verbatim: exceptions.formatted(.list(type: .and)))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .wrapsFully()
+                }
+            }
+        }
+    }
+
+    /// The event layer's statement when the schedule is the layer's, and
+    /// the date the edition was checked otherwise.
+    private func informationText(_ schedule: ComiketEntrySchedule) -> String {
+        if let asOf = schedule.layerInformationAsOf {
+            return EventLayerFeatures.informationText(asOf: asOf)
+        }
+        let checked = NonBreaking.spaces(edition.verifiedAt.formatted(.dateTime.year().month().day()))
+        return String(localized: "Official information as of \(checked). Check the latest notices before you travel.")
+    }
+}
+
+/// Dates and times as the Toolbox writes them, in Japan time.
+enum ComiketToolboxDayText {
+    /// "Tue, Dec 29": the date of an event day, kept on one line.
+    static func date(_ day: ComiketToolboxEventDay, locale: Locale = .current) -> String {
+        guard let noon = day.noon else { return "" }
+        let style = Date.FormatStyle(locale: locale, timeZone: ComiketEventReminderCatalog.tokyoCalendar.timeZone)
+            .month(.abbreviated).day().weekday(.abbreviated)
+        return NonBreaking.spaces(noon.formatted(style))
+    }
+
+    /// "About 12:30", for a time that the official schedule gives as approximate.
+    static func about(_ time: ComiketClockTime) -> String {
+        String(localized: "About \(time.label)", table: "Profile")
+    }
+}
+
 struct ComiketReminderSection: View {
     let store: ComiketReminderStore
     let edition: ComiketToolboxEdition
+    let schedule: ComiketEntrySchedule
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Grows with Dynamic Type so the times stay aligned without clipping.
     @ScaledMetric(relativeTo: .headline) private var timeColumnWidth = 50.0
@@ -104,13 +261,17 @@ struct ComiketReminderSection: View {
 
     var body: some View {
         Section {
-            Text("Get a Time Sensitive alert 15 minutes before each selected time, on both event days.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .wrapsFully()
+            Text(
+                "Get a Time Sensitive alert 15 minutes before each selected time, on the days you choose.",
+                tableName: "Profile"
+            )
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .wrapsFully()
 
             if store.isSchedulable {
-                ForEach(ComiketReminderKind.allCases) { kind in
+                ForEach(schedule.milestones) { milestone in
+                    let kind = milestone.kind
                     Toggle(
                         isOn: Binding(
                             get: { store.isEnabled(kind) },
@@ -119,7 +280,7 @@ struct ComiketReminderSection: View {
                             }
                         )
                     ) {
-                        reminderLabel(for: kind)
+                        reminderLabel(for: milestone)
                     }
                     // A milestone whose fire dates have all passed cannot schedule anything.
                     .disabled(!store.hasFutureFireDate(for: kind))
@@ -145,30 +306,78 @@ struct ComiketReminderSection: View {
         } header: {
             Text("Event Reminders · \(edition.shortName)", tableName: "Profile")
         } footer: {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                if store.isSchedulable {
-                    Text(
-                        "Reminders are set on this device only. Delivery follows your iOS notification settings."
-                    )
+            if !showsDays {
+                footer
+            }
+        }
+
+        if showsDays {
+            Section {
+                ForEach(schedule.days) { day in
+                    Toggle(
+                        isOn: Binding(
+                            get: { store.isDayEnabled(day.day) },
+                            set: { enabled in
+                                store.setDayEnabledOptimistically(enabled, day: day.day)
+                            }
+                        )
+                    ) {
+                        dayLabel(for: day)
+                    }
+                    // A day whose alerts have all passed cannot schedule anything.
+                    .disabled(!store.hasFutureFireDate(onDay: day.day))
+                    .accessibilityIdentifier("toolbox-reminder-day-\(day.day)")
                 }
-                Link(
-                    "Official \(edition.shortName) admission schedule",
-                    destination: edition.reminderScheduleURL
-                )
+            } header: {
+                Text("Reminder Days", tableName: "Profile")
+            } footer: {
+                footer
             }
         }
     }
 
+    /// The days get their own switches when there is more than one to
+    /// choose from and a reminder can still fire.
+    private var showsDays: Bool {
+        store.isSchedulable && schedule.days.count > 1
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            if store.isSchedulable {
+                Text(
+                    "Reminders are set on this device only. Delivery follows your iOS notification settings."
+                )
+            }
+            Link(
+                "Official \(edition.shortName) admission schedule",
+                destination: edition.reminderScheduleURL
+            )
+        }
+    }
+
     /// The time and the milestone side by side, or stacked at accessibility
-    /// sizes so the title keeps a usable width next to the toggle.
+    /// sizes so the title keeps a usable width next to the toggle. A day
+    /// with another time is named under the title.
     @ViewBuilder
-    private func reminderLabel(for kind: ComiketReminderKind) -> some View {
-        let time = Text(verbatim: kind.timeLabel)
+    private func reminderLabel(for milestone: ComiketReminderMilestone) -> some View {
+        let time = Text(verbatim: milestone.time.label)
             .font(.rowTitle.monospacedDigit())
             .singleLineToken()
-        let title = Text(kind.title)
-            .font(.body)
-            .wrapsFully()
+        let exceptions = milestone.timeByDay.sorted { $0.key < $1.key }.map { day, time in
+            String(localized: "\(time.label) on Day \(day)", table: "Profile")
+        }
+        let title = VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+            Text(milestone.kind.title)
+                .font(.body)
+                .wrapsFully()
+            if !exceptions.isEmpty {
+                Text(verbatim: exceptions.formatted(.list(type: .and)))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .wrapsFully()
+            }
+        }
 
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Spacing.xxSmall) {
@@ -181,6 +390,28 @@ struct ComiketReminderSection: View {
                     .frame(minWidth: timeColumnWidth, alignment: .leading)
                 title
                     .layoutPriority(1)
+            }
+        }
+    }
+
+    /// "Day 1" with its date beside it, or under it at accessibility sizes.
+    @ViewBuilder
+    private func dayLabel(for day: ComiketToolboxEventDay) -> some View {
+        let title = Text("Day \(day.day)", tableName: "Profile")
+            .font(.body)
+        let date = Text(verbatim: ComiketToolboxDayText.date(day))
+            .font(.body)
+            .foregroundStyle(.secondary)
+
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                title
+                date
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                title
+                date
             }
         }
     }
@@ -241,20 +472,35 @@ private struct ToolboxResourceSectionView: View {
     }
 }
 
-/// The selected edition's dated notices.
+/// The selected edition's dated notices: the event layer's when it carries
+/// any, the edition's own otherwise.
 private struct ToolboxEditionNotice: View {
     let edition: ComiketToolboxEdition
+    let layer: EventLayer?
+
+    private var served: [ComiketToolboxNotice]? {
+        edition.servedNotices(layer: layer)
+    }
 
     /// A date such as "Jul 30, 2026" that never splits across two lines.
     private var verifiedDate: String {
-        NonBreaking.spaces(edition.verifiedAt.formatted(.dateTime.year().month().day()))
+        if served != nil, let layer {
+            return NonBreaking.spaces(EventLayerFeatures.dateText(layer.informationAsOf))
+        }
+        return NonBreaking.spaces(edition.verifiedAt.formatted(.dateTime.year().month().day()))
     }
 
     var body: some View {
         Section {
-            ForEach(edition.notices) { notice in
-                Text(notice.text)
-                    .wrapsFully()
+            ForEach(served ?? edition.notices) { notice in
+                Group {
+                    switch notice.text {
+                    case .localized(let resource): Text(resource)
+                    case .verbatim(let text): Text(verbatim: text)
+                    }
+                }
+                .wrapsFully()
+                .accessibilityIdentifier("toolbox-notice-\(notice.id)")
             }
         } header: {
             Text("\(edition.shortName) notices")
@@ -361,7 +607,7 @@ private struct ToolboxChecklistSection: View {
     let store: ComiketChecklistStore
 
     private var items: [ComiketChecklistItem] {
-        ComiketChecklistCatalog.items
+        store.items
     }
 
     var body: some View {
@@ -416,7 +662,7 @@ private struct ToolboxChecklistSection: View {
     }
 }
 
-private struct ToolboxResourceRow: View {
+struct ToolboxResourceRow: View {
     let resource: ComiketToolboxResource
 
     var body: some View {

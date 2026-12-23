@@ -93,6 +93,9 @@ struct ComiketToolboxResource: Identifiable, Sendable {
     let searchTerms: String
     /// The Comiket this link is specific to, or `nil` for links that apply to every event.
     let eventNumber: Int?
+    /// The season this link is for, or `nil` for links that apply all year:
+    /// heatstroke guidance has no place in the December list.
+    let season: ComiketSeason?
 
     func matches(_ query: String) -> Bool {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -120,42 +123,142 @@ struct ComiketToolboxSection: Identifiable, Sendable {
 }
 
 struct ComiketToolboxNotice: Identifiable, Sendable {
+    /// The app's own copy, or text that the event layer carries in the
+    /// person's language already.
+    enum Content: Sendable {
+        case localized(LocalizedStringResource)
+        case verbatim(String)
+    }
+
     let id: String
-    let text: LocalizedStringResource
+    let text: Content
 }
 
 enum C108ToolboxNoticeCatalog {
     static let notices: [ComiketToolboxNotice] = [
         ComiketToolboxNotice(
             id: "station-crowding",
-            text:
+            text: .localized(
                 "Expect severe crowding and possible entry controls at Kokusai-tenjijo and Tokyo Big Sight stations from about 13:00 to 18:00. Leave extra time."
+            )
         ),
         ComiketToolboxNotice(
             id: "east-galleria",
-            text:
+            text: .localized(
                 "Some passages on levels 1 and 2 of the East Exhibition Hall Galleria are narrowed. Watch your footing."
+            )
         ),
         ComiketToolboxNotice(
             id: "closed-halls",
-            text: "East Halls 4–6 are closed for renovation."
+            text: .localized("East Halls 4–6 are closed for renovation.")
         ),
         ComiketToolboxNotice(
             id: "east-drinks",
-            text: "There is no convenience store in the East area. Get drinks before entering."
+            text: .localized("There is no convenience store in the East area. Get drinks before entering.")
         ),
         ComiketToolboxNotice(
             id: "admission",
-            text: "Admission requires a ticket or wristband. Only PM wristbands are sold on-site."
+            text: .localized("Admission requires a ticket or wristband. Only PM wristbands are sold on-site.")
         ),
     ]
 }
 
-struct ComiketToolboxEventDay: Sendable {
+/// What is different or easy to miss at C109, from the committee's entry
+/// page, event overview, catalog notes and international ticket guide
+/// (`docs/comiket-toolbox-sources.md`). An event layer with a `notices`
+/// member replaces this list (`ComiketLayerNotices`).
+enum C109ToolboxNoticeCatalog {
+    static let notices: [ComiketToolboxNotice] = [
+        ComiketToolboxNotice(
+            id: "three-days",
+            text: .localized(
+                LocalizedStringResource(
+                    "C109 runs for three days: December 29, 30, and 31. Check which day each circle attends.",
+                    table: "Profile"
+                )
+            )
+        ),
+        ComiketToolboxNotice(
+            id: "admission",
+            text: .localized("Admission requires a ticket or wristband. Only PM wristbands are sold on-site.")
+        ),
+        ComiketToolboxNotice(
+            id: "pm-west-south",
+            text: .localized(
+                LocalizedStringResource(
+                    "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza from about 12:30.",
+                    table: "Profile"
+                )
+            )
+        ),
+        ComiketToolboxNotice(
+            id: "east-ticket-after-noon",
+            text: .localized(
+                LocalizedStringResource(
+                    "From 12:00, holders of an East Early Entry ticket also enter from the West and South side.",
+                    table: "Profile"
+                )
+            )
+        ),
+        ComiketToolboxNotice(
+            id: "qr-exchange-moved",
+            text: .localized(
+                LocalizedStringResource(
+                    "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is open from 08:00 to 12:30.",
+                    table: "Profile"
+                )
+            )
+        ),
+        ComiketToolboxNotice(
+            id: "last-day-hours",
+            text: .localized(
+                LocalizedStringResource(
+                    "On the last day, December 31, corporate booths and cosplay areas close at 16:00.",
+                    table: "Profile"
+                )
+            )
+        ),
+        ComiketToolboxNotice(
+            id: "closed-halls",
+            text: .localized(
+                LocalizedStringResource(
+                    "East Halls 4–6 are closed for renovation. Circles are in East 1–3 and 7, West 1–2, and South 1–2.",
+                    table: "Profile"
+                )
+            )
+        ),
+        ComiketToolboxNotice(
+            id: "east-drinks",
+            text: .localized("There is no convenience store in the East area. Get drinks before entering.")
+        ),
+    ]
+}
+
+/// Summer or winter Comiket. Since C99, odd numbers are the December events.
+enum ComiketSeason: Sendable {
+    case summer
+    case winter
+
+    init(eventNumber: Int) {
+        self = eventNumber >= 99 && !eventNumber.isMultiple(of: 2) ? .winter : .summer
+    }
+}
+
+struct ComiketToolboxEventDay: Sendable, Equatable, Identifiable {
     let day: Int
     let year: Int
     let month: Int
     let date: Int
+
+    var id: Int { day }
+
+    /// Noon of the day in Tokyo, for showing its date.
+    var noon: Date? {
+        let calendar = ComiketEventReminderCatalog.tokyoCalendar
+        return calendar.date(
+            from: DateComponents(timeZone: calendar.timeZone, year: year, month: month, day: date, hour: 12)
+        )
+    }
 }
 
 /// The event-specific part of the Toolbox for one Comiket.
@@ -168,6 +271,16 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
     let days: [ComiketToolboxEventDay]
     let notices: [ComiketToolboxNotice]
     let reminderScheduleURL: URL
+    /// The moments reminders can be set for, with the times the app knew at
+    /// release. `ComiketEntrySchedule` replaces the entry times with the
+    /// event layer's.
+    let milestones: [ComiketReminderMilestone]
+    /// The ticket types in the app's own words, for the Tickets and Entry
+    /// page. Empty for an edition without that page.
+    let tickets: [ComiketToolboxTicket]
+    let hours: [ComiketToolboxHours]
+    /// The ids of the official links that the Tickets and Entry page repeats.
+    let entryResourceIDs: [String]
     /// When the notices were last checked against official posts.
     let verifiedAt: Date
     /// After this instant the edition's notices, reminders, and links no longer apply.
@@ -175,6 +288,28 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
 
     var id: Int { eventNumber }
     var shortName: String { "C\(eventNumber)" }
+    var season: ComiketSeason { ComiketSeason(eventNumber: eventNumber) }
+
+    /// The notices that the event layer carries for this Comiket, or nil
+    /// when it carries none.
+    @MainActor
+    func servedNotices(
+        layer: EventLayer?,
+        language: String = ComiketEntrySchedule.displayLanguage
+    ) -> [ComiketToolboxNotice]? {
+        guard let layer, layer.comiketNo == eventNumber else { return nil }
+        return ComiketLayerNotices.notices(in: layer, language: language)
+    }
+
+    /// The notices to show: the event layer's when it carries any, so a
+    /// change after release needs no app update, and the edition's otherwise.
+    @MainActor
+    func resolvedNotices(
+        layer: EventLayer?,
+        language: String = ComiketEntrySchedule.displayLanguage
+    ) -> [ComiketToolboxNotice] {
+        servedNotices(layer: layer, language: language) ?? notices
+    }
 
     func applies(at now: Date) -> Bool {
         now < validUntil
@@ -190,12 +325,131 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
         reminderScheduleURL: URL(
             string: "https://www.comiket.co.jp/info-a/TAFO/C108TAFO/ticket.html"
         )!,
+        milestones: [
+            ComiketReminderMilestone(kind: .earlyEntry, time: ComiketClockTime(10, 30)),
+            ComiketReminderMilestone(kind: .amEntry, time: ComiketClockTime(11)),
+            ComiketReminderMilestone(kind: .pmEntry, time: ComiketClockTime(12, 30)),
+            ComiketReminderMilestone(kind: .circleClose, time: ComiketClockTime(16)),
+        ],
+        tickets: [],
+        hours: [],
+        entryResourceIDs: [],
         verifiedAt: tokyoDate(year: 2026, month: 8, day: 13, hour: 12),
         // The day after the last event day, so the content stays up through closing.
         validUntil: tokyoDate(year: 2026, month: 8, day: 17, hour: 0)
     )
 
-    static let all: [ComiketToolboxEdition] = [.c108]
+    /// C109: three days, December 29 to 31, 2026. Times and places are the
+    /// committee's, from the entry page (`C109EntryTicket2.html`, read
+    /// 2026-12-24), the event overview and the catalog notes, pages 5, 18
+    /// and 19.
+    static let c109 = ComiketToolboxEdition(
+        eventNumber: 109,
+        days: [
+            ComiketToolboxEventDay(day: 1, year: 2026, month: 12, date: 29),
+            ComiketToolboxEventDay(day: 2, year: 2026, month: 12, date: 30),
+            ComiketToolboxEventDay(day: 3, year: 2026, month: 12, date: 31),
+        ],
+        notices: C109ToolboxNoticeCatalog.notices,
+        reminderScheduleURL: URL(
+            string: "https://www.comiket.co.jp/info-a/C109/C109EntryTicket2.html"
+        )!,
+        milestones: [
+            ComiketReminderMilestone(kind: .reception, time: ComiketClockTime(8)),
+            ComiketReminderMilestone(
+                kind: .earlyEntry,
+                time: ComiketClockTime(10, 30),
+                layerTicketIDs: ["early-east", "early-ws"]
+            ),
+            ComiketReminderMilestone(kind: .amEntry, time: ComiketClockTime(11), layerTicketIDs: ["am"]),
+            ComiketReminderMilestone(kind: .pmEntry, time: ComiketClockTime(12, 30), layerTicketIDs: ["pm"]),
+            ComiketReminderMilestone(kind: .circleClose, time: ComiketClockTime(16)),
+            ComiketReminderMilestone(
+                kind: .corporateClose,
+                time: ComiketClockTime(17),
+                timeByDay: [3: ComiketClockTime(16)]
+            ),
+        ],
+        tickets: [
+            ComiketToolboxTicket(
+                id: "early-east",
+                name: LocalizedStringResource("Early Entry (East)", table: "Profile"),
+                entryTime: ComiketClockTime(10, 30),
+                detail: LocalizedStringResource(
+                    "Reception from 08:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband and your photo ID is checked. From 12:00, enter from the West and South side.",
+                    table: "Profile"
+                )
+            ),
+            ComiketToolboxTicket(
+                id: "early-ws",
+                name: LocalizedStringResource("Early Entry (West/South)", table: "Profile"),
+                entryTime: ComiketClockTime(10, 30),
+                detail: LocalizedStringResource(
+                    "Reception from 08:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband and your photo ID is checked.",
+                    table: "Profile"
+                )
+            ),
+            ComiketToolboxTicket(
+                id: "cos-early",
+                name: LocalizedStringResource("Changing Room Early Entry", table: "Profile"),
+                entryTime: ComiketClockTime(11),
+                detail: LocalizedStringResource(
+                    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area. Entry to the halls starts at about 11:00.",
+                    table: "Profile"
+                )
+            ),
+            ComiketToolboxTicket(
+                id: "am",
+                name: LocalizedStringResource("AM Entry", table: "Profile"),
+                entryTime: ComiketClockTime(11),
+                detail: LocalizedStringResource(
+                    "No reception. Join the East or the West waiting line; the committee suggests arriving from 07:00. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30.",
+                    table: "Profile"
+                )
+            ),
+            ComiketToolboxTicket(
+                id: "pm",
+                name: LocalizedStringResource("PM Entry", table: "Profile"),
+                entryTime: ComiketClockTime(12, 30),
+                isApproximate: true,
+                detail: LocalizedStringResource(
+                    "Starts after AM Entry has finished, from the West and South side only. On-site wristbands are sold on level 2 of the Entrance Plaza.",
+                    table: "Profile"
+                )
+            ),
+        ],
+        hours: [
+            ComiketToolboxHours(
+                id: "circles",
+                title: LocalizedStringResource("Circle spaces", table: "Profile"),
+                opens: ComiketClockTime(10, 30),
+                closes: ComiketClockTime(16)
+            ),
+            ComiketToolboxHours(
+                id: "corporate",
+                title: LocalizedStringResource("Corporate booths", table: "Profile"),
+                opens: ComiketClockTime(10, 30),
+                closes: ComiketClockTime(17),
+                closesByDay: [3: ComiketClockTime(16)]
+            ),
+        ],
+        entryResourceIDs: ["c109-entry", "c109-tickets-english", "c109-notes"],
+        verifiedAt: tokyoDate(year: 2026, month: 12, day: 24, hour: 12),
+        // The day after the last event day, so the content stays up through closing.
+        validUntil: tokyoDate(year: 2027, month: 1, day: 1, hour: 0)
+    )
+
+    /// Newest first: without a selected event, `current` takes the first
+    /// that is still valid.
+    static let all: [ComiketToolboxEdition] = [.c109, .c108]
+
+    /// The Comiket whose edition the Toolbox shows for the open catalog. A
+    /// build with the Test Build tools follows the event layer preview, so
+    /// the C109 pages can be checked over the demo catalog.
+    @MainActor
+    static func eventNumber(forCatalog eventNumber: Int?) -> Int? {
+        eventNumber.map { EventLayerComiket.number(forCatalog: $0) }
+    }
 
     /// Whether a Comiket held on `days` is over at `now`: its last day has
     /// ended in Tokyo. A Comiket without known days is not over, so the
@@ -219,7 +473,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
     /// Without a selected event, the newest edition that is still valid is used.
     static func current(
         forEventNumber eventNumber: Int?,
-        now: Date = Date()
+        now: Date = EventClock.now
     ) -> ComiketToolboxEdition? {
         all.first { edition in
             (eventNumber == nil || edition.eventNumber == eventNumber) && edition.applies(at: now)
@@ -321,6 +575,17 @@ enum ComiketToolboxCatalog {
             eventNumber: 108
         ),
         resource(
+            "c109-overview",
+            .planning,
+            LocalizedStringResource("C109 event overview", table: "Profile"),
+            "Dates, hours, halls, transport guidance, and event-specific changes.",
+            .comiket,
+            "calendar-days",
+            "https://www.comiket.co.jp/info-a/C109/C109Info.html",
+            "開催概要 時間 ホール 日程 交通 3日間 三日間",
+            eventNumber: 109
+        ),
+        resource(
             "c108-entry",
             .planning,
             "Admission and wristbands",
@@ -332,6 +597,17 @@ enum ComiketToolboxCatalog {
             eventNumber: 108
         ),
         resource(
+            "c109-entry",
+            .planning,
+            "Admission and wristbands",
+            "Entry types, required credentials, exchange times, and admission schedule.",
+            .comiket,
+            "door-open",
+            "https://www.comiket.co.jp/info-a/C109/C109EntryTicket2.html",
+            "ticket チケット リストバンド 入場 午前 午後 アーリー 更衣室先行",
+            eventNumber: 109
+        ),
+        resource(
             "c108-notes",
             .planning,
             "Catalog rules and notices (PDF)",
@@ -341,6 +617,17 @@ enum ComiketToolboxCatalog {
             "https://www.comiket.co.jp/info-a/C108/C108CtlgNotes.pdf",
             "catalog notes rules 諸注意 カタログ ルール 禁止事項 pdf",
             eventNumber: 108
+        ),
+        resource(
+            "c109-notes",
+            .planning,
+            "Catalog rules and notices (PDF)",
+            "The full official rules and event-day notes participants are expected to read.",
+            .comiket,
+            "file-text",
+            "https://www.comiket.co.jp/info-a/C109/C109CtlgNotes.pdf",
+            "catalog notes rules 諸注意 カタログ ルール 禁止事項 pdf",
+            eventNumber: 109
         ),
         resource(
             "beginner-guide",
@@ -374,6 +661,17 @@ enum ComiketToolboxCatalog {
             eventNumber: 108
         ),
         resource(
+            "c109-circle-maps",
+            .planning,
+            LocalizedStringResource("Official C109 circle maps", table: "Profile"),
+            "Download the official hall and circle-space maps for offline reference.",
+            .comiket,
+            "map",
+            "https://www.comiket.co.jp/info-a/C109/C109CtlgMap.html",
+            "地図 map offline pdf サークルスペース ホール",
+            eventNumber: 109
+        ),
+        resource(
             "c108-food",
             .venue,
             "C108 food and drink",
@@ -383,6 +681,17 @@ enum ComiketToolboxCatalog {
             "https://www.comiket.co.jp/info-a/C108/C108Food.html",
             "food drink restaurant convenience store フード 飲食 コンビニ 水分",
             eventNumber: 108
+        ),
+        resource(
+            "c109-food",
+            .venue,
+            LocalizedStringResource("C109 food and drink", table: "Profile"),
+            "Current catering, restaurant, shop, and drink availability by area.",
+            .comiket,
+            "shopping-cart",
+            "https://www.comiket.co.jp/info-a/C109/C109Food.html",
+            "food drink restaurant convenience store フード 飲食 コンビニ ケータリング",
+            eventNumber: 109
         ),
         resource(
             "big-sight-floor-maps",
@@ -525,7 +834,8 @@ enum ComiketToolboxCatalog {
             .comiket,
             "briefcase-medical",
             "https://www.comiket.co.jp/info-a/Heatstroke.html",
-            "heat heatstroke hydration cooling 熱中症 水分 塩分 冷却 休憩"
+            "heat heatstroke hydration cooling 熱中症 水分 塩分 冷却 休憩",
+            season: .summer
         ),
         resource(
             "jma-tokyo-weather",
@@ -545,7 +855,8 @@ enum ComiketToolboxCatalog {
             .publicAgency,
             "triangle-alert",
             "https://www.wbgt.env.go.jp/sp/wbgt_data.php?region=03&tab=td",
-            "wbgt heat alert 暑さ指数 環境省 熱中症警戒アラート"
+            "wbgt heat alert 暑さ指数 環境省 熱中症警戒アラート",
+            season: .summer
         ),
         resource(
             "big-sight-first-aid",
@@ -567,6 +878,45 @@ enum ComiketToolboxCatalog {
             "https://www.comiket.co.jp/info-a/TAFO/C108TAFO/index.html",
             "english overseas foreign international 英語 海外 参加",
             eventNumber: 108
+        ),
+        resource(
+            "c109-international",
+            .international,
+            LocalizedStringResource("C109 international participant guide", table: "Profile"),
+            "English admission, cosplay, hall, genre, and visitor information.",
+            .comiket,
+            "globe",
+            "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/index.html",
+            "english overseas foreign international 英語 海外 参加",
+            eventNumber: 109
+        ),
+        resource(
+            "c109-tickets-english",
+            .international,
+            LocalizedStringResource("C109 tickets in English", table: "Profile"),
+            LocalizedStringResource(
+                "How overseas visitors buy, exchange, and use e-tickets.",
+                table: "Profile"
+            ),
+            .comiket,
+            "door-open",
+            "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html",
+            "english ticket e-ticket eplus qr exchange overseas 英語 チケット 引換",
+            eventNumber: 109
+        ),
+        resource(
+            "c109-international-map",
+            .international,
+            LocalizedStringResource("C109 International Information Map (PDF)", table: "Profile"),
+            LocalizedStringResource(
+                "The official English map of entrances, waiting lines, and routes.",
+                table: "Profile"
+            ),
+            .comiket,
+            "map",
+            "https://www.comiket.co.jp/info-a/TAFO/C109TAFO/C109_InternationalMap.pdf",
+            "english map entrance waiting line route 英語 地図 入場 待機列 pdf",
+            eventNumber: 109
         ),
         resource(
             "beginner-guide-zh-hans",
@@ -599,14 +949,16 @@ enum ComiketToolboxCatalog {
     }
 
     /// Sections that apply to `edition`. Edition-specific links are left out when
-    /// they belong to another event or when no edition is valid.
+    /// they belong to another event or when no edition is valid, and seasonal
+    /// links when the edition is of the other season.
     static func sections(
         for edition: ComiketToolboxEdition?,
         matching query: String = ""
     ) -> [ComiketToolboxSection] {
         sections(matching: query).compactMap { section in
             let applicable = section.resources.filter { resource in
-                resource.eventNumber == nil || resource.eventNumber == edition?.eventNumber
+                (resource.eventNumber == nil || resource.eventNumber == edition?.eventNumber)
+                    && (resource.season == nil || edition == nil || resource.season == edition?.season)
             }
             return applicable.isEmpty
                 ? nil
@@ -623,7 +975,8 @@ enum ComiketToolboxCatalog {
         _ icon: String,
         _ url: String,
         _ searchTerms: String,
-        eventNumber: Int? = nil
+        eventNumber: Int? = nil,
+        season: ComiketSeason? = nil
     ) -> ComiketToolboxResource {
         let resourceURL = makeURL(url)
         // The authority label tells people whose word a link is, so it must match the host.
@@ -640,8 +993,14 @@ enum ComiketToolboxCatalog {
             icon: icon,
             url: resourceURL,
             searchTerms: searchTerms,
-            eventNumber: eventNumber
+            eventNumber: eventNumber,
+            season: season
         )
+    }
+
+    /// The links with `ids`, in that order.
+    static func resources(ids: [String]) -> [ComiketToolboxResource] {
+        ids.compactMap { id in resources.first { $0.id == id } }
     }
 
     private static func makeURL(_ value: String) -> URL {
@@ -660,6 +1019,23 @@ struct ComiketChecklistItem: Identifiable, Sendable {
 }
 
 enum ComiketChecklistCatalog {
+    /// The checklist of a Comiket: the December list packs for the cold
+    /// outdoor queue where the August list packs for the heat.
+    static func items(eventNumber: Int) -> [ComiketChecklistItem] {
+        guard ComiketSeason(eventNumber: eventNumber) == .winter else { return items }
+        return items.map { $0.id == "heat" ? cold : $0 }
+    }
+
+    static let cold = ComiketChecklistItem(
+        id: "cold",
+        title: LocalizedStringResource("Cold protection", table: "Profile"),
+        detail: LocalizedStringResource(
+            "Dress in layers and pack gloves and hand warmers for the outdoor queue.",
+            table: "Profile"
+        ),
+        icon: "triangle-alert"
+    )
+
     static let items: [ComiketChecklistItem] = [
         item(
             "admission", "Ticket or wristband", "Check the correct day and entry type.", "door-open"
@@ -716,6 +1092,7 @@ final class ComiketChecklistStore {
     }
 
     let eventNumber: Int
+    let items: [ComiketChecklistItem]
     private let defaults: UserDefaults
     private let completedKey: String
     private(set) var completedIDs: Set<String>
@@ -723,14 +1100,15 @@ final class ComiketChecklistStore {
     init(eventNumber: Int, defaults: UserDefaults = .standard) {
         self.eventNumber = eventNumber
         self.defaults = defaults
+        items = ComiketChecklistCatalog.items(eventNumber: eventNumber)
         completedKey = Self.completedKey(eventNumber: eventNumber)
-        let knownIDs = Set(ComiketChecklistCatalog.items.map(\.id))
+        let knownIDs = Set(items.map(\.id))
         let storedIDs = Set(defaults.stringArray(forKey: completedKey) ?? [])
         completedIDs = storedIDs.intersection(knownIDs)
     }
 
     var completedCount: Int { completedIDs.count }
-    var totalCount: Int { ComiketChecklistCatalog.items.count }
+    var totalCount: Int { items.count }
 
     func isCompleted(_ item: ComiketChecklistItem) -> Bool {
         completedIDs.contains(item.id)
