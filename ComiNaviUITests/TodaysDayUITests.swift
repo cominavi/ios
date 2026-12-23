@@ -14,13 +14,9 @@ final class TodaysDayUITests: XCTestCase {
 
     @MainActor
     func testAnEventDayOpensOnItsOwnDayAndAManualChoiceStays() throws {
-        // Day 1 first, so the run starts from the same state every time:
-        // the last run left Day 2 as the day that was taken.
-        var app = launchExplore(at: "2024-08-11T09:00")
-        assertDay(1, in: app, "11 August is Day 1")
-
-        app = launchExplore(at: "2024-08-12T09:00")
-        assertDay(2, in: app, "The day last viewed was Day 1, and 12 August is Day 2")
+        // A demo launch starts from the first-run day, which is Day 1.
+        let app = launchExplore(at: "2024-08-12T09:00")
+        assertDay(2, in: app, "12 August is Day 2")
 
         // The person looks at Day 1. A return to the app keeps it.
         app.buttons["global-event-day-toolbar-button"].tap()
@@ -35,10 +31,12 @@ final class TodaysDayUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         assertDay(1, in: app, "A return on the same date keeps the chosen day")
+    }
 
-        // So does a relaunch on that date.
-        app = launchExplore(at: "2024-08-12T15:00")
-        assertDay(1, in: app, "A relaunch on the same date keeps the chosen day")
+    @MainActor
+    func testADateOutsideTheEventOpensOnTheFirstRunDay() throws {
+        let app = launchExplore(at: "2024-08-13T09:00")
+        assertDay(1, in: app, "13 August is after the event")
     }
 
     @MainActor

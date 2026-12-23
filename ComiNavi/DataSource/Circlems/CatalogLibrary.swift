@@ -781,10 +781,15 @@ final class CatalogLibrary {
         return today
     }
 
-    /// Uses up today's day without choosing it. A shared location link
-    /// shows its own day; a return to the app must not then replace that
-    /// day with today's.
-    func keepCurrentDayToday(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) {
+    /// Remembers `day` and uses up today's day without choosing it. A
+    /// shared location link shows its own day; a return to the app must not
+    /// then replace that day with today's.
+    func keepDayToday(_ day: Int, forEventNumber eventNumber: Int, days: [UFDSchema.Day]) {
+        rememberSelectedDay(
+            day,
+            forEventNumber: eventNumber,
+            availableDayIndices: days.map(\.dayIndex)
+        )
         guard let today = Self.day(on: eventNow(), in: days) else { return }
         defaults.set(today, forKey: todaysDayTakenDefaultsKey(eventNumber: eventNumber))
     }
@@ -1019,7 +1024,7 @@ final class CatalogLibrary {
     }
 
     /// Holds the index of the last event day that `takeTodaysDay` gave or
-    /// `keepCurrentDayToday` used up.
+    /// `keepDayToday` used up.
     private func todaysDayTakenDefaultsKey(eventNumber: Int) -> String {
         "CatalogLibrary.todaysDayTaken.\(AppEnvironment.current.storageNamespace).C\(eventNumber)"
     }

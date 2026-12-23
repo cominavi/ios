@@ -105,6 +105,22 @@ final class CatalogTodaysDayTests: XCTestCase {
         XCTAssertNil(early.takeTodaysDay(forEventNumber: 109, days: Self.c109))
     }
 
+    func testADayWithItsOwnTimeZoneIsCountedInThatZone() throws {
+        let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let days = [29, 30].map { day in
+            UFDSchema.Day(
+                id: "109_\(day - 28)",
+                dayIndex: day - 28,
+                date: DateComponents(timeZone: utc, year: 2026, month: 12, day: day),
+                halls: []
+            )
+        }
+        let library = makeLibrary()
+        // 08:30 on 30 December in Japan is still 29 December in UTC.
+        try clock.set("2026-12-30T08:30:00+09:00")
+        XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: days), 1)
+    }
+
     // MARK: Once per date, then the person's choice
 
     func testTodaysDayIsTakenOnceAndAManualChoiceStaysForTheRestOfTheDate() throws {
@@ -151,8 +167,7 @@ final class CatalogTodaysDayTests: XCTestCase {
         try clock.set("2026-12-30T10:00:00+09:00")
 
         // The link showed Day 3, and then the scene became active.
-        library.keepCurrentDayToday(forEventNumber: 109, days: Self.c109)
-        library.rememberSelectedDay(3, forEventNumber: 109, availableDayIndices: [1, 2, 3])
+        library.keepDayToday(3, forEventNumber: 109, days: Self.c109)
         XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
         XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 3)
 
@@ -166,19 +181,23 @@ final class CatalogTodaysDayTests: XCTestCase {
         try clock.set("2026-12-30T10:00:00+09:00")
 
         // A cold launch from the link: the catalog opens on today's day,
-        // then the link shows Day 1.
+        // then the link shows Day 1. The view reports no day change then
+        // (it started on Day 1), so the link's day is remembered without it.
         XCTAssertEqual(library.dayToOpen(forEventNumber: 109, days: Self.c109), 2)
-        library.keepCurrentDayToday(forEventNumber: 109, days: Self.c109)
-        library.rememberSelectedDay(1, forEventNumber: 109, availableDayIndices: [1, 2, 3])
+        library.keepDayToday(1, forEventNumber: 109, days: Self.c109)
         XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
-        XCTAssertEqual(library.dayToOpen(forEventNumber: 109, days: Self.c109), 1)
+        XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 1)
     }
 
     func testASharedLocationOutsideTheEventDoesNotUseUpADay() throws {
         let library = makeLibrary()
         try clock.set("2026-12-28T20:00:00+09:00")
-        library.keepCurrentDayToday(forEventNumber: 109, days: Self.c109)
+        library.keepDayToday(3, forEventNumber: 109, days: Self.c109)
         XCTAssertNil(defaults.object(forKey: Self.takenKey(109)))
+        XCTAssertEqual(library.dayToOpen(forEventNumber: 109, days: Self.c109), 3)
+        // A day that the catalog does not have is not remembered.
+        library.keepDayToday(4, forEventNumber: 109, days: Self.c109)
+        XCTAssertEqual(library.dayToOpen(forEventNumber: 109, days: Self.c109), 3)
 
         try clock.set("2026-12-29T07:00:00+09:00")
         XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
@@ -195,7 +214,7 @@ final class CatalogTodaysDayTests: XCTestCase {
             try clock.set(moment)
             XCTAssertNil(library.takeTodaysDay(forEventNumber: 108, days: Self.c108), moment)
             XCTAssertEqual(library.dayToOpen(forEventNumber: 108, days: Self.c108), 2, moment)
-            library.keepCurrentDayToday(forEventNumber: 108, days: Self.c108)
+            library.keepDayToday(2, forEventNumber: 108, days: Self.c108)
         }
         let after = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("CatalogLibrary.") }
         XCTAssertEqual(
