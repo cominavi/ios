@@ -292,6 +292,15 @@ struct SharedPlansScreen: View {
                 try? await store.refreshMembers(planID: plan.id)
             }
         }
+        // A Join that waited for the network and was then refused has no
+        // sheet left to say so.
+        .onChange(of: store.unreportedJoinRefusal, initial: true) {
+            guard let refusal = store.takeUnreportedJoinRefusal() else { return }
+            AppToast.showError(
+                String(localized: "Couldn't join the plan", table: "SharedPlans", comment: "Toast when a plan refused a Join that had waited for the network"),
+                subtitle: refusal.message
+            )
+        }
         .onChange(of: store.issueMessage) { _, message in
             guard let message else { return }
             AppToast.showError(

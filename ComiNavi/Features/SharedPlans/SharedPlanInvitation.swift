@@ -4,9 +4,7 @@ import Security
 
 enum SharedPlanInvitationLink {
     static func token(from url: URL) -> String? {
-        guard url.query == nil,
-              url.fragment == nil,
-              url.user == nil,
+        guard url.user == nil,
               url.password == nil,
               url.port == nil
         else { return nil }
@@ -14,11 +12,15 @@ enum SharedPlanInvitationLink {
         let token: String?
         switch url.scheme?.lowercased() {
         case "https" where url.host?.lowercased() == "cominavi.net":
+            // Messengers and browsers add tracking parameters and fragments
+            // (`?fbclid=…`) to a shared link. The invitation is the path.
             let components = url.pathComponents.filter { $0 != "/" }
             token = components.count == 2 && components[0] == "join"
                 ? components[1]
                 : nil
         case "cominavi" where url.host?.lowercased() == "join":
+            // Only the invitation page's own button writes this form.
+            guard url.query == nil, url.fragment == nil else { return nil }
             let components = url.pathComponents.filter { $0 != "/" }
             token = components.count == 1 ? components[0] : nil
         default:
@@ -86,6 +88,89 @@ enum SharedPlanInvitationFailurePolicy {
             return [.invalidInvite, .removedMember, .membershipRevoked].contains(error)
         }
         return false
+    }
+}
+
+/// Why the service refused a Join for good. A request that only waits for
+/// the network is no refusal.
+enum SharedPlanJoinRefusal: Equatable, Sendable {
+    /// The plan has the most people it can hold.
+    case planFull
+    /// The owner removed this person; only the owner can add them back.
+    case removed
+    /// The link expired, was stopped, or its plan was archived.
+    case linkUnavailable
+    /// Anything else, with the text to show.
+    case other(String)
+
+    init(_ error: Error) {
+        if case CominaviServiceError.server(let code, _, let status) = error {
+            switch code {
+            case "member_limit":
+                self = .planFull
+            case "plan_membership_revoked":
+                self = .removed
+            case "invitation_unavailable":
+                self = .linkUnavailable
+            default:
+                self = [404, 410].contains(status) ? .linkUnavailable : .other(error.localizedDescription)
+            }
+            return
+        }
+        switch error as? SharedPlanError {
+        case .removedMember?, .membershipRevoked?:
+            self = .removed
+        case .invalidInvite?:
+            self = .linkUnavailable
+        default:
+            self = .other(error.localizedDescription)
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .planFull:
+            String(localized: "This plan is full (\(SharedPlanInviteLink.memberLimit) people).", table: "SharedPlans", comment: "Footer when a plan has the most people it can hold")
+        case .removed:
+            SharedPlanError.removedMember.localizedDescription
+        case .linkUnavailable:
+            String(localized: "This link doesn't work anymore", table: "SharedPlans", comment: "Join sheet title for an expired or stopped link")
+        case .other(let message):
+            message
+        }
+    }
+}
+
+/// What became of one tap on Join.
+enum SharedPlanJoinOutcome: Equatable, Sendable {
+    /// The service admitted you and the plan is on this device.
+    case joined(planID: String)
+    /// The request is saved and is sent when the connection returns.
+    case waiting
+    case refused(SharedPlanJoinRefusal)
+}
+
+/// Which ways of leaving the Join sheet drop the link it shows (§5.15).
+enum SharedPlanJoinDismissal {
+    enum Stage: Equatable {
+        case paste, checking, couldNotCheck, ready, unavailable
+    }
+
+    /// Not Now, Cancel and OK always drop the link. A swipe down drops it
+    /// only when the sheet could have let you join: while the link is
+    /// still being checked, could not be checked, or needs you to sign in
+    /// first, the swipe is not an answer, and the link is what offers
+    /// Google sign-in to someone without Circle.ms.
+    static func dropsInvitation(stage: Stage, isSignedIn: Bool, declined: Bool) -> Bool {
+        if declined { return true }
+        switch stage {
+        case .checking, .couldNotCheck:
+            return false
+        case .ready:
+            return isSignedIn
+        case .paste, .unavailable:
+            return true
+        }
     }
 }
 

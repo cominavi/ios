@@ -70,6 +70,10 @@ These launch arguments change a scenario for Profile work:
   as if the iPhone were offline, so screens show what they say when the plan
   list can't be fetched, for example Delete Account's "Your plans couldn't
   be checked just now."
+- `-cominavi-scenario-join full|removed|stopped|offline` (with the `invite`
+  scenario) decides what Join does after the sheet has shown the plan: the
+  plan is full, the owner removed Mika, the link was stopped, or the request
+  never reaches the service ("You join the plan when you're back online").
 - `-cominavi-notifications authorized|denied|not-determined` makes
   Notification Settings report that system permission instead of asking the
   simulator.

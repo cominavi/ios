@@ -2,7 +2,9 @@ import SwiftUI
 
 /// Joining a plan (design §5.15): from a link someone shared, or from a link
 /// pasted into Join with an Invite Link. The sheet shows the plan and who you join
-/// as, and Join lands you in the plan.
+/// as. Join sends the request and waits for the answer: the plan opens, the
+/// sheet says why the plan refused you, or, with no connection, a toast says
+/// you join when you're back online.
 struct SharedPlanJoinSheet: View {
     enum Source {
         /// A link opened the app; the token is already in the inbox.
@@ -29,6 +31,9 @@ struct SharedPlanJoinSheet: View {
     @State private var joinIssue: String?
     /// Set when leaving must not drop the invitation: signing in, or joined.
     @State private var keepsInvitation = false
+    /// Not Now, Cancel or OK: the person said no to this link. A swipe down
+    /// says so only where Join was on offer (`SharedPlanJoinDismissal`).
+    @State private var declined = false
     /// The paste sheet put the link in the inbox and owns it.
     @State private var ownsInvitation: Bool
     @FocusState private var isFieldFocused: Bool
@@ -125,10 +130,24 @@ struct SharedPlanJoinSheet: View {
             await loadPreview()
         }
         .onDisappear {
-            // Not Now, a swipe down and OK all leave the invitation behind.
-            if ownsInvitation, !keepsInvitation {
-                invitationInbox.clear()
-            }
+            guard ownsInvitation, !keepsInvitation,
+                  SharedPlanJoinDismissal.dropsInvitation(
+                      stage: dismissalStage,
+                      isSignedIn: signedInProfile != nil,
+                      declined: declined
+                  )
+            else { return }
+            invitationInbox.clear()
+        }
+    }
+
+    private var dismissalStage: SharedPlanJoinDismissal.Stage {
+        switch phase {
+        case .paste: .paste
+        case .loading: .checking
+        case .ready: .ready
+        case .unavailable: .unavailable
+        case .couldNotCheck: .couldNotCheck
         }
     }
 
@@ -298,6 +317,7 @@ struct SharedPlanJoinSheet: View {
                 SharedPlanPrimaryButton(
                     title: String(localized: "OK", table: "SharedPlans", comment: "Button")
                 ) {
+                    declined = true
                     dismiss()
                 }
             case .couldNotCheck:
@@ -321,6 +341,7 @@ struct SharedPlanJoinSheet: View {
 
     private func secondaryButton(_ title: Text) -> some View {
         Button {
+            declined = true
             dismiss()
         } label: {
             title
@@ -345,8 +366,9 @@ struct SharedPlanJoinSheet: View {
                 return
             }
             if let profile = signedInProfile,
-               AppData.sharedPlanStore(for: profile.id).plans.contains(where: { $0.id == preview.planID })
+               await AppData.sharedPlanStore(for: profile.id).isMember(ofPlan: preview.planID)
             {
+                guard !Task.isCancelled else { return }
                 // Already in the plan: it opens instead (§5.15).
                 invitationInbox.consume(token: token)
                 keepsInvitation = true
@@ -373,13 +395,38 @@ struct SharedPlanJoinSheet: View {
         Task {
             defer { isJoining = false }
             do {
-                _ = try await AppData.sharedPlanStore(for: profile.id).acceptInvitation(token: token)
-                // The store's outbox keeps its own protected copy now.
-                invitationInbox.consume(token: token)
-                keepsInvitation = true
-                hapticFeedback?.play(.completion)
-                router.open(.plan(id: preview.planID, joinedName: preview.planName))
-                dismiss()
+                let outcome = try await AppData.sharedPlanStore(for: profile.id).joinPlan(token: token)
+                switch outcome {
+                case let .joined(planID):
+                    invitationInbox.consume(token: token)
+                    keepsInvitation = true
+                    hapticFeedback?.play(.completion)
+                    router.open(.plan(id: planID, joinedName: preview.planName))
+                    dismiss()
+                case .waiting:
+                    // The store's outbox keeps its own protected copy now,
+                    // and sends the request when the connection returns.
+                    invitationInbox.consume(token: token)
+                    keepsInvitation = true
+                    hapticFeedback?.play(.completion)
+                    AppToast.showSuccess(
+                        String(localized: "You join the plan when you're back online", table: "SharedPlans", comment: "Toast after Join when the request waits for the network"),
+                        subtitle: nil
+                    )
+                    dismiss()
+                case .refused(.linkUnavailable):
+                    // The link stopped working after the sheet checked it.
+                    invitationInbox.removePersistedCapability(token: token)
+                    phase = .unavailable
+                    hapticFeedback?.play(.error)
+                case let .refused(refusal):
+                    if refusal == .removed {
+                        // Only the owner can add you back; the link never can.
+                        invitationInbox.removePersistedCapability(token: token)
+                    }
+                    joinIssue = refusal.message
+                    hapticFeedback?.play(.error)
+                }
             } catch {
                 guard !SharedPlanErrorHandling.isCancellation(error) else { return }
                 joinIssue = error.localizedDescription

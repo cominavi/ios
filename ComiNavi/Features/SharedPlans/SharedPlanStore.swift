@@ -106,6 +106,10 @@ final class SharedPlanStore {
     private(set) var isRefreshing = false
     private(set) var isDrainingOutbox = false
     private(set) var restWriteIssues: [UUID: String] = [:]
+    /// A Join that waited for the network and that the service then refused
+    /// for good, until a screen reports it (`takeUnreportedJoinRefusal`).
+    /// The Join sheet reports the answers it waits for itself.
+    private(set) var unreportedJoinRefusal: SharedPlanJoinRefusal?
     var issueMessage: String?
     /// The last plan list fetch failed while no plan is stored, so the list
     /// is unknown, not empty: the tab says it couldn't load the plans
@@ -134,6 +138,10 @@ final class SharedPlanStore {
     /// reuses one of them.
     @ObservationIgnored private var rejectedReplicaIDs: Set<UUID> = []
     @ObservationIgnored private var outboxDrainWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Join requests whose sheet is waiting for the answer, and the answers
+    /// that arrived for them.
+    @ObservationIgnored private var awaitedJoinRequestIDs: Set<UUID> = []
+    @ObservationIgnored private var awaitedJoinOutcomes: [UUID: SharedPlanJoinOutcome] = [:]
     /// Calls waiting for the refresh under way to end.
     @ObservationIgnored private var refreshEndWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var notificationReadQueue: [String] = []
@@ -701,7 +709,16 @@ final class SharedPlanStore {
                     guard result.plan.revision >= result.receipt.resultRevision else {
                         throw SharedPlanError.persistenceFailed
                     }
-                    try await bootstrapAcceptedPlan(result.plan, removing: write)
+                    if try await holdsDocument(planID: result.plan.id) {
+                        // The service answers a second Join by a member
+                        // with success. The plan keeps the document this
+                        // device has: the edits that have not reached the
+                        // service exist only there.
+                        try await discardInvitationWrite(write)
+                    } else {
+                        try await bootstrapAcceptedPlan(result.plan, removing: write)
+                    }
+                    recordJoinOutcome(.joined(planID: result.plan.id), requestID: write.id)
                 case .revokeMember:
                     guard let userID = write.targetUserID,
                           let baseRevision = write.baseRevision
@@ -812,6 +829,7 @@ final class SharedPlanStore {
                     do {
                         try await discardInvitationWrite(write)
                         restWriteIssues[write.id] = error.localizedDescription
+                        recordJoinOutcome(.refused(SharedPlanJoinRefusal(error)), requestID: write.id)
                         continue
                     } catch {
                         restWriteIssues[write.id] = error.localizedDescription
@@ -1086,6 +1104,8 @@ final class SharedPlanStore {
         syncStatuses.removeAll()
         documents.removeAll()
         restWriteIssues.removeAll()
+        unreportedJoinRefusal = nil
+        awaitedJoinOutcomes.removeAll()
         membersByPlanID.removeAll()
         allocationMemberAuthorityPlanIDs.removeAll()
         memoDraftsByPlanID.removeAll()
@@ -1231,6 +1251,84 @@ final class SharedPlanStore {
         pendingRESTWrites.append(write)
         scheduleOutboxDrain()
         return requestID
+    }
+
+    /// Join from the sheet: saves the request, sends it, and says what
+    /// became of it, so the sheet never closes on an unknown result. On a
+    /// connection that does not answer within `patience` the result is
+    /// `.waiting`: the request stays in the outbox and is sent again.
+    func joinPlan(
+        token: String,
+        patience: Duration = .seconds(10),
+        now: Date = Date()
+    ) async throws -> SharedPlanJoinOutcome {
+        // The stored outbox must be in memory before a request joins it.
+        if !isLoaded { await load() }
+        let requestID = try await acceptInvitation(token: token, now: now)
+        awaitedJoinRequestIDs.insert(requestID)
+        await drainRESTOutbox(waitingAtMost: patience)
+        awaitedJoinRequestIDs.remove(requestID)
+        if let outcome = awaitedJoinOutcomes.removeValue(forKey: requestID) {
+            if case let .joined(planID) = outcome,
+               !plans.contains(where: { $0.id == planID }),
+               !isDrainingOutbox
+            {
+                // This device kept a copy of a plan it was removed from; the
+                // plan list brings the plan back with that copy set aside.
+                await refresh()
+            }
+            return outcome
+        }
+        if pendingRESTWrites.contains(where: { $0.id == requestID }) { return .waiting }
+        // Set aside without an answer from the service.
+        return .refused(.other(
+            restWriteIssues[requestID] ?? SharedPlanError.invalidInvite.localizedDescription
+        ))
+    }
+
+    /// Whether this person is in the plan, read from the device first. A
+    /// link opened on a cold start meets a store that has not loaded, and
+    /// its empty list would send a member through Join again.
+    func isMember(ofPlan planID: String) async -> Bool {
+        if !isLoaded { await load() }
+        return plans.contains { $0.id == planID }
+    }
+
+    /// The refusal of a Join that no sheet waited for, once.
+    func takeUnreportedJoinRefusal() -> SharedPlanJoinRefusal? {
+        defer { unreportedJoinRefusal = nil }
+        return unreportedJoinRefusal
+    }
+
+    /// This device has a document for the plan, open or stored, whatever
+    /// the plan list says.
+    private func holdsDocument(planID: String) async throws -> Bool {
+        if documents[planID] != nil || documentSnapshots[planID] != nil { return true }
+        return try await persistence.loadDocument(planID: planID) != nil
+    }
+
+    private func recordJoinOutcome(_ outcome: SharedPlanJoinOutcome, requestID: UUID) {
+        if awaitedJoinRequestIDs.contains(requestID) {
+            awaitedJoinOutcomes[requestID] = outcome
+        } else if case let .refused(refusal) = outcome {
+            unreportedJoinRefusal = refusal
+        }
+    }
+
+    /// Drains the outbox, and returns when the drain ends or `patience`
+    /// has passed, whichever is first. The drain itself is never cut short.
+    private func drainRESTOutbox(waitingAtMost patience: Duration) async {
+        let (ended, continuation) = AsyncStream.makeStream(of: Void.self)
+        Task { @MainActor [weak self] in
+            await self?.drainRESTOutbox()
+            continuation.finish()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: patience)
+            continuation.finish()
+        }
+        for await _ in ended {}
+        timer.cancel()
     }
 
     func cancelInvitationAcceptance(requestID: UUID) async throws {
