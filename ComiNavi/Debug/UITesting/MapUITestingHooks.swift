@@ -23,9 +23,11 @@ import SwiftUI
 ///   so "Loading circles…" in the circle sheet can be photographed.
 /// - `-cominavi-ui-testing-day <n>`: the event day at launch, instead of the
 ///   remembered one.
-/// - `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>`: the camera at
-///   launch, its centre and its zoom as a multiple of the campus limit
-///   (12 is table zoom), so a capture reaches any place without a pinch.
+/// - `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>[,<turn>]`: the
+///   camera at launch, its centre and its zoom as a multiple of the campus
+///   limit (12 is table zoom), so a capture reaches any place without a
+///   pinch. `<turn>` turns the map from north-up by that many degrees, or
+///   `hall`, `hall+90`, `hall+180` and `hall+270` turn it from the hall grid.
 enum MapUITestingHooks {
     // MARK: Day (hook F)
 
@@ -200,13 +202,33 @@ enum MapUITestingHooks {
         let coordinate: GeographicCoordinate
         /// A multiple of the campus limit, as `zoomFactor` in the map.
         let zoomFactor: CGFloat
+        /// The map turn: radians from north-up, or from the hall grid when
+        /// `fromHallGrid` is true.
+        var turn: CGFloat = 0
+        var fromHallGrid = false
     }
 
     /// `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>`.
     static var camera: Camera? {
         guard let value = value(of: "-cominavi-ui-testing-map-camera") else { return nil }
-        let parts = value.split(separator: ",", omittingEmptySubsequences: false)
-            .compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        var fields = value.split(separator: ",", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        var turn: CGFloat = 0
+        var fromHallGrid = false
+        if fields.count == 4 {
+            var text = fields.removeLast()
+            if text.hasPrefix("hall") {
+                fromHallGrid = true
+                text = String(text.dropFirst(4))
+                if text.hasPrefix("+") { text.removeFirst() }
+                if text.isEmpty { text = "0" }
+            }
+            guard let degrees = Double(text), degrees.isFinite else {
+                invalid("-cominavi-ui-testing-map-camera", value)
+            }
+            turn = CGFloat(degrees * .pi / 180)
+        }
+        let parts = fields.compactMap { Double($0) }
         guard parts.count == 3, parts.allSatisfy(\.isFinite),
             (-90...90).contains(parts[0]), (-180...180).contains(parts[1]), parts[2] >= 1
         else {
@@ -214,7 +236,9 @@ enum MapUITestingHooks {
         }
         return Camera(
             coordinate: GeographicCoordinate(latitude: parts[0], longitude: parts[1]),
-            zoomFactor: CGFloat(parts[2])
+            zoomFactor: CGFloat(parts[2]),
+            turn: turn,
+            fromHallGrid: fromHallGrid
         )
     }
 

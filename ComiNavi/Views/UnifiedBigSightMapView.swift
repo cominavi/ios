@@ -3490,7 +3490,7 @@ final class UnifiedBigSightScene: SKScene {
                     animateCamera(
                         position: UnifiedMapProjection.scenePoint(fromCampus: campusPoint),
                         scale: minimumCameraScale / camera.zoomFactor,
-                        rotation: 0,
+                        rotation: (camera.fromHallGrid ? gridAlignedCameraRotation : 0) + camera.turn,
                         animated: false,
                         updatesSemanticScope: true
                     )

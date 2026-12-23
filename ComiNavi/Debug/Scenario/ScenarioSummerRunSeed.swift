@@ -29,7 +29,7 @@ extension ScenarioSeed {
     static let summerRun = ScenarioPlanSeed(
         key: "S",
         id: ScenarioID.lowercaseUUID("plan:S"),
-        name: "Summer Run",
+        name: text("Summer Run", ja: "夏コミ巡回"),
         members: [
             ScenarioCast.mika, ScenarioCast.aoi, ScenarioCast.ren,
             ScenarioCast.hina, ScenarioCast.sora, ScenarioCast.yuki,
@@ -71,7 +71,7 @@ extension ScenarioSeed {
                 // smycke アクスタ: "You're buying".
                 .by(yuki, .want(need: "s-yuki-stand", wcID: smycke, item: summerStand, price: 1_000, quantity: 1)),
                 .by(mika, .assign(need: "s-yuki-stand", wcID: smycke, buyer: mika, quantity: 1)),
-                .by(mika, .memo(wcID: smycke, text: "Wall circle. The line starts outside, by the shutter.")),
+                .by(mika, .memo(wcID: smycke, text: text("Wall circle. The line starts outside, by the shutter.", ja: "壁サー。列はシャッター前の外から"))),
 
                 // gloomySunday アクスタ: "Bought by you".
                 .by(aoi, .want(need: "s-aoi-stand", wcID: gloomySunday, item: summerStand, price: 1_000, quantity: 1)),
@@ -87,7 +87,7 @@ extension ScenarioSeed {
 
                 // noukouchi: everything sold out, reported by Hina.
                 // "Sold out (whole circle) · Hina".
-                .by(hina, .memo(wcID: noukouchi, text: "Opens 10:30. Cash only.")),
+                .by(hina, .memo(wcID: noukouchi, text: text("Opens 10:30. Cash only.", ja: "10時半開始、現金のみ"))),
                 .by(sora, .want(need: "s-sora-book", wcID: noukouchi, item: summerShinkan, price: 800, quantity: 1)),
                 .by(ren, .assign(need: "s-sora-book", wcID: noukouchi, buyer: ren, quantity: 1)),
                 .by(hina, .outcome(wcID: noukouchi, .unavailable)),
@@ -145,7 +145,7 @@ extension ScenarioSeed {
                 .by(hina, .assign(need: "s-sora-kensou", wcID: kensouOgawa, buyer: hina, quantity: 1)),
                 // gadgetKoubou グッズセット: Mika's own want, nobody buying.
                 .by(mika, .want(need: "s-mika-gadget", wcID: gadgetKoubou, item: summerGoods, price: 3_000, quantity: 1)),
-                .by(mika, .memo(wcID: gadgetKoubou, text: "Card OK. Ask for the summer set.")),
+                .by(mika, .memo(wcID: gadgetKoubou, text: text("Card OK. Ask for the summer set.", ja: "カード可。夏セットを頼む"))),
             ]
         }(),
         departed: [ScenarioCast.kai]
@@ -169,7 +169,7 @@ extension ScenarioSeed {
             .by(yuki, .mark(wcID: sabotagest, key: soldOutKey(item: summerBacklist), value: .boolean(true))),
             .by(aoi, .fulfil(need: "s-ren-set", wcID: smycke, quantity: 1)),
             .by(hina, .fulfil(need: "s-mika-kensou", wcID: kensouOgawa, quantity: 1)),
-            .by(ren, .memo(wcID: credensCredit, text: "Long line here. Coming back after East.")),
+            .by(ren, .memo(wcID: credensCredit, text: text("Long line here. Coming back after East.", ja: "列が長いので東のあとで戻る"))),
         ]
     }()
 }

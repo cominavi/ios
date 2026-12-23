@@ -218,6 +218,11 @@ struct DemoCatalogSource: CatalogSource {
     /// excludes the files and keeps the download.
     static var bundledResourceDirectory: URL? {
         #if DEBUG
+        // `-cominavi-scenario-fictional-catalog`: invented circles for App
+        // Store screenshots, read from the Mac's disk.
+        if let fictional = ScenarioFictionalCatalog.current {
+            return fictional.directory
+        }
         guard let directory = Bundle.main.resourceURL,
               ["demo-c104-main.sqlite", "demo-c104-images.sqlite"].allSatisfy({
                   FileManager.default.fileExists(
@@ -246,13 +251,13 @@ struct DemoCatalogSource: CatalogSource {
         let main = try databaseConfiguration(
             localName: "demo-c104-main.sqlite",
             remoteName: "main.sqlite.gz",
-            localDigest: "b30db58d09de7095fbeba0e6132565928327388975c4c0940e6f3ed63219f146",
+            localDigest: Self.localDigests.main,
             remoteDigest: "caf7b90c8afa825db4c432bf74d243f5"
         )
         let image = try databaseConfiguration(
             localName: "demo-c104-images.sqlite",
             remoteName: "images.sqlite.gz",
-            localDigest: "98c3a14c99d01a63c82200b3f5c59c702c4ee4782f5f886cd050f85bb04229c8",
+            localDigest: Self.localDigests.image,
             remoteDigest: "4f346666881db2656b3b60b099440d95"
         )
         return CatalogDataSourceConfiguration(
@@ -263,6 +268,19 @@ struct DemoCatalogSource: CatalogSource {
             enrichment: nil,
             allowsBookmarkSync: false,
             allowsRemoteMetadata: false
+        )
+    }
+
+    /// The SHA-256 digests of the local databases. They key the map index.
+    private static var localDigests: (main: String, image: String) {
+        #if DEBUG
+        if let fictional = ScenarioFictionalCatalog.current {
+            return (fictional.mainDigest, fictional.imageDigest)
+        }
+        #endif
+        return (
+            "b30db58d09de7095fbeba0e6132565928327388975c4c0940e6f3ed63219f146",
+            "98c3a14c99d01a63c82200b3f5c59c702c4ee4782f5f886cd050f85bb04229c8"
         )
     }
 

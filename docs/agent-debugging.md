@@ -96,6 +96,26 @@ $S scenario signed-in explore -cominavi-scenario-catalog opening
 With this argument, `scenario … map` and `scenario … explore` return when
 the surface (`catalog-status-surface` or `catalog-error-surface`) is up.
 
+This launch argument replaces the demo catalog with invented circles, for
+App Store screenshots:
+
+- `-cominavi-scenario-fictional-catalog <absolute directory>`. The Map and
+  Explore tabs open the C104 databases in that directory instead of the
+  bundled ones. `Scripts/appstore/make-fictional-catalog.py` writes them:
+  the same spaces, genres and days, but every circle name, pen name,
+  description and link is invented, franchise genre labels are generic, and
+  every cut is a generated card. The scenario plans also get Japanese names
+  and notes (「1日目 西ホール」, 「夏コミ巡回」). The simulator reads the
+  directory from the Mac. A missing directory or manifest stops the app. The
+  output stays out of Git.
+
+```sh
+uv run --with pillow python3 Scripts/appstore/make-fictional-catalog.py \
+  --source ComiNavi/Resources/DemoCatalogs/C104 --out "$PWD/build/fictional-catalog"
+COMINAVI_SIM_LANGUAGE=ja $S scenario team explore \
+  -cominavi-scenario-fictional-catalog "$PWD/build/fictional-catalog"
+```
+
 Sign out and Delete Account work in every signed-in scenario: the fake
 service ends the session after a short wait, and Profile shows the
 signed-out state until the app is relaunched.
@@ -236,7 +256,7 @@ the app. They live in `ComiNavi/Debug/UITesting/MapUITestingHooks.swift`.
 | `-cominavi-ui-testing-map-sheet-detent medium\|large` | The detent of that sheet; medium is its usual height. |
 | `-cominavi-ui-testing-map-phase loading\|loading-after-first\|failed` | `loading` holds every map load ("Loading campus…"); `loading-after-first` lets the first day's scenes load and holds any other day's ("Loading venue…" after a day change inside a hall); `failed` fails every load ("Map unavailable"). |
 | `-cominavi-ui-testing-map-latency <ms>` | Delays the circle sheet's circle read and map search, so "Loading circles…" stays on screen. |
-| `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>` | The camera starts there once the campus has loaded, at that zoom as a multiple of the campus limit (12 is table zoom). The hall chip follows it. A zoom under 1 or a coordinate out of range stops the app. |
+| `-cominavi-ui-testing-map-camera <lat>,<lon>,<zoom>[,<turn>]` | The camera starts there once the campus has loaded, at that zoom as a multiple of the campus limit (12 is table zoom). The hall chip follows it. The optional turn is in degrees from north-up, or `hall`, `hall+90`, `hall+180` or `hall+270` from the hall grid, so that the cuts on the tables can face the reader. A zoom under 1, a coordinate out of range or a turn that is not a number stops the app. |
 
 ```sh
 $S scenario team map -cominavi-ui-testing-day 1 -cominavi-ui-testing-map-open 9719 -cominavi-ui-testing-map-sheet-detent large
