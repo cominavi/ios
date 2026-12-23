@@ -746,12 +746,24 @@ actor SharedPlanSyncCoordinator {
     /// as it is.
     func appBecameActive(afterLongAbsence: Bool) async {
         guard hasRun else { return }
-        if afterLongAbsence || reconnectWaitGeneration == generation {
+        if afterLongAbsence || isWaitingToReconnect {
             await restartAfterNetworkRecovery()
         } else if let idleWaiter {
             self.idleWaiter = nil
             idleWaiter.resume(returning: .pingDue)
         }
+    }
+
+    /// Whether the last session failed and the next connect has not begun.
+    private var isWaitingToReconnect: Bool {
+        hasRun && reconnectWaitGeneration == generation
+    }
+
+    /// Connects now if the coordinator waits out a reconnect delay. The app
+    /// has only seconds before iOS suspends it, and a delay can be longer.
+    func endReconnectDelay() async {
+        guard isWaitingToReconnect else { return }
+        await restartAfterNetworkRecovery()
     }
 
     /// Local changes are durable when this is called. The live session
