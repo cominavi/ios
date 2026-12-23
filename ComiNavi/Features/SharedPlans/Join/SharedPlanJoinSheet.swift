@@ -360,15 +360,20 @@ struct SharedPlanJoinSheet: View {
         guard let token else { return }
         do {
             let preview = try await AppData.sharedPlanRemote.previewInvitation(token: token)
+            guard stillShows(token) else { return }
             guard preview.expiresAt > .now else {
                 invitationInbox.removePersistedCapability(token: token)
                 phase = .unavailable
                 return
             }
-            if let profile = signedInProfile,
-               await AppData.sharedPlanStore(for: profile.id).isMember(ofPlan: preview.planID)
-            {
-                guard !Task.isCancelled else { return }
+            var isMember = false
+            if let profile = signedInProfile {
+                isMember = await AppData.sharedPlanStore(for: profile.id).isMember(ofPlan: preview.planID)
+            }
+            // Reading the device can take a moment, and another link can
+            // arrive in it. This answer is for the link it asked about.
+            guard stillShows(token) else { return }
+            if isMember {
                 // Already in the plan: it opens instead (§5.15).
                 invitationInbox.consume(token: token)
                 keepsInvitation = true
@@ -378,7 +383,7 @@ struct SharedPlanJoinSheet: View {
             }
             phase = .ready(preview)
         } catch {
-            guard !SharedPlanErrorHandling.isCancellation(error), !Task.isCancelled else { return }
+            guard !SharedPlanErrorHandling.isCancellation(error), stillShows(token) else { return }
             if SharedPlanInvitationFailurePolicy.consumesRouteCapability(after: error) {
                 invitationInbox.removePersistedCapability(token: token)
                 phase = .unavailable
@@ -386,6 +391,12 @@ struct SharedPlanJoinSheet: View {
                 phase = .couldNotCheck
             }
         }
+    }
+
+    /// The sheet still shows this link, and the check that asked was not
+    /// replaced. A link that arrives while the sheet is open takes it over.
+    private func stillShows(_ token: String) -> Bool {
+        !Task.isCancelled && self.token == token
     }
 
     private func join(_ preview: SharedPlanInvitationPreview) {
@@ -396,6 +407,10 @@ struct SharedPlanJoinSheet: View {
             defer { isJoining = false }
             do {
                 let outcome = try await AppData.sharedPlanStore(for: profile.id).joinPlan(token: token)
+                // Another link took the sheet while this one was sent. The
+                // answer is not about the link on screen, so it changes
+                // nothing there. A plan that was joined is in the list.
+                guard self.token == token else { return }
                 switch outcome {
                 case let .joined(planID):
                     invitationInbox.consume(token: token)
@@ -431,7 +446,7 @@ struct SharedPlanJoinSheet: View {
                     hapticFeedback?.play(.error)
                 }
             } catch {
-                guard !SharedPlanErrorHandling.isCancellation(error) else { return }
+                guard !SharedPlanErrorHandling.isCancellation(error), self.token == token else { return }
                 joinIssue = error.localizedDescription
                 hapticFeedback?.play(.error)
             }

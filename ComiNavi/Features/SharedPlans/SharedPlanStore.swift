@@ -106,10 +106,10 @@ final class SharedPlanStore {
     private(set) var isRefreshing = false
     private(set) var isDrainingOutbox = false
     private(set) var restWriteIssues: [UUID: String] = [:]
-    /// A Join that waited for the network and that the service then refused
-    /// for good, until a screen reports it (`takeUnreportedJoinRefusal`).
+    /// Joins that waited for the network and that the service then refused
+    /// for good, until a screen reports them (`takeUnreportedJoinRefusals`).
     /// The Join sheet reports the answers it waits for itself.
-    private(set) var unreportedJoinRefusal: SharedPlanJoinRefusal?
+    private(set) var unreportedJoinRefusals: [SharedPlanJoinRefusal] = []
     var issueMessage: String?
     /// The last plan list fetch failed while no plan is stored, so the list
     /// is unknown, not empty: the tab says it couldn't load the plans
@@ -142,6 +142,10 @@ final class SharedPlanStore {
     /// that arrived for them.
     @ObservationIgnored private var awaitedJoinRequestIDs: Set<UUID> = []
     @ObservationIgnored private var awaitedJoinOutcomes: [UUID: SharedPlanJoinOutcome] = [:]
+    @ObservationIgnored private var awaitedJoinSignals: [UUID: AsyncStream<Void>.Continuation] = [:]
+    /// A Join was accepted for a plan that is not in the plan list, so the
+    /// list is fetched when the drain ends.
+    @ObservationIgnored private var needsPlanListAfterJoin = false
     /// Calls waiting for the refresh under way to end.
     @ObservationIgnored private var refreshEndWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var notificationReadQueue: [String] = []
@@ -642,6 +646,12 @@ final class SharedPlanStore {
             let waiters = outboxDrainWaiters
             outboxDrainWaiters.removeAll()
             waiters.forEach { $0.resume() }
+            if needsPlanListAfterJoin {
+                needsPlanListAfterJoin = false
+                Task { @MainActor [weak self] in
+                    _ = await self?.refreshPlansForDecision()
+                }
+            }
         }
         guard !isClearingUserData else { return }
         while !isClearingUserData,
@@ -714,7 +724,13 @@ final class SharedPlanStore {
                         // with success. The plan keeps the document this
                         // device has: the edits that have not reached the
                         // service exist only there.
-                        try await discardInvitationWrite(write)
+                        try await discardAcceptedInvitationWrite(write)
+                        if !plans.contains(where: { $0.id == result.plan.id }) {
+                            // A copy kept from a plan this person was
+                            // removed from. The plan list brings the plan
+                            // back and sets that copy aside (`refresh`).
+                            needsPlanListAfterJoin = true
+                        }
                     } else {
                         try await bootstrapAcceptedPlan(result.plan, removing: write)
                     }
@@ -1104,8 +1120,9 @@ final class SharedPlanStore {
         syncStatuses.removeAll()
         documents.removeAll()
         restWriteIssues.removeAll()
-        unreportedJoinRefusal = nil
+        unreportedJoinRefusals.removeAll()
         awaitedJoinOutcomes.removeAll()
+        needsPlanListAfterJoin = false
         membersByPlanID.removeAll()
         allocationMemberAuthorityPlanIDs.removeAll()
         memoDraftsByPlanID.removeAll()
@@ -1266,17 +1283,9 @@ final class SharedPlanStore {
         if !isLoaded { await load() }
         let requestID = try await acceptInvitation(token: token, now: now)
         awaitedJoinRequestIDs.insert(requestID)
-        await drainRESTOutbox(waitingAtMost: patience)
+        await drainRESTOutbox(waitingAtMost: patience, orUntilAnswerTo: requestID)
         awaitedJoinRequestIDs.remove(requestID)
         if let outcome = awaitedJoinOutcomes.removeValue(forKey: requestID) {
-            if case let .joined(planID) = outcome,
-               !plans.contains(where: { $0.id == planID }),
-               !isDrainingOutbox
-            {
-                // This device kept a copy of a plan it was removed from; the
-                // plan list brings the plan back with that copy set aside.
-                await refresh()
-            }
             return outcome
         }
         if pendingRESTWrites.contains(where: { $0.id == requestID }) { return .waiting }
@@ -1294,10 +1303,10 @@ final class SharedPlanStore {
         return plans.contains { $0.id == planID }
     }
 
-    /// The refusal of a Join that no sheet waited for, once.
-    func takeUnreportedJoinRefusal() -> SharedPlanJoinRefusal? {
-        defer { unreportedJoinRefusal = nil }
-        return unreportedJoinRefusal
+    /// The refusals of Joins that no sheet waited for, once.
+    func takeUnreportedJoinRefusals() -> [SharedPlanJoinRefusal] {
+        defer { unreportedJoinRefusals.removeAll() }
+        return unreportedJoinRefusals
     }
 
     /// This device has a document for the plan, open or stored, whatever
@@ -1310,15 +1319,25 @@ final class SharedPlanStore {
     private func recordJoinOutcome(_ outcome: SharedPlanJoinOutcome, requestID: UUID) {
         if awaitedJoinRequestIDs.contains(requestID) {
             awaitedJoinOutcomes[requestID] = outcome
-        } else if case let .refused(refusal) = outcome {
-            unreportedJoinRefusal = refusal
+            awaitedJoinSignals[requestID]?.finish()
+        } else if case let .refused(refusal) = outcome, awaitedJoinRequestIDs.isEmpty {
+            // While a sheet waits, the person is about to read a reason
+            // there: an earlier request for the same link is answered in
+            // the same drain and would say it a second time.
+            unreportedJoinRefusals.append(refusal)
         }
     }
 
-    /// Drains the outbox, and returns when the drain ends or `patience`
-    /// has passed, whichever is first. The drain itself is never cut short.
-    private func drainRESTOutbox(waitingAtMost patience: Duration) async {
+    /// Drains the outbox, and returns when the request has its answer, the
+    /// drain ends, or `patience` has passed, whichever is first. The drain
+    /// itself is never cut short.
+    private func drainRESTOutbox(
+        waitingAtMost patience: Duration,
+        orUntilAnswerTo requestID: UUID
+    ) async {
         let (ended, continuation) = AsyncStream.makeStream(of: Void.self)
+        awaitedJoinSignals[requestID] = continuation
+        defer { awaitedJoinSignals[requestID] = nil }
         Task { @MainActor [weak self] in
             await self?.drainRESTOutbox()
             continuation.finish()
@@ -4879,6 +4898,19 @@ final class SharedPlanStore {
         try await inviteCapabilityVault.remove(requestID: write.id)
     }
 
+    /// Removes the request of a Join that the service accepted. A protected
+    /// copy of the link that cannot be removed does not undo the Join, as
+    /// in `bootstrapAcceptedPlan`.
+    private func discardAcceptedInvitationWrite(_ write: SharedPlanRESTWrite) async throws {
+        try await persistence.removeRESTWrite(id: write.id)
+        pendingRESTWrites.removeAll { $0.id == write.id }
+        do {
+            try await inviteCapabilityVault.remove(requestID: write.id)
+        } catch {
+            issueMessage = SharedPlanError.persistenceFailed.localizedDescription
+        }
+    }
+
     private func authoritativePlan(id: String) async throws -> SharedPlan {
         guard var remotePlan = try await remote.fetchPlans().first(where: { $0.id == id }) else {
             throw SharedPlanError.membershipRevoked
@@ -4890,7 +4922,7 @@ final class SharedPlanStore {
     private static func isTerminalInvitationError(_ error: CominaviServiceError) -> Bool {
         switch error {
         case .server(_, _, let status):
-            [400, 403, 404, 409, 422].contains(status)
+            [400, 403, 404, 409, 410, 422].contains(status)
         case .revisionConflict:
             true
         case .favoriteMutationRejected:
