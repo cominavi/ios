@@ -93,7 +93,10 @@ actor SharedPlanTestClock {
     private var now: UInt64 = 0
     private var nextID: UInt64 = 0
     private var sleepers: [Sleeper] = []
-    private var sleeperWaiters: [(UInt64, CheckedContinuation<Void, Never>)] = []
+    private var sleeperWaiters: [(
+        @Sendable (UInt64) -> Bool,
+        CheckedContinuation<UInt64, Never>
+    )] = []
     /// Every duration that was asked for, in order.
     private(set) var requestedDurations: [UInt64] = []
 
@@ -118,9 +121,9 @@ actor SharedPlanTestClock {
                     deadline: now &+ nanoseconds,
                     continuation: continuation
                 ))
-                let ready = sleeperWaiters.filter { $0.0 == nanoseconds }
-                sleeperWaiters.removeAll { $0.0 == nanoseconds }
-                ready.forEach { $0.1.resume() }
+                let ready = sleeperWaiters.filter { $0.0(nanoseconds) }
+                sleeperWaiters.removeAll { $0.0(nanoseconds) }
+                ready.forEach { $0.1.resume(returning: nanoseconds) }
             }
         } onCancel: {
             Task { await self.cancel(id) }
@@ -137,8 +140,34 @@ actor SharedPlanTestClock {
 
     /// Returns once a sleep of exactly this duration is waiting.
     func waitForSleeper(nanoseconds: UInt64) async {
-        if sleepers.contains(where: { $0.duration == nanoseconds }) { return }
-        await withCheckedContinuation { sleeperWaiters.append((nanoseconds, $0)) }
+        _ = await waitForSleeper { $0 == nanoseconds }
+    }
+
+    /// How many sleeps of exactly this duration have begun.
+    func requestCount(nanoseconds: UInt64) -> Int {
+        requestedDurations.filter { $0 == nanoseconds }.count
+    }
+
+    /// Returns once `count` sleeps of exactly this duration have begun. An
+    /// ended sleep can stay in the list for a moment, so this is the way to
+    /// wait for the next one of the same duration.
+    func waitForRequest(nanoseconds: UInt64, count: Int) async {
+        while requestCount(nanoseconds: nanoseconds) < count {
+            _ = await withCheckedContinuation { continuation in
+                sleeperWaiters.append(({ $0 == nanoseconds }, continuation))
+            }
+        }
+    }
+
+    /// Returns the duration of a waiting sleep that matches, once there is
+    /// one.
+    func waitForSleeper(
+        where matches: @escaping @Sendable (UInt64) -> Bool
+    ) async -> UInt64 {
+        if let waiting = sleepers.first(where: { matches($0.duration) }) {
+            return waiting.duration
+        }
+        return await withCheckedContinuation { sleeperWaiters.append((matches, $0)) }
     }
 
     /// Moves the clock and ends every sleep that is due.
@@ -181,6 +210,16 @@ actor SharedPlanSyncStatusLog {
     ) async -> SharedPlanSyncConnectionStatus {
         while true {
             if let found = statuses.dropFirst(count).first(where: matches) { return found }
+            await withCheckedContinuation { waiters.append((matches, $0)) }
+        }
+    }
+
+    /// Returns once `count` published statuses match.
+    func waitForCount(
+        _ count: Int,
+        _ matches: @escaping @Sendable (SharedPlanSyncConnectionStatus) -> Bool
+    ) async {
+        while statuses.filter(matches).count < count {
             await withCheckedContinuation { waiters.append((matches, $0)) }
         }
     }
