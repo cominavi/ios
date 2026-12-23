@@ -55,8 +55,8 @@ struct InboxUnreadFilter: Equatable {
 }
 
 /// The plan activity inbox. A tap leaves Profile for the row's event in
-/// its plan in Shared Plans. Opening the Inbox marks every loaded row read at once; the rows
-/// that were new keep their dot until the person leaves.
+/// its plan in Shared Plans. Opening the Inbox marks every loaded row read
+/// at once; the rows that were new keep their dot until the person leaves.
 struct NotificationInboxScreen: View {
     enum Filter: Hashable {
         case all
