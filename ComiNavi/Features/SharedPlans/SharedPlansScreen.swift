@@ -95,7 +95,7 @@ struct SharedPlansScreen: View {
     @State private var planChosenBeforeCatalog: String?
     @State private var requestsSignInAfterDismissal = false
     /// A plan to open from outside the tab, kept until the plan is in the
-    /// list: a plan you just joined arrives a moment after Join.
+    /// list or the service says it is not among your plans.
     @State private var pendingRequest: SharedPlanRouter.Request?
     /// The one question to the server about a pending request whose plan
     /// is not in the list.
