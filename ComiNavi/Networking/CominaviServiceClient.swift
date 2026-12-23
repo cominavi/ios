@@ -51,22 +51,24 @@ enum CominaviServiceError: LocalizedError, Sendable {
         case .invalidResponse:
             String(localized: "Something went wrong on ComiNavi's side. Please try again.")
         case .server(let code, _, _):
-            Self.description(forServiceCode: code)
+            Self.localizedDescription(forServiceCode: code)
         case .favoriteMutationRejected(_, let message, _):
             message
         case .planOwnerRequired(let code, _):
-            Self.description(forServiceCode: code)
+            Self.localizedDescription(forServiceCode: code)
         case .invitationTokenAlreadyReturned(_, let invitationID):
             SharedPlanError.invitationTokenAlreadyReturned(invitationID: invitationID).localizedDescription
         case .revisionConflict(let code, _, _, _):
-            Self.description(forServiceCode: code)
+            Self.localizedDescription(forServiceCode: code)
         }
     }
 
     /// The text for a refusal, by the service's stable code. The service's
     /// own `message` is English for every person, so it is never shown: a
-    /// code with no text here gets the general sentence.
-    private static func description(forServiceCode code: String) -> String {
+    /// code with no text here gets the general sentence. A refusal that was
+    /// stored with its code (a write set aside in the Shared Plan outbox)
+    /// gets its text here too, in the language of the day it is shown.
+    static func localizedDescription(forServiceCode code: String) -> String {
         switch code {
         case "circlems_favorite_sync_unavailable":
             String(localized: "Link your Circle.ms account to copy favorites.")
@@ -80,7 +82,7 @@ enum CominaviServiceError: LocalizedError, Sendable {
             String(localized: "This plan is full (\(SharedPlanInviteLink.memberLimit) people).", table: "SharedPlans", comment: "Footer when a plan has the most people it can hold")
         case "plan_membership_revoked":
             // Only Join answers with this code.
-            SharedPlanError.removedMember.localizedDescription
+            SharedPlanJoinRefusal.removed.message
         case "plan_owner_required":
             String(localized: "Only the plan's owner can do this.", comment: "Error: the service refused a change to a shared plan because only its owner can make it")
         case "plan_revision_conflict":
