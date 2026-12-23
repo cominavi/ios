@@ -17862,6 +17862,35 @@
         }
       }
     },
+    "You can no longer open this plan" : {
+      "comment" : "Toast after a tap on a notification whose plan is not among your plans anymore",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランは開けなくなりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랜은 더 이상 열 수 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法再打开这个计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法再打開這個計畫"
+          }
+        }
+      }
+    },
     "You don't want anything yet" : {
       "comment" : "Person page with no wants",
       "localizations" : {

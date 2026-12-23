@@ -116,6 +116,9 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private let isOffline: Bool
     /// How the service answers Join.
     private var joinAnswer: ScenarioJoinAnswer
+    /// Plans the plan list leaves out, as after their owner removed Mika.
+    /// What the Inbox has about them stays.
+    private let leftPlanIDs: Set<String>
     private let me = ScenarioCast.mika
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []
@@ -141,6 +144,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
         restLatency: Duration = ScenarioSharedPlanServer.defaultRESTLatency,
         isOffline: Bool = false,
         joinAnswer: ScenarioJoinAnswer = .accepts,
+        leftPlanIDs: Set<String> = [],
         requestStarted: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.scenario = scenario
@@ -148,6 +152,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
         self.restLatency = restLatency
         self.isOffline = isOffline
         self.joinAnswer = joinAnswer
+        self.leftPlanIDs = leftPlanIDs
         self.requestStarted = requestStarted
     }
 
@@ -972,7 +977,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     private func visiblePlans() -> [SharedPlan] {
         plans.values
-            .filter { isActiveMember(me, of: $0) }
+            .filter { isActiveMember(me, of: $0) && !leftPlanIDs.contains($0.plan.id) }
             .map(\.plan)
             .sorted { $0.createdAt < $1.createdAt }
     }
