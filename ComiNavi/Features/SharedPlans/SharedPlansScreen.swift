@@ -300,11 +300,17 @@ struct SharedPlansScreen: View {
         }
         // A Join that waited for the network and was then refused has no
         // sheet left to say so.
-        .onChange(of: store.unreportedJoinRefusal, initial: true) {
-            guard let refusal = store.takeUnreportedJoinRefusal() else { return }
+        .onChange(of: store.unreportedJoinRefusals, initial: true) {
+            let refusals = store.takeUnreportedJoinRefusals()
+            guard !refusals.isEmpty else { return }
+            // One toast, with each reason once.
+            var reasons: [String] = []
+            for refusal in refusals where !reasons.contains(refusal.message) {
+                reasons.append(refusal.message)
+            }
             AppToast.showError(
                 String(localized: "Couldn't join the plan", table: "SharedPlans", comment: "Toast when a plan refused a Join that had waited for the network"),
-                subtitle: refusal.message
+                subtitle: reasons.joined(separator: "\n")
             )
         }
         .onChange(of: store.issueMessage) { _, message in

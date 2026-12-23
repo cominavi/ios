@@ -40,7 +40,7 @@ final class SharedPlanJoinTests: XCTestCase {
             XCTAssertEqual(outcome, .refused(refusal), answer.rawValue)
             XCTAssertFalse(store.plans.contains { $0.id == planD }, answer.rawValue)
             XCTAssertTrue(store.pendingRESTWrites.isEmpty, "A refused request is not sent again")
-            XCTAssertNil(store.unreportedJoinRefusal, "The sheet that waited reports the refusal")
+            XCTAssertEqual(store.unreportedJoinRefusals, [], "The sheet that waited reports the refusal")
         }
     }
 
@@ -59,7 +59,7 @@ final class SharedPlanJoinTests: XCTestCase {
 
         XCTAssertTrue(store.plans.contains { $0.id == self.planD })
         XCTAssertTrue(store.pendingRESTWrites.isEmpty)
-        XCTAssertNil(store.unreportedJoinRefusal)
+        XCTAssertEqual(store.unreportedJoinRefusals, [])
     }
 
     /// The sheet closed with "You join the plan when you're back online".
@@ -75,9 +75,110 @@ final class SharedPlanJoinTests: XCTestCase {
         await store.networkBecameReachable()
 
         XCTAssertTrue(store.pendingRESTWrites.isEmpty)
-        XCTAssertEqual(store.unreportedJoinRefusal, .planFull)
-        XCTAssertEqual(store.takeUnreportedJoinRefusal(), .planFull)
-        XCTAssertNil(store.unreportedJoinRefusal, "A refusal is reported once")
+        XCTAssertEqual(store.unreportedJoinRefusals, [.planFull])
+        XCTAssertEqual(store.takeUnreportedJoinRefusals(), [.planFull])
+        XCTAssertEqual(store.unreportedJoinRefusals, [], "A refusal is reported once")
+    }
+
+    /// Two requests waited, for two plans. Each refusal is kept.
+    func testEveryRefusalThatNoSheetWaitedForIsKept() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero, joinAnswer: .offline)
+        let store = makeStore(server)
+        await store.refresh()
+        for _ in 1...2 {
+            let outcome = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+            XCTAssertEqual(outcome, .waiting)
+        }
+        XCTAssertEqual(store.pendingRESTWrites.count, 2)
+
+        await server.setJoinAnswer(.removed)
+        await store.networkBecameReachable()
+
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty)
+        XCTAssertEqual(store.unreportedJoinRefusals, [.removed, .removed])
+    }
+
+    /// The person taps the link again while an earlier request still waits.
+    /// Both are refused in one go, and the sheet says why: the tab does not
+    /// say it a second time.
+    func testARefusalIsNotReportedTwiceWhileASheetWaits() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero, joinAnswer: .offline)
+        let store = makeStore(server)
+        await store.refresh()
+        let first = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+        XCTAssertEqual(first, .waiting)
+
+        await server.setJoinAnswer(.full)
+        let second = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+
+        XCTAssertEqual(second, .refused(.planFull))
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty)
+        XCTAssertEqual(store.unreportedJoinRefusals, [])
+    }
+
+    func testSigningOutForgetsTheRefusalsOfTheAccount() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero, joinAnswer: .offline)
+        let store = makeStore(server)
+        await store.refresh()
+        let outcome = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+        XCTAssertEqual(outcome, .waiting)
+        await server.setJoinAnswer(.full)
+        await store.networkBecameReachable()
+        XCTAssertEqual(store.unreportedJoinRefusals, [.planFull])
+
+        await store.clearUserData()
+
+        XCTAssertEqual(store.unreportedJoinRefusals, [])
+    }
+
+    /// The owner removed the person and added them back. This device still
+    /// has its copy of the plan, and the plan is not in its list. Join has
+    /// to bring the plan back into the list, not only answer "joined".
+    func testJoinBringsBackAPlanThisDeviceStillHasACopyOf() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        let first = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+        XCTAssertEqual(first, .joined(planID: planD))
+
+        await server.setLeftPlanIDs([planD])
+        await store.refresh()
+        XCTAssertFalse(store.plans.contains { $0.id == self.planD })
+
+        await server.setLeftPlanIDs([])
+        let second = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+
+        XCTAssertEqual(second, .joined(planID: planD))
+        try await waitUntil("the plan to come back to the list") {
+            store.plans.contains { $0.id == self.planD }
+        }
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty)
+    }
+
+    /// The same, for a Join that waited for the network: no sheet is there
+    /// to ask for the plan list when the service says yes.
+    func testAJoinThatWaitedBringsBackAPlanThisDeviceStillHasACopyOf() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        let first = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+        XCTAssertEqual(first, .joined(planID: planD))
+        await server.setLeftPlanIDs([planD])
+        await store.refresh()
+        XCTAssertFalse(store.plans.contains { $0.id == self.planD })
+
+        await server.setLeftPlanIDs([])
+        await server.setJoinAnswer(.offline)
+        let second = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+        XCTAssertEqual(second, .waiting)
+        await server.setJoinAnswer(.accepts)
+        await store.networkBecameReachable()
+
+        try await waitUntil("the plan to come back to the list") {
+            store.plans.contains { $0.id == self.planD }
+        }
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty)
+        XCTAssertEqual(store.unreportedJoinRefusals, [])
     }
 
     /// On a connection that does not answer, the sheet stops waiting and the

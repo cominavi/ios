@@ -1,14 +1,6 @@
 #if DEBUG
 import Foundation
 
-/// An in-process stand-in for the ComiNavi Shared Plan service: the REST
-/// surface, the sync bootstrap, and the WebSocket sync protocol with the
-/// exact hello, ack-then-sync, sequence and refusal rules of the real
-/// backend.
-///
-/// Each plan has a server Automerge replica. Every friend edits through a
-/// replica of their own with the real document mutators, so the app receives
-/// real CRDT changes, including real conflicts, through its real sync path.
 /// How the scenario's service answers Join, after the sheet has shown the
 /// plan (`-cominavi-scenario-join`). The refusals are the backend's own
 /// codes, statuses and English messages (`shared-plans.ts`).
@@ -51,6 +43,14 @@ enum ScenarioJoinAnswer: String, CaseIterable, Sendable {
     }
 }
 
+/// An in-process stand-in for the ComiNavi Shared Plan service: the REST
+/// surface, the sync bootstrap, and the WebSocket sync protocol with the
+/// exact hello, ack-then-sync, sequence and refusal rules of the real
+/// backend.
+///
+/// Each plan has a server Automerge replica. Every friend edits through a
+/// replica of their own with the real document mutators, so the app receives
+/// real CRDT changes, including real conflicts, through its real sync path.
 actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     SharedPlanSyncRequestAuthorizing, SharedPlanSyncConnecting
 {
@@ -118,7 +118,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private var joinAnswer: ScenarioJoinAnswer
     /// Plans the plan list leaves out, as after their owner removed Mika.
     /// What the Inbox has about them stays.
-    private let leftPlanIDs: Set<String>
+    private var leftPlanIDs: Set<String>
     private let me = ScenarioCast.mika
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []
@@ -261,6 +261,12 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     /// fills up or the connection returns after the sheet opened.
     func setJoinAnswer(_ answer: ScenarioJoinAnswer) {
         joinAnswer = answer
+    }
+
+    /// Changes which plans the plan list leaves out, as when the owner
+    /// removes Mika from a plan and adds her back.
+    func setLeftPlanIDs(_ planIDs: Set<String>) {
+        leftPlanIDs = planIDs
     }
 
     func fetchMembers(

@@ -132,7 +132,9 @@ enum SharedPlanJoinRefusal: Equatable, Sendable {
         case .planFull:
             String(localized: "This plan is full (\(SharedPlanInviteLink.memberLimit) people).", table: "SharedPlans", comment: "Footer when a plan has the most people it can hold")
         case .removed:
-            SharedPlanError.removedMember.localizedDescription
+            // No link lets a removed person back in: the service refuses
+            // every one until the owner uses Add Back.
+            String(localized: "The owner removed you from this plan. Ask the owner to add you back.", table: "SharedPlans", comment: "Join sheet: why Join was refused for a person the plan's owner removed. Add Back is the owner's button for that person.")
         case .linkUnavailable:
             String(localized: "This link doesn't work anymore", table: "SharedPlans", comment: "Join sheet title for an expired or stopped link")
         case .other(let message):
