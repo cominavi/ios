@@ -771,7 +771,7 @@ final class CatalogLibrary {
     /// Without this the app opened on the day last viewed, which on Day 2
     /// and Day 3 is the wrong hall plan and circle list for most people.
     func takeTodaysDay(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) -> Int? {
-        guard let today = Self.day(on: eventNow(), in: days) else { return nil }
+        guard let today = todaysDay(in: days) else { return nil }
         let key = todaysDayTakenDefaultsKey(eventNumber: eventNumber)
         guard defaults.object(forKey: key) as? Int != today else { return nil }
         defaults.set(today, forKey: key)
@@ -790,22 +790,14 @@ final class CatalogLibrary {
             forEventNumber: eventNumber,
             availableDayIndices: days.map(\.dayIndex)
         )
-        guard let today = Self.day(on: eventNow(), in: days) else { return }
+        guard let today = todaysDay(in: days) else { return }
         defaults.set(today, forKey: todaysDayTakenDefaultsKey(eventNumber: eventNumber))
     }
 
-    /// The index of the catalog day whose date `moment` falls on. A day is
-    /// a date at the venue (its own time zone, Japan when the catalog gives
-    /// none), wherever the device is. A day without a date never matches.
-    private static func day(on moment: Date, in days: [UFDSchema.Day]) -> Int? {
-        days.first { day in
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = day.date.timeZone ?? EventClock.venueTimeZone
-            let date = calendar.dateComponents([.year, .month, .day], from: moment)
-            return date.year == day.date.year
-                && date.month == day.date.month
-                && date.day == day.date.day
-        }?.dayIndex
+    /// The index of the catalog day that is today at the venue, wherever
+    /// the device is: one rule with the plan's event-day sync.
+    private func todaysDay(in days: [UFDSchema.Day]) -> Int? {
+        SharedPlanEventDaySyncHold.eventDay(days, at: eventNow())
     }
 
     func selectMode(_ newMode: CatalogDataMode) {
