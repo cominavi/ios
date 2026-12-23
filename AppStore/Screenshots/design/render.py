@@ -14,6 +14,7 @@ in raw screenshot pixels.
 import html
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -515,6 +516,11 @@ def main():
             if only and n not in only:
                 continue
             doc = render_slide(out_key, n, slide, cfg)
+            # A missing raw capture would render as an empty frame: stop instead.
+            missing = sorted({u for u in re.findall(r"file://([^'\")]+)", doc)
+                              if not os.path.isfile(html.unescape(u))})
+            if missing:
+                sys.exit(f"{out_key} slide {n}: missing files: {', '.join(missing)}")
             hp = os.path.join(html_dir, f"{n:02d}.html")
             with open(hp, "w") as f:
                 f.write(doc)

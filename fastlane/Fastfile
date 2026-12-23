@@ -588,6 +588,53 @@ platform :ios do
     )
   end
 
+  desc "Replace the App Store screenshots of a version (app_version:1.0.1) with AppStore/Screenshots/ja; the version must be editable"
+  lane :upload_screenshots do |options|
+    app_version = (options[:app_version] || "1.0.1").to_s.strip
+    root = File.expand_path("../AppStore/Screenshots/ja", __dir__)
+    # Display type => files in slide order. This fastlane's deliver has no
+    # APP_IPHONE_DUO, so the upload goes through Spaceship directly.
+    plan = {
+      "APP_IPHONE_67" => Dir[File.join(root, "iPhone-6.9-inch", "*.png")].sort,
+      "APP_IPAD_PRO_3GEN_129" => Dir[File.join(root, "iPad-13-inch", "*.png")].sort,
+      "APP_IPHONE_DUO" => Dir[File.join(root, "iPhone-Duo", "inner-*.png")].sort +
+        Dir[File.join(root, "iPhone-Duo", "outer-*.png")].sort
+    }
+    plan.each { |type, files| UI.user_error!("No screenshots for #{type}") if files.empty? }
+
+    asc_api_key
+    app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+    UI.user_error!("App Store Connect app not found for #{APP_IDENTIFIER}") unless app
+    version = app.get_app_store_versions(
+      filter: { platform: Spaceship::ConnectAPI::Platform::IOS, versionString: app_version },
+      limit: 1
+    ).first
+    UI.user_error!("App Store version #{app_version} not found") unless version
+    editable = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED]
+    unless editable.include?(version.app_version_state)
+      UI.user_error!(
+        "App Store version #{app_version} is #{version.app_version_state}; " \
+        "cancel its review submission first (AppStore/SUBMISSION.md)"
+      )
+    end
+
+    version.get_app_store_version_localizations.each do |localization|
+      # The other localizations fall back to the primary language, ja.
+      localization.get_app_screenshot_sets.each(&:delete!)
+      next unless localization.locale == "ja"
+
+      plan.each do |type, files|
+        set = localization.create_app_screenshot_set(attributes: { screenshotDisplayType: type })
+        files.each do |path|
+          Spaceship::ConnectAPI::AppScreenshot.create(
+            app_screenshot_set_id: set.id, path: path, wait_for_processing: true
+          )
+        end
+        UI.success("Uploaded #{files.size} #{type} screenshots")
+      end
+    end
+  end
+
   desc "Upload App Store metadata without screenshots, a binary or a submission"
   lane :upload_metadata do |lane_options|
     options = {

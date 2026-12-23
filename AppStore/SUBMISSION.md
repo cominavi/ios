@@ -113,12 +113,17 @@ again, copy `design/` into a work folder that holds `raw/`, then run
 `design/render.sh all`.
 
 **Upload.** The fastlane version in this repository has no
-`APP_IPHONE_DUO` display type, so `upload_metadata` skips screenshots.
-Upload them with Spaceship: on the version's `ja` localization, delete the
-old screenshot sets, then `create_app_screenshot_set` for each display type
-and `Spaceship::ConnectAPI::AppScreenshot.create(app_screenshot_set_id:,
-path:, wait_for_processing: true)` for each file in slide order. A version
-in review is locked: cancel its review submission first, then submit again.
+`APP_IPHONE_DUO` display type, so `upload_metadata` skips screenshots and
+`upload_screenshots` uploads them with Spaceship. It deletes the version's
+screenshot sets in every localization and uploads the `ja` set in slide
+order:
+
+```sh
+FASTLANE_SKIP_UPDATE_CHECK=1 fastlane ios upload_screenshots app_version:1.0.1
+```
+
+A version in review is locked. The lane stops then: cancel the review
+submission first, upload, then submit the version again.
 
 ## App Review information
 
