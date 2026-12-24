@@ -553,6 +553,39 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertEqual(toggle.convert(CGPoint.zero, to: window).y, 150, accuracy: 1)
     }
 
+    /// The text size can change while a circle is open. The link to X then
+    /// looks as on a page that opens at that size: the arrow stands on the
+    /// title's first line, and the title on the line of the date.
+    @MainActor
+    func testLinkToXFollowsTheTextSize() throws {
+        let post = post("1", createdAt: Date(timeIntervalSince1970: 1_719_890_000))
+        func opened(at size: UIContentSizeCategory) -> (window: UIWindow, section: UIView) {
+            let section = CircleShinagakiSectionView()
+            section.update(posts: [post], itemLists: [:])
+            return (page(section, textSize: size).window, section)
+        }
+        func frames(_ section: UIView) throws -> [CGRect] {
+            let link = try XCTUnwrap(section.descendants.first { $0 is UITertiaryLinkButton })
+            let footer = try XCTUnwrap(link.superview)
+            let parts = footer.descendants.filter { $0 is UILabel || $0 is UIImageView }
+            XCTAssertEqual(parts.count, 3, "date, arrow, title")
+            return parts.map { $0.convert($0.bounds, to: footer) }
+        }
+
+        let (window, section) = opened(at: .large)
+        for size in [UIContentSizeCategory.accessibilityExtraExtraExtraLarge, .large, .extraSmall, .extraLarge] {
+            window.traitOverrides.preferredContentSizeCategory = size
+            window.layoutIfNeeded()
+            let fresh = opened(at: size)
+            for (changed, expected) in try zip(frames(section), frames(fresh.section)) {
+                // The title's label can be a point taller than its text.
+                XCTAssertEqual(changed.minY, expected.minY, accuracy: 2, size.rawValue)
+                XCTAssertEqual(changed.height, expected.height, accuracy: 2, size.rawValue)
+            }
+            _ = fresh.window
+        }
+    }
+
     // MARK: Helpers
 
     /// The section in a scrolling page of 390 × 300 pt.
@@ -584,11 +617,19 @@ final class ShinagakiAnalysisTests: XCTestCase {
     }
 
     private func post(_ id: String, media: [CatalogShinagakiMedia]) -> CatalogShinagakiPost {
+        post(id, media: media, createdAt: nil)
+    }
+
+    private func post(
+        _ id: String,
+        media: [CatalogShinagakiMedia] = [],
+        createdAt: Date?
+    ) -> CatalogShinagakiPost {
         CatalogShinagakiPost(
             id: id,
             postURL: URL(string: "https://x.com/circle/status/\(id)")!,
             text: "One\nTwo\nThree",
-            createdAt: nil,
+            createdAt: createdAt,
             authorHandle: "circle",
             authorName: nil,
             authorBio: nil,

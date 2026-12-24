@@ -52,7 +52,7 @@ final class UILucideLabel: UIView {
         accessibilityTraits = .staticText
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UILucideLabel, _) in
             view.iconSize.constant = Self.iconDimension
-            view.iconCenter.constant = view.label.font.lineHeight / 2
+            view.setNeedsLayout()
         }
     }
 
@@ -85,8 +85,11 @@ final class UILucideLabel: UIView {
     override var forFirstBaselineLayout: UIView { label }
     override var forLastBaselineLayout: UIView { label }
 
-    /// The title's first baseline, from this view's top, after layout.
-    var firstBaselineY: CGFloat { label.frame.minY + label.font.ascender }
+    /// The title's first baseline, from this view's top, at the size that
+    /// fits. A glyph taller than the first line reaches above it.
+    var firstBaselineY: CGFloat {
+        max(0, (Self.iconDimension - label.font.lineHeight) / 2) + label.font.ascender
+    }
 
     /// The glyph and the gap after it, which do not shrink.
     var fixedWidth: CGFloat { Self.iconDimension + Spacing.small }
@@ -103,6 +106,10 @@ final class UILucideLabel: UIView {
     }
 
     override func layoutSubviews() {
+        // Here and not in the trait handler: at a new text size, that runs
+        // before the label has its new font.
+        let firstLineCenter = label.font.lineHeight / 2
+        if iconCenter.constant != firstLineCenter { iconCenter.constant = firstLineCenter }
         super.layoutSubviews()
         let width = max(0, bounds.width - fixedWidth)
         if label.preferredMaxLayoutWidth != width {
@@ -216,10 +223,11 @@ final class UITertiaryLinkButton: UIControl {
         return CGSize(width: content.width, height: max(HitArea.minimum, content.height + 2 * Spacing.small))
     }
 
-    /// The title's first baseline, from this view's top, after layout.
-    var titleBaselineY: CGFloat {
-        layoutIfNeeded()
-        return content.frame.minY + content.firstBaselineY
+    /// The title's first baseline, from this view's top, at the size that
+    /// `sizeThatFits` gives for `size`. Calculated: after a change of the
+    /// text size, the layout is still the one of the old size.
+    func titleBaselineY(fitting size: CGSize) -> CGFloat {
+        (sizeThatFits(size).height - content.sizeThatFits(size).height) / 2 + content.firstBaselineY
     }
 
     override var isHighlighted: Bool {
