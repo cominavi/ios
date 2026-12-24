@@ -387,6 +387,23 @@ final class CominaviProfileStoreTests: XCTestCase {
         XCTAssertNil(store.issueMessage)
     }
 
+    func testTheStoredSessionReplacesAnotherAccountThatIsOpen() async throws {
+        let a = profile(userA, name: "A")
+        let service = ProfileServiceStub(profile: a)
+        await service.setOffline(true)
+        let store = makeStore(service, try cachedDefaults(a), userA)
+        XCTAssertTrue(store.isIdentityVerified)
+
+        await service.storeSession(of: a)
+        let reopened = await store.openStoredSession()
+        XCTAssertFalse(reopened)
+
+        await service.storeSession(of: profile(userB, name: "B"))
+        let opened = await store.openStoredSession()
+        XCTAssertTrue(opened)
+        XCTAssertEqual(store.profile?.id, userB)
+    }
+
     // MARK: - Helpers
 
     private func emptyDefaults() throws -> UserDefaults {

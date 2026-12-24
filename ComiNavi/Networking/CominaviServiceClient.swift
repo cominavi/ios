@@ -4605,8 +4605,10 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         }
         do {
             try await sendLogout(transaction)
-        } catch CominaviServiceError.server(_, _, 401) {
-            // Final, see above.
+        } catch CominaviServiceError.server(let code, _, 401) {
+            // The account can still have live sessions and this phone's push
+            // registration on the service, so the drop leaves a trace.
+            AppDiagnostics.pendingLogoutRefused(code: code)
         }
         // Launch, activation and reachability can send the same command at
         // the same time. Only the first answer may clean up: a later one

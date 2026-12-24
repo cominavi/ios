@@ -2,6 +2,11 @@ import Foundation
 import Sentry
 
 enum AppDiagnostics {
+    /// The service refused a pending logout for good, and the app dropped it.
+    static func pendingLogoutRefused(code: String) {
+        SentrySDK.capture(message: "ComiNavi dropped a refused logout: \(code)")
+    }
+
     static func addBreadcrumb(
         _ message: String,
         category: String,

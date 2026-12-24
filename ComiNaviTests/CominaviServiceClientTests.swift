@@ -2163,6 +2163,8 @@ final class CominaviServiceClientTests: XCTestCase {
         )
         let wasPending = await relaunched.hasPendingLogout()
         XCTAssertTrue(wasPending)
+        let stored = await relaunched.storedUserProfile()
+        XCTAssertNil(stored, "A signed-out account must not open again")
 
         try await relaunched.resumePendingLogout()
 
@@ -2172,6 +2174,25 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertNil(store.session)
         XCTAssertNil(store.boundUserID)
         try await assertCirclemsSignInStarts(relaunched, flowStorage)
+    }
+
+    /// The profile store reads the session through the protocol.
+    func testTheProfileOfTheStoredSessionIsReadThroughTheProtocol() async throws {
+        let session = expiredSession()
+        let signedIn: any CominaviProfileServicing = CominaviServiceClient(
+            sessionStore: MutableCominaviSessionStore(
+                session: session,
+                boundUserID: session.user?.id
+            )
+        )
+        let stored = await signedIn.storedUserProfile()
+        XCTAssertEqual(stored, session.user)
+
+        let signingOut: any CominaviProfileServicing = CominaviServiceClient(
+            sessionStore: try await storeWithPendingLogout()
+        )
+        let afterLogout = await signingOut.storedUserProfile()
+        XCTAssertNil(afterLogout)
     }
 
     func testAnUnansweredLogoutKeepsItsCommand() async throws {
@@ -2207,11 +2228,12 @@ final class CominaviServiceClientTests: XCTestCase {
     func testALateAnswerToALogoutLeavesTheNextSignInAlone() async throws {
         let store = try await storeWithPendingLogout()
         let transport = HeldLogoutTransport(answer: refusedLogout)
+        let flowClears = InvocationCounter()
         let client = try CominaviServiceClient(
             baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
             transport: { request in try await transport.response(for: request) },
             sessionStore: store,
-            authenticationFlowCanceller: {}
+            authenticationFlowCanceller: { await flowClears.record() }
         )
         let launch = Task { try await client.resumePendingLogout() }
         await transport.waitForRequests(1)
@@ -2227,9 +2249,12 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertTrue(store.save(next))
         XCTAssertTrue(store.saveBoundUserID(next.user?.id))
 
+        let clearsBefore = await flowClears.count
         await transport.answerNext()
         try await activation.value
 
+        let clearsAfter = await flowClears.count
+        XCTAssertEqual(clearsAfter, clearsBefore, "The flow of the next sign-in stays")
         XCTAssertEqual(store.session, next)
         XCTAssertEqual(store.boundUserID, next.user?.id)
     }
@@ -2261,7 +2286,7 @@ final class CominaviServiceClientTests: XCTestCase {
                     XCTAssertEqual(request.url?.path, "/api/v2/auth/refresh", name)
                     XCTAssertEqual(
                         request.httpBody,
-                        Data(#"{"refreshToken":"\(String(repeating: "p", count: 43))"}"#.utf8),
+                        Data(#"{"refreshToken":"\#(String(repeating: "p", count: 43))"}"#.utf8),
                         name
                     )
                     await sent.record()
@@ -2330,7 +2355,7 @@ final class CominaviServiceClientTests: XCTestCase {
             do {
                 _ = try await client.completeCirclemsAuthentication(flow)
             } catch {
-                if flow.isEnded(by: error) { storage.clear() }
+                if flow.isEnded(by: error) { try coordinator.clear(flow) }
                 throw error
             }
         }
@@ -2343,6 +2368,10 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertNil(fresh.submissionAttemptedAt)
         let requests = await transport.requests
         XCTAssertEqual(requests.count, 1)
+
+        // Another window sent the same dead code and gets its answer now.
+        try coordinator.clear(dead)
+        XCTAssertEqual(storage.load(), fresh)
     }
 
     @MainActor

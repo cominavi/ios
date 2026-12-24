@@ -55,7 +55,7 @@ struct CirclemsAuthorizationFlow: Codable, Equatable, Sendable {
     /// After the completion was sent, the service may have committed it even
     /// if the answer was lost. The exact same request then gets the stored
     /// answer, so any other failure keeps the flow. The service's own 404 is
-    /// the exception: it holds no answer for this code and never will. An app
+    /// the exception: it gives no session for this code anymore. An app
     /// that kept such a flow sent the dead code for 30 days and never opened
     /// the browser again.
     func isEnded(by error: Error) -> Bool {
@@ -499,6 +499,14 @@ struct CirclemsAuthorizationFlowCoordinator: Sendable {
     }
 
     func clear() throws { try storage.clear() }
+
+    /// Clears `flow` and leaves a newer one alone: two windows can send the
+    /// same dead code, and the later answer must not end the sign-in that
+    /// the person has started since.
+    func clear(_ flow: CirclemsAuthorizationFlow) throws {
+        guard let current = try storage.load(), sameFlow(current, flow) else { return }
+        try storage.clear()
+    }
 
     private func isExpired(_ flow: CirclemsAuthorizationFlow, now: Date) -> Bool {
         if let submissionAttemptedAt = flow.submissionAttemptedAt {

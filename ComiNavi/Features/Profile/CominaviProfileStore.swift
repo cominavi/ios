@@ -95,9 +95,8 @@ final class CominaviProfileStore {
     /// session. Returns whether it opened an account that was not open.
     @discardableResult
     func openStoredSession() async -> Bool {
-        guard !isIdentityVerified,
-              let stored = await service.storedUserProfile(),
-              !isIdentityVerified
+        guard let stored = await service.storedUserProfile(),
+              !isIdentityVerified || profile?.id != stored.id
         else { return false }
         setProfile(stored, reason: .fetched)
         isIdentityVerified = true

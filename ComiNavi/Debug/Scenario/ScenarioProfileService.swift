@@ -76,6 +76,9 @@ actor ScenarioProfileService: CominaviProfileServicing {
         }
     }
 
+    /// A scenario has no session on the device; its profile is fetched.
+    func storedUserProfile() -> CominaviUserProfile? { nil }
+
     func fetchProfile() async throws -> CominaviUserProfile {
         await gate.wait()
         guard isSignedIn else { throw CominaviServiceError.notLoggedIn }

@@ -417,7 +417,7 @@ final class SignInViewModel: NSObject, ObservableObject,
             return profile
         } catch {
             if isCancellation(error) || flow.isEnded(by: error) {
-                try? AppData.clearCirclemsAuthorizationFlow()
+                try? AppData.clearCirclemsAuthorizationFlow(flow)
             }
             throw error
         }
