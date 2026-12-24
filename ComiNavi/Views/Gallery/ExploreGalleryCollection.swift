@@ -19,6 +19,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
     let favoriteColorLabels: [BookmarkColor: String]
     let onSelect: (Int) -> Void
     let onLongPress: (Int) -> Void
+    /// Goes up when circles keep their places but get other contents.
+    let contentsRevision: Int
     let headerLayoutVersion: Int
     let header: Header
 
@@ -28,6 +30,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         favoriteColorLabels: [BookmarkColor: String],
         onSelect: @escaping (Int) -> Void,
         onLongPress: @escaping (Int) -> Void,
+        contentsRevision: Int,
         headerLayoutVersion: Int,
         @ViewBuilder header: () -> Header
     ) {
@@ -36,6 +39,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         self.favoriteColorLabels = favoriteColorLabels
         self.onSelect = onSelect
         self.onLongPress = onLongPress
+        self.contentsRevision = contentsRevision
         self.headerLayoutVersion = headerLayoutVersion
         self.header = header()
     }
@@ -140,6 +144,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var circles: [ExploreCircle]
         private var favoriteColorLabels: [BookmarkColor: String]
         private var needsDataReload = false
+        private var needsContentsUpdate = false
         private var needsVisibleReconfigure = false
         private var needsMetricsUpdate = false
         private var horizontalInset: CGFloat
@@ -332,6 +337,9 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let headerChanged = parent.headerLayoutVersion != self.parent.headerLayoutVersion
             let labelsChanged = parent.favoriteColorLabels != favoriteColorLabels
             let circlesChanged = parent.circles.map(\.id) != circles.map(\.id)
+            if parent.contentsRevision != self.parent.contentsRevision {
+                needsContentsUpdate = true
+            }
             self.parent = parent
             if headerChanged {
                 needsMetricsUpdate = true
@@ -385,6 +393,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             if needsDataReload {
                 needsDataReload = false
+                needsContentsUpdate = false
                 needsMetricsUpdate = false
                 needsVisibleReconfigure = false
                 circles = parent.circles
@@ -396,6 +405,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 #endif
                 scheduleNeighbourPrefetch()
                 return
+            }
+            if needsContentsUpdate {
+                // Each card keeps its place, and its old cover until the new
+                // one is decoded.
+                needsContentsUpdate = false
+                circles = parent.circles
+                needsVisibleReconfigure = true
+                scheduleNeighbourPrefetch()
             }
             if needsMetricsUpdate {
                 needsMetricsUpdate = false
@@ -1978,9 +1995,21 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             applyPendingUpdatesIfResting()
             scheduleNeighbourPrefetch()
+            reportRest()
         }
 
         // MARK: Scrolling
+
+        private var isAtTop: Bool {
+            guard let collectionView else { return true }
+            return collectionView.contentOffset.y + collectionView.adjustedContentInset.top <= 1
+        }
+
+        /// Tells the model where the grid rests: at the top a feed update
+        /// that waits can change the cards.
+        private func reportRest() {
+            parent.model.resultsDidMove(toTop: isAtTop)
+        }
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
             // The covers wait for the scroll to end; the cells built ahead
@@ -1988,6 +2017,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             neighbourPrefetch?.cancel()
             neighbourPrefetch = nil
             ExploreGalleryCardViewPool.shared.stopFilling()
+            parent.model.resultsDidMove(toTop: false)
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -1995,20 +2025,27 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // inside UIKit's scroll observers (`zoomOffset`), whose time is
             // otherwise UIKit's.
             probeTime("didScroll") { followScrollWithWarmCells() }
+            // VoiceOver and the keyboard scroll without a drag.
+            if parent.model.isAtTopOfResults, !isAtTop {
+                parent.model.resultsDidMove(toTop: false)
+            }
         }
 
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
             if !decelerate {
                 scheduleNeighbourPrefetch()
+                reportRest()
             }
         }
 
         func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
             scheduleNeighbourPrefetch()
+            reportRest()
         }
 
         func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
             scheduleNeighbourPrefetch()
+            reportRest()
         }
 
         private func stopDisplayLink() {

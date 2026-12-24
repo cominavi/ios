@@ -180,6 +180,7 @@ actor CominaviRealtimeStore {
     private var tagsByEvent: [Int: [Int: [CatalogEnrichmentTag]]] = [:]
     private var revalidationTasks: [Int: Task<Void, Never>] = [:]
     private var revalidationAuthorityByEvent: [Int: RefreshAuthority] = [:]
+    private var generationContinuations: [Int: [UUID: AsyncStream<Int>.Continuation]] = [:]
 
     init(
         client: any CominaviRealtimeFetching = CominaviServiceClient.shared,
@@ -253,6 +254,26 @@ actor CominaviRealtimeStore {
                 expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
             )
         }
+    }
+
+    /// The generation of each later publication that a download stores for
+    /// the event. An answer without a new generation gives no value. A reader
+    /// that is busy gets only the newest one.
+    func storedGenerations(eventNumber: Int) -> AsyncStream<Int> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: Int.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        generationContinuations[eventNumber, default: [:]][id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeGenerationContinuation(id, eventNumber: eventNumber) }
+        }
+        return stream
+    }
+
+    private func removeGenerationContinuation(_ id: UUID, eventNumber: Int) {
+        generationContinuations[eventNumber]?[id] = nil
     }
 
     func waitForRevalidation(eventNumber: Int) async {
@@ -462,6 +483,11 @@ actor CominaviRealtimeStore {
             tagsByEvent[eventNumber] = candidate.tagOverlay.map(Self.tagsByWCID) ?? [:]
         }
         cacheAvailableEvents.insert(eventNumber)
+        if candidate.publicationGeneration != committed.publicationGeneration {
+            for continuation in (generationContinuations[eventNumber] ?? [:]).values {
+                continuation.yield(candidate.publicationGeneration)
+            }
+        }
     }
 
     private func fetchPageRetryingTransientFailures(

@@ -1286,6 +1286,151 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertFalse(model.discoveryTerms.isEmpty)
     }
 
+    // MARK: A feed generation that arrives after the first load
+
+    func testFirstInstallFillsExploreWhenTheDownloadEnds() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        XCTAssertEqual(model.shinagakiCircleCount, 0)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
+
+        feed.store([1: menu("a"), 3: menu("c")])
+        try await waitUntil { model.shinagakiCircleCount == 2 }
+
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
+        XCTAssertEqual(model.visibleCircles.map(\.hasShinagaki), [true, false, true])
+        XCTAssertEqual(model.circleContentsRevision, 1)
+        XCTAssertEqual(model.highConfidenceShinagakiCircleCount, 2)
+    }
+
+    func testNewGenerationChangesAnOpenListInPlace() async throws {
+        let feed = FeedStub([1: menu("old")])
+        let model = await makeFeedModel(feed, circles: [1: menu("old")])
+        model.resultsDidMove(toTop: false)
+
+        feed.store([1: menu("new"), 2: menu("b")])
+        try await waitUntil { model.circleContentsRevision == 1 }
+
+        XCTAssertFalse(model.hasPendingFeedUpdate)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
+        XCTAssertEqual(
+            model.visibleCircles.map { $0.enrichment?.posts.map(\.id) },
+            [["new"], ["b"], nil]
+        )
+    }
+
+    func testNewGenerationWithAFilterWaitsUntilTheTop() async throws {
+        let feed = FeedStub([1: menu("a"), 2: menu("b")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a"), 2: menu("b")])
+        model.shinagakiFilter = .available
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
+        model.resultsDidMove(toTop: false)
+
+        // Circle 1 leaves the results and circle 3 comes into them.
+        feed.store([2: menu("b"), 3: menu("c")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
+        XCTAssertEqual(model.circleContentsRevision, 0)
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2, 3])
+        XCTAssertEqual(model.shinagakiFilter, .available)
+        XCTAssertFalse(model.hasPendingFeedUpdate)
+    }
+
+    func testNewGenerationWithASearchTextWaitsAndKeepsTheText() async throws {
+        let feed = FeedStub([1: menu("a", text: "keychain")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a", text: "keychain")])
+        model.searchQuery = "keychain"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+        model.resultsDidMove(toTop: false)
+
+        feed.store([1: menu("a", text: "keychain"), 3: menu("c", text: "keychain")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 3])
+        XCTAssertEqual(model.searchQuery, "keychain")
+    }
+
+    func testAFilterChangeDuringASearchFindsTheWaitingTexts() async throws {
+        let feed = FeedStub([1: menu("a", text: "keychain")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a", text: "keychain")])
+        model.searchQuery = "keychain"
+        await model.waitForSearch()
+        model.resultsDidMove(toTop: false)
+        feed.store([1: menu("a", text: "keychain"), 3: menu("c", text: "keychain")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+
+        model.shinagakiFilter = .available
+
+        XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 3])
+    }
+
+    func testAnEmptySearchResultFillsAtOnce() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        model.searchQuery = "keychain"
+        await model.waitForSearch()
+        XCTAssertTrue(model.visibleCircles.isEmpty)
+
+        feed.store([2: menu("b", text: "keychain")])
+        try await waitUntil { model.visibleCircles.map(\.id) == [2] }
+    }
+
+    func testAFilterChangeAndANewVisitShowAWaitingGeneration() async throws {
+        for show in [
+            { (model: ExploreModel) in model.sort = .latestShinagaki },
+            { (model: ExploreModel) in model.showPendingFeedUpdate() },
+        ] {
+            let feed = FeedStub([1: menu("a")])
+            let model = await makeFeedModel(feed, circles: [1: menu("a")])
+            model.shinagakiFilter = .available
+            model.resultsDidMove(toTop: false)
+            feed.store([1: menu("a"), 2: menu("b")])
+            try await waitUntil { model.hasPendingFeedUpdate }
+
+            show(model)
+
+            XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 2])
+            XCTAssertFalse(model.hasPendingFeedUpdate)
+        }
+    }
+
+    func testAGenerationWithTheShownContentsDropsTheWaitingOne() async throws {
+        let feed = FeedStub([1: menu("a")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a")])
+        model.shinagakiFilter = .available
+        model.resultsDidMove(toTop: false)
+        feed.store([2: menu("b")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+
+        feed.store([1: menu("a")])
+        try await waitUntil { !model.hasPendingFeedUpdate }
+
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+        XCTAssertEqual(model.circleContentsRevision, 0)
+    }
+
+    func testNewTagsWaitUntilTheTop() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        model.resultsDidMove(toTop: false)
+
+        let tag = CatalogEnrichmentTag(
+            termID: "cute", canonicalLabel: "Cute", kind: nil, provenance: [],
+            matchedAlias: nil, evidenceLine: nil, mediaPath: nil, score: 1
+        )
+        feed.store([1: CatalogCircleEnrichment(posts: [], attendanceClaims: [], tags: [tag])])
+        try await waitUntil { model.hasPendingFeedUpdate }
+        XCTAssertTrue(model.tagFacets.isEmpty)
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(model.tagFacets.map(\.name), ["Cute"])
+    }
+
     func testCircleQueryDecodesDocumentedPaginationAndFlexibleIdentifiers() throws {
         let response = try JSONDecoder().decode(
             CirclemsAPI.CircleQueryResponse.self,
@@ -1399,6 +1544,32 @@ final class ExploreModelTests: XCTestCase {
                 tags: ["Robots"]
             ),
         ]
+    }
+
+    /// Three circles on day 1, with these item lists at the first load.
+    private func makeFeedModel(
+        _ feed: FeedStub,
+        circles enrichments: [Int: CatalogCircleEnrichment] = [:]
+    ) async -> ExploreModel {
+        let model = ExploreModel(
+            circles: (1...3).map {
+                makeExploreCircle(
+                    id: $0, day: 1, genreID: 10, name: "Circle \($0)", penName: "Artist",
+                    description: "Description", tags: [], enrichment: enrichments[$0]
+                )
+            },
+            selectedDay: 1,
+            feedSource: feed.source
+        )
+        await model.load()
+        return model
+    }
+
+    private func menu(_ id: String, text: String = "Item list") -> CatalogCircleEnrichment {
+        makeEnrichment(
+            postID: id, handle: "circle", text: text, date: Date(timeIntervalSince1970: 100),
+            postConfidence: .high, placementConfidence: .high
+        )
     }
 
     private func makeExploreCircle(
@@ -1587,5 +1758,29 @@ final class ExploreModelTests: XCTestCase {
             width: try XCTUnwrap(properties[kCGImagePropertyPixelWidth] as? Int),
             height: try XCTUnwrap(properties[kCGImagePropertyPixelHeight] as? Int)
         )
+    }
+}
+
+/// The stored feed of a test: `store` is a download that stored a generation.
+@MainActor
+private final class FeedStub {
+    private var enrichments: [Int: CatalogCircleEnrichment]
+    private let generations: AsyncStream<Int>
+    private let continuation: AsyncStream<Int>.Continuation
+    private var generation = 0
+
+    init(_ enrichments: [Int: CatalogCircleEnrichment] = [:]) {
+        self.enrichments = enrichments
+        (generations, continuation) = AsyncStream.makeStream(of: Int.self)
+    }
+
+    var source: ExploreFeedSource {
+        ExploreFeedSource(generations: { self.generations }, enrichments: { self.enrichments })
+    }
+
+    func store(_ enrichments: [Int: CatalogCircleEnrichment]) {
+        self.enrichments = enrichments
+        generation += 1
+        continuation.yield(generation)
     }
 }

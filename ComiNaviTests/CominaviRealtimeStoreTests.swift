@@ -245,6 +245,50 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         )
     }
 
+    func testOnlyAStoredNewGenerationIsAnnounced() async throws {
+        func page(_ generation: Int, resetRequired: Bool, cursor: Int = 10) throws -> CominaviRealtimeUpdatePage {
+            CominaviRealtimeUpdatePage(
+                updates: cursor == 0 ? [] : [try update(
+                    cursor: cursor, stateKind: "shinagaki", stateValue: "post-\(generation)",
+                    occurredAt: "2026-08-08T19:00:00Z"
+                )],
+                hasMore: false,
+                publicationRevision: String(repeating: "\(generation)", count: 64),
+                publicationGeneration: generation,
+                publicationCursor: 10,
+                resetRequired: resetRequired
+            )
+        }
+        let store = CominaviRealtimeStore(
+            client: RealtimeFetchingStub(pages: [
+                try page(1, resetRequired: true),
+                try page(1, resetRequired: false, cursor: 0),
+                try page(2, resetRequired: true),
+            ]),
+            cacheStore: InMemoryRealtimeCacheStore()
+        )
+        // One reader for the whole time, and one that comes after generation 1.
+        var all = await store.storedGenerations(eventNumber: 108).makeAsyncIterator()
+        let otherEvent = await store.storedGenerations(eventNumber: 109)
+
+        try await store.refresh(eventNumber: 108, minimumInterval: 0)
+        let first = await all.next()
+        XCTAssertEqual(first, 1)
+        var late = await store.storedGenerations(eventNumber: 108).makeAsyncIterator()
+
+        for _ in 0..<2 {
+            try await store.refresh(eventNumber: 108, minimumInterval: 0)
+            await store.waitForRevalidation(eventNumber: 108)
+        }
+
+        // The answer between the two generations gave no value.
+        let second = await all.next()
+        let firstOfLate = await late.next()
+        XCTAssertEqual(second, 2)
+        XCTAssertEqual(firstOfLate, 2)
+        withExtendedLifetime(otherEvent) {}
+    }
+
     func testChangedOrMigrationRequiredCachedSnapshotIsWrittenOnce() async throws {
         // A changed page, or an unchanged page whose cache needs a durable
         // migration, is written exactly once.
