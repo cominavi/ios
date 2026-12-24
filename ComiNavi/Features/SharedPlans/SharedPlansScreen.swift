@@ -752,6 +752,9 @@ struct SharedPlansScreen: View {
                 openPendingRequest()
                 return
             }
+            // The store fetches the list again after a Join until it
+            // arrives, and the plan opens then.
+            if result == .unknown, case .plan(_, _?) = request { return }
             pendingRequest = nil
             AppToast.showError(message, subtitle: nil)
         }
