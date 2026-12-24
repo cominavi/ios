@@ -711,7 +711,10 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         }
     }
 
-    func testRepeatedStartIsIdempotentAndQuietSocketDoesNotReconnect() async throws {
+    /// A quiet socket is not left alone any more: the coordinator pings it
+    /// after each idle interval. While the pongs come, it keeps the one
+    /// connection, as it did before the ping existed.
+    func testRepeatedStartIsIdempotentAndQuietSocketThatAnswersPingsDoesNotReconnect() async throws {
         let planID = UUID().uuidString.lowercased()
         let document = try SharedPlanAutomergeDocument(
             fixturePlanID: planID,
@@ -731,6 +734,7 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         )))
         let connector = CountingSharedPlanSyncConnector(socket: socket)
         let status = SharedPlanSyncStatusRecorder()
+        let clock = SharedPlanTestClock()
         let syncSession = SharedPlanSyncSession(planID: planID, document: document)
         let coordinator = SharedPlanSyncCoordinator(
             planID: planID,
@@ -751,8 +755,8 @@ final class SharedPlanSyncTransportTests: XCTestCase {
                 receiveError: { _ in nil },
                 updateStatus: { value in await status.record(value) }
             ),
-            receiveTimeoutNanoseconds: 5_000_000,
-            maximumExactFrameRetries: 0
+            maximumExactFrameRetries: 0,
+            sleep: clock.sleep
         )
 
         await coordinator.start()
@@ -772,12 +776,19 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         )))
         await status.waitForSynchronized()
 
-        try await Task.sleep(nanoseconds: 40_000_000)
+        // Two idle intervals of the production length, 25 s each.
+        for ping in 1...2 {
+            await clock.waitForSleeper(nanoseconds: 25_000_000_000)
+            await clock.advance(nanoseconds: 25_000_000_000)
+            await socket.waitForPing(count: ping)
+        }
+        // The session waits out a third interval: both pongs came.
+        await clock.waitForSleeper(nanoseconds: 25_000_000_000)
         let connectionCount = await connector.connectionCount
         XCTAssertEqual(
             connectionCount,
             1,
-            "Repeated starts and an idle healthy socket must keep one connection"
+            "Repeated starts and an idle socket that answers must keep one connection"
         )
         let closesBeforeStop = await socket.closeCount
         XCTAssertEqual(closesBeforeStop, 0)
@@ -1451,6 +1462,59 @@ final class SharedPlanSyncTransportTests: XCTestCase {
     @MainActor
     func testRetryMergesPeerEditsInsteadOfReplayingOffsetsOnNewText() async throws {
         try await verifyMemoRebuild(after: .rejectedLocalChanges(supportCode: "SP-OP-302"))
+    }
+
+    /// The rejected edit depends on the peer's change and on this replica's
+    /// own previous change. Copying the server history at those two points
+    /// failed in most cases with `Document.forkAt(heads:)`.
+    @MainActor
+    func testRetryWorksAfterTwoDevicesEditedInTurn() async throws {
+        for _ in 0..<8 {
+            let plan = makePlan(id: UUID().uuidString.lowercased())
+            let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: plan.comiketNo, wcID: 42))
+            let now = Date()
+            let server = try SharedPlanAutomergeDocument(
+                fixturePlanID: plan.id, comiketNo: plan.comiketNo, replicaID: UUID()
+            )
+            try await server.addCircle(key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+            let local = try SharedPlanAutomergeDocument(data: await server.save(), replicaID: UUID())
+            for turn in 0..<6 {
+                let isLocal = turn.isMultiple(of: 2)
+                let (writer, reader) = isLocal ? (local, server) : (server, local)
+                _ = try await writer.updateMemo(
+                    "\(turn)", for: key, operationID: UUID(),
+                    actorUserID: isLocal ? "me" : "peer", authoredAt: now
+                )
+                try await reader.merge(writer.save())
+            }
+            let pending = UUID()
+            try await local.updateMemo("5!", for: key, operationID: pending, actorUserID: "me", authoredAt: now)
+            try await server.updateMemo("X5", for: key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+
+            let persistence = InMemorySharedPlanPersistence()
+            try await persistence.saveBootstrappedPlan(
+                plan,
+                document: await local.snapshot(
+                    pendingOperationIDs: [pending],
+                    syncIssue: .rejectedLocalChanges(supportCode: "SP-OP-302")
+                ),
+                removingWriteID: nil
+            )
+            let bootstrap = SharedPlanSyncBootstrap(
+                v: 1, document: await server.save().base64URLEncodedString, heads: await server.heads()
+            )
+            let store = SharedPlanStore(
+                persistence: persistence,
+                remote: RebootstrapSharedPlanRemoteStub(plan: plan, bootstrap: bootstrap),
+                actorUserID: { "me" }
+            )
+            await store.load()
+            try await store.rebaseUnsyncedContent(planID: plan.id)
+            let recovered = try await store.documentForSync(planID: plan.id)
+            let memo = try await recovered.memo(for: key)
+            XCTAssertEqual(memo, "X5!")
+            XCTAssertEqual(store.documentSnapshots[plan.id]?.pendingOperationIDs, [pending])
+        }
     }
 
     @MainActor
@@ -2346,7 +2410,7 @@ private actor AcknowledgedOperationRecorder {
     }
 }
 
-private struct StaticSharedPlanSyncAuthorizer: SharedPlanSyncRequestAuthorizing {
+struct StaticSharedPlanSyncAuthorizer: SharedPlanSyncRequestAuthorizing {
     func sharedPlanSyncWebSocketRequest(planID: String) async throws -> URLRequest {
         var request = URLRequest(url: try XCTUnwrap(URL(
             string: "wss://cominavi.net/api/v2/plans/\(planID)/sync"
@@ -2408,14 +2472,20 @@ private actor SequencedSharedPlanSyncConnector: SharedPlanSyncConnecting {
     }
 }
 
-private actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
+actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
     private var receivedQueue: [Data] = []
     private var receiveWaiters: [CheckedContinuation<Data, Error>] = []
     private var sentFrames: [Data] = []
     private var sentWaiters: [(Int, CheckedContinuation<[Data], Never>)] = []
     private var isClosed = false
+    private var receiveFailure: (any Error)?
     private(set) var closeCount = 0
     private var closeWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    private var closeGate: SharedPlanTestGate?
+    private var answersPings = true
+    private(set) var pingCount = 0
+    private var pingWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    private var unansweredPings: [CheckedContinuation<Void, any Error>] = []
 
     var sentFrameCount: Int { sentFrames.count }
 
@@ -2429,21 +2499,66 @@ private actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
 
     func receive() async throws -> Data {
         if !receivedQueue.isEmpty { return receivedQueue.removeFirst() }
+        if let receiveFailure { throw receiveFailure }
         guard !isClosed else { throw CancellationError() }
         return try await withCheckedThrowingContinuation { continuation in
             receiveWaiters.append(continuation)
         }
     }
 
-    func close() {
+    /// Answers at once, or not before the socket closes after
+    /// `stopAnsweringPings()`, as a connection that the network dropped
+    /// without a close does.
+    func ping() async throws {
+        pingCount += 1
+        let ready = pingWaiters.filter { pingCount >= $0.0 }
+        pingWaiters.removeAll { pingCount >= $0.0 }
+        ready.forEach { $0.1.resume() }
+        guard !isClosed else { throw CancellationError() }
+        guard !answersPings else { return }
+        try await withCheckedThrowingContinuation { unansweredPings.append($0) }
+    }
+
+    func stopAnsweringPings() {
+        answersPings = false
+    }
+
+    func waitForPing(count: Int) async {
+        if pingCount >= count { return }
+        await withCheckedContinuation { pingWaiters.append((count, $0)) }
+    }
+
+    /// The next close waits at `gate` before it ends, as a close that
+    /// takes time on a real connection.
+    func suspendNextClose(at gate: SharedPlanTestGate) {
+        closeGate = gate
+    }
+
+    func close() async {
+        if let gate = closeGate {
+            closeGate = nil
+            await gate.pass()
+        }
         closeCount += 1
         isClosed = true
         let waiters = receiveWaiters
         receiveWaiters.removeAll()
         waiters.forEach { $0.resume(throwing: CancellationError()) }
+        let pings = unansweredPings
+        unansweredPings.removeAll()
+        pings.forEach { $0.resume(throwing: CancellationError()) }
         let ready = closeWaiters.filter { closeCount >= $0.0 }
         closeWaiters.removeAll { closeCount >= $0.0 }
         ready.forEach { $0.1.resume() }
+    }
+
+    /// The transport drops: the receive in flight and every later one fail
+    /// with `error`, as a lost connection does in production.
+    func failReceive(with error: any Error) {
+        receiveFailure = error
+        let waiters = receiveWaiters
+        receiveWaiters.removeAll()
+        waiters.forEach { $0.resume(throwing: error) }
     }
 
     func enqueue(_ data: Data) {

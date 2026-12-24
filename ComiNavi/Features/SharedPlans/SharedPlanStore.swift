@@ -106,6 +106,10 @@ final class SharedPlanStore {
     private(set) var isRefreshing = false
     private(set) var isDrainingOutbox = false
     private(set) var restWriteIssues: [UUID: String] = [:]
+    /// Joins that waited for the network and that the service then refused
+    /// for good, until a screen reports them (`takeUnreportedJoinRefusals`).
+    /// The Join sheet reports the answers it waits for itself.
+    private(set) var unreportedJoinRefusals: [SharedPlanJoinRefusal] = []
     var issueMessage: String?
     /// The last plan list fetch failed while no plan is stored, so the list
     /// is unknown, not empty: the tab says it couldn't load the plans
@@ -125,6 +129,10 @@ final class SharedPlanStore {
     @ObservationIgnored private let automaticallySchedulesOutboxDrain: Bool
     @ObservationIgnored private var documents: [String: SharedPlanAutomergeDocument] = [:]
     @ObservationIgnored private var syncCoordinators: [String: SharedPlanSyncCoordinator] = [:]
+    @ObservationIgnored private let backgroundUploadTime: SharedPlanBackgroundUploadTime
+    /// Plans whose last hold ended in the background with an unsent edit.
+    /// Their sessions run on until the background time ends.
+    @ObservationIgnored private var planIDsKeptForUpload: Set<String> = []
     @ObservationIgnored private var syncCoordinatorBindings: [String: UUID] = [:]
     /// The replica that the last rotation of each plan created, until the
     /// server accepts one of its frames. A rejection of that replica means the
@@ -134,6 +142,19 @@ final class SharedPlanStore {
     /// reuses one of them.
     @ObservationIgnored private var rejectedReplicaIDs: Set<UUID> = []
     @ObservationIgnored private var outboxDrainWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Join requests whose sheet is waiting for the answer, and the answers
+    /// that arrived for them.
+    @ObservationIgnored private var awaitedJoinRequestIDs: Set<UUID> = []
+    @ObservationIgnored private var awaitedJoinOutcomes: [UUID: SharedPlanJoinOutcome] = [:]
+    @ObservationIgnored private var awaitedJoinSignals: [UUID: AsyncStream<Void>.Continuation] = [:]
+    /// The link of each Join that this launch sent and that has no answer
+    /// yet, to tell two requests for one link from requests for two links.
+    @ObservationIgnored private var joinLinks: [UUID: String] = [:]
+    /// A Join was accepted for a plan that is not in the plan list, so the
+    /// list is fetched when the drain ends, until a fetch succeeds.
+    @ObservationIgnored private var needsPlanListAfterJoin = false
+    @ObservationIgnored private var planListAfterJoinTask: Task<Void, Never>?
+    @ObservationIgnored private let planListRetryDelay: Duration
     /// Calls waiting for the refresh under way to end.
     @ObservationIgnored private var refreshEndWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var notificationReadQueue: [String] = []
@@ -181,9 +202,13 @@ final class SharedPlanStore {
         automaticallySchedulesOutboxDrain: Bool = true,
         automaticResolverStorage: SharedPlanAutomaticResolver.Storage? = nil,
         syncDiagnostics: SharedPlanSyncDiagnostics = .init(),
+        planListRetryDelay: Duration = .seconds(2),
+        backgroundUploadTime: SharedPlanBackgroundUploadTime = .init(),
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) {
         self.syncDiagnostics = syncDiagnostics
+        self.planListRetryDelay = planListRetryDelay
+        self.backgroundUploadTime = backgroundUploadTime
         self.automaticResolver = SharedPlanAutomaticResolver(storage: automaticResolverStorage)
         self.persistence = persistence
         self.remote = remote
@@ -194,6 +219,7 @@ final class SharedPlanStore {
         self.allowsUnconnectedContentMutations = allowsUnconnectedContentMutations
         self.automaticallySchedulesOutboxDrain = automaticallySchedulesOutboxDrain
         self.actorUserID = actorUserID
+        backgroundUploadTime.onExpiry = { [weak self] in self?.stopSessionsKeptForUpload() }
     }
 
     static func live(
@@ -420,6 +446,7 @@ final class SharedPlanStore {
             for planID in removedPlanIDs {
                 syncCoordinatorBindings[planID] = nil
                 if let coordinator = syncCoordinators.removeValue(forKey: planID) {
+                    updateBackgroundUploadTime()
                     await coordinator.stop()
                 }
                 syncStatuses[planID] = .quarantined(.membershipRevoked)
@@ -634,6 +661,7 @@ final class SharedPlanStore {
             let waiters = outboxDrainWaiters
             outboxDrainWaiters.removeAll()
             waiters.forEach { $0.resume() }
+            fetchPlanListAfterJoin()
         }
         guard !isClearingUserData else { return }
         while !isClearingUserData,
@@ -693,6 +721,8 @@ final class SharedPlanStore {
                         restWriteIssues[write.id] = Self.issueMessage(for: quarantined)
                         continue
                     }
+                    // A request from an earlier launch has no link here yet.
+                    joinLinks[write.id] = token
                     let result = try await remote.acceptInvitation(
                         token: token,
                         requestID: write.id
@@ -701,7 +731,24 @@ final class SharedPlanStore {
                     guard result.plan.revision >= result.receipt.resultRevision else {
                         throw SharedPlanError.persistenceFailed
                     }
-                    try await bootstrapAcceptedPlan(result.plan, removing: write)
+                    if try await holdsDocument(planID: result.plan.id) {
+                        // The service answers a second Join by a member
+                        // with success. The plan keeps the document this
+                        // device has: the edits that have not reached the
+                        // service exist only there.
+                        try await discardAcceptedInvitationWrite(write)
+                        if !plans.contains(where: { $0.id == result.plan.id })
+                            || documentSnapshots[result.plan.id]?.syncIssue == .membershipRevoked
+                        {
+                            // A copy kept from a plan this person was
+                            // removed from. The plan list brings the plan
+                            // back and sets that copy aside (`refresh`).
+                            needsPlanListAfterJoin = true
+                        }
+                    } else {
+                        try await bootstrapAcceptedPlan(result.plan, removing: write)
+                    }
+                    recordJoinOutcome(.joined(planID: result.plan.id), requestID: write.id)
                 case .revokeMember:
                     guard let userID = write.targetUserID,
                           let baseRevision = write.baseRevision
@@ -812,6 +859,7 @@ final class SharedPlanStore {
                     do {
                         try await discardInvitationWrite(write)
                         restWriteIssues[write.id] = error.localizedDescription
+                        recordJoinOutcome(.refused(SharedPlanJoinRefusal(error)), requestID: write.id)
                         continue
                     } catch {
                         restWriteIssues[write.id] = error.localizedDescription
@@ -856,11 +904,112 @@ final class SharedPlanStore {
         notificationReadRetryTask?.cancel()
         notificationReadRetryTask = nil
         notificationReadRetryAttempt = 0
+        if let waiting = planListAfterJoinTask {
+            waiting.cancel()
+            await waiting.value
+            fetchPlanListAfterJoin()
+        }
         await drainRESTOutbox()
         await drainNotificationReadOutbox()
         for (planID, coordinator) in syncCoordinators
         where Self.permitsSync(documentSnapshots[planID]?.syncIssue) {
+            // A screen can close and stop its session while an earlier
+            // restart runs. Nothing would ever stop that session again.
+            guard syncCoordinators[planID] === coordinator else { continue }
             await coordinator.restartAfterNetworkRecovery()
+        }
+    }
+
+    /// The app goes to the background. With an edit that the server does
+    /// not have yet, on a session that can send it, the app asks iOS for
+    /// time to send it before it is suspended.
+    func sceneEnteredBackground() {
+        changeBackgroundUploadTime {
+            $0.sceneEnteredBackground(hasUnsentEdits: !planIDsWithUnsentEditsOnASession.isEmpty)
+        }
+    }
+
+    /// The app is active again: it needs no background time. This does not
+    /// wait for any other work, so a second stay in the background that
+    /// follows at once starts from a clean state.
+    func sceneLeftBackground() {
+        changeBackgroundUploadTime { $0.sceneBecameActive() }
+    }
+
+    /// The plans with an edit that a sync session can still send: one that
+    /// connects, or one on which the server allows edits.
+    private var planIDsWithUnsentEditsOnASession: [String] {
+        syncCoordinators.keys.filter { planID in
+            guard let snapshot = documentSnapshots[planID],
+                  !snapshot.pendingOperationIDs.isEmpty,
+                  Self.permitsSync(snapshot.syncIssue)
+            else { return false }
+            switch syncStatuses[planID] {
+            case .connecting, .reconnecting,
+                 .connected(true, _),
+                 .synchronized(true, _):
+                return true
+            default:
+                return false
+            }
+        }
+    }
+
+    /// Ends the background time when no session has an unsent edit any
+    /// more, and asks for it when one appears in the background.
+    private func updateBackgroundUploadTime() {
+        changeBackgroundUploadTime {
+            $0.update(hasUnsentEdits: !planIDsWithUnsentEditsOnASession.isEmpty)
+        }
+    }
+
+    private func changeBackgroundUploadTime(
+        _ change: (SharedPlanBackgroundUploadTime) -> Void
+    ) {
+        let wasHoldingTime = backgroundUploadTime.isHoldingTime
+        change(backgroundUploadTime)
+        if !wasHoldingTime, backgroundUploadTime.isHoldingTime {
+            let coordinators = planIDsWithUnsentEditsOnASession.compactMap { syncCoordinators[$0] }
+            Task {
+                for coordinator in coordinators { await coordinator.endReconnectDelay() }
+            }
+        }
+        stopSessionsKeptForUpload()
+    }
+
+    /// Stops the sessions that only the background time kept, once that time
+    /// is over and nothing holds them again.
+    private func stopSessionsKeptForUpload() {
+        guard !backgroundUploadTime.isHoldingTime, !planIDsKeptForUpload.isEmpty else { return }
+        let planIDs = planIDsKeptForUpload
+        planIDsKeptForUpload.removeAll()
+        // Not from here: the caller can be a callback of the coordinator
+        // that is stopped.
+        Task {
+            for planID in planIDs where !isSyncHeld(planID: planID) {
+                await stopSyncSession(planID: planID)
+            }
+        }
+    }
+
+    private func isSyncHeld(planID: String) -> Bool {
+        explicitSyncPlanIDs.contains(planID) || (syncHoldCounts[planID] ?? 0) > 0
+    }
+
+    /// A stay in the background at least this long counts as a long
+    /// absence: iOS suspended the app, and nothing read the sockets.
+    static let longBackgroundStaySeconds: TimeInterval = 30
+
+    /// The app is in the foreground again, after `secondsInBackground` in
+    /// the background, or nil when it was only inactive. Each sync session
+    /// that may run checks its socket, or starts again after a long
+    /// absence, so the member does not look at a board that a dead socket
+    /// no longer updates.
+    func sceneBecameActive(secondsInBackground: TimeInterval?) async {
+        let afterLongAbsence = (secondsInBackground ?? 0) >= Self.longBackgroundStaySeconds
+        for (planID, coordinator) in syncCoordinators
+        where Self.permitsSync(documentSnapshots[planID]?.syncIssue) {
+            await coordinator.appBecameActive(afterLongAbsence: afterLongAbsence)
         }
     }
 
@@ -886,9 +1035,17 @@ final class SharedPlanStore {
         continuation.finish()
         let remaining = (syncHoldCounts[planID] ?? 1) - 1
         syncHoldCounts[planID] = remaining > 0 ? remaining : nil
-        if remaining <= 0, !explicitSyncPlanIDs.contains(planID) {
-            await stopSyncSession(planID: planID)
+        guard !isSyncHeld(planID: planID) else { return }
+        // The event-day hold ends when the app goes to the background. An
+        // edit that is still on its way keeps the session for as long as
+        // iOS lets the app run.
+        if backgroundUploadTime.isHoldingTime,
+           planIDsWithUnsentEditsOnASession.contains(planID)
+        {
+            planIDsKeptForUpload.insert(planID)
+            return
         }
+        await stopSyncSession(planID: planID)
     }
 
     private func startSyncSession(planID: String) async {
@@ -935,6 +1092,9 @@ final class SharedPlanStore {
         } catch {
             releaseContentOperation()
             releaseAuthorityOperation()
+            // The person went to another plan while this one was being
+            // fetched for the first time. Nothing failed.
+            guard !SharedPlanErrorHandling.isCancellation(error) else { return }
             issueMessage = error.localizedDescription
             return
         }
@@ -1025,8 +1185,10 @@ final class SharedPlanStore {
             syncStatuses[planID] = .idle
             return
         }
+        updateBackgroundUploadTime()
         await coordinator.stop()
-        syncStatuses[planID] = .idle
+        // A hold can start a new session during the stop.
+        if syncCoordinators[planID] == nil { syncStatuses[planID] = .idle }
     }
 
     func activeSyncDocumentIdentity(
@@ -1046,6 +1208,7 @@ final class SharedPlanStore {
         let coordinators = Array(syncCoordinators.values)
         syncCoordinators.removeAll()
         syncCoordinatorBindings.removeAll()
+        updateBackgroundUploadTime()
         syncDiagnostics.reset()
         automaticResolver.forgetAll()
         unconfirmedRotatedReplicaIDs.removeAll()
@@ -1086,6 +1249,11 @@ final class SharedPlanStore {
         syncStatuses.removeAll()
         documents.removeAll()
         restWriteIssues.removeAll()
+        unreportedJoinRefusals.removeAll()
+        awaitedJoinOutcomes.removeAll()
+        joinLinks.removeAll()
+        needsPlanListAfterJoin = false
+        planListAfterJoinTask?.cancel()
         membersByPlanID.removeAll()
         allocationMemberAuthorityPlanIDs.removeAll()
         memoDraftsByPlanID.removeAll()
@@ -1228,9 +1396,124 @@ final class SharedPlanStore {
             try? await inviteCapabilityVault.remove(requestID: requestID)
             throw error
         }
+        joinLinks[requestID] = token
         pendingRESTWrites.append(write)
         scheduleOutboxDrain()
         return requestID
+    }
+
+    /// Join from the sheet: saves the request, sends it, and says what
+    /// became of it, so the sheet never closes on an unknown result. On a
+    /// connection that does not answer within `patience` the result is
+    /// `.waiting`: the request stays in the outbox and is sent again.
+    func joinPlan(
+        token: String,
+        patience: Duration = .seconds(10),
+        now: Date = Date()
+    ) async throws -> SharedPlanJoinOutcome {
+        // The stored outbox must be in memory before a request joins it.
+        if !isLoaded { await load() }
+        let requestID = try await acceptInvitation(token: token, now: now)
+        awaitedJoinRequestIDs.insert(requestID)
+        await drainRESTOutbox(waitingAtMost: patience, orUntilAnswerTo: requestID)
+        awaitedJoinRequestIDs.remove(requestID)
+        if let outcome = awaitedJoinOutcomes.removeValue(forKey: requestID) {
+            return outcome
+        }
+        if pendingRESTWrites.contains(where: { $0.id == requestID }) { return .waiting }
+        // Set aside without an answer from the service.
+        return .refused(.other(
+            restWriteIssues[requestID] ?? SharedPlanError.invalidInvite.localizedDescription
+        ))
+    }
+
+    /// Whether this person is in the plan, read from the device first. A
+    /// link opened on a cold start meets a store that has not loaded, and
+    /// its empty list would send a member through Join again.
+    func isMember(ofPlan planID: String) async -> Bool {
+        if !isLoaded { await load() }
+        return plans.contains { $0.id == planID }
+    }
+
+    /// The refusals of Joins that no sheet waited for, once.
+    func takeUnreportedJoinRefusals() -> [SharedPlanJoinRefusal] {
+        defer { unreportedJoinRefusals.removeAll() }
+        return unreportedJoinRefusals
+    }
+
+    /// The sheet that waited for this refusal shows another link now, so the
+    /// Shared Plans tab reports it.
+    func reportJoinRefusalLater(_ refusal: SharedPlanJoinRefusal) {
+        unreportedJoinRefusals.append(refusal)
+    }
+
+    /// Fetches the plan list for a Join that was accepted, until it arrives:
+    /// the plan opens only from the list, and with the request answered
+    /// nothing else would ask again on a bad connection.
+    private func fetchPlanListAfterJoin() {
+        guard needsPlanListAfterJoin, planListAfterJoinTask == nil else { return }
+        planListAfterJoinTask = Task { @MainActor [weak self, planListRetryDelay] in
+            var delay = planListRetryDelay
+            while !Task.isCancelled {
+                // `actorUserID` is nil once another account is signed in: its
+                // plan list must not get into this store.
+                guard let self, self.needsPlanListAfterJoin, !self.isClearingUserData,
+                      self.actorUserID() != nil
+                else { break }
+                // A cancelled fetch can have the list and not the plan's
+                // document; the next loop gets both.
+                if await self.refreshPlansForDecision(), !Task.isCancelled {
+                    self.needsPlanListAfterJoin = false
+                    break
+                }
+                try? await Task.sleep(for: delay)
+                delay = min(delay * 2, .seconds(30))
+            }
+            self?.planListAfterJoinTask = nil
+        }
+    }
+
+    /// This device has a document for the plan, open or stored, whatever
+    /// the plan list says.
+    private func holdsDocument(planID: String) async throws -> Bool {
+        if documents[planID] != nil || documentSnapshots[planID] != nil { return true }
+        return try await persistence.loadDocument(planID: planID) != nil
+    }
+
+    private func recordJoinOutcome(_ outcome: SharedPlanJoinOutcome, requestID: UUID) {
+        let link = joinLinks.removeValue(forKey: requestID)
+        if awaitedJoinRequestIDs.contains(requestID) {
+            awaitedJoinOutcomes[requestID] = outcome
+            awaitedJoinSignals[requestID]?.finish()
+        } else if case let .refused(refusal) = outcome {
+            // An earlier request for the link that a sheet waits for now is
+            // answered in the same drain. The person reads the reason in
+            // the sheet, so it is not said a second time.
+            let sheetSaysIt = link != nil && awaitedJoinRequestIDs.contains { joinLinks[$0] == link }
+            if !sheetSaysIt { unreportedJoinRefusals.append(refusal) }
+        }
+    }
+
+    /// Drains the outbox, and returns when the request has its answer, the
+    /// drain ends, or `patience` has passed, whichever is first. The drain
+    /// itself is never cut short.
+    private func drainRESTOutbox(
+        waitingAtMost patience: Duration,
+        orUntilAnswerTo requestID: UUID
+    ) async {
+        let (ended, continuation) = AsyncStream.makeStream(of: Void.self)
+        awaitedJoinSignals[requestID] = continuation
+        defer { awaitedJoinSignals[requestID] = nil }
+        Task { @MainActor [weak self] in
+            await self?.drainRESTOutbox()
+            continuation.finish()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: patience)
+            continuation.finish()
+        }
+        for await _ in ended {}
+        timer.cancel()
     }
 
     func cancelInvitationAcceptance(requestID: UUID) async throws {
@@ -2684,6 +2967,7 @@ final class SharedPlanStore {
     ) async {
         guard syncCoordinatorBindings[planID] == bindingID else { return }
         syncStatuses[planID] = status
+        updateBackgroundUploadTime()
         if case .synchronized(true, 0) = status {
             syncDiagnostics.synchronized(
                 planID: planID, snapshot: documentSnapshots[planID], board: boardSources[planID]
@@ -3381,6 +3665,9 @@ final class SharedPlanStore {
         plan.circleKeys = result.circleKeys
         let snapshot = result.snapshot
         documentSnapshots[planID] = snapshot
+        // The app can already be in the background: the notes are saved when
+        // it goes there.
+        updateBackgroundUploadTime()
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
         if let coordinator = syncCoordinators[planID] {
@@ -3611,6 +3898,8 @@ final class SharedPlanStore {
 
         plan.circleKeys = result.circleKeys
         documentSnapshots[planID] = result.snapshot
+        // The app can already be in the background.
+        updateBackgroundUploadTime()
         updateLocalEditLimit(planID: planID, snapshot: result.snapshot)
         upsert(plan)
         if let coordinator = syncCoordinators[planID] {
@@ -3963,6 +4252,7 @@ final class SharedPlanStore {
         guard let coordinator = syncCoordinators.removeValue(forKey: planID) else {
             return false
         }
+        updateBackgroundUploadTime()
         await coordinator.stop()
         syncStatuses[planID] = .idle
         return true
@@ -4762,14 +5052,30 @@ final class SharedPlanStore {
         return byID.values.sorted(by: writeOrder)
     }
 
-    private static func issueMessage(for write: SharedPlanRESTWrite) -> String {
+    /// What a screen says about a write that was set aside. The stored
+    /// `quarantineMessage` is the service's English, or this device's text
+    /// in the language of the day it was stored, so the stored code picks
+    /// the text. Not private: the tests read it.
+    static func issueMessage(for write: SharedPlanRESTWrite) -> String {
         switch write.quarantineReason {
         case .membershipRevoked:
             SharedPlanError.membershipRevoked.localizedDescription
         case .revisionConflict:
             SharedPlanError.revisionConflict.localizedDescription
         case .terminalFailure:
-            write.quarantineMessage ?? SharedPlanError.persistenceFailed.localizedDescription
+            switch write.quarantineCode {
+            case "invite_capability_missing"?:
+                // This device lost its copy of the link; no service said so.
+                String(localized: "Open the invitation link again.")
+            case "invitation_token_already_returned"?:
+                SharedPlanError.invitationTokenAlreadyReturned(
+                    invitationID: write.invitationID ?? ""
+                ).localizedDescription
+            case let code?:
+                CominaviServiceError.localizedDescription(forServiceCode: code)
+            case nil:
+                SharedPlanError.persistenceFailed.localizedDescription
+            }
         case nil:
             ""
         }
@@ -4779,6 +5085,19 @@ final class SharedPlanStore {
         try await persistence.removeRESTWrite(id: write.id)
         pendingRESTWrites.removeAll { $0.id == write.id }
         try await inviteCapabilityVault.remove(requestID: write.id)
+    }
+
+    /// Removes the request of a Join that the service accepted. A protected
+    /// copy of the link that cannot be removed does not undo the Join, as
+    /// in `bootstrapAcceptedPlan`.
+    private func discardAcceptedInvitationWrite(_ write: SharedPlanRESTWrite) async throws {
+        try await persistence.removeRESTWrite(id: write.id)
+        pendingRESTWrites.removeAll { $0.id == write.id }
+        do {
+            try await inviteCapabilityVault.remove(requestID: write.id)
+        } catch {
+            issueMessage = SharedPlanError.persistenceFailed.localizedDescription
+        }
     }
 
     private func authoritativePlan(id: String) async throws -> SharedPlan {
@@ -4792,7 +5111,7 @@ final class SharedPlanStore {
     private static func isTerminalInvitationError(_ error: CominaviServiceError) -> Bool {
         switch error {
         case .server(_, _, let status):
-            [400, 403, 404, 409, 422].contains(status)
+            [400, 403, 404, 409, 410, 422].contains(status)
         case .revisionConflict:
             true
         case .favoriteMutationRejected:

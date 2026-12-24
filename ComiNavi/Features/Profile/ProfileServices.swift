@@ -76,6 +76,26 @@ struct SystemNotificationAuthorization: ProfileNotificationAuthorizing {
     }
 }
 
+/// Whether the server confirmed this iPhone's push token in this launch.
+/// While it did not, the app asks for the token again each time it comes
+/// to the foreground.
+@MainActor
+enum PushTokenRegistration {
+    static var isConfirmed = false
+
+    nonisolated static func needsRetry(
+        isConfirmed: Bool,
+        authorizationStatus: UNAuthorizationStatus,
+        deviceEnabled: Bool
+    ) -> Bool {
+        guard !isConfirmed, deviceEnabled else { return false }
+        switch authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return true
+        default: return false
+        }
+    }
+}
+
 /// Whether this iPhone receives push notifications for the account. The
 /// person turns it off in Notification Settings; the app then stops
 /// registering for remote notifications until it is turned on again.

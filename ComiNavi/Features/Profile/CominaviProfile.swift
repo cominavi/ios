@@ -62,6 +62,10 @@ struct CominaviUserProfile: Codable, Equatable, Identifiable, Sendable {
 
 protocol CominaviProfileServicing: Sendable {
     func fetchProfile() async throws -> CominaviUserProfile
+    /// The profile that came with the session on this device, without a
+    /// request. Nil when nobody is signed in. It has no default here: Swift
+    /// prefers an `async` default to the client's own method.
+    func storedUserProfile() async -> CominaviUserProfile?
     func updateDisplayName(
         _ displayName: String,
         baseRevision: Int,

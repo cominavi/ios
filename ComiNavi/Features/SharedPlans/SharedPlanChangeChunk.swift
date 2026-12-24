@@ -64,12 +64,15 @@ struct SharedPlanChangeChunk {
     let message: String?
     /// Index 0 is the change's own actor, as in Automerge's encoding.
     let actors: [[UInt8]]
+    /// Where this chunk is in the data that `decodeSequence` read.
+    let encodedRange: Range<Int>
 
     private let body: [UInt8]
     private let columns: [Int: Range<Int>]
 
     /// Decodes every chunk in `Document.encodeChangesSince(heads:)` output.
     static func decodeSequence(_ data: Data) throws -> [SharedPlanChangeChunk] {
+        // Offsets start at zero here, also when `data` is a slice.
         let bytes = [UInt8](data)
         var chunks: [SharedPlanChangeChunk] = []
         var offset = 0
@@ -99,6 +102,7 @@ struct SharedPlanChangeChunk {
         _ bytes: [UInt8],
         offset: inout Int
     ) throws -> SharedPlanChangeChunk {
+        let start = offset
         guard bytes.count - offset >= 9,
               Array(bytes[offset..<(offset + 4)]) == magic
         else { throw DecodeError.malformed }
@@ -131,10 +135,14 @@ struct SharedPlanChangeChunk {
         let digest = Array(hasher.finalize())
         guard Array(digest.prefix(4)) == checksum else { throw DecodeError.malformed }
 
-        return try SharedPlanChangeChunk(body: body, hash: hex(digest))
+        return try SharedPlanChangeChunk(
+            body: body,
+            hash: hex(digest),
+            encodedRange: start..<offset
+        )
     }
 
-    private init(body: [UInt8], hash: String) throws {
+    private init(body: [UInt8], hash: String, encodedRange: Range<Int>) throws {
         var reader = ByteReader(bytes: body, position: 0, end: body.count)
         let dependencyCount = try reader.readUnsignedInt()
         // Each dependency is a 32-byte hash, so the remaining bytes bound the
@@ -185,6 +193,7 @@ struct SharedPlanChangeChunk {
         }
 
         self.hash = hash
+        self.encodedRange = encodedRange
         self.dependencies = dependencies
         self.actor = actor
         self.startOp = startOp

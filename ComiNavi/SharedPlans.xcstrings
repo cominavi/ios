@@ -7183,6 +7183,41 @@
         }
       }
     },
+    "Couldn't join the plan" : {
+      "comment" : "Toast when a plan refused a Join that had waited for the network",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't join the plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランに参加できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜에 참여하지 못했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加入计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法加入計畫"
+          }
+        }
+      }
+    },
     "Couldn't load your plans" : {
       "comment" : "Shared Plans tab when the plan list could not be fetched and none is stored",
       "extractionState" : "manual",
@@ -15739,6 +15774,35 @@
         }
       }
     },
+    "The owner removed you from this plan. Ask the owner to add you back." : {
+      "comment" : "Join sheet: why Join was refused for a person the plan's owner removed. Add Back is the owner's button for that person.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランから外されました。オーナーに戻してもらってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랜에서 내보내졌어요. 소유자에게 다시 추가해 달라고 요청하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已被移出这个计划，请让所有者把你加回来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已被移出這個計畫，請讓所有者把你加回來"
+          }
+        }
+      }
+    },
     "The plan is made when you're back online" : {
       "comment" : "Toast after New Plan when the request waits for the network",
       "localizations" : {
@@ -17827,6 +17891,35 @@
         }
       }
     },
+    "You can no longer open this plan" : {
+      "comment" : "Toast after a tap on a notification whose plan is not among your plans anymore",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプランは開けなくなりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랜은 더 이상 열 수 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法再打开这个计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法再打開這個計畫"
+          }
+        }
+      }
+    },
     "You don't want anything yet" : {
       "comment" : "Person page with no wants",
       "localizations" : {
@@ -17928,6 +18021,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我在這裡還沒買到東西"
+          }
+        }
+      }
+    },
+    "You join the plan when you're back online" : {
+      "comment" : "Toast after Join when the request waits for the network",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You join the plan when you're back online"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンラインに戻るとプランに参加します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 온라인이 되면 플랜에 참여해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复联网后会加入计划"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢復連線後會加入計畫"
           }
         }
       }

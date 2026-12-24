@@ -343,6 +343,41 @@
         }
       }
     },
+    "%@ Day %lld" : {
+      "comment" : "In a reminder notification: the Comiket and the event day, e.g. C109 Day 1.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Day %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld日目"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld일차"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 第%2$lld天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 第%2$lld天"
+          }
+        }
+      }
+    },
     "%@ edited a circle memo" : {
       "localizations" : {
         "en" : {
@@ -511,6 +546,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 取消了已購買標記"
+          }
+        }
+      }
+    },
+    "%@ on Day %lld" : {
+      "comment" : "Under a reminder whose time differs on one day: a time and the day, e.g. 16:00 on Day 3.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ on Day %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld日目は%1$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld일차는 %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%2$lld天为%1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%2$lld天為%1$@"
           }
         }
       }
@@ -1305,6 +1375,41 @@
         }
       }
     },
+    "About %@" : {
+      "comment" : "An approximate time, e.g. About 12:30.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@頃"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@경"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "約%@"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "en" : {
@@ -1645,6 +1750,352 @@
         }
       }
     },
+    "AM Entry" : {
+      "comment" : "Profile > Tickets and Entry: a ticket type.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AM Entry"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午前入場"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오전 입장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上午入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上午入場"
+          }
+        }
+      }
+    },
+    "C109 event overview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 event overview"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109開催概要"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 개최 개요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109举办概要"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 活動概覽"
+          }
+        }
+      }
+    },
+    "C109 food and drink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 food and drink"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109フード・飲料情報"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 식품·음료 정보"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109食品、饮料信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109食品、飲料資訊"
+          }
+        }
+      }
+    },
+    "C109 International Information Map (PDF)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 International Information Map (PDF)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109インターナショナルマップ（PDF）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 인터내셔널 맵 (PDF)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109国际信息地图（PDF）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109國際資訊地圖（PDF）"
+          }
+        }
+      }
+    },
+    "C109 international participant guide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 international participant guide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109海外参加者向けガイド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 해외 참가자용 가이드"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109面向海外参加者的指南"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109面向海外參加者的指南"
+          }
+        }
+      }
+    },
+    "C109 runs for three days: December 29, 30, and 31. Check which day each circle attends." : {
+      "comment" : "Profile > Notices for C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 runs for three days: December 29, 30, and 31. Check which day each circle attends."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109は12月29日・30日・31日の3日間開催です。サークルごとの参加日を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109는 12월 29일, 30일, 31일 3일간 열립니다. 서클마다 참가일을 확인해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 共举办三天：12月29日、30日和31日，请确认每个社团的参加日"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 共舉辦三天：12月29日、30日和31日，請確認每個社團的參加日"
+          }
+        }
+      }
+    },
+    "C109 tickets in English" : {
+      "comment" : "Official Links: the committee's English ticket page.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 tickets in English"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109チケット案内（英語）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 티켓 안내(영어)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109门票说明（英语）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109門票說明（英語）"
+          }
+        }
+      }
+    },
+    "Changing Room Early Entry" : {
+      "comment" : "Profile > Tickets and Entry: a ticket type. The same words as the event map uses.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changing Room Early Entry"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更衣室先行入場"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탈의실 선행 입장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更衣室优先入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更衣室優先入場"
+          }
+        }
+      }
+    },
+    "Circle spaces" : {
+      "comment" : "Profile > Tickets and Entry > Opening Hours: a row title.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle spaces"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークルスペース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 부스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社团摊位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社團攤位"
+          }
+        }
+      }
+    },
+    "Circle spaces and corporate booths close in 15 minutes" : {
+      "comment" : "The title of the reminder on a day when the circle spaces and the corporate booths close at one time.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle spaces and corporate booths close in 15 minutes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サークル頒布と企業ブースの終了まであと15分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서클 배포와 기업 부스 종료까지 15분 남았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离社团分发和企业展位结束还有15分钟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離社團攤位販售與企業攤位結束還有15分鐘"
+          }
+        }
+      }
+    },
     "Circles, their spaces and cuts, and your favorites, from the Comike Web Catalog of Circle.ms." : {
       "comment" : "Licenses > Data: what comes from the Comike Web Catalog.",
       "localizations" : {
@@ -1676,6 +2127,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "社團、攤位、社團圖和收藏來自 Circle.ms 的 Comike Web Catalog"
+          }
+        }
+      }
+    },
+    "Cold protection" : {
+      "comment" : "Day-of Checklist, December Comiket: an item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cold protection"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防寒対策"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방한 대책"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防寒措施"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防寒措施"
           }
         }
       }
@@ -1855,6 +2341,111 @@
         }
       }
     },
+    "Corporate booths" : {
+      "comment" : "Profile > Tickets and Entry > Opening Hours: a row title.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corporate booths"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業ブース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기업 부스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企业展位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業攤位"
+          }
+        }
+      }
+    },
+    "Corporate booths close" : {
+      "comment" : "Notification Settings > Event Reminders: a moment a reminder can be set for.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corporate booths close"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業ブース終了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기업 부스 종료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企业展位结束"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業攤位結束"
+          }
+        }
+      }
+    },
+    "Corporate booths close in 15 minutes" : {
+      "comment" : "Title of a local notification.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corporate booths close in 15 minutes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企業ブース終了まであと15分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기업 부스 종료까지 15분 남았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离企业展位结束还有15分钟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離企業攤位結束還有15分鐘"
+          }
+        }
+      }
+    },
     "Data" : {
       "comment" : "Licenses: header of the section that says where the app's data comes from.",
       "localizations" : {
@@ -1886,6 +2477,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料"
+          }
+        }
+      }
+    },
+    "Dates" : {
+      "comment" : "Profile > Tickets and Entry: header of the list of event days.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開催日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개최일"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "举办日期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舉辦日期"
           }
         }
       }
@@ -2058,6 +2684,215 @@
         }
       }
     },
+    "Dress in layers and pack gloves and hand warmers for the outdoor queue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dress in layers and pack gloves and hand warmers for the outdoor queue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屋外での待機に備えて重ね着をし、手袋とカイロを用意。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "야외 대기에 대비해 옷을 겹쳐 입고 장갑과 핫팩을 준비하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为户外排队做好准备：多穿几层，备好手套和暖宝宝"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為戶外排隊做好準備：多穿幾層，備妥手套和暖暖包"
+          }
+        }
+      }
+    },
+    "Early Entry (East)" : {
+      "comment" : "Profile > Tickets and Entry: a ticket type. The same words as the event map uses.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Early Entry (East)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーリー入場（東地区）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조기 입장(동 지구)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前入场（东区）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前入場（東區）"
+          }
+        }
+      }
+    },
+    "Early Entry (West/South)" : {
+      "comment" : "Profile > Tickets and Entry: a ticket type. The same words as the event map uses.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Early Entry (West/South)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーリー入場（西南地区）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조기 입장(서남 지구)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前入场（西南区）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前入場（西南區）"
+          }
+        }
+      }
+    },
+    "Early Entry reception" : {
+      "comment" : "Notification Settings > Event Reminders: the moment reception for Early Entry tickets opens (08:00).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Early Entry reception"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーリー入場 受付開始"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조기 입장 접수 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前入场开始受理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前入場開始受理"
+          }
+        }
+      }
+    },
+    "Early Entry reception opens in 15 minutes" : {
+      "comment" : "Title of a local notification.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Early Entry reception opens in 15 minutes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーリー入場の受付開始まであと15分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조기 입장 접수 시작까지 15분 남았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离提前入场开始受理还有15分钟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離提前入場開始受理還有15分鐘"
+          }
+        }
+      }
+    },
+    "East Halls 4–6 are closed for renovation. Circles are in East 1–3 and 7, West 1–2, and South 1–2." : {
+      "comment" : "Profile > Notices for C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "East Halls 4–6 are closed for renovation. Circles are in East 1–3 and 7, West 1–2, and South 1–2."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "東4〜6ホールは改修工事のため使用できません。サークルは東1〜3・7、西1・2、南1・2ホールに配置されています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동 4–6홀은 개보수 공사로 인해 사용할 수 없습니다. 서클은 동 1–3·7홀, 서 1·2홀, 남 1·2홀에 배치됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "东4–6馆因整修工程而无法使用，社团位于东1–3馆、东7馆、西1–2馆和南1–2馆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "東4–6館因整修工程無法使用，社團位於東1–3館、東7館、西1–2館和南1–2館"
+          }
+        }
+      }
+    },
     "Entrances, waiting lines and routes on the map, in ComiNavi's own words, from the official catalog and website. Staff directions on the day take priority." : {
       "comment" : "Licenses > Data: what comes from the Comic Market Committee (the event layer).",
       "localizations" : {
@@ -2089,6 +2924,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "地圖上的入口、排隊區和路線由 ComiNavi 根據官方場刊和官方網站整理。當天請以工作人員指示為準"
+          }
+        }
+      }
+    },
+    "Entry Times" : {
+      "comment" : "Profile > Tickets and Entry: header of the ticket list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry Times"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場時間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장 시간"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入场时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場時間"
+          }
+        }
+      }
+    },
+    "Entry times are the official planned times. They can change on the day." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry times are the official planned times. They can change on the day."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場時間は公式の予定時刻です。当日変更になる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장 시간은 공식 예정 시각이며, 당일 변경될 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入场时间为官方预定时间，当天可能有变动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場時間為官方預定時間，當天可能有變動"
           }
         }
       }
@@ -2128,6 +3032,144 @@
         }
       }
     },
+    "From 12:00, everyone enters from the West and South side. You cannot re-enter from the East side." : {
+      "comment" : "Profile > Notices for C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From 12:00, everyone enters from the West and South side. You cannot re-enter from the East side."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12:00以降は、すべての方が西南地区側から入場します。東地区から再入場はできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12:00부터는 모두 서남 지구 쪽에서 입장합니다. 동 지구에서는 재입장할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12:00起，所有参加者都从西南区一侧入场；离场后不能从东区再次入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12:00起，所有參加者都從西南區一側入場；離場後不能從東區再次入場"
+          }
+        }
+      }
+    },
+    "Get a Time Sensitive alert 15 minutes before each selected time, on the days you choose." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a Time Sensitive alert 15 minutes before each selected time, on the days you choose."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選んだ日に、選んだ時刻の15分前に「即時通知」でお知らせします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 날에, 선택한 각 시각 15분 전에 “즉시 알림”을 받습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所选日期，每个所选时间前15分钟都会收到“即时通知”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所選日期，每個選取時間前 15 分鐘都會收到「時效性通知」"
+          }
+        }
+      }
+    },
+    "How overseas visitors buy, exchange, and use e-tickets." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How overseas visitors buy, exchange, and use e-tickets."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海外からの参加者向けの電子チケットの購入・引換・利用方法。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해외 참가자를 위한 전자 티켓 구매·교환·이용 방법."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面向海外参加者的电子票购买、兑换与使用方法"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面向海外參加者的電子票購買、兌換與使用方法"
+          }
+        }
+      }
+    },
+    "No reception. Join the East or the West waiting line. From 12:00, enter from the West and South side. Exchange an e-ticket at the QR Ticket Exchange: next to Kokusai-tenjijo Station from 08:00 to 12:30, then at the Entrance Plaza." : {
+      "comment" : "Profile > Tickets and Entry: under AM Entry.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reception. Join the East or the West waiting line. From 12:00, enter from the West and South side. Exchange an e-ticket at the QR Ticket Exchange: next to Kokusai-tenjijo Station from 08:00 to 12:30, then at the Entrance Plaza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受付はありません。東または西の待機列に並んでください。12:00以降は西南地区側から入場してください。電子チケットは、08:00〜12:30は国際展示場駅横のQRチケット引換所、12:30以降はエントランスプラザで引き換えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접수는 없습니다. 동 또는 서 대기열에 줄을 서 주세요. 12:00부터는 서남 지구 쪽에서 입장해 주세요. 전자 티켓은 08:00–12:30에는 국제전시장역 옆 QR 티켓 교환소에서, 12:30부터는 입구 플라자에서 교환합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需办理受理手续，请到东或西等候队列排队；12:00起请从西南区一侧入场；电子票08:00〜12:30在国际展示场站旁的 QR 换票处兑换，12:30起改在入口广场兑换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需辦理受理手續，請到東或西等候隊列排隊；12:00起請從西南區一側入場；電子票08:00〜12:30在國際展示場站旁的 QR 換票處兌換，12:30起改在入口廣場兌換"
+          }
+        }
+      }
+    },
     "None of these accounts has a space in the %@ catalog." : {
       "comment" : "Find Circles from X, empty result: why nothing was found. %@ is the Comiket, such as C109.",
       "localizations" : {
@@ -2159,6 +3201,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些帳號在 %@ 的目錄中都沒有攤位"
+          }
+        }
+      }
+    },
+    "Official C109 circle maps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Official C109 circle maps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109公式サークル配置図"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109 공식 서클 배치도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109官方社团配置图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C109官方社團配置圖"
           }
         }
       }
@@ -2198,6 +3274,41 @@
         }
       }
     },
+    "On the last day, December 31, corporate booths and cosplay areas close at 16:00." : {
+      "comment" : "Profile > Notices for C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the last day, December 31, corporate booths and cosplay areas close at 16:00."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終日の12月31日は、企業ブースとコスプレエリアが16:00に終了します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 날인 12월 31일에는 기업 부스와 코스프레 구역이 16:00에 종료됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最后一天12月31日，企业展位和 Cosplay 区域于16:00结束"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後一天12月31日，企業攤位和 Cosplay 區域於16:00結束"
+          }
+        }
+      }
+    },
     "Open Source" : {
       "comment" : "Licenses: header of the list of open-source projects.",
       "localizations" : {
@@ -2233,6 +3344,41 @@
         }
       }
     },
+    "Opening Hours" : {
+      "comment" : "Profile > Tickets and Entry: header of the hours of circle spaces and corporate booths.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening Hours"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開催時間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개최 시간"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开放时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開放時間"
+          }
+        }
+      }
+    },
     "OpenStreetMap" : {
       "comment" : "Licenses > Data: the base map data. A name; keep it as written.",
       "localizations" : {
@@ -2264,6 +3410,251 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenStreetMap"
+          }
+        }
+      }
+    },
+    "PM Entry" : {
+      "comment" : "Profile > Tickets and Entry: a ticket type.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PM Entry"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午後入場"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오후 입장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下午入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下午入場"
+          }
+        }
+      }
+    },
+    "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza." : {
+      "comment" : "Profile > Notices for C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PM Entry is from the West and South side only. On-site PM wristbands are sold on level 2 of the Entrance Plaza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午後入場は西南地区側からのみです。当日販売の午後入場リストバンドは、エントランスプラザ2階で販売されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오후 입장은 서남 지구 쪽에서만 가능합니다. 당일 판매 오후 입장 리스트밴드는 입구 플라자 2층에서 판매됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下午入场只能从西南区一侧进入，现场销售的下午入场手环在入口广场2层发售"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下午入場只能從西南區一側進入，現場販售的下午入場手環在入口廣場2樓販售"
+          }
+        }
+      }
+    },
+    "Reception and changing at the TFT Building: slot A from 08:00 to 09:30, slot B from 09:30 to 11:00. Bring the original of your passport or of a photo ID issued by a Japanese public authority. After changing, wait in the Garden cosplay area until entry to the halls starts." : {
+      "comment" : "Profile > Tickets and Entry: under Changing Room Early Entry.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reception and changing at the TFT Building: slot A from 08:00 to 09:30, slot B from 09:30 to 11:00. Bring the original of your passport or of a photo ID issued by a Japanese public authority. After changing, wait in the Garden cosplay area until entry to the halls starts."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受付と着替えはTFTビルの更衣室で、A枠は08:00から09:30まで、B枠は09:30から11:00までです。パスポート、または日本の公的機関が発行した顔写真付き身分証明書の原本をお持ちください。着替えたあとは、ホールへの入場が始まるまで庭園コスプレエリアで待機します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접수와 환복은 TFT 빌딩 탈의실에서 하며, A타임은 08:00부터 09:30까지, B타임은 09:30부터 11:00까지입니다. 여권 또는 일본 공공기관이 발행한 사진이 있는 신분증의 원본을 가져와 주세요. 갈아입은 뒤에는 홀 입장이 시작될 때까지 정원 코스프레 구역에서 대기합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 TFT 大楼更衣室受理并换装：A 时段为08:00至09:30，B 时段为09:30至11:00；请携带护照或日本公共机构签发的带照片身份证件的原件；换装后在庭园 Cosplay 区域等候，直到展馆开始入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 TFT 大樓更衣室受理並換裝：A 時段為08:00至09:30，B 時段為09:30至11:00；請攜帶護照或日本公家機關核發的附照片身分證件正本；換裝後在庭園 Cosplay 區域等候，直到展館開始入場"
+          }
+        }
+      }
+    },
+    "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Come at the reception time printed on your ticket. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side." : {
+      "comment" : "Profile > Tickets and Entry: under Early Entry (East).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Come at the reception time printed on your ticket. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受付は08:00〜10:00に、東駐車場の東地区受付で行います。券面に記載された受付時間にお越しください。チケットをリストバンドに交換します。パスポート、または日本の公的機関が発行した顔写真付き身分証明書の原本をお持ちください。12:00以降は西南地区側から入場してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접수는 08:00–10:00에 동 주차장의 동 지구 접수처에서 합니다. 티켓에 적힌 접수 시간에 맞춰 와 주세요. 티켓을 리스트밴드로 교환합니다. 여권 또는 일본 공공기관이 발행한 사진이 있는 신분증의 원본을 가져와 주세요. 12:00부터는 서남 지구 쪽에서 입장해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "08:00〜10:00在东停车场的东区入场处受理，请按门票上印的受理时间前往，届时将门票换成手环；请携带护照或日本公共机构签发的带照片身份证件的原件；12:00起请从西南区一侧入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "08:00〜10:00在東停車場的東區入場處受理，請依門票上印的受理時間前往，屆時將門票換成手環；請攜帶護照或日本公家機關核發的附照片身分證件正本；12:00起請從西南區一側入場"
+          }
+        }
+      }
+    },
+    "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Come at the reception time printed on your ticket. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority." : {
+      "comment" : "Profile > Tickets and Entry: under Early Entry (West/South).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Come at the reception time printed on your ticket. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受付は08:00〜10:00に、エントランスプラザ2階の西南地区受付で行います。券面に記載された受付時間にお越しください。チケットをリストバンドに交換します。パスポート、または日本の公的機関が発行した顔写真付き身分証明書の原本をお持ちください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접수는 08:00–10:00에 입구 플라자 2층의 서남 지구 접수처에서 합니다. 티켓에 적힌 접수 시간에 맞춰 와 주세요. 티켓을 리스트밴드로 교환합니다. 여권 또는 일본 공공기관이 발행한 사진이 있는 신분증의 원본을 가져와 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "08:00〜10:00在入口广场2层的西南区入场处受理，请按门票上印的受理时间前往，届时将门票换成手环；请携带护照或日本公共机构签发的带照片身份证件的原件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "08:00〜10:00在入口廣場2樓的西南區入場處受理，請依門票上印的受理時間前往，屆時將門票換成手環；請攜帶護照或日本公家機關核發的附照片身分證件正本"
+          }
+        }
+      }
+    },
+    "Reminder Days" : {
+      "comment" : "Notification Settings: header of the switches that choose the event days with reminders.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminder Days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知する日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림 받을 날"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒日期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒日期"
+          }
+        }
+      }
+    },
+    "Starts after AM Entry has finished, from the West and South side only. On-site wristbands are sold on level 2 of the Entrance Plaza." : {
+      "comment" : "Profile > Tickets and Entry: under PM Entry.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts after AM Entry has finished, from the West and South side only. On-site wristbands are sold on level 2 of the Entrance Plaza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午前入場の終了後に始まり、西南地区側からのみ入場できます。当日販売のリストバンドはエントランスプラザ2階で販売されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오전 입장이 끝난 뒤 시작되며, 서남 지구 쪽에서만 입장할 수 있습니다. 당일 판매 리스트밴드는 입구 플라자 2층에서 판매됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上午入场结束后开始，只能从西南区一侧入场；现场手环在入口广场2层发售"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上午入場結束後開始，只能從西南區一側入場；現場手環在入口廣場2樓販售"
           }
         }
       }
@@ -8095,6 +9486,40 @@
         }
       }
     },
+    "The official English map of entrances, waiting lines, and routes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The official English map of entrances, waiting lines, and routes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入場口・待機列・順路を示した公式の英語マップ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입장구, 대기열, 동선을 표시한 공식 영어 지도."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标有入口、等候队列和路线的官方英文地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標有入口、等候隊列和路線的官方英文地圖"
+          }
+        }
+      }
+    },
     "The open catalog can't be removed. Open another Comiket first." : {
       "localizations" : {
         "en" : {
@@ -8125,6 +9550,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法刪除正在使用的目錄，請先打開其他 Comiket"
+          }
+        }
+      }
+    },
+    "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is there from 08:00 to 12:30. From 12:30 it is at the Entrance Plaza." : {
+      "comment" : "Profile > Notices for C109.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The QR Ticket Exchange for e-tickets has moved next to Kokusai-tenjijo Station on the Rinkai Line. It is there from 08:00 to 12:30. From 12:30 it is at the Entrance Plaza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子チケットのQRチケット引換所は、りんかい線 国際展示場駅の横に移動しました。そこでの受付は08:00〜12:30です。12:30以降はエントランスプラザで引き換えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전자 티켓용 QR 티켓 교환소가 린카이선 국제전시장역 옆으로 옮겨졌습니다. 그곳에서는 08:00–12:30에 운영합니다. 12:30부터는 입구 플라자에서 교환합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子票的 QR 换票处已移至临海线国际展示场站旁，在该处的开放时间为 08:00〜12:30；12:30起改在入口广场兑换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子票的 QR 換票處已移至臨海線國際展示場站旁，在該處的開放時間為 08:00〜12:30；12:30起改在入口廣場兌換"
           }
         }
       }
@@ -8601,6 +10061,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些計畫會在沒有你的情況下繼續"
+          }
+        }
+      }
+    },
+    "Tickets and Entry" : {
+      "comment" : "Profile > Comiket Tools: a row and the title of its page.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tickets and Entry"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チケットと入場"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "티켓과 입장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "门票与入场"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "門票與入場"
           }
         }
       }
@@ -9112,6 +10607,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未讀"
+          }
+        }
+      }
+    },
+    "Until %@ on Day %lld" : {
+      "comment" : "Under opening hours that end earlier on one day: e.g. Until 16:00 on Day 3.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %1$@ on Day %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld日目は%1$@まで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld일차는 %1$@까지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%2$lld天至%1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%2$lld天至%1$@"
           }
         }
       }
@@ -9758,6 +11288,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未能登出，請重試"
+          }
+        }
+      }
+    },
+    "You'll be signed out on all your devices" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll be signed out on all your devices"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのすべてのデバイスでログアウトします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 중인 모든 기기에서 로그아웃됩니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的所有设备都会退出登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的所有裝置都會登出"
           }
         }
       }
@@ -11053,6 +12617,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另有 %u 項計畫變更"
+          }
+        }
+      }
+    },
+    "Your ticket is exchanged for a wristband. Have your original passport or Japanese public photo ID ready." : {
+      "comment" : "Body of the Early Entry reception notification.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ticket is exchanged for a wristband. Have your original passport or Japanese public photo ID ready."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チケットをリストバンドに交換します。パスポートまたは日本の公的な顔写真付き身分証明書の原本を準備してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "티켓을 리스트밴드로 교환합니다. 여권 또는 일본의 공적 사진 신분증 원본을 준비해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "届时将门票换成手环，请备好护照或日本官方带照片身份证件的原件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屆時將門票換成手環，請備妥護照或日本官方附照片身分證件正本"
           }
         }
       }

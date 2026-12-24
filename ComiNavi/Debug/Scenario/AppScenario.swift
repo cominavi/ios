@@ -86,8 +86,15 @@ final class AppScenario: Sendable {
     /// `-cominavi-scenario-plans offline`: every Shared Plans request fails
     /// as if the iPhone were offline, so screens show what they say when
     /// the plan list can't be fetched.
+    /// `-cominavi-scenario-plans left-day-2`: the plan list no longer has
+    /// Day 2 Sweets, as after its owner removed Mika. The Inbox still has
+    /// its rows.
     static let plansLaunchArgument = "-cominavi-scenario-plans"
     static let slowPlansLatency = Duration.seconds(3)
+    /// `-cominavi-scenario-join full|removed|stopped|offline`: the sheet
+    /// shows the plan, and Join is refused with that reason or never
+    /// reaches the service (`ScenarioJoinAnswer`).
+    static let joinLaunchArgument = "-cominavi-scenario-join"
     /// `-cominavi-scenario-catalog opening|downloading|failed|failed-download`: the catalog
     /// tabs stay on that loading or failure surface (`ScenarioCatalogHold`).
     /// `late` opens the demo catalog a few seconds after the first screen.
@@ -122,6 +129,8 @@ final class AppScenario: Sendable {
         plansSlow: Bool = false,
         catalogHold: ScenarioCatalogHold? = nil,
         plansOffline: Bool = false,
+        joinAnswer: ScenarioJoinAnswer = .accepts,
+        leftPlanIDs: Set<String> = [],
         now: Date = Date()
     ) {
         self.name = name
@@ -139,7 +148,9 @@ final class AppScenario: Sendable {
             scenario: name,
             now: now,
             restLatency: plansSlow ? Self.slowPlansLatency : ScenarioSharedPlanServer.defaultRESTLatency,
-            isOffline: plansOffline
+            isOffline: plansOffline,
+            joinAnswer: joinAnswer,
+            leftPlanIDs: leftPlanIDs
         )
         followingImport = ScenarioFollowingImportService()
         peers = ScenarioPeerDirector(
@@ -191,13 +202,23 @@ final class AppScenario: Sendable {
         }
         var plansSlow = false
         var plansOffline = false
+        var leftPlanIDs: Set<String> = []
         if let plansIndex = arguments.lastIndex(of: plansLaunchArgument) {
             let rawMode = arguments.indices.contains(plansIndex + 1) ? arguments[plansIndex + 1] : ""
             switch rawMode {
             case "slow": plansSlow = true
             case "offline": plansOffline = true
-            default: fatalError("Unknown scenario plans mode '\(rawMode)'. Use slow or offline.")
+            case "left-day-2": leftPlanIDs = [ScenarioSeed.planB.id]
+            default: fatalError("Unknown scenario plans mode '\(rawMode)'. Use slow, offline or left-day-2.")
             }
+        }
+        var joinAnswer = ScenarioJoinAnswer.accepts
+        if let joinIndex = arguments.lastIndex(of: joinLaunchArgument) {
+            let rawMode = arguments.indices.contains(joinIndex + 1) ? arguments[joinIndex + 1] : ""
+            guard let answer = ScenarioJoinAnswer(rawValue: rawMode), answer != .accepts else {
+                fatalError("Unknown scenario join answer '\(rawMode)'. Use full, removed, stopped or offline.")
+            }
+            joinAnswer = answer
         }
         var catalogHold: ScenarioCatalogHold?
         if let catalogIndex = arguments.lastIndex(of: catalogLaunchArgument) {
@@ -217,7 +238,9 @@ final class AppScenario: Sendable {
             circlemsMode: circlemsMode,
             plansSlow: plansSlow,
             catalogHold: catalogHold,
-            plansOffline: plansOffline
+            plansOffline: plansOffline,
+            joinAnswer: joinAnswer,
+            leftPlanIDs: leftPlanIDs
         )
     }
 

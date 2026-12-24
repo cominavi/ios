@@ -19,7 +19,9 @@
 #   - a value whose English source ends with "Please try again." does not
 #     contain that language's "Please try again." word for word;
 #   - a value writes an ellipsis as three full stops (...) instead of the
-#     ellipsis character (…), so one screen never mixes the two.
+#     ellipsis character (…), so one screen never mixes the two;
+#   - a value has two "~": Text reads the part between them as Markdown and
+#     strikes it through.
 #
 # Legitimate exceptions (Japanese data that the app parses or matches, such as
 # hall names and space codes) go in scripts/xcstrings-allowlist.txt, or on a
@@ -206,6 +208,19 @@ for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings")
             for _, value in values(localizations.get(language, {})):
                 if "..." in value:
                     errors.append(f"{name}: {language} value writes an ellipsis as three full stops (...), not …: {key!r}")
+
+# Ranges. Text renders a catalog value as Markdown, and Markdown strikes
+# through what stands between two "~": "동 4~6홀 … 동 1~3홀" showed "동 46홀 …
+# 동 13홀" with a line through it. A range takes "–" instead.
+for path in sorted(glob.glob(os.path.join(root, "ComiNavi", "**", "*.xcstrings"), recursive=True)):
+    name = os.path.relpath(path, root)
+    strings = json.load(open(path, encoding="utf-8")).get("strings", {})
+    for key, entry in strings.items():
+        localizations = entry.get("localizations", {})
+        for language in ["en"] + languages:
+            for _, value in values(localizations.get(language, {})):
+                if value.count("~") > 1:
+                    errors.append(f"{name}: {language} value has two \"~\", which Text strikes through; write a range with –: {key!r}")
 
 # InfoPlist.strings. Every language has one with every key of the English
 # file, and the English permission copy matches Info.plist.

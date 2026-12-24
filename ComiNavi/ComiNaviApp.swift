@@ -110,6 +110,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         AppTrack.user(AppData.userState.user)
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([SharedPlanPushEvent.category])
+        // Entry reminders follow the event layer, so a corrected official
+        // time moves a reminder that is already set.
+        ComiketReminderRefresher.shared.start()
         Task { @MainActor in
             let settings = await UNUserNotificationCenter.current().notificationSettings()
             if [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus),
@@ -129,8 +132,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         Task {
             do {
                 try await CominaviServiceClient.shared.registerPushToken(deviceToken)
+                await MainActor.run { PushTokenRegistration.isConfirmed = true }
             } catch CominaviServiceError.notLoggedIn {
-                // Registration is retried after a later authorized app launch.
+                // The app asks again when it next comes to the foreground.
             } catch {
                 #if DEBUG
                 print("ComiNavi push registration failed: \(error)")

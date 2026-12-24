@@ -2,7 +2,8 @@ import SwiftUI
 
 /// On the event's days the selected plan keeps syncing while the app is in
 /// the foreground on any tab, so "Ren bought yours" is already on the device
-/// when you open the plan (design §9.5).
+/// when you open the plan (design §9.5). Control Centre and the lock
+/// animation make the scene inactive for a moment; the session stays.
 struct SharedPlanEventDaySyncHold: ViewModifier {
     let store: SharedPlanStore
     let comiket: Comiket?
@@ -31,7 +32,7 @@ struct SharedPlanEventDaySyncHold: ViewModifier {
     }
 
     private var holdKey: HoldKey? {
-        guard scenePhase == .active,
+        guard scenePhase != .background,
               let comiket,
               let userID,
               Self.isEventDay(comiket.days, at: EventClock.now),

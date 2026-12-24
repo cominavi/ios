@@ -50,27 +50,61 @@ enum CominaviServiceError: LocalizedError, Sendable {
             String(localized: "Circle.ms sign-in is still being completed. Please try again shortly.")
         case .invalidResponse:
             String(localized: "Something went wrong on ComiNavi's side. Please try again.")
-        case .server(let code, let message, _):
-            switch code {
-            case "circlems_favorite_sync_unavailable":
-                String(localized: "Link your Circle.ms account to copy favorites.")
-            case "circlems_favorite_sync_failed":
-                String(localized: "Favorites weren't copied to Circle.ms. Please try again.")
-            case "sign_in_not_allowlisted":
-                String(
-                    localized: "This account isn't on the ComiNavi invite list. Sign in with Circle.ms instead."
-                )
-            default:
-                message
-            }
+        case .server("invitation_unavailable", _, let status) where status >= 500:
+            // The service could not make a link. With a 4xx status, the same
+            // code is about a link that someone opened.
+            String(localized: "Something went wrong on ComiNavi's side. Please try again.")
+        case .server(let code, _, _):
+            Self.localizedDescription(forServiceCode: code)
         case .favoriteMutationRejected(_, let message, _):
             message
-        case .planOwnerRequired(_, let message):
-            message
-        case .invitationTokenAlreadyReturned(let message, _):
-            message
-        case .revisionConflict(_, let message, _, _):
-            message
+        case .planOwnerRequired(let code, _):
+            Self.localizedDescription(forServiceCode: code)
+        case .invitationTokenAlreadyReturned(_, let invitationID):
+            SharedPlanError.invitationTokenAlreadyReturned(invitationID: invitationID).localizedDescription
+        case .revisionConflict(let code, _, _, _):
+            Self.localizedDescription(forServiceCode: code)
+        }
+    }
+
+    /// The text for a refusal, by the service's stable code. The service's
+    /// own `message` is English for every person, so it is never shown: a
+    /// code with no text here gets the general sentence. A refusal that was
+    /// stored with its code (a write set aside in the Shared Plan outbox)
+    /// gets its text here too, in the language of the day it is shown.
+    static func localizedDescription(forServiceCode code: String) -> String {
+        switch code {
+        case "circlems_favorite_sync_unavailable":
+            String(localized: "Link your Circle.ms account to copy favorites.")
+        case "circlems_favorite_sync_failed":
+            String(localized: "Favorites weren't copied to Circle.ms. Please try again.")
+        case "circlems_oauth_unavailable":
+            CirclemsAuthorizationFlowError.expired.localizedDescription
+        case "sign_in_not_allowlisted":
+            String(
+                localized: "This account isn't on the ComiNavi invite list. Sign in with Circle.ms instead."
+            )
+        case "rate_limited":
+            // The limit counts requests by network address, so many people
+            // in one hall or on one carrier reach it together.
+            String(localized: "ComiNavi is busy right now. Wait a minute, then try again.", comment: "Error: the service got too many requests from this network, for example during sign-in")
+        case "member_limit":
+            String(localized: "This plan is full (\(SharedPlanInviteLink.memberLimit) people).", table: "SharedPlans", comment: "Footer when a plan has the most people it can hold")
+        case "plan_membership_revoked":
+            // Only Join answers with this code.
+            SharedPlanJoinRefusal.removed.message
+        case "plan_owner_required":
+            String(localized: "Only the plan's owner can do this.", comment: "Error: the service refused a change to a shared plan because only its owner can make it")
+        case "plan_revision_conflict":
+            SharedPlanError.revisionConflict.localizedDescription
+        case "plan_not_found":
+            SharedPlanError.planNotFound.localizedDescription
+        case "active_plan_limit":
+            SharedPlanError.planLimitReached(comiketNo: 0).localizedDescription
+        case "invitation_unavailable":
+            SharedPlanError.invalidInvite.localizedDescription
+        default:
+            String(localized: "Something went wrong on ComiNavi's side. Please try again.")
         }
     }
 }
@@ -4559,9 +4593,32 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         try? await authenticationFlowCanceller()
     }
 
+    /// Sends the durable logout command. A 401 from the service is final,
+    /// like a receipt: the service refuses these exact credentials now and
+    /// on every later attempt, for example because the answer to the last
+    /// refresh was lost or because another device signed out first. An app
+    /// that kept the command could never sign in again. Any other failure
+    /// keeps the command for the next attempt.
     private func submitPendingLogout() async throws {
-        guard let transaction = pendingLogout,
-              transaction.isValid,
+        guard let transaction = pendingLogout else {
+            throw CominaviServiceError.invalidResponse
+        }
+        do {
+            try await sendLogout(transaction)
+        } catch CominaviServiceError.server(let code, _, 401) {
+            // The account can still have live sessions and this phone's push
+            // registration on the service, so the drop leaves a trace.
+            AppDiagnostics.pendingLogoutRefused(code: code)
+        }
+        // Launch, activation and reachability can send the same command at
+        // the same time. Only the first answer may clean up: a later one
+        // would delete the session of a sign-in made in between.
+        guard pendingLogout?.requestID == transaction.requestID else { return }
+        try await finishPendingLogout(transaction)
+    }
+
+    private func sendLogout(_ transaction: CominaviLogoutTransaction) async throws {
+        guard transaction.isValid,
               let requestID = transaction.requestID
         else { throw CominaviServiceError.invalidResponse }
         let output = try await performGeneratedOperation {
@@ -4618,7 +4675,9 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
               receiptRequestID == requestID,
               receipt.authVersion == transaction.authVersion + 1
         else { throw CominaviServiceError.invalidResponse }
+    }
 
+    private func finishPendingLogout(_ transaction: CominaviLogoutTransaction) async throws {
         // A server acknowledgement is not enough to clear the tombstone if a
         // protected provider flow could not yet be deleted. Replaying the same
         // command is safe and lets cleanup resume without restoring a session.
@@ -4627,6 +4686,7 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         } catch {
             throw CominaviServiceError.authenticationStorageUnavailable
         }
+        guard pendingLogout?.requestID == transaction.requestID else { return }
         guard sessionStore.save(nil),
               sessionStore.saveBoundUserID(nil),
               sessionStore.saveReauthenticationTombstone(false),

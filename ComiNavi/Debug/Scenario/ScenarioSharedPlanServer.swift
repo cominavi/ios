@@ -1,6 +1,48 @@
 #if DEBUG
 import Foundation
 
+/// How the scenario's service answers Join, after the sheet has shown the
+/// plan (`-cominavi-scenario-join`). The refusals are the backend's own
+/// codes, statuses and English messages (`shared-plans.ts`).
+enum ScenarioJoinAnswer: String, CaseIterable, Sendable {
+    case accepts
+    /// The plan has 50 people.
+    case full
+    /// The owner removed Mika from the plan.
+    case removed
+    /// The link was stopped after the sheet checked it.
+    case stopped
+    /// The request never reaches the service.
+    case offline
+
+    var refusal: (any Error)? {
+        switch self {
+        case .accepts:
+            return nil
+        case .full:
+            return CominaviServiceError.server(
+                code: "member_limit",
+                message: "A Shared Plan can have at most 50 active members.",
+                status: 409
+            )
+        case .removed:
+            return CominaviServiceError.server(
+                code: "plan_membership_revoked",
+                message: "Only the plan owner can reinstate this removed member.",
+                status: 403
+            )
+        case .stopped:
+            return CominaviServiceError.server(
+                code: "invitation_unavailable",
+                message: "This invitation is invalid or no longer available.",
+                status: 404
+            )
+        case .offline:
+            return URLError(.notConnectedToInternet)
+        }
+    }
+}
+
 /// An in-process stand-in for the ComiNavi Shared Plan service: the REST
 /// surface, the sync bootstrap, and the WebSocket sync protocol with the
 /// exact hello, ack-then-sync, sequence and refusal rules of the real
@@ -72,6 +114,13 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     static let defaultRESTLatency = Duration.milliseconds(120)
     /// Every REST request fails as if the iPhone were offline.
     private let isOffline: Bool
+    /// How the service answers Join.
+    private var joinAnswer: ScenarioJoinAnswer
+    /// Plans the plan list leaves out, as after their owner removed Mika.
+    /// What the Inbox has about them stays.
+    private var leftPlanIDs: Set<String>
+    /// How many of the next plan list requests lose their connection.
+    private var failingPlanListFetches = 0
     private let me = ScenarioCast.mika
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []
@@ -96,12 +145,16 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
         now: Date = Date(),
         restLatency: Duration = ScenarioSharedPlanServer.defaultRESTLatency,
         isOffline: Bool = false,
+        joinAnswer: ScenarioJoinAnswer = .accepts,
+        leftPlanIDs: Set<String> = [],
         requestStarted: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.scenario = scenario
         launchDate = now
         self.restLatency = restLatency
         self.isOffline = isOffline
+        self.joinAnswer = joinAnswer
+        self.leftPlanIDs = leftPlanIDs
         self.requestStarted = requestStarted
     }
 
@@ -109,6 +162,10 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     func fetchPlans() async throws -> [SharedPlan] {
         try await prepareRequest()
+        if failingPlanListFetches > 0 {
+            failingPlanListFetches -= 1
+            throw URLError(.networkConnectionLost)
+        }
         return try await serialized { await self.visiblePlans() }
     }
 
@@ -183,8 +240,9 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     ) async throws -> SharedPlanMutationResult {
         try await prepareRequest()
         if let replayed = mutationResults[requestID] { return replayed }
+        if let refusal = joinAnswer.refusal { throw refusal }
         guard let planID = invitationPlans[token], var state = plans[planID] else {
-            throw SharedPlanError.invalidInvite
+            throw ScenarioJoinAnswer.stopped.refusal!
         }
         if !isActiveMember(me, of: state) {
             state.members.append(member(me, role: .editor, joinedAt: Date()))
@@ -203,6 +261,23 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
         )
         mutationResults[requestID] = result
         return result
+    }
+
+    /// Changes how the service answers the next Join, as when the plan
+    /// fills up or the connection returns after the sheet opened.
+    func setJoinAnswer(_ answer: ScenarioJoinAnswer) {
+        joinAnswer = answer
+    }
+
+    /// The next plan list requests lose their connection.
+    func failNextPlanListFetches(_ count: Int) {
+        failingPlanListFetches = count
+    }
+
+    /// Changes which plans the plan list leaves out, as when the owner
+    /// removes Mika from a plan and adds her back.
+    func setLeftPlanIDs(_ planIDs: Set<String>) {
+        leftPlanIDs = planIDs
     }
 
     func fetchMembers(
@@ -919,7 +994,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     private func visiblePlans() -> [SharedPlan] {
         plans.values
-            .filter { isActiveMember(me, of: $0) }
+            .filter { isActiveMember(me, of: $0) && !leftPlanIDs.contains($0.plan.id) }
             .map(\.plan)
             .sorted { $0.createdAt < $1.createdAt }
     }
