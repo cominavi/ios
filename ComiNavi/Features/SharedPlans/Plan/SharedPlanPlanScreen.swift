@@ -30,6 +30,9 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
     /// The notices were decided while the board was away; they are decided
     /// again when it is back.
     @State private var noticesWaitForBoard = false
+    /// The board showed before the plan's first sync, so the notices were
+    /// decided from what was on the device; the first sync completes them.
+    @State private var noticesWaitForFirstSync = false
     @State private var memory = SharedPlanLensMemory()
     @State private var openItem: SharedPlanItemReference?
     @State private var decide: SharedPlanDecideReference?
@@ -91,6 +94,11 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             // notices are decided when it arrives, not from the skeleton.
             .onChange(of: model.board == nil) { _, isNil in
                 if !isNil, notices == SharedPlanPlanNotices() || noticesWaitForBoard { decideNotices() }
+            }
+            .onChange(of: model.isSynchronized) { _, isSynchronized in
+                guard isSynchronized, noticesWaitForFirstSync, let board = model.board else { return }
+                noticesWaitForFirstSync = false
+                notices.complete(with: SharedPlanPlanContentBuilder.notices(model: model, board: board))
             }
             // Unsent changes are news whenever they happen; the notices
             // are decided again so the row can open Unsent Changes.
@@ -350,6 +358,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             return
         }
         noticesWaitForBoard = false
+        noticesWaitForFirstSync = model.isMissingFirstSync
         notices = SharedPlanPlanContentBuilder.notices(model: model, board: board)
     }
 

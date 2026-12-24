@@ -65,6 +65,53 @@ final class SharedPlanFirstConnectionTests: XCTestCase {
         await store.stopSync(planID: planD)
     }
 
+    /// Before a session exists there is no attempt to time: it starts only
+    /// after the plan list request, which can take a request timeout.
+    func testTheBoardStopsWaitingWhenNoSessionStarts() async throws {
+        let store = try await storeWithJustJoinedPlan(connector: HeldFailingConnector())
+        XCTAssertNil(store.syncStatuses[planD])
+
+        let patient = makeModel(store)
+        await patient.load()
+        let impatient = makeModel(store, patience: .milliseconds(10))
+
+        try await waitUntil("the board, with no session") { impatient.board != nil }
+        XCTAssertFalse(impatient.isOffline, "No attempt was made, so nothing says Offline")
+        XCTAssertNil(patient.board)
+    }
+
+    /// The end of one wait is not the end of every wait: a copy rebuilt
+    /// after the first sync waits for its own.
+    func testAFinishedFirstSyncEndsTheExceptionForLaterWaits() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero)
+        let store = try await storeWithJustJoinedPlan(
+            connector: FailsFirstConnector(server: server),
+            server: server
+        )
+        let model = makeModel(store)
+        await model.load()
+        await store.startSync(planID: planD)
+        try await waitUntil("the first attempt to fail") { model.hasStoppedWaitingForFirstSync }
+        XCTAssertNotNil(model.board)
+
+        try await waitUntil("the first sync") { model.isSynchronized && !model.isMissingFirstSync }
+        try await waitUntil("the exception to end") { !model.hasStoppedWaitingForFirstSync }
+        XCTAssertNotNil(model.board)
+        await store.stopSync(planID: planD)
+    }
+
+    func testTheFirstSyncCompletesTheNoticesAndKeepsCantEditInPlace() {
+        var shown = SharedPlanPlanNotices(notices: [.cantEdit])
+        shown.complete(with: SharedPlanPlanNotices(
+            notices: [.decide, .owes],
+            showsYourWants: true,
+            showsLatestActivity: true
+        ))
+        XCTAssertEqual(shown.notices, [.decide, .cantEdit, .owes])
+        XCTAssertTrue(shown.showsYourWants)
+        XCTAssertTrue(shown.showsLatestActivity)
+    }
+
     // MARK: Support
 
     private func storeWithJustJoinedPlan(
@@ -86,13 +133,17 @@ final class SharedPlanFirstConnectionTests: XCTestCase {
         return store
     }
 
-    private func makeModel(_ store: SharedPlanStore) -> SharedPlanPlanModel {
+    private func makeModel(
+        _ store: SharedPlanStore,
+        patience: Duration = .seconds(3_600)
+    ) -> SharedPlanPlanModel {
         SharedPlanPlanModel(
             store: store,
             planID: planD,
             me: ScenarioCast.mika.userID,
             directory: SharedPlanCatalogDirectory(),
-            catalogDataSource: nil
+            catalogDataSource: nil,
+            connectionPatience: patience
         )
     }
 

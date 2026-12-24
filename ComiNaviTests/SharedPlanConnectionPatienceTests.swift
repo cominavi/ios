@@ -42,6 +42,9 @@ final class SharedPlanConnectionPatienceTests: XCTestCase {
         while impatient.board == nil, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
+        while await connector.attempts == 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         let attempts = await connector.attempts
         XCTAssertEqual(attempts, 1, "The first attempt is still under way")
         XCTAssertNotNil(impatient.board, "The board shows once the wait is over")

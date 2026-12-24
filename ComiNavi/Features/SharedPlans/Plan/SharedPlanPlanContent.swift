@@ -54,6 +54,18 @@ struct SharedPlanPlanNotices: Equatable {
             notices.removeAll { $0 == .unsent }
         }
     }
+
+    /// The first sync arrived on a board that could not wait for it, so the
+    /// first decision knew too little. What the plan really has comes in
+    /// now. Can't Edit stays where it was: it says "You can edit now".
+    mutating func complete(with decided: SharedPlanPlanNotices) {
+        var completed = decided
+        if notices.contains(.cantEdit), !completed.notices.contains(.cantEdit) {
+            let place = completed.notices.lastIndex { $0 == .unsent || $0 == .decide }.map { $0 + 1 } ?? 0
+            completed.notices.insert(.cantEdit, at: place)
+        }
+        self = completed
+    }
 }
 
 /// Builds the Plan screen's rows.
