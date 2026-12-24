@@ -1,8 +1,8 @@
-- Map: place names in every app language, station names on the map, and a place card for stairs, escalators, elevators and stations.
-- Map search: "Go to Space" no longer freezes the app.
-- Large text: Map, circle details, Explore, Shared Plans and Profile fit the largest accessibility text sizes.
-- iPad: the Map overview and Profile fit the iPad screen.
-- Shared Plans: you can undo a purchase after another member edits the plan. After a lost connection, the app reconnects and shares your pending changes.
-- Push notifications and the Inbox use the language that you chose in the app.
-- Sign in: without a connection, the app says that you are offline.
-- Clearer wording and line breaks in Japanese, Korean and Chinese.
+- Before Comiket: open the app at home on Wi-Fi, sign in and download the catalog.
+- Shared Plans now reconnect more reliably on weak or crowded networks. Fixed a problem where Retry Sharing could fail for edits that were not shared.
+- Comiket days: Map and Explore open on today's day from 5:00 a.m. Japan time.
+- C109 in Profile: notices, tickets and entry under Comiket Tools, and event reminders in Notification Settings.
+- C109 map: entrance and place names in every app language.
+- Dates and reminders are now correct on an iPhone that uses the Japanese or Buddhist calendar.
+- Sign in: fixed cases where you could not sign in again.
+- Favorites stay with their own account when you change accounts.

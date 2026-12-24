@@ -23,7 +23,7 @@
 #                           M22-map-sheet-ab), @layout for the
 #                           layout-sensitive states, or @sweep for the visual
 #                           sweep's Map states (M46-M68, never in the
-#                           default); default: the 77 Map and circle
+#                           default); default: the 80 Map and circle
 #                           states, U and A for Profile
 #   --languages <list>      en,ja,zh-Hans,zh-Hant,ko (default: en,ja,zh-Hans)
 #   --appearances <list>    light,dark (default: both)

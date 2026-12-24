@@ -4,7 +4,7 @@ import UIKit
 
 /// The circle's item list posts, in UIKit (`CircleDetailShinagakiSection`
 /// in SwiftUI): a header, the automatic-match warning, and a card for each
-/// public X post.
+/// public X post, with the items read from its pictures.
 @MainActor
 final class CircleShinagakiSectionView: UIView {
     /// Presents the image viewer.
@@ -68,34 +68,46 @@ final class CircleShinagakiSectionView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func update(posts: [CatalogShinagakiPost]) {
-        guard posts != self.posts else { return }
-        self.posts = posts
-        cards.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for post in posts {
-            let card = ShinagakiPostCardView(post: post)
-            card.present = { [weak self] in self?.present($0) }
-            card.onShowConfidence = { [weak self] in self?.onShowConfidence($0) }
-            card.wrapEnvironment = { [weak self] in self?.wrapEnvironment($0) ?? $0 }
-            cards.addArrangedSubview(card)
+    func update(posts: [CatalogShinagakiPost], itemLists: [String: ShinagakiItemList]) {
+        if posts != self.posts {
+            self.posts = posts
+            cards.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            for post in posts {
+                let card = ShinagakiPostCardView(post: post)
+                card.present = { [weak self] in self?.present($0) }
+                card.onShowConfidence = { [weak self] in self?.onShowConfidence($0) }
+                card.wrapEnvironment = { [weak self] in self?.wrapEnvironment($0) ?? $0 }
+                cards.addArrangedSubview(card)
+            }
+        }
+        // A list can arrive after its card; the card then keeps its images.
+        for case let card as ShinagakiPostCardView in cards.arrangedSubviews {
+            card.update(itemList: itemLists[card.post.id])
         }
     }
 }
 
 // MARK: - Post card
 
-/// One item list post: the author and the match confidence, the images,
-/// the text, and the date with a link to the post.
+/// One item list post: the author and the match confidence, the images, the
+/// items read from them, the text, and the date with a link to the post.
 @MainActor
 private final class ShinagakiPostCardView: UICardView {
     var present: (UIViewController) -> Void = { _ in }
     var onShowConfidence: (CatalogShinagakiPost) -> Void = { _ in }
     var wrapEnvironment: (AnyView) -> AnyView = { $0 }
 
-    private let post: CatalogShinagakiPost
+    let post: CatalogShinagakiPost
+    private let column: UIStackView
+    /// Where the item list goes in `column`: under the images. Nil without
+    /// images: a price never shows without the picture it is from.
+    private var itemListIndex: Int?
+    private var itemList: ShinagakiItemList?
+    private var itemListView: CircleItemListView?
 
     init(post: CatalogShinagakiPost) {
         self.post = post
+        column = UIStackView()
         super.init(frame: .zero)
 
         let author = CircleXProfileCardView(chrome: false)
@@ -142,6 +154,7 @@ private final class ShinagakiPostCardView: UICardView {
             )
             gallery.onOpen = { [weak self] presentation in self?.showLightbox(presentation) }
             rows.append(gallery)
+            itemListIndex = rows.count
         }
         rows.append(ShinagakiExpandableText(text: post.text, postID: post.id))
         let link = UITertiaryLinkButton(title: String(localized: "Open item list on X"), icon: "arrow.up.right")
@@ -151,11 +164,34 @@ private final class ShinagakiPostCardView: UICardView {
         link.addAction(UIAction { _ in UIApplication.shared.open(postURL) }, for: .touchUpInside)
         rows.append(ShinagakiPostFooter(date: post.createdAt, link: link))
 
-        let column = UIStackView(arrangedSubviews: rows)
+        rows.forEach(column.addArrangedSubview)
         column.axis = .vertical
         column.alignment = .fill
         column.spacing = Spacing.medium
         setContent(column)
+    }
+
+    /// Shows the items read from the images, or nothing. A list that changes
+    /// above the visible part of the page does not move what is visible.
+    func update(itemList: ShinagakiItemList?) {
+        guard let itemListIndex, itemList != self.itemList else { return }
+        self.itemList = itemList
+        let follower = column.arrangedSubviews[itemListIndex + (itemListView == nil ? 0 : 1)]
+        if window != nil, let scrollView = enclosingScrollView {
+            scrollView.layoutIfNeeded()
+            let visibleTop = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+            if follower.convert(CGPoint.zero, to: scrollView).y < visibleTop {
+                scrollView.keepInPlace(follower) { replaceItemListView(at: itemListIndex) }
+                return
+            }
+        }
+        replaceItemListView(at: itemListIndex)
+    }
+
+    private func replaceItemListView(at itemListIndex: Int) {
+        itemListView?.removeFromSuperview()
+        itemListView = itemList.map { CircleItemListView(list: $0, postID: post.id) }
+        if let itemListView { column.insertArrangedSubview(itemListView, at: itemListIndex) }
     }
 
     @available(*, unavailable)
@@ -593,7 +629,7 @@ private final class ShinagakiExpandableText: UIView {
         isExpanded.toggle()
         updateToggleTitle()
         label.numberOfLines = isExpanded ? 0 : 4
-        let container = scrollContainer ?? superview
+        let container: UIView? = enclosingScrollView ?? superview
         if UIAccessibility.isReduceMotionEnabled {
             container?.layoutIfNeeded()
         } else {
@@ -602,18 +638,12 @@ private final class ShinagakiExpandableText: UIView {
             }
         }
     }
-
-    private var scrollContainer: UIView? {
-        var view = superview
-        while let current = view, !(current is UIScrollView) { view = current.superview }
-        return view
-    }
 }
 
 /// A `.tertiaryAction` text button: accent control-font text, 8 pt above
 /// and below, at least 44 × 44 pt.
 @MainActor
-private final class UITertiaryTextButton: UIControl {
+final class UITertiaryTextButton: UIControl {
     private let label = UILabel()
 
     override init(frame: CGRect) {

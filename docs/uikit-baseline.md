@@ -7,7 +7,7 @@ states are shot again with the UIKit versions on, and
 `Scripts/uikit-baseline/compare` checks them pixel by pixel.
 
 - The states are declared in Swift: `ComiNaviUITests/Baseline/BaselineMapStates.swift`
-  (M01–M45) and `BaselineCircleStates.swift` (C01–C32).
+  (M01–M45) and `BaselineCircleStates.swift` (C01–C35).
 - Profile, its pages and sheets (U01–U47), and the screens before the app
   (A01–A07: sign-in, the Explore onboarding, the catalog's loading and
   failure surfaces) are in `BaselineProfileStates.swift`. They are not part of
@@ -45,7 +45,7 @@ Use a simulator of your own, not one another agent or person is using. The
 reference device is an iPhone 17 Pro.
 
 ```sh
-COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture                 # all 77 states, en/ja/zh-Hans, light and dark
+COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture                 # all 80 states, en/ja/zh-Hans, light and dark
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states M22,C1 --languages en --appearances light
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --test testMapSearch --no-build
 # The visual sweep (cominavi/cominavi#110): all five app languages
@@ -283,6 +283,9 @@ Mask `none` unless stated.
 | C30-circle-location-copied | after C03 | tap `circle-location-copy-button`; settle 0.3 s, cap 1.5 s (the checkmark fades in for 0.35 s and reverts after 2 s) | | |
 | C31-circle-loading | circle signed-in 9732, `-cominavi-ui-testing-circle-load hold` | — ; the spinner never settles, so the shot is taken at a 3 s cap (`settled: false`) | | |
 | C32-circle-cut-failed | circle signed-in 9732, `-cominavi-ui-testing-circle-load fail-image` | — | | |
+| C33-circle-item-list | after C18 | drag until `shinagaki-items-note-182000000000000001` (the end of the first post's items); settle 2 s | | yes |
+| C34-circle-item-list-folded | after C18 | drag until `shinagaki-items-note-182000000000000002` (thirty items, eight shown); settle 2 s | | yes |
+| C35-circle-item-list-unfolded | after C34 | tap `shinagaki-items-expand-*`, drag until it ("Show less") again; settle 2 s | | yes |
 
 ## Adding or changing a state
 

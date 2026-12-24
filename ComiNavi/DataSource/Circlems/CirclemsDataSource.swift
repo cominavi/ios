@@ -1276,6 +1276,31 @@ final class CirclemsDataSource {
         #endif
     }
 
+    /// The item list posts that the service has for the circles with these
+    /// public IDs, in the order of the IDs.
+    func itemListPostIDs(publicCircleIDs: [Int]) async -> [String] {
+        guard let realtimeStore else { return [] }
+        let eventNumber = Int(comiketId) ?? 0
+        // Joins a download that Explore runs for the same event, so a first
+        // start does not load the updates twice.
+        try? await realtimeStore.refresh(
+            eventNumber: eventNumber,
+            expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
+            behavior: .staleWhileRevalidate
+        )
+        await realtimeStore.waitForRevalidation(eventNumber: eventNumber)
+        var postIDs: [String] = []
+        for publicCircleID in publicCircleIDs {
+            let enrichment = await realtimeStore.enrichment(
+                eventNumber: eventNumber,
+                publicCircleID: publicCircleID,
+                expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256
+            )
+            postIDs += enrichment?.posts.map(\.id) ?? []
+        }
+        return postIDs
+    }
+
     func getCircleEnrichments() async -> [Int: CatalogCircleEnrichment] {
         let extensions = await getCircleExtensions()
         let publicCircleIDsByCircleID = Dictionary(
