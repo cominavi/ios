@@ -261,7 +261,7 @@ struct BaselineLaunch: Sendable {
 /// per-test limits and can be run alone.
 enum BaselineGroup: String, Sendable {
     case mapScope, mapCallouts, mapSearch, mapCircleSheet, mapDestination, mapLocation, mapLoading
-    /// The visual sweep's Map states (BaselineMapSweepStates), outside the 80.
+    /// The visual sweep's Map states (BaselineMapSweepStates), outside the 81.
     case mapSweep
     /// The layout guard's own states (`LayoutGuardStates`): the defects
     /// of cominavi/cominavi#110 the baseline does not reach. The baseline

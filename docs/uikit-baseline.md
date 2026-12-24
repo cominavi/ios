@@ -45,7 +45,7 @@ Use a simulator of your own, not one another agent or person is using. The
 reference device is an iPhone 17 Pro.
 
 ```sh
-COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture                 # all 80 states, en/ja/zh-Hans, light and dark
+COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture                 # all 81 states, en/ja/zh-Hans, light and dark
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --states M22,C1 --languages en --appearances light
 COMINAVI_SIM_UDID=<udid> Scripts/uikit-baseline/capture --test testMapSearch --no-build
 # The visual sweep (cominavi/cominavi#110): all five app languages

@@ -10,8 +10,8 @@ final class BaselineDeclarationTests: XCTestCase {
         XCTAssertEqual(
             ids.count - BaselineMapSweepStates.all.count - BaselineSweepStates.all.count
                 - BaselineProfileStates.all.count
-                + BaselineMapStates.dropped.count, 80,
-            "docs/uikit-baseline.md lists 80 states; a dropped state is listed in `dropped`"
+                + BaselineMapStates.dropped.count, 81,
+            "docs/uikit-baseline.md lists 81 states; a dropped state is listed in `dropped`"
         )
         for id in BaselineMapStates.dropped {
             XCTAssertNil(BaselineCatalog.state(id), "\(id) is both dropped and declared")
