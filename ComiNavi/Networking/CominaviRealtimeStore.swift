@@ -683,6 +683,29 @@ actor CominaviRealtimeStore {
         try snapshot.tagOverlay?.validate()
     }
 
+    /// The item list posts of the circles, in the order of the IDs, after a
+    /// refresh. Joins a download that runs for the same event, so a first
+    /// start does not load the updates twice.
+    func itemListPostIDs(
+        eventNumber: Int,
+        publicCircleIDs: [Int],
+        expectedTagCatalogPayloadSHA256: String? = nil
+    ) async -> [String] {
+        try? await refresh(
+            eventNumber: eventNumber,
+            expectedTagCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+            behavior: .staleWhileRevalidate
+        )
+        await waitForRevalidation(eventNumber: eventNumber)
+        return publicCircleIDs.flatMap { publicCircleID in
+            enrichment(
+                eventNumber: eventNumber,
+                publicCircleID: publicCircleID,
+                expectedTagCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+            )?.posts.map(\.id) ?? []
+        }
+    }
+
     func enrichment(
         eventNumber: Int,
         publicCircleID: Int,

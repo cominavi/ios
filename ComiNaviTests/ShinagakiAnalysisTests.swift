@@ -456,6 +456,23 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertEqual(labels.dropFirst().first, "Full set, ¥3,000, Includes: Book + Stand\u{00A0}×2, Bonus: Card")
     }
 
+    /// The list can miss items without a sign of it in the label, so the
+    /// note says so under every list.
+    @MainActor
+    func testEveryListSaysThatItCanBeWrongOrIncomplete() throws {
+        let always = "Read automatically from the picture. It may contain mistakes or miss items. If in doubt, go by the picture."
+        let clear = product("a", price: 500)
+        let unclear = product("b", price: 500, extra: ["confidence": 0.5])
+        for (products, note) in [
+            ([clear], always),
+            ([clear, unclear], always + "\nItems that were hard to read are not listed."),
+        ] {
+            let view = CircleItemListView(list: try XCTUnwrap(self.list(products: products)), postID: "7")
+            let label = view.descendants.first { $0.accessibilityIdentifier == "shinagaki-items-note-7" } as? UILabel
+            XCTAssertEqual(label?.text, note)
+        }
+    }
+
     @MainActor
     func testLongListIsFoldedAndAShortOneIsNot() throws {
         for (count, visible) in [(10, 10), (11, 8), (30, 8)] {
