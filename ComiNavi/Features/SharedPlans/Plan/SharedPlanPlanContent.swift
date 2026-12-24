@@ -78,7 +78,7 @@ struct SharedPlanPlanContentBuilder {
             result.notices.append(.cantEdit)
         }
         if model.otherComiket != nil { result.notices.append(.otherComiket) }
-        if model.directory.isPastLastDay(),
+        if model.isEventOver,
            SharedPlanOwesScreen.total(for: board.me, in: SharedPlanSettlement.make(board: board)) != nil
         {
             result.notices.append(.owes)

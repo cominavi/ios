@@ -84,7 +84,6 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             .modifier(SharedPlanNextCircleInset(model: model))
             .onChange(of: model.store.boardSources[model.planID]?.heads) {
                 model.observeLedger()
-                Task { await model.loadCatalog() }
                 if notices == SharedPlanPlanNotices() { decideNotices() }
             }
             // The board waits for the member list on a first open; the
@@ -98,14 +97,10 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             // The catalog's days arrive after the screen appears. Whether
             // the event is over belongs to the first decision, so Who Owes
             // Whom is there on the first visit, not after a round trip.
-            .onChange(of: model.directory.isPastLastDay()) { _, isPast in
+            .onChange(of: model.isEventOver) { _, isPast in
                 if isPast { decideNotices() }
             }
             .task(id: model.planID) { await model.load() }
-            // A catalog that opens after the plan names its circles then.
-            .task(id: model.isCatalogOpen) {
-                if model.isCatalogOpen { await model.loadCatalog() }
-            }
             // The latest-activity row reads the inbox.
             .task(id: model.planID) { try? await model.store.refreshNotifications(limit: 50) }
             .task(id: model.store.syncStatuses[model.planID]) {
@@ -223,7 +218,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
                     }
                 }
             }
-            .task { favoriteCount = await model.favoriteWCIDs().count }
+            .task(id: model.isCatalogOpen) { favoriteCount = await model.favoriteWCIDs().count }
         } else if lens != .all, !content.sections.contains(where: { $0.id.hasPrefix("circle:") }) {
             switch lens {
             case .toBuy:
