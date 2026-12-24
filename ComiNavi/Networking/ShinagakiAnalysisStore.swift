@@ -146,13 +146,14 @@ actor ShinagakiAnalysisStore {
             let entry = entry(for: key)
             guard entry.nextRequest <= now(), !Task.isCancelled else { return entry.list }
         }
-        _ = await sharedRequest(key)
+        _ = await sharedRequest(key, isAhead: false)
         return entries[key]?.list
     }
 
     /// Asks for the lists that are not on the device, or were last checked
     /// before `aheadInterval`: one at a time, at most `limit`. Stops at the
-    /// first failure, at an event without an import, and when cancelled.
+    /// first failure, at an event without an import, and when cancelled. The
+    /// requests do not use mobile data or a network in Low Data Mode.
     func storeAhead(eventNumber: Int, postIDs: [String], limit: Int) async {
         var remaining = limit
         for postID in postIDs {
@@ -164,21 +165,21 @@ actor ShinagakiAnalysisStore {
                 continue
             }
             remaining -= 1
-            guard await sharedRequest(key) == .answered else { return }
+            guard await sharedRequest(key, isAhead: true) == .answered else { return }
         }
     }
 
-    private func sharedRequest(_ key: Key) async -> Outcome {
+    private func sharedRequest(_ key: Key, isAhead: Bool) async -> Outcome {
         if let running = requests[key] { return await running.value }
-        let request = Task { await self.request(key) }
+        let request = Task { await self.request(key, isAhead: isAhead) }
         requests[key] = request
         return await request.value
     }
 
-    private func request(_ key: Key) async -> Outcome {
+    private func request(_ key: Key, isAhead: Bool) async -> Outcome {
         defer { requests[key] = nil }
         do {
-            return try await update(key)
+            return try await update(key, isAhead: isAhead)
         } catch {
             entries[key]?.nextRequest = now().addingTimeInterval(Self.retryInterval)
             log.notice("C\(key.eventNumber) item list \(key.postID, privacy: .public) not refreshed: \(String(describing: error), privacy: .public)")
@@ -186,13 +187,15 @@ actor ShinagakiAnalysisStore {
         }
     }
 
-    private func update(_ key: Key) async throws -> Outcome {
+    private func update(_ key: Key, isAhead: Bool) async throws -> Outcome {
         let stored = entry(for: key).stored
         var request = URLRequest(
             url: origin.appending(path: "api/v2/events/\(key.eventNumber)/posts/\(key.postID)/shinagaki-analysis"),
             cachePolicy: .reloadIgnoringLocalCacheData,
             timeoutInterval: 20
         )
+        request.allowsExpensiveNetworkAccess = !isAhead
+        request.allowsConstrainedNetworkAccess = !isAhead
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let etag = stored?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
 

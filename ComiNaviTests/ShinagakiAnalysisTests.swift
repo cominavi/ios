@@ -293,6 +293,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
         clock.advance(by: ShinagakiAnalysisStore.freshInterval)
         await store.storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 2)
         XCTAssertEqual(service.requests.count, 3)
+        XCTAssertFalse(service.requests.contains { $0.allowsExpensiveNetworkAccess || $0.allowsConstrainedNetworkAccess })
         XCTAssertEqual(try files(), ["109-1.json", "109-2.json", "109-3.json"])
     }
 
