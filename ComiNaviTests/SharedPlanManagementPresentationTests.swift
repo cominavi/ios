@@ -276,6 +276,36 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
     }
 
+    /// "Stop every invite link" and "Remove from Plan" were confirmed in an
+    /// alert, so a change under way must not swallow them.
+    func testAConfirmedActionWaitsForTheRunningOne() async {
+        let store = ManagementStoreStub(plan: makePlan())
+        let model = SharedPlanManagementModel(
+            planID: planID,
+            features: SharedPlanPresentationFeatures(writesEnabled: true)
+        )
+        model.synchronize(from: store)
+        let gate = ManagementTestGate()
+        store.administrativeGate = gate
+        let first = Task { @MainActor in
+            await model.perform(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await gate.waitUntilEntered()
+
+        let confirmed = Task { @MainActor in
+            await model.performConfirmed(.reinstateMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await Task.yield()
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"], "One change at a time")
+
+        await gate.open()
+        await first.value
+        await confirmed.value
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)", "reinstate:\(userB)"])
+        XCTAssertNil(model.actionIssue)
+        XCTAssertFalse(model.isPerformingAction)
+    }
+
     func testOwnerActionsAndQuarantineRecoveryUseStoreAuthority() async {
         let store = ManagementStoreStub(plan: makePlan())
         let quarantinedID = UUID()

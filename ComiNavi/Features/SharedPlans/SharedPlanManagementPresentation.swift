@@ -164,7 +164,15 @@ final class SharedPlanManagementModel {
     private(set) var isRefreshing = false
     private(set) var isLoadingMoreMembers = false
     private(set) var isLoadingMoreInvitations = false
-    private(set) var isPerformingAction = false
+    private(set) var isPerformingAction = false {
+        didSet {
+            guard !isPerformingAction else { return }
+            let waiters = actionEndWaiters
+            actionEndWaiters.removeAll()
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+    @ObservationIgnored private var actionEndWaiters: [CheckedContinuation<Void, Never>] = []
     private(set) var memberIssue: String?
     private(set) var invitationIssue: String?
     private(set) var actionIssue: String?
@@ -395,6 +403,24 @@ final class SharedPlanManagementModel {
                 return
             }
             actionIssue = error.localizedDescription
+        }
+    }
+
+    /// An action the person confirmed, such as removing someone or stopping
+    /// a link. It waits for a running change instead of being dropped: the
+    /// person was told it happens.
+    func performConfirmed(
+        _ action: SharedPlanAdministrativeAction,
+        using service: any SharedPlanManagementServicing
+    ) async {
+        await waitForRunningAction()
+        await perform(action, using: service)
+    }
+
+    /// Returns when no change is being sent.
+    func waitForRunningAction() async {
+        while isPerformingAction {
+            await withCheckedContinuation { actionEndWaiters.append($0) }
         }
     }
 
