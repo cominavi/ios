@@ -1044,7 +1044,7 @@ final class ExploreModelTests: XCTestCase {
 
         XCTAssertEqual(
             resolved,
-            ExploreResolvedCover(data: shinagakiImage, source: .shinagaki)
+            ExploreResolvedCover(data: shinagakiImage, source: .shinagaki(shinagakiURL))
         )
     }
 
@@ -1337,7 +1337,7 @@ final class ExploreModelTests: XCTestCase {
             storeAtEverySize(cover, for: circle, in: model)
         }
         // The new cover of circle 1 is decoded. The one of circle 2 is not.
-        let oldCover1 = makeCover(.red), newCover1 = makeCover(.blue, source: .shinagaki), oldCover2 = makeCover(.green)
+        let oldCover1 = makeCover(.red), newCover1 = try makeCover(.blue, source: .shinagaki(XCTUnwrap(URL(string: "http://127.0.0.1:1/1.jpg")))), oldCover2 = makeCover(.green)
         try store(oldCover1, circleID: 1, nil)
         try store(newCover1, circleID: 1, update(1))
         try store(oldCover2, circleID: 2, nil)
@@ -1382,7 +1382,7 @@ final class ExploreModelTests: XCTestCase {
     func testACardAsksAgainForAPictureThatDidNotLoad() async throws {
         let pictures = CoverStub()
         pictures.booth = try XCTUnwrap(makeCover(.red).image.pngData())
-        let circle = try makeCircleWithPicture()
+        let circle = try makeCircleWithPictures()
         let model = ExploreModel(circles: [circle], selectedDay: 1, coverLoading: pictures.loading)
         await model.load()
         // The booth picture is in the place of the item list picture at every
@@ -1402,65 +1402,112 @@ final class ExploreModelTests: XCTestCase {
         }
 
         appear()
-        try await waitUntil { pictures.requests > 0 && !model.shouldRetry(standIn, for: circle) }
-        let firstRequests = pictures.requests
+        try await waitUntil { !pictures.requests.isEmpty && !model.shouldRetry(standIn, for: circle) }
+        let firstRequests = pictures.requests.count
 
         // The network is back, but the wait is not over.
-        pictures.itemList = makeCover(.blue).image
+        pictures.itemLists = try [picture("a"): makeCover(.blue).image]
         appear()
         try await waitUntil { showsPicture(red: true, in: window.layer) }
-        XCTAssertEqual(pictures.requests, firstRequests)
+        XCTAssertEqual(pictures.requests.count, firstRequests)
 
         pictures.now.addTimeInterval(ExploreCoverRetry.waits[0])
         appear()
         try await waitUntil { showsPicture(red: false, in: window.layer) }
-        XCTAssertGreaterThan(pictures.requests, firstRequests)
+        XCTAssertGreaterThan(pictures.requests.count, firstRequests)
     }
 
-    /// The booth picture does not load either, so nothing covers the old one.
-    func testAWithdrawnItemListLeavesTheOpenGallery() async throws {
-        let circle = try makeCircleWithPicture()
+    /// Opens the gallery with `cover` on the card of a circle that lists
+    /// `before`, then stores a generation in which it lists `after`.
+    private func changePictures(
+        from before: [String], to after: [String], showing cover: ExploreDecodedCover, _ pictures: CoverStub
+    ) async throws -> UIWindow {
+        let circle = try makeCircleWithPictures(before)
         let feed = FeedStub([1: try XCTUnwrap(circle.enrichment)])
-        let model = ExploreModel(circles: [circle], selectedDay: 1, feedSource: feed.source)
+        let model = ExploreModel(
+            circles: [circle], selectedDay: 1, feedSource: feed.source, coverLoading: pictures.loading
+        )
         await model.load()
-        let itemList = makeCover(.blue, source: .shinagaki)
-        storeAtEverySize(itemList, for: circle, in: model)
+        storeAtEverySize(cover, for: circle, in: model)
         let window = try makeWindow(FeedGallery(model: model))
-        defer { window.isHidden = true }
-        try await waitUntil { shows(itemList, in: window.layer) }
+        try await waitUntil { shows(cover, in: window.layer) }
 
-        feed.store([:])
-
-        try await waitUntil { !shows(itemList, in: window.layer) }
-        XCTAssertNil(model.visibleCircles.first?.preferredCoverURL)
+        let changed = try after.isEmpty ? nil : makeCircleWithPictures(after).enrichment
+        feed.store(changed.map { [1: $0] } ?? [:])
+        try await waitUntil { model.visibleCircles.first?.preferredCoverURLs.count == after.count }
+        return window
     }
 
-    func testAWithdrawnItemListLeavesTheListCard() async throws {
-        let circle = try makeCircleWithPicture()
-        var withdrawn = circle
-        withdrawn.enrichment = nil
-        let model = ExploreModel(circles: [circle], selectedDay: 1)
-        let size = ExploreArtworkPixelSize(width: 100, height: 140)
-        model.storeDecodedCover(
-            makeCover(.blue, source: .shinagaki),
-            forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
-        )
-        let host = UIHostingController(
-            rootView: ExploreCircleArtwork(circle: circle, model: model, targetPixelSize: size)
-        )
-        let window = try makeWindow(host)
+    /// No other picture loads, so nothing covers the old one.
+    func testAPictureThatTheCircleDoesNotListNowLeavesTheOpenGallery() async throws {
+        // The item list is gone, another picture took its place, and the
+        // second picture, which stood in for the first one, is gone.
+        let changes: [(before: [String], after: [String], shown: String)] = [
+            (["a"], [], "a"), (["a", "b"], ["b"], "a"), (["a", "b"], ["a"], "b"),
+        ]
+        for change in changes {
+            let cover = try makeCover(.blue, source: .shinagaki(picture(change.shown)))
+            let window = try await changePictures(
+                from: change.before, to: change.after, showing: cover, CoverStub()
+            )
+            defer { window.isHidden = true }
+            try await waitUntil { !shows(cover, in: window.layer) }
+        }
+    }
+
+    func testABoothPictureTakesThePlaceOfAWithdrawnPicture() async throws {
+        let pictures = CoverStub()
+        pictures.booth = try XCTUnwrap(makeCover(.red).image.pngData())
+        let cover = try makeCover(.blue, source: .shinagaki(picture("a")))
+        let window = try await changePictures(from: ["a", "b"], to: ["b"], showing: cover, pictures)
         defer { window.isHidden = true }
-        try await waitUntil { drawsBlue(in: window) }
 
-        host.rootView = ExploreCircleArtwork(circle: withdrawn, model: model, targetPixelSize: size)
+        try await waitUntil { showsPicture(red: true, in: window.layer) }
+        XCTAssertFalse(shows(cover, in: window.layer))
+    }
 
-        try await waitUntil { !drawsBlue(in: window) }
+    func testAPictureThatTheCircleStillListsStaysWhileANewOneLoads() async throws {
+        let pictures = CoverStub()
+        pictures.unanswered = try [picture("new")]
+        let cover = try makeCover(.blue, source: .shinagaki(picture("a")))
+        let window = try await changePictures(from: ["a"], to: ["new", "a"], showing: cover, pictures)
+        defer { window.isHidden = true }
+
+        try await waitUntil { !pictures.requests.isEmpty }
+        XCTAssertTrue(shows(cover, in: window.layer))
+    }
+
+    func testAPictureThatTheCircleDoesNotListNowLeavesTheListCard() async throws {
+        let changes: [(before: [String], after: [String], shown: String)] = [
+            (["a"], [], "a"), (["a", "b"], ["b"], "a"), (["a", "b"], ["a"], "b"),
+        ]
+        for change in changes {
+            let circle = try makeCircleWithPictures(change.before)
+            var changed = circle
+            changed.enrichment = try change.after.isEmpty ? nil : makeCircleWithPictures(change.after).enrichment
+            let model = ExploreModel(circles: [circle], selectedDay: 1, coverLoading: CoverStub().loading)
+            let size = ExploreArtworkPixelSize(width: 100, height: 140)
+            try model.storeDecodedCover(
+                makeCover(.blue, source: .shinagaki(picture(change.shown))),
+                forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
+            )
+            let host = UIHostingController(
+                rootView: ExploreCircleArtwork(circle: circle, model: model, targetPixelSize: size)
+            )
+            let window = try makeWindow(host)
+            defer { window.isHidden = true }
+            try await waitUntil { drawsBlue(in: window) }
+
+            host.rootView = ExploreCircleArtwork(circle: changed, model: model, targetPixelSize: size)
+
+            try await waitUntil { !drawsBlue(in: window) }
+        }
     }
 
     func testAListCardAsksAgainForAPictureThatDidNotLoad() async throws {
         let pictures = CoverStub()
         pictures.booth = try XCTUnwrap(makeCover(.red).image.pngData())
-        let circle = try makeCircleWithPicture()
+        let circle = try makeCircleWithPictures()
         let model = ExploreModel(circles: [circle], selectedDay: 1, coverLoading: pictures.loading)
         let size = ExploreArtworkPixelSize(width: 100, height: 140)
         let key = ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
@@ -1470,16 +1517,16 @@ final class ExploreModelTests: XCTestCase {
 
         let first = try appear()
         defer { first.isHidden = true }
-        try await waitUntil { model.decodedCover(forKey: key)?.source == .circle }
-        XCTAssertEqual(pictures.requests, 1)
+        try await waitUntil { model.decodedCover(forKey: key, for: circle)?.source == .circle }
+        XCTAssertEqual(pictures.requests.count, 1)
 
-        pictures.itemList = makeCover(.blue).image
+        pictures.itemLists = try [picture("a"): makeCover(.blue).image]
         pictures.now.addTimeInterval(ExploreCoverRetry.waits[0])
         let second = try appear()
         defer { second.isHidden = true }
         try await waitUntil { drawsBlue(in: second) }
-        XCTAssertEqual(pictures.requests, 2)
-        XCTAssertEqual(model.decodedCover(forKey: key)?.source, .shinagaki)
+        XCTAssertEqual(pictures.requests.count, 2)
+        XCTAssertEqual(model.decodedCover(forKey: key, for: circle)?.source, try .shinagaki(picture("a")))
     }
 
     private func makeWindow(_ view: some View) throws -> UIWindow {
@@ -1517,12 +1564,13 @@ final class ExploreModelTests: XCTestCase {
     }
 
     func testABoothPictureReplacesABoothPictureButNotAnItemList() throws {
-        let circle = try makeCircleWithPicture()
+        let circle = try makeCircleWithPictures()
+        let url = try XCTUnwrap(circle.preferredCoverURL)
         let booth = makeCover(.red)
         XCTAssertTrue(booth.mayReplace(nil, for: circle))
         XCTAssertTrue(booth.mayReplace(.circle, for: circle))
-        XCTAssertFalse(booth.mayReplace(.shinagaki, for: circle))
-        XCTAssertTrue(makeCover(.blue, source: .shinagaki).mayReplace(.shinagaki, for: circle))
+        XCTAssertFalse(booth.mayReplace(.shinagaki(url), for: circle))
+        XCTAssertTrue(makeCover(.blue, source: .shinagaki(url)).mayReplace(.shinagaki(url), for: circle))
     }
 
     func testAnItemListDoesNotKeepTheBackdropOfItsStandIn() throws {
@@ -1530,21 +1578,24 @@ final class ExploreModelTests: XCTestCase {
         let standIn = try XCTUnwrap(
             ExploreGalleryBackdrop.image(for: makeCover(.white), circleKey: key, aspectRatio: 0.7)
         )
-        let itemList = makeCover(.black, source: .shinagaki)
+        let itemList = try makeCover(.black, source: .shinagaki(picture("a")))
         let backdrop = try XCTUnwrap(ExploreGalleryBackdrop.image(for: itemList, circleKey: key, aspectRatio: 0.7))
 
         XCTAssertNotIdentical(backdrop, standIn)
         XCTAssertIdentical(ExploreGalleryBackdrop.image(for: itemList, circleKey: key, aspectRatio: 0.7), backdrop)
     }
 
-    private func makeCircleWithPicture() throws -> ExploreCircle {
-        let url = try XCTUnwrap(URL(string: "https://example.invalid/menu.jpg"))
-        return makeExploreCircle(
+    private func picture(_ name: String) throws -> URL {
+        try XCTUnwrap(URL(string: "https://example.invalid/\(name).jpg"))
+    }
+
+    private func makeCircleWithPictures(_ names: [String] = ["a"]) throws -> ExploreCircle {
+        try makeExploreCircle(
             id: 1, day: 1, genreID: 10, name: "Circle", penName: "Artist", description: "", tags: [],
             enrichment: makeEnrichment(
                 postID: "a", handle: "circle", text: "Item list", date: Date(timeIntervalSince1970: 100),
                 postConfidence: .high, placementConfidence: .high,
-                media: [CatalogShinagakiMedia(kind: .photo, url: url, previewURL: nil)]
+                media: names.map { try CatalogShinagakiMedia(kind: .photo, url: picture($0), previewURL: nil) }
             )
         )
     }
@@ -2115,20 +2166,24 @@ private struct FeedTabs: View {
     }
 }
 
-/// The network and the clock of a test. `itemList` is nil while it is down.
+/// The network and the clock of a test. A picture that is not in `itemLists`
+/// does not load.
 @MainActor
 private final class CoverStub {
-    var itemList: UIImage?
+    var itemLists: [URL: UIImage] = [:]
+    /// Pictures whose requests stay open.
+    var unanswered: Set<URL> = []
     var booth: Data?
     var now = Date(timeIntervalSince1970: 0)
-    private(set) var requests = 0
+    private(set) var requests: [URL] = []
 
     var loading: ExploreCoverLoading {
         ExploreCoverLoading(
             now: { self.now },
-            itemListPicture: { _, _ in
-                self.requests += 1
-                return self.itemList
+            itemListPicture: { url, _ in
+                self.requests.append(url)
+                if self.unanswered.contains(url) { try? await Task.sleep(for: .seconds(60)) }
+                return self.itemLists[url]
             },
             boothPicture: { _ in self.booth }
         )

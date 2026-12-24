@@ -200,13 +200,18 @@ struct ExploreCoverCandidate: Sendable {
 }
 
 enum ExploreCoverSource: Equatable, Sendable {
-    case shinagaki
+    /// The item list picture at this address.
+    case shinagaki(URL)
+    /// The booth picture.
     case circle
 
-    /// True for a picture that a card must not keep: it shows an item list
-    /// and the circle has none now.
+    /// True for an item list picture that the circle does not list now. A
+    /// card must not keep it, also when no other picture loads.
     func isWithdrawn(from circle: ExploreCircle) -> Bool {
-        self == .shinagaki && circle.preferredCoverURL == nil
+        switch self {
+        case .shinagaki(let url): !circle.preferredCoverURLs.contains(url)
+        case .circle: false
+        }
     }
 }
 
@@ -216,7 +221,7 @@ struct ExploreResolvedCover: Equatable, Sendable {
 }
 
 /// A cover that a card already decoded for display. See
-/// `ExploreModel.decodedCover(forKey:)`.
+/// `ExploreModel.decodedCover(forKey:for:)`.
 final class ExploreDecodedCover {
     let image: UIImage
     let source: ExploreCoverSource
@@ -241,7 +246,7 @@ final class ExploreDecodedCover {
     /// False for a stand-in when the card already shows an item list picture
     /// of the circle.
     func mayReplace(_ shown: ExploreCoverSource?, for circle: ExploreCircle) -> Bool {
-        shown != .shinagaki || !isStandIn(for: circle)
+        shown == nil || shown == .circle || !isStandIn(for: circle)
     }
 }
 
@@ -645,7 +650,7 @@ final class ExploreModel {
     @ObservationIgnored private let artworkLoader: CircleDetailArtworkLoader?
     @ObservationIgnored private let imageCache = NSCache<NSNumber, NSData>()
     @ObservationIgnored private let coverThumbnailCache = NSCache<NSString, NSData>()
-    /// Covers that cards already decoded and drew. See `decodedCover(forKey:)`.
+    /// Covers that cards already decoded and drew. See `decodedCover(forKey:for:)`.
     @ObservationIgnored private let decodedCoverCache = NSCache<NSString, ExploreDecodedCover>()
 
     init(
@@ -1147,8 +1152,14 @@ final class ExploreModel {
     /// its first frame. Without it, every new card showed the grey loading
     /// fill for a few frames and then the same artwork: a flash across the
     /// whole grid.
-    func decodedCover(forKey key: String) -> ExploreDecodedCover? {
-        decodedCoverCache.object(forKey: key as NSString)
+    ///
+    /// The key names the first picture of the circle. The cover can show a
+    /// later one, which the circle may not list any more.
+    func decodedCover(forKey key: String, for circle: ExploreCircle) -> ExploreDecodedCover? {
+        guard let cover = decodedCoverCache.object(forKey: key as NSString),
+              !cover.source.isWithdrawn(from: circle)
+        else { return nil }
+        return cover
     }
 
     func storeDecodedCover(_ cover: ExploreDecodedCover, forKey key: String) {
@@ -1206,20 +1217,20 @@ final class ExploreModel {
         loadShinagaki: (URL) async -> ExploreCoverCandidate?,
         loadCircleCover: () async -> Data?
     ) async -> ExploreResolvedCover? {
-        var bestUndersizedShinagaki: ExploreCoverCandidate?
+        var bestUndersizedShinagaki: (candidate: ExploreCoverCandidate, url: URL)?
         for url in shinagakiURLs {
             guard !Task.isCancelled else { return nil }
             if let candidate = await loadShinagaki(url) {
                 if candidate.coversTarget {
                     return ExploreResolvedCover(
                         data: candidate.data,
-                        source: .shinagaki
+                        source: .shinagaki(url)
                     )
                 }
                 if candidate.targetCoverage
-                    > (bestUndersizedShinagaki?.targetCoverage ?? -Double.infinity)
+                    > (bestUndersizedShinagaki?.candidate.targetCoverage ?? -Double.infinity)
                 {
-                    bestUndersizedShinagaki = candidate
+                    bestUndersizedShinagaki = (candidate, url)
                 }
             }
         }
@@ -1227,8 +1238,8 @@ final class ExploreModel {
         guard !Task.isCancelled else { return nil }
         if let bestUndersizedShinagaki {
             return ExploreResolvedCover(
-                data: bestUndersizedShinagaki.data,
-                source: .shinagaki
+                data: bestUndersizedShinagaki.candidate.data,
+                source: .shinagaki(bestUndersizedShinagaki.url)
             )
         }
         return await loadCircleCover().map {

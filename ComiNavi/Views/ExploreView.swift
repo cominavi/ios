@@ -1253,7 +1253,8 @@ struct ExploreCircleArtwork: View {
         // A card built again starts with the cover it showed before, so it
         // never draws the loading fill for artwork that is already decoded.
         let cached = model.decodedCover(
-            forKey: Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize)
+            forKey: Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize),
+            for: circle
         )
         _loadedArtwork = State(initialValue: cached.map {
             LoadedExploreArtwork($0, circleID: circle.id)
@@ -1266,7 +1267,7 @@ struct ExploreCircleArtwork: View {
     }
 
     private var isShowingShinagaki: Bool {
-        loadedArtwork?.source == .shinagaki
+        loadedArtwork.map { $0.source != .circle } ?? false
     }
 
     private var borderStyle: ExploreArtworkBorderStyle {
@@ -1326,14 +1327,14 @@ struct ExploreCircleArtwork: View {
                 CircleFavoriteMark(color: bookmarkColor)
             }
         }
-        .task(id: artworkTaskID) {
-            let key = artworkTaskID
+        .task(id: ArtworkRequest(key: artworkKey, pictures: circle.preferredCoverURLs)) {
+            let key = artworkKey
             if loadedArtwork?.source.isWithdrawn(from: circle) == true {
                 loadedArtwork = nil
                 didFinishLoading = false
             }
             let shown = loadedArtwork?.circleID == circle.id ? loadedArtwork?.source : nil
-            if let cached = model.decodedCover(forKey: key) {
+            if let cached = model.decodedCover(forKey: key, for: circle) {
                 if cached.mayReplace(shown, for: circle) {
                     loadedArtwork = LoadedExploreArtwork(cached, circleID: circle.id)
                 }
@@ -1365,11 +1366,18 @@ struct ExploreCircleArtwork: View {
         .accessibilityHidden(true)
     }
 
-    private var artworkTaskID: String {
+    /// A circle can lose the picture that its card shows and keep its first
+    /// one, so the key alone does not tell when to look again.
+    private struct ArtworkRequest: Equatable {
+        let key: String
+        let pictures: [URL]
+    }
+
+    private var artworkKey: String {
         Self.artworkKey(circle: circle, targetPixelSize: targetPixelSize)
     }
 
-    /// The key of a card's cover in `ExploreModel.decodedCover(forKey:)`.
+    /// The key of a card's cover in `ExploreModel.decodedCover(forKey:for:)`.
     static func artworkKey(
         circle: ExploreCircle,
         targetPixelSize: ExploreArtworkPixelSize
