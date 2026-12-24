@@ -230,6 +230,119 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertEqual(model.protectedInvitations, [])
     }
 
+    /// A second tap while the first change is still being sent is not a
+    /// read-only plan: it does nothing and shows no reason.
+    func testATapDuringAnActionShowsNoReadOnlyReason() async {
+        let store = ManagementStoreStub(plan: makePlan())
+        // A change that Try Again could send, so the retry below is one
+        // that would reach the service.
+        store.quarantinedRESTWrites = [makeAdministrativeWrite(
+            id: UUID(),
+            kind: .revokeMember,
+            targetUserID: userB,
+            quarantineReason: .revisionConflict
+        )]
+        let model = SharedPlanManagementModel(
+            planID: planID,
+            features: SharedPlanPresentationFeatures(writesEnabled: true)
+        )
+        model.synchronize(from: store)
+        XCTAssertTrue(model.permitsQuarantineRetry)
+        let gate = ManagementTestGate()
+        store.administrativeGate = gate
+        let first = Task { @MainActor in
+            await model.perform(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await gate.waitUntilEntered()
+        XCTAssertTrue(model.isPerformingAction)
+
+        await model.perform(.transferOwnership(userID: userB, displayName: "Editor"), using: store)
+        XCTAssertNil(model.actionIssue)
+        let invitation = await model.createInvitation(
+            expiresAt: Date(timeIntervalSince1970: 1_800_000_000),
+            using: store
+        )
+        XCTAssertNil(invitation)
+        XCTAssertNil(model.actionIssue)
+        await model.retryQuarantinedWrites(using: store)
+        XCTAssertNil(model.actionIssue)
+        XCTAssertEqual(store.retryQuarantineCount, 0)
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
+
+        await gate.open()
+        await first.value
+        XCTAssertNil(model.actionIssue)
+        XCTAssertFalse(model.isPerformingAction)
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
+    }
+
+    /// "Stop every invite link" and "Remove from Plan" were confirmed in an
+    /// alert, so a change under way must not swallow them.
+    func testAConfirmedActionWaitsForTheRunningOne() async {
+        let store = ManagementStoreStub(plan: makePlan())
+        let model = SharedPlanManagementModel(
+            planID: planID,
+            features: SharedPlanPresentationFeatures(writesEnabled: true)
+        )
+        model.synchronize(from: store)
+        let gate = ManagementTestGate()
+        store.administrativeGate = gate
+        let first = Task { @MainActor in
+            await model.perform(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await gate.waitUntilEntered()
+
+        let confirmed = Task { @MainActor in
+            await model.performConfirmed(.reinstateMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await Task.yield()
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"], "One change at a time")
+
+        await gate.open()
+        await first.value
+        await confirmed.value
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)", "reinstate:\(userB)"])
+        XCTAssertNil(model.actionIssue)
+        XCTAssertFalse(model.isPerformingAction)
+    }
+
+    /// On a slow network the person confirms Remove a second time. The
+    /// service would refuse a second removal of the same person.
+    func testAnActionConfirmedTwiceIsSentOnce() async {
+        let store = ManagementStoreStub(plan: makePlan())
+        let model = SharedPlanManagementModel(
+            planID: planID,
+            features: SharedPlanPresentationFeatures(writesEnabled: true)
+        )
+        model.synchronize(from: store)
+        let gate = ManagementTestGate()
+        store.administrativeGate = gate
+        let first = Task { @MainActor in
+            await model.performConfirmed(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await gate.waitUntilEntered()
+        let second = Task { @MainActor in
+            await model.performConfirmed(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await Task.yield()
+        // The store reloads the member list once the service accepted it.
+        store.membersByPlanID[planID] = [SharedPlanMember(
+            userID: userB,
+            displayName: "Editor",
+            avatarURL: nil,
+            role: .editor,
+            membershipStatus: .removed,
+            joinedAt: Date(timeIntervalSince1970: 1_786_276_800),
+            removedAt: Date(timeIntervalSince1970: 1_786_276_900)
+        )]
+        await gate.open()
+        await first.value
+        await second.value
+
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
+        XCTAssertNil(model.actionIssue)
+    }
+
     func testOwnerActionsAndQuarantineRecoveryUseStoreAuthority() async {
         let store = ManagementStoreStub(plan: makePlan())
         let quarantinedID = UUID()
@@ -651,6 +764,8 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
     var notificationRefreshCount = 0
     var notificationLoadMoreCount = 0
     var memberRefreshGate: ManagementTestGate?
+    /// Holds a member change before it is queued.
+    var administrativeGate: ManagementTestGate?
     var notificationLoadMoreGate: ManagementTestGate?
     private var queuedInvitation: (UUID, Date)?
 
@@ -694,6 +809,7 @@ private final class ManagementStoreStub: SharedPlanManagementServicing,
         now: Date
     ) async throws -> UUID {
         administrativeActions.append("revoke:\(userID)")
+        if let administrativeGate { await administrativeGate.wait() }
         return enqueue(kind: .revokeMember, targetUserID: userID, now: now)
     }
 

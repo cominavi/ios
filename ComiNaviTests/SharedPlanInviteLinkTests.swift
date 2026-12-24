@@ -24,6 +24,33 @@ final class SharedPlanInviteLinkTests: XCTestCase {
         XCTAssertTrue(text.contains("分点锅"))
     }
 
+    /// Messengers and browsers add tracking parameters and fragments to a
+    /// link. The invitation is the path, so the rest is ignored.
+    func testInviteLinkWithAQueryOrFragmentStillGivesItsToken() throws {
+        let token = "Abcdef12_-XY"
+        for suffix in ["?fbclid=IwAR0abc", "?utm_source=line&utm_medium=social", "#top", "/?igshid=x#y", "?"] {
+            let url = try XCTUnwrap(URL(string: "https://cominavi.net/join/\(token)\(suffix)"))
+            XCTAssertEqual(SharedPlanInvitationLink.token(from: url), token, suffix)
+        }
+        let pasted = "Join us! https://cominavi.net/join/\(token)?fbclid=IwAR0abc"
+        XCTAssertEqual(
+            SharedPlanInvitationLink.url(fromPastedText: pasted).flatMap(SharedPlanInvitationLink.token(from:)),
+            token
+        )
+        // The path itself stays exact, and so does the fallback scheme,
+        // which only the app's own "Open in ComiNavi" button writes.
+        for other in [
+            "https://cominavi.net/join/\(token)/more?x=1",
+            "https://cominavi.net/join?token=\(token)",
+            "https://user@cominavi.net/join/\(token)",
+            "https://cominavi.net:8443/join/\(token)",
+            "https://example.com/join/\(token)?x=1",
+            "cominavi://join/\(token)?x=1",
+        ] {
+            XCTAssertNil(SharedPlanInvitationLink.token(from: try XCTUnwrap(URL(string: other))), other)
+        }
+    }
+
     func testUntilTheEventEndsIsTheEndOfTheDayAfterTheLastDayInTokyo() {
         let now = date(2026, 7, 20, 15)
         XCTAssertEqual(

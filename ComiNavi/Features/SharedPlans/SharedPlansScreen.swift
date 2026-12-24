@@ -53,12 +53,21 @@ final class SharedPlanModelCache {
 
     private var models: [String: SharedPlanPlanModel] = [:]
     let directory = SharedPlanCatalogDirectory()
+    /// Where every model reads the app's catalog. A model stays here for the
+    /// app's life, so it gets the place and not the catalog of the moment:
+    /// when Shared Plans is the first tab, that one is still nil.
+    private let catalogSource: @MainActor () -> CirclemsDataSource?
+
+    init(
+        catalogSource: @escaping @MainActor () -> CirclemsDataSource? = { AppData.catalogLibrary.dataSource }
+    ) {
+        self.catalogSource = catalogSource
+    }
 
     func model(
         planID: String,
         store: SharedPlanStore,
-        me: String?,
-        catalogDataSource: CirclemsDataSource?
+        me: String?
     ) -> SharedPlanPlanModel {
         if let model = models[planID], model.me == me, model.store === store { return model }
         let model = SharedPlanPlanModel(
@@ -66,8 +75,9 @@ final class SharedPlanModelCache {
             planID: planID,
             me: me,
             directory: directory,
-            catalogDataSource: catalogDataSource
+            catalogSource: catalogSource
         )
+        model.followCatalog()
         models[planID] = model
         return model
     }
@@ -79,6 +89,10 @@ struct SharedPlansScreen: View {
     @State private var presentedSheet: SharedPlansSheet?
     @State private var primaryPlanID: String?
     @State private var hasLoadedPrimaryPreference = false
+    /// The plan chosen while no catalog was open, for example from a
+    /// notification on a cold launch. The catalog that opens later does not
+    /// replace it with the plan last used for that Comiket.
+    @State private var planChosenBeforeCatalog: String?
     @State private var requestsSignInAfterDismissal = false
     /// A plan to open from outside the tab, kept until the plan is in the
     /// list: a plan you just joined arrives a moment after Join.
@@ -251,7 +265,16 @@ struct SharedPlansScreen: View {
                 comiketNo: comiketNo
             )
             await store.load()
-            primaryPlanID = storedPlanID
+            // The catalog opened during the load, and the task for its
+            // Comiket decides.
+            guard !Task.isCancelled else { return }
+            if comiketNo != nil, let chosen = planChosenBeforeCatalog {
+                planChosenBeforeCatalog = nil
+                primaryPlanID = chosen
+                primaryPlanPreference.setPlanID(chosen, userID: currentUserID, comiketNo: comiketNo)
+            } else {
+                primaryPlanID = storedPlanID
+            }
             hasLoadedPrimaryPreference = true
             reconcilePrimaryPlan()
             guard currentUserID != nil else {
@@ -292,6 +315,24 @@ struct SharedPlansScreen: View {
                 try? await store.refreshMembers(planID: plan.id)
             }
         }
+        // A Join that waited for the network and was then refused has no
+        // sheet left to say so.
+        .onChange(of: store.unreportedJoinRefusals, initial: true) {
+            let refusals = store.takeUnreportedJoinRefusals()
+            guard !refusals.isEmpty else { return }
+            // One toast, with each reason once.
+            var reasons: [String] = []
+            for refusal in refusals where !reasons.contains(refusal.message) {
+                reasons.append(refusal.message)
+            }
+            // The Join sheet can be open with another link.
+            SharedPlanPresentationGate.whenClear {
+                AppToast.showError(
+                    String(localized: "Couldn't join the plan", table: "SharedPlans", comment: "Toast when a plan refused a Join that had waited for the network"),
+                    subtitle: reasons.joined(separator: "\n")
+                )
+            }
+        }
         .onChange(of: store.issueMessage) { _, message in
             guard let message else { return }
             AppToast.showError(
@@ -303,7 +344,7 @@ struct SharedPlansScreen: View {
     }
 
     private func model(_ planID: String) -> SharedPlanPlanModel {
-        models.model(planID: planID, store: store, me: currentUserID, catalogDataSource: catalogDataSource)
+        models.model(planID: planID, store: store, me: currentUserID)
     }
 
     private func planScreen(planID: String, isPushed: Bool = false) -> some View {
@@ -638,6 +679,7 @@ struct SharedPlansScreen: View {
 
     private func selectPrimaryPlan(_ planID: String) {
         guard allActivePlans.contains(where: { $0.id == planID }) else { return }
+        planChosenBeforeCatalog = comiketNo == nil ? planID : nil
         primaryPlanID = planID
         primaryPlanPreference.setPlanID(
             planID,
@@ -665,10 +707,14 @@ struct SharedPlansScreen: View {
         }
         switch request {
         case let .plan(_, joinedName?):
-            AppToast.showSuccess(
-                String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
-                subtitle: nil
-            )
+            // The join sheet is still closing, and a toast shown now would
+            // close with it.
+            SharedPlanPresentationGate.whenClear {
+                AppToast.showSuccess(
+                    String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
+                    subtitle: nil
+                )
+            }
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
         case let .event(planID, eventID):
@@ -688,6 +734,9 @@ struct SharedPlansScreen: View {
         if !store.notifications.contains(where: { $0.id == eventID }) {
             try? await store.refreshNotifications(limit: 50)
         }
+        // The catalog can open during that request, and the board then waits
+        // for its first lookup.
+        await model.loadCatalog()
         guard let board = model.board,
               let route = SharedPlanActivityFeed.route(
                   SharedPlanActivity.target(

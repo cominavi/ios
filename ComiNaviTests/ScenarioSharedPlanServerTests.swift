@@ -113,6 +113,44 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
         await store.stopSync(planID: planD)
     }
 
+    /// A second Join for a plan this device already holds must not replace
+    /// its document: the edits that have not reached the server live there.
+    /// The plan list can lag behind (a cold start from a link), so the sheet
+    /// cannot always tell that you are in the plan already.
+    func testSecondAcceptForAHeldPlanKeepsUnsentEdits() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero)
+        let persistence = InMemorySharedPlanPersistence()
+        let store = makeStore(server, persistence: persistence)
+        await store.refresh()
+        let planD = ScenarioSeed.planD.id
+        _ = try await store.acceptInvitation(token: ScenarioSeed.inviteToken)
+        await store.drainRESTOutbox()
+        XCTAssertTrue(store.plans.contains { $0.id == planD })
+
+        await store.startSync(planID: planD)
+        try await waitUntil("plan D to synchronize") {
+            if case .synchronized = store.syncStatuses[planD] { return true }
+            return false
+        }
+        await store.stopSync(planID: planD)
+
+        // With the session closed, this edit waits on the device.
+        let added = try XCTUnwrap(SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: 19_990_001))
+        try await store.addCircle(added, to: planD)
+        let unsent = try XCTUnwrap(store.documentSnapshots[planD]?.pendingOperationIDs)
+        XCTAssertEqual(unsent.count, 1)
+
+        _ = try await store.acceptInvitation(token: ScenarioSeed.inviteToken)
+        await store.drainRESTOutbox()
+
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty, "The second request is answered and gone")
+        XCTAssertEqual(store.documentSnapshots[planD]?.pendingOperationIDs, unsent)
+        let stored = try await persistence.loadDocument(planID: planD)
+        XCTAssertEqual(stored?.pendingOperationIDs, unsent, "The stored document keeps the unsent edit")
+        let snapshot = try await store.editorSnapshot(planID: planD)
+        XCTAssertTrue(snapshot.circles.contains { $0.key == added }, "The circle added offline is still in the plan")
+    }
+
     /// A frame the backend refuses ends the session as in production: an
     /// error that is never retryable, then a closed socket. A retryable
     /// error would make the app reconnect in a loop where production
@@ -226,9 +264,12 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
         XCTAssertEqual(slow?.sharedPlanServer.restLatency, .seconds(3))
     }
 
-    private func makeStore(_ server: ScenarioSharedPlanServer) -> SharedPlanStore {
+    private func makeStore(
+        _ server: ScenarioSharedPlanServer,
+        persistence: any SharedPlanPersisting = InMemorySharedPlanPersistence()
+    ) -> SharedPlanStore {
         SharedPlanStore(
-            persistence: InMemorySharedPlanPersistence(),
+            persistence: persistence,
             remote: server,
             syncRequestAuthorizer: server,
             syncConnector: server,

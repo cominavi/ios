@@ -319,7 +319,7 @@ struct SharedPlanPersonScreen: View {
             case .makeOwner:
                 Button {
                     Task {
-                        await management.perform(
+                        await management.performConfirmed(
                             .transferOwnership(userID: member.userID, displayName: member.displayName),
                             using: model.store
                         )
@@ -330,7 +330,7 @@ struct SharedPlanPersonScreen: View {
             case .remove:
                 Button(role: .destructive) {
                     Task {
-                        await management.perform(
+                        await management.performConfirmed(
                             .revokeMember(userID: member.userID, displayName: member.displayName),
                             using: model.store
                         )

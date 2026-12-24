@@ -164,7 +164,15 @@ final class SharedPlanManagementModel {
     private(set) var isRefreshing = false
     private(set) var isLoadingMoreMembers = false
     private(set) var isLoadingMoreInvitations = false
-    private(set) var isPerformingAction = false
+    private(set) var isPerformingAction = false {
+        didSet {
+            guard !isPerformingAction else { return }
+            let waiters = actionEndWaiters
+            actionEndWaiters.removeAll()
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+    @ObservationIgnored private var actionEndWaiters: [CheckedContinuation<Void, Never>] = []
     private(set) var memberIssue: String?
     private(set) var invitationIssue: String?
     private(set) var actionIssue: String?
@@ -310,7 +318,10 @@ final class SharedPlanManagementModel {
         using service: any SharedPlanManagementServicing,
         now: Date = Date()
     ) async -> SharedPlanInvitationCreationOutcome? {
-        guard permitsInvitationCreation, !isPerformingAction else {
+        // A second tap while a change is being sent is not a read-only
+        // plan. It does nothing and leaves the first change's result.
+        guard !isPerformingAction else { return nil }
+        guard permitsInvitationCreation else {
             actionIssue = String(localized: "Shared Plan changes are currently read-only.")
             return nil
         }
@@ -348,7 +359,8 @@ final class SharedPlanManagementModel {
         using service: any SharedPlanManagementServicing,
         now: Date = Date()
     ) async {
-        guard permits(action), !isPerformingAction else {
+        guard !isPerformingAction else { return }
+        guard permits(action) else {
             actionIssue = String(localized: "Shared Plan changes are currently read-only.")
             return
         }
@@ -394,11 +406,55 @@ final class SharedPlanManagementModel {
         }
     }
 
+    /// An action the person confirmed, such as removing someone or stopping
+    /// a link. It waits for a running change instead of being dropped: the
+    /// person was told it happens.
+    func performConfirmed(
+        _ action: SharedPlanAdministrativeAction,
+        using service: any SharedPlanManagementServicing
+    ) async {
+        await waitForRunningAction()
+        // Confirmed twice, or reached by another action meanwhile: the
+        // service refuses the second request, and the plan would say that a
+        // change did not arrive.
+        guard !isDoneOrOnItsWay(action, using: service) else {
+            await service.drainRESTOutbox()
+            synchronize(from: service)
+            return
+        }
+        await perform(action, using: service)
+    }
+
+    private func isDoneOrOnItsWay(
+        _ action: SharedPlanAdministrativeAction,
+        using service: any SharedPlanManagementServicing
+    ) -> Bool {
+        let waiting = service.pendingRESTWrites.filter { $0.planID == planID }
+        switch action {
+        case let .revokeMember(userID, _):
+            return members.contains { $0.userID == userID && $0.membershipStatus == .removed }
+                || waiting.last { $0.targetUserID == userID }?.kind == .revokeMember
+        case let .revokeInvitation(invitationID):
+            return invitations.contains { $0.invitationID == invitationID && $0.revokedAt != nil }
+                || waiting.contains { $0.kind == .revokeInvitation && $0.invitationID == invitationID }
+        case .reinstateMember, .transferOwnership:
+            return false
+        }
+    }
+
+    /// Returns when no change is being sent.
+    func waitForRunningAction() async {
+        while isPerformingAction {
+            await withCheckedContinuation { actionEndWaiters.append($0) }
+        }
+    }
+
     func retryQuarantinedWrites(
         using service: any SharedPlanManagementServicing,
         now: Date = Date()
     ) async {
-        guard permitsQuarantineRetry, !isPerformingAction else {
+        guard !isPerformingAction else { return }
+        guard permitsQuarantineRetry else {
             actionIssue = String(localized: "Shared Plan changes are currently read-only.")
             return
         }

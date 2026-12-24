@@ -237,6 +237,7 @@ struct SharedPlanInviteScreen: View {
     private func makeLink() async {
         isMakingLink = true
         defer { isMakingLink = false }
+        await management.waitForRunningAction()
         let expiry = duration.expiry(from: .now, lastEventDay: lastEventDay)
         let outcome = await management.createInvitation(expiresAt: expiry, using: store)
         if outcome == nil {
@@ -267,16 +268,19 @@ struct SharedPlanInviteScreen: View {
             if management.invitations.contains(where: { $0.invitationID == link.invitationID && $0.revokedAt == nil }),
                management.permitsInvitationRevocation(invitationID: link.invitationID)
             {
-                await management.perform(.revokeInvitation(invitationID: link.invitationID), using: store)
+                await management.performConfirmed(.revokeInvitation(invitationID: link.invitationID), using: store)
             }
             try? await store.discardCreatedInvitation(requestID: link.requestID)
         }
     }
 
     private func stopAllLinks() async {
+        // The link this screen makes by itself can still be on its way. It
+        // has to be in the list to be stopped too.
+        await management.waitForRunningAction()
         for invitation in management.invitations where invitation.revokedAt == nil && invitation.expiresAt > .now {
             guard management.permitsInvitationRevocation(invitationID: invitation.invitationID) else { continue }
-            await management.perform(.revokeInvitation(invitationID: invitation.invitationID), using: store)
+            await management.performConfirmed(.revokeInvitation(invitationID: invitation.invitationID), using: store)
         }
         for link in store.createdInvitations.values where link.planID == planID {
             try? await store.discardCreatedInvitation(requestID: link.requestID)

@@ -91,7 +91,7 @@ struct SharedPlanAddCirclesSheet: View {
                             Image(systemName: "magnifyingglass")
                         }
                     } description: {
-                        Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
+                        searchHint
                     }
                 }
             }
@@ -139,25 +139,34 @@ struct SharedPlanAddCirclesSheet: View {
                 Text("Keep Choosing", tableName: "SharedPlans", comment: "Add to Plan: stay in the sheet")
             }
         }
-        .task {
+        // The sheet can be open before the catalog is: both reads run again
+        // when it opens.
+        .task(id: model.isCatalogOpen) {
+            let isFirstRead = favorites == nil
             await loadFavorites()
-            if start == .plus, favoritesToAdd.isEmpty {
+            if isFirstRead, start == .plus, favoritesToAdd.isEmpty {
                 isSearchPresented = true
             }
         }
-        .task(id: trimmedQuery) {
+        .task(id: SearchRequest(query: trimmedQuery, isCatalogOpen: model.isCatalogOpen)) {
             guard !trimmedQuery.isEmpty else {
                 results = []
                 return
             }
-            if search == nil {
-                search = await model.directory.circleSearch(dataSource: model.catalogDataSource)
-            }
+            // The directory keeps the search, so asking each time is cheap
+            // and never answers from a catalog that is no longer open.
+            search = await model.circleSearch()
+            guard !Task.isCancelled else { return }
             let found = search?.results(for: trimmedQuery) ?? []
             results = found
             await loadCatalog(found)
         }
         .accessibilityIdentifier("shared-plan-add-circles")
+    }
+
+    private struct SearchRequest: Equatable {
+        let query: String
+        let isCatalogOpen: Bool
     }
 
     // MARK: Sections
@@ -182,7 +191,7 @@ struct SharedPlanAddCirclesSheet: View {
             }
         } footer: {
             if self.favorites != nil, favorites.isEmpty, !showsSearchHint {
-                Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
+                searchHint
             }
         }
     }
@@ -196,7 +205,21 @@ struct SharedPlanAddCirclesSheet: View {
         } footer: {
             if results.isEmpty, search != nil {
                 Text("No circles match “\(trimmedQuery)”.", tableName: "SharedPlans", comment: "Add to Plan: nothing matches the search; the argument is the search text")
+            } else if !model.isCatalogOpen {
+                // An empty list would look like no match.
+                searchHint
             }
+        }
+    }
+
+    /// What the search is for or, without the plan's catalog, why there is
+    /// nothing to search.
+    @ViewBuilder
+    private var searchHint: some View {
+        if !model.isCatalogOpen, let comiketNo = model.plan?.comiketNo {
+            Text("This plan is for C\(comiketNo). Open the C\(comiketNo) catalog to see circle names and spaces.", tableName: "SharedPlans", comment: "Notice row when the plan's catalog is not open")
+        } else {
+            Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
         }
     }
 
