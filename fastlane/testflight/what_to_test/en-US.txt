@@ -1,7 +1,7 @@
 What changed
 
 • Circle details: items and prices read from item list pictures appear as text (some circles).
-• Explore: new item lists appear without a restart of the app. If a picture did not load, scroll back to it after a short time and the app tries again.
+• Explore: new item lists appear without restarting the app. If a picture did not load, scroll back to it a little later and the app tries again.
 • Shared Plans now reconnect more reliably on weak or crowded networks. Fixed a problem where Retry Sharing could fail for edits that were not shared.
 • Map and Explore open on today's day from 5:00 a.m. Japan time on a Comiket day.
 • C109 in Profile: notices, tickets and entry under Comiket Tools, and event reminders in Notification Settings.
