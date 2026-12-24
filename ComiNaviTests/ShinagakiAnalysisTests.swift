@@ -349,20 +349,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
         let section = CircleShinagakiSectionView()
         let posts = ["1", "2", "3"].map(post)
         section.update(posts: posts, itemLists: [:])
-        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
-        section.translatesAutoresizingMaskIntoConstraints = false
-        scroll.addSubview(section)
-        NSLayoutConstraint.activate([
-            section.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            section.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            section.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            section.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            section.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
-        ])
-        let window = UIWindow(frame: scroll.frame)
-        window.addSubview(scroll)
-        window.isHidden = false
-        window.layoutIfNeeded()
+        let (window, scroll) = page(section)
 
         let last = try XCTUnwrap(section.descendants.first { $0.accessibilityIdentifier == "shinagaki-post-text-3" })
         scroll.contentOffset.y = scroll.contentSize.height - scroll.bounds.height
@@ -383,7 +370,51 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertEqual(last.convert(CGPoint.zero, to: window).y, position, accuracy: 1)
     }
 
+    /// Show less takes rows away above the button, which stays in its place.
+    @MainActor
+    func testFoldingALongListKeepsTheButtonInPlace() throws {
+        let section = CircleShinagakiSectionView()
+        let list = try XCTUnwrap(self.list(products: (1 ... 30).map { product("i\($0)", price: $0 * 100) }))
+        section.update(posts: ["1"].map(post), itemLists: ["1": list])
+        let (window, scroll) = page(section)
+        let toggle = try XCTUnwrap(
+            section.descendants.first { $0.accessibilityIdentifier == "shinagaki-items-expand-1" } as? UIControl
+        )
+        let folded = scroll.contentSize.height
+
+        toggle.sendActions(for: .touchUpInside)
+        window.layoutIfNeeded()
+        XCTAssertGreaterThan(scroll.contentSize.height, folded + 300)
+
+        scroll.contentOffset.y = toggle.convert(CGPoint.zero, to: scroll).y - 150
+        window.layoutIfNeeded()
+        toggle.sendActions(for: .touchUpInside)
+        window.layoutIfNeeded()
+        XCTAssertEqual(scroll.contentSize.height, folded, accuracy: 1)
+        XCTAssertEqual(toggle.convert(CGPoint.zero, to: window).y, 150, accuracy: 1)
+    }
+
     // MARK: Helpers
+
+    /// The section in a scrolling page of 390 × 300 pt.
+    @MainActor
+    private func page(_ section: UIView) -> (window: UIWindow, scroll: UIScrollView) {
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        section.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(section)
+        NSLayoutConstraint.activate([
+            section.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            section.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            section.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            section.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            section.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        let window = UIWindow(frame: scroll.frame)
+        window.addSubview(scroll)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        return (window, scroll)
+    }
 
     private func post(_ id: String) -> CatalogShinagakiPost {
         CatalogShinagakiPost(

@@ -103,8 +103,19 @@ final class CircleItemListView: UIView {
     private func toggleExpansion() {
         isExpanded.toggle()
         updateToggleTitle()
+        let scrollView = enclosingScrollView
+        let before = scrollView.map { toggle.convert(CGPoint.zero, to: $0).y }
         foldedRows.forEach { $0.isHidden = !isExpanded }
-        enclosingScrollView?.layoutIfNeeded()
+        scrollView?.layoutIfNeeded()
+        // Folding takes many rows away above the button: the page goes back
+        // with it, so the button stays under the finger.
+        if !isExpanded, let scrollView, let before {
+            let moved = toggle.convert(CGPoint.zero, to: scrollView).y - before
+            scrollView.contentOffset.y = max(
+                scrollView.contentOffset.y + moved,
+                -scrollView.adjustedContentInset.top
+            )
+        }
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 }
