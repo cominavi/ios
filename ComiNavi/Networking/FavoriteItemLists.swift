@@ -7,7 +7,7 @@ import Network
 /// Runs when a catalog opens and on a return to the app, at most once in
 /// `runInterval`, and only on a network that is neither expensive (mobile
 /// data) nor in Low Data Mode. A run asks for at most `runLimit` posts, one
-/// after the other.
+/// after the other. A run without posts, or with a failure, does not count.
 @MainActor
 final class FavoriteItemLists {
     static let shared = FavoriteItemLists()
@@ -28,18 +28,19 @@ final class FavoriteItemLists {
         run?.cancel()
         run = Task(priority: .utility) {
             guard await Self.isOnUnmeteredNetwork(), !Task.isCancelled else { return }
-            lastRuns[eventNumber] = now
             let bookmarks = (try? await dataSource.userPlanStore.allBookmarks(eventNumber: eventNumber)) ?? []
             let favorites = Set(bookmarks.filter(\.isFavorite).map(\.publicCircleID))
             guard !favorites.isEmpty else { return }
             let postIDs = await dataSource.itemListPostIDs(publicCircleIDs: Array(favorites))
-            await ShinagakiAnalysisStore.shared.storeAhead(
+            guard !postIDs.isEmpty else { return }
+            let isDone = await ShinagakiAnalysisStore.shared.storeAhead(
                 eventNumber: eventNumber,
                 // In no fixed order: more than `runLimit` posts without a
                 // label would otherwise keep every run from the later ones.
                 postIDs: postIDs.shuffled(),
                 limit: Self.runLimit
             )
+            if isDone { lastRuns[eventNumber] = now }
         }
     }
 

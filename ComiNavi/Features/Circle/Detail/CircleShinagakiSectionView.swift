@@ -99,8 +99,9 @@ private final class ShinagakiPostCardView: UICardView {
 
     let post: CatalogShinagakiPost
     private let column: UIStackView
-    /// Where the item list goes in `column`: under the images.
-    private var itemListIndex = 1
+    /// Where the item list goes in `column`: under the images. Nil without
+    /// images: a price never shows without the picture it is from.
+    private var itemListIndex: Int?
     private var itemList: ShinagakiItemList?
     private var itemListView: CircleItemListView?
 
@@ -153,8 +154,8 @@ private final class ShinagakiPostCardView: UICardView {
             )
             gallery.onOpen = { [weak self] presentation in self?.showLightbox(presentation) }
             rows.append(gallery)
+            itemListIndex = rows.count
         }
-        itemListIndex = rows.count
         rows.append(ShinagakiExpandableText(text: post.text, postID: post.id))
         let link = UITertiaryLinkButton(title: String(localized: "Open item list on X"), icon: "arrow.up.right")
         link.accessibilityHint = String(localized: "Opens the original public post")
@@ -173,21 +174,21 @@ private final class ShinagakiPostCardView: UICardView {
     /// Shows the items read from the images, or nothing. A list that changes
     /// above the visible part of the page does not move what is visible.
     func update(itemList: ShinagakiItemList?) {
-        guard itemList != self.itemList else { return }
+        guard let itemListIndex, itemList != self.itemList else { return }
         self.itemList = itemList
         let follower = column.arrangedSubviews[itemListIndex + (itemListView == nil ? 0 : 1)]
         if window != nil, let scrollView = enclosingScrollView {
             scrollView.layoutIfNeeded()
             let visibleTop = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
             if follower.convert(CGPoint.zero, to: scrollView).y < visibleTop {
-                scrollView.keepInPlace(follower) { replaceItemListView() }
+                scrollView.keepInPlace(follower) { replaceItemListView(at: itemListIndex) }
                 return
             }
         }
-        replaceItemListView()
+        replaceItemListView(at: itemListIndex)
     }
 
-    private func replaceItemListView() {
+    private func replaceItemListView(at itemListIndex: Int) {
         itemListView?.removeFromSuperview()
         itemListView = itemList.map { CircleItemListView(list: $0, postID: post.id) }
         if let itemListView { column.insertArrangedSubview(itemListView, at: itemListIndex) }

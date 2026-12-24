@@ -56,7 +56,7 @@ final class CircleItemListView: UIView {
         toggleRow.isHidden = foldedRows.isEmpty
 
         let note = UILabel()
-        var sentences = [String(localized: "Read automatically from the picture, so it may contain mistakes. If in doubt, go by the picture.")]
+        var sentences = [String(localized: "Read automatically from the picture. It may contain mistakes or miss items. If in doubt, go by the picture.")]
         if list.omitsUnclearItems {
             sentences.append(String(localized: "Items that were hard to read are not listed."))
         }
@@ -110,7 +110,9 @@ final class CircleItemListView: UIView {
         } else {
             update()
         }
-        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+        // The new rows are before the button in the reading order.
+        let firstNewRow = isExpanded ? foldedRows.first { $0 is CircleItemRow } : nil
+        UIAccessibility.post(notification: .layoutChanged, argument: firstNewRow)
     }
 }
 
@@ -261,6 +263,9 @@ private final class CircleItemRow: UIView {
         }
         if !item.bonuses.isEmpty {
             details.append(String(localized: "Bonus: \(names(item.bonuses))", comment: "What a buyer gets on top; the argument is a list of item names"))
+        }
+        if item.isRandom {
+            details.append(String(localized: "Random draw", comment: "Under an item's name: the buyer does not choose what comes, as in a lottery or a blind pack"))
         }
         var status = item.saleDays.map { String(localized: "Day \($0)") }
         if item.isSoldOut { status.append(String(localized: "Sold out")) }

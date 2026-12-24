@@ -31,6 +31,9 @@ struct ShinagakiAnalysis: Equatable, Sendable {
         let type: String?
         let priceJPY: Int?
         let contents: [Content]
+        /// The picture ties the offer to something. The words are not kept:
+        /// in the C108 analyses they are the model's own remarks.
+        let hasCondition: Bool
         let confidence: Double
     }
 
@@ -101,7 +104,7 @@ extension ShinagakiAnalysis.Product: Decodable {
 
 extension ShinagakiAnalysis.Offer: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case name, type, priceJPY, contents, confidence
+        case name, type, priceJPY, contents, condition, confidence
     }
 
     init(from decoder: any Decoder) throws {
@@ -110,6 +113,7 @@ extension ShinagakiAnalysis.Offer: Decodable {
         type = try container.decodeIfPresent(String.self, forKey: .type)
         priceJPY = try container.decodeIfPresent(Int.self, forKey: .priceJPY)
         contents = try container.decode([Content].self, forKey: .contents)
+        hasCondition = container.contains(.condition) && (try? container.decodeNil(forKey: .condition)) != true
         confidence = try container.decode(Double.self, forKey: .confidence)
         guard priceJPY.map({ $0 >= 0 }) ?? true else {
             throw DecodingError.dataCorruptedError(forKey: .priceJPY, in: container, debugDescription: "Negative price")
@@ -130,9 +134,11 @@ extension ShinagakiAnalysis.Offer.Content: Decodable {}
 ///   `omitsUnclearItems` says so.
 /// - A product without a price of its own that a set or a purchase includes
 ///   appears in that row, not as a row of its own.
-/// - An offer's `condition` is never shown: in the C108 analyses it holds
-///   the model's own remarks. `soldSeparately` is not read: false does not
-///   always mean that an item is only sold in a set.
+/// - A price of a random draw is never the price of what it can give, and
+///   its special prizes are not bonuses.
+/// - A price that hangs on a condition is not shown (`price(of:)`); the
+///   condition itself is a remark of the model. `soldSeparately` is not
+///   read: false does not always mean that an item is only sold in a set.
 struct ShinagakiItemList: Equatable, Sendable {
     struct Entry: Equatable, Sendable {
         let name: String
@@ -147,6 +153,8 @@ struct ShinagakiItemList: Equatable, Sendable {
         /// Comes with a purchase, and the picture gives it no price.
         var isBonus = false
         var isSoldOut = false
+        /// The buyer does not choose what comes: a lottery or a blind pack.
+        var isRandom = false
         /// The event days the picture names for the item; empty when it
         /// names none.
         var saleDays: [Int] = []
@@ -184,6 +192,8 @@ struct ShinagakiItemList: Equatable, Sendable {
         private var trailingSets: [Item] = []
         /// Products that a shown row already names.
         private var named: Set<String> = []
+        /// Products that the picture gives two prices: neither is certain.
+        private var conflicts: Set<String> = []
 
         init(_ analysis: ShinagakiAnalysis) {
             var products: [String: ShinagakiAnalysis.Product] = [:]
@@ -213,6 +223,12 @@ struct ShinagakiItemList: Equatable, Sendable {
                     isSoldOut: product.availability == "sold_out",
                     saleDays: Set(product.saleDays).filter { $0 > 0 }.sorted()
                 )
+            }
+            for offer in offers where offer.hasCondition && offer.priceJPY ?? 0 == 0 {
+                // Free, but not for everybody.
+                for content in offer.contents where rows[content.productID]?.priceJPY == 0 {
+                    rows[content.productID]?.priceJPY = nil
+                }
             }
             for offer in offers { add(offer) }
 
@@ -244,21 +260,30 @@ struct ShinagakiItemList: Equatable, Sendable {
                 for bonus in bonuses { rows[bonus.productID]?.isBonus = true }
                 return
             }
-            if isOneProduct, offer.type != "choose_n" {
+            if offer.type == "random" {
+                addDraw(offer, goods: goods, prizes: bonuses)
+                return
+            }
+            // An optional part, or a role this build does not know.
+            let isComplete = goods.count + bonuses.count == offer.contents.count
+            if isOneProduct, isComplete, offer.type != "choose_n" {
                 addSingle(offer, productID: goods[0].productID, bonuses: bonuses)
                 return
             }
+            let price = Self.price(of: offer)
             let name = offer.name.flatMap(Self.displayName)
-            if let name, let same = goods.first(where: { rows[$0.productID]?.name == name }) {
+            if let name, let same = goods.first(where: { rows[$0.productID]?.name.map { Self.isSame($0, name) } ?? false }),
+               let ownPrice = rows[same.productID]?.priceJPY, price == nil || price == ownPrice
+            {
                 // The picture's one set was read twice, as an item and as
                 // an offer that contains it.
-                addSingle(offer, productID: same.productID, bonuses: bonuses)
+                if isComplete { addSingle(offer, productID: same.productID, bonuses: bonuses) }
                 return
             }
 
-            var item = Item(name: name, priceJPY: offer.priceJPY)
+            var item = Item(name: name, priceJPY: price)
             // Only these name exactly what the buyer gets.
-            let isDefinite = ["bundle", "complete_set", "single"].contains(offer.type) && !goods.isEmpty
+            let isDefinite = ["bundle", "complete_set", "single"].contains(offer.type) && !goods.isEmpty && isComplete
             if isDefinite, let contents = entries(goods) {
                 item.contents = contents
                 named.formUnion(goodsIDs)
@@ -274,26 +299,79 @@ struct ShinagakiItemList: Equatable, Sendable {
             place(item, after: order.first(where: goodsIDs.contains))
         }
 
+        /// A draw has a row of its own. A product of the draw keeps its row,
+        /// without the price of a draw; one that the draw's name repeats
+        /// ("Poster", "Poster lottery") gives way to it.
+        private mutating func addDraw(
+            _ offer: ShinagakiAnalysis.Offer,
+            goods: [ShinagakiAnalysis.Offer.Content],
+            prizes: [ShinagakiAnalysis.Offer.Content]
+        ) {
+            let ids = Set(goods.map(\.productID))
+            let only = ids.count == 1 ? ids.first.flatMap { rows[$0] } : nil
+            guard let name = offer.name.flatMap(Self.displayName) ?? only?.name else {
+                omitsUnclearItems = true
+                return
+            }
+            // The label can give the draw's price to its one product only.
+            let isSameWords = only?.name.map { Self.isPart($0, of: name) } ?? false
+            let price = Self.price(of: offer) ?? (isSameWords ? only?.priceJPY : nil)
+            for id in ids {
+                guard let row = rows[id] else { continue }
+                if row.priceJPY == price { rows[id]?.priceJPY = nil }
+                if let product = row.name, Self.isPart(product, of: name) { named.insert(id) }
+            }
+            named.formUnion(prizes.map(\.productID))
+            place(
+                Item(
+                    name: name,
+                    priceJPY: price,
+                    isNew: only?.isNew ?? false,
+                    isSoldOut: only?.isSoldOut ?? false,
+                    isRandom: true,
+                    saleDays: only?.saleDays ?? []
+                ),
+                after: order.first(where: ids.contains)
+            )
+        }
+
+        /// Nil for "free" on a condition: it is not free for everybody.
+        private static func price(of offer: ShinagakiAnalysis.Offer) -> Int? {
+            offer.hasCondition && offer.priceJPY == 0 ? nil : offer.priceJPY
+        }
+
         /// One product on its own, perhaps with a bonus: its price and the
-        /// bonus belong in the product's row.
+        /// bonus belong in the product's row. A price that the offer's own
+        /// words explain gets a row with those words.
         private mutating func addSingle(
             _ offer: ShinagakiAnalysis.Offer,
             productID: String,
             bonuses: [ShinagakiAnalysis.Offer.Content]
         ) {
             guard var row = rows[productID] else { return }
-            if let price = offer.priceJPY, let ownPrice = row.priceJPY, price != ownPrice {
-                guard let name = offer.name.flatMap(Self.displayName), name != row.name else {
-                    // Two prices for one item: neither is certain.
-                    rows[productID]?.priceJPY = nil
-                    return
-                }
-                var item = Item(name: name, priceJPY: price)
+            let price = Self.price(of: offer)
+            let otherName = offer.name.flatMap(Self.displayName).flatMap { name in
+                row.name.map { Self.isSame(name, $0) } ?? false ? nil : name
+            }
+            let isConditional = offer.hasCondition && (offer.priceJPY == 0 || offer.type == "other")
+            // "Set of 2", "With the book": not the price of the product.
+            let isSpecial = isConditional || offer.type == "bundle" || offer.type == "complete_set"
+            let isKnownPrice = price != nil && price == row.priceJPY
+            let isOtherPrice = price != nil && row.priceJPY != nil && !isKnownPrice
+            if let otherName, offer.priceJPY != nil, !isKnownPrice, isOtherPrice || isSpecial {
+                var item = Item(name: otherName, priceJPY: price)
                 addBonuses(bonuses, to: &item)
                 place(item, after: productID)
                 return
             }
-            row.priceJPY = row.priceJPY ?? offer.priceJPY
+            if !isConditional {
+                if isOtherPrice {
+                    conflicts.insert(productID)
+                    row.priceJPY = nil
+                } else if !conflicts.contains(productID) {
+                    row.priceJPY = row.priceJPY ?? price
+                }
+            }
             addBonuses(bonuses, to: &row)
             rows[productID] = row
         }
@@ -327,6 +405,20 @@ struct ShinagakiItemList: Equatable, Sendable {
         /// The item's name, or its type when the picture gives it no name.
         private static func name(of product: ShinagakiAnalysis.Product) -> String? {
             product.name.flatMap(displayName) ?? product.productType.flatMap(displayName)
+        }
+
+        /// Pictures and labels mix full-width and half-width characters.
+        private static func folded(_ name: String) -> String {
+            name.folding(options: [.widthInsensitive, .caseInsensitive], locale: nil)
+                .filter { !$0.isWhitespace }
+        }
+
+        private static func isSame(_ name: String, _ other: String) -> Bool {
+            folded(name) == folded(other)
+        }
+
+        private static func isPart(_ name: String, of other: String) -> Bool {
+            folded(other).contains(folded(name))
         }
 
         private static func displayName(_ text: String) -> String? {

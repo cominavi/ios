@@ -88,7 +88,7 @@ actor ShinagakiAnalysisStore {
     private let fileLimit: Int
     private let now: @Sendable () -> Date
     private var entries: [Key: Entry] = [:]
-    private var requests: [Key: Task<Outcome, Never>] = [:]
+    private var requests: [Key: (task: Task<Outcome, Never>, isAhead: Bool)] = [:]
     private let log = Logger(subsystem: "ComiNavi", category: "ShinagakiAnalysis")
 
     init(
@@ -142,6 +142,11 @@ actor ShinagakiAnalysisStore {
     /// which finishes and is stored even when a caller goes away.
     func currentList(eventNumber: Int, postID: String) async -> ShinagakiItemList? {
         guard let key = Key(eventNumber: eventNumber, postID: postID) else { return nil }
+        // An ahead request can fail where this one would not: it refuses
+        // mobile data.
+        if let running = requests[key], running.isAhead, await running.task.value != .failed {
+            return entries[key]?.list
+        }
         if requests[key] == nil {
             let entry = entry(for: key)
             guard entry.nextRequest <= now(), !Task.isCancelled else { return entry.list }
@@ -153,11 +158,14 @@ actor ShinagakiAnalysisStore {
     /// Asks for the lists that are not on the device, or were last checked
     /// before `aheadInterval`: one at a time, at most `limit`. Stops at the
     /// first failure, at an event without an import, and when cancelled. The
-    /// requests do not use mobile data or a network in Low Data Mode.
-    func storeAhead(eventNumber: Int, postIDs: [String], limit: Int) async {
+    /// requests do not use mobile data or a network in Low Data Mode. False
+    /// when it stopped at a failure or was cancelled.
+    @discardableResult
+    func storeAhead(eventNumber: Int, postIDs: [String], limit: Int) async -> Bool {
         var remaining = limit
         for postID in postIDs {
-            guard remaining > 0, !Task.isCancelled else { return }
+            if Task.isCancelled { return false }
+            guard remaining > 0 else { return true }
             guard let key = Key(eventNumber: eventNumber, postID: postID) else { continue }
             let entry = entry(for: key)
             if entry.nextRequest > now() { continue }
@@ -165,15 +173,20 @@ actor ShinagakiAnalysisStore {
                 continue
             }
             remaining -= 1
-            guard await sharedRequest(key, isAhead: true) == .answered else { return }
+            switch await sharedRequest(key, isAhead: true) {
+            case .answered: continue
+            case .noImport: return true
+            case .failed: return false
+            }
         }
+        return true
     }
 
     private func sharedRequest(_ key: Key, isAhead: Bool) async -> Outcome {
-        if let running = requests[key] { return await running.value }
-        let request = Task { await self.request(key, isAhead: isAhead) }
-        requests[key] = request
-        return await request.value
+        if let running = requests[key] { return await running.task.value }
+        let task = Task { await self.request(key, isAhead: isAhead) }
+        requests[key] = (task, isAhead)
+        return await task.value
     }
 
     private func request(_ key: Key, isAhead: Bool) async -> Outcome {
@@ -181,7 +194,7 @@ actor ShinagakiAnalysisStore {
         do {
             return try await update(key, isAhead: isAhead)
         } catch {
-            entries[key]?.nextRequest = now().addingTimeInterval(Self.retryInterval)
+            if !isAhead { entries[key]?.nextRequest = now().addingTimeInterval(Self.retryInterval) }
             log.notice("C\(key.eventNumber) item list \(key.postID, privacy: .public) not refreshed: \(String(describing: error), privacy: .public)")
             return .failed
         }
@@ -276,6 +289,8 @@ actor ShinagakiAnalysisStore {
     private func write(_ answer: StoredAnswer, for key: Key) {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            // The service has every answer.
+            try DirectoryManager.excludeFromBackup(directory)
             try JSONEncoder().encode(answer).write(to: fileURL(for: key), options: .atomic)
             try removeOldestFiles()
         } catch {

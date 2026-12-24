@@ -49,7 +49,13 @@ every event that has an import, and are not bundled.
 - `ShinagakiItemList` decides what is safe to show. An analysis, item or offer
   under 0.75 confidence is left out; that is where the labeling pipeline asks
   for a second review. An offer's `condition` is never shown, because in the
-  C108 labels it holds the model's own remarks.
+  C108 labels it holds the model's own remarks, but "free" on a condition is
+  not called free. A set, a random draw or a price on a condition has a row
+  with its own words, and its price never goes to the item in it.
+- A label can miss items without a sign of it, so the note under the rows
+  always says that the list can be incomplete.
+- The pictures of favorites are not stored ahead. Without a network the rows
+  can show under "Image unavailable".
 - `ComiNaviTests/Fixtures/shinagaki-analyses-c108-v1.json` has six real C108
   answers. The scenario with `-cominavi-scenario-enrichment YES` has invented
   ones for circle 9721.

@@ -2264,31 +2264,60 @@
         }
       }
     },
-    "Read automatically from the picture, so it may contain mistakes. If in doubt, go by the picture." : {
-      "comment" : "Under the items read from a picture of a circle's item list",
+    "Random draw" : {
+      "comment" : "Under an item's name: the buyer does not choose what comes, as in a lottery or a blind pack",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画像から自動で読み取った内容です。誤りを含む場合があるため、画像の記載を優先してください。"
+            "value" : "ランダム・くじ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이미지에서 자동으로 읽은 내용이라 오류가 있을 수 있습니다. 이미지에 적힌 내용을 우선해 주세요."
+            "value" : "랜덤 뽑기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "内容由图片自动识别，可能有误，请以图片为准"
+            "value" : "随机抽取"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "內容由圖片自動辨識，可能有誤，請以圖片為準"
+            "value" : "隨機抽取"
+          }
+        }
+      }
+    },
+    "Read automatically from the picture. It may contain mistakes or miss items. If in doubt, go by the picture." : {
+      "comment" : "Under the items read from a picture of a circle's item list",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像から自動で読み取った内容です。誤りや抜けがある場合があるため、画像の記載を優先してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지에서 자동으로 읽은 내용이라 오류나 누락이 있을 수 있습니다. 이미지에 적힌 내용을 우선해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容由图片自动识别，可能有误或有遗漏，请以图片为准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內容由圖片自動辨識，可能有誤或有遺漏，請以圖片為準"
           }
         }
       }

@@ -263,6 +263,7 @@ enum ScenarioEnrichment {
             product("p7", "ペーパー", price: 0, category: "free_distribution"),
             product("p8", "しおり", category: "bonus"),
             product("p9", "ぬいぐるみ", price: 9000, confidence: 0.5),
+            product("p10", "缶バッジ", release: "existing"),
         ]
     }
 
@@ -278,6 +279,10 @@ enum ScenarioEnrichment {
             [
                 "type": "single", "priceJPY": 500, "confidence": 0.97,
                 "contents": [content("p1", "main"), content("p8", "bonus")],
+            ],
+            [
+                "name": "缶バッジガチャ 1回", "type": "random", "priceJPY": 200, "confidence": 0.97,
+                "contents": [content("p10", "main")],
             ],
         ]
     }

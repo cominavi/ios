@@ -61,8 +61,8 @@ final class ShinagakiAnalysisTests: XCTestCase {
 
     func testC108UnclearBonusIsNotNamed() throws {
         let list = try c108List("2086424610111897992")
-        let content = try XCTUnwrap(list.items.first { $0.name == "ケモ耳パッチDLC" })
-        XCTAssertEqual(content.priceJPY, 1000, "the offer has the price")
+        let content = try XCTUnwrap(list.items.first { $0.name == "星野星アクキー付き ケモ耳パッチDLC" })
+        XCTAssertEqual(content.priceJPY, 1000)
         XCTAssertTrue(content.bonuses.isEmpty)
         XCTAssertTrue(list.omitsUnclearItems)
     }
@@ -158,6 +158,83 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertEqual(list.items.map(\.priceJPY), [nil])
     }
 
+    func testAnUncertainPriceDoesNotComeBackWithTheNextOffer() throws {
+        let second = offer("a", "single", price: 700, contents: [content("a", "main")])
+        let list = try XCTUnwrap(self.list(products: [product("a", price: 500)], offers: [second, second]))
+        XCTAssertEqual(list.items.map(\.priceJPY), [nil])
+    }
+
+    /// As in post 2087517392851382382: one draw costs 1,500 yen, and only
+    /// the last one gets the special prize.
+    func testDrawIsNotThePriceOfWhatItCanGive() throws {
+        for price in [nil, 1500] {
+            let list = try XCTUnwrap(self.list(
+                products: [product("Photo", price: price), product("Last prize")],
+                offers: [offer("Lottery", "random", price: 1500, contents: [
+                    content("Photo", "main"), content("Last prize", "bonus"),
+                ])]
+            ))
+            XCTAssertEqual(list.items.map(\.name), ["Photo", "Lottery"])
+            XCTAssertEqual(list.items.map(\.priceJPY), [nil, 1500])
+            XCTAssertEqual(list.items.map(\.isRandom), [false, true])
+            XCTAssertEqual(list.items.flatMap(\.bonuses), [])
+        }
+    }
+
+    func testDrawThatRepeatsTheItemsNameIsOneRow() throws {
+        let list = try XCTUnwrap(self.list(
+            products: [product("ポスター（全3種）", extra: ["releaseStatus": "new"])],
+            offers: [offer("ポスター(全3種) 抽選", "random", price: 300, contents: [content("ポスター（全3種）", "main")])]
+        ))
+        XCTAssertEqual(list.items, [.init(name: "ポスター(全3種) 抽選", priceJPY: 300, isNew: true, isRandom: true)])
+    }
+
+    func testPriceOfASetIsNotThePriceOfItsItem() throws {
+        // A set that has the item's name, and one with more pieces of it.
+        for (name, contents) in [
+            ("Book", [content("Book", "main"), content("Stand", "included")]),
+            ("Book, set of 5", [content("Book", "main")]),
+            ("Book and old book", [content("Book", "main"), content("Old book", "optional")]),
+        ] {
+            for price in [nil, 500] {
+                let list = try XCTUnwrap(self.list(
+                    products: [product("Book", price: price), product("Stand", price: 800), product("Old book", price: 400)],
+                    offers: [offer(name, "bundle", price: 1500, contents: contents)]
+                ))
+                XCTAssertEqual(list.items.first { $0.priceJPY == 1500 }?.name, name)
+                XCTAssertEqual(list.items.filter { $0.priceJPY == 1500 }.count, 1)
+                XCTAssertEqual(list.items.contains { $0.name == "Book" && $0.priceJPY == 500 }, price != nil, name)
+            }
+        }
+    }
+
+    func testSetWithAnOptionalPartNamesNoContents() throws {
+        let list = try XCTUnwrap(self.list(
+            products: [product("a", price: 500), product("b"), product("c")],
+            offers: [offer("Set", "bundle", price: 900, contents: [
+                content("a", "main"), content("b", "included"), content("c", "optional"),
+            ])]
+        ))
+        XCTAssertEqual(list.items.map(\.name), ["a", "Set", "b", "c"])
+        XCTAssertEqual(list.items[1].contents, [])
+    }
+
+    func testAPriceOnAConditionIsNotThePriceForEverybody() throws {
+        let condition = ["condition": "the model's remark"]
+        let second = offer("From the second copy", "other", price: 1000, contents: [content("a", "main")])
+        let list = try XCTUnwrap(self.list(products: [product("a")], offers: [second.merging(condition) { $1 }]))
+        XCTAssertEqual(list.items.map(\.name), ["a", "From the second copy"])
+        XCTAssertEqual(list.items.map(\.priceJPY), [nil, 1000])
+
+        for type in ["single", "other"] {
+            let free = offer("a", type, price: 0, contents: [content("a", "main")])
+            let forAll = try XCTUnwrap(self.list(products: [product("a", price: 0)], offers: [free]))
+            XCTAssertEqual(forAll.items.map(\.priceJPY), [0])
+            let forSome = try XCTUnwrap(self.list(products: [product("a", price: 0)], offers: [free.merging(condition) { $1 }]))
+            XCTAssertEqual(forSome.items.map(\.priceJPY), [nil])
+        }
+    }
+
     func testBonusIsNotCalledFree() throws {
         let list = try XCTUnwrap(self.list(
             products: [product("a", price: 500), product("paper", price: 0)],
@@ -172,6 +249,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
         let service = StubService([.answer(try body(postID: "7", name: "a"), etag: "\"1\"")])
         let shown = await store(service).currentList(eventNumber: 109, postID: "7")
         XCTAssertEqual(shown?.items.map(\.name), ["a"])
+        XCTAssertEqual(service.requests.map(\.allowsExpensiveNetworkAccess), [true], "an open page may use mobile data")
 
         let offline = store(StubService([.failure]), clock: Clock(at: 10_000))
         let stored = await offline.storedLists(eventNumber: 109, postIDs: ["7", "8"])
@@ -299,12 +377,32 @@ final class ShinagakiAnalysisTests: XCTestCase {
 
     func testStoreAheadStopsAtAFailureAndBeforeTheFirstImport() async throws {
         let failing = StubService([.status(503)])
-        await store(failing).storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 9)
+        let isDone = await store(failing).storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 9)
+        XCTAssertFalse(isDone, "the next return to the app tries again")
         XCTAssertEqual(failing.requests.count, 1)
 
         let empty = StubService([.answer(Data(#"{"eventNumber":109,"postID":"1","revision":"none"}"#.utf8), etag: nil)])
         await store(empty).storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 9)
         XCTAssertEqual(empty.requests.count, 1)
+    }
+
+    /// The request for a favorite refuses mobile data; the open page asks
+    /// again without that limit.
+    func testOpenPageAsksAgainAfterAFailedRequestAhead() async throws {
+        let service = StubService(
+            [.failure, .answer(try body(postID: "7", name: "a"), etag: nil)],
+            holdsAnswers: true
+        )
+        let store = store(service)
+        let ahead = Task { await store.storeAhead(eventNumber: 109, postIDs: ["7"], limit: 9) }
+        await service.waitForRequest()
+        let page = Task { await store.currentList(eventNumber: 109, postID: "7") }
+        service.release()
+        let list = await page.value
+        let isDone = await ahead.value
+        XCTAssertFalse(isDone)
+        XCTAssertEqual(list?.items.map(\.name), ["a"])
+        XCTAssertEqual(service.requests.map(\.allowsExpensiveNetworkAccess), [false, true])
     }
 
     @MainActor
@@ -347,10 +445,16 @@ final class ShinagakiAnalysisTests: XCTestCase {
     /// adds its height without moving what the person reads.
     @MainActor
     func testLateListAboveTheScreenDoesNotMoveThePage() throws {
+        try assertLateListDoesNotMoveThePage(textSize: .large)
+        try assertLateListDoesNotMoveThePage(textSize: .accessibilityExtraExtraExtraLarge)
+    }
+
+    @MainActor
+    private func assertLateListDoesNotMoveThePage(textSize: UIContentSizeCategory) throws {
         let section = CircleShinagakiSectionView()
         let posts = ["1", "2", "3"].map(post)
         section.update(posts: posts, itemLists: [:])
-        let (window, scroll) = page(section)
+        let (window, scroll) = page(section, textSize: textSize)
 
         let last = try XCTUnwrap(section.descendants.first { $0.accessibilityIdentifier == "shinagaki-post-text-3" })
         scroll.contentOffset.y = scroll.contentSize.height - scroll.bounds.height
@@ -361,6 +465,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
         let list = try XCTUnwrap(self.list(products: [product("a", price: 500), product("b", price: 300)]))
         section.update(posts: posts, itemLists: ["1": list])
         window.layoutIfNeeded()
+        XCTAssertTrue(section.descendants.contains { $0.accessibilityIdentifier == "shinagaki-items-1" })
         XCTAssertGreaterThan(scroll.contentSize.height, height)
         XCTAssertEqual(last.convert(CGPoint.zero, to: window).y, position, accuracy: 1)
         XCTAssertNotNil(last.window, "the cards stay")
@@ -369,6 +474,16 @@ final class ShinagakiAnalysisTests: XCTestCase {
         window.layoutIfNeeded()
         XCTAssertEqual(scroll.contentSize.height, height, accuracy: 1)
         XCTAssertEqual(last.convert(CGPoint.zero, to: window).y, position, accuracy: 1)
+    }
+
+    /// A price never shows without the picture it is from.
+    @MainActor
+    func testPostWithoutAPictureShowsNoList() throws {
+        let section = CircleShinagakiSectionView()
+        let list = try XCTUnwrap(self.list(products: [product("a", price: 500)]))
+        section.update(posts: [post("1", media: []), post("2")], itemLists: ["1": list, "2": list])
+        let shown = section.descendants.compactMap(\.accessibilityIdentifier).filter { $0.hasPrefix("shinagaki-items-") }
+        XCTAssertEqual(Set(shown), ["shinagaki-items-2", "shinagaki-items-expand-2", "shinagaki-items-note-2"])
     }
 
     /// Show less takes rows away above the button, which stays in its place.
@@ -399,7 +514,10 @@ final class ShinagakiAnalysisTests: XCTestCase {
 
     /// The section in a scrolling page of 390 × 300 pt.
     @MainActor
-    private func page(_ section: UIView) -> (window: UIWindow, scroll: UIScrollView) {
+    private func page(
+        _ section: UIView,
+        textSize: UIContentSizeCategory = .large
+    ) -> (window: UIWindow, scroll: UIScrollView) {
         let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
         section.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(section)
@@ -411,6 +529,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
             section.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
         ])
         let window = UIWindow(frame: scroll.frame)
+        window.traitOverrides.preferredContentSizeCategory = textSize
         window.addSubview(scroll)
         window.isHidden = false
         window.layoutIfNeeded()
@@ -418,6 +537,10 @@ final class ShinagakiAnalysisTests: XCTestCase {
     }
 
     private func post(_ id: String) -> CatalogShinagakiPost {
+        post(id, media: [CatalogShinagakiMedia(kind: .photo, url: URL(filePath: "/no-picture.jpg"), previewURL: nil)])
+    }
+
+    private func post(_ id: String, media: [CatalogShinagakiMedia]) -> CatalogShinagakiPost {
         CatalogShinagakiPost(
             id: id,
             postURL: URL(string: "https://x.com/circle/status/\(id)")!,
@@ -427,7 +550,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
             authorName: nil,
             authorBio: nil,
             authorProfileImageURL: nil,
-            media: [],
+            media: media,
             tags: [],
             postConfidence: .high,
             placementConfidence: .high,

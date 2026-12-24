@@ -1281,10 +1281,14 @@ final class CirclemsDataSource {
     func itemListPostIDs(publicCircleIDs: [Int]) async -> [String] {
         guard let realtimeStore else { return [] }
         let eventNumber = Int(comiketId) ?? 0
+        // Joins a download that Explore runs for the same event, so a first
+        // start does not load the updates twice.
         try? await realtimeStore.refresh(
             eventNumber: eventNumber,
-            expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256
+            expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
+            behavior: .staleWhileRevalidate
         )
+        await realtimeStore.waitForRevalidation(eventNumber: eventNumber)
         var postIDs: [String] = []
         for publicCircleID in publicCircleIDs {
             let enrichment = await realtimeStore.enrichment(
