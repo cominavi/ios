@@ -1328,10 +1328,13 @@ struct ExploreCircleArtwork: View {
         }
         .task(id: artworkTaskID) {
             let key = artworkTaskID
+            let shown = loadedArtwork?.circleID == circle.id ? loadedArtwork?.source : nil
             if let cached = model.decodedCover(forKey: key) {
-                loadedArtwork = LoadedExploreArtwork(cached, circleID: circle.id)
+                if cached.mayReplace(shown, for: circle) {
+                    loadedArtwork = LoadedExploreArtwork(cached, circleID: circle.id)
+                }
                 didFinishLoading = true
-                return
+                guard model.shouldRetry(cached, for: circle) else { return }
             }
             // Keep this circle's cover on screen while a new size loads; only
             // a card that has not drawn it yet shows the loading fill.
@@ -1349,7 +1352,9 @@ struct ExploreCircleArtwork: View {
             if let cover, let decodedImage {
                 let decoded = ExploreDecodedCover(image: decodedImage, source: cover.source)
                 model.storeDecodedCover(decoded, forKey: key)
-                loadedArtwork = LoadedExploreArtwork(decoded, circleID: circle.id)
+                if decoded.mayReplace(shown, for: circle) {
+                    loadedArtwork = LoadedExploreArtwork(decoded, circleID: circle.id)
+                }
             }
             didFinishLoading = true
         }

@@ -633,30 +633,35 @@ final class ExploreGalleryArtwork {
             targetPixelSize: content.artworkPixelSize
         )
         let circleKey = Self.circleKey(circle)
-        guard key != requestedKey else {
+        let model = content.model
+        let cached = model.decodedCover(forKey: key)
+        let retries = cached.map { model.shouldRetry($0, for: circle) } ?? false
+        guard key != requestedKey || (retries && loadTask == nil) else {
             updateDecorations()
             return
         }
         loadTask?.cancel()
         loadTask = nil
         requestedKey = key
-        let isSameCircle = displayedCircleID == circle.id
+        let keepsCover = displayedCircleID == circle.id && displayedImage != nil
         displayedCircleID = circle.id
-        let model = content.model
+        let shown = keepsCover ? displayedSource : nil
 
-        if let cover = model.decodedCover(forKey: key) {
-            show(cover, circleKey: circleKey)
-            return
+        if let cached {
+            if cached.mayReplace(shown, for: circle) {
+                show(cached, circleKey: circleKey)
+            }
+            guard retries else { return }
         }
         if displayedCircleKey != circleKey {
             let fallback = content.fallbackPixelSizes.lazy
                 .filter { $0 != content.artworkPixelSize }
                 .map { ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: $0) }
                 .compactMap { model.decodedCover(forKey: $0) }
-                .first
+                .first { $0.mayReplace(shown, for: circle) }
             if let cover = fallback {
                 show(cover, circleKey: circleKey)
-            } else if !isSameCircle || displayedImage == nil {
+            } else if !keepsCover {
                 // A circle whose item list changed keeps its old cover until
                 // the new one is decoded, also when the new one fails.
                 showPlaceholder(circleKey: circleKey)
@@ -687,8 +692,7 @@ final class ExploreGalleryArtwork {
                 model.storeDecodedCover(decoded, forKey: key)
                 // The booth picture stands in for an item list that did not
                 // load. It does not replace a cover that is already shown.
-                let isStandIn = decoded.source == .circle && circle.preferredCoverURL != nil
-                if !isStandIn || self.displayedImage == nil {
+                if decoded.mayReplace(self.displayedSource, for: circle) {
                     self.show(decoded, circleKey: circleKey)
                 }
             } else if self.displayedImage == nil {

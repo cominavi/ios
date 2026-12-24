@@ -1331,23 +1331,13 @@ final class ExploreModelTests: XCTestCase {
                 )]
             )
         }
-        /// Puts a decoded cover in the model at every size that a card can
-        /// ask for: a card is not always a whole number of points wide.
         func store(_ cover: ExploreDecodedCover, circleID: Int, _ enrichment: CatalogCircleEnrichment?) throws {
             var circle = try XCTUnwrap(model.visibleCircles.first { $0.id == circleID })
             circle.enrichment = enrichment
-            for width in 1...1_300 {
-                let whole = ExploreLayoutMetrics.artworkPixelSize(width: CGFloat(width), displayScale: 1)
-                for height in [whole.height - 1, whole.height] {
-                    let size = ExploreArtworkPixelSize(width: width, height: height)
-                    model.storeDecodedCover(
-                        cover, forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
-                    )
-                }
-            }
+            storeAtEverySize(cover, for: circle, in: model)
         }
         // The new cover of circle 1 is decoded. The one of circle 2 is not.
-        let oldCover1 = makeCover(.red), newCover1 = makeCover(.blue), oldCover2 = makeCover(.green)
+        let oldCover1 = makeCover(.red), newCover1 = makeCover(.blue, source: .shinagaki), oldCover2 = makeCover(.green)
         try store(oldCover1, circleID: 1, nil)
         try store(newCover1, circleID: 1, update(1))
         try store(oldCover2, circleID: 2, nil)
@@ -1368,7 +1358,115 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertTrue(shows(oldCover2, in: window.layer), "A card lost its cover before the new one was decoded")
     }
 
-    private func makeCover(_ color: UIColor) -> ExploreDecodedCover {
+    // MARK: An item list picture that does not load
+
+    func testTheWaitForAFailedPictureGrowsAndEndsWithASuccess() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.invalid/menu.jpg"))
+        var now = Date(timeIntervalSince1970: 0)
+        var retry = ExploreCoverRetry()
+        XCTAssertTrue(retry.mayLoad(url, at: now))
+
+        for wait in [30.0, 120, 120, 120] {
+            retry.recordFailure(url, at: now)
+            retry.recordFailure(url, at: now.addingTimeInterval(1))
+            XCTAssertFalse(retry.mayLoad(url, at: now.addingTimeInterval(wait - 1)))
+            now.addTimeInterval(wait)
+            XCTAssertTrue(retry.mayLoad(url, at: now))
+        }
+
+        retry.recordFailure(url, at: now)
+        retry.recordSuccess(url)
+        XCTAssertTrue(retry.mayLoad(url, at: now))
+    }
+
+    func testACardAsksAgainForAPictureThatDidNotLoad() async throws {
+        let pictures = CoverStub()
+        pictures.booth = try XCTUnwrap(makeCover(.red).image.pngData())
+        let circle = try makeCircleWithPicture()
+        let model = ExploreModel(circles: [circle], selectedDay: 1, coverLoading: pictures.loading)
+        await model.load()
+        // The booth picture is in the place of the item list picture at every
+        // size, so only a card that asks again can show the item list.
+        let standIn = makeCover(.red)
+        storeAtEverySize(standIn, for: circle, in: model)
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        /// The card appears in a new gallery, as after a scroll back.
+        func appear() {
+            window.rootViewController = UIHostingController(rootView: FeedGallery(model: model))
+        }
+
+        appear()
+        try await waitUntil { pictures.requests > 0 && !model.shouldRetry(standIn, for: circle) }
+        let firstRequests = pictures.requests
+
+        // The network is back, but the wait is not over.
+        pictures.itemList = makeCover(.blue).image
+        appear()
+        try await waitUntil { showsPicture(red: true, in: window.layer) }
+        XCTAssertEqual(pictures.requests, firstRequests)
+
+        pictures.now.addTimeInterval(ExploreCoverRetry.waits[0])
+        appear()
+        try await waitUntil { showsPicture(red: false, in: window.layer) }
+        XCTAssertGreaterThan(pictures.requests, firstRequests)
+    }
+
+    func testABoothPictureReplacesABoothPictureButNotAnItemList() throws {
+        let circle = try makeCircleWithPicture()
+        let booth = makeCover(.red)
+        XCTAssertTrue(booth.mayReplace(nil, for: circle))
+        XCTAssertTrue(booth.mayReplace(.circle, for: circle))
+        XCTAssertFalse(booth.mayReplace(.shinagaki, for: circle))
+        XCTAssertTrue(makeCover(.blue, source: .shinagaki).mayReplace(.shinagaki, for: circle))
+    }
+
+    private func makeCircleWithPicture() throws -> ExploreCircle {
+        let url = try XCTUnwrap(URL(string: "https://example.invalid/menu.jpg"))
+        return makeExploreCircle(
+            id: 1, day: 1, genreID: 10, name: "Circle", penName: "Artist", description: "", tags: [],
+            enrichment: makeEnrichment(
+                postID: "a", handle: "circle", text: "Item list", date: Date(timeIntervalSince1970: 100),
+                postConfidence: .high, placementConfidence: .high,
+                media: [CatalogShinagakiMedia(kind: .photo, url: url, previewURL: nil)]
+            )
+        )
+    }
+
+    /// True when a layer draws a picture that is red, or else blue. The
+    /// pictures are encoded again on their way, so the color identifies them.
+    private func showsPicture(red: Bool, in layer: CALayer) -> Bool {
+        if let contents = layer.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )?.draw(contents as! CGImage, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            if red ? pixel[0] > 180 && pixel[2] < 80 : pixel[2] > 180 && pixel[0] < 80 { return true }
+        }
+        return (layer.sublayers ?? []).contains { showsPicture(red: red, in: $0) }
+    }
+
+    /// Puts a decoded cover in the model at every size that a card can ask
+    /// for: a card is not always a whole number of points wide.
+    private func storeAtEverySize(_ cover: ExploreDecodedCover, for circle: ExploreCircle, in model: ExploreModel) {
+        for width in 1...1_300 {
+            let whole = ExploreLayoutMetrics.artworkPixelSize(width: CGFloat(width), displayScale: 1)
+            for height in [whole.height - 1, whole.height] {
+                let size = ExploreArtworkPixelSize(width: width, height: height)
+                model.storeDecodedCover(
+                    cover, forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
+                )
+            }
+        }
+    }
+
+    private func makeCover(_ color: UIColor, source: ExploreCoverSource = .circle) -> ExploreDecodedCover {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let size = CGSize(width: 2, height: 2)
@@ -1376,7 +1474,7 @@ final class ExploreModelTests: XCTestCase {
             color.setFill()
             context.fill(CGRect(origin: .zero, size: size))
         }
-        return ExploreDecodedCover(image: image, source: .circle)
+        return ExploreDecodedCover(image: image, source: source)
     }
 
     private func shows(_ cover: ExploreDecodedCover, in layer: CALayer) -> Bool {
@@ -1903,5 +2001,25 @@ private struct FeedTabs: View {
             Tab("Explore", systemImage: "square.grid.2x2", value: 0) { FeedGallery(model: model) }
             Tab("Other", systemImage: "map", value: 1) { Text("Other") }
         }
+    }
+}
+
+/// The network and the clock of a test. `itemList` is nil while it is down.
+@MainActor
+private final class CoverStub {
+    var itemList: UIImage?
+    var booth: Data?
+    var now = Date(timeIntervalSince1970: 0)
+    private(set) var requests = 0
+
+    var loading: ExploreCoverLoading {
+        ExploreCoverLoading(
+            now: { self.now },
+            itemListPicture: { _, _ in
+                self.requests += 1
+                return self.itemList
+            },
+            boothPicture: { _ in self.booth }
+        )
     }
 }
