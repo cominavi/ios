@@ -1494,6 +1494,51 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(receivedBaseRevisions, [1])
     }
 
+    /// The session of this account expired. A different account can be signed
+    /// in when the retry starts, and requests use its session.
+    @MainActor
+    func testUnsentWritesWaitUntilTheirAccountIsSignedInAgain() async throws {
+        let remotePlan = makePlan(id: "expired-account-plan")
+        let remote = RevisionCheckingRemoteStub(plan: remotePlan, writesEnabled: false)
+        let persistence = InMemorySharedPlanPersistence()
+        var optimistic = remotePlan
+        optimistic.name = "期限切れの前の名前"
+        let write = SharedPlanRESTWrite(
+            id: UUID(),
+            planID: remotePlan.id,
+            kind: .rename,
+            baseRevision: remotePlan.revision,
+            name: optimistic.name,
+            comiketNo: nil,
+            inviteToken: nil,
+            createdAt: Date()
+        )
+        try await persistence.savePlan(optimistic, write: write)
+        let account = SignedInActor()
+        let store = SharedPlanStore(
+            persistence: persistence,
+            remote: remote,
+            actorUserID: { account.userID }
+        )
+        await store.load()
+        XCTAssertEqual(store.pendingRESTWrites.map(\.id), [write.id])
+        await remote.setWritesEnabled(true)
+
+        account.userID = nil
+        await store.drainRESTOutbox()
+
+        let sentWhileExpired = await remote.receivedBaseRevisions
+        XCTAssertEqual(sentWhileExpired, [])
+        XCTAssertEqual(store.pendingRESTWrites.map(\.id), [write.id])
+
+        account.userID = "user-1"
+        await store.drainRESTOutbox()
+
+        let sentAfterSignIn = await remote.receivedBaseRevisions
+        XCTAssertEqual(sentAfterSignIn, [1])
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty)
+    }
+
     @MainActor
     func testUnavailableDurableStorageFailsClosedBeforeAnyRemoteSend() async throws {
         let (remote, _) = try await makeRemote()
@@ -3291,6 +3336,11 @@ private actor AuthorityInterleavingRemoteStub: SharedPlanRemoteServicing {
     ) async throws -> SharedPlanMutationResult {
         throw SharedPlanError.invalidInvite
     }
+}
+
+@MainActor
+private final class SignedInActor {
+    var userID: String? = "user-1"
 }
 
 private actor RevisionCheckingRemoteStub: SharedPlanRemoteServicing {

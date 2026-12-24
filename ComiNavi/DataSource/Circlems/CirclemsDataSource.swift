@@ -212,6 +212,9 @@ final class CirclemsDataSource {
     /// The ComiNavi account whose favorites and X results `userPlanStore`
     /// keeps on this iPhone, or nil while they are kept in memory only.
     private(set) var userDataAccountID: String?
+    /// The account that this catalog opened for, also when its favorites
+    /// could not be opened and are kept in memory.
+    private let verifiedPublicUserID: String?
     private(set) var bookmarkSyncCoordinator: BookmarkSyncCoordinator!
     
     public var comiket: Comiket!
@@ -274,6 +277,7 @@ final class CirclemsDataSource {
 
         let verifiedPublicUserID = configuration.accountPublicUserID
             ?? (AppData.profileStore.isIdentityVerified ? AppData.profileStore.profile?.id : nil)
+        self.verifiedPublicUserID = verifiedPublicUserID
         if let verifiedPublicUserID,
            let userPlanURL = try? DirectoryManager.shared
             .userDataFor(
@@ -912,21 +916,20 @@ final class CirclemsDataSource {
             index: mapIndex
         )
         if allowsBookmarkSync {
+            let favorites = CominaviAccountFavorites(
+                client: .shared,
+                accountID: verifiedPublicUserID
+            )
             bookmarkSyncCoordinator = BookmarkSyncCoordinator(
                 eventID: eventID,
                 eventNumber: Int(comiketId) ?? 0,
                 catalog: mapCatalog,
                 localStore: userPlanStore,
-                serviceFavoriteSync: CominaviServiceClient.shared,
-                circlemsImport: CominaviServiceClient.shared,
+                serviceFavoriteSync: favorites,
+                circlemsImport: favorites,
                 circlemsMirror: allowsCirclemsFavoriteMirror
                     ? CirclemsFavoriteRemoteStore()
-                    : nil,
-                isAnotherAccountSignedIn: { [userDataAccountID] in
-                    guard let userDataAccountID else { return false }
-                    return await CominaviServiceClient.shared
-                        .isSignedIn(toAccountOtherThan: userDataAccountID)
-                }
+                    : nil
             )
         }
     }

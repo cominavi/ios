@@ -318,7 +318,46 @@ struct AppleAuthenticationPublication: Sendable {
     let lease: CominaviProviderFlowPublicationLease
 }
 
-actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServicing,
+/// The favorites of one account. Its catalog can stay open after the session
+/// expired and a different account signed in. A request then ends as
+/// cancelled, so the favorites of one account never reach the other.
+struct CominaviAccountFavorites: CominaviFavoriteSyncing, CirclemsFavoriteImportServicing {
+    let client: CominaviServiceClient
+    /// Nil when the catalog opened without an account.
+    let accountID: String?
+
+    func favoriteSnapshot(eventNumber: Int) async throws -> CominaviFavoriteSnapshot {
+        try await client.favoriteSnapshot(eventNumber: eventNumber, accountID: accountID)
+    }
+
+    func replaceFavorites(
+        eventNumber: Int,
+        baseRevision: Int,
+        mutationID: UUID,
+        favorites: [CominaviFavorite]
+    ) async throws -> CominaviFavoriteSnapshot {
+        try await client.replaceFavorites(
+            eventNumber: eventNumber,
+            baseRevision: baseRevision,
+            mutationID: mutationID,
+            favorites: favorites,
+            accountID: accountID
+        )
+    }
+
+    func circlemsFavoriteImportPage(
+        eventNumber: Int,
+        cursor: String?
+    ) async throws -> CirclemsFavoriteImportPage {
+        try await client.circlemsFavoriteImportPage(
+            eventNumber: eventNumber,
+            cursor: cursor,
+            accountID: accountID
+        )
+    }
+}
+
+actor CominaviServiceClient:
     CirclemsFavoriteSyncServicing,
     CominaviRealtimeFetching,
     CominaviProfileServicing, CominaviAvatarLoading, SharedPlanRemoteServicing,
@@ -814,8 +853,12 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         }
     }
 
-    func favoriteSnapshot(eventNumber: Int) async throws -> CominaviFavoriteSnapshot {
+    func favoriteSnapshot(
+        eventNumber: Int,
+        accountID: String? = nil
+    ) async throws -> CominaviFavoriteSnapshot {
         let output = try await generatedAuthorizedRequest(
+            accountID: accountID,
             operation: { client in
                 try await client.getFavoriteSnapshot(.init(
                     path: .init(eventNumber: eventNumber)
@@ -878,7 +921,8 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         eventNumber: Int,
         baseRevision: Int,
         mutationID: UUID,
-        favorites: [CominaviFavorite]
+        favorites: [CominaviFavorite],
+        accountID: String? = nil
     ) async throws -> CominaviFavoriteSnapshot {
         let payload = Operations.ReplaceFavoriteSnapshot.Input.Body.JsonPayload(
             baseRevision: baseRevision,
@@ -893,6 +937,7 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
             }.sorted { $0.wcID < $1.wcID }
         )
         let output = try await generatedAuthorizedRequest(
+            accountID: accountID,
             operation: { client in
                 try await client.replaceFavoriteSnapshot(.init(
                     path: .init(eventNumber: eventNumber),
@@ -954,12 +999,14 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
 
     func circlemsFavoriteImportPage(
         eventNumber: Int,
-        cursor: String? = nil
+        cursor: String? = nil,
+        accountID: String? = nil
     ) async throws -> CirclemsFavoriteImportPage {
         guard eventNumber > 0, cursor?.isEmpty != true else {
             throw CominaviServiceError.invalidResponse
         }
         let output = try await generatedAuthorizedRequest(
+            accountID: accountID,
             operation: { client in
                 try await client.listCirclemsFavoriteImport(.init(
                     path: .init(eventNumber: eventNumber),
@@ -1918,15 +1965,6 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
     }
 
     func storedUserProfile() -> CominaviUserProfile? { session?.user }
-
-    /// Whether requests now go to an account other than `publicUserID`.
-    /// False when nobody is signed in: a request then fails by itself.
-    func isSignedIn(toAccountOtherThan publicUserID: String) -> Bool {
-        guard let session,
-              let signedInUserID = session.user?.id ?? boundPublicUserID
-        else { return false }
-        return signedInUserID != publicUserID
-    }
 
     func storedCirclemsAuthorizationCompletion()
         -> CirclemsPersistedAuthorizationCompletion?
@@ -3982,13 +4020,19 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
             && value.allSatisfy(\.isHexDigit)
     }
 
+    /// Sends the request for one account: `accountID`, or else the account
+    /// that is signed in at the start. A different account can sign in while
+    /// the first attempt runs, and the second one would then use its session.
     private func generatedAuthorizedRequest<Output: Sendable>(
+        accountID: String? = nil,
         operation: @escaping @Sendable (Client) async throws -> Output,
         isUnauthorized: @escaping @Sendable (Output) -> Bool,
         validatesErrorResponses: Bool = false,
         timeoutInterval: TimeInterval = 30
     ) async throws -> Output {
         var currentSession = try await serviceSession()
+        let accountID = accountID ?? currentSession.user?.id ?? boundPublicUserID
+        try requireAccount(accountID, of: currentSession)
         var output = try await performGeneratedOperation {
             try await operation(generatedClient(
                 accessToken: currentSession.accessToken,
@@ -4001,6 +4045,7 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
                 forceRefresh: true,
                 invalidatedAccessToken: currentSession.accessToken
             )
+            try requireAccount(accountID, of: currentSession)
             output = try await performGeneratedOperation {
                 try await operation(generatedClient(
                     accessToken: currentSession.accessToken,
@@ -4010,6 +4055,19 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
             }
         }
         return output
+    }
+
+    /// Not `notLoggedIn`: that error would end the session of the account
+    /// that is signed in now.
+    private func requireAccount(
+        _ accountID: String?,
+        of session: CominaviAuthenticationSession
+    ) throws {
+        guard let accountID,
+              let sessionAccountID = session.user?.id ?? boundPublicUserID,
+              sessionAccountID != accountID
+        else { return }
+        throw CancellationError()
     }
 
     private func generatedClient(

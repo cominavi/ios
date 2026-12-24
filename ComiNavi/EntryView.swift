@@ -207,8 +207,10 @@ struct EntryView: View {
                 // the unused one too, or it reopens the special entry later.
                 try? AppData.retireUnsubmittedAuthenticationFlows()
                 if catalogLibrary.open(forAccount: userID) {
-                    // As on sign-out: the results of the other account.
+                    // As on sign-out: what the app still shows of the other
+                    // account.
                     XCircleSearch.resetAll()
+                    Task { await ProfileAttention.shared.refresh(dataSource: nil) }
                 }
                 presentInvitationWhenClear()
                 Task {

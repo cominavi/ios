@@ -2195,26 +2195,92 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertNil(afterLogout)
     }
 
-    func testOnlyASessionOfADifferentAccountCountsAsAnotherAccount() async throws {
-        let session = expiredSession()
-        let userID = try XCTUnwrap(session.user?.id)
-        let signedIn = CominaviServiceClient(
-            sessionStore: MutableCominaviSessionStore(session: session, boundUserID: userID)
+    /// The session of A expired, its catalog stayed open, and B signed in.
+    func testTheFavoritesOfOneAccountAreNotRequestedForAnother() async throws {
+        let transport = AccountSwitchTransport()
+        let next = predecessorSession(userID: AccountSwitchTransport.nextUserID, authVersion: 1)
+        let client = CominaviServiceClient(
+            baseURL: AccountSwitchTransport.baseURL,
+            transport: { try await transport.response(for: $0) },
+            sessionStore: MutableCominaviSessionStore(session: next, boundUserID: next.user?.id)
         )
-        let ownAccount = await signedIn.isSignedIn(toAccountOtherThan: userID)
-        let otherAccount = await signedIn.isSignedIn(
-            toAccountOtherThan: String(repeating: "b", count: 32)
+        let favorites = CominaviAccountFavorites(
+            client: client,
+            accountID: String(repeating: "a", count: 32)
         )
-        XCTAssertFalse(ownAccount)
-        XCTAssertTrue(otherAccount)
 
-        let signedOut = CominaviServiceClient(
-            sessionStore: MutableCominaviSessionStore(session: nil, boundUserID: userID)
+        await assertCancelled { _ = try await favorites.favoriteSnapshot(eventNumber: 108) }
+        await assertCancelled {
+            _ = try await favorites.replaceFavorites(
+                eventNumber: 108,
+                baseRevision: 0,
+                mutationID: UUID(),
+                favorites: []
+            )
+        }
+        await assertCancelled {
+            _ = try await favorites.circlemsFavoriteImportPage(eventNumber: 108, cursor: nil)
+        }
+
+        let paths = await transport.paths
+        XCTAssertEqual(paths, [])
+    }
+
+    /// B signs in while a request of A runs, and the service then refuses the
+    /// session of A. The second attempt must not use the session of B, also
+    /// for a request that names no account.
+    func testARefusedRequestIsNotSentAgainForAnotherAccount() async throws {
+        let session = predecessorSession(
+            userID: String(repeating: "a", count: 32),
+            authVersion: 3
         )
-        let nobody = await signedOut.isSignedIn(
-            toAccountOtherThan: String(repeating: "b", count: 32)
-        )
-        XCTAssertFalse(nobody)
+        for accountID in [session.user?.id, nil] {
+            let transport = AccountSwitchTransport()
+            let store = MutableCominaviSessionStore(
+                session: session,
+                boundUserID: session.user?.id
+            )
+            let client = CominaviServiceClient(
+                baseURL: AccountSwitchTransport.baseURL,
+                transport: { try await transport.response(for: $0) },
+                sessionStore: store
+            )
+            await transport.signInDuringTheFirstRequest {
+                _ = try await client.authenticateWithTestIdentity(
+                    label: "agent-1",
+                    secret: "local-dev-test-identity-secret-0123456789"
+                )
+            }
+
+            await assertCancelled {
+                _ = try await CominaviAccountFavorites(client: client, accountID: accountID)
+                    .replaceFavorites(
+                        eventNumber: 108,
+                        baseRevision: 0,
+                        mutationID: UUID(),
+                        favorites: []
+                    )
+            }
+
+            let paths = await transport.paths
+            XCTAssertEqual(paths, ["/api/v2/me/favorites/108", "/api/v2/auth/test/session"])
+            XCTAssertEqual(store.session?.user?.id, AccountSwitchTransport.nextUserID)
+            let signedIn = await client.storedUserProfile()
+            XCTAssertEqual(signedIn?.id, AccountSwitchTransport.nextUserID, "B stays signed in")
+        }
+    }
+
+    private func assertCancelled(
+        _ operation: () async throws -> Void,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        do {
+            try await operation()
+            XCTFail("The request reached another account", file: file, line: line)
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)", file: file, line: line)
+        }
     }
 
     func testAnUnansweredLogoutKeepsItsCommand() async throws {
@@ -4748,6 +4814,45 @@ private actor RefreshSingleFlightTransport {
             headerFields: ["Content-Type": "application/json"]
         ))
         return (body, response)
+    }
+}
+
+/// Refuses the first favorites request, after a different account signed in.
+private actor AccountSwitchTransport {
+    static let baseURL = URL(string: "http://127.0.0.1:4380")!
+    static let nextUserID = String(repeating: "b", count: 32)
+
+    private(set) var paths: [String] = []
+    private var signIn: (@Sendable () async throws -> Void)?
+
+    func signInDuringTheFirstRequest(_ signIn: @escaping @Sendable () async throws -> Void) {
+        self.signIn = signIn
+    }
+
+    func response(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let url = try XCTUnwrap(request.url)
+        paths.append(url.path)
+        let status: Int
+        let body: String
+        if url.path == "/api/v2/auth/test/session" {
+            status = 200
+            body = #"{"tokenType":"Bearer","authVersion":1,"accessToken":"next-access","expiresAt":"2099-08-09T00:15:00Z","refreshToken":"next-refresh","refreshExpiresAt":"2099-09-09T00:15:00Z","user":{"id":"\#(Self.nextUserID)","displayName":"B","revision":1,"identities":[]}}"#
+        } else if let signIn {
+            self.signIn = nil
+            try await signIn()
+            status = 401
+            body = #"{"error":"invalid_token","message":"The access token expired."}"#
+        } else {
+            status = 200
+            body = #"{"eventNumber":108,"revision":1,"favorites":[]}"#
+        }
+        let response = try XCTUnwrap(HTTPURLResponse(
+            url: url,
+            statusCode: status,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        ))
+        return (Data(body.utf8), response)
     }
 }
 

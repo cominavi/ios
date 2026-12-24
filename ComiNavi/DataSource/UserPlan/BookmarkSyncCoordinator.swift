@@ -99,7 +99,6 @@ actor BookmarkSyncCoordinator {
     private let serviceFavoriteSync: any CominaviFavoriteSyncing
     private let circlemsImport: (any CirclemsFavoriteImportServicing)?
     private let circlemsMirror: (any FavoriteRemoteStoring)?
-    private let isAnotherAccountSignedIn: @Sendable () async -> Bool
     private var requestedRevision: UInt64 = 0
     private var completedRevision: UInt64 = 0
     private var worker: Task<Void, Error>?
@@ -111,8 +110,7 @@ actor BookmarkSyncCoordinator {
         localStore: any UserPlanStoring,
         serviceFavoriteSync: any CominaviFavoriteSyncing,
         circlemsImport: (any CirclemsFavoriteImportServicing)? = nil,
-        circlemsMirror: (any FavoriteRemoteStoring)? = nil,
-        isAnotherAccountSignedIn: @escaping @Sendable () async -> Bool = { false }
+        circlemsMirror: (any FavoriteRemoteStoring)? = nil
     ) {
         self.eventID = eventID
         self.eventNumber = eventNumber
@@ -121,15 +119,6 @@ actor BookmarkSyncCoordinator {
         self.serviceFavoriteSync = serviceFavoriteSync
         self.circlemsImport = circlemsImport
         self.circlemsMirror = circlemsMirror
-        self.isAnotherAccountSignedIn = isAnotherAccountSignedIn
-    }
-
-    /// `localStore` belongs to one account, but requests go to the account
-    /// that is signed in. A session can expire and a different account can
-    /// sign in while this store is open or a sync runs. The favorites of one
-    /// account must not reach the other, so the sync then ends as cancelled.
-    private func requireStoreOwner() async throws {
-        if await isAnotherAccountSignedIn() { throw CancellationError() }
     }
 
     func sync() async throws {
@@ -191,7 +180,6 @@ actor BookmarkSyncCoordinator {
 
         if let circlemsMirror {
             do {
-                try await requireStoreOwner()
                 try await mirrorToCirclems(
                     Array((try await localStore.allBookmarks(eventNumber: eventNumber))
                         .filter { $0.syncState == .synced }),
@@ -206,9 +194,7 @@ actor BookmarkSyncCoordinator {
     }
 
     private func reconcileCanonicalFavorites(allowConflictRebase: Bool) async throws {
-        try await requireStoreOwner()
         let canonical = try await serviceFavoriteSync.favoriteSnapshot(eventNumber: eventNumber)
-        try await requireStoreOwner()
         guard canonical.eventNumber == eventNumber else {
             throw CominaviServiceError.invalidResponse
         }
@@ -356,7 +342,6 @@ actor BookmarkSyncCoordinator {
                 cursor = nextCursor
             }
             guard cursor == nil else { throw CominaviServiceError.invalidResponse }
-            try await requireStoreOwner()
 
             let locations = try await catalog.bookmarkLocations(
                 publicCircleIDs: Array(itemsByPublicCircleID.keys)
@@ -456,7 +441,6 @@ actor BookmarkSyncCoordinator {
     private func sendAndAcknowledge(
         _ mutation: PendingCanonicalFavoriteMutation
     ) async throws {
-        try await requireStoreOwner()
         let result = try await serviceFavoriteSync.replaceFavorites(
             eventNumber: mutation.eventNumber,
             baseRevision: mutation.baseRevision,

@@ -75,86 +75,36 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
         XCTAssertTrue(snapshot.favorites.isEmpty)
     }
 
-    /// The session of account A expired, its catalog stayed open, and
-    /// account B signed in.
-    func testUnsentFavoritesAreNotSentToAnotherAccount() async throws {
+    /// A sync that runs for an account that is no longer signed in keeps the
+    /// unsent change and the stored request, which replaces every favorite of
+    /// the account it reaches.
+    func testASyncThatEndsForAnotherAccountKeepsWhatIsUnsent() async throws {
         let localStore = InMemoryUserPlanStore()
         let bookmark = fixtureBookmark()
         try await localStore.upsert(bookmark)
-        let service = IdempotentFavoriteService()
-        let coordinator = makeCoordinator(
-            store: localStore,
-            service: service,
-            isAnotherAccountSignedIn: { true }
-        )
-
-        await assertCancelled { try await coordinator.sync() }
-
-        let operations = await service.operationLog()
-        let stored = try await localStore.bookmark(
-            eventNumber: 108,
-            publicCircleID: bookmark.publicCircleID
-        )
-        XCTAssertEqual(operations, [])
-        XCTAssertEqual(stored?.syncState, .pendingUpsert)
-    }
-
-    /// A stored request replaces every favorite of the account it reaches.
-    func testAStoredFavoriteRequestIsNotSentToAnotherAccount() async throws {
-        let localStore = InMemoryUserPlanStore()
         let mutation = PendingCanonicalFavoriteMutation(
             eventNumber: 108,
             mutationID: UUID(),
             baseRevision: 1,
-            favorites: [CominaviFavorite(
-                publicCircleID: 9_902,
-                color: .orange,
-                notificationsEnabled: true
-            )]
+            favorites: []
         )
         try await localStore.savePendingCanonicalFavoriteMutation(mutation)
-        let service = IdempotentFavoriteService()
-        let coordinator = makeCoordinator(
-            store: localStore,
-            service: service,
-            isAnotherAccountSignedIn: { true }
+        let coordinator = makeCoordinator(store: localStore, service: OtherAccountFavoriteService())
+
+        do {
+            try await coordinator.sync()
+            XCTFail("The sync must end")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+
+        let storedMutation = try await localStore.pendingCanonicalFavoriteMutation(eventNumber: 108)
+        let storedBookmark = try await localStore.bookmark(
+            eventNumber: 108,
+            publicCircleID: bookmark.publicCircleID
         )
-
-        await assertCancelled { try await coordinator.sync() }
-
-        let operations = await service.operationLog()
-        let stored = try await localStore.pendingCanonicalFavoriteMutation(eventNumber: 108)
-        XCTAssertEqual(operations, [])
-        XCTAssertEqual(stored, mutation)
-    }
-
-    func testAnAnswerThatArrivesAfterAnotherAccountSignedInChangesNothing() async throws {
-        let localStore = InMemoryUserPlanStore()
-        var synced = fixtureBookmark(publicCircleID: 9_901)
-        synced.syncState = .synced
-        let unsent = fixtureBookmark()
-        try await localStore.upsert([synced, unsent])
-        let service = BlockingCominaviFavoriteSync()
-        let account = SignedInAccountStub()
-        let coordinator = makeCoordinator(
-            store: localStore,
-            service: service,
-            isAnotherAccountSignedIn: { await account.isAnother }
-        )
-
-        let sync = Task { try await coordinator.sync() }
-        await service.waitUntilFirstFetchStarts()
-        await account.signInToAnother()
-        await service.releaseFirstFetch()
-        await assertCancelled { try await sync.value }
-
-        let replacementCount = await service.replacementCount()
-        let stored = try await localStore.allBookmarks(eventNumber: 108)
-        XCTAssertEqual(replacementCount, 0)
-        XCTAssertEqual(
-            Dictionary(uniqueKeysWithValues: stored.map { ($0.publicCircleID, $0.syncState) }),
-            [9_901: .synced, 9_902: .pendingUpsert]
-        )
+        XCTAssertEqual(storedMutation, mutation)
+        XCTAssertEqual(storedBookmark?.syncState, .pendingUpsert)
     }
 
     func testConcurrentRequestsCoalesceIntoOneTrailingReconciliation() async throws {
@@ -381,30 +331,15 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
 
     private func makeCoordinator(
         store: any UserPlanStoring,
-        service: any CominaviFavoriteSyncing,
-        isAnotherAccountSignedIn: @escaping @Sendable () async -> Bool = { false }
+        service: any CominaviFavoriteSyncing
     ) -> BookmarkSyncCoordinator {
         BookmarkSyncCoordinator(
             eventID: 3_248,
             eventNumber: 108,
             catalog: FixtureMapCatalog(),
             localStore: store,
-            serviceFavoriteSync: service,
-            isAnotherAccountSignedIn: isAnotherAccountSignedIn
+            serviceFavoriteSync: service
         )
-    }
-
-    private func assertCancelled(
-        _ operation: () async throws -> Void,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) async {
-        do {
-            try await operation()
-            XCTFail("The sync went on for another account", file: file, line: line)
-        } catch {
-            XCTAssertTrue(error is CancellationError, "\(error)", file: file, line: line)
-        }
     }
 
     private func fixtureBookmark(
@@ -441,10 +376,20 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
     }
 }
 
-private actor SignedInAccountStub {
-    private(set) var isAnother = false
+/// What `CominaviAccountFavorites` answers when another account is signed in.
+private struct OtherAccountFavoriteService: CominaviFavoriteSyncing {
+    func favoriteSnapshot(eventNumber _: Int) async throws -> CominaviFavoriteSnapshot {
+        throw CancellationError()
+    }
 
-    func signInToAnother() { isAnother = true }
+    func replaceFavorites(
+        eventNumber _: Int,
+        baseRevision _: Int,
+        mutationID _: UUID,
+        favorites _: [CominaviFavorite]
+    ) async throws -> CominaviFavoriteSnapshot {
+        throw CancellationError()
+    }
 }
 
 private actor TerminalRejectingFavoriteService: CominaviFavoriteSyncing {

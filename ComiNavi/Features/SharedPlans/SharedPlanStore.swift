@@ -664,7 +664,10 @@ final class SharedPlanStore {
             fetchPlanListAfterJoin()
         }
         guard !isClearingUserData else { return }
+        // A retry can start after this account's session expired and a
+        // different account signed in. The writes then wait for their account.
         while !isClearingUserData,
+              actorUserID() != nil,
               let write = pendingRESTWrites.sorted(by: Self.writeOrder).first
         {
             do {
@@ -1579,7 +1582,10 @@ final class SharedPlanStore {
             notificationReadDrainWaiters.removeAll()
             for waiter in waiters { waiter.resume() }
         }
-        while let eventID = notificationReadQueue.first, !isClearingUserData {
+        while let eventID = notificationReadQueue.first,
+              !isClearingUserData,
+              actorUserID() != nil
+        {
             do {
                 let receipt = try await remote.markNotificationRead(id: eventID)
                 guard receipt.id == eventID,
