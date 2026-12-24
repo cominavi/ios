@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Sentry
 import XCTest
 
 @testable import ComiNavi
@@ -7,6 +8,71 @@ import XCTest
 /// Guards for two app-wide policies: what a diagnostics event may carry, and
 /// how the power policy hears about Low Power Mode.
 final class AppPolicyGuardTests: XCTestCase {
+    /// The Sentry SDK records request URLs by itself. The words of a path say
+    /// which request it was; an invitation token or an ID must not leave.
+    func testRecordedURLsKeepNoTokenAndNoIdentifier() {
+        let account = "0123456789abcdef0123456789abcdef"
+        let plan = "9b2f6f0e-5a0c-4c43-9e55-0d9a3f6f2c11"
+        let cases = [
+            ("https://cominavi.net/api/v2/invitations/aB3-_xYz09Qw",
+             "https://cominavi.net/api/v2/invitations/{id}"),
+            ("https://cominavi.net/api/v2/invitations/abcdefghijkl/accept",
+             "https://cominavi.net/api/v2/invitations/{id}/accept"),
+            ("https://cominavi.net/join/abcdefghijkl?fbclid=secret",
+             "https://cominavi.net/join/{id}"),
+            ("cominavi://join/abcdefghijkl", "cominavi://join/{id}"),
+            ("https://cominavi.net/api/v2/plans/\(plan)/members/\(account)/reinstate",
+             "https://cominavi.net/api/v2/plans/{id}/members/{id}/reinstate"),
+            ("https://cominavi.net/api/v2/me/circlems-favorites/109/sync",
+             "https://cominavi.net/api/v2/me/circlems-favorites/109/sync"),
+            ("https://example.com/callback?code=secret&state=secret#secret",
+             "https://example.com/callback"),
+            ("GET https://cominavi.net/api/v2/plans/\(plan)",
+             "GET https://cominavi.net/api/v2/plans/{id}"),
+            ("Favorite sync started", "Favorite sync started"),
+        ]
+        for (recorded, expected) in cases {
+            XCTAssertEqual(DiagnosticURLs.redacted(recorded), expected)
+        }
+    }
+
+    func testBreadcrumbsSpansAndEventsLoseTheTokenOfARecordedRequest() throws {
+        let url = "https://cominavi.net/api/v2/invitations/tokenSECRET1"
+        let requestData: [String: Any] = [
+            "url": url,
+            "method": "GET",
+            "status_code": 200,
+            "http.query": "code=SECRET",
+            "http.fragment": "SECRET",
+        ]
+
+        let breadcrumb = Breadcrumb(level: .info, category: "http")
+        breadcrumb.message = url
+        breadcrumb.data = requestData
+        let cleanBreadcrumb = DiagnosticURLs.redact(breadcrumb)
+        XCTAssertFalse(String(describing: cleanBreadcrumb.serialize()).contains("SECRET"))
+        XCTAssertEqual(cleanBreadcrumb.data?["status_code"] as? Int, 200)
+        XCTAssertEqual(cleanBreadcrumb.data?["method"] as? String, "GET")
+
+        // `redact(_: Span)` writes exactly this result back to the span.
+        XCTAssertFalse(String(describing: DiagnosticURLs.redacted(requestData)).contains("SECRET"))
+
+        let event = Event(level: .error)
+        let request = SentryRequest()
+        request.url = url
+        request.queryString = "code=SECRET"
+        request.fragment = "SECRET"
+        event.request = request
+        event.exceptions = [Exception(value: "Failed: \(url)", type: "HTTPClientError")]
+        event.context = [
+            "user info": ["NSErrorFailingURLStringKey": url, "nested": ["urls": [url]]],
+            "response": ["status_code": 500],
+        ]
+        let cleanEvent = DiagnosticURLs.redact(event)
+        XCTAssertFalse(String(describing: cleanEvent.serialize()).contains("SECRET"))
+        XCTAssertEqual(cleanEvent.context?["response"]?["status_code"] as? Int, 500)
+    }
+
     /// A failed X import is reported to Sentry. The report says where the
     /// response broke, never who imported or what the response said: the
     /// extras carry no `twitter_user_name` and no `response_body`.

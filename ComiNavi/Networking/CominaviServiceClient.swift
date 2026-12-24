@@ -4667,17 +4667,21 @@ actor CominaviServiceClient:
         guard let transaction = pendingLogout else {
             throw CominaviServiceError.invalidResponse
         }
+        var refusal: String?
         do {
             try await sendLogout(transaction)
         } catch CominaviServiceError.server(let code, _, 401) {
-            // The account can still have live sessions and this phone's push
-            // registration on the service, so the drop leaves a trace.
-            AppDiagnostics.pendingLogoutRefused(code: code)
+            refusal = code
         }
         // Launch, activation and reachability can send the same command at
         // the same time. Only the first answer may clean up: a later one
         // would delete the session of a sign-in made in between.
         guard pendingLogout?.requestID == transaction.requestID else { return }
+        if let refusal {
+            // The account can still have live sessions and this phone's push
+            // registration on the service, so the drop leaves a trace.
+            AppDiagnostics.pendingLogoutRefused(code: refusal)
+        }
         try await finishPendingLogout(transaction)
     }
 

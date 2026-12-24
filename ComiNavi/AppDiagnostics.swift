@@ -1,6 +1,76 @@
 import Foundation
 import Sentry
 
+/// Takes identifiers out of the URLs that the Sentry SDK records by itself:
+/// breadcrumbs, network spans and failed requests. A path can contain an
+/// invitation token, a plan ID or an account ID.
+enum DiagnosticURLs {
+    private static let identifier = "{id}"
+    private static let queryKeys: Set<String> = ["http.query", "http.fragment"]
+    /// An invitation token follows these. It is short and can look like a
+    /// word. The second one is also the host of `cominavi://join/…`.
+    private static let tokenParents: Set<Substring> = ["invitations", "join"]
+
+    /// Keeps the words, versions and Comiket numbers of each URL path. All
+    /// other parts of the path, the query and the fragment go away.
+    static func redacted(_ text: String) -> String {
+        text.replacing(#/([A-Za-z][A-Za-z0-9+.\-]*://)([^/?#\s]*)([^?#\s]*)([?#]\S*)?/#) { match in
+            var parent = match.output.2
+            let path = match.output.3.split(separator: "/", omittingEmptySubsequences: false)
+                .map { part -> String in
+                    guard !part.isEmpty else { return "" }
+                    defer { parent = part }
+                    let isPlain = !tokenParents.contains(parent)
+                        && part.wholeMatch(of: #/v\d+|c?\d{1,4}|[a-z]+(-[a-z]+)*/#) != nil
+                    return isPlain ? String(part) : identifier
+                }
+            return "\(match.output.1)\(match.output.2)\(path.joined(separator: "/"))"
+        }
+    }
+
+    static func redacted(_ data: [String: Any]) -> [String: Any] {
+        data.filter { !queryKeys.contains($0.key) }.mapValues(redactedValue)
+    }
+
+    static func redact(_ breadcrumb: Breadcrumb) -> Breadcrumb {
+        breadcrumb.message = breadcrumb.message.map(redacted)
+        breadcrumb.data = breadcrumb.data.map(redacted)
+        return breadcrumb
+    }
+
+    static func redact(_ span: any Span) -> any Span {
+        span.spanDescription = span.spanDescription.map(redacted)
+        let clean = redacted(span.data)
+        for key in span.data.keys {
+            span.setData(value: clean[key], key: key)
+        }
+        return span
+    }
+
+    static func redact(_ event: Event) -> Event {
+        if let request = event.request {
+            request.url = request.url.map(redacted)
+            request.queryString = nil
+            request.fragment = nil
+        }
+        event.context = event.context?.mapValues(redacted)
+        for exception in event.exceptions ?? [] {
+            exception.value = redacted(exception.value)
+        }
+        return event
+    }
+
+    private static func redactedValue(_ value: Any) -> Any {
+        switch value {
+        case let text as String: redacted(text)
+        case let url as URL: redacted(url.absoluteString)
+        case let data as [String: Any]: redacted(data)
+        case let values as [Any]: values.map(redactedValue)
+        default: value
+        }
+    }
+}
+
 enum AppDiagnostics {
     /// The service refused a pending logout for good, and the app dropped it.
     static func pendingLogoutRefused(code: String) {

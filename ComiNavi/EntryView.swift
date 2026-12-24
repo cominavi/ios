@@ -216,7 +216,6 @@ struct EntryView: View {
                 Task {
                     let sharedPlanStore = AppData.sharedPlanStore(for: userID)
                     await sharedPlanStore.refresh()
-                    await sharedPlanStore.drainNotificationReadOutbox()
                     let settings = await UNUserNotificationCenter.current()
                         .notificationSettings()
                     if [.authorized, .provisional, .ephemeral].contains(
@@ -224,6 +223,7 @@ struct EntryView: View {
                     ), PushDevicePreference.isEnabled {
                         UIApplication.shared.registerForRemoteNotifications()
                     }
+                    await sharedPlanStore.drainNotificationReadOutbox()
                 }
             }
             // Joining a plan, or Open in Plan on a circle, lands in the
