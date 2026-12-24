@@ -14,6 +14,8 @@ struct CircleDetailSectionsContent {
     var withdrawal: [CatalogAttendanceClaim]
     /// The item list posts.
     var shinagaki: [CatalogShinagakiPost]
+    /// The items read from the posts' pictures, by post.
+    var itemLists: [String: ShinagakiItemList]
     /// Shows a post's match confidence sheet.
     var onShowConfidence: (CatalogShinagakiPost) -> Void
     var about: CircleDetailAbout?
@@ -107,7 +109,7 @@ final class CircleDetailSectionsView: UIView {
             return view
         }) {
             shinagaki.onShowConfidence = content.onShowConfidence
-            shinagaki.update(posts: content.shinagaki)
+            shinagaki.update(posts: content.shinagaki, itemLists: content.itemLists)
         }
         let about = section(\.about, shows: content.about != nil, make: CircleDetailAboutSection.init)
         if let text = content.about { about?.update(text) }

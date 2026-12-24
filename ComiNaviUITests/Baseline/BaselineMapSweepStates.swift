@@ -3,7 +3,7 @@ import XCTest
 /// Map states of the visual sweep (cominavi/cominavi#110, S1) that the UIKit
 /// baseline (M01-M45) does not reach: the C109 event layer on every level,
 /// table zoom in each hall, and the callout of each kind of place. They are
-/// not part of the 77 states of docs/uikit-baseline.md and are shot only
+/// not part of the 80 states of docs/uikit-baseline.md and are shot only
 /// when named (`--states M46` and later, or `--test testMapSweep`).
 ///
 /// Each state starts the camera with `-cominavi-ui-testing-map-camera`, so a

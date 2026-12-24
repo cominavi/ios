@@ -296,6 +296,28 @@ enum BaselineCircleStates {
             steps: [.dragSheetToTop(.id("circle-data-sources-sheet"))],
             mask: .none, layoutSensitive: false
         ),
+        BaselineState(
+            "C33-circle-item-list", .circleEnrichment, .after("C18-circle-shinagaki"),
+            steps: [.scrollUntilVisible(.id("shinagaki-items-note-182000000000000001"))],
+            mask: .none, settle: scrolled, layoutSensitive: true,
+            note: "Items read from the first post's pictures: set, bonuses, long name, sold out, unclear item left out"
+        ),
+        BaselineState(
+            "C34-circle-item-list-folded", .circleEnrichment, .after("C18-circle-shinagaki"),
+            steps: [.scrollUntilVisible(.id("shinagaki-items-note-182000000000000002"))],
+            mask: .none, settle: scrolled, layoutSensitive: true,
+            note: "Thirty items: the first eight and Show more"
+        ),
+        BaselineState(
+            "C35-circle-item-list-unfolded", .circleEnrichment, .after("C34-circle-item-list-folded"),
+            steps: [
+                .tap(.prefix("shinagaki-items-expand-")),
+                // The rows grow above; bring "Show less" back on screen.
+                .scrollUntilVisible(.prefix("shinagaki-items-expand-")),
+            ],
+            mask: .none, settle: scrolled, layoutSensitive: true,
+            note: "The end of the thirty items and Show less"
+        ),
     ]
 
     /// Hook G: held details and a failed cut.
