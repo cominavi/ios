@@ -53,12 +53,21 @@ final class SharedPlanModelCache {
 
     private var models: [String: SharedPlanPlanModel] = [:]
     let directory = SharedPlanCatalogDirectory()
+    /// Where every model reads the app's catalog. A model stays here for the
+    /// app's life, so it gets the place and not the catalog of the moment:
+    /// when Shared Plans is the first tab, that one is still nil.
+    private let catalogSource: @MainActor () -> CirclemsDataSource?
+
+    init(
+        catalogSource: @escaping @MainActor () -> CirclemsDataSource? = { AppData.catalogLibrary.dataSource }
+    ) {
+        self.catalogSource = catalogSource
+    }
 
     func model(
         planID: String,
         store: SharedPlanStore,
-        me: String?,
-        catalogDataSource: CirclemsDataSource?
+        me: String?
     ) -> SharedPlanPlanModel {
         if let model = models[planID], model.me == me, model.store === store { return model }
         let model = SharedPlanPlanModel(
@@ -66,8 +75,9 @@ final class SharedPlanModelCache {
             planID: planID,
             me: me,
             directory: directory,
-            catalogDataSource: catalogDataSource
+            catalogSource: catalogSource
         )
+        model.followCatalog()
         models[planID] = model
         return model
     }
@@ -303,7 +313,7 @@ struct SharedPlansScreen: View {
     }
 
     private func model(_ planID: String) -> SharedPlanPlanModel {
-        models.model(planID: planID, store: store, me: currentUserID, catalogDataSource: catalogDataSource)
+        models.model(planID: planID, store: store, me: currentUserID)
     }
 
     private func planScreen(planID: String, isPushed: Bool = false) -> some View {
