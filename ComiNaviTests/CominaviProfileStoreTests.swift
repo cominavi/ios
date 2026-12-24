@@ -345,7 +345,72 @@ final class CominaviProfileStoreTests: XCTestCase {
         XCTAssertNil(store.issueMessage)
     }
 
+    /// Signed in, then the separate profile request failed: the sign-in
+    /// screen stayed over a valid session until the app was started again.
+    func testASignInOpensTheAccountWhenTheProfileRequestFails() async throws {
+        let a = profile(userA, name: "A")
+        let service = ProfileServiceStub(profile: a)
+        await service.setOffline(true)
+        let store = makeStore(service, try emptyDefaults(), userA)
+        await store.load()
+        XCTAssertFalse(store.isIdentityVerified)
+
+        await service.storeSession(of: a)
+        let opened = await store.openStoredSession()
+        await store.load()
+
+        XCTAssertTrue(opened)
+        XCTAssertTrue(store.isIdentityVerified)
+        XCTAssertEqual(store.profile?.id, userA)
+        XCTAssertNil(store.issueMessage)
+        let openedAgain = await store.openStoredSession()
+        XCTAssertFalse(openedAgain)
+    }
+
+    func testSigningInAgainOpensTheAccountWhenTheProfileRequestFails() async throws {
+        let a = profile(userA, name: "A")
+        let service = ProfileServiceStub(profile: a)
+        await service.setOffline(true)
+        let store = makeStore(service, try cachedDefaults(a), userA)
+        store.invalidateIdentityVerification(issueMessage: "expired")
+
+        let openedWithoutASession = await store.openStoredSession()
+        XCTAssertFalse(openedWithoutASession)
+        XCTAssertTrue(store.requiresReauthentication)
+
+        await service.storeSession(of: a)
+        await store.openStoredSession()
+        await store.load()
+
+        XCTAssertTrue(store.isIdentityVerified)
+        XCTAssertFalse(store.requiresReauthentication)
+        XCTAssertNil(store.issueMessage)
+    }
+
+    func testTheStoredSessionReplacesAnotherAccountThatIsOpen() async throws {
+        let a = profile(userA, name: "A")
+        let service = ProfileServiceStub(profile: a)
+        await service.setOffline(true)
+        let store = makeStore(service, try cachedDefaults(a), userA)
+        XCTAssertTrue(store.isIdentityVerified)
+
+        await service.storeSession(of: a)
+        let reopened = await store.openStoredSession()
+        XCTAssertFalse(reopened)
+
+        await service.storeSession(of: profile(userB, name: "B"))
+        let opened = await store.openStoredSession()
+        XCTAssertTrue(opened)
+        XCTAssertEqual(store.profile?.id, userB)
+    }
+
     // MARK: - Helpers
+
+    private func emptyDefaults() throws -> UserDefaults {
+        let suite = "profile-store-\(UUID())"
+        suites.append(suite)
+        return try XCTUnwrap(UserDefaults(suiteName: suite))
+    }
 
     private func profile(_ id: String, name: String) -> CominaviUserProfile {
         CominaviUserProfile(
@@ -392,6 +457,7 @@ private actor ProfileServiceStub: CominaviProfileServicing {
     }
 
     private var profile: CominaviUserProfile
+    private var storedProfile: CominaviUserProfile?
     private var isOffline = false
     private var isSessionExpired = false
     private var rejectsUploads = false
@@ -405,6 +471,9 @@ private actor ProfileServiceStub: CominaviProfileServicing {
     func expireSession() { isSessionExpired = true }
     func rejectUploads() { rejectsUploads = true }
     func setProfile(_ profile: CominaviUserProfile) { self.profile = profile }
+    func storeSession(of profile: CominaviUserProfile) { storedProfile = profile }
+
+    func storedUserProfile() -> CominaviUserProfile? { storedProfile }
 
     func fetchProfile() async throws -> CominaviUserProfile {
         if isOffline { throw URLError(.notConnectedToInternet) }

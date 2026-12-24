@@ -376,6 +376,12 @@ enum AppData {
         ).load()
     }
 
+    static func clearCirclemsAuthorizationFlow(_ flow: CirclemsAuthorizationFlow) throws {
+        try CirclemsAuthorizationFlowCoordinator(
+            storage: circlemsAuthorizationFlowStore
+        ).clear(flow)
+    }
+
     static func clearCirclemsAuthorizationFlow() throws {
         try CirclemsAuthorizationFlowCoordinator(
             storage: circlemsAuthorizationFlowStore

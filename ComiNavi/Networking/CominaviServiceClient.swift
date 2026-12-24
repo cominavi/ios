@@ -78,6 +78,8 @@ enum CominaviServiceError: LocalizedError, Sendable {
             String(localized: "Link your Circle.ms account to copy favorites.")
         case "circlems_favorite_sync_failed":
             String(localized: "Favorites weren't copied to Circle.ms. Please try again.")
+        case "circlems_oauth_unavailable":
+            CirclemsAuthorizationFlowError.expired.localizedDescription
         case "sign_in_not_allowlisted":
             String(
                 localized: "This account isn't on the ComiNavi invite list. Sign in with Circle.ms instead."
@@ -4591,9 +4593,32 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         try? await authenticationFlowCanceller()
     }
 
+    /// Sends the durable logout command. A 401 from the service is final,
+    /// like a receipt: the service refuses these exact credentials now and
+    /// on every later attempt, for example because the answer to the last
+    /// refresh was lost or because another device signed out first. An app
+    /// that kept the command could never sign in again. Any other failure
+    /// keeps the command for the next attempt.
     private func submitPendingLogout() async throws {
-        guard let transaction = pendingLogout,
-              transaction.isValid,
+        guard let transaction = pendingLogout else {
+            throw CominaviServiceError.invalidResponse
+        }
+        do {
+            try await sendLogout(transaction)
+        } catch CominaviServiceError.server(let code, _, 401) {
+            // The account can still have live sessions and this phone's push
+            // registration on the service, so the drop leaves a trace.
+            AppDiagnostics.pendingLogoutRefused(code: code)
+        }
+        // Launch, activation and reachability can send the same command at
+        // the same time. Only the first answer may clean up: a later one
+        // would delete the session of a sign-in made in between.
+        guard pendingLogout?.requestID == transaction.requestID else { return }
+        try await finishPendingLogout(transaction)
+    }
+
+    private func sendLogout(_ transaction: CominaviLogoutTransaction) async throws {
+        guard transaction.isValid,
               let requestID = transaction.requestID
         else { throw CominaviServiceError.invalidResponse }
         let output = try await performGeneratedOperation {
@@ -4650,7 +4675,9 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
               receiptRequestID == requestID,
               receipt.authVersion == transaction.authVersion + 1
         else { throw CominaviServiceError.invalidResponse }
+    }
 
+    private func finishPendingLogout(_ transaction: CominaviLogoutTransaction) async throws {
         // A server acknowledgement is not enough to clear the tombstone if a
         // protected provider flow could not yet be deleted. Replaying the same
         // command is safe and lets cleanup resume without restoring a session.
@@ -4659,6 +4686,7 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
         } catch {
             throw CominaviServiceError.authenticationStorageUnavailable
         }
+        guard pendingLogout?.requestID == transaction.requestID else { return }
         guard sessionStore.save(nil),
               sessionStore.saveBoundUserID(nil),
               sessionStore.saveReauthenticationTombstone(false),
