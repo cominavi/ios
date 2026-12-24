@@ -128,7 +128,7 @@ screenshot sets in every localization and uploads the `ja` set in slide
 order:
 
 ```sh
-FASTLANE_SKIP_UPDATE_CHECK=1 fastlane ios upload_screenshots app_version:1.0.1
+FASTLANE_SKIP_UPDATE_CHECK=1 fastlane ios upload_screenshots
 ```
 
 A version in review is locked. The lane stops then: cancel the review

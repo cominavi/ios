@@ -9,6 +9,6 @@ What changed
 
 What to try
 
-Open the same test plan on two iPhones. Turn on Airplane Mode on one of them, mark an item as bought, and turn Airplane Mode off. Check that the other iPhone shows the purchase within a minute.
+Open the same test plan on two iPhones. On one of them, turn on Airplane Mode, make sure that Wi-Fi is off, and mark an item as bought. The other iPhone must not change yet. Turn Airplane Mode off, and check that the other iPhone shows the purchase within a minute.
 
 App Review demo: tap the ComiNavi logo 10 times on the sign-in screen, then choose “Continue with demo data” to download and explore a C104 sample catalog without a Circle.ms account.
