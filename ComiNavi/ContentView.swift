@@ -155,6 +155,7 @@ struct ContentView: View {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
                 ComiketReminderRefresher.shared.refreshLayer()
+                storeFavoriteItemLists()
                 catalogLibrary.refreshEventsIfStale()
                 // Only a return to the app shows today's day. A moment under
                 // Control Centre or a system alert after midnight must not
@@ -178,6 +179,7 @@ struct ContentView: View {
         }
         .onChange(of: readyDataSourceID, initial: true) {
             refreshEventLayer()
+            storeFavoriteItemLists()
             restoreRememberedDay()
             handlePendingSharedLocation()
             CirclemsAutoCopy.shared.copyIfDue()
@@ -227,6 +229,11 @@ struct ContentView: View {
         else { return }
         let comiketNo = EventLayerComiket.number(forCatalog: circle.comiket.number)
         Task { await EventLayerStore.shared.refresh(comiketNo: comiketNo) }
+    }
+
+    private func storeFavoriteItemLists() {
+        guard let readyDataSource else { return }
+        FavoriteItemLists.shared.storeIfDue(dataSource: readyDataSource)
     }
 
     private var readyDataSource: CirclemsDataSource? {

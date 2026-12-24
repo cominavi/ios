@@ -11,6 +11,8 @@ import OSLog
 /// - An answer is asked for again after `freshInterval`, with the `ETag`.
 ///   After a failure the post is left alone for `retryInterval`, and the
 ///   stored list stays.
+/// - `storeAhead` gets the lists of the favorites on Wi-Fi, one request at a
+///   time (`FavoriteItemLists`).
 /// - A valid answer without a list (no analysis, or one that is not usable)
 ///   removes the stored one: the service withdrew it.
 ///
@@ -30,6 +32,8 @@ actor ShinagakiAnalysisStore {
     /// As the service's `max-age`.
     static let freshInterval: TimeInterval = 300
     static let retryInterval: TimeInterval = 60
+    /// How old a stored answer may be before `storeAhead` asks again.
+    static let aheadInterval: TimeInterval = 6 * 3_600
     static let defaultFileLimit = 1_000
     /// The longest C108 answer has about 16 kB; more than this is not one.
     static let maximumResponseBytes = 128 * 1_024
@@ -65,6 +69,14 @@ actor ShinagakiAnalysisStore {
         var nextRequest: Date
     }
 
+    /// How one request ended.
+    private enum Outcome {
+        case answered
+        /// The event has no import yet, so no post of it has a list.
+        case noImport
+        case failed
+    }
+
     private enum Failure: Error {
         case status(Int)
         case unexpectedAnswer
@@ -76,7 +88,7 @@ actor ShinagakiAnalysisStore {
     private let fileLimit: Int
     private let now: @Sendable () -> Date
     private var entries: [Key: Entry] = [:]
-    private var requests: [Key: Task<ShinagakiItemList?, Never>] = [:]
+    private var requests: [Key: Task<Outcome, Never>] = [:]
     private let log = Logger(subsystem: "ComiNavi", category: "ShinagakiAnalysis")
 
     init(
@@ -130,26 +142,51 @@ actor ShinagakiAnalysisStore {
     /// which finishes and is stored even when a caller goes away.
     func currentList(eventNumber: Int, postID: String) async -> ShinagakiItemList? {
         guard let key = Key(eventNumber: eventNumber, postID: postID) else { return nil }
+        if requests[key] == nil {
+            let entry = entry(for: key)
+            guard entry.nextRequest <= now(), !Task.isCancelled else { return entry.list }
+        }
+        _ = await sharedRequest(key)
+        return entries[key]?.list
+    }
+
+    /// Asks for the lists that are not on the device, or were last checked
+    /// before `aheadInterval`: one at a time, at most `limit`. Stops at the
+    /// first failure, at an event without an import, and when cancelled.
+    func storeAhead(eventNumber: Int, postIDs: [String], limit: Int) async {
+        var remaining = limit
+        for postID in postIDs {
+            guard remaining > 0, !Task.isCancelled else { return }
+            guard let key = Key(eventNumber: eventNumber, postID: postID) else { continue }
+            let entry = entry(for: key)
+            if entry.nextRequest > now() { continue }
+            if let stored = entry.stored, (0 ..< Self.aheadInterval).contains(now().timeIntervalSince(stored.checkedAt)) {
+                continue
+            }
+            remaining -= 1
+            guard await sharedRequest(key) == .answered else { return }
+        }
+    }
+
+    private func sharedRequest(_ key: Key) async -> Outcome {
         if let running = requests[key] { return await running.value }
-        let entry = entry(for: key)
-        guard entry.nextRequest <= now(), !Task.isCancelled else { return entry.list }
         let request = Task { await self.request(key) }
         requests[key] = request
         return await request.value
     }
 
-    private func request(_ key: Key) async -> ShinagakiItemList? {
+    private func request(_ key: Key) async -> Outcome {
         defer { requests[key] = nil }
         do {
-            try await update(key)
+            return try await update(key)
         } catch {
             entries[key]?.nextRequest = now().addingTimeInterval(Self.retryInterval)
             log.notice("C\(key.eventNumber) item list \(key.postID, privacy: .public) not refreshed: \(String(describing: error), privacy: .public)")
+            return .failed
         }
-        return entries[key]?.list
     }
 
-    private func update(_ key: Key) async throws {
+    private func update(_ key: Key) async throws -> Outcome {
         let stored = entry(for: key).stored
         var request = URLRequest(
             url: origin.appending(path: "api/v2/events/\(key.eventNumber)/posts/\(key.postID)/shinagaki-analysis"),
@@ -165,7 +202,7 @@ actor ShinagakiAnalysisStore {
         switch http?.statusCode {
         case 200:
             guard data.count <= Self.maximumResponseBytes else { throw Failure.unexpectedAnswer }
-            let list = try Self.list(in: data, for: key)
+            let (list, revision) = try Self.read(data, for: key)
             let answer = StoredAnswer(
                 etag: http?.value(forHTTPHeaderField: "ETag"),
                 checkedAt: checkedAt,
@@ -181,25 +218,28 @@ actor ShinagakiAnalysisStore {
                 stored: list == nil ? nil : answer,
                 nextRequest: checkedAt.addingTimeInterval(Self.freshInterval)
             )
+            return revision == "none" ? .noImport : .answered
         case 304:
             guard let stored else { throw Failure.unexpectedAnswer }
             let answer = StoredAnswer(etag: stored.etag, checkedAt: checkedAt, body: stored.body)
             write(answer, for: key)
             entries[key]?.stored = answer
             entries[key]?.nextRequest = checkedAt.addingTimeInterval(Self.freshInterval)
+            return .answered
         default:
             throw Failure.status(http?.statusCode ?? 0)
         }
     }
 
-    /// The list in an answer, nil when it has none that can be shown.
-    /// Throws when the bytes are not the answer for this post.
-    private static func list(in body: Data, for key: Key) throws -> ShinagakiItemList? {
+    /// The list in an answer, nil when it has none that can be shown, and
+    /// the import it is from. Throws when the bytes are not the answer for
+    /// this post.
+    private static func read(_ body: Data, for key: Key) throws -> (list: ShinagakiItemList?, revision: String) {
         let response = try JSONDecoder().decode(ShinagakiAnalysisResponse.self, from: body)
         guard response.eventNumber == key.eventNumber, response.postID == key.postID else {
             throw Failure.unexpectedAnswer
         }
-        return response.analysis.flatMap(ShinagakiItemList.init)
+        return (response.analysis.flatMap(ShinagakiItemList.init), response.revision)
     }
 
     // MARK: Files
@@ -211,7 +251,7 @@ actor ShinagakiAnalysisStore {
         if let data = try? Data(contentsOf: fileURL(for: key)) {
             do {
                 let stored = try JSONDecoder().decode(StoredAnswer.self, from: data)
-                entry.list = try Self.list(in: stored.body, for: key)
+                entry.list = try Self.read(stored.body, for: key).list
                 entry.stored = stored
                 // A clock that was set back must not keep the answer fresh.
                 if stored.checkedAt <= now() {
