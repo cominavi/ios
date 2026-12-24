@@ -39,10 +39,12 @@ C109 runs on 2026-12-29, 30 and 31. The app carries one edition per Comiket
 
 | Fact in the app | Source |
 | --- | --- |
+| Reception for Early Entry 08:00–10:00; changing room reception slot A 08:00–09:30, slot B 09:30–11:00; ID: the original of a passport or of a photo ID from a Japanese public authority | [C109 ticket types](https://www.comiket.co.jp/info-a/C109/C109EntryTicket3.html), [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
 | Reception for Early Entry opens 08:00; Early Entry 10:30; changing-room early entry 11:00; AM Entry 11:00; PM Entry about 12:30; circle spaces close 16:00 | [C109 admission](https://www.comiket.co.jp/info-a/C109/C109EntryTicket2.html) (page of 2026-12-17) |
 | Corporate booths 10:30–17:00 on Days 1 and 2, until 16:00 on Day 3; cosplay areas end 16:00 on the last day | [C109 overview](https://www.comiket.co.jp/info-a/C109/C109Info.html) |
-| PM Entry from the West and South side only; on-site PM wristbands; East ticket holders enter from West and South after 12:00; the QR Ticket Exchange next to the Rinkai Line station 08:00–12:30, then at the Entrance Plaza | C109 admission page, [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
+| PM Entry from the West and South side only; on-site PM wristbands; everyone enters from West and South after 12:00 (catalog notes, p. 19); the QR Ticket Exchange next to the Rinkai Line station 08:00–12:30, then at the Entrance Plaza | C109 admission page, [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
 | East Halls 4–6 closed; halls in use | [C109 catalog notes](https://www.comiket.co.jp/info-a/C109/C109CtlgNotes.pdf), [C109 circle maps](https://www.comiket.co.jp/info-a/C109/C109CtlgMap.html) |
+| No re-entry from the East side | C109 food information, [C109 cosplay page](https://www.comiket.co.jp/info-p/) (page of 2026-12-12) |
 | No convenience store in the East area | [C109 food information](https://www.comiket.co.jp/info-a/C109/C109Food.html) (page of 2026-12-22) |
 
 What can change without an app release:
@@ -51,8 +53,8 @@ What can change without an app release:
   tickets' `entryTime` from the event layer the app holds
   (`/api/v2/event-layers/109`, bundled snapshot as fallback). The Tickets and
   Entry page and the reminders follow them. `ComiketReminderRefresher`
-  asks the service for the layer at launch and reschedules set reminders
-  when a time moved. Reception and closing times are not in the layer;
+  asks the service for the layer at launch and on each return to the
+  foreground, and reschedules set reminders when a time moved. Reception and closing times are not in the layer;
   they change only with a release. Layer days more than a week before the
   bundled first day, or after the edition ends, are taken for a mistake and
   the bundled days stand.

@@ -195,7 +195,7 @@ enum C109ToolboxNoticeCatalog {
             id: "east-ticket-after-noon",
             text: .localized(
                 LocalizedStringResource(
-                    "From 12:00, holders of an East Early Entry ticket also enter from the West and South side.",
+                    "From 12:00, everyone enters from the West and South side. You cannot re-enter from the East side.",
                     table: "Profile"
                 )
             )
@@ -376,7 +376,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("Early Entry (East)", table: "Profile"),
                 entryTime: ComiketClockTime(10, 30),
                 detail: LocalizedStringResource(
-                    "Reception from 08:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband and your photo ID is checked. From 12:00, enter from the West and South side.",
+                    "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side.",
                     table: "Profile"
                 )
             ),
@@ -385,7 +385,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("Early Entry (West/South)", table: "Profile"),
                 entryTime: ComiketClockTime(10, 30),
                 detail: LocalizedStringResource(
-                    "Reception from 08:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband and your photo ID is checked.",
+                    "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority.",
                     table: "Profile"
                 )
             ),
@@ -394,7 +394,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("Changing Room Early Entry", table: "Profile"),
                 entryTime: ComiketClockTime(11),
                 detail: LocalizedStringResource(
-                    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area until entry to the halls starts.",
+                    "Reception and changing at the TFT Building: slot A from 08:00 to 09:30, slot B from 09:30 to 11:00. Bring the original of your passport or of a photo ID issued by a Japanese public authority. After changing, wait in the Garden cosplay area until entry to the halls starts.",
                     table: "Profile"
                 )
             ),
@@ -403,7 +403,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("AM Entry", table: "Profile"),
                 entryTime: ComiketClockTime(11),
                 detail: LocalizedStringResource(
-                    "No reception. Join the East or the West waiting line. The committee asks you to arrive at 07:00 or later. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30.",
+                    "No reception. Join the East or the West waiting line. From 12:00, enter from the West and South side. Exchange an e-ticket at the QR Ticket Exchange: next to Kokusai-tenjijo Station from 08:00 to 12:30, then at the Entrance Plaza.",
                     table: "Profile"
                 )
             ),

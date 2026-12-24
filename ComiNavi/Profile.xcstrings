@@ -2044,7 +2044,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서클 스페이스"
+            "value" : "서클 부스"
           }
         },
         "zh-Hans" : {
@@ -3032,37 +3032,37 @@
         }
       }
     },
-    "From 12:00, holders of an East Early Entry ticket also enter from the West and South side." : {
+    "From 12:00, everyone enters from the West and South side. You cannot re-enter from the East side." : {
       "comment" : "Profile > Notices for C109.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From 12:00, holders of an East Early Entry ticket also enter from the West and South side."
+            "value" : "From 12:00, everyone enters from the West and South side. You cannot re-enter from the East side."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "12:00以降は、東地区のアーリー入場チケットをお持ちの方も西南地区側から入場します。"
+            "value" : "12:00以降は、すべての方が西南地区側から入場します。東地区から再入場はできません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "12:00부터는 동 지구 조기 입장 티켓 소지자도 서남 지구 쪽에서 입장합니다."
+            "value" : "12:00부터는 모두 서남 지구 쪽에서 입장합니다. 동 지구에서는 재입장할 수 없습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "12:00起，持东区提前入场门票的参加者也从西南区一侧入场"
+            "value" : "12:00起，所有参加者都从西南区一侧入场；离场后不能从东区再次入场"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "12:00起，持東區提前入場門票的參加者也從西南區一側入場"
+            "value" : "12:00起，所有參加者都從西南區一側入場；離場後不能從東區再次入場"
           }
         }
       }
@@ -3135,37 +3135,37 @@
         }
       }
     },
-    "No reception. Join the East or the West waiting line. The committee asks you to arrive at 07:00 or later. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30." : {
+    "No reception. Join the East or the West waiting line. From 12:00, enter from the West and South side. Exchange an e-ticket at the QR Ticket Exchange: next to Kokusai-tenjijo Station from 08:00 to 12:30, then at the Entrance Plaza." : {
       "comment" : "Profile > Tickets and Entry: under AM Entry.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No reception. Join the East or the West waiting line. The committee asks you to arrive at 07:00 or later. Exchange an e-ticket at the QR Ticket Exchange next to Kokusai-tenjijo Station, 08:00 to 12:30."
+            "value" : "No reception. Join the East or the West waiting line. From 12:00, enter from the West and South side. Exchange an e-ticket at the QR Ticket Exchange: next to Kokusai-tenjijo Station from 08:00 to 12:30, then at the Entrance Plaza."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付はありません。東または西の待機列に並んでください。来場の目安は07:00以降です。電子チケットは、国際展示場駅横のQRチケット引換所（08:00〜12:30）で引き換えてください。"
+            "value" : "受付はありません。東または西の待機列に並んでください。12:00以降は西南地区側から入場してください。電子チケットは、08:00〜12:30は国際展示場駅横のQRチケット引換所、12:30以降はエントランスプラザで引き換えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 없습니다. 동 또는 서 대기열에 줄을 서 주세요. 준비회는 07:00 이후 도착을 권장합니다. 전자 티켓은 국제전시장역 옆 QR 티켓 교환소(08:00–12:30)에서 교환해 주세요."
+            "value" : "접수는 없습니다. 동 또는 서 대기열에 줄을 서 주세요. 12:00부터는 서남 지구 쪽에서 입장해 주세요. 전자 티켓은 08:00–12:30에는 국제전시장역 옆 QR 티켓 교환소에서, 12:30부터는 입구 플라자에서 교환합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无需办理受理手续，请到东或西等候队列排队，筹备会建议07:00以后到场；电子票请在国际展示场站旁的 QR 换票处（08:00〜12:30）兑换"
+            "value" : "无需办理受理手续，请到东或西等候队列排队；12:00起请从西南区一侧入场；电子票08:00〜12:30在国际展示场站旁的 QR 换票处兑换，12:30起改在入口广场兑换"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無需辦理受理手續，請到東或西等候隊列排隊，籌備會建議07:00以後到場；電子票請在國際展示場站旁的 QR 換票處（08:00〜12:30）兌換"
+            "value" : "無需辦理受理手續，請到東或西等候隊列排隊；12:00起請從西南區一側入場；電子票08:00〜12:30在國際展示場站旁的 QR 換票處兌換，12:30起改在入口廣場兌換"
           }
         }
       }
@@ -3484,107 +3484,107 @@
         }
       }
     },
-    "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area until entry to the halls starts." : {
+    "Reception and changing at the TFT Building: slot A from 08:00 to 09:30, slot B from 09:30 to 11:00. Bring the original of your passport or of a photo ID issued by a Japanese public authority. After changing, wait in the Garden cosplay area until entry to the halls starts." : {
       "comment" : "Profile > Tickets and Entry: under Changing Room Early Entry.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reception at the TFT Building changing room: slot A from 08:00, slot B from 09:30. After changing, wait in the Garden cosplay area until entry to the halls starts."
+            "value" : "Reception and changing at the TFT Building: slot A from 08:00 to 09:30, slot B from 09:30 to 11:00. Bring the original of your passport or of a photo ID issued by a Japanese public authority. After changing, wait in the Garden cosplay area until entry to the halls starts."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付はTFTビルの更衣室で、A枠は08:00から、B枠は09:30からです。着替えたあとは、ホールへの入場が始まるまで庭園コスプレエリアで待機します。"
+            "value" : "受付と着替えはTFTビルの更衣室で、A枠は08:00から09:30まで、B枠は09:30から11:00までです。パスポート、または日本の公的機関が発行した顔写真付き身分証明書の原本をお持ちください。着替えたあとは、ホールへの入場が始まるまで庭園コスプレエリアで待機します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 TFT 빌딩 탈의실에서 하며, A타임은 08:00부터, B타임은 09:30부터입니다. 갈아입은 뒤에는 홀 입장이 시작될 때까지 정원 코스프레 구역에서 대기합니다."
+            "value" : "접수와 환복은 TFT 빌딩 탈의실에서 하며, A타임은 08:00부터 09:30까지, B타임은 09:30부터 11:00까지입니다. 여권 또는 일본 공공기관이 발행한 사진이 있는 신분증의 원본을 가져와 주세요. 갈아입은 뒤에는 홀 입장이 시작될 때까지 정원 코스프레 구역에서 대기합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 TFT 大楼更衣室受理：A 时段08:00起，B 时段09:30起；换装后在庭园 Cosplay 区域等候，直到展馆开始入场"
+            "value" : "在 TFT 大楼更衣室受理并换装：A 时段为08:00至09:30，B 时段为09:30至11:00；请携带护照或日本公共机构签发的带照片身份证件的原件；换装后在庭园 Cosplay 区域等候，直到展馆开始入场"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 TFT 大樓更衣室受理：A 時段08:00起，B 時段09:30起；換裝後在庭園 Cosplay 區域等候，直到展館開始入場"
+            "value" : "在 TFT 大樓更衣室受理並換裝：A 時段為08:00至09:30，B 時段為09:30至11:00；請攜帶護照或日本公家機關核發的附照片身分證件正本；換裝後在庭園 Cosplay 區域等候，直到展館開始入場"
           }
         }
       }
     },
-    "Reception from 08:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband and your photo ID is checked. From 12:00, enter from the West and South side." : {
+    "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side." : {
       "comment" : "Profile > Tickets and Entry: under Early Entry (East).",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reception from 08:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband and your photo ID is checked. From 12:00, enter from the West and South side."
+            "value" : "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付は08:00から、東駐車場の東地区受付で行います。チケットをリストバンドに交換し、顔写真付きの本人確認書類を確認します。12:00以降は西南地区側から入場してください。"
+            "value" : "受付は08:00〜10:00に、東駐車場の東地区受付で行います。チケットをリストバンドに交換します。パスポート、または日本の公的機関が発行した顔写真付き身分証明書の原本をお持ちください。12:00以降は西南地区側から入場してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 08:00부터 동 주차장의 동 지구 접수처에서 합니다. 티켓을 리스트밴드로 교환하며, 사진이 있는 신분증을 확인합니다. 12:00부터는 서남 지구 쪽에서 입장해 주세요."
+            "value" : "접수는 08:00–10:00에 동 주차장의 동 지구 접수처에서 합니다. 티켓을 리스트밴드로 교환합니다. 여권 또는 일본 공공기관이 발행한 사진이 있는 신분증의 원본을 가져와 주세요. 12:00부터는 서남 지구 쪽에서 입장해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "08:00起在东停车场的东区入场处受理，届时将门票换成手环，并查验带照片的身份证件；12:00起请从西南区一侧入场"
+            "value" : "08:00〜10:00在东停车场的东区入场处受理，届时将门票换成手环；请携带护照或日本公共机构签发的带照片身份证件的原件；12:00起请从西南区一侧入场"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "08:00起在東停車場的東區入場處受理，屆時將門票換成手環，並查驗附照片的身分證件；12:00起請從西南區一側入場"
+            "value" : "08:00〜10:00在東停車場的東區入場處受理，屆時將門票換成手環；請攜帶護照或日本公家機關核發的附照片身分證件正本；12:00起請從西南區一側入場"
           }
         }
       }
     },
-    "Reception from 08:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband and your photo ID is checked." : {
+    "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority." : {
       "comment" : "Profile > Tickets and Entry: under Early Entry (West/South).",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reception from 08:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband and your photo ID is checked."
+            "value" : "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受付は08:00から、エントランスプラザ2階の西南地区受付で行います。チケットをリストバンドに交換し、顔写真付きの本人確認書類を確認します。"
+            "value" : "受付は08:00〜10:00に、エントランスプラザ2階の西南地区受付で行います。チケットをリストバンドに交換します。パスポート、または日本の公的機関が発行した顔写真付き身分証明書の原本をお持ちください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "접수는 08:00부터 입구 플라자 2층의 서남 지구 접수처에서 합니다. 티켓을 리스트밴드로 교환하며, 사진이 있는 신분증을 확인합니다."
+            "value" : "접수는 08:00–10:00에 입구 플라자 2층의 서남 지구 접수처에서 합니다. 티켓을 리스트밴드로 교환합니다. 여권 또는 일본 공공기관이 발행한 사진이 있는 신분증의 원본을 가져와 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "08:00起在入口广场2层的西南区入场处受理，届时将门票换成手环，并查验带照片的身份证件"
+            "value" : "08:00〜10:00在入口广场2层的西南区入场处受理，届时将门票换成手环；请携带护照或日本公共机构签发的带照片身份证件的原件"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "08:00起在入口廣場2樓的西南區入場處受理，屆時將門票換成手環，並查驗附照片的身分證件"
+            "value" : "08:00〜10:00在入口廣場2樓的西南區入場處受理，屆時將門票換成手環；請攜帶護照或日本公家機關核發的附照片身分證件正本"
           }
         }
       }
@@ -12587,37 +12587,37 @@
         }
       }
     },
-    "Your ticket is exchanged for a wristband. Have your photo ID ready." : {
+    "Your ticket is exchanged for a wristband. Have your original passport or Japanese public photo ID ready." : {
       "comment" : "Body of the Early Entry reception notification.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ticket is exchanged for a wristband. Have your photo ID ready."
+            "value" : "Your ticket is exchanged for a wristband. Have your original passport or Japanese public photo ID ready."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チケットをリストバンドに交換します。顔写真付きの本人確認書類を準備してください。"
+            "value" : "チケットをリストバンドに交換します。パスポートまたは日本の公的な顔写真付き身分証明書の原本を準備してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "티켓을 리스트밴드로 교환합니다. 사진이 있는 신분증을 준비해 주세요."
+            "value" : "티켓을 리스트밴드로 교환합니다. 여권 또는 일본의 공적 사진 신분증 원본을 준비해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "届时将门票换成手环，请备好带照片的身份证件"
+            "value" : "届时将门票换成手环，请备好护照或日本官方带照片身份证件的原件"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "屆時將門票換成手環，請備妥附照片的身分證件"
+            "value" : "屆時將門票換成手環，請備妥護照或日本官方附照片身分證件正本"
           }
         }
       }

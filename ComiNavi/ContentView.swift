@@ -152,6 +152,7 @@ struct ContentView: View {
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
+                ComiketReminderRefresher.shared.refreshLayer()
                 catalogLibrary.refreshEventsIfStale()
             }
         }

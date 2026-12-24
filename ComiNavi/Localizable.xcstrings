@@ -5336,7 +5336,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입장하려면 티켓 또는 손목 밴드가 필요합니다. 당일 판매는 오후 입장 리스트밴드만 가능합니다."
+            "value" : "입장하려면 티켓 또는 리스트밴드가 필요합니다. 당일 판매는 오후 입장 리스트밴드만 가능합니다."
           }
         },
         "zh-Hans" : {
@@ -15694,13 +15694,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请备好门票、腕带和带照片的身份证件"
+            "value" : "请备好门票、手环和带照片的身份证件"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請備妥門票、腕帶與附照片的身分證件"
+            "value" : "請備妥門票、手環與附照片的身分證件"
           }
         }
       }

@@ -40,7 +40,7 @@ enum ComiketReminderKind: String, CaseIterable, Identifiable, Sendable {
     var notificationDetail: String {
         switch self {
         case .reception:
-            String(localized: "Your ticket is exchanged for a wristband. Have your photo ID ready.", table: "Profile")
+            String(localized: "Your ticket is exchanged for a wristband. Have your original passport or Japanese public photo ID ready.", table: "Profile")
         case .earlyEntry:
             String(localized: "Keep your ticket, wristband, and photo ID ready.")
         case .amEntry:
@@ -198,10 +198,14 @@ struct SystemComiketNotificationScheduler: ComiketNotificationScheduling {
 
     func replaceOwnedRequests(with requests: [ComiketReminderRequest]) async throws {
         let center = UNUserNotificationCenter.current()
-        let ownedIdentifiers = await center.pendingNotificationRequests()
+        // A request that is added again replaces the one with its identifier,
+        // so only the others are removed. An alert that stays wanted is then
+        // never missing, also when an add fails.
+        let wanted = Set(requests.map(\.identifier))
+        let obsolete = await center.pendingNotificationRequests()
             .map(\.identifier)
-            .filter { $0.hasPrefix(Self.requestPrefix) }
-        center.removePendingNotificationRequests(withIdentifiers: ownedIdentifiers)
+            .filter { $0.hasPrefix(Self.requestPrefix) && !wanted.contains($0) }
+        center.removePendingNotificationRequests(withIdentifiers: obsolete)
 
         for reminder in requests {
             try await center.add(Self.notificationRequest(for: reminder))
@@ -227,6 +231,10 @@ struct SystemComiketNotificationScheduler: ComiketNotificationScheduling {
             from: reminder.fireDate
         )
         components.timeZone = calendar.timeZone
+        // Without it the system reads the year in the calendar of the device.
+        // With the Japanese or the Buddhist calendar, 2026 is then another
+        // year and the alert never comes.
+        components.calendar = calendar
         let trigger = UNCalendarNotificationTrigger(
             dateMatching: components,
             repeats: false
@@ -561,9 +569,17 @@ final class ComiketReminderRefresher {
         isStarted = true
         if let edition = ComiketToolboxEdition.current(forEventNumber: nil, now: now) {
             store.load(comiketNo: edition.eventNumber)
-            Task { await store.refresh(comiketNo: edition.eventNumber) }
         }
+        refreshLayer(store: store, now: now)
         observe(store: store, now: now)
+    }
+
+    /// Asks the service for the layer of the Comiket that the reminders are
+    /// for. Also on each return to the foreground: iOS keeps the app in memory
+    /// for days, and the open catalog can be another Comiket's.
+    func refreshLayer(store: EventLayerStore = .shared, now: Date = EventClock.now) {
+        guard isStarted, let edition = ComiketToolboxEdition.current(forEventNumber: nil, now: now) else { return }
+        Task { await store.refresh(comiketNo: edition.eventNumber) }
     }
 
     /// The refresh that is running or ran last, for a test to wait for.

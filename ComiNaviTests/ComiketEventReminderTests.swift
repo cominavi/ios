@@ -299,6 +299,10 @@ final class ComiketEventReminderTests: XCTestCase {
         XCTAssertEqual(request.content.interruptionLevel, .timeSensitive)
         XCTAssertEqual(request.content.sound, .default)
         XCTAssertEqual(trigger.dateComponents.timeZone?.identifier, "Asia/Tokyo")
+        // A device with the Japanese or the Buddhist calendar reads the year
+        // in its own calendar when the trigger names none.
+        XCTAssertEqual(trigger.dateComponents.calendar?.identifier, .gregorian)
+        XCTAssertEqual(trigger.dateComponents.year, 2026)
         XCTAssertEqual(trigger.dateComponents.hour, 10)
         XCTAssertEqual(trigger.dateComponents.minute, 15)
         XCTAssertFalse(trigger.repeats)
@@ -432,7 +436,7 @@ final class ComiketEventReminderTests: XCTestCase {
             fetcher: EventLayerFetcher(origin: URL(string: "https://cominavi.test")!) { request in
                 await service.waitUntilOpen()
                 let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (served, response)
+                return (await service.served ?? served, response)
             },
             files: EventLayerFiles(cacheDirectory: cache, bundle: .main)
         )
@@ -458,6 +462,16 @@ final class ComiketEventReminderTests: XCTestCase {
         XCTAssertEqual(moved.map(\.fireDate).first, try date("2026-12-29T03:45:00Z"))
         XCTAssertEqual(moved.map(\.identifier), atLaunch.map(\.identifier))
         XCTAssertEqual(layers.layer(comiketNo: 109)?.ticket(id: "pm")?.entryTime, "13:00")
+
+        // The app stays in memory. On a return to the foreground the service
+        // has another time.
+        await refresher.settle()
+        await service.serve(try ToolboxEventLayerFixture.data(entryTimes: ["pm": "13:30"]))
+        refresher.refreshLayer(store: layers, now: now)
+        await scheduler.waitForReplacements(3)
+        let movedAgain = await scheduler.latestRequests()
+        XCTAssertEqual(movedAgain.map(\.fireDate).first, try date("2026-12-29T04:15:00Z"))
+        XCTAssertEqual(movedAgain.map(\.identifier), atLaunch.map(\.identifier))
     }
 
     func testDeniedPermissionDoesNotEnableReminder() async throws {
@@ -655,6 +669,12 @@ private actor ReminderSchedulerSpy: ComiketNotificationScheduling {
 private actor ServiceGate {
     private var isOpen = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// What the service sends in place of its first answer.
+    private(set) var served: Data?
+
+    func serve(_ data: Data) {
+        served = data
+    }
 
     func waitUntilOpen() async {
         guard !isOpen else { return }
