@@ -19,7 +19,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         /// start from the first-run day. The day persists, so otherwise each
         /// launch starts where the previous one left it. The record that
         /// today's day was shown goes with it, so a launch on an event date
-        /// (`-cominavi-scenario-date`) shows that day every time.
+        /// (`-cominavi-scenario-date`, from 05:00) shows that day every time.
         private static func forgetDemoUIChoices() {
             let defaults = UserDefaults.standard
             for key in defaults.dictionaryRepresentation().keys

@@ -56,14 +56,18 @@ final class CatalogTodaysDayTests: XCTestCase {
         let library = makeLibrary()
         library.rememberSelectedDay(3, forEventNumber: 109, availableDayIndices: [1, 2, 3])
 
-        for moment in ["2026-12-24T12:00:00+09:00", "2026-12-28T23:59:59+09:00", "2027-01-01T00:00:00+09:00"] {
+        for moment in [
+            "2026-12-24T12:00:00+09:00", "2026-12-28T23:59:59+09:00",
+            "2026-12-29T00:00:00+09:00", "2026-12-29T04:59:59+09:00",
+            "2027-01-01T00:00:00+09:00",
+        ] {
             try clock.set(moment)
             XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), moment)
             XCTAssertEqual(library.dayToOpen(forEventNumber: 109, days: Self.c109), 3, moment)
         }
         XCTAssertNil(
             defaults.object(forKey: Self.takenKey(109)),
-            "A date outside the event writes nothing"
+            "A time outside the event's days writes nothing"
         )
 
         // The day before did not use up Day 1.
