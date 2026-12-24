@@ -7,12 +7,19 @@ import SwiftUI
 @MainActor
 struct ProfileLogoutCoordinator {
     let revokeSession: () async throws -> Void
+    /// The logout request can take 30 seconds. A return to the app sends it
+    /// again, and a person can sign in before the first answer arrives. The
+    /// local data then belongs to the new session.
+    let isSignedInAgain: () async -> Bool
     let clearLocalUserData: () async -> Void
 
-    func perform() async throws {
+    /// Returns whether the local data was cleared.
+    func perform() async throws -> Bool {
         try await revokeSession()
         try Task.checkCancellation()
+        guard await !isSignedInAgain() else { return false }
         await clearLocalUserData()
+        return true
     }
 }
 
@@ -26,13 +33,14 @@ enum ProfileSessionActions {
         let service = AppData.profileAccountService
         let coordinator = ProfileLogoutCoordinator(
             revokeSession: { try await service.revokeSession() },
+            isSignedInAgain: { await AppData.hasStoredSession() },
             clearLocalUserData: {
                 await AppData.clearSharedPlanUserData()
                 profileStore.clear()
                 XCircleSearch.resetAll()
             }
         )
-        try await coordinator.perform()
+        guard try await coordinator.perform() else { return }
         withAnimation {
             AppData.userState.user = nil
             catalogLibrary.reset()

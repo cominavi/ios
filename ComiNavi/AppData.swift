@@ -62,6 +62,11 @@ enum AppData {
         return CominaviServiceClient.shared
     }
 
+    /// Whether this device holds a session, verified in this launch or not.
+    static func hasStoredSession() async -> Bool {
+        await profileService.storedUserProfile() != nil
+    }
+
     /// Sign out, account deletion, Circle.ms copying and the push device.
     static var profileAccountService: any ProfileAccountServicing {
         #if DEBUG
