@@ -577,13 +577,17 @@ struct EntryView: View {
                 revokeSession: {
                     try await CominaviServiceClient.shared.revokeSession()
                 },
+                isSignedInAgain: { await AppData.hasStoredSession() },
                 clearLocalUserData: {
                     await AppData.clearSharedPlanUserData()
                     profileStore.clear()
                 }
             )
             do {
-                try await coordinator.perform()
+                guard try await coordinator.perform() else {
+                    isResettingAfterCatalogError = false
+                    return
+                }
             } catch {
                 catalogResetIssue = error.localizedDescription
                 isResettingAfterCatalogError = false
