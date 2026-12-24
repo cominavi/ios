@@ -2399,7 +2399,7 @@ private actor AcknowledgedOperationRecorder {
     }
 }
 
-private struct StaticSharedPlanSyncAuthorizer: SharedPlanSyncRequestAuthorizing {
+struct StaticSharedPlanSyncAuthorizer: SharedPlanSyncRequestAuthorizing {
     func sharedPlanSyncWebSocketRequest(planID: String) async throws -> URLRequest {
         var request = URLRequest(url: try XCTUnwrap(URL(
             string: "wss://cominavi.net/api/v2/plans/\(planID)/sync"
@@ -2461,14 +2461,16 @@ private actor SequencedSharedPlanSyncConnector: SharedPlanSyncConnecting {
     }
 }
 
-private actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
+actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
     private var receivedQueue: [Data] = []
     private var receiveWaiters: [CheckedContinuation<Data, Error>] = []
     private var sentFrames: [Data] = []
     private var sentWaiters: [(Int, CheckedContinuation<[Data], Never>)] = []
     private var isClosed = false
+    private var receiveFailure: (any Error)?
     private(set) var closeCount = 0
     private var closeWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    private var closeGate: SharedPlanTestGate?
 
     var sentFrameCount: Int { sentFrames.count }
 
@@ -2482,13 +2484,24 @@ private actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
 
     func receive() async throws -> Data {
         if !receivedQueue.isEmpty { return receivedQueue.removeFirst() }
+        if let receiveFailure { throw receiveFailure }
         guard !isClosed else { throw CancellationError() }
         return try await withCheckedThrowingContinuation { continuation in
             receiveWaiters.append(continuation)
         }
     }
 
-    func close() {
+    /// The next close waits at `gate` before it ends, as a close that
+    /// takes time on a real connection.
+    func suspendNextClose(at gate: SharedPlanTestGate) {
+        closeGate = gate
+    }
+
+    func close() async {
+        if let gate = closeGate {
+            closeGate = nil
+            await gate.pass()
+        }
         closeCount += 1
         isClosed = true
         let waiters = receiveWaiters
@@ -2497,6 +2510,15 @@ private actor ScriptedSharedPlanSyncSocket: SharedPlanSyncSocket {
         let ready = closeWaiters.filter { closeCount >= $0.0 }
         closeWaiters.removeAll { closeCount >= $0.0 }
         ready.forEach { $0.1.resume() }
+    }
+
+    /// The transport drops: the receive in flight and every later one fail
+    /// with `error`, as a lost connection does in production.
+    func failReceive(with error: any Error) {
+        receiveFailure = error
+        let waiters = receiveWaiters
+        receiveWaiters.removeAll()
+        waiters.forEach { $0.resume(throwing: error) }
     }
 
     func enqueue(_ data: Data) {
