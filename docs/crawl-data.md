@@ -40,7 +40,9 @@ bonuses. The labels come from the service, one post at a time
 (`GET /api/v2/events/{eventNumber}/posts/{postID}/shinagaki-analysis`), for
 every event that has an import, and are not bundled.
 
-- `ShinagakiAnalysisStore` asks only for the posts of the circle that is open,
+- `ShinagakiAnalysisStore` asks for the posts of the circle that is open. On
+  Wi-Fi, `FavoriteItemLists` also asks for those of the open Comiket's
+  favorites, one after the other, at most 100 in half an hour. The store
   keeps each answer in Application Support (`ShinagakiAnalyses`, at most 1,000
   files) and asks again after five minutes with the `ETag`. Without a label,
   after an error or without a network, the card shows what it has, or nothing.

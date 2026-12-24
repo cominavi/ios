@@ -282,6 +282,39 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertEqual(try files(), ["109-7.json"])
     }
 
+    // MARK: Favorites ahead of the visit
+
+    func testStoreAheadAsksOnlyForWhatIsMissingUpToTheLimit() async throws {
+        let service = StubService(try [1, 2, 3].map { .answer(try body(postID: "\($0)", name: "a"), etag: nil) })
+        let clock = Clock(at: 1_000)
+        let store = store(service, clock: clock)
+        await store.storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 2)
+        XCTAssertEqual(try files(), ["109-1.json", "109-2.json"])
+        clock.advance(by: ShinagakiAnalysisStore.freshInterval)
+        await store.storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 2)
+        XCTAssertEqual(service.requests.count, 3)
+        XCTAssertEqual(try files(), ["109-1.json", "109-2.json", "109-3.json"])
+    }
+
+    func testStoreAheadStopsAtAFailureAndBeforeTheFirstImport() async throws {
+        let failing = StubService([.status(503)])
+        await store(failing).storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 9)
+        XCTAssertEqual(failing.requests.count, 1)
+
+        let empty = StubService([.answer(Data(#"{"eventNumber":109,"postID":"1","revision":"none"}"#.utf8), etag: nil)])
+        await store(empty).storeAhead(eventNumber: 109, postIDs: ["1", "2", "3"], limit: 9)
+        XCTAssertEqual(empty.requests.count, 1)
+    }
+
+    @MainActor
+    func testFavoritesAreStoredAtMostOnceInAnInterval() {
+        let last = Date(timeIntervalSince1970: 10_000)
+        XCTAssertTrue(FavoriteItemLists.isDue(lastRun: nil, now: last))
+        XCTAssertFalse(FavoriteItemLists.isDue(lastRun: last, now: last.addingTimeInterval(FavoriteItemLists.runInterval - 1)))
+        XCTAssertTrue(FavoriteItemLists.isDue(lastRun: last, now: last.addingTimeInterval(FavoriteItemLists.runInterval)))
+        XCTAssertTrue(FavoriteItemLists.isDue(lastRun: last, now: last.addingTimeInterval(-60)))
+    }
+
     // MARK: Rows
 
     @MainActor
