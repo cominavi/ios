@@ -309,7 +309,67 @@ final class ShinagakiAnalysisTests: XCTestCase {
         }
     }
 
+    /// A list that arrives for a card above the visible part of the page
+    /// adds its height without moving what the person reads.
+    @MainActor
+    func testLateListAboveTheScreenDoesNotMoveThePage() throws {
+        let section = CircleShinagakiSectionView()
+        let posts = ["1", "2", "3"].map(post)
+        section.update(posts: posts, itemLists: [:])
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        section.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(section)
+        NSLayoutConstraint.activate([
+            section.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            section.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            section.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            section.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            section.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        let window = UIWindow(frame: scroll.frame)
+        window.addSubview(scroll)
+        window.isHidden = false
+        window.layoutIfNeeded()
+
+        let last = try XCTUnwrap(section.descendants.first { $0.accessibilityIdentifier == "shinagaki-post-text-3" })
+        scroll.contentOffset.y = scroll.contentSize.height - scroll.bounds.height
+        window.layoutIfNeeded()
+        let height = scroll.contentSize.height
+        let position = last.convert(CGPoint.zero, to: window).y
+
+        let list = try XCTUnwrap(self.list(products: [product("a", price: 500), product("b", price: 300)]))
+        section.update(posts: posts, itemLists: ["1": list])
+        window.layoutIfNeeded()
+        XCTAssertGreaterThan(scroll.contentSize.height, height)
+        XCTAssertEqual(last.convert(CGPoint.zero, to: window).y, position, accuracy: 1)
+        XCTAssertNotNil(last.window, "the cards stay")
+
+        section.update(posts: posts, itemLists: [:])
+        window.layoutIfNeeded()
+        XCTAssertEqual(scroll.contentSize.height, height, accuracy: 1)
+        XCTAssertEqual(last.convert(CGPoint.zero, to: window).y, position, accuracy: 1)
+    }
+
     // MARK: Helpers
+
+    private func post(_ id: String) -> CatalogShinagakiPost {
+        CatalogShinagakiPost(
+            id: id,
+            postURL: URL(string: "https://x.com/circle/status/\(id)")!,
+            text: "One\nTwo\nThree",
+            createdAt: nil,
+            authorHandle: "circle",
+            authorName: nil,
+            authorBio: nil,
+            authorProfileImageURL: nil,
+            media: [],
+            tags: [],
+            postConfidence: .high,
+            placementConfidence: .high,
+            matchScore: 100,
+            matchReasons: []
+        )
+    }
 
     private func c108Records() throws -> [[String: Any]] {
         let bundle = Bundle(for: Self.self)

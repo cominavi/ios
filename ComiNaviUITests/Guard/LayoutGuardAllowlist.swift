@@ -87,6 +87,10 @@ enum LayoutGuardAllowlist {
             rule: .truncated, states: ["C"], element: "#shinagaki-post-text-", other: nil,
             reason: "a long post clamps at four lines under a More toggle (CircleShinagakiSectionView)"
         ),
+        Entry(
+            rule: .brokenWord, states: ["C"], element: "#shinagaki-items-", other: nil,
+            reason: "item names from a circle's own list: long katakana compounds wrap where the system breaks them (CircleItemListView)"
+        ),
     ]
 
     /// The plan names of the debug scenarios.

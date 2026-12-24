@@ -120,12 +120,14 @@ extension UIView {
     }
 }
 
-/// One item or set: the name with a "New" mark, what a set contains and
-/// what comes with it, and the price at the trailing edge. At accessibility
-/// sizes the price goes under the text. One accessibility element.
+/// One item or set: the name with a "New" mark and the price at the trailing
+/// edge, and under them what a set contains and what comes with it. At
+/// accessibility sizes the price goes under the name. One accessibility
+/// element.
 @MainActor
 private final class CircleItemRow: UIView {
-    private let row = UIStackView()
+    /// The name and the price.
+    private let title = UIStackView()
 
     init(item: ShinagakiItemList.Item) {
         super.init(frame: .zero)
@@ -135,36 +137,35 @@ private final class CircleItemRow: UIView {
         let details = Self.details(of: item)
 
         let nameLabel = Self.label(font: .textStyle(.subheadline), color: .label)
-        nameLabel.attributedText = Self.title(name, mark: item.isNew ? new : nil)
-        let texts = UIStackView(arrangedSubviews: [nameLabel])
-        texts.axis = .vertical
-        texts.alignment = .fill
-        texts.spacing = Spacing.xxSmall
-        for detail in details {
-            let label = Self.label(font: .textStyle(.footnote), color: .secondaryLabel)
-            label.attributedText = NSAttributedString(
-                string: detail,
-                attributes: Self.attributes(for: detail, font: .textStyle(.footnote), color: .secondaryLabel)
-            )
-            texts.addArrangedSubview(label)
-        }
-        row.addArrangedSubview(texts)
+        nameLabel.attributedText = Self.marked(name, with: item.isNew ? new : nil)
+        title.addArrangedSubview(nameLabel)
         if let price {
             let priceLabel = Self.label(font: .textStyle(.subheadline, weight: .semibold, monospacedDigits: true), color: .label)
             priceLabel.text = price
             priceLabel.numberOfLines = 1
             priceLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
             priceLabel.setContentHuggingPriority(.required, for: .horizontal)
-            row.addArrangedSubview(priceLabel)
+            title.addArrangedSubview(priceLabel)
         }
-        row.spacing = Spacing.medium
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
+        let column = UIStackView(arrangedSubviews: [title])
+        column.axis = .vertical
+        column.alignment = .fill
+        column.spacing = Spacing.xxSmall
+        for detail in details {
+            let label = Self.label(font: .textStyle(.footnote), color: .secondaryLabel)
+            label.attributedText = NSAttributedString(
+                string: detail,
+                attributes: Self.attributes(for: detail, font: .textStyle(.footnote), color: .secondaryLabel)
+            )
+            column.addArrangedSubview(label)
+        }
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
         NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: topAnchor),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            column.topAnchor.constraint(equalTo: topAnchor),
+            column.bottomAnchor.constraint(equalTo: bottomAnchor),
+            column.leadingAnchor.constraint(equalTo: leadingAnchor),
+            column.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: CircleItemRow, _) in
@@ -184,9 +185,9 @@ private final class CircleItemRow: UIView {
 
     private func updateAxis() {
         let isLarge = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        row.axis = isLarge ? .vertical : .horizontal
-        row.alignment = isLarge ? .leading : .firstBaseline
-        row.spacing = isLarge ? Spacing.xxSmall : Spacing.medium
+        title.axis = isLarge ? .vertical : .horizontal
+        title.alignment = isLarge ? .leading : .firstBaseline
+        title.spacing = isLarge ? Spacing.xxSmall : Spacing.medium
     }
 
     private static func label(font: UIFont, color: UIColor) -> UILabel {
@@ -199,15 +200,15 @@ private final class CircleItemRow: UIView {
     }
 
     /// The name, and the mark joined to its last word.
-    private static func title(_ name: String, mark: String?) -> NSAttributedString {
-        let title = NSMutableAttributedString(string: name, attributes: attributes(for: name, font: .textStyle(.subheadline), color: .label))
+    private static func marked(_ name: String, with mark: String?) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: name, attributes: attributes(for: name, font: .textStyle(.subheadline), color: .label))
         if let mark {
-            title.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + NonBreaking.unit(mark), attributes: [
+            text.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + NonBreaking.unit(mark), attributes: [
                 .font: UIFont.textStyle(.caption1, weight: .semibold),
                 .foregroundColor: UIColor(named: "AccentColor") ?? .tintColor,
             ]))
         }
-        return title
+        return text
     }
 
     /// Japanese names keep Japanese glyphs and line breaks in every app
