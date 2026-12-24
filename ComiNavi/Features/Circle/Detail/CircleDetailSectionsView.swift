@@ -12,6 +12,8 @@ struct CircleDetailSectionsContent {
     /// Public reports that the circle will not attend; the notice shows the
     /// first.
     var withdrawal: [CatalogAttendanceClaim]
+    /// The post that says the circle attends, when it has no item list post.
+    var attendancePost: CatalogAttendanceClaim?
     /// The item list posts.
     var shinagaki: [CatalogShinagakiPost]
     /// The items read from the posts' pictures, by post.
@@ -19,8 +21,14 @@ struct CircleDetailSectionsContent {
     /// Shows a post's match confidence sheet.
     var onShowConfidence: (CatalogShinagakiPost) -> Void
     var about: CircleDetailAbout?
-    var showsEmptyState: Bool
+    var hasLoadedDetails: Bool
     var onShowDataSources: () -> Void
+
+    /// True once details have loaded and the circle has no tags, post or
+    /// About text, so the page explains the gap instead of ending blank.
+    var showsEmptyState: Bool {
+        hasLoadedDetails && tags.isEmpty && shinagaki.isEmpty && attendancePost == nil && about == nil
+    }
 }
 
 /// The About section's text: the publication, the description, the memo.
@@ -49,6 +57,7 @@ final class CircleDetailSectionsView: UIView {
     private var tags: CircleDetailTagsSection?
     private var userPlan: CircleFavoriteSettingsSection?
     private var withdrawal: CircleWithdrawalNoticeView?
+    private var attendancePost: CircleAttendancePostSection?
     private var shinagaki: CircleShinagakiSectionView?
     private var about: CircleDetailAboutSection?
     private var emptyState: UIInlineBanner?
@@ -102,6 +111,12 @@ final class CircleDetailSectionsView: UIView {
         }
         let claim = section(\.withdrawal, shows: !content.withdrawal.isEmpty, make: CircleWithdrawalNoticeView.init)
         if let first = content.withdrawal.first { claim?.update(first) }
+        let attendance = section(
+            \.attendancePost,
+            shows: content.attendancePost != nil,
+            make: CircleAttendancePostSection.init
+        )
+        if let post = content.attendancePost { attendance?.update(post) }
         if let shinagaki = section(\.shinagaki, shows: !content.shinagaki.isEmpty, make: {
             let view = CircleShinagakiSectionView()
             view.wrapEnvironment = wrapEnvironment
@@ -137,8 +152,8 @@ final class CircleDetailSectionsView: UIView {
             self[keyPath: slot] = view
             // The order of the sections; the ones not yet built are nil.
             let order: [UIView?] = [
-                sharedPlans.view, tags, userPlan, withdrawal, shinagaki,
-                about, emptyState, dataSources,
+                sharedPlans.view, tags, userPlan, withdrawal, attendancePost,
+                shinagaki, about, emptyState, dataSources,
             ]
             let index = order.compactMap(\.self).firstIndex(of: view) ?? stack.arrangedSubviews.count
             stack.insertArrangedSubview(view, at: index)

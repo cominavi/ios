@@ -7,7 +7,7 @@ states are shot again with the UIKit versions on, and
 `Scripts/uikit-baseline/compare` checks them pixel by pixel.
 
 - The states are declared in Swift: `ComiNaviUITests/Baseline/BaselineMapStates.swift`
-  (M01–M45) and `BaselineCircleStates.swift` (C01–C35).
+  (M01–M45) and `BaselineCircleStates.swift` (C01–C36).
 - Profile, its pages and sheets (U01–U47), and the screens before the app
   (A01–A07: sign-in, the Explore onboarding, the catalog's loading and
   failure surfaces) are in `BaselineProfileStates.swift`. They are not part of
@@ -286,6 +286,7 @@ Mask `none` unless stated.
 | C33-circle-item-list | after C18 | drag until `shinagaki-items-note-182000000000000001` (the end of the first post's items); settle 2 s | | yes |
 | C34-circle-item-list-folded | after C18 | drag until `shinagaki-items-note-182000000000000002` (thirty items, eight shown); settle 2 s | | yes |
 | C35-circle-item-list-unfolded | after C34 | tap `shinagaki-items-expand-*`, drag until it ("Show less") again; settle 2 s | | yes |
+| C36-circle-attendance-post | circle signed-in 9743 +enrich | drag until `circle-attendance-post-link`; settle 2 s | | yes |
 
 ## Adding or changing a state
 

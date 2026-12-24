@@ -318,6 +318,12 @@ enum BaselineCircleStates {
             mask: .none, settle: scrolled, layoutSensitive: true,
             note: "The end of the thirty items and Show less"
         ),
+        BaselineState(
+            "C36-circle-attendance-post", .circleEnrichment, .launch(circle("signed-in", 9743, enrichment: true)),
+            steps: [.scrollUntilVisible(.id("circle-attendance-post-link"))],
+            mask: .none, settle: scrolled, layoutSensitive: true,
+            note: "Only a post that says the circle attends: its text and link, no empty state"
+        ),
     ]
 
     /// Hook G: held details and a failed cut.

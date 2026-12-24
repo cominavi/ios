@@ -48,6 +48,8 @@ final class UILucideLabel: UIView {
             view.topAnchor.constraint(equalTo: topAnchor).withPriority(.defaultLow).isActive = true
             view.bottomAnchor.constraint(equalTo: bottomAnchor).withPriority(.defaultLow).isActive = true
         }
+        // Over those two, so they never make the title taller than its text.
+        label.setContentHuggingPriority(.defaultLow + 1, for: .vertical)
         isAccessibilityElement = true
         accessibilityTraits = .staticText
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UILucideLabel, _) in
@@ -92,7 +94,7 @@ final class UILucideLabel: UIView {
     }
 
     /// The glyph and the gap after it, which do not shrink.
-    var fixedWidth: CGFloat { Self.iconDimension + Spacing.small }
+    private var fixedWidth: CGFloat { Self.iconDimension + Spacing.small }
 
     /// The size at most `size.width` wide; the title wraps to fit.
     override func sizeThatFits(_ size: CGSize) -> CGSize {
@@ -212,9 +214,6 @@ final class UITertiaryLinkButton: UIControl {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
     }
-
-    /// The glyph and the gap after it, which do not shrink.
-    var fixedWidth: CGFloat { content.fixedWidth }
 
     /// The size at most `size.width` wide: the title wraps, 8 pt above and
     /// below it, at least 44 pt tall.
