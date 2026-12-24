@@ -306,6 +306,33 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
         XCTAssertFalse(model.isPerformingAction)
     }
 
+    /// On a slow network the person confirms Remove a second time. The
+    /// service would refuse a second removal of the same person.
+    func testAnActionConfirmedTwiceIsSentOnce() async {
+        let store = ManagementStoreStub(plan: makePlan())
+        let model = SharedPlanManagementModel(
+            planID: planID,
+            features: SharedPlanPresentationFeatures(writesEnabled: true)
+        )
+        model.synchronize(from: store)
+        let gate = ManagementTestGate()
+        store.administrativeGate = gate
+        let first = Task { @MainActor in
+            await model.performConfirmed(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await gate.waitUntilEntered()
+        let second = Task { @MainActor in
+            await model.performConfirmed(.revokeMember(userID: userB, displayName: "Editor"), using: store)
+        }
+        await Task.yield()
+        await gate.open()
+        await first.value
+        await second.value
+
+        XCTAssertEqual(store.administrativeActions, ["revoke:\(userB)"])
+        XCTAssertNil(model.actionIssue)
+    }
+
     func testOwnerActionsAndQuarantineRecoveryUseStoreAuthority() async {
         let store = ManagementStoreStub(plan: makePlan())
         let quarantinedID = UUID()

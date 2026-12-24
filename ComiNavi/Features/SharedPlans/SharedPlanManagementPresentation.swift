@@ -414,7 +414,28 @@ final class SharedPlanManagementModel {
         using service: any SharedPlanManagementServicing
     ) async {
         await waitForRunningAction()
+        // Confirmed twice, or reached by another action meanwhile: the
+        // service refuses the second request, and the plan would say that a
+        // change did not arrive.
+        guard !isDoneOrOnItsWay(action, using: service) else { return }
         await perform(action, using: service)
+    }
+
+    private func isDoneOrOnItsWay(
+        _ action: SharedPlanAdministrativeAction,
+        using service: any SharedPlanManagementServicing
+    ) -> Bool {
+        let waiting = service.pendingRESTWrites.filter { $0.planID == planID }
+        switch action {
+        case let .revokeMember(userID, _):
+            return members.contains { $0.userID == userID && $0.membershipStatus == .removed }
+                || waiting.last { $0.targetUserID == userID }?.kind == .revokeMember
+        case let .revokeInvitation(invitationID):
+            return invitations.contains { $0.invitationID == invitationID && $0.revokedAt != nil }
+                || waiting.contains { $0.kind == .revokeInvitation && $0.invitationID == invitationID }
+        case .reinstateMember, .transferOwnership:
+            return false
+        }
     }
 
     /// Returns when no change is being sent.
