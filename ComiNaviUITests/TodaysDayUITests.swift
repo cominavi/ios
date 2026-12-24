@@ -39,6 +39,42 @@ final class TodaysDayUITests: XCTestCase {
         assertDay(1, in: app, "13 August is after the event")
     }
 
+    /// A circle page opens before 05:00 on Day 2. After 05:00 the person
+    /// comes back: the page stays, and Explore shows Day 2 when it closes.
+    @MainActor
+    func testTodaysDayWaitsForAnOpenCirclePage() throws {
+        let app = launchExplore(at: "2024-08-12T04:10")
+        assertDay(1, in: app, "Before 05:00 the app does not change the day")
+
+        let circle = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "explore-gallery-circle-")
+        ).firstMatch
+        XCTAssertTrue(circle.waitForExistence(timeout: 20))
+        circle.tap()
+        let page = app.descendants(matching: .any)["circle-detail-screen"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 20))
+        moveTheClockOneHour()
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "The circle page stays open")
+
+        app.buttons["BackButton"].firstMatch.tap()
+        assertDay(2, in: app, "Explore shows today's day when the page closes")
+    }
+
+    /// The app must run in the foreground to get this (`EventClock`).
+    private func moveTheClockOneHour() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("net.cominavi.scenario.clock.hour" as CFString),
+            nil,
+            nil,
+            true
+        )
+    }
+
     @MainActor
     private func launchExplore(at venueTime: String) -> XCUIApplication {
         let app = XCUIApplication.cominavi(

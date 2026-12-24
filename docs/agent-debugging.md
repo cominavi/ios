@@ -210,6 +210,13 @@ stay real.
 $S scenario summer-run plans -cominavi-scenario-date 2024-08-11T10:30   # Day 1, mid-morning
 ```
 
+To pass midnight or 05:00 without a wait, move the running app's clock one hour
+ahead. The app must be in the foreground:
+
+```sh
+xcrun simctl spawn <udid> notifyutil -p net.cominavi.scenario.clock.hour
+```
+
 `EventClock` (`ComiNavi/Configuration/EventClock.swift`) reads it, in Debug
 builds only.
 

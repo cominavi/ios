@@ -12,6 +12,7 @@ struct MapView: View {
     private let eventDaySelector: CatalogEventDayBanner?
     private let sharedLocationInbox: SharedLocationInbox?
     private let sharedPlanStore: SharedPlanStore?
+    private let todaysDayGate: TodaysDayGate?
 
     @MainActor
     init(
@@ -19,6 +20,7 @@ struct MapView: View {
         selectedDay: Binding<Int>,
         eventDaySelector: CatalogEventDayBanner? = nil,
         sharedLocationInbox: SharedLocationInbox = AppData.sharedLocationInbox,
+        todaysDayGate: TodaysDayGate? = nil,
         onboardingDefaults: UserDefaults = .standard
     ) {
         let sharedPlanStore = AppData.sharedPlanStore
@@ -46,6 +48,7 @@ struct MapView: View {
         self.eventDaySelector = eventDaySelector
         self.sharedLocationInbox = sharedLocationInbox
         self.sharedPlanStore = sharedPlanStore
+        self.todaysDayGate = todaysDayGate
     }
 
     @MainActor
@@ -63,6 +66,7 @@ struct MapView: View {
         eventDaySelector = nil
         sharedLocationInbox = nil
         sharedPlanStore = nil
+        todaysDayGate = nil
     }
 
     var body: some View {
@@ -143,6 +147,9 @@ struct MapView: View {
             if model.selectedDay != day {
                 model.select(day: day)
             }
+        }
+        .onChange(of: showsDetail, initial: true) { _, shows in
+            todaysDayGate?.setShowsDetail(shows, in: .map)
         }
         .onChange(of: model.selectedDay) { _, day in
             state.gpsSession?.venues = []
@@ -236,7 +243,10 @@ struct MapView: View {
         .sheet(
             isPresented: $state.showsWhereAmI,
             onDismiss: {
-                defer { state.locationBeforeManualPicker = nil }
+                defer {
+                    state.locationBeforeManualPicker = nil
+                    state.isChoosingLocation = false
+                }
                 if let locatedUser = model.locatedUser,
                     locatedUser != state.locationBeforeManualPicker
                 {
@@ -253,6 +263,14 @@ struct MapView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    /// The search or a sheet is open over the map, or one location sheet is
+    /// about to follow the other.
+    private var showsDetail: Bool {
+        model.selection != nil || model.isSearchPresented
+            || state.showsCurrentLocation || state.opensWhereAmIAfterSheet
+            || state.isChoosingLocation || state.showsDestinationPicker
     }
 
     private func openSettings() {

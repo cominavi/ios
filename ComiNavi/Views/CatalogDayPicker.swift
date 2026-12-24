@@ -1,6 +1,15 @@
 import SwiftUI
 
 enum CatalogDateFormatting {
+    /// The start of a catalog date in the time zone of `calendar`. Catalog
+    /// years are Gregorian. A phone with the Japanese calendar would read
+    /// 2026 as Reiwa 2026, and the Buddhist calendar as the year 1483.
+    static func date(of components: DateComponents, calendar: Calendar = .current) -> Date? {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian.date(from: components)
+    }
+
     static func abbreviated(
         for date: Date,
         relativeTo referenceDate: Date = .now,
@@ -143,7 +152,7 @@ struct CatalogEventDaySummary {
 
     var selectedDate: Date? {
         guard let day = days.first(where: { $0.dayIndex == selectedDay }) else { return nil }
-        return calendar.date(from: day.date)
+        return CatalogDateFormatting.date(of: day.date, calendar: calendar)
     }
 
     /// Past comes before Demo, so the compact fallback (the last status)
@@ -172,7 +181,9 @@ struct CatalogEventDaySummary {
     }
 
     private var isPastEvent: Bool {
-        guard let lastDate = days.compactMap({ calendar.date(from: $0.date) }).max() else {
+        guard let lastDate = days.compactMap({
+            CatalogDateFormatting.date(of: $0.date, calendar: calendar)
+        }).max() else {
             return false
         }
         return lastDate < calendar.startOfDay(for: referenceDate)
@@ -668,7 +679,7 @@ struct CatalogEventDaySheet: View {
     /// "Sunday, August 11, 2024", or "Sun, Aug 11, 2024" at accessibility
     /// sizes. The month and day never split across lines.
     private func formattedDate(_ day: UFDSchema.Day) -> String? {
-        guard let date = Calendar.current.date(from: day.date) else { return nil }
+        guard let date = CatalogDateFormatting.date(of: day.date) else { return nil }
         if dynamicTypeSize.isAccessibilitySize {
             return CatalogDateFormatting.protectingMonthDay(
                 in: date.formatted(CatalogDateFormatting.abbreviated(for: date)),

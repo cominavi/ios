@@ -30,8 +30,8 @@ struct ContentView: View {
     @State private var showsCatalogSettings = false
     @State private var exploreColumnWidth: CGFloat?
     @State private var sharedLocationRouting = SharedLocationRouting()
-    /// The scene has left the background since it was last active.
-    @State private var returnsFromBackground = false
+    @State private var foregroundReturn = ForegroundReturn()
+    @State private var todaysDayGate = TodaysDayGate()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -69,7 +69,8 @@ struct ContentView: View {
                         dataSource: circle,
                         selectedDay: $selectedDay,
                         eventDaySelector: eventDayBanner(for: circle),
-                        sharedLocationInbox: sharedLocationInbox
+                        sharedLocationInbox: sharedLocationInbox,
+                        todaysDayGate: todaysDayGate
                     )
                 }
             }
@@ -80,7 +81,11 @@ struct ContentView: View {
                 value: AppTab.explore
             ) {
                 catalogTab { circle in
-                    ExploreView(dataSource: circle, selectedDay: $selectedDay) {
+                    ExploreView(
+                        dataSource: circle,
+                        selectedDay: $selectedDay,
+                        todaysDayGate: todaysDayGate
+                    ) {
                         CatalogEventDayToolbarButton(
                             event: catalogLibrary.selectedEvent,
                             days: circle.comiket.days,
@@ -150,7 +155,7 @@ struct ContentView: View {
         // "Copy Automatically" also catches up when the app opens, a catalog
         // opens or the account is verified, not only when Profile is open.
         .onChange(of: scenePhase) { previous, phase in
-            if previous == .background { returnsFromBackground = true }
+            let isReturn = foregroundReturn.isReturn(from: previous, to: phase)
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
@@ -159,11 +164,15 @@ struct ContentView: View {
                 // Only a return to the app shows today's day. A moment under
                 // Control Centre or a system alert after midnight must not
                 // change the day that the person is looking at.
-                if returnsFromBackground {
-                    returnsFromBackground = false
-                    selectTodaysDay()
-                }
+                if isReturn { todaysDayGate.returnToApp(isDue: isTodaysDayDue) }
             }
+        }
+        .onChange(of: todaysDayGate.openings) { selectTodaysDay() }
+        .onChange(of: selection.wrappedValue, initial: true) { _, tab in
+            todaysDayGate.show(tab)
+        }
+        .onChange(of: showsCatalogSettings) { _, shows in
+            todaysDayGate.setShowsDaySheet(shows)
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
             if verified { CirclemsAutoCopy.shared.copyIfDue() }
@@ -188,10 +197,12 @@ struct ContentView: View {
                 // A day that a launch flag sets is not remembered.
                 guard MapUITestingHooks.shouldRemember(day: day) else { return }
             #endif
-            catalogLibrary.rememberSelectedDay(
+            // The choice also uses up today's day, which can be due in an
+            // app that stayed open, so the next return keeps the choice.
+            catalogLibrary.keepDayToday(
                 day,
                 forEventNumber: circle.comiket.number,
-                availableDayIndices: circle.comiket.days.map(\.dayIndex)
+                days: circle.comiket.days
             )
         }
         .onChange(of: sharedLocationInbox.pending?.id, initial: true) {
@@ -264,8 +275,17 @@ struct ContentView: View {
         }
     }
 
+    private var isTodaysDayDue: Bool {
+        guard let circle = readyDataSource else { return false }
+        return catalogLibrary.isTodaysDayDue(
+            forEventNumber: circle.comiket.number,
+            days: circle.comiket.days
+        )
+    }
+
     /// On an event day a return to the app shows today's day, once on that
-    /// date. A catalog that opens later gets it from `restoreRememberedDay`.
+    /// date, when `todaysDayGate` opens. A catalog that opens later gets it
+    /// from `restoreRememberedDay`.
     private func selectTodaysDay() {
         guard let circle = readyDataSource,
               let today = catalogLibrary.takeTodaysDay(
@@ -315,7 +335,8 @@ struct ContentView: View {
             trigger: trigger
         ) {
         case .show:
-            // The link's day wins over today's day for the rest of the date.
+            // The link's day wins over today's day until 05:00 on the next
+            // date, or until 05:00 the same morning for a link at night.
             // It is remembered here: at launch it can equal the day that
             // the view started with, and then the view reports no change.
             catalogLibrary.keepDayToday(
