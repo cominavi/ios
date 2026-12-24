@@ -50,6 +50,10 @@ enum CominaviServiceError: LocalizedError, Sendable {
             String(localized: "Circle.ms sign-in is still being completed. Please try again shortly.")
         case .invalidResponse:
             String(localized: "Something went wrong on ComiNavi's side. Please try again.")
+        case .server("invitation_unavailable", _, let status) where status >= 500:
+            // The service could not make a link. With a 4xx status, the same
+            // code is about a link that someone opened.
+            String(localized: "Something went wrong on ComiNavi's side. Please try again.")
         case .server(let code, _, _):
             Self.localizedDescription(forServiceCode: code)
         case .favoriteMutationRejected(_, let message, _):
@@ -78,6 +82,10 @@ enum CominaviServiceError: LocalizedError, Sendable {
             String(
                 localized: "This account isn't on the ComiNavi invite list. Sign in with Circle.ms instead."
             )
+        case "rate_limited":
+            // The limit counts requests by network address, so many people
+            // in one hall or on one carrier reach it together.
+            String(localized: "ComiNavi is busy right now. Wait a minute, then try again.", comment: "Error: the service got too many requests from this network, for example during sign-in")
         case "member_limit":
             String(localized: "This plan is full (\(SharedPlanInviteLink.memberLimit) people).", table: "SharedPlans", comment: "Footer when a plan has the most people it can hold")
         case "plan_membership_revoked":

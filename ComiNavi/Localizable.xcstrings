@@ -9558,6 +9558,35 @@
         }
       }
     },
+    "ComiNavi is busy right now. Wait a minute, then try again." : {
+      "comment" : "Error: the service got too many requests from this network, for example during sign-in",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ただいま混み合っています。1分ほど待ってから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 접속이 많습니다. 1분 정도 기다린 후 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前访问人数较多，请等一分钟后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前使用人數較多，請等一分鐘後再試"
+          }
+        }
+      }
+    },
     "ComiNavi is looking in Circle.ms for circles that are not in this plan yet." : {
       "localizations" : {
         "ja" : {

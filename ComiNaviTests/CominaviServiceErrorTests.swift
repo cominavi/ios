@@ -16,6 +16,7 @@ final class CominaviServiceErrorTests: XCTestCase {
         ("Plan not found.", nil),
         ("You can have up to 50 active plans for this Comiket.", nil),
         ("This invitation link is not valid.", nil),
+        ("ComiNavi is busy right now. Wait a minute, then try again.", nil),
         ("The invitation was created, but its link cannot be shown again for security. Create a new invitation.", nil),
         ("Something went wrong on ComiNavi's side. Please try again.", nil),
     ]
@@ -50,6 +51,9 @@ final class CominaviServiceErrorTests: XCTestCase {
             (server("plan_not_found", 404), SharedPlanError.planNotFound.localizedDescription),
             (server("active_plan_limit", 409), SharedPlanError.planLimitReached(comiketNo: 109).localizedDescription),
             (server("invitation_unavailable", 404), SharedPlanError.invalidInvite.localizedDescription),
+            // The service could not make a link: no link is wrong.
+            (server("invitation_unavailable", 503), general),
+            (server("rate_limited", 429), String(localized: "ComiNavi is busy right now. Wait a minute, then try again.")),
             (
                 .invitationTokenAlreadyReturned(message: serviceEnglish, invitationID: "i"),
                 SharedPlanError.invitationTokenAlreadyReturned(invitationID: "i").localizedDescription
