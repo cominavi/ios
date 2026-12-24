@@ -30,8 +30,7 @@ struct ContentView: View {
     @State private var showsCatalogSettings = false
     @State private var exploreColumnWidth: CGFloat?
     @State private var sharedLocationRouting = SharedLocationRouting()
-    /// The scene has left the background since it was last active.
-    @State private var returnsFromBackground = false
+    @State private var foregroundReturn = ForegroundReturn()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -150,7 +149,7 @@ struct ContentView: View {
         // "Copy Automatically" also catches up when the app opens, a catalog
         // opens or the account is verified, not only when Profile is open.
         .onChange(of: scenePhase) { previous, phase in
-            if previous == .background { returnsFromBackground = true }
+            let isReturn = foregroundReturn.isReturn(from: previous, to: phase)
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
@@ -158,10 +157,7 @@ struct ContentView: View {
                 // Only a return to the app shows today's day. A moment under
                 // Control Centre or a system alert after midnight must not
                 // change the day that the person is looking at.
-                if returnsFromBackground {
-                    returnsFromBackground = false
-                    selectTodaysDay()
-                }
+                if isReturn { selectTodaysDay() }
             }
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
@@ -187,10 +183,12 @@ struct ContentView: View {
                 // A day that a launch flag sets is not remembered.
                 guard MapUITestingHooks.shouldRemember(day: day) else { return }
             #endif
-            catalogLibrary.rememberSelectedDay(
+            // A day chosen after midnight in an open app uses up today's
+            // day too, so the next return does not replace the choice.
+            catalogLibrary.keepDayToday(
                 day,
                 forEventNumber: circle.comiket.number,
-                availableDayIndices: circle.comiket.days.map(\.dayIndex)
+                days: circle.comiket.days
             )
         }
         .onChange(of: sharedLocationInbox.pending?.id, initial: true) {

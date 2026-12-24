@@ -781,10 +781,12 @@ final class CatalogLibrary {
         return today
     }
 
-    /// Remembers `day` and uses up today's day without choosing it. A
-    /// shared location link shows its own day; a return to the app must not
-    /// then replace that day with today's.
+    /// Remembers `day` and uses up today's day without choosing it. The
+    /// person chose the day, or a shared location link shows it; a return to
+    /// the app must not then replace that day with today's. A day that the
+    /// catalog does not have, from a damaged link, uses up nothing.
     func keepDayToday(_ day: Int, forEventNumber eventNumber: Int, days: [UFDSchema.Day]) {
+        guard days.contains(where: { $0.dayIndex == day }) else { return }
         rememberSelectedDay(
             day,
             forEventNumber: eventNumber,

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 @testable import ComiNavi
 
@@ -201,6 +202,51 @@ final class CatalogTodaysDayTests: XCTestCase {
 
         try clock.set("2026-12-29T07:00:00+09:00")
         XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
+    }
+
+    func testADayThatTheCatalogDoesNotHaveUsesUpNothing() throws {
+        let library = makeLibrary()
+        library.rememberSelectedDay(1, forEventNumber: 109, availableDayIndices: [1, 2, 3])
+        try clock.set("2026-12-30T10:00:00+09:00")
+        library.keepDayToday(7, forEventNumber: 109, days: Self.c109)
+        XCTAssertNil(defaults.object(forKey: Self.takenKey(109)))
+        XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 2)
+    }
+
+    // MARK: A choice after midnight in an open app
+
+    func testAChoiceAfterMidnightStaysOnTheNextReturn() throws {
+        let library = makeLibrary()
+        try clock.set("2026-12-29T23:55:00+09:00")
+        XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
+
+        // The app stays open over midnight, and the person chooses Day 3.
+        try clock.set("2026-12-30T00:10:00+09:00")
+        library.keepDayToday(3, forEventNumber: 109, days: Self.c109)
+
+        // The phone locks and opens again.
+        XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
+        XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 3)
+    }
+
+    // MARK: A return to the app
+
+    func testOnlyALeaveToTheBackgroundMakesAReturn() {
+        var phases = ForegroundReturn()
+        // Launch, then Control Centre.
+        XCTAssertFalse(phases.isReturn(from: .inactive, to: .active))
+        XCTAssertFalse(phases.isReturn(from: .active, to: .inactive))
+        XCTAssertFalse(phases.isReturn(from: .inactive, to: .active))
+        // Home, then the app again. SwiftUI reports the phase between.
+        XCTAssertFalse(phases.isReturn(from: .active, to: .inactive))
+        XCTAssertFalse(phases.isReturn(from: .inactive, to: .background))
+        XCTAssertFalse(phases.isReturn(from: .background, to: .inactive))
+        XCTAssertTrue(phases.isReturn(from: .inactive, to: .active))
+        // Control Centre after the return.
+        XCTAssertFalse(phases.isReturn(from: .active, to: .inactive))
+        XCTAssertFalse(phases.isReturn(from: .inactive, to: .active))
+        // A report that joins the two changes.
+        XCTAssertTrue(phases.isReturn(from: .background, to: .active))
     }
 
     // MARK: Another Comiket
