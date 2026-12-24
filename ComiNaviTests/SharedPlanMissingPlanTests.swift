@@ -72,6 +72,33 @@ final class SharedPlanMissingPlanTests: XCTestCase {
         )
     }
 
+    /// The tab syncs its selected plan. An Inbox row selects another one,
+    /// and the first plan can still be on its way to this device then.
+    func testLeavingAPlanDuringItsFirstDownloadShowsNoError() async throws {
+        let persistence = InMemorySharedPlanPersistence()
+        await makeStore(
+            ScenarioSharedPlanServer(scenario: .team, restLatency: .zero),
+            persistence: persistence
+        ).refresh()
+        let (requests, started) = AsyncStream<String>.makeStream()
+        // Slower than any test, so the download ends only by the cancel.
+        let slow = ScenarioSharedPlanServer(
+            scenario: .team,
+            restLatency: .seconds(3_600),
+            requestStarted: { started.yield($0) }
+        )
+        let store = makeStore(slow, persistence: persistence)
+        await store.load()
+        XCTAssertTrue(store.plans.contains { $0.id == self.planB })
+
+        let hold = Task { await store.holdSync(planID: planB) }
+        for await request in requests where request.hasPrefix("fetchSyncBootstrap") { break }
+        hold.cancel()
+        await hold.value
+
+        XCTAssertNil(store.issueMessage)
+    }
+
     /// The test host runs in English, so the other languages are read from
     /// the app's compiled catalogs.
     func testBothToastsAreTranslated() throws {
@@ -87,9 +114,12 @@ final class SharedPlanMissingPlanTests: XCTestCase {
         }
     }
 
-    private func makeStore(_ server: ScenarioSharedPlanServer) -> SharedPlanStore {
+    private func makeStore(
+        _ server: ScenarioSharedPlanServer,
+        persistence: InMemorySharedPlanPersistence = InMemorySharedPlanPersistence()
+    ) -> SharedPlanStore {
         SharedPlanStore(
-            persistence: InMemorySharedPlanPersistence(),
+            persistence: persistence,
             remote: server,
             syncRequestAuthorizer: server,
             syncConnector: server,
