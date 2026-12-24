@@ -8,9 +8,8 @@ import XCTest
 /// Guards for two app-wide policies: what a diagnostics event may carry, and
 /// how the power policy hears about Low Power Mode.
 final class AppPolicyGuardTests: XCTestCase {
-    /// The Sentry SDK records request URLs by itself. The words of a path say
-    /// which request it was; an invitation token or an ID must not leave.
-    func testRecordedURLsKeepNoTokenAndNoIdentifier() {
+    /// The words of a path say which request it was. Its variable parts go.
+    func testRecordedURLsKeepOnlyTheirRoute() {
         let account = "0123456789abcdef0123456789abcdef"
         let plan = "9b2f6f0e-5a0c-4c43-9e55-0d9a3f6f2c11"
         let cases = [
@@ -29,6 +28,9 @@ final class AppPolicyGuardTests: XCTestCase {
              "https://example.com/callback"),
             ("GET https://cominavi.net/api/v2/plans/\(plan)",
              "GET https://cominavi.net/api/v2/plans/{id}"),
+            ("https://api1.circle.ms/WebCatalog/GetCircle/?wcid=123",
+             "https://api1.circle.ms/WebCatalog/GetCircle/"),
+            ("https://notcircle.ms/WebCatalog", "https://notcircle.ms/{id}"),
             ("Favorite sync started", "Favorite sync started"),
         ]
         for (recorded, expected) in cases {
@@ -36,7 +38,7 @@ final class AppPolicyGuardTests: XCTestCase {
         }
     }
 
-    func testBreadcrumbsSpansAndEventsLoseTheTokenOfARecordedRequest() throws {
+    func testBreadcrumbsSpansAndEventsKeepOnlyTheRouteOfARequest() throws {
         let url = "https://cominavi.net/api/v2/invitations/tokenSECRET1"
         let requestData: [String: Any] = [
             "url": url,
@@ -54,8 +56,17 @@ final class AppPolicyGuardTests: XCTestCase {
         XCTAssertEqual(cleanBreadcrumb.data?["status_code"] as? Int, 200)
         XCTAssertEqual(cleanBreadcrumb.data?["method"] as? String, "GET")
 
-        // `redact(_: Span)` writes exactly this result back to the span.
-        XCTAssertFalse(String(describing: DiagnosticURLs.redacted(requestData)).contains("SECRET"))
+        let span = SentrySDK.startTransaction(name: "test", operation: "http.client")
+        span.spanDescription = "GET \(url)"
+        for (key, value) in requestData { span.setData(value: value, key: key) }
+        XCTAssertTrue(String(describing: span.data).contains("SECRET"))
+        let cleanSpan = DiagnosticURLs.redact(span)
+        XCTAssertFalse(String(describing: cleanSpan.data).contains("SECRET"))
+        XCTAssertEqual(cleanSpan.data["status_code"] as? Int, 200)
+        XCTAssertEqual(
+            cleanSpan.spanDescription,
+            "GET https://cominavi.net/api/v2/invitations/{id}"
+        )
 
         let event = Event(level: .error)
         let request = SentryRequest()
@@ -63,7 +74,12 @@ final class AppPolicyGuardTests: XCTestCase {
         request.queryString = "code=SECRET"
         request.fragment = "SECRET"
         event.request = request
-        event.exceptions = [Exception(value: "Failed: \(url)", type: "HTTPClientError")]
+        let exception = Exception(value: "Failed: \(url)", type: "HTTPClientError")
+        let mechanism = Mechanism(type: "NSError")
+        mechanism.desc = "Failed: \(url)"
+        mechanism.data = ["NSErrorFailingURLStringKey": url]
+        exception.mechanism = mechanism
+        event.exceptions = [exception]
         event.context = [
             "user info": ["NSErrorFailingURLStringKey": url, "nested": ["urls": [url]]],
             "response": ["status_code": 500],

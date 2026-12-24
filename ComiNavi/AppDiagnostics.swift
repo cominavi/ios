@@ -1,30 +1,34 @@
 import Foundation
 import Sentry
 
-/// Takes identifiers out of the URLs that the Sentry SDK records by itself:
-/// breadcrumbs, network spans and failed requests. A path can contain an
-/// invitation token, a plan ID or an account ID.
+/// Keeps the route of a URL that a diagnostic records and removes its
+/// variable parts.
 enum DiagnosticURLs {
     private static let identifier = "{id}"
     private static let queryKeys: Set<String> = ["http.query", "http.fragment"]
-    /// An invitation token follows these. It is short and can look like a
+    /// The part after these is always variable, also when it looks like a
     /// word. The second one is also the host of `cominavi://join/…`.
-    private static let tokenParents: Set<Substring> = ["invitations", "join"]
+    private static let variableParents: Set<Substring> = ["invitations", "join"]
 
     /// Keeps the words, versions and Comiket numbers of each URL path. All
     /// other parts of the path, the query and the fragment go away.
     static func redacted(_ text: String) -> String {
         text.replacing(#/([A-Za-z][A-Za-z0-9+.\-]*://)([^/?#\s]*)([^?#\s]*)([?#]\S*)?/#) { match in
-            var parent = match.output.2
+            let host = match.output.2
+            // Circle.ms routes such as `WebCatalog/GetCircle`. They have
+            // their IDs in the query.
+            let isCirclems = host == "circle.ms" || host.hasSuffix(".circle.ms")
+            var parent = host
             let path = match.output.3.split(separator: "/", omittingEmptySubsequences: false)
                 .map { part -> String in
                     guard !part.isEmpty else { return "" }
                     defer { parent = part }
-                    let isPlain = !tokenParents.contains(parent)
-                        && part.wholeMatch(of: #/v\d+|c?\d{1,4}|[a-z]+(-[a-z]+)*/#) != nil
+                    let isPlain = !variableParents.contains(parent)
+                        && (part.wholeMatch(of: #/v\d+|c?\d{1,4}|[a-z]+(-[a-z]+)*/#) != nil
+                            || isCirclems && part.wholeMatch(of: #/[A-Za-z]+/#) != nil)
                     return isPlain ? String(part) : identifier
                 }
-            return "\(match.output.1)\(match.output.2)\(path.joined(separator: "/"))"
+            return "\(match.output.1)\(host)\(path.joined(separator: "/"))"
         }
     }
 
@@ -56,6 +60,10 @@ enum DiagnosticURLs {
         event.context = event.context?.mapValues(redacted)
         for exception in event.exceptions ?? [] {
             exception.value = redacted(exception.value)
+            if let mechanism = exception.mechanism {
+                mechanism.desc = mechanism.desc.map(redacted)
+                mechanism.data = mechanism.data.map(redacted)
+            }
         }
         return event
     }

@@ -4677,12 +4677,7 @@ actor CominaviServiceClient:
         // the same time. Only the first answer may clean up: a later one
         // would delete the session of a sign-in made in between.
         guard pendingLogout?.requestID == transaction.requestID else { return }
-        if let refusal {
-            // The account can still have live sessions and this phone's push
-            // registration on the service, so the drop leaves a trace.
-            AppDiagnostics.pendingLogoutRefused(code: refusal)
-        }
-        try await finishPendingLogout(transaction)
+        try await finishPendingLogout(transaction, refusal: refusal)
     }
 
     private func sendLogout(_ transaction: CominaviLogoutTransaction) async throws {
@@ -4745,7 +4740,10 @@ actor CominaviServiceClient:
         else { throw CominaviServiceError.invalidResponse }
     }
 
-    private func finishPendingLogout(_ transaction: CominaviLogoutTransaction) async throws {
+    private func finishPendingLogout(
+        _ transaction: CominaviLogoutTransaction,
+        refusal: String?
+    ) async throws {
         // A server acknowledgement is not enough to clear the tombstone if a
         // protected provider flow could not yet be deleted. Replaying the same
         // command is safe and lets cleanup resume without restoring a session.
@@ -4767,6 +4765,11 @@ actor CominaviServiceClient:
         boundPublicUserID = nil
         authenticationStorageUnavailable = false
         requiresExplicitAuthentication = true
+        if let refusal {
+            // The account can still have live sessions and this phone's push
+            // registration on the service, so the drop leaves a trace.
+            AppDiagnostics.pendingLogoutRefused(code: refusal)
+        }
     }
 
     private func submitPendingAccountDeletion() async throws
