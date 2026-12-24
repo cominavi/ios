@@ -68,6 +68,18 @@ extension View {
     }
 }
 
+extension View {
+    /// Tells the model when this scroll view rests at its top, where a
+    /// waiting feed update can change the cards.
+    func reportsTopOfResults(to model: ExploreModel) -> some View {
+        onScrollPhaseChange { _, phase, context in
+            let geometry = context.geometry
+            let isAtTop = geometry.contentOffset.y + geometry.contentInsets.top <= 1
+            model.resultsDidMove(toTop: phase == .idle && isAtTop)
+        }
+    }
+}
+
 /// Tells the gate when a circle page, a search, the filter sheet or a large
 /// image is open. It is a modifier because it reads that state: read in the
 /// body of `ExploreView`, each open and close of a circle page would
@@ -250,6 +262,8 @@ struct ExploreView<EventDayHeader: View>: View {
             gate: todaysDayGate
         ))
         .onChange(of: model.layout) {
+            // The other layout starts at its top.
+            model.resultsDidMove(toTop: true)
             presentGalleryZoomOnboardingIfNeeded()
         }
         .featureOnboardingDialog(
@@ -1044,6 +1058,7 @@ private struct ExploreList<Header: View>: View {
                 }
             }
         }
+        .reportsTopOfResults(to: model)
         .accessibilityIdentifier("explore-list")
         .sheet(item: $lightboxController.presentation) { presentation in
             ShinagakiLightbox(presentation: presentation)

@@ -56,6 +56,7 @@ struct ExploreTagPage: View {
                         }
                     }
                 }
+                .reportsTopOfResults(to: model)
             }
         }
         .navigationTitle("#\(tag)")

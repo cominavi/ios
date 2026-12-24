@@ -397,6 +397,17 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 scheduleNeighbourPrefetch()
                 return
             }
+            // The same circles in the same places, but a card can have a new
+            // item list. It keeps its old cover until the new one is decoded.
+            let cardsChanged = collectionView.indexPathsForVisibleItems.contains {
+                circles.indices.contains($0.item) && parent.circles.indices.contains($0.item)
+                    && circles[$0.item].enrichment != parent.circles[$0.item].enrichment
+            }
+            circles = parent.circles
+            if cardsChanged {
+                needsVisibleReconfigure = true
+                scheduleNeighbourPrefetch()
+            }
             if needsMetricsUpdate {
                 needsMetricsUpdate = false
                 layout.invalidateMetrics()
@@ -1978,9 +1989,21 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             applyPendingUpdatesIfResting()
             scheduleNeighbourPrefetch()
+            reportRest()
         }
 
         // MARK: Scrolling
+
+        private var isAtTop: Bool {
+            guard let collectionView else { return true }
+            return collectionView.contentOffset.y + collectionView.adjustedContentInset.top <= 1
+        }
+
+        /// Tells the model where the grid rests: at the top a feed update
+        /// that waits can change the cards.
+        private func reportRest() {
+            parent.model.resultsDidMove(toTop: isAtTop)
+        }
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
             // The covers wait for the scroll to end; the cells built ahead
@@ -1988,6 +2011,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             neighbourPrefetch?.cancel()
             neighbourPrefetch = nil
             ExploreGalleryCardViewPool.shared.stopFilling()
+            parent.model.resultsDidMove(toTop: false)
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -1995,20 +2019,27 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             // inside UIKit's scroll observers (`zoomOffset`), whose time is
             // otherwise UIKit's.
             probeTime("didScroll") { followScrollWithWarmCells() }
+            // VoiceOver and the keyboard scroll without a drag.
+            if parent.model.isAtTopOfResults, !isAtTop {
+                parent.model.resultsDidMove(toTop: false)
+            }
         }
 
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
             if !decelerate {
                 scheduleNeighbourPrefetch()
+                reportRest()
             }
         }
 
         func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
             scheduleNeighbourPrefetch()
+            reportRest()
         }
 
         func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
             scheduleNeighbourPrefetch()
+            reportRest()
         }
 
         private func stopDisplayLink() {

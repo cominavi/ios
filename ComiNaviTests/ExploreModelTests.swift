@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
 @testable import ComiNavi
@@ -1286,6 +1287,242 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertFalse(model.discoveryTerms.isEmpty)
     }
 
+    // MARK: A feed generation that arrives after the first load
+
+    func testFirstInstallFillsExploreWhenTheDownloadEnds() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        XCTAssertEqual(model.shinagakiCircleCount, 0)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
+
+        feed.store([1: menu("a"), 3: menu("c")])
+        try await waitUntil { model.shinagakiCircleCount == 2 }
+
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
+        XCTAssertEqual(model.visibleCircles.map(\.hasShinagaki), [true, false, true])
+        XCTAssertEqual(model.highConfidenceShinagakiCircleCount, 2)
+    }
+
+    func testNewGenerationChangesAnOpenListInPlace() async throws {
+        let feed = FeedStub([1: menu("old")])
+        let model = await makeFeedModel(feed, circles: [1: menu("old")])
+        model.resultsDidMove(toTop: false)
+
+        feed.store([1: menu("new"), 2: menu("b")])
+        try await waitUntil { model.visibleCircles[1].hasShinagaki }
+
+        XCTAssertFalse(model.hasPendingFeedUpdate)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
+        XCTAssertEqual(
+            model.visibleCircles.map { $0.enrichment?.posts.map(\.id) },
+            [["new"], ["b"], nil]
+        )
+    }
+
+    func testNewGenerationChangesTheCoversOfTheOpenGalleryInPlace() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        func update(_ id: Int) throws -> CatalogCircleEnrichment {
+            try makeEnrichment(
+                postID: "\(id)", handle: "circle", text: "Item list", date: Date(timeIntervalSince1970: 100),
+                postConfidence: .high, placementConfidence: .high,
+                media: [CatalogShinagakiMedia(
+                    kind: .photo, url: XCTUnwrap(URL(string: "http://127.0.0.1:1/\(id).jpg")), previewURL: nil
+                )]
+            )
+        }
+        /// Puts a decoded cover in the model at every size that a card can
+        /// ask for: a card is not always a whole number of points wide.
+        func store(_ cover: ExploreDecodedCover, circleID: Int, _ enrichment: CatalogCircleEnrichment?) throws {
+            var circle = try XCTUnwrap(model.visibleCircles.first { $0.id == circleID })
+            circle.enrichment = enrichment
+            for width in 1...1_300 {
+                let whole = ExploreLayoutMetrics.artworkPixelSize(width: CGFloat(width), displayScale: 1)
+                for height in [whole.height - 1, whole.height] {
+                    let size = ExploreArtworkPixelSize(width: width, height: height)
+                    model.storeDecodedCover(
+                        cover, forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
+                    )
+                }
+            }
+        }
+        // The new cover of circle 1 is decoded. The one of circle 2 is not.
+        let oldCover1 = makeCover(.red), newCover1 = makeCover(.blue), oldCover2 = makeCover(.green)
+        try store(oldCover1, circleID: 1, nil)
+        try store(newCover1, circleID: 1, update(1))
+        try store(oldCover2, circleID: 2, nil)
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = UIHostingController(rootView: FeedGallery(model: model))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await waitUntil { shows(oldCover1, in: window.layer) && shows(oldCover2, in: window.layer) }
+
+        try feed.store([1: update(1), 2: update(2)])
+        try await waitUntil { shows(newCover1, in: window.layer) }
+
+        XCTAssertFalse(shows(oldCover1, in: window.layer))
+        XCTAssertTrue(shows(oldCover2, in: window.layer), "A card lost its cover before the new one was decoded")
+    }
+
+    private func makeCover(_ color: UIColor) -> ExploreDecodedCover {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 2, height: 2)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            color.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        return ExploreDecodedCover(image: image, source: .circle)
+    }
+
+    private func shows(_ cover: ExploreDecodedCover, in layer: CALayer) -> Bool {
+        if let contents = layer.contents as AnyObject?, contents === cover.image.cgImage { return true }
+        return (layer.sublayers ?? []).contains { shows(cover, in: $0) }
+    }
+
+    func testNewGenerationWithAFilterWaitsUntilTheTop() async throws {
+        let feed = FeedStub([1: menu("a"), 2: menu("b")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a"), 2: menu("b")])
+        model.shinagakiFilter = .available
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
+        model.resultsDidMove(toTop: false)
+
+        // Circle 1 leaves the results and circle 3 comes into them.
+        feed.store([2: menu("b"), 3: menu("c")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2, 3])
+        XCTAssertEqual(model.shinagakiFilter, .available)
+        XCTAssertFalse(model.hasPendingFeedUpdate)
+    }
+
+    func testNewGenerationWithASearchTextWaitsAndKeepsTheText() async throws {
+        let feed = FeedStub([1: menu("a", text: "keychain")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a", text: "keychain")])
+        model.searchQuery = "keychain"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+        model.resultsDidMove(toTop: false)
+
+        feed.store([1: menu("a", text: "keychain"), 3: menu("c", text: "keychain")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 3])
+        XCTAssertEqual(model.searchQuery, "keychain")
+    }
+
+    func testAFilterChangeDuringASearchFindsTheWaitingTexts() async throws {
+        let feed = FeedStub([1: menu("a", text: "keychain")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a", text: "keychain")])
+        model.searchQuery = "keychain"
+        await model.waitForSearch()
+        model.resultsDidMove(toTop: false)
+        feed.store([1: menu("a", text: "keychain"), 3: menu("c", text: "keychain")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+
+        model.shinagakiFilter = .available
+
+        XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 3])
+    }
+
+    func testAnEmptySearchResultFillsAtOnce() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        model.searchQuery = "keychain"
+        await model.waitForSearch()
+        XCTAssertTrue(model.visibleCircles.isEmpty)
+
+        feed.store([2: menu("b", text: "keychain")])
+        try await waitUntil { model.visibleCircles.map(\.id) == [2] }
+    }
+
+    func testASortChangeShowsAWaitingGeneration() async throws {
+        let feed = FeedStub([1: menu("a")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a")])
+        model.shinagakiFilter = .available
+        model.resultsDidMove(toTop: false)
+        feed.store([1: menu("a"), 2: menu("b")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+
+        model.sort = .latestShinagaki
+
+        XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 2])
+        XCTAssertFalse(model.hasPendingFeedUpdate)
+    }
+
+    /// The filter gives another circle, so its card is new in the gallery.
+    func testAGenerationThatArrivesInAnotherTabIsThereOnReturnToTheTop() async throws {
+        let feed = FeedStub([1: menu("a")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a")])
+        model.shinagakiFilter = .available
+        let tabs = FeedTabs.Selection()
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = UIHostingController(rootView: FeedTabs(model: model, selection: tabs))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await waitUntil { cardIDs(in: window) == [1] }
+
+        tabs.tab = 1
+        try await waitUntil { cardIDs(in: window).isEmpty }
+        feed.store([1: menu("a"), 2: menu("b")])
+        try await waitUntil { model.visibleCircles.map(\.id) == [1, 2] }
+        tabs.tab = 0
+
+        try await waitUntil { cardIDs(in: window) == [1, 2] }
+    }
+
+    /// The circles whose cards are on screen in the window.
+    private func cardIDs(in window: UIWindow) -> Set<Int> {
+        func views(in view: UIView) -> [UIView] { [view] + view.subviews.flatMap(views) }
+        return Set(views(in: window).compactMap { $0 as? UICollectionView }
+            .filter { $0.window != nil }
+            .flatMap(\.visibleCells).filter { $0.alpha > 0 }
+            .compactMap { $0.accessibilityIdentifier?.split(separator: "-").last.flatMap { Int($0) } })
+    }
+
+    func testAGenerationWithTheShownContentsDropsTheWaitingOne() async throws {
+        let feed = FeedStub([1: menu("a")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a")])
+        model.shinagakiFilter = .available
+        model.resultsDidMove(toTop: false)
+        feed.store([2: menu("b")])
+        try await waitUntil { model.hasPendingFeedUpdate }
+
+        feed.store([1: menu("a")])
+        try await waitUntil { !model.hasPendingFeedUpdate }
+
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+    }
+
+    func testNewTagsWaitUntilTheTop() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        model.resultsDidMove(toTop: false)
+
+        let tag = CatalogEnrichmentTag(
+            termID: "cute", canonicalLabel: "Cute", kind: nil, provenance: [],
+            matchedAlias: nil, evidenceLine: nil, mediaPath: nil, score: 1
+        )
+        feed.store([1: CatalogCircleEnrichment(posts: [], attendanceClaims: [], tags: [tag])])
+        try await waitUntil { model.hasPendingFeedUpdate }
+        XCTAssertTrue(model.tagFacets.isEmpty)
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(model.tagFacets.map(\.name), ["Cute"])
+    }
+
     func testCircleQueryDecodesDocumentedPaginationAndFlexibleIdentifiers() throws {
         let response = try JSONDecoder().decode(
             CirclemsAPI.CircleQueryResponse.self,
@@ -1399,6 +1636,32 @@ final class ExploreModelTests: XCTestCase {
                 tags: ["Robots"]
             ),
         ]
+    }
+
+    /// Three circles on day 1, with these item lists at the first load.
+    private func makeFeedModel(
+        _ feed: FeedStub,
+        circles enrichments: [Int: CatalogCircleEnrichment] = [:]
+    ) async -> ExploreModel {
+        let model = ExploreModel(
+            circles: (1...3).map {
+                makeExploreCircle(
+                    id: $0, day: 1, genreID: 10, name: "Circle \($0)", penName: "Artist",
+                    description: "Description", tags: [], enrichment: enrichments[$0]
+                )
+            },
+            selectedDay: 1,
+            feedSource: feed.source
+        )
+        await model.load()
+        return model
+    }
+
+    private func menu(_ id: String, text: String = "Item list") -> CatalogCircleEnrichment {
+        makeEnrichment(
+            postID: id, handle: "circle", text: text, date: Date(timeIntervalSince1970: 100),
+            postConfidence: .high, placementConfidence: .high
+        )
     }
 
     private func makeExploreCircle(
@@ -1587,5 +1850,58 @@ final class ExploreModelTests: XCTestCase {
             width: try XCTUnwrap(properties[kCGImagePropertyPixelWidth] as? Int),
             height: try XCTUnwrap(properties[kCGImagePropertyPixelHeight] as? Int)
         )
+    }
+}
+
+/// The stored feed of a test: `store` is a download that stored a generation.
+@MainActor
+private final class FeedStub {
+    private var enrichments: [Int: CatalogCircleEnrichment]
+    private let generations: AsyncStream<Int>
+    private let continuation: AsyncStream<Int>.Continuation
+    private var generation = 0
+
+    init(_ enrichments: [Int: CatalogCircleEnrichment] = [:]) {
+        self.enrichments = enrichments
+        (generations, continuation) = AsyncStream.makeStream(of: Int.self)
+    }
+
+    var source: ExploreFeedSource {
+        ExploreFeedSource(generations: { self.generations }, enrichments: { self.enrichments })
+    }
+
+    func store(_ enrichments: [Int: CatalogCircleEnrichment]) {
+        self.enrichments = enrichments
+        generation += 1
+        continuation.yield(generation)
+    }
+}
+
+private struct FeedGallery: View {
+    let model: ExploreModel
+
+    var body: some View {
+        ExploreGalleryCollection(
+            circles: model.visibleCircles, model: model, favoriteColorLabels: [:],
+            onSelect: { _ in }, onLongPress: { _ in }, headerLayoutVersion: 0
+        ) { EmptyView() }
+    }
+}
+
+private struct FeedTabs: View {
+    @MainActor
+    @Observable
+    final class Selection {
+        var tab = 0
+    }
+
+    let model: ExploreModel
+    @Bindable var selection: Selection
+
+    var body: some View {
+        TabView(selection: $selection.tab) {
+            Tab("Explore", systemImage: "square.grid.2x2", value: 0) { FeedGallery(model: model) }
+            Tab("Other", systemImage: "map", value: 1) { Text("Other") }
+        }
     }
 }

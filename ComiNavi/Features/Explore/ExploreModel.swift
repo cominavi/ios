@@ -281,6 +281,22 @@ struct ExploreCircle: Identifiable {
         )
     }
 
+    /// The item lists of all spaces of one card. Two spaces of one circle
+    /// often share a post.
+    static func enrichment(
+        of memberCircles: [CirclemsDataSchema.ComiketCircleWC],
+        in enrichments: [Int: CatalogCircleEnrichment]
+    ) -> CatalogCircleEnrichment? {
+        let memberEnrichments = memberCircles.compactMap { enrichments[$0.id] }
+        guard !memberEnrichments.isEmpty else { return nil }
+        var seen: Set<String> = []
+        return CatalogCircleEnrichment(
+            posts: memberEnrichments.flatMap(\.posts).filter { seen.insert($0.id).inserted },
+            attendanceClaims: memberEnrichments.flatMap(\.attendanceClaims),
+            tags: memberEnrichments.flatMap(\.tags)
+        )
+    }
+
     var preferredCoverURLs: [URL] {
         guard let enrichment else { return [] }
 
@@ -341,6 +357,12 @@ private struct ExploreSearchDocument: Sendable {
     let circleID: Int
     let primaryText: String
     let ocrText: String
+
+    init(circle: ExploreCircle) {
+        circleID = circle.id
+        primaryText = JapaneseSearchNormalizer.normalize(circle.searchableText)
+        ocrText = JapaneseSearchNormalizer.normalize(circle.ocrSearchableText)
+    }
 }
 
 private struct ExploreSearchResult: Sendable {
@@ -389,6 +411,51 @@ private enum ExploreSearchEngine {
     }
 }
 
+/// Where Explore gets the item lists that arrive after its first load.
+@MainActor
+struct ExploreFeedSource {
+    /// A value for each new generation that a download stores.
+    let generations: () async -> AsyncStream<Int>?
+    /// The stored item lists by catalog circle ID. It starts no request.
+    let enrichments: () async -> [Int: CatalogCircleEnrichment]
+}
+
+/// All circles with the item lists of a later generation, made off the main
+/// thread and ready to show.
+private struct ExploreFeedUpdate: Sendable {
+    let circles: [ExploreCircle]
+    let searchDocuments: [ExploreSearchDocument]
+    let changesTags: Bool
+
+    /// Nil when no circle changes. `searchDocuments` has one document for
+    /// each circle, in the same order.
+    init?(
+        circles: [ExploreCircle],
+        searchDocuments: [ExploreSearchDocument],
+        enrichments: [Int: CatalogCircleEnrichment]
+    ) {
+        var newCircles = circles
+        var newDocuments = searchDocuments
+        var changesCircles = false
+        var changesTags = false
+        for index in circles.indices {
+            let enrichment = ExploreCircle.enrichment(
+                of: circles[index].circles, in: enrichments
+            )
+            guard enrichment != circles[index].enrichment else { continue }
+            changesCircles = true
+            newCircles[index].enrichment = enrichment
+            newCircles[index].tags = enrichment?.tagLabels ?? []
+            if newCircles[index].tags != circles[index].tags { changesTags = true }
+            newDocuments[index] = ExploreSearchDocument(circle: newCircles[index])
+        }
+        guard changesCircles else { return nil }
+        self.circles = newCircles
+        self.searchDocuments = newDocuments
+        self.changesTags = changesTags
+    }
+}
+
 @MainActor
 @Observable
 final class ExploreModel {
@@ -432,13 +499,13 @@ final class ExploreModel {
     var discoveryMatchMode: ExploreDiscoveryMatchMode = .any {
         didSet {
             guard discoveryMatchMode != oldValue else { return }
-            recomputeVisibleCircles()
+            recomputeVisibleCirclesAfterFilterChange()
         }
     }
     var sort: ExploreSort = .catalog {
         didSet {
             guard sort != oldValue else { return }
-            recomputeVisibleCircles()
+            recomputeVisibleCirclesAfterFilterChange()
         }
     }
     var shinagakiFilter: ExploreShinagakiFilter = .all {
@@ -501,6 +568,14 @@ final class ExploreModel {
     @ObservationIgnored private let fixedTag: String?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var bookmarkUpdatesTask: Task<Void, Never>?
+    @ObservationIgnored private let feedSource: ExploreFeedSource?
+    @ObservationIgnored private var feedTask: Task<Void, Never>?
+    /// A later generation that would add, remove or move cards while the
+    /// attendee is in the middle of the results. It waits for
+    /// `showPendingFeedUpdate()`.
+    @ObservationIgnored private var pendingFeed: (update: ExploreFeedUpdate, search: ExploreSearchResult?)?
+    /// True while the results rest at their top.
+    @ObservationIgnored private(set) var isAtTopOfResults = true
     @ObservationIgnored private var discoveryIndex = ExploreDiscoveryIndex.empty
     @ObservationIgnored private var discoveryRevision = 0
     @ObservationIgnored private var discoveryTask: Task<Void, Never>?
@@ -525,6 +600,10 @@ final class ExploreModel {
         self.dataSource = dataSource
         userPlanStore = dataSource.userPlanStore
         eventNumber = dataSource.comiket.number
+        feedSource = ExploreFeedSource(
+            generations: { await dataSource.storedFeedGenerations() },
+            enrichments: { await dataSource.getCircleEnrichments(refreshesFeed: false) }
+        )
         fixtureCircles = nil
         fixedTag = selectedTag
         self.selectedDay = selectedDay
@@ -542,15 +621,18 @@ final class ExploreModel {
         discoveryTask?.cancel()
         searchTask?.cancel()
         bookmarkUpdatesTask?.cancel()
+        feedTask?.cancel()
     }
 
     init(
         circles: [ExploreCircle],
         selectedDay: Int,
         userPlanStore: (any UserPlanStoring)? = nil,
-        eventNumber: Int? = nil
+        eventNumber: Int? = nil,
+        feedSource: ExploreFeedSource? = nil
     ) {
         dataSource = nil
+        self.feedSource = feedSource
         self.userPlanStore = userPlanStore
         self.eventNumber = eventNumber
         fixtureCircles = circles
@@ -602,6 +684,9 @@ final class ExploreModel {
             nil
         }
 
+        // Before the first read, so no generation is missed between the two.
+        let feedGenerations = await feedSource?.generations()
+
         let task = Task<Void, Never> { [weak self] in
             guard let self else { return }
             await self.performLoad()
@@ -611,6 +696,9 @@ final class ExploreModel {
         loadTask = nil
         if let bookmarkUpdates {
             observeBookmarkUpdates(bookmarkUpdates)
+        }
+        if let feedGenerations {
+            observeFeedGenerations(feedGenerations)
         }
     }
 
@@ -687,14 +775,7 @@ final class ExploreModel {
         )
         allCircles = Self.sorted(pairedCircles.compactMap { memberCircles in
             guard let circle = memberCircles.first else { return nil }
-            let memberEnrichments = memberCircles.compactMap { enrichments[$0.id] }
-            let enrichment: CatalogCircleEnrichment? = memberEnrichments.isEmpty
-                ? nil
-                : CatalogCircleEnrichment(
-                    posts: Self.uniquePosts(memberEnrichments.flatMap(\.posts)),
-                    attendanceClaims: memberEnrichments.flatMap(\.attendanceClaims),
-                    tags: memberEnrichments.flatMap(\.tags)
-                )
+            let enrichment = ExploreCircle.enrichment(of: memberCircles, in: enrichments)
             return ExploreCircle(
                 circle: circle,
                 memberCircles: memberCircles,
@@ -716,6 +797,7 @@ final class ExploreModel {
 
     func select(day: Int) {
         guard selectedDay != day else { return }
+        adoptPendingFeedUpdate()
         selectedDay = day
         selectedDiscoveryTermIDs = []
         recomputeFacetsAndCircles()
@@ -758,6 +840,89 @@ final class ExploreModel {
                 guard !Task.isCancelled, let self else { return }
                 await self.refreshUserPlan()
             }
+        }
+    }
+
+    private func observeFeedGenerations(_ generations: AsyncStream<Int>) {
+        guard feedTask == nil else { return }
+        feedTask = Task { [weak self] in
+            for await _ in generations {
+                guard !Task.isCancelled, let self else { return }
+                await self.readStoredFeed()
+            }
+        }
+    }
+
+    /// Reads the generation that a download stored. The work for all circles
+    /// is off the main thread.
+    private func readStoredFeed() async {
+        guard hasLoaded, let feedSource else { return }
+        let enrichments = await feedSource.enrichments()
+        let update = await Task.detached(priority: .userInitiated) { [allCircles, searchDocuments] in
+            ExploreFeedUpdate(
+                circles: allCircles, searchDocuments: searchDocuments, enrichments: enrichments
+            )
+        }.value
+        guard let update else {
+            // The newest generation is what the screen already shows.
+            pendingFeed = nil
+            return
+        }
+        // The attendee can type while the search runs.
+        var query: String
+        var search: ExploreSearchResult?
+        repeat {
+            query = searchQuery
+            search = query.isEmpty ? nil : await Task.detached(priority: .userInitiated) { [query] in
+                ExploreSearchEngine.search(documents: update.searchDocuments, query: query)
+            }.value
+            guard !Task.isCancelled else { return }
+        } while query != searchQuery
+
+        pendingFeed = (update, search)
+        // The same cards in the same places change in place at any scroll
+        // position. Tags add a section above the cards and lines to the rows.
+        if isAtTopOfResults || visibleCircles.isEmpty
+            || (!update.changesTags && matches(in: update.circles, search: search).map(\.id)
+                == visibleCircles.map(\.id))
+        {
+            showPendingFeedUpdate()
+        }
+    }
+
+    var hasPendingFeedUpdate: Bool { pendingFeed != nil }
+
+    /// The results came to rest at their top, or left it.
+    func resultsDidMove(toTop isAtTop: Bool) {
+        isAtTopOfResults = isAtTop
+        if isAtTop { showPendingFeedUpdate() }
+    }
+
+    /// Shows a generation that waited, when no card can move under a finger.
+    private func showPendingFeedUpdate() {
+        guard hasPendingFeedUpdate else { return }
+        adoptPendingFeedUpdate()
+        recomputeVisibleCircles()
+    }
+
+    /// Takes the circles of a waiting generation. The caller computes the
+    /// visible circles.
+    private func adoptPendingFeedUpdate() {
+        guard let (update, search) = pendingFeed else { return }
+        pendingFeed = nil
+        allCircles = update.circles
+        searchDocuments = update.searchDocuments
+        if let search {
+            // A search over the old texts must not replace this result.
+            searchRevision += 1
+            searchTask?.cancel()
+            searchScoresByCircleID = search.scoresByCircleID
+            hasActiveSearch = search.hasKeywords
+        }
+        if update.changesTags {
+            recomputeFacets()
+        } else {
+            countItemLists(in: allCircles.filter { $0.day == selectedDay })
         }
     }
 
@@ -856,7 +1021,7 @@ final class ExploreModel {
         isClearingFilters = true
         defer {
             isClearingFilters = false
-            recomputeVisibleCircles()
+            recomputeVisibleCirclesAfterFilterChange()
         }
 
         selectedGenreID = nil
@@ -943,11 +1108,6 @@ final class ExploreModel {
         }
         guard let data = await imageData(for: circle), !Task.isCancelled else { return nil }
         return UIImage(data: data)
-    }
-
-    private static func uniquePosts(_ posts: [CatalogShinagakiPost]) -> [CatalogShinagakiPost] {
-        var seen: Set<String> = []
-        return posts.filter { seen.insert($0.id).inserted }
     }
 
     func coverImage(
@@ -1199,12 +1359,21 @@ final class ExploreModel {
     }
 
     private func recomputeFacetsAndCircles() {
-        let circlesForDay = allCircles.filter { $0.day == selectedDay }
-        selectedDayCircleCount = circlesForDay.count
+        recomputeFacets()
+        recomputeVisibleCircles()
+    }
+
+    private func countItemLists(in circlesForDay: [ExploreCircle]) {
         shinagakiCircleCount = circlesForDay.count { $0.hasShinagaki }
         highConfidenceShinagakiCircleCount = circlesForDay.count {
             $0.enrichment?.hasHighConfidencePost == true
         }
+    }
+
+    private func recomputeFacets() {
+        let circlesForDay = allCircles.filter { $0.day == selectedDay }
+        selectedDayCircleCount = circlesForDay.count
+        countItemLists(in: circlesForDay)
 
         let genreCounts = Dictionary(grouping: circlesForDay.compactMap { circle -> (Int, String)? in
             guard let id = circle.genreID, let name = circle.genreName else { return nil }
@@ -1237,28 +1406,39 @@ final class ExploreModel {
         {
             self.selectedTag = nil
         }
-        recomputeVisibleCircles()
         scheduleDiscoveryRebuild(for: circlesForDay)
     }
 
     private func rebuildSearchDocuments() {
-        searchDocuments = allCircles.map { circle in
-            ExploreSearchDocument(
-                circleID: circle.id,
-                primaryText: JapaneseSearchNormalizer.normalize(circle.searchableText),
-                ocrText: JapaneseSearchNormalizer.normalize(circle.ocrSearchableText)
-            )
-        }
+        searchDocuments = allCircles.map(ExploreSearchDocument.init(circle:))
     }
 
     private func recomputeVisibleCirclesAfterFilterChange() {
         guard !isClearingFilters else { return }
+        // The cards change places now, so a waiting generation can come too.
+        adoptPendingFeedUpdate()
         recomputeVisibleCircles()
     }
 
     private func recomputeVisibleCircles() {
+        visibleCircles = matches(
+            in: allCircles,
+            search: hasActiveSearch
+                ? ExploreSearchResult(scoresByCircleID: searchScoresByCircleID, hasKeywords: true)
+                : nil
+        )
+        if visibleCircles.isEmpty { isAtTopOfResults = true }
+    }
+
+    /// The circles of the selected day that match every filter and the
+    /// search, in the selected order.
+    private func matches(
+        in circles: [ExploreCircle],
+        search: ExploreSearchResult?
+    ) -> [ExploreCircle] {
+        let scoresByCircleID = search?.hasKeywords == true ? search?.scoresByCircleID : nil
         let needsBookmark = favoriteFilter != .all || !selectedFavoriteColors.isEmpty
-        let filteredCircles = allCircles.filter { circle in
+        let filteredCircles = circles.filter { circle in
             guard circle.day == selectedDay else { return false }
             if let selectedGenreID, circle.genreID != selectedGenreID { return false }
             if let selectedTag, !circle.tags.contains(selectedTag) { return false }
@@ -1324,18 +1504,17 @@ final class ExploreModel {
                     }) else { return false }
                 }
             }
-            return !hasActiveSearch || searchScoresByCircleID[circle.id] != nil
+            return scoresByCircleID == nil || scoresByCircleID?[circle.id] != nil
         }
 
-        if sort == .catalog, !hasActiveSearch {
-            visibleCircles = filteredCircles
-            return
+        if sort == .catalog, scoresByCircleID == nil {
+            return filteredCircles
         }
 
-        visibleCircles = filteredCircles.sorted { lhs, rhs in
-            if hasActiveSearch {
-                let lhsScore = searchScoresByCircleID[lhs.id] ?? 0
-                let rhsScore = searchScoresByCircleID[rhs.id] ?? 0
+        return filteredCircles.sorted { lhs, rhs in
+            if let scoresByCircleID {
+                let lhsScore = scoresByCircleID[lhs.id] ?? 0
+                let rhsScore = scoresByCircleID[rhs.id] ?? 0
                 if lhsScore != rhsScore { return lhsScore > rhsScore }
             }
 
@@ -1352,6 +1531,7 @@ final class ExploreModel {
     }
 
     private func scheduleSearch() {
+        adoptPendingFeedUpdate()
         searchRevision += 1
         let revision = searchRevision
         searchTask?.cancel()

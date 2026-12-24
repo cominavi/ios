@@ -1287,11 +1287,21 @@ final class CirclemsDataSource {
         )
     }
 
-    func getCircleEnrichments() async -> [Int: CatalogCircleEnrichment] {
+    /// See `CominaviRealtimeStore.storedGenerations(eventNumber:)`. Nil for a
+    /// catalog without the feed.
+    func storedFeedGenerations() async -> AsyncStream<Int>? {
+        await realtimeStore?.storedGenerations(eventNumber: Int(comiketId) ?? 0)
+    }
+
+    /// - Parameter refreshesFeed: False reads only what is stored and never
+    ///   starts a request.
+    func getCircleEnrichments(refreshesFeed: Bool = true) async -> [Int: CatalogCircleEnrichment] {
         let extensions = await getCircleExtensions()
-        let publicCircleIDsByCircleID = Dictionary(
-            uniqueKeysWithValues: extensions.map { ($0.id, $0.WCId) }
-        )
+        // A catalog has about 30,000 circles: the dictionaries of all of
+        // them are made off the main thread.
+        let publicCircleIDsByCircleID = await Task.detached(priority: .userInitiated) {
+            Dictionary(uniqueKeysWithValues: extensions.map { ($0.id, $0.WCId) })
+        }.value
         var result: [Int: CatalogCircleEnrichment] = [:]
         if let enrichmentStore {
             result = (try? await enrichmentStore.all(
@@ -1300,23 +1310,25 @@ final class CirclemsDataSource {
         }
         if let realtimeStore {
             let eventNumber = Int(comiketId) ?? 0
-            try? await realtimeStore.refresh(
-                eventNumber: eventNumber,
-                expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
-                behavior: .staleWhileRevalidate
-            )
+            if refreshesFeed {
+                try? await realtimeStore.refresh(
+                    eventNumber: eventNumber,
+                    expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
+                    behavior: .staleWhileRevalidate
+                )
+            }
             let realtimeByPublicID = await realtimeStore.enrichments(
                 eventNumber: eventNumber,
                 expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256
             )
-            for (circleID, publicCircleID) in publicCircleIDsByCircleID {
-                guard let realtime = realtimeByPublicID[publicCircleID] else { continue }
-                if let bundled = result[circleID] {
-                    result[circleID] = bundled.merging(realtime)
-                } else {
-                    result[circleID] = realtime
+            result = await Task.detached(priority: .userInitiated) { [bundledByCircleID = result] in
+                var merged = bundledByCircleID
+                for (circleID, publicCircleID) in publicCircleIDsByCircleID {
+                    guard let realtime = realtimeByPublicID[publicCircleID] else { continue }
+                    merged[circleID] = merged[circleID]?.merging(realtime) ?? realtime
                 }
-            }
+                return merged
+            }.value
         }
         #if DEBUG
             return await ScenarioEnrichment.decorate(result, comiketNumber: Int(comiketId) ?? 0)
