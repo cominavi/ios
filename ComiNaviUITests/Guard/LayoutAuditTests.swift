@@ -608,7 +608,7 @@ final class LayoutAuditTests: XCTestCase {
             detail: "\"Day %@\" is English; the ko catalog has its own text"
         )
         let post = AuditFinding(
-            rule: .truncated, element: "UILabel #shinagaki-post-text-scenario-9721-2 \"夏コミ\"", other: nil, detail: ""
+            rule: .truncated, element: "UILabel #shinagaki-post-text-182000000000000002 \"夏コミ\"", other: nil, detail: ""
         )
         let handle = AuditFinding(rule: .truncated, element: "UILabel #circle-x-profile-row \"@kasei_428\"", other: nil, detail: "")
         XCTAssertEqual(LayoutGuardAllowlist.split([plan], state: "C09-plan").kept, [])

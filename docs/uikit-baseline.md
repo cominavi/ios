@@ -7,7 +7,7 @@ states are shot again with the UIKit versions on, and
 `Scripts/uikit-baseline/compare` checks them pixel by pixel.
 
 - The states are declared in Swift: `ComiNaviUITests/Baseline/BaselineMapStates.swift`
-  (M01–M45) and `BaselineCircleStates.swift` (C01–C32).
+  (M01–M45) and `BaselineCircleStates.swift` (C01–C35).
 - Profile, its pages and sheets (U01–U47), and the screens before the app
   (A01–A07: sign-in, the Explore onboarding, the catalog's loading and
   failure surfaces) are in `BaselineProfileStates.swift`. They are not part of

@@ -10,7 +10,9 @@ import UIKit
 ///
 /// - 農耕地 (9721): three item-list posts by one author with an avatar. The
 ///   newest has four photos, the second a long text and one photo, the third
-///   a short text at low confidence.
+///   a short text at low confidence. The items of the first and the second
+///   were read from their pictures: a short list with a set, bonuses, a long
+///   name and an unclear item, and a list of thirty.
 /// - KONMAI (9732): eighteen tags of mixed kinds and lengths.
 /// - きのした (9728): one high-confidence withdrawal claim.
 /// - プリンのフタ (9723): its `ComiketCircleExtend` row is dropped, so
@@ -142,10 +144,10 @@ enum ScenarioEnrichment {
             confidence: CatalogConfidence,
             placement: CatalogConfidence
         ) -> CatalogShinagakiPost {
-            let postID = "scenario-9721-\(number)"
+            let postID = nokochiPostID(number)
             return CatalogShinagakiPost(
                 id: postID,
-                postURL: URL(string: "https://x.com/\(nokochiHandle)/status/18200000000000000\(number)")!,
+                postURL: URL(string: "https://x.com/\(nokochiHandle)/status/\(postID)")!,
                 text: text,
                 createdAt: created,
                 authorHandle: nokochiHandle,
@@ -194,6 +196,102 @@ enum ScenarioEnrichment {
                 placement: .medium
             ),
         ]
+    }
+
+    private static func nokochiPostID(_ number: Int) -> String {
+        "18200000000000000\(number)"
+    }
+
+    // MARK: - Items read from the pictures
+
+    /// The service's answer to `ShinagakiAnalysisStore` in a scenario: the
+    /// analyses of the fixture's posts, and none for any other post.
+    static func analysisResponse(to request: URLRequest) throws -> (Data, URLResponse) {
+        let parts = request.url?.pathComponents ?? []
+        guard isEnabled, let url = request.url,
+              let events = parts.firstIndex(of: "events"),
+              parts.count > events + 3,
+              let eventNumber = Int(parts[events + 1])
+        else { throw URLError(.notConnectedToInternet) }
+        let postID = parts[events + 3]
+        var body: [String: Any] = [
+            "eventNumber": eventNumber,
+            "postID": postID,
+            "revision": String(repeating: "a", count: 64),
+        ]
+        let analyses = [
+            nokochiPostID(1): analysis(products: nokochiProducts, offers: nokochiOffers),
+            nokochiPostID(2): analysis(products: thirtyProducts, offers: []),
+        ]
+        body["analysis"] = analyses[postID]
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        return (try JSONSerialization.data(withJSONObject: body), response)
+    }
+
+    private static func analysis(products: [[String: Any]], offers: [[String: Any]]) -> [String: Any] {
+        ["usable": true, "confidence": 0.93, "products": products, "offers": offers]
+    }
+
+    private static func product(
+        _ id: String,
+        _ name: String,
+        price: Int? = nil,
+        release: String = "new",
+        category: String = "merchandise",
+        confidence: Double = 0.95,
+        extra: [String: Any] = [:]
+    ) -> [String: Any] {
+        var product: [String: Any] = [
+            "id": id, "name": name, "releaseStatus": release, "category": category, "confidence": confidence,
+        ]
+        product["priceJPY"] = price
+        return product.merging(extra) { $1 }
+    }
+
+    private static var nokochiProducts: [[String: Any]] {
+        [
+            product("p1", "畑のある暮らし", price: 500, category: "book"),
+            product("p2", "アクリルスタンド"),
+            product("p3", "クリアファイル", category: "bonus"),
+            product(
+                "p4",
+                "春夏秋冬の農耕地をめぐるフルカラーイラスト集「種まきから収穫まで」描き下ろし表紙つき総集編 第1巻",
+                price: 2500, release: "existing", category: "book"
+            ),
+            product("p5", "ステッカー3種", price: 300, release: "existing", extra: ["saleDays": [1]]),
+            product("p6", "Tシャツ", price: 3000, release: "existing", extra: ["availability": "sold_out"]),
+            product("p7", "ペーパー", price: 0, category: "free_distribution"),
+            product("p8", "しおり", category: "bonus"),
+            product("p9", "ぬいぐるみ", price: 9000, confidence: 0.5),
+        ]
+    }
+
+    private static var nokochiOffers: [[String: Any]] {
+        func content(_ id: String, _ role: String, quantity: Int = 1) -> [String: Any] {
+            ["productID": id, "quantity": quantity, "role": role]
+        }
+        return [
+            [
+                "name": "新刊セット", "type": "complete_set", "priceJPY": 1500, "confidence": 0.97,
+                "contents": [content("p1", "main"), content("p2", "included", quantity: 2), content("p3", "bonus")],
+            ],
+            [
+                "type": "single", "priceJPY": 500, "confidence": 0.97,
+                "contents": [content("p1", "main"), content("p8", "bonus")],
+            ],
+        ]
+    }
+
+    private static var thirtyProducts: [[String: Any]] {
+        let names = ["イラスト集", "アクリルキーホルダー", "ポストカード", "缶バッジ", "マスキングテープ", "Tote bag"]
+        return (0 ..< 30).map { index in
+            product(
+                "g\(index)",
+                "\(names[index % names.count]) \(index + 1)",
+                price: 300 + 100 * index,
+                release: index < 4 ? "new" : "existing"
+            )
+        }
     }
 
     private static var konmaiTags: [CatalogEnrichmentTag] {

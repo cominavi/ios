@@ -1713,6 +1713,64 @@
       },
       "shouldTranslate" : false
     },
+    "Bonus" : {
+      "comment" : "In the place of a price: the item comes with a purchase",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特典"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특전"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特典"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特典"
+          }
+        }
+      }
+    },
+    "Bonus: %@" : {
+      "comment" : "What a buyer gets on top; the argument is a list of item names",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特典：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특전: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特典：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特典：%@"
+          }
+        }
+      }
+    },
     "Choice made for a circle" : {
       "comment" : "Notification title: someone chose which of two changes to a circle stays.",
       "localizations" : {
@@ -2061,6 +2119,93 @@
         }
       }
     },
+    "Free" : {
+      "comment" : "In the place of a price: the item is given away",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無料"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費"
+          }
+        }
+      }
+    },
+    "Includes: %@" : {
+      "comment" : "What a set contains; the argument is a list of item names",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구성: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含：%@"
+          }
+        }
+      }
+    },
+    "Items that were hard to read are not listed." : {
+      "comment" : "Under the items read from a picture, when some of them were unclear",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取りにくかった項目は表示していません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽기 어려운 항목은 표시하지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "难以辨认的项目未列出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "難以辨認的項目未列出"
+          }
+        }
+      }
+    },
     "Matches the halls" : {
       "comment" : "VoiceOver value of the compass button when the map is turned to the halls.",
       "localizations" : {
@@ -2086,6 +2231,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已與展館方向一致"
+          }
+        }
+      }
+    },
+    "New" : {
+      "comment" : "Mark after an item's name: first sold at this Comiket",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "신작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新品"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新品"
+          }
+        }
+      }
+    },
+    "Read automatically from the picture, so it may contain mistakes. If in doubt, go by the picture." : {
+      "comment" : "Under the items read from a picture of a circle's item list",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像から自動で読み取った内容です。誤りを含む場合があるため、画像の記載を優先してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지에서 자동으로 읽은 내용이라 오류가 있을 수 있습니다. 이미지에 적힌 내용을 우선해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容由图片自动识别，可能有误，请以图片为准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內容由圖片自動辨識，可能有誤，請以圖片為準"
+          }
+        }
+      }
+    },
+    "Set" : {
+      "comment" : "Several items sold together; shown when the item list gives the set no name",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套装"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套裝"
           }
         }
       }
