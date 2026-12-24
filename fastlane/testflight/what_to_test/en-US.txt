@@ -1,10 +1,10 @@
 What changed
 
-• Shared Plans: the app reconnects more reliably after a lost connection. "Retry Sharing" works again for changes that were not shared.
+• Shared Plans now reconnect more reliably on weak or crowded networks. Fixed a problem where Retry Sharing could fail for edits that were not shared.
 • Map and Explore open on today's day from 5:00 a.m. Japan time on a Comiket day.
 • Toolbox for C109: notices, tickets and entry, and event reminders.
 • Dates and reminders are correct with the Japanese or Buddhist calendar.
-• Favorites stay with their account when you sign in with a different account.
+• Favorites stay with their own account when you change accounts.
 • Fixed cases where you could not sign in again.
 
 What to try
