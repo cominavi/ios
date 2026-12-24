@@ -1,4 +1,5 @@
 - Before Comiket: open the app at home on Wi-Fi, sign in and download the catalog.
+- Circle details: items and prices read from item list pictures appear as text (some circles).
 - Shared Plans now reconnect more reliably on weak or crowded networks. Fixed a problem where Retry Sharing could fail for edits that were not shared.
 - Comiket days: Map and Explore open on today's day from 5:00 a.m. Japan time.
 - C109 in Profile: notices, tickets and entry under Comiket Tools, and event reminders in Notification Settings.
