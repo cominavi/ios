@@ -380,6 +380,9 @@ final class CatalogLibrary {
     @ObservationIgnored private let sources: [CatalogDataMode: any CatalogSource]
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
+    /// The moment that decides which event day is today. `EventClock` in the
+    /// app, so a Debug launch can set it.
+    @ObservationIgnored private let eventNow: () -> Date
     @ObservationIgnored private var operationTask: Task<Void, Never>?
     @ObservationIgnored private var pendingDataSource: CirclemsDataSource?
     @ObservationIgnored private var recoveryEvent: CatalogEvent?
@@ -433,6 +436,7 @@ final class CatalogLibrary {
         self.sources = sources
         self.defaults = defaults
         now = Date.init
+        eventNow = { EventClock.now }
         mode = Self.initialMode(
             explicit: initialMode ?? heldMode,
             defaults: defaults,
@@ -444,13 +448,15 @@ final class CatalogLibrary {
         sources: [CatalogDataMode: any CatalogSource],
         defaults: UserDefaults,
         initialMode: CatalogDataMode,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        eventNow: @escaping () -> Date = { EventClock.now }
     ) {
         precondition(sources[initialMode] != nil, "The initial catalog mode needs a source adapter.")
         self.sources = sources
         self.defaults = defaults
         mode = initialMode
         self.now = now
+        self.eventNow = eventNow
     }
 
     var availableModes: [CatalogDataMode] {
@@ -747,6 +753,53 @@ final class CatalogLibrary {
         defaults.set(day, forKey: selectedDayDefaultsKey(eventNumber: eventNumber))
     }
 
+    /// The day that a catalog opens on: today's day when `takeTodaysDay`
+    /// gives it, else the day that the person last viewed, else the first.
+    func dayToOpen(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) -> Int? {
+        takeTodaysDay(forEventNumber: eventNumber, days: days)
+            ?? preferredDay(
+                forEventNumber: eventNumber,
+                availableDayIndices: days.map(\.dayIndex)
+            )
+    }
+
+    /// Today's day of the Comiket, once on each of its dates. The first call
+    /// on an event date returns that day and makes it the remembered day.
+    /// Every later call on that date returns nil, so a day that the person
+    /// then chooses stays until the next date. Nil on every other date.
+    ///
+    /// Without this the app opened on the day last viewed, which on Day 2
+    /// and Day 3 is the wrong hall plan and circle list for most people.
+    func takeTodaysDay(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) -> Int? {
+        guard let today = todaysDay(in: days) else { return nil }
+        let key = todaysDayTakenDefaultsKey(eventNumber: eventNumber)
+        guard defaults.object(forKey: key) as? Int != today else { return nil }
+        defaults.set(today, forKey: key)
+        // The view reports no change when today's day is already on screen,
+        // so the remembered day is set here, not left to that report.
+        defaults.set(today, forKey: selectedDayDefaultsKey(eventNumber: eventNumber))
+        return today
+    }
+
+    /// Remembers `day` and uses up today's day without choosing it. A
+    /// shared location link shows its own day; a return to the app must not
+    /// then replace that day with today's.
+    func keepDayToday(_ day: Int, forEventNumber eventNumber: Int, days: [UFDSchema.Day]) {
+        rememberSelectedDay(
+            day,
+            forEventNumber: eventNumber,
+            availableDayIndices: days.map(\.dayIndex)
+        )
+        guard let today = todaysDay(in: days) else { return }
+        defaults.set(today, forKey: todaysDayTakenDefaultsKey(eventNumber: eventNumber))
+    }
+
+    /// The index of the catalog day that is today at the venue, wherever
+    /// the device is: one rule with the plan's event-day sync.
+    private func todaysDay(in days: [UFDSchema.Day]) -> Int? {
+        SharedPlanEventDaySyncHold.eventDay(days, at: eventNow())
+    }
+
     func selectMode(_ newMode: CatalogDataMode) {
         guard newMode != mode, sources[newMode] != nil else { return }
 
@@ -960,6 +1013,12 @@ final class CatalogLibrary {
 
     private func selectedDayDefaultsKey(eventNumber: Int) -> String {
         "CatalogLibrary.selectedDay.\(AppEnvironment.current.storageNamespace).C\(eventNumber)"
+    }
+
+    /// Holds the index of the last event day that `takeTodaysDay` gave or
+    /// `keepDayToday` used up.
+    private func todaysDayTakenDefaultsKey(eventNumber: Int) -> String {
+        "CatalogLibrary.todaysDayTaken.\(AppEnvironment.current.storageNamespace).C\(eventNumber)"
     }
 
     private static func initialMode(
