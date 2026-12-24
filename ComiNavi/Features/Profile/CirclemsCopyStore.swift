@@ -89,7 +89,10 @@ final class CirclemsCopyStore {
         do {
             try await dataSource.bookmarkSyncCoordinator?.sync()
             let changesSent = Date()
-            let result = try await service.syncCirclemsFavorites(eventNumber: eventNumber)
+            let result = try await service.syncCirclemsFavorites(
+                eventNumber: eventNumber,
+                accountID: userID
+            )
             guard result.eventNumber == eventNumber else {
                 throw CominaviServiceError.invalidResponse
             }
@@ -101,6 +104,8 @@ final class CirclemsCopyStore {
                 updatedCount: result.updatedCount,
                 includesChangesUntil: changesSent
             ))
+        } catch is CancellationError {
+            return
         } catch {
             let asksForSignIn = Self.asksForSignIn(error)
             // The page already says when Circle.ms needs signing in.

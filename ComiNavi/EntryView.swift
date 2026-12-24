@@ -206,12 +206,17 @@ struct EntryView: View {
                 // The provider that signed in has cleared its own flow. Drop
                 // the unused one too, or it reopens the special entry later.
                 try? AppData.retireUnsubmittedAuthenticationFlows()
-                if catalogLibrary.phase == .idle {
-                    catalogLibrary.start()
+                if catalogLibrary.open(forAccount: userID) {
+                    // As on sign-out: what the app still shows of the other
+                    // account.
+                    XCircleSearch.resetAll()
+                    Task { await ProfileAttention.shared.refresh(dataSource: nil) }
                 }
                 presentInvitationWhenClear()
                 Task {
-                    await AppData.sharedPlanStore(for: userID).refresh()
+                    let sharedPlanStore = AppData.sharedPlanStore(for: userID)
+                    await sharedPlanStore.refresh()
+                    await sharedPlanStore.drainNotificationReadOutbox()
                     let settings = await UNUserNotificationCenter.current()
                         .notificationSettings()
                     if [.authorized, .provisional, .ephemeral].contains(

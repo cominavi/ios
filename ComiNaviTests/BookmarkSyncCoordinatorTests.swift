@@ -75,6 +75,38 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
         XCTAssertTrue(snapshot.favorites.isEmpty)
     }
 
+    /// A sync that runs for an account that is no longer signed in keeps the
+    /// unsent change and the stored request, which replaces every favorite of
+    /// the account it reaches.
+    func testASyncThatEndsForAnotherAccountKeepsWhatIsUnsent() async throws {
+        let localStore = InMemoryUserPlanStore()
+        let bookmark = fixtureBookmark()
+        try await localStore.upsert(bookmark)
+        let mutation = PendingCanonicalFavoriteMutation(
+            eventNumber: 108,
+            mutationID: UUID(),
+            baseRevision: 1,
+            favorites: []
+        )
+        try await localStore.savePendingCanonicalFavoriteMutation(mutation)
+        let coordinator = makeCoordinator(store: localStore, service: OtherAccountFavoriteService())
+
+        do {
+            try await coordinator.sync()
+            XCTFail("The sync must end")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+
+        let storedMutation = try await localStore.pendingCanonicalFavoriteMutation(eventNumber: 108)
+        let storedBookmark = try await localStore.bookmark(
+            eventNumber: 108,
+            publicCircleID: bookmark.publicCircleID
+        )
+        XCTAssertEqual(storedMutation, mutation)
+        XCTAssertEqual(storedBookmark?.syncState, .pendingUpsert)
+    }
+
     func testConcurrentRequestsCoalesceIntoOneTrailingReconciliation() async throws {
         let localStore = InMemoryUserPlanStore()
         let serviceSync = BlockingCominaviFavoriteSync()
@@ -341,6 +373,22 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
             await Task.yield()
         }
         XCTFail("Timed out waiting for the sync queue")
+    }
+}
+
+/// What `CominaviAccountFavorites` answers when another account is signed in.
+private struct OtherAccountFavoriteService: CominaviFavoriteSyncing {
+    func favoriteSnapshot(eventNumber _: Int) async throws -> CominaviFavoriteSnapshot {
+        throw CancellationError()
+    }
+
+    func replaceFavorites(
+        eventNumber _: Int,
+        baseRevision _: Int,
+        mutationID _: UUID,
+        favorites _: [CominaviFavorite]
+    ) async throws -> CominaviFavoriteSnapshot {
+        throw CancellationError()
     }
 }
 

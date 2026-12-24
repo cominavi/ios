@@ -386,6 +386,8 @@ final class CatalogLibrary {
     @ObservationIgnored private var operationTask: Task<Void, Never>?
     @ObservationIgnored private var pendingDataSource: CirclemsDataSource?
     @ObservationIgnored private var recoveryEvent: CatalogEvent?
+    /// The account that the catalog opened for, also while it still loads.
+    @ObservationIgnored private var accountID: String?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var eventsRefreshedAt: Date?
     @ObservationIgnored private var updateTask: Task<Void, Never>?
@@ -873,6 +875,24 @@ final class CatalogLibrary {
 
     func dismissError() {
         errorMessage = nil
+    }
+
+    /// Opens the catalog for the account that signed in. An expired session
+    /// leaves the catalog open, with the favorites of its account. When a
+    /// different account signs in, the catalog closes and opens again with
+    /// the favorites of that account. Returns whether it closed.
+    @discardableResult
+    func open(forAccount publicUserID: String) -> Bool {
+        let openedAccounts = [
+            accountID,
+            dataSource?.userDataAccountID,
+            pendingDataSource?.userDataAccountID,
+        ].compactMap { $0 }
+        accountID = publicUserID
+        let belongsToAnotherAccount = openedAccounts.contains { $0 != publicUserID }
+        if belongsToAnotherAccount { reset() }
+        if phase == .idle { start() }
+        return belongsToAnotherAccount
     }
 
     func reset() {

@@ -11,7 +11,12 @@ protocol ProfileAccountServicing: Sendable {
     /// Asks the service to delete the account, then clears this device's
     /// copy of it.
     func deleteAccount() async throws
-    func syncCirclemsFavorites(eventNumber: Int) async throws -> CirclemsFavoriteSyncResult
+    /// Copies for `accountID`, or ends as cancelled when a different account
+    /// is signed in.
+    func syncCirclemsFavorites(
+        eventNumber: Int,
+        accountID: String
+    ) async throws -> CirclemsFavoriteSyncResult
     func disablePushDevice() async throws
 }
 
@@ -25,8 +30,14 @@ struct LiveProfileAccountService: ProfileAccountServicing {
         _ = try await AppData.finishAccountDeletionLocalCleanupIfNeeded()
     }
 
-    func syncCirclemsFavorites(eventNumber: Int) async throws -> CirclemsFavoriteSyncResult {
-        try await CominaviServiceClient.shared.syncCirclemsFavorites(eventNumber: eventNumber)
+    func syncCirclemsFavorites(
+        eventNumber: Int,
+        accountID: String
+    ) async throws -> CirclemsFavoriteSyncResult {
+        try await CominaviServiceClient.shared.syncCirclemsFavorites(
+            eventNumber: eventNumber,
+            accountID: accountID
+        )
     }
 
     func disablePushDevice() async throws {

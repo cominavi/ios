@@ -126,7 +126,7 @@ struct SharedPlansScreen: View {
         comiketNo: Int?,
         currentUserID: String? = nil,
         features: SharedPlanPresentationFeatures = .production,
-        favoriteImportService: any CirclemsFavoriteImportServicing = CominaviServiceClient.shared,
+        favoriteImportService: (any CirclemsFavoriteImportServicing)? = nil,
         catalogDataSource: CirclemsDataSource? = AppData.catalogLibrary.dataSource,
         router: SharedPlanRouter = AppData.sharedPlanRouter,
         primaryPlanDefaults: UserDefaults = .standard,
@@ -137,6 +137,7 @@ struct SharedPlansScreen: View {
         self.currentUserID = currentUserID
         self.features = features
         self.favoriteImportService = favoriteImportService
+            ?? CominaviAccountFavorites(client: .shared, accountID: currentUserID)
         self.catalogDataSource = catalogDataSource
         self.router = router
         self.onRequestSignIn = onRequestSignIn

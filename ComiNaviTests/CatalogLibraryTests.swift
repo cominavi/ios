@@ -540,6 +540,105 @@ final class CatalogLibraryTests: XCTestCase {
         XCTAssertFalse(library.dataSource === originalDataSource)
     }
 
+    /// The session of A expires, the catalog stays open, and B signs in.
+    func testAnotherAccountOpensTheCatalogWithItsOwnFavorites() async throws {
+        let accounts = AccountCatalogAccounts()
+        defer { accounts.removeUserData() }
+        let (library, _) = try await accountLibrary(accounts)
+        library.open(forAccount: accounts.first)
+        try await waitForReady(in: library)
+        let firstDataSource = try XCTUnwrap(library.dataSource)
+        XCTAssertEqual(firstDataSource.userDataAccountID, accounts.first)
+        try await firstDataSource.userPlanStore.upsert(unsentFavorite)
+
+        accounts.signedIn = accounts.second
+        XCTAssertTrue(library.open(forAccount: accounts.second))
+        XCTAssertFalse(library.dataSource === firstDataSource)
+        try await waitForReady(in: library)
+
+        let secondDataSource = try XCTUnwrap(library.dataSource)
+        XCTAssertEqual(secondDataSource.userDataAccountID, accounts.second)
+        XCTAssertEqual(library.selectedEvent, DemoCatalogSource.c104)
+        let secondFavorites = try await secondDataSource.userPlanStore
+            .allBookmarks(eventNumber: 104)
+        XCTAssertEqual(secondFavorites, [])
+
+        accounts.signedIn = accounts.first
+        XCTAssertTrue(library.open(forAccount: accounts.first))
+        try await waitForReady(in: library)
+        let firstFavorites = try await XCTUnwrap(library.dataSource).userPlanStore
+            .allBookmarks(eventNumber: 104)
+        XCTAssertEqual(firstFavorites.map(\.publicCircleID), [unsentFavorite.publicCircleID])
+        XCTAssertEqual(firstFavorites.map(\.syncState), [.pendingUpsert])
+    }
+
+    func testTheSameAccountKeepsTheOpenCatalogWhenItSignsInAgain() async throws {
+        let accounts = AccountCatalogAccounts()
+        defer { accounts.removeUserData() }
+        let (library, _) = try await accountLibrary(accounts)
+        library.open(forAccount: accounts.first)
+        try await waitForReady(in: library)
+        let dataSource = try XCTUnwrap(library.dataSource)
+
+        XCTAssertFalse(library.open(forAccount: accounts.first))
+
+        XCTAssertTrue(library.dataSource === dataSource)
+        XCTAssertEqual(library.phase, .ready)
+    }
+
+    func testACatalogThatStillLoadsForOneAccountDoesNotOpenForAnother() async throws {
+        let accounts = AccountCatalogAccounts()
+        defer { accounts.removeUserData() }
+        let (library, gate) = try await accountLibrary(accounts, holding: accounts.first)
+        library.open(forAccount: accounts.first)
+        await gate.waitUntilHeld()
+
+        accounts.signedIn = accounts.second
+        XCTAssertTrue(library.open(forAccount: accounts.second))
+        await gate.release()
+        try await waitForReady(in: library)
+
+        XCTAssertEqual(library.dataSource?.userDataAccountID, accounts.second)
+    }
+
+    private var unsentFavorite: MapBookmark {
+        MapBookmark(
+            eventNumber: 104,
+            publicCircleID: 9_902,
+            catalogCircleID: 9_902,
+            updateID: 9_902,
+            day: 1,
+            mapID: 1,
+            tableID: .init(blockID: 99, spaceNumber: 1),
+            subspace: 0,
+            color: .orange,
+            memo: "",
+            modifiedAt: Date(),
+            syncState: .pendingUpsert
+        )
+    }
+
+    private func accountLibrary(
+        _ accounts: AccountCatalogAccounts,
+        holding heldAccount: String? = nil
+    ) async throws -> (CatalogLibrary, AccountCatalogGate) {
+        let gate = AccountCatalogGate()
+        let source = AccountCatalogSource(
+            baseConfiguration: try await bundledDemoCatalogSource().configuration(
+                for: DemoCatalogSource.c104
+            ),
+            accounts: accounts,
+            heldAccount: heldAccount,
+            gate: gate
+        )
+        let (defaults, suiteName) = isolatedDefaults()
+        addTeardownBlock { defaults.removePersistentDomain(forName: suiteName) }
+        return (
+            CatalogLibrary(sources: [.demo: source], defaults: defaults, initialMode: .demo),
+            gate
+        )
+    }
+
     func testCancellingCatalogSwitchKeepsOpenCatalog() async throws {
         let baseConfiguration = try await bundledDemoCatalogSource().configuration(
             for: DemoCatalogSource.c104
@@ -626,6 +725,80 @@ final class CatalogLibraryTests: XCTestCase {
         }
         XCTAssertEqual(library.phase, .ready)
         XCTAssertEqual(library.dataSource?.readiness, .ready)
+    }
+}
+
+/// Two accounts that no other test uses, and the one that is signed in.
+@MainActor
+private final class AccountCatalogAccounts {
+    let first = AccountCatalogAccounts.newID()
+    let second = AccountCatalogAccounts.newID()
+    lazy var signedIn = first
+
+    func removeUserData() {
+        for account in [first, second] {
+            try? DirectoryManager.shared.removeApplicationSupportData(publicUserID: account)
+        }
+    }
+
+    private static func newID() -> String {
+        UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    }
+}
+
+private actor AccountCatalogGate {
+    private var isHeld = false
+    private var isReleased = false
+    private var holder: CheckedContinuation<Void, Never>?
+    private var waiter: CheckedContinuation<Void, Never>?
+
+    func hold() async {
+        guard !isReleased else { return }
+        isHeld = true
+        waiter?.resume()
+        waiter = nil
+        await withCheckedContinuation { holder = $0 }
+    }
+
+    func waitUntilHeld() async {
+        guard !isHeld else { return }
+        await withCheckedContinuation { waiter = $0 }
+    }
+
+    func release() {
+        isReleased = true
+        holder?.resume()
+        holder = nil
+    }
+}
+
+/// Opens the bundled catalog for the account that is signed in, as the
+/// ComiNavi catalog does.
+private struct AccountCatalogSource: CatalogSource {
+    let mode = CatalogDataMode.demo
+    let baseConfiguration: CatalogDataSourceConfiguration
+    let accounts: AccountCatalogAccounts
+    let heldAccount: String?
+    let gate: AccountCatalogGate
+
+    func availableEvents() async throws -> [CatalogEvent] {
+        [DemoCatalogSource.c104]
+    }
+
+    func configuration(
+        for event: CatalogEvent,
+        progress: (@MainActor @Sendable (Readiness.Progress) -> Void)?
+    ) async throws -> CatalogDataSourceConfiguration {
+        let account = await accounts.signedIn
+        if account == heldAccount { await gate.hold() }
+        return CatalogDataSourceConfiguration(
+            eventID: event.id,
+            eventNumber: event.number,
+            main: baseConfiguration.main,
+            image: baseConfiguration.image,
+            allowsBookmarkSync: false,
+            accountPublicUserID: account
+        )
     }
 }
 

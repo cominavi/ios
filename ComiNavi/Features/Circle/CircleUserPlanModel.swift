@@ -292,6 +292,8 @@ final class CircleUserPlanModel {
         Task { [weak self] in
             do {
                 try await coordinator.sync()
+            } catch is CancellationError {
+                return
             } catch {
                 self?.saveState = .failed(error.localizedDescription)
             }
