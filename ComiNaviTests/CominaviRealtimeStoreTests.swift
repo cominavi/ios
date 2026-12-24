@@ -350,6 +350,11 @@ final class CominaviRealtimeStoreTests: XCTestCase {
             if exploreIsFirst {
                 try await explore()
                 await client.waitUntilRequested()
+                // The same refresh that `itemListPostIDs` starts with, while
+                // the response is certain to be open.
+                try await explore()
+                let openRequestCount = await client.requestCount
+                XCTAssertEqual(openRequestCount, 1)
             }
             let postIDs = Task {
                 await store.itemListPostIDs(eventNumber: 108, publicCircleIDs: [23_000_002, 23_000_001])
@@ -1680,6 +1685,11 @@ private actor ControlledRealtimeFetchingStub: CominaviRealtimeFetching {
         self.tagRevision = tagRevision
         requestWaiters.forEach { $0.resume() }
         requestWaiters.removeAll()
+        // One response is controlled. An unexpected request gets an empty
+        // page, so a test fails on `requestCount` and does not hang.
+        guard requestCount == 1 else {
+            return CominaviRealtimeUpdatePage(updates: [], hasMore: false)
+        }
         return await withCheckedContinuation { continuation in
             responseContinuation = continuation
         }
