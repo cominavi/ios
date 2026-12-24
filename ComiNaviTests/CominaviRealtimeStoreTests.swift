@@ -751,40 +751,111 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         XCTAssertTrue(final?.tags.isEmpty == true)
     }
 
-    func testNetworkOverlayForDifferentCatalogDigestIsRejected() async throws {
-        let wrongOverlay = makeOverlay(
-            catalogPayloadSHA256: String(repeating: "b", count: 64),
-            terms: [
-                CominaviCircleTagTerm(id: "content.r18", label: "R-18", kind: .content),
-            ],
-            circles: [
-                CominaviCircleTagAssignment(wcID: 23_000_001, tagIDs: ["content.r18"]),
-            ]
-        )
-        let cache = InMemoryRealtimeCacheStore()
-        let store = CominaviRealtimeStore(
-            client: RealtimeFetchingStub(pages: [
-                CominaviRealtimeUpdatePage(
-                    updates: [],
-                    hasMore: false,
-                    tagOverlay: wrongOverlay,
-                    tagOverlayStatus: .current
-                ),
-            ]),
-            cacheStore: cache
-        )
-
-        do {
-            try await store.refresh(
-                eventNumber: 108,
-                expectedTagCatalogPayloadSHA256: String(repeating: "a", count: 64),
-                minimumInterval: 0
+    /// The service moves to another catalog and back while the app keeps its
+    /// catalog. Only the tags go and come back.
+    func testOverlayForAnotherCatalogIsIgnoredButTheUpdatesAreStored() async throws {
+        func overlay(for digest: String) -> CominaviCircleTagOverlay {
+            makeOverlay(
+                catalogPayloadSHA256: digest,
+                terms: [CominaviCircleTagTerm(id: "content.r18", label: "R-18", kind: .content)],
+                circles: [CominaviCircleTagAssignment(wcID: 23_000_001, tagIDs: ["content.r18"])]
             )
-            XCTFail("An overlay for another catalog must not become authoritative")
-        } catch CominaviServiceError.invalidResponse {}
+        }
+        func page(
+            _ number: Int, hasMore: Bool = false, _ overlay: CominaviCircleTagOverlay
+        ) throws -> CominaviRealtimeUpdatePage {
+            CominaviRealtimeUpdatePage(
+                updates: [try update(
+                    cursor: number, stateKind: "shinagaki", stateValue: "post-\(number)",
+                    occurredAt: "2026-08-15T03:00:00Z", wcID: 23_000_000 + number
+                )],
+                hasMore: hasMore, tagOverlay: overlay, tagOverlayStatus: .current
+            )
+        }
+        let digest = String(repeating: "a", count: 64)
+        let own = overlay(for: digest)
+        let other = overlay(for: String(repeating: "b", count: 64))
+        let client = RealtimeFetchingStub(pages: [
+            try page(1, own),
+            try page(2, hasMore: true, other),
+            try page(3, hasMore: true, other),
+            try page(4, other),
+            try page(5, own),
+        ])
+        let cache = InMemoryRealtimeCacheStore()
+        let store = CominaviRealtimeStore(client: client, cacheStore: cache)
+        func refresh(_ store: CominaviRealtimeStore, minimumInterval: TimeInterval = 0) async throws {
+            try await store.refresh(
+                eventNumber: 108, expectedTagCatalogPayloadSHA256: digest, minimumInterval: minimumInterval
+            )
+            await store.waitForRevalidation(eventNumber: 108)
+        }
+        func contents(_ store: CominaviRealtimeStore) async -> (posts: [String], tags: [String]) {
+            let circles = await store.enrichments(eventNumber: 108, expectedTagCatalogPayloadSHA256: digest)
+            return (
+                circles.sorted { $0.key < $1.key }.flatMap { $0.value.posts.map(\.id) },
+                circles.values.flatMap(\.tagLabels)
+            )
+        }
 
-        let saveCount = await cache.saveCount()
-        XCTAssertEqual(saveCount, 0)
+        try await refresh(store)
+        let first = await contents(store)
+        XCTAssertEqual(first.posts, ["post-1"])
+        XCTAssertEqual(first.tags, ["R-18"])
+
+        try await refresh(store)
+        let withOther = await contents(store)
+        XCTAssertEqual(withOther.posts, ["post-1", "post-2", "post-3", "post-4"])
+        XCTAssertEqual(withOther.tags, [])
+        let tagRevisions = await client.requestedTagRevisions()
+        let none = CominaviCircleTagOverlay.absentRevision
+        XCTAssertEqual(tagRevisions, [none, own.revision, none, none])
+
+        // The answer was accepted, so the limit between downloads applies.
+        try await refresh(store, minimumInterval: 60)
+        let requestCount = await client.requestCount()
+        XCTAssertEqual(requestCount, 4)
+
+        let nextStart = CominaviRealtimeStore(client: client, cacheStore: cache)
+        try await refresh(nextStart)
+        let withOwn = await contents(nextStart)
+        XCTAssertEqual(withOwn.posts, ["post-1", "post-2", "post-3", "post-4", "post-5"])
+        XCTAssertEqual(withOwn.tags, ["R-18"])
+        let cursors = await client.requestedCursors()
+        XCTAssertEqual(cursors, [0, 1, 2, 3, 4])
+    }
+
+    /// An iPhone without a stored feed, which then installs the other catalog.
+    func testOverlayOfAnotherCatalogAppliesWhenThatCatalogOpens() async throws {
+        let overlay = makeOverlay(
+            catalogPayloadSHA256: String(repeating: "b", count: 64),
+            terms: [CominaviCircleTagTerm(id: "content.r18", label: "R-18", kind: .content)],
+            circles: [CominaviCircleTagAssignment(wcID: 23_000_001, tagIDs: ["content.r18"])]
+        )
+        let client = RealtimeFetchingStub(pages: [
+            CominaviRealtimeUpdatePage(
+                updates: [try update(
+                    cursor: 1, stateKind: "shinagaki", stateValue: "post", occurredAt: "2026-08-15T03:00:00Z"
+                )],
+                hasMore: false, tagOverlay: overlay, tagOverlayStatus: .current
+            ),
+            CominaviRealtimeUpdatePage(
+                updates: [], hasMore: false, tagOverlay: overlay, tagOverlayStatus: .current
+            ),
+        ])
+        let store = CominaviRealtimeStore(client: client, cacheStore: InMemoryRealtimeCacheStore())
+        let catalogs: [(digest: String, tags: [String])] = [
+            (String(repeating: "a", count: 64), []), (overlay.catalogPayloadSHA256, ["R-18"]),
+        ]
+        for (digest, tags) in catalogs {
+            try await store.refresh(eventNumber: 108, expectedTagCatalogPayloadSHA256: digest)
+            await store.waitForRevalidation(eventNumber: 108)
+            let circle = await store.enrichment(
+                eventNumber: 108, publicCircleID: 23_000_001, expectedTagCatalogPayloadSHA256: digest
+            )
+            XCTAssertEqual(circle?.posts.map(\.id), ["post"])
+            XCTAssertEqual(circle?.tagLabels, tags)
+        }
     }
 
     func testLegacyRealtimeModeNeverAppliesCachedBackendOverlay() async throws {
