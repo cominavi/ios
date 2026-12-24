@@ -10,7 +10,14 @@ final class SharedPlanPlanModel {
     let planID: String
     let me: String?
     let directory: SharedPlanCatalogDirectory
-    let catalogDataSource: CirclemsDataSource?
+    @ObservationIgnored private let catalogSource: @MainActor () -> CirclemsDataSource?
+    /// The catalog the app has now. A model outlives a catalog: the tab can
+    /// be the first one on screen before any catalog exists, and the person
+    /// can switch the Comiket while the board is open. So this is read each
+    /// time and never kept.
+    var catalogDataSource: CirclemsDataSource? { catalogSource() }
+    /// What the last lookup of `followCatalog` was for.
+    @ObservationIgnored private var followedCatalog: FollowedCatalog?
 
     /// Item rows a friend changed, with a generation that plays the row's
     /// highlight once (§7.2).
@@ -52,7 +59,7 @@ final class SharedPlanPlanModel {
         planID: String,
         me: String?,
         directory: SharedPlanCatalogDirectory,
-        catalogDataSource: CirclemsDataSource?,
+        catalogSource: @escaping @MainActor () -> CirclemsDataSource?,
         connectionPatience: Duration = .seconds(5),
         now: @escaping @MainActor () -> Date = { Date() }
     ) {
@@ -60,7 +67,7 @@ final class SharedPlanPlanModel {
         self.planID = planID
         self.me = me
         self.directory = directory
-        self.catalogDataSource = catalogDataSource
+        self.catalogSource = catalogSource
         self.connectionPatience = connectionPatience
         self.now = now
         followConnection()
@@ -152,11 +159,16 @@ final class SharedPlanPlanModel {
     }
 
     /// The open catalog is ready and is this plan's Comiket.
-    var isCatalogOpen: Bool {
+    var isCatalogOpen: Bool { openCatalog != nil }
+
+    /// The open catalog, only while it is ready and is this plan's Comiket.
+    /// Everything that reads circles for the plan uses this one: a circle
+    /// of another Comiket must never get into the plan.
+    var openCatalog: CirclemsDataSource? {
         guard let plan, let dataSource = catalogDataSource, dataSource.readiness == .ready,
-              let catalog = dataSource.comiket as Comiket?
-        else { return false }
-        return catalog.number == plan.comiketNo
+              dataSource.loadedComiketNumber == plan.comiketNo
+        else { return nil }
+        return dataSource
     }
 
     var board: SharedPlanBoard? {
@@ -194,7 +206,7 @@ final class SharedPlanPlanModel {
     /// The catalog record the circle page shows, read from the device, so
     /// the page is complete when it is pushed (§5.10).
     func circlePage(_ wcID: Int) async -> SharedPlanCirclePage? {
-        guard hasCirclePage(wcID), let dataSource = catalogDataSource,
+        guard hasCirclePage(wcID), let dataSource = openCatalog,
               let record = await dataSource.getCircles(publicCircleIDs: [wcID])[wcID]
         else { return nil }
         return SharedPlanCirclePage(circle: record, dataSource: dataSource)
@@ -203,7 +215,7 @@ final class SharedPlanPlanModel {
     /// The Map tab at the circle's space, the way a shared location link
     /// opens it.
     func showOnMap(_ wcID: Int) {
-        guard let dataSource = catalogDataSource else { return }
+        guard let dataSource = openCatalog else { return }
         Task {
             guard let location = try? await dataSource.mapCatalog.bookmarkLocations(publicCircleIDs: [wcID]).first,
                   let shared = SharedComiketLocation(
@@ -233,9 +245,40 @@ final class SharedPlanPlanModel {
 
     /// Your map favorites for this plan's Comiket, for Add to Plan (§5.8).
     func favoriteWCIDs() async -> [Int] {
-        guard let plan, let dataSource = catalogDataSource, dataSource.readiness == .ready else { return [] }
+        guard let plan, let dataSource = openCatalog else { return [] }
         let bookmarks = (try? await dataSource.userPlanStore.allBookmarks(eventNumber: plan.comiketNo)) ?? []
         return Array(Set(bookmarks.filter(\.isFavorite).map(\.publicCircleID)))
+    }
+
+    /// Every circle of this plan's catalog, for Add to Plan's search, or
+    /// nil while that catalog is not open.
+    func circleSearch() async -> SharedPlanCircleSearch? {
+        await directory.circleSearch(dataSource: openCatalog)
+    }
+
+    /// Looks the plan's circles up whenever its catalog opens or the plan
+    /// gets circles, whether or not the Plan screen is on top: a circle
+    /// opened from a notification covers it before the catalog is open.
+    func followCatalog() {
+        let current = withObservationTracking {
+            FollowedCatalog(
+                catalogID: openCatalog.map(ObjectIdentifier.init),
+                heads: store.boardSources[planID]?.heads
+            )
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.followCatalog() }
+        }
+        guard current != followedCatalog else { return }
+        followedCatalog = current
+        guard current.catalogID != nil, current.heads != nil else { return }
+        Task { await loadCatalog() }
+    }
+
+    /// A newer version of the same Comiket's catalog is another catalog, so
+    /// this holds the instance and not the Comiket number.
+    private struct FollowedCatalog: Equatable {
+        let catalogID: ObjectIdentifier?
+        let heads: [String]?
     }
 
     func loadCatalog() async {

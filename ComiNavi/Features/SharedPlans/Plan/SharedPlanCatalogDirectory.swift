@@ -93,6 +93,8 @@ final class SharedPlanCatalogDirectory {
         )
         let tables = Set(locations.map { CatalogMapDayTable(day: $0.day, tableID: $0.tableID) })
         let tableCircles = (try? await dataSource.mapCatalog.circles(forTables: tables)) ?? [:]
+        // Another catalog opened during the reads: these records are not its.
+        guard dataSourceID == identity else { return }
         guard !Task.isCancelled else {
             requested.subtract(missing)
             return
@@ -178,7 +180,7 @@ final class SharedPlanCatalogDirectory {
             if let data = await dataSource.getCircleImage(circleId: circle.catalogCircleID),
                let image = UIImage(data: data)
             {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, dataSourceID == identity else { return }
                 cuts[wcID] = image
             }
         }

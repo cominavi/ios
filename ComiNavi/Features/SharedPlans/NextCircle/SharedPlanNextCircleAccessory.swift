@@ -44,7 +44,6 @@ struct SharedPlanNextCircleAccessory: ViewModifier {
     let store: SharedPlanStore
     let comiket: Comiket?
     let userID: String?
-    let catalogDataSource: CirclemsDataSource?
     var router: SharedPlanRouter = AppData.sharedPlanRouter
     var state: SharedPlanNextCircleState = AppData.sharedPlanNextCircle
 
@@ -105,8 +104,7 @@ struct SharedPlanNextCircleAccessory: ViewModifier {
         SharedPlanModelCache.shared.model(
             planID: planID,
             store: store,
-            me: userID,
-            catalogDataSource: catalogDataSource
+            me: userID
         )
     }
 

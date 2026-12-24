@@ -30,7 +30,7 @@ final class SharedPlanConnectionPatienceTests: XCTestCase {
                 planID: planD,
                 me: ScenarioCast.mika.userID,
                 directory: SharedPlanCatalogDirectory(),
-                catalogDataSource: nil,
+                catalogSource: { nil },
                 connectionPatience: patience
             )
         }

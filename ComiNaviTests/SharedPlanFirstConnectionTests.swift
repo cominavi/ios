@@ -92,7 +92,7 @@ final class SharedPlanFirstConnectionTests: XCTestCase {
             planID: planD,
             me: ScenarioCast.mika.userID,
             directory: SharedPlanCatalogDirectory(),
-            catalogDataSource: nil
+            catalogSource: { nil }
         )
     }
 
