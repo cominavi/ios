@@ -22,8 +22,8 @@ final class TodaysDayUITests: XCTestCase {
         app.buttons["global-event-day-toolbar-button"].tap()
         let dayOne = app.buttons["global-day-1"]
         XCTAssertTrue(dayOne.waitForExistence(timeout: 10))
+        // The choice also closes the sheet.
         dayOne.tap()
-        app.buttons["catalog-settings-close"].tap()
         assertDay(1, in: app, "The person chose Day 1")
 
         XCUIDevice.shared.press(.home)
