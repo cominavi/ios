@@ -559,7 +559,7 @@ enum ToolboxEventLayerFixture {
             "schema": "cominavi.event-layer",
             "schemaVersion": 1,
             "comiketNo": comiketNo,
-            "publishedAt": "2026-12-26T09:00:00+09:00",
+            "publishedAt": "2027-12-26T09:00:00+09:00",
             "informationAsOf": "2026-12-26",
             "days": days.map { ["day": $0.0, "date": $0.1] as [String: Any] },
             "tickets": ids.map { id -> [String: Any] in
