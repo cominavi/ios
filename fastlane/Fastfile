@@ -588,9 +588,9 @@ platform :ios do
     )
   end
 
-  desc "Replace the App Store screenshots of a version (app_version:1.0.1) with AppStore/Screenshots/ja; the version must be editable"
+  desc "Replace the App Store screenshots of a version (app_version:1.0.2) with AppStore/Screenshots/ja; the version must be editable"
   lane :upload_screenshots do |options|
-    app_version = (options[:app_version] || "1.0.1").to_s.strip
+    app_version = (options[:app_version] || "1.0.2").to_s.strip
     root = File.expand_path("../AppStore/Screenshots/ja", __dir__)
     # Display type => files in slide order. This fastlane's deliver has no
     # APP_IPHONE_DUO, so the upload goes through Spaceship directly.
@@ -641,7 +641,7 @@ platform :ios do
       app_identifier: APP_IDENTIFIER,
       # The App Store version that the metadata and release notes are for:
       # the next release, not the one on sale.
-      app_version: (lane_options[:app_version] || "1.0.1").to_s.strip,
+      app_version: (lane_options[:app_version] || "1.0.2").to_s.strip,
       platform: "ios",
       metadata_path: File.expand_path("metadata", __dir__),
       app_rating_config_path: File.expand_path("age_rating.json", __dir__),
