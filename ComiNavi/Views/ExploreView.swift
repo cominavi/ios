@@ -247,7 +247,6 @@ struct ExploreView<EventDayHeader: View>: View {
             presentGalleryZoomOnboardingIfNeeded()
         }
         .onAppear {
-            model.showPendingFeedUpdate()
             Task {
                 await model.refreshUserPlan()
             }

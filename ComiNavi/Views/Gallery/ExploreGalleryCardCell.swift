@@ -591,6 +591,7 @@ final class ExploreGalleryArtwork {
 
     private var requestedKey: String?
     private var displayedCircleKey: String?
+    private var displayedCircleID: Int?
     private var displayedImage: CGImage?
     private var loadTask: Task<Void, Never>?
     private var displayedSource: ExploreCoverSource?
@@ -639,6 +640,8 @@ final class ExploreGalleryArtwork {
         loadTask?.cancel()
         loadTask = nil
         requestedKey = key
+        let isSameCircle = displayedCircleID == circle.id
+        displayedCircleID = circle.id
         let model = content.model
 
         if let cover = model.decodedCover(forKey: key) {
@@ -653,7 +656,9 @@ final class ExploreGalleryArtwork {
                 .first
             if let cover = fallback {
                 show(cover, circleKey: circleKey)
-            } else {
+            } else if !isSameCircle || displayedImage == nil {
+                // A circle whose item list changed keeps its old cover until
+                // the new one is decoded, also when the new one fails.
                 showPlaceholder(circleKey: circleKey)
             }
         }
@@ -680,8 +685,13 @@ final class ExploreGalleryArtwork {
             self.loadTask = nil
             if let decoded {
                 model.storeDecodedCover(decoded, forKey: key)
-                self.show(decoded, circleKey: circleKey)
-            } else if self.displayedCircleKey != circleKey || self.displayedImage == nil {
+                // The booth picture stands in for an item list that did not
+                // load. It does not replace a cover that is already shown.
+                let isStandIn = decoded.source == .circle && circle.preferredCoverURL != nil
+                if !isStandIn || self.displayedImage == nil {
+                    self.show(decoded, circleKey: circleKey)
+                }
+            } else if self.displayedImage == nil {
                 self.showFailure(circleKey: circleKey)
             }
         }

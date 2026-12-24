@@ -898,9 +898,8 @@ final class ExploreModel {
         if isAtTop { showPendingFeedUpdate() }
     }
 
-    /// Shows a generation that waited. Call it when no card can move under a
-    /// finger: at the top of the results, or when Explore comes on screen.
-    func showPendingFeedUpdate() {
+    /// Shows a generation that waited, when no card can move under a finger.
+    private func showPendingFeedUpdate() {
         guard hasPendingFeedUpdate else { return }
         adoptPendingFeedUpdate()
         recomputeVisibleCircles()

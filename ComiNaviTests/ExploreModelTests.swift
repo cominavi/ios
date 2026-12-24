@@ -1319,34 +1319,38 @@ final class ExploreModelTests: XCTestCase {
         )
     }
 
-    func testNewGenerationShowsTheNewCoverInTheOpenGallery() async throws {
+    func testNewGenerationChangesTheCoversOfTheOpenGalleryInPlace() async throws {
         let feed = FeedStub()
         let model = await makeFeedModel(feed)
-        let url = try XCTUnwrap(URL(string: "https://example.invalid/menu.jpg"))
-        let update = makeEnrichment(
-            postID: "a", handle: "circle", text: "Item list", date: Date(timeIntervalSince1970: 100),
-            postConfidence: .high, placementConfidence: .high,
-            media: [CatalogShinagakiMedia(kind: .photo, url: url, previewURL: nil)]
-        )
-        // The covers of circle 2 are decoded already, so no card needs the network.
-        var newCircle = try XCTUnwrap(model.visibleCircles.first { $0.id == 2 })
-        let oldCover = makeCover(.red), newCover = makeCover(.blue)
-        // At every size that a card can ask for: the width of a card is not
-        // always a whole number of points.
-        for width in 1...1_300 {
-            let whole = ExploreLayoutMetrics.artworkPixelSize(width: CGFloat(width), displayScale: 1)
-            for height in [whole.height - 1, whole.height] {
-                let size = ExploreArtworkPixelSize(width: width, height: height)
-                newCircle.enrichment = nil
-                model.storeDecodedCover(
-                    oldCover, forKey: ExploreCircleArtwork.artworkKey(circle: newCircle, targetPixelSize: size)
-                )
-                newCircle.enrichment = update
-                model.storeDecodedCover(
-                    newCover, forKey: ExploreCircleArtwork.artworkKey(circle: newCircle, targetPixelSize: size)
-                )
+        func update(_ id: Int) throws -> CatalogCircleEnrichment {
+            try makeEnrichment(
+                postID: "\(id)", handle: "circle", text: "Item list", date: Date(timeIntervalSince1970: 100),
+                postConfidence: .high, placementConfidence: .high,
+                media: [CatalogShinagakiMedia(
+                    kind: .photo, url: XCTUnwrap(URL(string: "http://127.0.0.1:1/\(id).jpg")), previewURL: nil
+                )]
+            )
+        }
+        /// Puts a decoded cover in the model at every size that a card can
+        /// ask for: a card is not always a whole number of points wide.
+        func store(_ cover: ExploreDecodedCover, circleID: Int, _ enrichment: CatalogCircleEnrichment?) throws {
+            var circle = try XCTUnwrap(model.visibleCircles.first { $0.id == circleID })
+            circle.enrichment = enrichment
+            for width in 1...1_300 {
+                let whole = ExploreLayoutMetrics.artworkPixelSize(width: CGFloat(width), displayScale: 1)
+                for height in [whole.height - 1, whole.height] {
+                    let size = ExploreArtworkPixelSize(width: width, height: height)
+                    model.storeDecodedCover(
+                        cover, forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
+                    )
+                }
             }
         }
+        // The new cover of circle 1 is decoded. The one of circle 2 is not.
+        let oldCover1 = makeCover(.red), newCover1 = makeCover(.blue), oldCover2 = makeCover(.green)
+        try store(oldCover1, circleID: 1, nil)
+        try store(newCover1, circleID: 1, update(1))
+        try store(oldCover2, circleID: 2, nil)
         let scene = try XCTUnwrap(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         )
@@ -1355,11 +1359,13 @@ final class ExploreModelTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: FeedGallery(model: model))
         window.isHidden = false
         defer { window.isHidden = true }
-        try await waitUntil { shows(oldCover, in: window.layer) }
+        try await waitUntil { shows(oldCover1, in: window.layer) && shows(oldCover2, in: window.layer) }
 
-        feed.store([2: update])
+        try feed.store([1: update(1), 2: update(2)])
+        try await waitUntil { shows(newCover1, in: window.layer) }
 
-        try await waitUntil { shows(newCover, in: window.layer) && !shows(oldCover, in: window.layer) }
+        XCTAssertFalse(shows(oldCover1, in: window.layer))
+        XCTAssertTrue(shows(oldCover2, in: window.layer), "A card lost its cover before the new one was decoded")
     }
 
     private func makeCover(_ color: UIColor) -> ExploreDecodedCover {
@@ -1438,23 +1444,52 @@ final class ExploreModelTests: XCTestCase {
         try await waitUntil { model.visibleCircles.map(\.id) == [2] }
     }
 
-    func testAFilterChangeAndANewVisitShowAWaitingGeneration() async throws {
-        for show in [
-            { (model: ExploreModel) in model.sort = .latestShinagaki },
-            { (model: ExploreModel) in model.showPendingFeedUpdate() },
-        ] {
-            let feed = FeedStub([1: menu("a")])
-            let model = await makeFeedModel(feed, circles: [1: menu("a")])
-            model.shinagakiFilter = .available
-            model.resultsDidMove(toTop: false)
-            feed.store([1: menu("a"), 2: menu("b")])
-            try await waitUntil { model.hasPendingFeedUpdate }
+    func testASortChangeShowsAWaitingGeneration() async throws {
+        let feed = FeedStub([1: menu("a")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a")])
+        model.shinagakiFilter = .available
+        model.resultsDidMove(toTop: false)
+        feed.store([1: menu("a"), 2: menu("b")])
+        try await waitUntil { model.hasPendingFeedUpdate }
 
-            show(model)
+        model.sort = .latestShinagaki
 
-            XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 2])
-            XCTAssertFalse(model.hasPendingFeedUpdate)
-        }
+        XCTAssertEqual(Set(model.visibleCircles.map(\.id)), [1, 2])
+        XCTAssertFalse(model.hasPendingFeedUpdate)
+    }
+
+    /// The filter gives another circle, so its card is new in the gallery.
+    func testAGenerationThatArrivesInAnotherTabIsThereOnReturnToTheTop() async throws {
+        let feed = FeedStub([1: menu("a")])
+        let model = await makeFeedModel(feed, circles: [1: menu("a")])
+        model.shinagakiFilter = .available
+        let tabs = FeedTabs.Selection()
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = UIHostingController(rootView: FeedTabs(model: model, selection: tabs))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await waitUntil { cardIDs(in: window) == [1] }
+
+        tabs.tab = 1
+        try await waitUntil { cardIDs(in: window).isEmpty }
+        feed.store([1: menu("a"), 2: menu("b")])
+        try await waitUntil { model.visibleCircles.map(\.id) == [1, 2] }
+        tabs.tab = 0
+
+        try await waitUntil { cardIDs(in: window) == [1, 2] }
+    }
+
+    /// The circles whose cards are on screen in the window.
+    private func cardIDs(in window: UIWindow) -> Set<Int> {
+        func views(in view: UIView) -> [UIView] { [view] + view.subviews.flatMap(views) }
+        return Set(views(in: window).compactMap { $0 as? UICollectionView }
+            .filter { $0.window != nil }
+            .flatMap(\.visibleCells).filter { $0.alpha > 0 }
+            .compactMap { $0.accessibilityIdentifier?.split(separator: "-").last.flatMap { Int($0) } })
     }
 
     func testAGenerationWithTheShownContentsDropsTheWaitingOne() async throws {
@@ -1850,5 +1885,23 @@ private struct FeedGallery: View {
             circles: model.visibleCircles, model: model, favoriteColorLabels: [:],
             onSelect: { _ in }, onLongPress: { _ in }, headerLayoutVersion: 0
         ) { EmptyView() }
+    }
+}
+
+private struct FeedTabs: View {
+    @MainActor
+    @Observable
+    final class Selection {
+        var tab = 0
+    }
+
+    let model: ExploreModel
+    @Bindable var selection: Selection
+
+    var body: some View {
+        TabView(selection: $selection.tab) {
+            Tab("Explore", systemImage: "square.grid.2x2", value: 0) { FeedGallery(model: model) }
+            Tab("Other", systemImage: "map", value: 1) { Text("Other") }
+        }
     }
 }
