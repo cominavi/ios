@@ -11292,6 +11292,40 @@
         }
       }
     },
+    "You'll be signed out on all your devices" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll be signed out on all your devices"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのすべてのデバイスでログアウトします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 중인 모든 기기에서 로그아웃됩니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的所有设备都会退出登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的所有裝置都會登出"
+          }
+        }
+      }
+    },
     "You'll buy %lld" : {
       "comment" : "Inbox headline: the signed-in person set how many of a purchase they buy, on another device.",
       "localizations" : {
