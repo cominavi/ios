@@ -1,11 +1,14 @@
-Shared Plans
+What changed
 
-• You can undo a purchase after another member edits the plan.
-• If the connection drops, the app reconnects and shares pending changes. If sharing still fails, you can retry from the item details.
-• Push notifications and inbox messages now use the language you chose in the app.
+• Shared Plans: the app reconnects more reliably after a lost connection. "Retry Sharing" works again for changes that were not shared.
+• Map and Explore open on today's day from 5:00 a.m. Japan time on a Comiket day.
+• Toolbox for C109: notices, tickets and entry, and event reminders.
+• Dates and reminders are correct with the Japanese or Buddhist calendar.
+• Favorites stay with their account when you sign in with a different account.
+• Fixed cases where you could not sign in again.
 
 What to try
 
-In a test plan, split an item between two buyers, one copy each. Mark your copy as bought. Ask the other member to edit a different item, then undo your purchase. Check that both devices show the original purchased count and that the other member’s edit is still there.
+Open the same test plan on two iPhones. Turn on Airplane Mode on one of them, mark an item as bought, and turn Airplane Mode off. Check that the other iPhone shows the purchase within a minute.
 
 App Review demo: tap the ComiNavi logo 10 times on the sign-in screen, then choose “Continue with demo data” to download and explore a C104 sample catalog without a Circle.ms account.
