@@ -767,7 +767,8 @@ final class CominaviRealtimeStoreTests: XCTestCase {
             CominaviRealtimeUpdatePage(
                 updates: [try update(
                     cursor: number, stateKind: "shinagaki", stateValue: "post-\(number)",
-                    occurredAt: "2026-08-15T03:00:00Z", wcID: 23_000_000 + number
+                    occurredAt: "2026-08-15T03:00:00Z",
+                    mediaURL: "https://pbs.twimg.com/media/\(number).jpg", wcID: 23_000_000 + number
                 )],
                 hasMore: hasMore, tagOverlay: overlay, tagOverlayStatus: .current
             )
@@ -835,7 +836,8 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         let client = RealtimeFetchingStub(pages: [
             CominaviRealtimeUpdatePage(
                 updates: [try update(
-                    cursor: 1, stateKind: "shinagaki", stateValue: "post", occurredAt: "2026-08-15T03:00:00Z"
+                    cursor: 1, stateKind: "shinagaki", stateValue: "post", occurredAt: "2026-08-15T03:00:00Z",
+                    mediaURL: "https://pbs.twimg.com/media/post.jpg"
                 )],
                 hasMore: false, tagOverlay: overlay, tagOverlayStatus: .current
             ),
