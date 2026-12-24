@@ -618,6 +618,23 @@ final class SignInViewModel: NSObject, ObservableObject,
 enum SignInReason: Equatable {
     case firstLaunch
     case sessionExpired(message: String?, displayName: String?)
+
+    /// Each sign-in attempt sets `requiresReauthentication` before the browser
+    /// opens, so after a cancel it is set for a person who never signed in
+    /// too. Only an account on this device or a message about the session
+    /// shows that there was a session to renew.
+    @MainActor
+    init(profileStore: CominaviProfileStore) {
+        let displayName = profileStore.profile?.displayName
+        let message = profileStore.issueMessage
+        guard profileStore.requiresReauthentication,
+              profileStore.profile != nil || message != nil
+        else {
+            self = .firstLaunch
+            return
+        }
+        self = .sessionExpired(message: message, displayName: displayName)
+    }
 }
 
 struct SignInView: View {
@@ -661,13 +678,7 @@ struct SignInView: View {
     }
 
     private var resolvedReason: SignInReason {
-        if let reason { return reason }
-        let profileStore = AppData.profileStore
-        guard profileStore.requiresReauthentication else { return .firstLaunch }
-        return .sessionExpired(
-            message: profileStore.issueMessage,
-            displayName: profileStore.profile?.displayName
-        )
+        reason ?? SignInReason(profileStore: AppData.profileStore)
     }
 
     private var isRegularWidth: Bool {
