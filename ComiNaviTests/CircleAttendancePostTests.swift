@@ -21,12 +21,24 @@ final class CircleAttendancePostTests: XCTestCase {
         )
     }
 
+    /// The withdrawal notice leaves out an unsure report of an absence. It
+    /// never shows as a post that says the circle attends.
+    func testAnUnsureReportOfAnAbsenceIsNotAnAttendingPost() {
+        let unsure = claim("1", .withdrawn, confidence: .low)
+        XCTAssertNil(CatalogCircleEnrichment(posts: [], attendanceClaims: [unsure]).attendancePost)
+    }
+
     @MainActor
     func testThePageShowsTheTextAndTheLinkAndNoEmptyState() throws {
         let page = CircleDetailSectionsView()
         page.update(content(claim("1")))
         XCTAssertTrue(try XCTUnwrap(page.view("circle-attendance-post")).isShown)
         XCTAssertEqual((page.view("shinagaki-post-text-1") as? UILabel)?.text, "Text of 1")
+        XCTAssertEqual(
+            (page.view("circle-attendance-post-source") as? UILabel)?.text,
+            "@circle · Possible match\nAutomatically matched from public X posts. "
+                + "Check the confidence and space before relying on it."
+        )
         XCTAssertEqual(page.view("circle-attendance-post-link")?.accessibilityLabel, "Open post on X")
         XCTAssertNil(page.view("circle-detail-empty-state"))
 
@@ -68,12 +80,13 @@ final class CircleAttendancePostTests: XCTestCase {
     private func claim(
         _ id: String,
         _ status: CatalogAttendanceStatus = .attending,
+        confidence: CatalogConfidence = .medium,
         createdAt: TimeInterval = 0
     ) -> CatalogAttendanceClaim {
         CatalogAttendanceClaim(
             id: id,
             status: status,
-            confidence: .medium,
+            confidence: confidence,
             reasons: [],
             policyID: nil,
             postURL: URL(string: "https://x.com/circle/status/\(id)")!,

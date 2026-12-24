@@ -365,7 +365,7 @@ enum ScenarioEnrichment {
             reasons: ["attendance_announcement"],
             policyID: nil,
             postURL: URL(string: "https://x.com/bakusa_demo/status/1820000000000000200")!,
-            text: "C104 1日目 西あ13a「爆砂ハウス」で参加します！\n新刊は間に合えば出ます。既刊は少しだけ持っていきます。\nよろしくお願いします！",
+            text: "C104 1日目 西あ13a「爆砂ハウス」で参加します！\n新刊は間に合えば出ます。既刊は少しだけ持っていきます。\n\n当日は10時半ごろから準備しています。差し入れは受け取れませんので、お気持ちだけいただきます。\n\nお品書きは前日の夜にこのアカウントで告知します。\nよろしくお願いします！",
             createdAt: date(8, 7),
             authorHandle: "bakusa_demo",
             authorName: "ばくさ",

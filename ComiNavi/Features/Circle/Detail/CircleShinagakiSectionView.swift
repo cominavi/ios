@@ -217,8 +217,8 @@ private final class ShinagakiPostCardView: UICardView {
 // MARK: - Attendance post
 
 /// A post that says the circle attends, for a circle without an item list:
-/// the author and the match confidence, the text, and the date with a link
-/// to the post.
+/// the author and the match confidence, that the match is automatic, the
+/// text, and the date with a link to the post.
 @MainActor
 final class CircleAttendancePostSection: UICardSection {
     private let source = UILabel()
@@ -231,6 +231,7 @@ final class CircleAttendancePostSection: UICardSection {
         source.adjustsFontForContentSizeCategory = true
         source.textColor = .secondaryLabel
         source.numberOfLines = 0
+        source.accessibilityIdentifier = "circle-attendance-post-source"
         column.axis = .vertical
         column.alignment = .fill
         column.spacing = Spacing.medium
@@ -246,7 +247,10 @@ final class CircleAttendancePostSection: UICardSection {
     func update(_ post: CatalogAttendanceClaim) {
         guard post != self.post else { return }
         self.post = post
-        source.text = "@\(post.authorHandle) · \(String(localized: post.confidence.title))"
+        source.text = [
+            "@\(post.authorHandle) · \(String(localized: post.confidence.title))",
+            String(localized: "Automatically matched from public X posts. Check the confidence and space before relying on it."),
+        ].joined(separator: "\n")
         let link = UITertiaryLinkButton(title: String(localized: "Open post on X"), icon: "arrow.up.right")
         link.accessibilityHint = String(localized: "Opens the original public post")
         link.accessibilityIdentifier = "circle-attendance-post-link"
@@ -790,7 +794,9 @@ final class ShinagakiPostFooter: UIView {
 
     private func size(of view: UIView, width: CGFloat) -> CGSize {
         let fitted = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: min(fitted.width, width), height: fitted.height)
+        // Up to a whole pixel: a title a fraction too narrow would wrap.
+        let scale = max(1, traitCollection.displayScale)
+        return CGSize(width: min((fitted.width * scale).rounded(.up) / scale, width), height: fitted.height)
     }
 
     private func arrangement(width: CGFloat) -> (date: CGRect, link: CGRect, height: CGFloat) {
