@@ -764,9 +764,10 @@ final class CatalogLibrary {
     }
 
     /// Today's day of the Comiket, once on each of its dates. The first call
-    /// on an event date returns that day and makes it the remembered day.
-    /// Every later call on that date returns nil, so a day that the person
-    /// then chooses stays until the next date. Nil on every other date.
+    /// on an event date, from 05:00 at the venue, returns that day and makes
+    /// it the remembered day. Every later call returns nil, so a day that the
+    /// person then chooses stays until 05:00 on the next date. Nil on every
+    /// other date.
     ///
     /// Without this the app opened on the day last viewed, which on Day 2
     /// and Day 3 is the wrong hall plan and circle list for most people.
@@ -798,9 +799,19 @@ final class CatalogLibrary {
 
     /// The index of the catalog day that is today at the venue, wherever
     /// the device is: one rule with the plan's event-day sync.
+    ///
+    /// Nil between midnight and 05:00. A person who looks at the next days
+    /// late at night must still open on the correct day in the morning, so
+    /// those hours neither show nor use up the day that starts.
     private func todaysDay(in days: [UFDSchema.Day]) -> Int? {
-        SharedPlanEventDaySyncHold.eventDay(days, at: eventNow())
+        let now = eventNow()
+        let day = SharedPlanEventDaySyncHold.eventDay(days, at: now)
+        let dayBeforeTheNight = SharedPlanEventDaySyncHold.eventDay(
+            days, at: now.addingTimeInterval(-Self.nightAfterMidnight))
+        return day == dayBeforeTheNight ? day : nil
     }
+
+    private static let nightAfterMidnight: TimeInterval = 5 * 60 * 60
 
     func selectMode(_ newMode: CatalogDataMode) {
         guard newMode != mode, sources[newMode] != nil else { return }

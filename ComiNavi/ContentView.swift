@@ -184,8 +184,8 @@ struct ContentView: View {
                 // A day that a launch flag sets is not remembered.
                 guard MapUITestingHooks.shouldRemember(day: day) else { return }
             #endif
-            // A day chosen after midnight in an open app uses up today's
-            // day too, so the next return does not replace the choice.
+            // The choice also uses up today's day, which can be due in an
+            // app that stayed open, so the next return keeps the choice.
             catalogLibrary.keepDayToday(
                 day,
                 forEventNumber: circle.comiket.number,

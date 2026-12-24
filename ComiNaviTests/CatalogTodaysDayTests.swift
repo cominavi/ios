@@ -67,7 +67,7 @@ final class CatalogTodaysDayTests: XCTestCase {
         )
 
         // The day before did not use up Day 1.
-        try clock.set("2026-12-29T00:00:00+09:00")
+        try clock.set("2026-12-29T05:00:00+09:00")
         XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
     }
 
@@ -85,13 +85,15 @@ final class CatalogTodaysDayTests: XCTestCase {
     // MARK: The venue's calendar
 
     func testTheDayFollowsJapanWhenTheDeviceIsInAnotherTimeZone() throws {
-        // 00:30 on 30 December in Japan is 07:30 on 29 December in Los Angeles.
+        // 05:30 on 30 December in Japan is 12:30 on 29 December in Los Angeles.
         NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
         let library = makeLibrary()
 
         try clock.set("2026-12-29T14:59:59Z") // 23:59:59 on Day 1 in Japan
         XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
-        try clock.set("2026-12-29T15:30:00Z") // 00:30 on Day 2 in Japan
+        try clock.set("2026-12-29T19:59:59Z") // 04:59:59 on Day 2 in Japan
+        XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
+        try clock.set("2026-12-29T20:30:00Z") // 05:30 on Day 2 in Japan
         XCTAssertEqual(
             Calendar.current.component(.day, from: clock.now), 29,
             "The device still shows 29 December"
@@ -140,7 +142,7 @@ final class CatalogTodaysDayTests: XCTestCase {
 
         // Back on Day 1 in the evening; the next date opens on Day 3 once.
         library.rememberSelectedDay(1, forEventNumber: 109, availableDayIndices: [1, 2, 3])
-        try clock.set("2026-12-31T00:00:00+09:00")
+        try clock.set("2026-12-31T05:00:00+09:00")
         XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 3)
         XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
     }
@@ -213,20 +215,41 @@ final class CatalogTodaysDayTests: XCTestCase {
         XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 2)
     }
 
-    // MARK: A choice after midnight in an open app
+    // MARK: The night
 
-    func testAChoiceAfterMidnightStaysOnTheNextReturn() throws {
+    func testAChoiceAtNightStaysUntilTheMorning() throws {
         let library = makeLibrary()
         try clock.set("2026-12-29T23:55:00+09:00")
         XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
 
-        // The app stays open over midnight, and the person chooses Day 3.
+        // After midnight the person chooses Day 3, in the open app.
         try clock.set("2026-12-30T00:10:00+09:00")
         library.keepDayToday(3, forEventNumber: 109, days: Self.c109)
 
-        // The phone locks and opens again.
+        // Returns and a relaunch at night keep Day 3.
+        for moment in ["2026-12-30T00:20:00+09:00", "2026-12-30T04:59:59+09:00"] {
+            try clock.set(moment)
+            XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), moment)
+            XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 3, moment)
+        }
+
+        // In the morning the app shows Day 2, once.
+        try clock.set("2026-12-30T05:00:00+09:00")
+        XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 2)
+        library.keepDayToday(3, forEventNumber: 109, days: Self.c109)
         XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
-        XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 3)
+    }
+
+    func testANightNeverShowsTheDayThatEnded() throws {
+        // The first use since the event started is before 05:00: the app
+        // must not go to Day 1 on Day 2, or to Day 3 after the event.
+        for moment in ["2026-12-30T04:30:00+09:00", "2027-01-01T01:00:00+09:00"] {
+            let library = makeLibrary(freshDefaults: true)
+            library.rememberSelectedDay(2, forEventNumber: 109, availableDayIndices: [1, 2, 3])
+            try clock.set(moment)
+            XCTAssertEqual(library.dayToOpen(forEventNumber: 109, days: Self.c109), 2, moment)
+            XCTAssertNil(defaults.object(forKey: Self.takenKey(109)), moment)
+        }
     }
 
     // MARK: A return to the app
