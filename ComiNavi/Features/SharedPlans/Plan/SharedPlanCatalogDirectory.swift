@@ -41,9 +41,15 @@ final class SharedPlanCatalogDirectory {
 
     @ObservationIgnored private var requested: Set<Int> = []
     @ObservationIgnored private var blockAreas: [Int: String]?
-    @ObservationIgnored private var dataSourceID: ObjectIdentifier?
+    /// The lookups under way. The directory owns them, not the screen that
+    /// asked first: a screen that goes away does not end a lookup that
+    /// others wait for.
+    @ObservationIgnored private var lookups: [UUID: Task<Void, Never>] = [:]
+    /// Weak, and compared as objects: nothing here keeps a replaced catalog
+    /// open, and a new catalog can get the address of a released one.
+    @ObservationIgnored private weak var source: CirclemsDataSource?
     @ObservationIgnored private var circleSearchCache: SharedPlanCircleSearch?
-    @ObservationIgnored private var circleSearchSourceID: ObjectIdentifier?
+    @ObservationIgnored private weak var circleSearchSource: CirclemsDataSource?
 
     /// The walking-order place of every loaded circle, for the board.
     var places: [Int: SharedPlanBoardPlace] {
@@ -53,7 +59,9 @@ final class SharedPlanCatalogDirectory {
     /// Whether the open catalog is this plan's Comiket.
     func covers(comiketNo: Int) -> Bool { self.comiketNo == comiketNo }
 
-    /// Loads the circles not loaded yet. Safe to call on every board change.
+    /// Loads the circles not loaded yet, and returns when every circle asked
+    /// for so far has its name. The circle cuts follow. Safe to call on every
+    /// board change.
     func load(
         wcIDs: [Int],
         planComiketNo: Int,
@@ -64,9 +72,9 @@ final class SharedPlanCatalogDirectory {
               let catalog = dataSource.comiket as Comiket?,
               catalog.number == planComiketNo
         else { return }
-        let identity = ObjectIdentifier(dataSource)
-        if dataSourceID != identity {
-            dataSourceID = identity
+        if source !== dataSource {
+            source = dataSource
+            lookups = [:]
             comiketNo = catalog.number
             circles = [:]
             cuts = [:]
@@ -79,9 +87,18 @@ final class SharedPlanCatalogDirectory {
             )
         }
         let missing = wcIDs.filter { !requested.contains($0) }
-        guard !missing.isEmpty else { return }
-        requested.formUnion(missing)
+        if !missing.isEmpty {
+            requested.formUnion(missing)
+            let id = UUID()
+            lookups[id] = Task {
+                await lookUp(missing, in: dataSource, catalog: catalog)
+                lookups[id] = nil
+            }
+        }
+        for lookup in Array(lookups.values) { await lookup.value }
+    }
 
+    private func lookUp(_ missing: [Int], in dataSource: CirclemsDataSource, catalog: Comiket) async {
         if blockAreas == nil {
             blockAreas = await dataSource.blockAreaNames()
         }
@@ -93,10 +110,8 @@ final class SharedPlanCatalogDirectory {
         )
         let tables = Set(locations.map { CatalogMapDayTable(day: $0.day, tableID: $0.tableID) })
         let tableCircles = (try? await dataSource.mapCatalog.circles(forTables: tables)) ?? [:]
-        guard !Task.isCancelled else {
-            requested.subtract(missing)
-            return
-        }
+        // Another catalog opened during the reads: these records are not its.
+        guard source === dataSource else { return }
 
         var loaded = circles
         for wcID in missing {
@@ -173,13 +188,18 @@ final class SharedPlanCatalogDirectory {
         circles = loaded
         hasLookedUp = true
 
-        for wcID in missing {
-            guard let circle = loaded[wcID] else { continue }
+        let found = missing.compactMap { loaded[$0] }
+        Task { await loadCuts(of: found, in: dataSource) }
+    }
+
+    private func loadCuts(of circles: [SharedPlanCatalogCircle], in dataSource: CirclemsDataSource) async {
+        for circle in circles {
+            guard source === dataSource else { return }
             if let data = await dataSource.getCircleImage(circleId: circle.catalogCircleID),
-               let image = UIImage(data: data)
+               let image = UIImage(data: data),
+               source === dataSource
             {
-                guard !Task.isCancelled else { return }
-                cuts[wcID] = image
+                cuts[circle.wcID] = image
             }
         }
     }
@@ -201,8 +221,7 @@ final class SharedPlanCatalogDirectory {
     /// per catalog.
     func circleSearch(dataSource: CirclemsDataSource?) async -> SharedPlanCircleSearch? {
         guard let dataSource, dataSource.readiness == .ready else { return nil }
-        let identity = ObjectIdentifier(dataSource)
-        if let search = circleSearchCache, circleSearchSourceID == identity { return search }
+        if let search = circleSearchCache, circleSearchSource === dataSource { return search }
         guard let catalog = dataSource.comiket as Comiket? else { return nil }
         let blocks = Dictionary(
             catalog.blocks.map { ($0.externalBlockId, $0.name) },
@@ -238,7 +257,7 @@ final class SharedPlanCatalogDirectory {
         }.value
         let search = SharedPlanCircleSearch(entries: entries)
         circleSearchCache = search
-        circleSearchSourceID = identity
+        circleSearchSource = dataSource
         return search
     }
 

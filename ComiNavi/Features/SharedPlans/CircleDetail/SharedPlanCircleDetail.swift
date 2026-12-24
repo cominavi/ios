@@ -83,7 +83,8 @@ final class SharedPlanCircleDetailModel {
             planID: planID,
             me: me,
             directory: directory,
-            catalogDataSource: catalogDataSource
+            // The circle page belongs to one catalog and closes with it.
+            catalogSource: { [catalogDataSource] in catalogDataSource }
         )
         models[planID] = model
         return model

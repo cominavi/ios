@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// `-cominavi-scenario-catalog opening|downloading|failed|failed-download`: the catalog tabs
+/// `-cominavi-scenario-catalog opening|downloading|failed|failed-download|late`: the catalog tabs
 /// stay on one loading or failure state instead of opening the demo catalog,
 /// so that surface can be checked and photographed. See
 /// docs/agent-debugging.md.
@@ -17,13 +17,18 @@ enum ScenarioCatalogHold: String, CaseIterable, Sendable {
     /// ComiNavi catalog, so Download Again, the longer advice, and, on an
     /// account, Log Out & Reset.
     case failedDownload = "failed-download"
+    /// The demo catalog opens, but only after `lateBy`: the tab on screen is
+    /// up before any catalog exists, as on a cold launch on Shared Plans.
+    case late
+
+    static let lateBy = Duration.seconds(4)
 
     /// The catalog mode that the held source stands in for. Demo data has
     /// no account and offers only Try Again; the ComiNavi catalog offers a
     /// fresh download and Log Out & Reset.
     var catalogMode: CatalogDataMode {
         switch self {
-        case .opening, .downloading, .failed: .demo
+        case .opening, .downloading, .failed, .late: .demo
         case .failedDownload: .cominavi
         }
     }
@@ -48,7 +53,7 @@ struct ScenarioHeldCatalogSource: CatalogSource {
     var mode: CatalogDataMode { hold.catalogMode }
 
     func availableEvents() async throws -> [CatalogEvent] {
-        Self.events
+        hold == .late ? [DemoCatalogSource.c104] : Self.events
     }
 
     func configuration(
@@ -69,6 +74,10 @@ struct ScenarioHeldCatalogSource: CatalogSource {
             // A real failure, with its real, translated message. In the
             // ComiNavi mode, the library offers Download Again for it.
             throw CominaviCatalogError.sizeMismatch
+        case .late:
+            try await Task.sleep(for: ScenarioCatalogHold.lateBy)
+            return try await DemoCatalogSource(resourceDirectory: DemoCatalogSource.bundledResourceDirectory)
+                .configuration(for: event, progress: progress)
         }
         // Holds until cancelled; a year is longer than any session.
         try await Task.sleep(for: .seconds(365 * 24 * 60 * 60))
