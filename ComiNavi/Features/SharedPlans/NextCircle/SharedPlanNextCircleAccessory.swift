@@ -44,7 +44,6 @@ struct SharedPlanNextCircleAccessory: ViewModifier {
     let store: SharedPlanStore
     let comiket: Comiket?
     let userID: String?
-    let catalogDataSource: CirclemsDataSource?
     var router: SharedPlanRouter = AppData.sharedPlanRouter
     var state: SharedPlanNextCircleState = AppData.sharedPlanNextCircle
 
@@ -105,8 +104,7 @@ struct SharedPlanNextCircleAccessory: ViewModifier {
         SharedPlanModelCache.shared.model(
             planID: planID,
             store: store,
-            me: userID,
-            catalogDataSource: catalogDataSource
+            me: userID
         )
     }
 
@@ -156,6 +154,13 @@ struct SharedPlanNextCircleInset: ViewModifier {
                     if phase == .active { decide() }
                 }
                 .onChange(of: model.store.isLoaded) { if attachment == nil { decide() } }
+                .onReceive(NotificationCenter.default.publisher(for: .sharedPlanPrimaryPlanDidChange)) { _ in
+                    decide()
+                }
+                // The catalog can open after the plan is on screen.
+                .onChange(of: model.catalogDataSource?.loadedComiketNumber) {
+                    if attachment == nil { decide() }
+                }
                 .task(id: attachment) {
                     let midnight = SharedPlanNextCircleAttachment.nextMidnight()
                     try? await Task.sleep(for: .seconds(max(1, midnight.timeIntervalSince(EventClock.now))))

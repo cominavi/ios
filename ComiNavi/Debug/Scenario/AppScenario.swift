@@ -94,6 +94,7 @@ final class AppScenario: Sendable {
     static let joinLaunchArgument = "-cominavi-scenario-join"
     /// `-cominavi-scenario-catalog opening|downloading|failed|failed-download`: the catalog
     /// tabs stay on that loading or failure surface (`ScenarioCatalogHold`).
+    /// `late` opens the demo catalog a few seconds after the first screen.
     static let catalogLaunchArgument = "-cominavi-scenario-catalog"
     static let serviceOrigin = URL(string: "https://scenario.cominavi.test")!
     static let stepNotificationName = "net.cominavi.scenario.step"

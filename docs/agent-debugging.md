@@ -81,7 +81,7 @@ These launch arguments change a scenario for Profile work:
 This launch argument holds the Map and Explore tabs on the catalog's
 loading or failure surface instead of opening the demo catalog:
 
-- `-cominavi-scenario-catalog opening|downloading|failed|failed-download`.
+- `-cominavi-scenario-catalog opening|downloading|failed|failed-download|late`.
   The catalog lists C108, C107 and C106, so Choose another Comiket shows,
   and every Comiket holds the same state. `opening` stays on "Opening
   catalog…" with a spinner. `downloading` stays on "Downloading catalog…"
@@ -91,7 +91,9 @@ loading or failure surface instead of opening the demo catalog:
   the same failure in the ComiNavi catalog mode, so Download Again, the
   longer "Start a fresh download…" advice and, because that mode has an
   account, Log Out & Reset. Try Again and Download Again fail again. Shared
-  Plans and Profile work as usual.
+  Plans and Profile work as usual. `late` holds nothing: the demo catalog
+  opens after 4 seconds, so Shared Plans is on screen before any catalog
+  exists, as on a cold launch on that tab.
 
 ```sh
 $S scenario signed-in explore -cominavi-scenario-catalog opening
