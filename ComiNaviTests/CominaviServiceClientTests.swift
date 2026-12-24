@@ -2221,6 +2221,12 @@ final class CominaviServiceClientTests: XCTestCase {
         await assertCancelled {
             _ = try await favorites.circlemsFavoriteImportPage(eventNumber: 108, cursor: nil)
         }
+        await assertCancelled {
+            _ = try await client.syncCirclemsFavorites(
+                eventNumber: 108,
+                accountID: String(repeating: "a", count: 32)
+            )
+        }
 
         let paths = await transport.paths
         XCTAssertEqual(paths, [])

@@ -403,6 +403,9 @@ final class SharedPlanStore {
         do {
             var refreshIssue: String?
             let fetched = try await remote.fetchPlans()
+            // The list of a different account that signed in meanwhile would
+            // mark every plan here as one this person was removed from.
+            guard actorUserID() != nil else { throw CancellationError() }
             fetchedPlans = true
             planListUnavailable = false
             let reinstated = fetched.compactMap { plan -> (
@@ -724,6 +727,8 @@ final class SharedPlanStore {
                         restWriteIssues[write.id] = Self.issueMessage(for: quarantined)
                         continue
                     }
+                    // The Keychain read takes time; see the loop condition.
+                    guard actorUserID() != nil else { continue }
                     // A request from an earlier launch has no link here yet.
                     joinLinks[write.id] = token
                     let result = try await remote.acceptInvitation(

@@ -89,7 +89,10 @@ final class CirclemsCopyStore {
         do {
             try await dataSource.bookmarkSyncCoordinator?.sync()
             let changesSent = Date()
-            let result = try await service.syncCirclemsFavorites(eventNumber: eventNumber)
+            let result = try await service.syncCirclemsFavorites(
+                eventNumber: eventNumber,
+                accountID: userID
+            )
             guard result.eventNumber == eventNumber else {
                 throw CominaviServiceError.invalidResponse
             }

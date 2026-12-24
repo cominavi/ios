@@ -1532,6 +1532,16 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(store.pendingRESTWrites.map(\.id), [write.id])
 
         account.userID = "user-1"
+        await remote.setWritesEnabled(false)
+        await remote.answerWithoutPlans { account.userID = nil }
+        let tookList = await store.refresh()
+        XCTAssertFalse(tookList, "The list belongs to the account that is signed in now")
+        XCTAssertEqual(store.plans.map(\.id), [remotePlan.id])
+        XCTAssertEqual(store.pendingRESTWrites.map(\.id), [write.id])
+        XCTAssertTrue(store.quarantinedRESTWrites.isEmpty)
+
+        await remote.setWritesEnabled(true)
+        account.userID = "user-1"
         await store.drainRESTOutbox()
 
         let sentAfterSignIn = await remote.receivedBaseRevisions
@@ -3347,6 +3357,7 @@ private actor RevisionCheckingRemoteStub: SharedPlanRemoteServicing {
     private var plan: SharedPlan
     private var writesEnabled: Bool
     private(set) var receivedBaseRevisions: [Int] = []
+    private var beforeEmptyList: (@MainActor @Sendable () -> Void)?
 
     init(plan: SharedPlan, writesEnabled: Bool = true) {
         self.plan = plan
@@ -3357,7 +3368,17 @@ private actor RevisionCheckingRemoteStub: SharedPlanRemoteServicing {
         writesEnabled = enabled
     }
 
-    func fetchPlans() async throws -> [SharedPlan] { [plan] }
+    /// Answers the next list request as another account would: no plans.
+    func answerWithoutPlans(after signOut: @escaping @MainActor @Sendable () -> Void) {
+        beforeEmptyList = signOut
+    }
+
+    func fetchPlans() async throws -> [SharedPlan] {
+        guard let beforeEmptyList else { return [plan] }
+        self.beforeEmptyList = nil
+        await beforeEmptyList()
+        return []
+    }
 
     func fetchSyncBootstrap(planID: String) async throws -> SharedPlanSyncBootstrap {
         throw SharedPlanError.planNotFound

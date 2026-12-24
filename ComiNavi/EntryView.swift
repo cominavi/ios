@@ -214,7 +214,9 @@ struct EntryView: View {
                 }
                 presentInvitationWhenClear()
                 Task {
-                    await AppData.sharedPlanStore(for: userID).refresh()
+                    let sharedPlanStore = AppData.sharedPlanStore(for: userID)
+                    await sharedPlanStore.refresh()
+                    await sharedPlanStore.drainNotificationReadOutbox()
                     let settings = await UNUserNotificationCenter.current()
                         .notificationSettings()
                     if [.authorized, .provisional, .ephemeral].contains(

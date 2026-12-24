@@ -26,7 +26,10 @@ struct ScenarioAccountService: ProfileAccountServicing {
         AppScenario.log.notice("Deleted the account")
     }
 
-    func syncCirclemsFavorites(eventNumber: Int) async throws -> CirclemsFavoriteSyncResult {
+    func syncCirclemsFavorites(
+        eventNumber: Int,
+        accountID _: String
+    ) async throws -> CirclemsFavoriteSyncResult {
         // Long enough to see the page's copying state.
         try await Task.sleep(for: .seconds(2))
         switch circlemsMode {

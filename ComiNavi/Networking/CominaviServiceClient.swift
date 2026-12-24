@@ -250,10 +250,6 @@ struct CirclemsFavoriteSyncResult: Equatable, Sendable {
     let skippedMemoOnlyCount: Int
 }
 
-protocol CirclemsFavoriteSyncServicing: Sendable {
-    func syncCirclemsFavorites(eventNumber: Int) async throws -> CirclemsFavoriteSyncResult
-}
-
 protocol CominaviRealtimeFetching: Sendable {
     func realtimeUpdates(
         eventNumber: Int,
@@ -358,7 +354,6 @@ struct CominaviAccountFavorites: CominaviFavoriteSyncing, CirclemsFavoriteImport
 }
 
 actor CominaviServiceClient:
-    CirclemsFavoriteSyncServicing,
     CominaviRealtimeFetching,
     CominaviProfileServicing, CominaviAvatarLoading, SharedPlanRemoteServicing,
     CominaviCatalogServicing, CominaviCatalogRequestAuthorizing,
@@ -1085,10 +1080,12 @@ actor CominaviServiceClient:
     }
 
     func syncCirclemsFavorites(
-        eventNumber: Int
+        eventNumber: Int,
+        accountID: String? = nil
     ) async throws -> CirclemsFavoriteSyncResult {
         guard eventNumber > 0 else { throw CominaviServiceError.invalidResponse }
         let output = try await generatedAuthorizedRequest(
+            accountID: accountID,
             operation: { client in
                 try await client.syncCirclemsFavorites(.init(
                     path: .init(eventNumber: eventNumber)
