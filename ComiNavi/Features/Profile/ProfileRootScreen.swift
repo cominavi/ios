@@ -216,8 +216,11 @@ struct ProfileRootScreen: View {
     private var notificationsSection: some View {
         Section {
             NavigationLink {
-                NotificationInboxScreen(store: sharedPlans, dataSource: dataSource) { _ in
+                NotificationInboxScreen(store: sharedPlans, dataSource: dataSource) { planID, eventID in
+                    // The row's own plan and event, as a tapped push opens
+                    // them (Shared Plans design §4.2).
                     onOpenSharedPlans()
+                    AppData.sharedPlanRouter.open(.event(planID: planID, eventID: eventID))
                 }
             } label: {
                 // The unread count is the row's value, before the chevron, as

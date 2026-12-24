@@ -47,6 +47,38 @@ final class SharedPlanRouter {
     }
 }
 
+/// What became of a request whose plan is not in the plan list (§4.2).
+enum SharedPlanMissingPlan: Equatable, Sendable {
+    /// The plan came with the server's list.
+    case found
+    /// The server's list came without the plan: you are not in it anymore.
+    case gone
+    /// The list could not be fetched, so nothing is known about the plan.
+    case unknown
+
+    /// Asks the server for the plan list once. The list on the device can
+    /// be older than the request, such as a push about a plan you joined
+    /// on another device.
+    @MainActor
+    static func lookUp(planID: String, in store: SharedPlanStore) async -> SharedPlanMissingPlan {
+        let listIsCurrent = await store.refreshPlansForDecision()
+        if store.plans.contains(where: { $0.id == planID }) { return .found }
+        return listIsCurrent ? .gone : .unknown
+    }
+
+    /// What the toast says when the request cannot open; nil when it can.
+    var message: String? {
+        switch self {
+        case .found:
+            nil
+        case .gone:
+            String(localized: "You can no longer open this plan", table: "SharedPlans", comment: "Toast after a tap on a notification whose plan is not among your plans anymore")
+        case .unknown:
+            String(localized: "Couldn't load your plans", table: "SharedPlans", comment: "Shared Plans tab when the plan list could not be fetched and none is stored")
+        }
+    }
+}
+
 /// A sheet presented from the app's root waits until whatever sheet or
 /// cover is on screen has finished dismissing (dx §12.2 #12), because two
 /// presentations cannot animate at once and SwiftUI drops the second.

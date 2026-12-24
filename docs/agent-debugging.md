@@ -70,6 +70,9 @@ These launch arguments change a scenario for Profile work:
   as if the iPhone were offline, so screens show what they say when the plan
   list can't be fetched, for example Delete Account's "Your plans couldn't
   be checked just now."
+- `-cominavi-scenario-plans left-day-2` (with `team`) leaves Day 2 Sweets
+  out of the plan list, as after its owner removed Mika. The Inbox still
+  has its two rows: a tap on one shows "You can no longer open this plan".
 - `-cominavi-scenario-join full|removed|stopped|offline` (with the `invite`
   scenario) decides what Join does after the sheet has shown the plan: the
   plan is full, the owner removed Mika, the link was stopped, or the request

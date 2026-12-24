@@ -980,6 +980,9 @@ final class SharedPlanStore {
         } catch {
             releaseContentOperation()
             releaseAuthorityOperation()
+            // The person went to another plan while this one was being
+            // fetched for the first time. Nothing failed.
+            guard !SharedPlanErrorHandling.isCancellation(error) else { return }
             issueMessage = error.localizedDescription
             return
         }

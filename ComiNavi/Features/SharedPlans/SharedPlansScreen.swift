@@ -95,8 +95,13 @@ struct SharedPlansScreen: View {
     @State private var planChosenBeforeCatalog: String?
     @State private var requestsSignInAfterDismissal = false
     /// A plan to open from outside the tab, kept until the plan is in the
-    /// list: a plan you just joined arrives a moment after Join.
+    /// list or the service says it is not among your plans.
     @State private var pendingRequest: SharedPlanRouter.Request?
+    /// The one question to the server about a pending request whose plan
+    /// is not in the list.
+    @State private var missingPlanLookup: Task<Void, Never>?
+    /// Opens the event of the last request; a newer request ends it.
+    @State private var eventOpening: Task<Void, Never>?
     @State private var models = SharedPlanModelCache.shared
     /// The plan list has been fetched once since the tab appeared, so an
     /// empty list means there are no plans rather than not yet (§5.1).
@@ -302,6 +307,9 @@ struct SharedPlansScreen: View {
             openPendingRequest()
         }
         .onChange(of: hasLoadedPrimaryPreference) {
+            openPendingRequest()
+        }
+        .onChange(of: hasRefreshed) {
             openPendingRequest()
         }
         .onChange(of: router.generation, initial: true) {
@@ -695,11 +703,15 @@ struct SharedPlansScreen: View {
     private func openPendingRequest() {
         guard let request = pendingRequest,
               store.isLoaded,
-              hasLoadedPrimaryPreference,
-              let plan = store.plans.first(where: { $0.id == request.planID })
+              hasLoadedPrimaryPreference
         else { return }
+        guard let plan = store.plans.first(where: { $0.id == request.planID }) else {
+            lookUpMissingPlan(of: request)
+            return
+        }
         pendingRequest = nil
         presentedSheet = nil
+        eventOpening?.cancel()
         if plan.lifecycle == .active {
             selectPrimaryPlan(plan.id)
         } else {
@@ -718,7 +730,7 @@ struct SharedPlansScreen: View {
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
         case let .event(planID, eventID):
-            Task { await openEvent(planID: planID, eventID: eventID) }
+            eventOpening = Task { await openEvent(planID: planID, eventID: eventID) }
         case let .toBuy(planID):
             model(planID).requestedLens = .toBuy
         case .plan:
@@ -726,9 +738,39 @@ struct SharedPlansScreen: View {
         }
     }
 
+    /// The plan of a request is not in the list. The server is asked once,
+    /// after the tab's first refresh. A plan that is still absent is one
+    /// you are not in anymore, so the request ends with a toast. It used to
+    /// wait for good, and a plan that came back later closed whatever was
+    /// on screen then.
+    private func lookUpMissingPlan(of request: SharedPlanRouter.Request) {
+        // Signed out, the request waits for the sign-in.
+        guard currentUserID != nil, hasRefreshed, missingPlanLookup == nil else { return }
+        missingPlanLookup = Task {
+            let result = await SharedPlanMissingPlan.lookUp(planID: request.planID, in: store)
+            missingPlanLookup = nil
+            // A newer request took its place, or the plan arrived and
+            // opened while the server answered.
+            guard pendingRequest == request, let message = result.message else {
+                openPendingRequest()
+                return
+            }
+            // The store fetches the list again after a Join until it
+            // arrives, and the plan opens then.
+            if result == .unknown, case .plan(_, _?) = request { return }
+            pendingRequest = nil
+            AppToast.showError(message, subtitle: nil)
+        }
+    }
+
     /// Opens a notification's circle, item or question once the plan and
-    /// the inbox have it.
+    /// the inbox have it, unless the person has gone somewhere else by then.
     private func openEvent(planID: String, eventID: String) async {
+        let path = navigationPath
+        var isStillHere: Bool {
+            !Task.isCancelled && navigationPath == path
+                && (primaryPlanID == planID || path == [.plan(planID)])
+        }
         let model = model(planID)
         if model.board == nil { await model.load() }
         if !store.notifications.contains(where: { $0.id == eventID }) {
@@ -737,7 +779,13 @@ struct SharedPlansScreen: View {
         // The catalog can open during that request, and the board then waits
         // for its first lookup.
         await model.loadCatalog()
-        guard let board = model.board,
+        // The board of a plan that this device has not connected to yet
+        // also waits for its first sync.
+        let deadline = ContinuousClock.now + .seconds(30)
+        while model.board == nil, isStillHere, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard isStillHere, let board = model.board,
               let route = SharedPlanActivityFeed.route(
                   SharedPlanActivity.target(
                       eventID: eventID,

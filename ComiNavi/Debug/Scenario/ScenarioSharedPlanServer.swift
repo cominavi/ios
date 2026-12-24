@@ -117,6 +117,7 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     /// How the service answers Join.
     private var joinAnswer: ScenarioJoinAnswer
     /// Plans the plan list leaves out, as after their owner removed Mika.
+    /// What the Inbox has about them stays.
     private var leftPlanIDs: Set<String>
     /// How many of the next plan list requests lose their connection.
     private var failingPlanListFetches = 0
