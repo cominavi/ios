@@ -106,16 +106,16 @@ final class UILucideLabel: UIView {
     }
 
     override func layoutSubviews() {
+        // Here and not in the trait handler: at a new text size, that runs
+        // before the label has its new font.
+        let firstLineCenter = label.font.lineHeight / 2
+        if iconCenter.constant != firstLineCenter { iconCenter.constant = firstLineCenter }
         super.layoutSubviews()
         let width = max(0, bounds.width - fixedWidth)
         if label.preferredMaxLayoutWidth != width {
             label.preferredMaxLayoutWidth = width
             invalidateIntrinsicContentSize()
         }
-        // Here and not in the trait handler: at a new text size, that runs
-        // before the label has its new font.
-        let firstLineCenter = label.font.lineHeight / 2
-        if iconCenter.constant != firstLineCenter { iconCenter.constant = firstLineCenter }
     }
 }
 
