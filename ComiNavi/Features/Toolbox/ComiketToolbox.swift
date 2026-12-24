@@ -376,7 +376,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("Early Entry (East)", table: "Profile"),
                 entryTime: ComiketClockTime(10, 30),
                 detail: LocalizedStringResource(
-                    "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side.",
+                    "Reception from 08:00 to 10:00 at the East Entry, in the East parking area. Come at the reception time printed on your ticket. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority. From 12:00, enter from the West and South side.",
                     table: "Profile"
                 )
             ),
@@ -385,7 +385,7 @@ struct ComiketToolboxEdition: Identifiable, Sendable {
                 name: LocalizedStringResource("Early Entry (West/South)", table: "Profile"),
                 entryTime: ComiketClockTime(10, 30),
                 detail: LocalizedStringResource(
-                    "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority.",
+                    "Reception from 08:00 to 10:00 at the West/South Entry, on level 2 of the Entrance Plaza. Come at the reception time printed on your ticket. Your ticket is exchanged for a wristband. Bring the original of your passport or of a photo ID issued by a Japanese public authority.",
                     table: "Profile"
                 )
             ),

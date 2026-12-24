@@ -39,7 +39,7 @@ C109 runs on 2026-12-29, 30 and 31. The app carries one edition per Comiket
 
 | Fact in the app | Source |
 | --- | --- |
-| Reception for Early Entry 08:00–10:00; changing room reception slot A 08:00–09:30, slot B 09:30–11:00; ID: the original of a passport or of a photo ID from a Japanese public authority | [C109 ticket types](https://www.comiket.co.jp/info-a/C109/C109EntryTicket3.html), [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
+| Reception for Early Entry 08:00–10:00, each person at the reception time printed on the ticket and not before it; changing room reception slot A 08:00–09:30, slot B 09:30–11:00; ID: the original of a passport or of a photo ID from a Japanese public authority | [C109 ticket types](https://www.comiket.co.jp/info-a/C109/C109EntryTicket3.html), [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
 | Reception for Early Entry opens 08:00; Early Entry 10:30; changing-room early entry 11:00; AM Entry 11:00; PM Entry about 12:30; circle spaces close 16:00 | [C109 admission](https://www.comiket.co.jp/info-a/C109/C109EntryTicket2.html) (page of 2026-12-17) |
 | Corporate booths 10:30–17:00 on Days 1 and 2, until 16:00 on Day 3; cosplay areas end 16:00 on the last day | [C109 overview](https://www.comiket.co.jp/info-a/C109/C109Info.html) |
 | PM Entry from the West and South side only; on-site PM wristbands; everyone enters from West and South after 12:00 (catalog notes, p. 19); the QR Ticket Exchange next to the Rinkai Line station 08:00–12:30, then at the Entrance Plaza | C109 admission page, [C109 tickets in English](https://www.comiket.co.jp/info-a/TAFO/C109TAFO/ticket.html) |
