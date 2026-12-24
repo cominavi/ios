@@ -325,6 +325,16 @@ final class SharedPlanManagementPresentationTests: XCTestCase {
             await model.performConfirmed(.revokeMember(userID: userB, displayName: "Editor"), using: store)
         }
         await Task.yield()
+        // The store reloads the member list once the service accepted it.
+        store.membersByPlanID[planID] = [SharedPlanMember(
+            userID: userB,
+            displayName: "Editor",
+            avatarURL: nil,
+            role: .editor,
+            membershipStatus: .removed,
+            joinedAt: Date(timeIntervalSince1970: 1_786_276_800),
+            removedAt: Date(timeIntervalSince1970: 1_786_276_900)
+        )]
         await gate.open()
         await first.value
         await second.value

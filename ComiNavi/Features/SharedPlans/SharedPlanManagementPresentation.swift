@@ -417,7 +417,11 @@ final class SharedPlanManagementModel {
         // Confirmed twice, or reached by another action meanwhile: the
         // service refuses the second request, and the plan would say that a
         // change did not arrive.
-        guard !isDoneOrOnItsWay(action, using: service) else { return }
+        guard !isDoneOrOnItsWay(action, using: service) else {
+            await service.drainRESTOutbox()
+            synchronize(from: service)
+            return
+        }
         await perform(action, using: service)
     }
 
