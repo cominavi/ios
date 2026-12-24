@@ -154,6 +154,7 @@ struct ContentView: View {
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
+                ComiketReminderRefresher.shared.refreshLayer()
                 catalogLibrary.refreshEventsIfStale()
                 // Only a return to the app shows today's day. A moment under
                 // Control Centre or a system alert after midnight must not
