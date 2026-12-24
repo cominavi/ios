@@ -15,7 +15,17 @@ protocol SharedPlanSyncRequestAuthorizing: Sendable {
 protocol SharedPlanSyncSocket: Actor {
     func send(_ data: Data) async throws
     func receive() async throws -> Data
+    /// Sends a WebSocket ping and returns when its pong arrives. It throws
+    /// when the socket fails first. It has no deadline of its own: a socket
+    /// that the network dropped without a close gives no answer at all, so
+    /// the caller sets the deadline.
+    func ping() async throws
     func close() async
+}
+
+extension SharedPlanSyncSocket {
+    /// A socket with no ping of its own counts as alive.
+    func ping() async throws {}
 }
 
 protocol SharedPlanSyncConnecting: Sendable {
@@ -68,6 +78,19 @@ actor URLSessionSharedPlanSyncSocket: SharedPlanSyncSocket {
             throw SharedPlanError.syncPayloadTooLarge
         }
         return data
+    }
+
+    func ping() async throws {
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, any Error>) in
+            task.sendPing { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
     }
 
     func close() {
@@ -254,25 +277,79 @@ actor NetworkFrameworkSharedPlanSyncSocket: SharedPlanSyncSocket {
     }
 
     func receive() async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
+        while true {
+            if let data = try await receiveMessage() { return data }
+        }
+    }
+
+    /// The next message, or nil for a ping or a pong. Network.framework
+    /// hands both to the receiver as messages: a pong after the pong
+    /// handler ran, a ping after the automatic reply. They carry no sync
+    /// frame, so the receive goes on to the next message.
+    private func receiveMessage() async throws -> Data? {
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Data?, any Error>) in
             connection.receiveMessage { data, context, isComplete, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                guard isComplete,
-                      let data,
-                      data.count <= URLSessionSharedPlanSyncSocket.maximumEnvelopeBytes,
-                      let metadata = context?.protocolMetadata(
-                          definition: NWProtocolWebSocket.definition
-                      ) as? NWProtocolWebSocket.Metadata,
-                      metadata.opcode == .text || metadata.opcode == .binary
-                else {
-                    continuation.resume(throwing: SharedPlanError.syncProtocolViolation)
-                    return
-                }
-                continuation.resume(returning: data)
+                continuation.resume(with: Result {
+                    try Self.syncPayload(
+                        data: data,
+                        opcode: (context?.protocolMetadata(
+                            definition: NWProtocolWebSocket.definition
+                        ) as? NWProtocolWebSocket.Metadata)?.opcode,
+                        isComplete: isComplete,
+                        error: error
+                    )
+                })
             }
+        }
+    }
+
+    /// The sync frame of one received message, or nil for a ping or a pong.
+    static func syncPayload(
+        data: Data?,
+        opcode: NWProtocolWebSocket.Opcode?,
+        isComplete: Bool,
+        error: NWError?
+    ) throws -> Data? {
+        if let error { throw error }
+        guard isComplete, let opcode else { throw SharedPlanError.syncProtocolViolation }
+        switch opcode {
+        case .ping, .pong:
+            return nil
+        case .text, .binary:
+            guard let data,
+                  data.count <= URLSessionSharedPlanSyncSocket.maximumEnvelopeBytes
+            else { throw SharedPlanError.syncProtocolViolation }
+            return data
+        default:
+            // A close frame, or a continuation frame outside a message.
+            throw SharedPlanError.syncProtocolViolation
+        }
+    }
+
+    func ping() async throws {
+        let outcome = SharedPlanPingOutcome()
+        let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
+        // The handler gets nil for the pong, and an error when the
+        // connection ends first.
+        metadata.setPongHandler(Self.queue) { error in
+            outcome.finish(error)
+        }
+        let context = NWConnection.ContentContext(
+            identifier: "shared-plan-ping",
+            metadata: [metadata]
+        )
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, any Error>) in
+            outcome.wait(continuation)
+            connection.send(
+                content: Data(),
+                contentContext: context,
+                isComplete: true,
+                completion: .contentProcessed { error in
+                    if let error { outcome.finish(error) }
+                }
+            )
         }
     }
 
@@ -294,6 +371,62 @@ actor NetworkFrameworkSharedPlanSyncSocket: SharedPlanSyncSocket {
     }
 }
 
+enum SharedPlanNWConnectionOpening {
+    /// The result that ends the wait for a connection to open, or nil
+    /// while the connection can still open.
+    ///
+    /// `.waiting` is a failure here. Network.framework enters it after a
+    /// refused or timed-out connect, a DNS failure, and a WebSocket upgrade
+    /// that the server answered with a status other than 101. It then stays
+    /// there until the network path changes, which a congested cell never
+    /// does. The coordinator's backoff owns the retry instead.
+    static func result(for state: NWConnection.State) -> Result<Void, Error>? {
+        switch state {
+        case .ready:
+            return .success(())
+        case .waiting(let error), .failed(let error):
+            return .failure(error)
+        case .cancelled:
+            return .failure(CancellationError())
+        default:
+            return nil
+        }
+    }
+}
+
+/// The first result of one ping: its pong, or the error that ended it. The
+/// pong handler and the send completion can both report, in either order.
+private final class SharedPlanPingOutcome: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, any Error>?
+    private var result: Result<Void, any Error>?
+
+    func wait(_ continuation: CheckedContinuation<Void, any Error>) {
+        lock.lock()
+        if let result {
+            lock.unlock()
+            continuation.resume(with: result)
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func finish(_ error: (any Error)?) {
+        lock.lock()
+        guard result == nil else {
+            lock.unlock()
+            return
+        }
+        let result: Result<Void, any Error> = error.map { .failure($0) } ?? .success(())
+        self.result = result
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+        continuation?.resume(with: result)
+    }
+}
+
 private final class SharedPlanNWConnectionOpenGate: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Error>?
@@ -305,17 +438,14 @@ private final class SharedPlanNWConnectionOpenGate: @unchecked Sendable {
                 precondition(self.continuation == nil)
                 self.continuation = continuation
                 lock.unlock()
-                connection.stateUpdateHandler = { [weak self] state in
-                    switch state {
-                    case .ready:
-                        self?.complete(.success(()))
-                    case .failed(let error):
-                        self?.complete(.failure(error))
-                    case .cancelled:
-                        self?.complete(.failure(CancellationError()))
-                    default:
-                        break
-                    }
+                connection.stateUpdateHandler = { [weak self, weak connection] state in
+                    guard let result = SharedPlanNWConnectionOpening.result(for: state),
+                          self?.complete(result) == true
+                    else { return }
+                    // A connection that waits can still open later, with
+                    // nobody to use it. An open one holds one of the
+                    // member's sessions on the server.
+                    if case .waiting = state { connection?.cancel() }
                 }
                 connection.start(queue: queue)
             }
@@ -325,12 +455,15 @@ private final class SharedPlanNWConnectionOpenGate: @unchecked Sendable {
         }
     }
 
-    private func complete(_ result: Result<Void, Error>) {
+    /// Returns whether this result ended the wait.
+    @discardableResult
+    private func complete(_ result: Result<Void, Error>) -> Bool {
         lock.lock()
         let continuation = self.continuation
         self.continuation = nil
         lock.unlock()
         continuation?.resume(with: result)
+        return continuation != nil
     }
 }
 
@@ -405,6 +538,31 @@ private enum SharedPlanSyncLoopError: Error {
     case terminal
 }
 
+/// The first of an operation's result, its deadline, and a cancellation.
+/// The caller waits for the first one only, so an operation that never
+/// ends cannot hold it.
+private actor SharedPlanFirstOutcome<Value: Sendable> {
+    private var outcome: Result<Value, any Error>?
+    private var waiter: CheckedContinuation<Value, any Error>?
+
+    /// Returns false when another outcome already won.
+    func finish(_ outcome: Result<Value, any Error>) -> Bool {
+        guard self.outcome == nil else { return false }
+        self.outcome = outcome
+        waiter?.resume(with: outcome)
+        waiter = nil
+        return true
+    }
+
+    func value() async throws -> Value {
+        if let outcome { return try outcome.get() }
+        return try await withCheckedThrowingContinuation { waiter = $0 }
+    }
+}
+
+/// Suspends for a duration. A test passes a clock that it moves by hand.
+typealias SharedPlanSyncSleep = @Sendable (_ nanoseconds: UInt64) async throws -> Void
+
 private actor SharedPlanReceiveRaceGate {
     private var hasWinner = false
 
@@ -421,6 +579,9 @@ private enum SharedPlanIdleEvent: @unchecked Sendable {
     case failure(any Error)
     /// Local changes were committed and should be sent.
     case localChanges
+    /// The socket was quiet for the idle interval, or the app came back to
+    /// the foreground: ask the server for a sign of life.
+    case pingDue
 }
 
 private enum SharedPlanReceiveRaceOutcome: @unchecked Sendable {
@@ -443,6 +604,14 @@ actor SharedPlanSyncCoordinator {
     private let receiveTimeoutNanoseconds: UInt64
     private let maximumExactFrameRetries: Int
     private let reconnectBaseDelayNanoseconds: UInt64
+    private let connectTimeoutNanoseconds: UInt64
+    /// How long a session must go on after the server's first answer before
+    /// it counts as healthy.
+    private let healthySessionNanoseconds: UInt64
+    private let idlePingIntervalNanoseconds: UInt64
+    private let pongTimeoutNanoseconds: UInt64
+    private let sleep: SharedPlanSyncSleep
+    private let reconnectJitter: @Sendable () -> Double
 
     private var runTask: Task<Void, Never>?
     private var socket: (any SharedPlanSyncSocket)?
@@ -456,6 +625,17 @@ actor SharedPlanSyncCoordinator {
     private var hasLocalChanges = false
     private var stage: SharedPlanSyncFailure.Stage = .authorize
     private var exactRetryCount = 0
+    /// Counts the sessions, so a late health timer cannot vouch for a later
+    /// session.
+    private var sessionToken: UInt64 = 0
+    /// The last session that went on for the health interval.
+    private var healthIntervalToken: UInt64?
+    /// The last session that proved healthy.
+    private var healthySessionToken: UInt64?
+    /// The run that waits out a reconnect delay, if one does.
+    private var reconnectWaitGeneration: UInt64?
+    /// Pings of this coordinator that got no pong in time.
+    private var pongTimeoutCount = 0
 
     init(
         planID: String,
@@ -465,7 +645,15 @@ actor SharedPlanSyncCoordinator {
         callbacks: SharedPlanSyncCoordinatorCallbacks,
         receiveTimeoutNanoseconds: UInt64 = 30_000_000_000,
         maximumExactFrameRetries: Int = 2,
-        reconnectBaseDelayNanoseconds: UInt64 = 1_000_000_000
+        reconnectBaseDelayNanoseconds: UInt64 = 1_000_000_000,
+        connectTimeoutNanoseconds: UInt64 = 20_000_000_000,
+        healthySessionNanoseconds: UInt64 = 30_000_000_000,
+        idlePingIntervalNanoseconds: UInt64 = 25_000_000_000,
+        pongTimeoutNanoseconds: UInt64 = 10_000_000_000,
+        sleep: @escaping SharedPlanSyncSleep = { try await Task.sleep(nanoseconds: $0) },
+        reconnectJitter: @escaping @Sendable () -> Double = {
+            Double.random(in: SharedPlanSyncCoordinator.reconnectJitterRange)
+        }
     ) {
         self.planID = planID
         self.authorizer = authorizer
@@ -475,12 +663,47 @@ actor SharedPlanSyncCoordinator {
         self.receiveTimeoutNanoseconds = receiveTimeoutNanoseconds
         self.maximumExactFrameRetries = maximumExactFrameRetries
         self.reconnectBaseDelayNanoseconds = reconnectBaseDelayNanoseconds
+        self.connectTimeoutNanoseconds = connectTimeoutNanoseconds
+        self.healthySessionNanoseconds = healthySessionNanoseconds
+        self.idlePingIntervalNanoseconds = idlePingIntervalNanoseconds
+        self.pongTimeoutNanoseconds = pongTimeoutNanoseconds
+        self.sleep = sleep
+        self.reconnectJitter = reconnectJitter
+    }
+
+    /// Each reconnect delay is multiplied by a random factor in this range,
+    /// so the phones of one hall do not all come back in the same second
+    /// after the cell drops them together.
+    static let reconnectJitterRange = 0.5...1.5
+    static let maximumReconnectDelayNanoseconds: UInt64 = 30_000_000_000
+
+    /// The delay before reconnect attempt `attempt + 1`: the base delay
+    /// doubled for each failed attempt, at most 30 s, times the jitter.
+    static func reconnectDelayNanoseconds(
+        base: UInt64,
+        attempt: Int,
+        jitter: Double
+    ) -> UInt64 {
+        let multiplier = UInt64(1) << UInt64(min(max(attempt, 0), 5))
+        let (scaled, overflow) = base.multipliedReportingOverflow(by: multiplier)
+        let capped = overflow
+            ? maximumReconnectDelayNanoseconds
+            : min(maximumReconnectDelayNanoseconds, scaled)
+        let factor = min(max(jitter, reconnectJitterRange.lowerBound), reconnectJitterRange.upperBound)
+        return UInt64(Double(capped) * factor)
     }
 
     func start() {
         guard runTask == nil else { return }
         launchRunTask()
     }
+
+    /// Whether a run exists. A coordinator that was stopped, or whose run
+    /// ended for good, has none.
+    var hasRun: Bool { runTask != nil }
+
+    /// Whether the newest session proved healthy.
+    var isSessionHealthy: Bool { healthySessionToken == sessionToken }
 
     func documentIdentity() async -> SharedPlanSyncDocumentIdentity {
         await session.documentIdentity()
@@ -497,10 +720,50 @@ actor SharedPlanSyncCoordinator {
 
     func restartAfterNetworkRecovery() async {
         generation &+= 1
+        let restartGeneration = generation
         runTask?.cancel()
         runTask = nil
         await stopSocketOnly()
+        // A stop, a start or another restart can come during the close.
+        // It decides what runs next: a run started here would bring a
+        // stopped coordinator back, or run beside the other one.
+        guard generation == restartGeneration else { return }
         launchRunTask()
+    }
+
+    /// The app is in the foreground again.
+    ///
+    /// After a long absence the socket is most likely gone, with no close
+    /// from the network to say so, and the member is looking at the plan
+    /// now: start a new session at once. The same holds while the
+    /// coordinator waits out a reconnect delay. After a short absence the
+    /// socket is most likely alive, and a new session costs a connect on a
+    /// network that may be slow: a quiet socket is asked for a sign of life
+    /// now, not at the end of its idle interval. A session that connects or
+    /// waits for an answer keeps its own deadline.
+    ///
+    /// A coordinator that was stopped, or whose run ended for good, stays
+    /// as it is.
+    func appBecameActive(afterLongAbsence: Bool) async {
+        guard hasRun else { return }
+        if afterLongAbsence || isWaitingToReconnect {
+            await restartAfterNetworkRecovery()
+        } else if let idleWaiter {
+            self.idleWaiter = nil
+            idleWaiter.resume(returning: .pingDue)
+        }
+    }
+
+    /// Whether the last session failed and the next connect has not begun.
+    private var isWaitingToReconnect: Bool {
+        hasRun && reconnectWaitGeneration == generation
+    }
+
+    /// Connects now if the coordinator waits out a reconnect delay. The app
+    /// has only seconds before iOS suspends it, and a delay can be longer.
+    func endReconnectDelay() async {
+        guard isWaitingToReconnect else { return }
+        await restartAfterNetworkRecovery()
     }
 
     /// Local changes are durable when this is called. The live session
@@ -527,6 +790,8 @@ actor SharedPlanSyncCoordinator {
     private func run(generation expectedGeneration: UInt64) async {
         var retryAttempt = 0
         while isCurrent(expectedGeneration) {
+            sessionToken &+= 1
+            let token = sessionToken
             do {
                 exactRetryCount = 0
                 stage = .authorize
@@ -539,7 +804,7 @@ actor SharedPlanSyncCoordinator {
                 )
                 guard isCurrent(expectedGeneration) else { return }
                 stage = .connect
-                let connectedSocket = try await connector.connect(request: request)
+                let connectedSocket = try await connectBeforeDeadline(request)
                 guard isCurrent(expectedGeneration) else {
                     await connectedSocket.close()
                     return
@@ -547,7 +812,8 @@ actor SharedPlanSyncCoordinator {
                 socket = connectedSocket
                 try await runLiveSession(
                     socket: connectedSocket,
-                    generation: expectedGeneration
+                    generation: expectedGeneration,
+                    token: token
                 )
                 throw SharedPlanSyncLoopError.timeout
             } catch is CancellationError {
@@ -556,30 +822,78 @@ actor SharedPlanSyncCoordinator {
                 break
             } catch {
                 guard isCurrent(expectedGeneration) else { break }
+                // From here on a return to the foreground starts a new
+                // session, also before the delay below begins.
+                reconnectWaitGeneration = expectedGeneration
                 if stage != .server, !SharedPlanErrorHandling.isCancellation(error) {
                     let cause: Error = error is SharedPlanSyncLoopError ? URLError(.timedOut) : error
                     await report(SharedPlanSyncFailure(stage: stage, error: cause, retryable: true))
                     guard isCurrent(expectedGeneration) else { break }
                 }
                 await stopSocketOnly()
+                guard isCurrent(expectedGeneration) else { break }
                 await callbacks.updateStatus(.reconnecting(error.localizedDescription))
-                let multiplier = UInt64(1 << min(retryAttempt, 5))
-                let (scaledDelay, overflow) = reconnectBaseDelayNanoseconds
-                    .multipliedReportingOverflow(by: multiplier)
-                let delay = min(
-                    30_000_000_000,
-                    overflow ? 30_000_000_000 : scaledDelay
+                guard isCurrent(expectedGeneration) else { break }
+                // Only a healthy session starts the backoff again: one that
+                // went on for the health interval or got a pong. An answer
+                // alone does not count: a server that answers one frame and
+                // then drops every socket would get each phone back every
+                // second, for as long as it is overloaded.
+                if healthySessionToken == token { retryAttempt = 0 }
+                let delay = Self.reconnectDelayNanoseconds(
+                    base: reconnectBaseDelayNanoseconds,
+                    attempt: retryAttempt,
+                    jitter: reconnectJitter()
                 )
                 retryAttempt += 1
                 do {
-                    try await Task.sleep(nanoseconds: delay)
+                    try await sleep(delay)
                 } catch {
                     break
+                }
+                if reconnectWaitGeneration == expectedGeneration {
+                    reconnectWaitGeneration = nil
                 }
             }
         }
         if isCurrent(expectedGeneration) {
             await stopSocketOnly()
+        }
+    }
+
+    /// Connects, or fails with a timeout at the deadline. Network.framework
+    /// has no connect timeout of its own: a TCP or TLS handshake, or an
+    /// upgrade request, that gets no answer stays in `.preparing`.
+    ///
+    /// The wait ends at the deadline even when the connector does not react
+    /// to its cancellation. A socket that still opens after that is closed
+    /// here, because nothing else will ever hold it.
+    private func connectBeforeDeadline(
+        _ request: URLRequest
+    ) async throws -> any SharedPlanSyncSocket {
+        let race = SharedPlanFirstOutcome<any SharedPlanSyncSocket>()
+        let attempt = Task { [connector] in
+            do {
+                let socket = try await connector.connect(request: request)
+                if await !race.finish(.success(socket)) { await socket.close() }
+            } catch {
+                _ = await race.finish(.failure(error))
+            }
+        }
+        let deadline = Task { [sleep, connectTimeoutNanoseconds] in
+            do {
+                try await sleep(connectTimeoutNanoseconds)
+            } catch {
+                return
+            }
+            if await race.finish(.failure(URLError(.timedOut))) { attempt.cancel() }
+        }
+        defer { deadline.cancel() }
+        return try await withTaskCancellationHandler {
+            try await race.value()
+        } onCancel: {
+            attempt.cancel()
+            Task { _ = await race.finish(.failure(CancellationError())) }
         }
     }
 
@@ -589,18 +903,63 @@ actor SharedPlanSyncCoordinator {
         enriched.counters.merge(await session.diagnosticCounters()) { current, _ in current }
         enriched.counters["exact_retries"] = exactRetryCount
         enriched.counters["exact_retry_limit"] = maximumExactFrameRetries
+        enriched.counters["pong_timeouts"] = pongTimeoutCount
         await reportFailure(enriched)
+    }
+
+    /// Ends the health interval of the session after
+    /// `healthySessionNanoseconds`, if nothing cancels the timer first.
+    private func startHealthTimer(token: UInt64) -> Task<Void, Never> {
+        Task { [weak self, sleep, healthySessionNanoseconds] in
+            do {
+                try await sleep(healthySessionNanoseconds)
+            } catch {
+                return
+            }
+            await self?.healthIntervalPassed(token: token)
+        }
+    }
+
+    /// The session went on for the health interval. It is healthy, unless a
+    /// frame still waits for its answer: a server that hangs after its first
+    /// answer is silent for the whole interval. The next answer decides then.
+    private func healthIntervalPassed(token: UInt64) async {
+        guard !Task.isCancelled, token == sessionToken else { return }
+        healthIntervalToken = token
+        guard await session.outboundFrameAwaitingResponse() == nil else { return }
+        // The session can end during that lookup.
+        guard !Task.isCancelled else { return }
+        markSessionHealthy(token: token)
+    }
+
+    private func markSessionHealthy(token: UInt64) {
+        guard token == sessionToken else { return }
+        healthySessionToken = token
     }
 
     private func runLiveSession(
         socket: any SharedPlanSyncSocket,
-        generation expectedGeneration: UInt64
+        generation expectedGeneration: UInt64,
+        token: UInt64
     ) async throws {
+        // Starts at the server's first answer to a frame of this session.
+        var healthTimer: Task<Void, Never>?
+        defer { healthTimer?.cancel() }
+        func recordAnswer() {
+            if healthTimer == nil { healthTimer = startHealthTimer(token: token) }
+            if healthIntervalToken == token { markSessionHealthy(token: token) }
+        }
         stage = .hello
         let firstData = try await receiveWithTimeout(from: socket)
         guard case .hello(let hello) = try SharedPlanInboundSyncMessage.decode(firstData)
         else { throw SharedPlanError.syncProtocolViolation }
+        try ensureCurrent(expectedGeneration)
         try await session.receiveHello(hello)
+        try ensureCurrent(expectedGeneration)
+        // The server's decision for this session. A restart resets the
+        // shared session, so this run never reads the flag from it: a reset
+        // value would look like a server that turned mutations off.
+        let mutationsEnabled = hello.mutationsEnabled
         if let replicaGeneration = session.membershipGeneration,
            let currentGeneration = hello.membershipGeneration,
            replicaGeneration != currentGeneration
@@ -628,23 +987,36 @@ actor SharedPlanSyncCoordinator {
             throw SharedPlanSyncLoopError.terminal
         }
         var hasSentNegotiation = false
-        await publishConnectedStatus(synchronized: false)
+        try await publishConnectedStatus(
+            synchronized: false,
+            mutationsEnabled: mutationsEnabled,
+            generation: expectedGeneration
+        )
         hasSentNegotiation = try await sendNextFrameIfAvailable(
             to: socket,
-            hasSentNegotiation: hasSentNegotiation
+            hasSentNegotiation: hasSentNegotiation,
+            mutationsEnabled: mutationsEnabled,
+            generation: expectedGeneration
         ) || hasSentNegotiation
 
         while isCurrent(expectedGeneration) {
             stage = .receive
             let data: Data
             do {
-                if await session.outboundFrameAwaitingResponse() != nil {
+                let awaitsResponse = await session.outboundFrameAwaitingResponse() != nil
+                // A restart can come during that lookup. A replaced run
+                // must not start a receive: the coordinator keeps one
+                // receive in flight, and the new run would take this one,
+                // on the closed socket, for its own.
+                try ensureCurrent(expectedGeneration)
+                if awaitsResponse {
                     data = try await receiveWithTimeout(from: socket)
                 } else {
-                    // A quiet synchronized socket is healthy. Response
-                    // deadlines only apply while an immutable outbound frame
-                    // is awaiting a server response; otherwise reconnecting
-                    // on a timer would create an endless idle loop.
+                    // A quiet synchronized socket is healthy only while the
+                    // server still answers on it. A cell that drops a
+                    // connection sends no close, so after the idle interval
+                    // the run pings and expects the pong. Response deadlines
+                    // apply while an outbound frame awaits its answer.
                     switch await waitWhileIdle(on: socket) {
                     case .data(let received):
                         data = received
@@ -653,8 +1025,18 @@ actor SharedPlanSyncCoordinator {
                     case .localChanges:
                         hasSentNegotiation = try await sendNextFrameIfAvailable(
                             to: socket,
-                            hasSentNegotiation: hasSentNegotiation
+                            hasSentNegotiation: hasSentNegotiation,
+                            mutationsEnabled: mutationsEnabled,
+                            generation: expectedGeneration
                         ) || hasSentNegotiation
+                        continue
+                    case .pingDue:
+                        // Only the pong can prove a quiet socket healthy.
+                        // The timer must not end during the wait for it.
+                        healthTimer?.cancel()
+                        try await confirmSocketAnswers(socket)
+                        try ensureCurrent(expectedGeneration)
+                        markSessionHealthy(token: token)
                         continue
                     }
                 }
@@ -662,12 +1044,17 @@ actor SharedPlanSyncCoordinator {
                 guard let exactFrame = await session.outboundFrameAwaitingResponse(),
                       exactRetryCount < maximumExactFrameRetries
                 else { throw SharedPlanSyncLoopError.timeout }
+                try ensureCurrent(expectedGeneration)
                 stage = .send
                 try await socket.send(JSONEncoder().encode(exactFrame))
                 exactRetryCount += 1
                 continue
             }
 
+            // A restart or a stop can come while this run waits. The frame
+            // belongs to a session that the restart ended, so it is not
+            // applied.
+            try ensureCurrent(expectedGeneration)
             stage = .decode
             switch try SharedPlanInboundSyncMessage.decode(data) {
             case .hello:
@@ -676,12 +1063,22 @@ actor SharedPlanSyncCoordinator {
             case .sync(let frame):
                 stage = .merge
                 _ = try await callbacks.receiveServerFrame(session, frame)
-                await publishConnectedStatus(synchronized: true)
+                recordAnswer()
+                try await publishConnectedStatus(
+                    synchronized: true,
+                    mutationsEnabled: mutationsEnabled,
+                    generation: expectedGeneration
+                )
 
             case .acknowledgement(let acknowledgement):
                 stage = .acknowledge
                 _ = try await callbacks.receiveAcknowledgement(session, acknowledgement)
-                await publishConnectedStatus(synchronized: true)
+                recordAnswer()
+                try await publishConnectedStatus(
+                    synchronized: true,
+                    mutationsEnabled: mutationsEnabled,
+                    generation: expectedGeneration
+                )
 
             case .error(let error):
                 stage = .server
@@ -699,19 +1096,27 @@ actor SharedPlanSyncCoordinator {
             exactRetryCount = 0
             hasSentNegotiation = try await sendNextFrameIfAvailable(
                 to: socket,
-                hasSentNegotiation: hasSentNegotiation
+                hasSentNegotiation: hasSentNegotiation,
+                mutationsEnabled: mutationsEnabled,
+                generation: expectedGeneration
             ) || hasSentNegotiation
         }
     }
 
+    /// Every `await` here can let a restart or a stop in. The run is checked
+    /// after each one, so a run that is no longer current sends nothing and
+    /// publishes nothing.
     @discardableResult
     private func sendNextFrameIfAvailable(
         to socket: any SharedPlanSyncSocket,
-        hasSentNegotiation: Bool
+        hasSentNegotiation: Bool,
+        mutationsEnabled serverAllowsMutations: Bool,
+        generation expectedGeneration: UInt64
     ) async throws -> Bool {
+        try ensureCurrent(expectedGeneration)
         stage = .send
         let pendingCount = await callbacks.pendingOperationCount()
-        let serverAllowsMutations = await session.mutationsEnabled
+        try ensureCurrent(expectedGeneration)
         // A fresh Automerge state first advertises heads. That read-only
         // negotiation is safe, but once the server asks for local changes the
         // held mutation flag must prevent uploading them.
@@ -725,14 +1130,23 @@ actor SharedPlanSyncCoordinator {
         guard let frame = try await callbacks.generateOutboundFrame(session) else {
             return false
         }
+        try ensureCurrent(expectedGeneration)
         try await socket.send(JSONEncoder().encode(frame))
         return true
     }
 
-    private func publishConnectedStatus(synchronized: Bool) async {
+    /// Publishes the hello's `mutationsEnabled`, never the shared session's
+    /// current value: the store saves a published `false` as the loss of
+    /// the offline edit authority.
+    private func publishConnectedStatus(
+        synchronized: Bool,
+        mutationsEnabled enabled: Bool,
+        generation expectedGeneration: UInt64
+    ) async throws {
+        try ensureCurrent(expectedGeneration)
         let status: SharedPlanSyncConnectionStatus
         let pendingCount = await callbacks.pendingOperationCount()
-        let enabled = await session.mutationsEnabled
+        try ensureCurrent(expectedGeneration)
         if synchronized {
             status = .synchronized(
                 mutationsEnabled: enabled,
@@ -770,6 +1184,15 @@ actor SharedPlanSyncCoordinator {
         let receive = pendingReceive(on: socket)
         idleWaitToken &+= 1
         let token = idleWaitToken
+        let idleTimer = Task { [weak self, sleep, idlePingIntervalNanoseconds] in
+            do {
+                try await sleep(idlePingIntervalNanoseconds)
+            } catch {
+                return
+            }
+            await self?.finishIdleWait(token: token, with: .pingDue)
+        }
+        defer { idleTimer.cancel() }
         let event = await withCheckedContinuation { continuation in
             idleWaiter = continuation
             Task { [weak self] in
@@ -781,9 +1204,58 @@ actor SharedPlanSyncCoordinator {
                 await self?.finishIdleWait(token: token, with: event)
             }
         }
-        if case .localChanges = event { return event }
-        inFlightReceive = nil
-        return event
+        switch event {
+        case .localChanges, .pingDue:
+            // The receive stays in flight for the next wait.
+            return event
+        case .data, .failure:
+            finishReceive(receive)
+            return event
+        }
+    }
+
+    /// Pings the server and waits for the pong, at most for the pong
+    /// deadline. The receive in flight stays in flight, so a frame that
+    /// arrives during the wait is not lost.
+    private func confirmSocketAnswers(_ socket: any SharedPlanSyncSocket) async throws {
+        let race = SharedPlanFirstOutcome<Void>()
+        let ping = Task {
+            do {
+                try await socket.ping()
+                _ = await race.finish(.success(()))
+            } catch {
+                _ = await race.finish(.failure(error))
+            }
+        }
+        let deadline = Task { [sleep, pongTimeoutNanoseconds] in
+            do {
+                try await sleep(pongTimeoutNanoseconds)
+            } catch {
+                return
+            }
+            _ = await race.finish(.failure(SharedPlanSyncLoopError.timeout))
+        }
+        defer {
+            ping.cancel()
+            deadline.cancel()
+        }
+        do {
+            try await withTaskCancellationHandler {
+                try await race.value()
+            } onCancel: {
+                Task { _ = await race.finish(.failure(CancellationError())) }
+            }
+        } catch SharedPlanSyncLoopError.timeout {
+            pongTimeoutCount += 1
+            throw SharedPlanSyncLoopError.timeout
+        }
+    }
+
+    /// Forgets `receive` once it has ended. A run that a restart replaced
+    /// can end its receive late, after the new run started one on the new
+    /// socket, so only the same receive is cleared.
+    private func finishReceive(_ receive: Task<Data, any Error>) {
+        if inFlightReceive == receive { inFlightReceive = nil }
     }
 
     private func finishIdleWait(token: UInt64, with event: SharedPlanIdleEvent) {
@@ -796,9 +1268,10 @@ actor SharedPlanSyncCoordinator {
         from socket: any SharedPlanSyncSocket
     ) async throws -> Data {
         let timeout = receiveTimeoutNanoseconds
+        let sleep = self.sleep
         let gate = SharedPlanReceiveRaceGate()
         let receive = pendingReceive(on: socket)
-        defer { inFlightReceive = nil }
+        defer { finishReceive(receive) }
         return try await withThrowingTaskGroup(
             of: SharedPlanReceiveRaceOutcome.self
         ) { group in
@@ -812,7 +1285,7 @@ actor SharedPlanSyncCoordinator {
             }
             group.addTask {
                 do {
-                    try await Task.sleep(nanoseconds: timeout)
+                    try await sleep(timeout)
                 } catch {
                     return .ignored
                 }
@@ -847,19 +1320,33 @@ actor SharedPlanSyncCoordinator {
         generation == expectedGeneration && !Task.isCancelled
     }
 
+    /// Ends a run that a restart or a stop replaced.
+    private func ensureCurrent(_ expectedGeneration: UInt64) throws {
+        guard isCurrent(expectedGeneration) else { throw CancellationError() }
+    }
+
     private func finishedRun(generation finishedGeneration: UInt64) {
         guard generation == finishedGeneration else { return }
         runTask = nil
     }
 
     private func stopSocketOnly() async {
-        if let socket { await socket.close() }
+        // Detach the socket before the first `await`. A run that starts
+        // during the close must not lose its own socket or receive to the
+        // end of this call.
+        let closingSocket = socket
+        let closingGeneration = generation
         socket = nil
         inFlightReceive = nil
         if let idleWaiter {
             self.idleWaiter = nil
             idleWaiter.resume(returning: .failure(CancellationError()))
         }
+        if let closingSocket { await closingSocket.close() }
+        // A restart or a start can come during the close. It ends the
+        // session by itself, and its new run may already have a hello:
+        // a disconnect now would reset that new session.
+        guard generation == closingGeneration else { return }
         await session.disconnect()
     }
 }

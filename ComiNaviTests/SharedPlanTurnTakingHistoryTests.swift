@@ -4,10 +4,9 @@ import XCTest
 
 /// Two devices that edit in turn write changes that depend on the peer's
 /// change and also on their own previous change. `Document.forkAt(heads:)` of
-/// automerge-swift 0.7.2 panics at one point or more of almost every such
-/// history, and the next call on the same document stops the process. Which
-/// points fail depends on the change hashes, so each test uses several fresh
-/// histories.
+/// automerge-swift 0.7.2 fails at one point or more of almost every such
+/// history, with a Swift error or a Rust panic. Which points fail depends on
+/// the change hashes, so each test uses several fresh histories.
 final class SharedPlanTurnTakingHistoryTests: XCTestCase {
     private static let trials = 8
     private let start = Date(timeIntervalSince1970: 1_790_000_000)
@@ -105,6 +104,42 @@ final class SharedPlanTurnTakingHistoryTests: XCTestCase {
                 XCTAssertEqual(error as? SharedPlanError, .persistenceFailed)
             }
             try await assertUsable(document, key: key, heads: headsBefore, memo: memoBefore)
+        }
+    }
+
+    /// The member was told that the edit failed, so nobody else may see it.
+    /// The sync session reads the document in memory, not the saved one.
+    func testAnEditWhoseSaveFailedIsNotSentByTheNextSync() async throws {
+        for _ in 0..<Self.trials {
+            let (document, key) = try await turnTakingPair()
+            let memoBefore = try await document.memo(for: key)
+            let server = try SharedPlanAutomergeDocument(data: await document.save(), replicaID: UUID())
+            let operationsBefore = await server.semanticOperationIDs()
+            _ = try? await document.performDurableMutation(
+                .replaceMemo("not saved", circle: key),
+                operationID: UUID(),
+                actorUserID: "me",
+                authoredAt: start,
+                pendingOperationIDs: [],
+                persist: { _, _ in throw SharedPlanError.persistenceFailed }
+            )
+
+            let sessionID = UUID()
+            await document.beginSyncSession(id: sessionID)
+            await server.beginSyncSession(id: sessionID)
+            var isQuiet = false
+            for _ in 0..<10 where !isQuiet {
+                let sent = try await document.generateSyncMessage(sessionID: sessionID)
+                if let sent { try await server.receiveSyncMessage(sessionID: sessionID, message: sent) }
+                let answer = try await server.generateSyncMessage(sessionID: sessionID)
+                if let answer { try await document.receiveSyncMessage(sessionID: sessionID, message: answer) }
+                isQuiet = sent == nil && answer == nil
+            }
+            XCTAssertTrue(isQuiet, "The two documents must finish the sync")
+            let memoOnServer = try await server.memo(for: key)
+            XCTAssertEqual(memoOnServer, memoBefore)
+            let operationsOnServer = await server.semanticOperationIDs()
+            XCTAssertEqual(operationsOnServer, operationsBefore)
         }
     }
 

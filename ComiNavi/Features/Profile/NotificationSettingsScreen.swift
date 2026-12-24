@@ -78,6 +78,7 @@ final class NotificationSettingsModel {
                 try await service().disablePushDevice()
                 PushDevicePreference.isEnabled = false
                 UIApplication.shared.unregisterForRemoteNotifications()
+                PushTokenRegistration.isConfirmed = false
             } catch {
                 isDeviceEnabled = true
                 issue = ProfileFailure.message(for: error, after: .turnOffNotifications)
@@ -100,7 +101,9 @@ struct NotificationSettingsScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private var edition: ComiketToolboxEdition? {
-        ComiketToolboxEdition.current(forEventNumber: catalogLibrary.selectedEvent?.number)
+        ComiketToolboxEdition.current(
+            forEventNumber: ComiketToolboxEdition.eventNumber(forCatalog: catalogLibrary.selectedEvent?.number)
+        )
     }
 
     var body: some View {
@@ -209,8 +212,10 @@ struct NotificationSettingsScreen: View {
 
     @ViewBuilder
     private var remindersSection: some View {
-        if let edition, edition.eventNumber == ComiketEventReminderCatalog.eventNumber {
-            ComiketReminderSection(store: reminderStore, edition: edition)
+        // Reminders belong to the newest Comiket that is still ahead; an
+        // older catalog shows none.
+        if let edition, let schedule = reminderStore.schedule, schedule.eventNumber == edition.eventNumber {
+            ComiketReminderSection(store: reminderStore, edition: edition, schedule: schedule)
         } else if ComiketToolboxEdition.hasEnded(days: catalogLibrary.dataSource?.comiket?.days.map(\.date) ?? []) {
             // The open Comiket is over: nothing is left to remind of, and a
             // row saying reminders will come would read as if it were ahead.
