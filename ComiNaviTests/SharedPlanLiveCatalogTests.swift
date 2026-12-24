@@ -66,10 +66,56 @@ final class SharedPlanLiveCatalogTests: XCTestCase {
         XCTAssertNotNil(search)
     }
 
+    /// The model looks up what the plan gets later, with no Plan screen to
+    /// ask for it.
+    func testACircleAddedAfterTheCatalogOpenedGetsItsName() async throws {
+        let app = CatalogHolder()
+        app.dataSource = try await demoCatalog()
+        let (model, store) = try await openPlanAndStore(app)
+        try await waitUntil("the plan's circles") { model.catalog(self.circle) != nil }
+        let added = ScenarioSeed.smycke
+        XCTAssertNil(model.catalog(added))
+
+        await store.startSync(planID: planD)
+        try await waitUntil("editing") { store.permitsContentMutations(planID: self.planD) }
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: added))
+        _ = try await store.addCircle(key, to: planD)
+
+        try await waitUntil("the new circle") { model.catalog(added) != nil }
+        await store.stopSync(planID: planD)
+    }
+
+    /// A Circle screen covers the Plan screen and ends its task. The lookup
+    /// that this task started still finishes, and a second caller for the
+    /// same circle waits for it.
+    func testALookupOutlivesTheScreenThatAskedForIt() async throws {
+        let catalog = try await demoCatalog()
+        let directory = SharedPlanCatalogDirectory()
+        let wcID = circle
+        let load: @MainActor () async -> Void = {
+            await directory.load(wcIDs: [wcID], planComiketNo: ScenarioSeed.comiketNo, dataSource: catalog)
+        }
+        let screen = Task { await load() }
+        // The screen's task runs up to its first read of the catalog.
+        while directory.comiketNo == nil { await Task.yield() }
+        screen.cancel()
+        await load()
+
+        XCTAssertTrue(directory.hasLookedUp)
+        XCTAssertNotNil(directory.circles[wcID])
+        try await waitUntil("the circle cut") { directory.cuts[wcID] != nil }
+    }
+
     // MARK: Support
 
     /// The model the tab uses, from the cache the tab uses.
     private func openPlan(_ app: CatalogHolder) async throws -> SharedPlanPlanModel {
+        try await openPlanAndStore(app).model
+    }
+
+    private func openPlanAndStore(
+        _ app: CatalogHolder
+    ) async throws -> (model: SharedPlanPlanModel, store: SharedPlanStore) {
         let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero)
         let store = SharedPlanStore(
             persistence: InMemorySharedPlanPersistence(),
@@ -86,7 +132,7 @@ final class SharedPlanLiveCatalogTests: XCTestCase {
         await model.load()
         XCTAssertFalse(try XCTUnwrap(store.boardSources[planD]).circles.isEmpty)
         XCTAssertTrue(cache.model(planID: planD, store: store, me: ScenarioCast.mika.userID) === model)
-        return model
+        return (model, store)
     }
 
     private func demoCatalog() async throws -> CirclemsDataSource {

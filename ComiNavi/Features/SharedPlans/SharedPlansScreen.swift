@@ -89,6 +89,10 @@ struct SharedPlansScreen: View {
     @State private var presentedSheet: SharedPlansSheet?
     @State private var primaryPlanID: String?
     @State private var hasLoadedPrimaryPreference = false
+    /// The plan chosen while no catalog was open, for example from a
+    /// notification on a cold launch. The catalog that opens later does not
+    /// replace it with the plan last used for that Comiket.
+    @State private var planChosenBeforeCatalog: String?
     @State private var requestsSignInAfterDismissal = false
     /// A plan to open from outside the tab, kept until the plan is in the
     /// list: a plan you just joined arrives a moment after Join.
@@ -261,7 +265,13 @@ struct SharedPlansScreen: View {
                 comiketNo: comiketNo
             )
             await store.load()
-            primaryPlanID = storedPlanID
+            if comiketNo != nil, let chosen = planChosenBeforeCatalog {
+                planChosenBeforeCatalog = nil
+                primaryPlanID = chosen
+                primaryPlanPreference.setPlanID(chosen, userID: currentUserID, comiketNo: comiketNo)
+            } else {
+                primaryPlanID = storedPlanID
+            }
             hasLoadedPrimaryPreference = true
             reconcilePrimaryPlan()
             guard currentUserID != nil else {
@@ -648,6 +658,7 @@ struct SharedPlansScreen: View {
 
     private func selectPrimaryPlan(_ planID: String) {
         guard allActivePlans.contains(where: { $0.id == planID }) else { return }
+        planChosenBeforeCatalog = comiketNo == nil ? planID : nil
         primaryPlanID = planID
         primaryPlanPreference.setPlanID(
             planID,

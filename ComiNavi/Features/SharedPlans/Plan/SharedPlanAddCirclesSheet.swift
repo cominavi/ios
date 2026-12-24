@@ -91,7 +91,7 @@ struct SharedPlanAddCirclesSheet: View {
                             Image(systemName: "magnifyingglass")
                         }
                     } description: {
-                        Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
+                        searchHint
                     }
                 }
             }
@@ -191,7 +191,7 @@ struct SharedPlanAddCirclesSheet: View {
             }
         } footer: {
             if self.favorites != nil, favorites.isEmpty, !showsSearchHint {
-                Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
+                searchHint
             }
         }
     }
@@ -205,11 +205,21 @@ struct SharedPlanAddCirclesSheet: View {
         } footer: {
             if results.isEmpty, search != nil {
                 Text("No circles match “\(trimmedQuery)”.", tableName: "SharedPlans", comment: "Add to Plan: nothing matches the search; the argument is the search text")
-            } else if !model.isCatalogOpen, let comiketNo = model.plan?.comiketNo {
-                // Without the plan's catalog there is nothing to search, and
-                // an empty list would look like no match.
-                Text("This plan is for C\(comiketNo). Open the C\(comiketNo) catalog to see circle names and spaces.", tableName: "SharedPlans", comment: "Notice row when the plan's catalog is not open")
+            } else if !model.isCatalogOpen {
+                // An empty list would look like no match.
+                searchHint
             }
+        }
+    }
+
+    /// What the search is for or, without the plan's catalog, why there is
+    /// nothing to search.
+    @ViewBuilder
+    private var searchHint: some View {
+        if !model.isCatalogOpen, let comiketNo = model.plan?.comiketNo {
+            Text("This plan is for C\(comiketNo). Open the C\(comiketNo) catalog to see circle names and spaces.", tableName: "SharedPlans", comment: "Notice row when the plan's catalog is not open")
+        } else {
+            Text("Search for circles by name, pen name or space.", tableName: "SharedPlans", comment: "Add to Plan footer when no favorite is left to add")
         }
     }
 

@@ -17,7 +17,8 @@ final class SharedPlanPlanModel {
     /// time and never kept.
     var catalogDataSource: CirclemsDataSource? { catalogSource() }
     /// What the last lookup of `followCatalog` was for.
-    @ObservationIgnored private var followedCatalog: FollowedCatalog?
+    @ObservationIgnored private weak var followedCatalog: CirclemsDataSource?
+    @ObservationIgnored private var followedHeads: [String]?
 
     /// Item rows a friend changed, with a generation that plays the row's
     /// highlight once (§7.2).
@@ -125,6 +126,13 @@ final class SharedPlanPlanModel {
         return plan.comiketNo
     }
 
+    /// The plan's event is over. The days in the directory can be those of
+    /// another Comiket, which say nothing about this plan.
+    var isEventOver: Bool {
+        guard let plan, directory.covers(comiketNo: plan.comiketNo) else { return false }
+        return directory.isPastLastDay()
+    }
+
     func catalog(_ wcID: Int) -> SharedPlanCatalogCircle? { directory.circles[wcID] }
 
     /// "QP:flapper", or "C105 circle" while the catalog is not open.
@@ -201,25 +209,18 @@ final class SharedPlanPlanModel {
     /// gets circles, whether or not the Plan screen is on top: a circle
     /// opened from a notification covers it before the catalog is open.
     func followCatalog() {
-        let current = withObservationTracking {
-            FollowedCatalog(
-                catalogID: openCatalog.map(ObjectIdentifier.init),
-                heads: store.boardSources[planID]?.heads
-            )
+        let (catalog, heads) = withObservationTracking {
+            (openCatalog, store.boardSources[planID]?.heads)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.followCatalog() }
         }
-        guard current != followedCatalog else { return }
-        followedCatalog = current
-        guard current.catalogID != nil, current.heads != nil else { return }
+        // A newer version of the same Comiket's catalog is another catalog,
+        // so this compares the instance and not the Comiket number.
+        guard catalog !== followedCatalog || heads != followedHeads else { return }
+        followedCatalog = catalog
+        followedHeads = heads
+        guard catalog != nil, heads != nil else { return }
         Task { await loadCatalog() }
-    }
-
-    /// A newer version of the same Comiket's catalog is another catalog, so
-    /// this holds the instance and not the Comiket number.
-    private struct FollowedCatalog: Equatable {
-        let catalogID: ObjectIdentifier?
-        let heads: [String]?
     }
 
     func loadCatalog() async {

@@ -154,6 +154,10 @@ struct SharedPlanNextCircleInset: ViewModifier {
                     if phase == .active { decide() }
                 }
                 .onChange(of: model.store.isLoaded) { if attachment == nil { decide() } }
+                // The catalog can open after the plan is on screen.
+                .onChange(of: model.catalogDataSource?.loadedComiketNumber) {
+                    if attachment == nil { decide() }
+                }
                 .task(id: attachment) {
                     let midnight = SharedPlanNextCircleAttachment.nextMidnight()
                     try? await Task.sleep(for: .seconds(max(1, midnight.timeIntervalSince(EventClock.now))))

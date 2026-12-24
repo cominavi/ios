@@ -97,7 +97,7 @@ struct SharedPlanPlanScreen<TitleMenu: View>: View {
             // The catalog's days arrive after the screen appears. Whether
             // the event is over belongs to the first decision, so Who Owes
             // Whom is there on the first visit, not after a round trip.
-            .onChange(of: model.directory.isPastLastDay()) { _, isPast in
+            .onChange(of: model.isEventOver) { _, isPast in
                 if isPast { decideNotices() }
             }
             .task(id: model.planID) { await model.load() }
