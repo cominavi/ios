@@ -283,6 +283,47 @@ final class CominaviProfileStoreTests: XCTestCase {
         XCTAssertEqual(AttentionRules.items(inputs), [.profileChange(.name, needsSignIn: true)])
     }
 
+    /// `invalidateIdentityVerification()` without a message is what each
+    /// sign-in attempt and each sign-out do to the store.
+    func testOnlyASessionThatExistedAsksToSignInAgain() async throws {
+        let a = profile(userA, name: "A")
+        let expired = CominaviServiceError.notLoggedIn.localizedDescription
+        let service = ProfileServiceStub(profile: a)
+
+        // Never signed in, then a cancelled attempt.
+        let newPerson = CominaviProfileStore(
+            service: service,
+            defaults: try emptyDefaults(),
+            storageKey: "profile"
+        )
+        XCTAssertEqual(SignInReason(profileStore: newPerson), .firstLaunch)
+        newPerson.invalidateIdentityVerification()
+        XCTAssertTrue(newPerson.requiresReauthentication)
+        XCTAssertEqual(SignInReason(profileStore: newPerson), .firstLaunch)
+
+        // An expired session, also after a cancelled attempt.
+        let member = makeStore(service, try cachedDefaults(a), userA)
+        member.invalidateIdentityVerification(issueMessage: expired)
+        let signInAgain = SignInReason.sessionExpired(message: expired, displayName: "A")
+        XCTAssertEqual(SignInReason(profileStore: member), signInAgain)
+        member.invalidateIdentityVerification()
+        XCTAssertEqual(SignInReason(profileStore: member), signInAgain)
+
+        // A message about the session, without a profile on this device.
+        newPerson.invalidateIdentityVerification(issueMessage: expired)
+        XCTAssertEqual(
+            SignInReason(profileStore: newPerson),
+            .sessionExpired(message: expired, displayName: nil)
+        )
+
+        // Signed out by the person, then a cancelled attempt.
+        member.invalidateIdentityVerification()
+        member.clear()
+        XCTAssertEqual(SignInReason(profileStore: member), .firstLaunch)
+        member.invalidateIdentityVerification()
+        XCTAssertEqual(SignInReason(profileStore: member), .firstLaunch)
+    }
+
     func testAChangeWaitingForAConnectionNeedsNoAttention() async throws {
         let initial = profile(userA, name: "Old")
         let service = ProfileServiceStub(profile: initial)
