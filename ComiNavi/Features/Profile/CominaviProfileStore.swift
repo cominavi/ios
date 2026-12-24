@@ -89,6 +89,23 @@ final class CominaviProfileStore {
 
     // MARK: - Loading
 
+    /// Opens the account of the session on this device with the profile that
+    /// came with it. A sign-in answers with the profile, so a failed profile
+    /// request after it no longer leaves the sign-in screen over a valid
+    /// session. Returns whether it opened an account that was not open.
+    @discardableResult
+    func openStoredSession() async -> Bool {
+        guard !isIdentityVerified,
+              let stored = await service.storedUserProfile(),
+              !isIdentityVerified
+        else { return false }
+        setProfile(stored, reason: .fetched)
+        isIdentityVerified = true
+        requiresReauthentication = false
+        issueMessage = nil
+        return true
+    }
+
     func load() async {
         guard !isLoading else { return }
         isLoading = true

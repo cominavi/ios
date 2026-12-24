@@ -2107,6 +2107,329 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertNil(store.pendingLogout)
     }
 
+    /// The answer to the last refresh was lost, so the device holds a refresh
+    /// token that the service has consumed, and its access token is expired.
+    /// The service refuses that logout now and on every later attempt.
+    func testARefusedLogoutIsDroppedAndSignInIsPossibleAgain() async throws {
+        let store = MutableCominaviSessionStore(
+            session: expiredSession(),
+            boundUserID: expiredSession().user?.id
+        )
+        let transport = StaticCominaviTransport(responses: [
+            "POST /api/v2/auth/logout": (401, refusedLogout),
+            "POST /api/v2/auth/circlems/start": (200, try circlemsStartData(
+                authorizationURL: productionAuthorizationURL
+            )),
+        ])
+        let flowStorage = InMemoryCirclemsAuthorizationFlowStore()
+        let client = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { request in try await transport.response(for: request) },
+            circlemsEnvironmentProvider: { .production },
+            sessionStore: store,
+            circlemsAuthorizationFlowStorage: flowStorage,
+            authenticationFlowCanceller: {}
+        )
+
+        try await client.revokeSession()
+
+        let isPending = await client.hasPendingLogout()
+        XCTAssertFalse(isPending)
+        XCTAssertNil(store.pendingLogout)
+        XCTAssertNil(store.session)
+        XCTAssertNil(store.boundUserID)
+        XCTAssertFalse(store.isLoggedOut)
+        try await assertCirclemsSignInStarts(client, flowStorage)
+    }
+
+    /// A device that an earlier version locked: the refused command is in the
+    /// Keychain when this version starts.
+    func testARefusedLogoutFromAnEarlierVersionIsDroppedAtLaunch() async throws {
+        let store = try await storeWithPendingLogout()
+        let transport = StaticCominaviTransport(responses: [
+            "POST /api/v2/auth/logout": (401, refusedLogout),
+            "POST /api/v2/auth/circlems/start": (200, try circlemsStartData(
+                authorizationURL: productionAuthorizationURL
+            )),
+        ])
+        let flowStorage = InMemoryCirclemsAuthorizationFlowStore()
+        let relaunched = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { request in try await transport.response(for: request) },
+            circlemsEnvironmentProvider: { .production },
+            sessionStore: store,
+            circlemsAuthorizationFlowStorage: flowStorage,
+            authenticationFlowCanceller: {}
+        )
+        let wasPending = await relaunched.hasPendingLogout()
+        XCTAssertTrue(wasPending)
+
+        try await relaunched.resumePendingLogout()
+
+        let isPending = await relaunched.hasPendingLogout()
+        XCTAssertFalse(isPending)
+        XCTAssertNil(store.pendingLogout)
+        XCTAssertNil(store.session)
+        XCTAssertNil(store.boundUserID)
+        try await assertCirclemsSignInStarts(relaunched, flowStorage)
+    }
+
+    func testAnUnansweredLogoutKeepsItsCommand() async throws {
+        let store = try await storeWithPendingLogout()
+        let command = try XCTUnwrap(store.pendingLogout)
+        let html = Data("<html>Sign in to Wi-Fi</html>".utf8)
+        let unavailable = Data(#"{"error":"unavailable","message":"later"}"#.utf8)
+        for response in [nil, (503, unavailable), (401, html)] as [StaticCominaviTransport.Response?] {
+            let transport = StaticCominaviTransport(
+                responses: response.map { ["POST /api/v2/auth/logout": $0] } ?? [:]
+            )
+            let client = try CominaviServiceClient(
+                baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+                transport: { request in
+                    if response == nil { throw URLError(.timedOut) }
+                    return try await transport.response(for: request)
+                },
+                sessionStore: store,
+                authenticationFlowCanceller: {}
+            )
+            do {
+                try await client.resumePendingLogout()
+                XCTFail("Status \(response?.status ?? 0) is not an answer to the logout")
+            } catch {}
+            let isPending = await client.hasPendingLogout()
+            XCTAssertTrue(isPending)
+            XCTAssertEqual(store.pendingLogout, command)
+        }
+    }
+
+    /// Launch and activation can send the same command together. The second
+    /// answer arrives after a new sign-in and must not delete its session.
+    func testALateAnswerToALogoutLeavesTheNextSignInAlone() async throws {
+        let store = try await storeWithPendingLogout()
+        let transport = HeldLogoutTransport(answer: refusedLogout)
+        let client = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { request in try await transport.response(for: request) },
+            sessionStore: store,
+            authenticationFlowCanceller: {}
+        )
+        let launch = Task { try await client.resumePendingLogout() }
+        await transport.waitForRequests(1)
+        let activation = Task { try await client.resumePendingLogout() }
+        await transport.waitForRequests(2)
+
+        await transport.answerNext()
+        try await launch.value
+        let next = predecessorSession(
+            userID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            authVersion: 1
+        )
+        XCTAssertTrue(store.save(next))
+        XCTAssertTrue(store.saveBoundUserID(next.user?.id))
+
+        await transport.answerNext()
+        try await activation.value
+
+        XCTAssertEqual(store.session, next)
+        XCTAssertEqual(store.boundUserID, next.user?.id)
+    }
+
+    /// Only the service's own 401 ends the session. After any other failure
+    /// the next request sends the same refresh token again.
+    func testAFailedRefreshKeepsTheSessionUnlessTheServiceRefusesIt() async throws {
+        let html = Data("<html>Sign in to Wi-Fi</html>".utf8)
+        let unavailable = Data(#"{"error":"unavailable","message":"later"}"#.utf8)
+        let failures: [(String, URLError.Code?, Int, Data)] = [
+            ("timeout", .timedOut, 0, Data()),
+            ("connection lost", .networkConnectionLost, 0, Data()),
+            ("offline", .notConnectedToInternet, 0, Data()),
+            ("503", nil, 503, unavailable),
+            ("unreadable 200", nil, 200, html),
+            ("401 of a captive portal", nil, 401, html),
+        ]
+        for (name, code, status, body) in failures {
+            let session = expiredSession()
+            let store = MutableCominaviSessionStore(session: session, boundUserID: session.user?.id)
+            let transport = StaticCominaviTransport(responses: [
+                "POST /api/v2/auth/refresh": (status, body),
+            ])
+            let sent = InvocationCounter()
+            let invalidations = AuthenticationInvalidationRecorder()
+            let client = try CominaviServiceClient(
+                baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+                transport: { request in
+                    XCTAssertEqual(request.url?.path, "/api/v2/auth/refresh", name)
+                    XCTAssertEqual(
+                        request.httpBody,
+                        Data(#"{"refreshToken":"\(String(repeating: "p", count: 43))"}"#.utf8),
+                        name
+                    )
+                    await sent.record()
+                    if let code { throw URLError(code) }
+                    return try await transport.response(for: request)
+                },
+                sessionStore: store,
+                authenticationInvalidationHandler: { await invalidations.record($0) }
+            )
+            for _ in 1 ... 2 {
+                do {
+                    _ = try await client.fetchProfile()
+                    XCTFail("\(name): the request cannot succeed")
+                } catch CominaviServiceError.notLoggedIn {
+                    XCTFail("\(name) signed the person out")
+                } catch {}
+            }
+            let count = await sent.count
+            XCTAssertEqual(count, 2, name)
+            XCTAssertEqual(store.session, session, name)
+            XCTAssertFalse(store.requiresExplicitAuthentication, name)
+            let recorded = await invalidations.values
+            XCTAssertEqual(recorded, [], name)
+        }
+    }
+
+    /// A device that an earlier version locked: the completion code was sent,
+    /// the service has no result for it, and the flow would live 30 days.
+    @MainActor
+    func testADeadCirclemsCodeFromAnEarlierVersionIsClearedAndABrowserSignInStarts()
+        async throws
+    {
+        let storage = InMemoryCirclemsAuthorizationFlowStore()
+        let coordinator = CirclemsAuthorizationFlowCoordinator(storage: storage)
+        let dead = try submittedCirclemsFlow(submittedAt: Date(timeIntervalSinceNow: -5 * 86_400))
+        storage.save(dead)
+        XCTAssertEqual(try coordinator.load(), dead, "The flow is still stored after five days")
+        let refusal = Data(
+            #"{"error":"circlems_oauth_unavailable","message":"The Circle.ms authorization flow is unavailable."}"#.utf8
+        )
+        let transport = StaticCominaviTransport(responses: [
+            "POST /api/v2/auth/circlems/complete": (404, refusal),
+        ])
+        let client = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { request in try await transport.response(for: request) },
+            circlemsEnvironmentProvider: { .production },
+            sessionStore: MutableCominaviSessionStore(session: nil, boundUserID: nil)
+        )
+        var attempted: [CirclemsAuthorizationFlow] = []
+
+        // One tap: the dead code is sent once, then a new flow opens the
+        // browser.
+        try await SignInViewModel.attemptCirclemsSignIn(
+            continuingSubmittedFlow: true,
+            opensBrowser: true
+        ) {
+            let flow = try coordinator.prepare(
+                purpose: .authenticate,
+                environment: .production,
+                clientInstanceID: dead.clientInstanceID,
+                expectedPublicUserID: nil
+            )
+            attempted.append(flow)
+            guard flow.isReadyToComplete else { return }
+            do {
+                _ = try await client.completeCirclemsAuthentication(flow)
+            } catch {
+                if flow.isEnded(by: error) { storage.clear() }
+                throw error
+            }
+        }
+
+        XCTAssertEqual(attempted.count, 2)
+        XCTAssertEqual(attempted.first, dead)
+        let fresh = try XCTUnwrap(attempted.last)
+        XCTAssertNotEqual(fresh.requestID, dead.requestID)
+        XCTAssertNil(fresh.completionCode)
+        XCTAssertNil(fresh.submissionAttemptedAt)
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 1)
+    }
+
+    @MainActor
+    func testALaunchClearsADeadCirclemsCodeWithoutABrowserOrAnError() async {
+        let dead = CominaviServiceError.server(
+            code: "circlems_oauth_unavailable", message: "", status: 404
+        )
+        var attempts = 0
+        do {
+            try await SignInViewModel.attemptCirclemsSignIn(
+                continuingSubmittedFlow: true,
+                opensBrowser: false
+            ) {
+                attempts += 1
+                throw dead
+            }
+            XCTFail("The sign-in did not finish")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+        XCTAssertEqual(attempts, 1)
+
+        // The code of this very attempt expired: the person is told, and the
+        // browser does not open a second time by itself.
+        do {
+            try await SignInViewModel.attemptCirclemsSignIn(
+                continuingSubmittedFlow: false,
+                opensBrowser: true
+            ) {
+                attempts += 1
+                throw dead
+            }
+            XCTFail("The sign-in did not finish")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                CirclemsAuthorizationFlowError.expired.localizedDescription
+            )
+        }
+        XCTAssertEqual(attempts, 2)
+    }
+
+    func testOnlyTheServicesOwn404EndsASubmittedCirclemsFlow() throws {
+        let submitted = try submittedCirclemsFlow(submittedAt: Date())
+        func server(_ code: String, _ status: Int) -> CominaviServiceError {
+            .server(code: code, message: "", status: status)
+        }
+        XCTAssertTrue(submitted.isEnded(by: server("circlems_oauth_unavailable", 404)))
+        // The result may exist, so the exact request is sent again.
+        for error in [
+            URLError(.timedOut),
+            URLError(.networkConnectionLost),
+            server("circlems_oauth_completion_in_progress", 409),
+            server("undocumented_response", 404),
+            server("internal_error", 500),
+            CominaviServiceError.invalidResponse,
+        ] as [Error] {
+            XCTAssertFalse(submitted.isEnded(by: error), "\(error)")
+        }
+        var unsent = submitted
+        unsent.submissionAttemptedAt = nil
+        XCTAssertTrue(unsent.isEnded(by: server("circlems_oauth_unavailable", 404)))
+        XCTAssertTrue(unsent.isEnded(by: CirclemsAuthorizationFlowError.expired))
+        XCTAssertFalse(unsent.isEnded(by: URLError(.timedOut)))
+    }
+
+    /// An unfinished Circle.ms link kept its flow for 30 days too, and a
+    /// sign-in then said "Another Circle.ms login is already in progress."
+    func testAnUnfinishedLinkDoesNotBlockSigningIn() throws {
+        let storage = InMemoryCirclemsAuthorizationFlowStore()
+        let coordinator = CirclemsAuthorizationFlowCoordinator(storage: storage)
+        let link = try submittedCirclemsFlow(submittedAt: Date(), purpose: .link)
+        storage.save(link)
+
+        let signIn = try coordinator.prepare(
+            purpose: .authenticate,
+            environment: .production,
+            clientInstanceID: link.clientInstanceID,
+            expectedPublicUserID: nil
+        )
+
+        XCTAssertNotEqual(signIn.requestID, link.requestID)
+        XCTAssertEqual(signIn.purpose, .authenticate)
+        XCTAssertNil(signIn.completionCode)
+        XCTAssertEqual(storage.load(), signIn)
+    }
+
     func testLogoutFencesSuspendedGoogleResponseAndRevokesProtectedPredecessor()
         async throws
     {
@@ -3811,6 +4134,85 @@ final class CominaviServiceClientTests: XCTestCase {
         )
     }
 
+    private var refusedLogout: Data {
+        Data(#"{"error":"invalid_logout_credentials","message":"The session can no longer authorize a new logout request."}"#.utf8)
+    }
+
+    private func expiredSession() -> CominaviAuthenticationSession {
+        let live = predecessorSession(
+            userID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            authVersion: 3
+        )
+        return CominaviAuthenticationSession(
+            accessToken: live.accessToken,
+            expiresAt: Date(timeIntervalSinceNow: -60),
+            authVersion: live.authVersion,
+            refreshToken: live.refreshToken,
+            refreshExpiresAt: live.refreshExpiresAt,
+            user: live.user
+        )
+    }
+
+    /// What signing out without a connection leaves on the device.
+    private func storeWithPendingLogout() async throws -> MutableCominaviSessionStore {
+        let session = expiredSession()
+        let store = MutableCominaviSessionStore(session: session, boundUserID: session.user?.id)
+        let offline = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { _ in throw URLError(.notConnectedToInternet) },
+            sessionStore: store,
+            authenticationFlowCanceller: {}
+        )
+        try await offline.revokeSession()
+        XCTAssertNotNil(store.pendingLogout)
+        return store
+    }
+
+    private var productionAuthorizationURL: String {
+        CirclemsServiceEnvironment.production.authenticationBaseURL
+            .appendingPathComponent("OAuth2").absoluteString
+    }
+
+    /// The browser step can open: the service issued an authorization URL
+    /// and the device stored it.
+    private func assertCirclemsSignInStarts(
+        _ client: CominaviServiceClient,
+        _ storage: InMemoryCirclemsAuthorizationFlowStore
+    ) async throws {
+        let flow = try CirclemsAuthorizationFlowCoordinator(storage: storage).prepare(
+            purpose: .authenticate,
+            environment: .production,
+            clientInstanceID: UUID(),
+            expectedPublicUserID: nil
+        )
+        let publication = try await client.startCirclemsAuthentication(flow)
+        XCTAssertEqual(publication.flow.requestID, flow.requestID)
+        XCTAssertNotNil(publication.flow.authorizationURL)
+    }
+
+    private func submittedCirclemsFlow(
+        submittedAt: Date,
+        purpose: CirclemsAuthorizationFlow.Purpose = .authenticate
+    ) throws -> CirclemsAuthorizationFlow {
+        let verifier = String(repeating: "z", count: 43)
+        var flow = CirclemsAuthorizationFlow(
+            requestID: UUID(),
+            clientInstanceID: UUID(),
+            purpose: purpose,
+            environment: .production,
+            codeVerifier: verifier,
+            codeChallenge: CirclemsPKCE.challenge(for: verifier),
+            expectedPublicUserID: purpose == .link ? "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" : nil,
+            createdAt: submittedAt.addingTimeInterval(-60)
+        )
+        flow.authorizationURL = try XCTUnwrap(URL(string: "https://auth1.circle.ms/OAuth2/"))
+        flow.startExpiresAt = submittedAt.addingTimeInterval(540)
+        flow.completionCode = String(repeating: "c", count: 43)
+        flow.completionExpiresAt = submittedAt.addingTimeInterval(120)
+        flow.submissionAttemptedAt = submittedAt
+        return flow
+    }
+
     private func predecessorSession(
         userID: String,
         authVersion: Int
@@ -4493,6 +4895,39 @@ private actor SuspendedProfileLogoutProbe {
     func clearLocalUserData() {
         events.append("cleanup")
     }
+}
+
+/// Holds every request until the test answers it with the same 401.
+private actor HeldLogoutTransport {
+    private let answer: Data
+    private var requestCount = 0
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+    init(answer: Data) { self.answer = answer }
+
+    func response(for request: URLRequest) async throws -> (Data, URLResponse) {
+        await withCheckedContinuation { continuation in
+            held.append(continuation)
+            requestCount += 1
+            for waiter in waiters where waiter.count <= requestCount { waiter.continuation.resume() }
+            waiters.removeAll { $0.count <= requestCount }
+        }
+        let response = try XCTUnwrap(HTTPURLResponse(
+            url: XCTUnwrap(request.url),
+            statusCode: 401,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        ))
+        return (answer, response)
+    }
+
+    func waitForRequests(_ count: Int) async {
+        guard requestCount < count else { return }
+        await withCheckedContinuation { waiters.append((count, $0)) }
+    }
+
+    func answerNext() { held.removeFirst().resume() }
 }
 
 private actor LogoutEpochReplayTransport {

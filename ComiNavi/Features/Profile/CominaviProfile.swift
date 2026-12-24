@@ -62,6 +62,9 @@ struct CominaviUserProfile: Codable, Equatable, Identifiable, Sendable {
 
 protocol CominaviProfileServicing: Sendable {
     func fetchProfile() async throws -> CominaviUserProfile
+    /// The profile that came with the session on this device, without a
+    /// request. Nil when nobody is signed in.
+    func storedUserProfile() async -> CominaviUserProfile?
     func updateDisplayName(
         _ displayName: String,
         baseRevision: Int,
@@ -77,6 +80,10 @@ protocol CominaviProfileServicing: Sendable {
         baseRevision: Int,
         requestID: UUID
     ) async throws -> CominaviUserProfile
+}
+
+extension CominaviProfileServicing {
+    func storedUserProfile() async -> CominaviUserProfile? { nil }
 }
 
 protocol CominaviAvatarLoading: Sendable {

@@ -49,6 +49,33 @@ struct CirclemsAuthorizationFlow: Codable, Equatable, Sendable {
     var isReadyToComplete: Bool {
         completionCode != nil && completionExpiresAt != nil
     }
+
+    /// Whether `error` ends this flow, so its stored code is worth nothing.
+    ///
+    /// After the completion was sent, the service may have committed it even
+    /// if the answer was lost. The exact same request then gets the stored
+    /// answer, so any other failure keeps the flow. The service's own 404 is
+    /// the exception: it holds no answer for this code and never will. An app
+    /// that kept such a flow sent the dead code for 30 days and never opened
+    /// the browser again.
+    func isEnded(by error: Error) -> Bool {
+        if Self.isUnavailable(error) { return true }
+        if submissionAttemptedAt != nil { return false }
+        if let flowError = error as? CirclemsAuthorizationFlowError {
+            return flowError != .flowPending
+        }
+        if case CominaviServiceError.server(_, _, let status) = error {
+            return [400, 401, 403, 404, 409, 410, 422].contains(status)
+        }
+        return false
+    }
+
+    /// The service has no such flow: it expired, or its result was used.
+    static func isUnavailable(_ error: Error) -> Bool {
+        guard case CominaviServiceError.server("circlems_oauth_unavailable", _, 404) = error
+        else { return false }
+        return true
+    }
 }
 
 struct CirclemsAuthorizationStart: Decodable, Equatable, Sendable {
@@ -350,6 +377,10 @@ struct CirclemsAuthorizationFlowCoordinator: Sendable {
                       existing.expectedPublicUserID == expectedPublicUserID
             {
                 return existing
+            } else if purpose == .authenticate, existing.purpose == .link {
+                // A link needs the session that is gone when someone signs
+                // in, so it can no longer finish and must not block this.
+                try storage.clear()
             } else {
                 throw CirclemsAuthorizationFlowError.flowPending
             }

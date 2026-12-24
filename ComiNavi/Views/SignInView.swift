@@ -117,11 +117,41 @@ final class SignInViewModel: NSObject, ObservableObject,
             .authenticationStarted,
             data: ["provider": "circlems"]
         )
+        authenticateWithCirclems(opensBrowser: true)
+    }
+
+    private func authenticateWithCirclems(opensBrowser: Bool) {
+        let flow = try? AppData.pendingCirclemsAuthorizationFlow()
+        let wasSubmitted = flow?.purpose == .authenticate && flow?.submissionAttemptedAt != nil
         startAuthentication(initialStep: .openingBrowser, isCancellation: isCancellation) {
-            _ = try await self.perform(
-                purpose: .authenticate,
-                expectedPublicUserID: nil
-            )
+            try await Self.attemptCirclemsSignIn(
+                continuingSubmittedFlow: wasSubmitted,
+                opensBrowser: opensBrowser
+            ) {
+                self.step = .openingBrowser
+                _ = try await self.perform(
+                    purpose: .authenticate,
+                    expectedPublicUserID: nil
+                )
+            }
+        }
+    }
+
+    /// Runs `attempt`. When it only learned that the flow of an earlier
+    /// attempt is dead, that flow is gone now: a tap goes on to a new sign-in
+    /// in the browser at once, and a launch, which nobody asked to sign in,
+    /// ends without an error.
+    static func attemptCirclemsSignIn(
+        continuingSubmittedFlow: Bool,
+        opensBrowser: Bool,
+        attempt: @MainActor () async throws -> Void
+    ) async throws {
+        do {
+            try await attempt()
+        } catch where continuingSubmittedFlow && CirclemsAuthorizationFlow.isUnavailable(error) {
+            guard opensBrowser else { throw CancellationError() }
+            try Task.checkCancellation()
+            try await attempt()
         }
     }
 
@@ -154,6 +184,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                 try await operation()
                 guard authenticationAttemptID == attemptID else { return }
                 step = .loadingProfile
+                await AppData.profileStore.openStoredSession()
                 await AppData.profileStore.load()
                 finishAuthentication(attemptID)
             } catch {
@@ -196,7 +227,11 @@ final class SignInViewModel: NSObject, ObservableObject,
               flow.purpose == .authenticate,
               flow.isReadyToComplete
         else { return }
-        signIn()
+        AppTrack.userIntent(
+            .authenticationStarted,
+            data: ["provider": "circlems"]
+        )
+        authenticateWithCirclems(opensBrowser: false)
     }
 
     func signInWithGoogle(
@@ -381,7 +416,7 @@ final class SignInViewModel: NSObject, ObservableObject,
             )
             return profile
         } catch {
-            if isCancellation(error) || isTerminal(error, flow: flow) {
+            if isCancellation(error) || flow.isEnded(by: error) {
                 try? AppData.clearCirclemsAuthorizationFlow()
             }
             throw error
@@ -563,20 +598,6 @@ final class SignInViewModel: NSObject, ObservableObject,
         let value = error as NSError
         return value.domain == ASWebAuthenticationSessionError.errorDomain
             && value.code == ASWebAuthenticationSessionError.canceledLogin.rawValue
-    }
-
-    private func isTerminal(_ error: Error, flow: CirclemsAuthorizationFlow) -> Bool {
-        // After the completion POST may have escaped, even an expired-code
-        // response is committed-or-unknown. Retain the exact protected body
-        // for receipt replay instead of opening a second provider login.
-        if flow.submissionAttemptedAt != nil { return false }
-        if let flowError = error as? CirclemsAuthorizationFlowError {
-            return flowError != .flowPending
-        }
-        if case CominaviServiceError.server(_, _, let status) = error {
-            return [400, 401, 403, 404, 409, 410, 422].contains(status)
-        }
-        return false
     }
 
     private func isGoogleCancellation(_ error: Error) -> Bool {

@@ -107,6 +107,7 @@ struct EntryView: View {
                 await recoverCompletedCirclemsFlowIfPossible()
                 await recoverCompletedGoogleFlowIfPossible()
                 await recoverCompletedAppleFlowIfPossible()
+                await profileStore.openStoredSession()
                 await profileStore.load()
                 if !shouldShowSignIn, catalogLibrary.phase == .idle {
                     catalogLibrary.start()
@@ -137,6 +138,7 @@ struct EntryView: View {
                     await recoverCompletedCirclemsFlowIfPossible()
                     await recoverCompletedGoogleFlowIfPossible()
                     await recoverCompletedAppleFlowIfPossible()
+                    await openStoredSessionIfNeeded()
                     await profileStore.drainPendingChanges()
                     guard profileStore.isIdentityVerified,
                           let userID = profileStore.profile?.id else { continue }
@@ -154,6 +156,7 @@ struct EntryView: View {
                     await recoverCompletedCirclemsFlowIfPossible()
                     await recoverCompletedGoogleFlowIfPossible()
                     await recoverCompletedAppleFlowIfPossible()
+                    await openStoredSessionIfNeeded()
                     await profileStore.drainPendingChanges()
                     guard profileStore.isIdentityVerified,
                           let userID = profileStore.profile?.id else { return }
@@ -239,6 +242,14 @@ struct EntryView: View {
             guard !Task.isCancelled, invitationInbox.pending != nil else { return }
             showsInvitationConfirmation = true
         }
+    }
+
+    /// A sign-in that was cancelled or interrupted after the service had
+    /// answered left a valid session behind the sign-in screen.
+    @MainActor
+    private func openStoredSessionIfNeeded() async {
+        guard await profileStore.openStoredSession() else { return }
+        await profileStore.load()
     }
 
     @MainActor
