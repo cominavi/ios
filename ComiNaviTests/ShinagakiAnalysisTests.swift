@@ -181,6 +181,32 @@ final class ShinagakiAnalysisTests: XCTestCase {
         }
     }
 
+    /// As in post 2130935850498408922: the draw is only called "Random".
+    func testWhatADrawGivesKeepsItsRowWhenASetNamesItToo() throws {
+        let list = try XCTUnwrap(self.list(
+            products: [product("Book", price: 500), product("Card")],
+            offers: [
+                offer("Set", "bundle", price: 600, contents: [content("Book", "main"), content("Card", "included")]),
+                offer("Random", "random", price: 100, contents: [content("Card", "main")]),
+            ]
+        ))
+        XCTAssertEqual(list.items.map(\.name), ["Book", "Set", "Card", "Random"])
+        XCTAssertEqual(list.items.map(\.priceJPY), [500, 600, nil, 100])
+    }
+
+    /// As in post 2129436913945944418: any two books, with a gift.
+    func testChoiceOfOptionalItemsWithABonusHasARow() throws {
+        let list = try XCTUnwrap(self.list(
+            products: [product("a", price: 5000), product("b", price: 5000), product("Card")],
+            offers: [offer("Any 2", "choose_n", price: 8000, contents: [
+                content("a", "optional"), content("b", "optional"), content("Card", "bonus"),
+            ])]
+        ))
+        let choice = try XCTUnwrap(list.items.first { $0.name == "Any 2" })
+        XCTAssertEqual(choice.priceJPY, 8000)
+        XCTAssertEqual(choice.bonuses.map(\.name), ["Card"])
+    }
+
     func testDrawThatRepeatsTheItemsNameIsOneRow() throws {
         let list = try XCTUnwrap(self.list(
             products: [product("ポスター（全3種）", extra: ["releaseStatus": "new"])],

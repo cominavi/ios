@@ -290,7 +290,7 @@ actor ShinagakiAnalysisStore {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             // The service has every answer.
-            try DirectoryManager.excludeFromBackup(directory)
+            try CatalogDataStorage.excludeFromBackup(directory)
             try JSONEncoder().encode(answer).write(to: fileURL(for: key), options: .atomic)
             try removeOldestFiles()
         } catch {

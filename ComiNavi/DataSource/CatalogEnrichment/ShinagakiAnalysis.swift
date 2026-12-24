@@ -192,6 +192,8 @@ struct ShinagakiItemList: Equatable, Sendable {
         private var trailingSets: [Item] = []
         /// Products that a shown row already names.
         private var named: Set<String> = []
+        /// Products of a draw whose name does not say what it gives.
+        private var drawn: Set<String> = []
         /// Products that the picture gives two prices: neither is certain.
         private var conflicts: Set<String> = []
 
@@ -237,7 +239,7 @@ struct ShinagakiItemList: Equatable, Sendable {
                 if var row = rows[id] {
                     let hasPrice = (row.priceJPY ?? 0) > 0
                     if hasPrice { row.isBonus = false }
-                    if hasPrice || !named.contains(id) { items.append(row) }
+                    if hasPrice || !named.contains(id) || drawn.contains(id) { items.append(row) }
                 }
                 items += sets[id] ?? []
             }
@@ -255,7 +257,7 @@ struct ShinagakiItemList: Equatable, Sendable {
                 if !isOneProduct { omitsUnclearItems = true }
                 return
             }
-            if goods.isEmpty, !bonuses.isEmpty {
+            if !bonuses.isEmpty, bonuses.count == offer.contents.count {
                 // Given to buyers of something else: not simply free.
                 for bonus in bonuses { rows[bonus.productID]?.isBonus = true }
                 return
@@ -319,7 +321,11 @@ struct ShinagakiItemList: Equatable, Sendable {
             for id in ids {
                 guard let row = rows[id] else { continue }
                 if row.priceJPY == price { rows[id]?.priceJPY = nil }
-                if let product = row.name, Self.isPart(product, of: name) { named.insert(id) }
+                if let product = row.name, Self.isPart(product, of: name) {
+                    named.insert(id)
+                } else {
+                    drawn.insert(id)
+                }
             }
             named.formUnion(prizes.map(\.productID))
             place(
