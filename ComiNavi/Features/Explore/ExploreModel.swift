@@ -200,8 +200,19 @@ struct ExploreCoverCandidate: Sendable {
 }
 
 enum ExploreCoverSource: Equatable, Sendable {
-    case shinagaki
+    /// The item list picture at this address.
+    case shinagaki(URL)
+    /// The booth picture.
     case circle
+
+    /// True for an item list picture that the circle does not list now. A
+    /// card must not keep it, also when no other picture loads.
+    func isWithdrawn(from circle: ExploreCircle) -> Bool {
+        switch self {
+        case .shinagaki(let url): !circle.preferredCoverURLs.contains(url)
+        case .circle: false
+        }
+    }
 }
 
 struct ExploreResolvedCover: Equatable, Sendable {
@@ -210,7 +221,7 @@ struct ExploreResolvedCover: Equatable, Sendable {
 }
 
 /// A cover that a card already decoded for display. See
-/// `ExploreModel.decodedCover(forKey:)`.
+/// `ExploreModel.decodedCover(forKey:for:)`.
 final class ExploreDecodedCover {
     let image: UIImage
     let source: ExploreCoverSource
@@ -225,6 +236,54 @@ final class ExploreDecodedCover {
         let scale = image.scale
         return Int(image.size.width * scale * image.size.height * scale * 4)
     }
+
+    /// True for a booth picture that is shown because the item list picture
+    /// of the circle did not load.
+    func isStandIn(for circle: ExploreCircle) -> Bool {
+        source == .circle && circle.preferredCoverURL != nil
+    }
+
+    /// False for a stand-in when the card already shows an item list picture
+    /// of the circle.
+    func mayReplace(_ shown: ExploreCoverSource?, for circle: ExploreCircle) -> Bool {
+        shown == nil || shown == .circle || !isStandIn(for: circle)
+    }
+}
+
+/// When a picture that did not load can be asked for again. The wait grows
+/// with each failure, so a dead address causes few requests. It stays short
+/// enough for a phone that had no connection for some minutes.
+struct ExploreCoverRetry {
+    static let waits: [TimeInterval] = [30, 120]
+
+    private var failures: [URL: (count: Int, last: Date)] = [:]
+
+    func mayLoad(_ url: URL, at now: Date) -> Bool {
+        guard let failure = failures[url] else { return true }
+        let wait = Self.waits[min(failure.count, Self.waits.count) - 1]
+        return now.timeIntervalSince(failure.last) >= wait
+    }
+
+    /// Two cards that asked at the same time give one failure.
+    mutating func recordFailure(_ url: URL, at now: Date) {
+        guard mayLoad(url, at: now) else { return }
+        failures[url] = ((failures[url]?.count ?? 0) + 1, now)
+    }
+
+    mutating func recordSuccess(_ url: URL) {
+        failures[url] = nil
+    }
+}
+
+/// Where the pictures of the cards come from. Tests replace it.
+@MainActor
+struct ExploreCoverLoading {
+    var now: () -> Date = { Date() }
+    var itemListPicture: (URL, CGSize) async -> UIImage? = { url, size in
+        await RemoteImagePipeline.image(for: url, category: .shinagaki, targetPixelSize: size)
+    }
+    /// For a model without a catalog.
+    var boothPicture: (ExploreCircle) async -> Data? = { _ in nil }
 }
 
 struct ExploreCircle: Identifiable {
@@ -568,6 +627,8 @@ final class ExploreModel {
     @ObservationIgnored private let fixedTag: String?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var bookmarkUpdatesTask: Task<Void, Never>?
+    @ObservationIgnored private let coverLoading: ExploreCoverLoading
+    @ObservationIgnored private var coverRetry = ExploreCoverRetry()
     @ObservationIgnored private let feedSource: ExploreFeedSource?
     @ObservationIgnored private var feedTask: Task<Void, Never>?
     /// A later generation that would add, remove or move cards while the
@@ -589,7 +650,7 @@ final class ExploreModel {
     @ObservationIgnored private let artworkLoader: CircleDetailArtworkLoader?
     @ObservationIgnored private let imageCache = NSCache<NSNumber, NSData>()
     @ObservationIgnored private let coverThumbnailCache = NSCache<NSString, NSData>()
-    /// Covers that cards already decoded and drew. See `decodedCover(forKey:)`.
+    /// Covers that cards already decoded and drew. See `decodedCover(forKey:for:)`.
     @ObservationIgnored private let decodedCoverCache = NSCache<NSString, ExploreDecodedCover>()
 
     init(
@@ -598,6 +659,7 @@ final class ExploreModel {
         selectedTag: String? = nil
     ) {
         self.dataSource = dataSource
+        coverLoading = ExploreCoverLoading()
         userPlanStore = dataSource.userPlanStore
         eventNumber = dataSource.comiket.number
         feedSource = ExploreFeedSource(
@@ -629,9 +691,11 @@ final class ExploreModel {
         selectedDay: Int,
         userPlanStore: (any UserPlanStoring)? = nil,
         eventNumber: Int? = nil,
-        feedSource: ExploreFeedSource? = nil
+        feedSource: ExploreFeedSource? = nil,
+        coverLoading: ExploreCoverLoading? = nil
     ) {
         dataSource = nil
+        self.coverLoading = coverLoading ?? ExploreCoverLoading()
         self.feedSource = feedSource
         self.userPlanStore = userPlanStore
         self.eventNumber = eventNumber
@@ -1056,7 +1120,7 @@ final class ExploreModel {
             return cached as Data
         }
 
-        guard let dataSource else { return nil }
+        guard let dataSource else { return await coverLoading.boothPicture(circle) }
         let databaseImage = await dataSource.getCircleImage(circleId: circle.id)
         let imageData: Data?
 
@@ -1088,12 +1152,26 @@ final class ExploreModel {
     /// its first frame. Without it, every new card showed the grey loading
     /// fill for a few frames and then the same artwork: a flash across the
     /// whole grid.
-    func decodedCover(forKey key: String) -> ExploreDecodedCover? {
-        decodedCoverCache.object(forKey: key as NSString)
+    ///
+    /// The key names the first picture of the circle. The cover can show a
+    /// later one, which the circle may not list any more.
+    func decodedCover(forKey key: String, for circle: ExploreCircle) -> ExploreDecodedCover? {
+        guard let cover = decodedCoverCache.object(forKey: key as NSString),
+              !cover.source.isWithdrawn(from: circle)
+        else { return nil }
+        return cover
     }
 
     func storeDecodedCover(_ cover: ExploreDecodedCover, forKey key: String) {
         decodedCoverCache.setObject(cover, forKey: key as NSString, cost: cover.cost)
+    }
+
+    /// True when the card shows `cover` only because the item list picture
+    /// did not load, and it is time to ask for that picture again.
+    func shouldRetry(_ cover: ExploreDecodedCover, for circle: ExploreCircle) -> Bool {
+        guard cover.isStandIn(for: circle) else { return false }
+        let now = coverLoading.now()
+        return circle.preferredCoverURLs.contains { coverRetry.mayLoad($0, at: now) }
     }
 
     func fullCoverImage(for circle: ExploreCircle) async -> UIImage? {
@@ -1139,20 +1217,20 @@ final class ExploreModel {
         loadShinagaki: (URL) async -> ExploreCoverCandidate?,
         loadCircleCover: () async -> Data?
     ) async -> ExploreResolvedCover? {
-        var bestUndersizedShinagaki: ExploreCoverCandidate?
+        var bestUndersizedShinagaki: (candidate: ExploreCoverCandidate, url: URL)?
         for url in shinagakiURLs {
             guard !Task.isCancelled else { return nil }
             if let candidate = await loadShinagaki(url) {
                 if candidate.coversTarget {
                     return ExploreResolvedCover(
                         data: candidate.data,
-                        source: .shinagaki
+                        source: .shinagaki(url)
                     )
                 }
                 if candidate.targetCoverage
-                    > (bestUndersizedShinagaki?.targetCoverage ?? -Double.infinity)
+                    > (bestUndersizedShinagaki?.candidate.targetCoverage ?? -Double.infinity)
                 {
-                    bestUndersizedShinagaki = candidate
+                    bestUndersizedShinagaki = (candidate, url)
                 }
             }
         }
@@ -1160,8 +1238,8 @@ final class ExploreModel {
         guard !Task.isCancelled else { return nil }
         if let bestUndersizedShinagaki {
             return ExploreResolvedCover(
-                data: bestUndersizedShinagaki.data,
-                source: .shinagaki
+                data: bestUndersizedShinagaki.candidate.data,
+                source: .shinagaki(bestUndersizedShinagaki.url)
             )
         }
         return await loadCircleCover().map {
@@ -1226,17 +1304,21 @@ final class ExploreModel {
             )
         }
 
-        guard let image = await RemoteImagePipeline.image(
-            for: url,
-            category: .shinagaki,
-            targetPixelSize: CGSize(
-                width: targetPixelSize.width,
-                height: targetPixelSize.height
-            )
-        ),
-            !Task.isCancelled,
-            let thumbnailData = await RemoteImagePipeline.encodedPNGData(for: image)
-        else { return nil }
+        guard coverRetry.mayLoad(url, at: coverLoading.now()) else { return nil }
+        let image = await coverLoading.itemListPicture(
+            url, CGSize(width: targetPixelSize.width, height: targetPixelSize.height)
+        )
+        var encoded: Data?
+        if let image, !Task.isCancelled {
+            encoded = await RemoteImagePipeline.encodedPNGData(for: image)
+        }
+        // A card that went away cancels its load. That is not a failure.
+        guard !Task.isCancelled else { return nil }
+        guard let thumbnailData = encoded else {
+            coverRetry.recordFailure(url, at: coverLoading.now())
+            return nil
+        }
+        coverRetry.recordSuccess(url)
 
         coverThumbnailCache.setObject(
             thumbnailData as NSData,

@@ -590,6 +590,8 @@ final class ExploreGalleryArtwork {
     private var favoriteBorderLayer: ExploreGalleryStillLayer?
 
     private var requestedKey: String?
+    /// The pictures the circle listed at that request.
+    private var requestedPictures: [URL] = []
     private var displayedCircleKey: String?
     private var displayedCircleID: Int?
     private var displayedImage: CGImage?
@@ -633,32 +635,41 @@ final class ExploreGalleryArtwork {
             targetPixelSize: content.artworkPixelSize
         )
         let circleKey = Self.circleKey(circle)
-        guard key != requestedKey else {
+        let model = content.model
+        let pictures = circle.preferredCoverURLs
+        let cached = model.decodedCover(forKey: key, for: circle)
+        let retries = cached.map { model.shouldRetry($0, for: circle) } ?? false
+        guard key != requestedKey || pictures != requestedPictures || (retries && loadTask == nil) else {
             updateDecorations()
             return
         }
         loadTask?.cancel()
         loadTask = nil
         requestedKey = key
-        let isSameCircle = displayedCircleID == circle.id
+        requestedPictures = pictures
+        let keepsCover = displayedCircleID == circle.id && displayedImage != nil
+            && displayedSource?.isWithdrawn(from: circle) != true
         displayedCircleID = circle.id
-        let model = content.model
+        let shown = keepsCover ? displayedSource : nil
 
-        if let cover = model.decodedCover(forKey: key) {
-            show(cover, circleKey: circleKey)
-            return
+        if let cached {
+            if cached.mayReplace(shown, for: circle) {
+                show(cached, circleKey: circleKey)
+            }
+            guard retries else { return }
         }
-        if displayedCircleKey != circleKey {
+        if displayedCircleKey != circleKey || displayedSource?.isWithdrawn(from: circle) == true {
             let fallback = content.fallbackPixelSizes.lazy
                 .filter { $0 != content.artworkPixelSize }
                 .map { ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: $0) }
-                .compactMap { model.decodedCover(forKey: $0) }
-                .first
+                .compactMap { model.decodedCover(forKey: $0, for: circle) }
+                .first { $0.mayReplace(shown, for: circle) }
             if let cover = fallback {
                 show(cover, circleKey: circleKey)
-            } else if !isSameCircle || displayedImage == nil {
-                // A circle whose item list changed keeps its old cover until
-                // the new one is decoded, also when the new one fails.
+            } else if !keepsCover {
+                // A circle keeps its old cover until the new one is decoded,
+                // also when the new one fails, unless the old one shows a
+                // picture that the circle does not list now.
                 showPlaceholder(circleKey: circleKey)
             }
         }
@@ -674,7 +685,7 @@ final class ExploreGalleryArtwork {
             if let prefetch {
                 // A zoom asked for this cover before the card showed it.
                 await prefetch.value
-                decoded = model.decodedCover(forKey: key)
+                decoded = model.decodedCover(forKey: key, for: circle)
             }
             if decoded == nil, !Task.isCancelled {
                 decoded = await Self.load(
@@ -687,8 +698,7 @@ final class ExploreGalleryArtwork {
                 model.storeDecodedCover(decoded, forKey: key)
                 // The booth picture stands in for an item list that did not
                 // load. It does not replace a cover that is already shown.
-                let isStandIn = decoded.source == .circle && circle.preferredCoverURL != nil
-                if !isStandIn || self.displayedImage == nil {
+                if decoded.mayReplace(self.displayedSource, for: circle) {
                     self.show(decoded, circleKey: circleKey)
                 }
             } else if self.displayedImage == nil {
@@ -879,7 +889,7 @@ final class ExploreGalleryArtwork {
     }
 
     private func updateDecorations() {
-        let isShinagaki = displayedSource == .shinagaki
+        let isShinagaki = displayedSource.map { $0 != .circle } ?? false
         if isShinagaki {
             (badgeLayer ?? makeBadgeLayer()).isHidden = false
         } else {
@@ -1020,7 +1030,7 @@ final class ExploreGalleryCoverPrefetcher {
         model: ExploreModel
     ) -> Bool {
         let key = ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: pixelSize)
-        guard loads[key] == nil, model.decodedCover(forKey: key) == nil else { return true }
+        guard loads[key] == nil, model.decodedCover(forKey: key, for: circle) == nil else { return true }
         guard hasCapacity else { return false }
         #if DEBUG
             ExploreGalleryZoomProbe.shared?.count(.coverPrefetch)
@@ -1051,15 +1061,19 @@ enum ExploreGalleryBackdrop {
         return cache
     }()
 
-    private static func cacheKey(circleKey: String, aspectRatio: CGFloat) -> NSString {
-        "\(circleKey)-\(Int((aspectRatio * 1_000).rounded()))" as NSString
+    /// The source is in the key: a booth picture or another item list picture
+    /// can stand in for the picture that `circleKey` names.
+    private static func cacheKey(
+        for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat
+    ) -> NSString {
+        "\(circleKey)-\(cover.source)-\(Int((aspectRatio * 1_000).rounded()))" as NSString
     }
 
     /// The backdrop of a circle's cover; `circleKey` names the cover, not
     /// its decoded size.
     @MainActor
     static func image(for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat) -> UIImage? {
-        let key = cacheKey(circleKey: circleKey, aspectRatio: aspectRatio)
+        let key = cacheKey(for: cover, circleKey: circleKey, aspectRatio: aspectRatio)
         if let cached = cache.object(forKey: key) {
             return cached
         }
@@ -1071,7 +1085,7 @@ enum ExploreGalleryBackdrop {
     /// Draws the backdrop off the main thread unless it is already cached.
     @MainActor
     static func prepare(for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat) async {
-        let key = cacheKey(circleKey: circleKey, aspectRatio: aspectRatio)
+        let key = cacheKey(for: cover, circleKey: circleKey, aspectRatio: aspectRatio)
         guard cache.object(forKey: key) == nil else { return }
         let image = cover.image
         let rendered = await Task.detached(priority: .userInitiated) {
