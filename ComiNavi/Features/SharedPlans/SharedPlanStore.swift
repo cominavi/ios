@@ -1342,7 +1342,9 @@ final class SharedPlanStore {
                 guard let self, self.needsPlanListAfterJoin, !self.isClearingUserData,
                       self.actorUserID() != nil
                 else { break }
-                if await self.refreshPlansForDecision() {
+                // A cancelled fetch can have the list and not the plan's
+                // document; the next loop gets both.
+                if await self.refreshPlansForDecision(), !Task.isCancelled {
                     self.needsPlanListAfterJoin = false
                     break
                 }
