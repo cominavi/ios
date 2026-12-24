@@ -490,7 +490,11 @@ actor SharedPlanSyncCoordinator {
     private let maximumExactFrameRetries: Int
     private let reconnectBaseDelayNanoseconds: UInt64
     private let connectTimeoutNanoseconds: UInt64
+    /// How long a session must go on after the server's first answer before
+    /// it counts as healthy.
+    private let healthySessionNanoseconds: UInt64
     private let sleep: SharedPlanSyncSleep
+    private let reconnectJitter: @Sendable () -> Double
 
     private var runTask: Task<Void, Never>?
     private var socket: (any SharedPlanSyncSocket)?
@@ -504,6 +508,13 @@ actor SharedPlanSyncCoordinator {
     private var hasLocalChanges = false
     private var stage: SharedPlanSyncFailure.Stage = .authorize
     private var exactRetryCount = 0
+    /// Counts the sessions, so a late health timer cannot vouch for a later
+    /// session.
+    private var sessionToken: UInt64 = 0
+    /// The last session that went on for the health interval.
+    private var healthIntervalToken: UInt64?
+    /// The last session that proved healthy.
+    private var healthySessionToken: UInt64?
 
     init(
         planID: String,
@@ -515,7 +526,11 @@ actor SharedPlanSyncCoordinator {
         maximumExactFrameRetries: Int = 2,
         reconnectBaseDelayNanoseconds: UInt64 = 1_000_000_000,
         connectTimeoutNanoseconds: UInt64 = 20_000_000_000,
-        sleep: @escaping SharedPlanSyncSleep = { try await Task.sleep(nanoseconds: $0) }
+        healthySessionNanoseconds: UInt64 = 30_000_000_000,
+        sleep: @escaping SharedPlanSyncSleep = { try await Task.sleep(nanoseconds: $0) },
+        reconnectJitter: @escaping @Sendable () -> Double = {
+            Double.random(in: SharedPlanSyncCoordinator.reconnectJitterRange)
+        }
     ) {
         self.planID = planID
         self.authorizer = authorizer
@@ -526,7 +541,31 @@ actor SharedPlanSyncCoordinator {
         self.maximumExactFrameRetries = maximumExactFrameRetries
         self.reconnectBaseDelayNanoseconds = reconnectBaseDelayNanoseconds
         self.connectTimeoutNanoseconds = connectTimeoutNanoseconds
+        self.healthySessionNanoseconds = healthySessionNanoseconds
         self.sleep = sleep
+        self.reconnectJitter = reconnectJitter
+    }
+
+    /// Each reconnect delay is multiplied by a random factor in this range,
+    /// so the phones of one hall do not all come back in the same second
+    /// after the cell drops them together.
+    static let reconnectJitterRange = 0.5...1.5
+    static let maximumReconnectDelayNanoseconds: UInt64 = 30_000_000_000
+
+    /// The delay before reconnect attempt `attempt + 1`: the base delay
+    /// doubled for each failed attempt, at most 30 s, times the jitter.
+    static func reconnectDelayNanoseconds(
+        base: UInt64,
+        attempt: Int,
+        jitter: Double
+    ) -> UInt64 {
+        let multiplier = UInt64(1) << UInt64(min(max(attempt, 0), 5))
+        let (scaled, overflow) = base.multipliedReportingOverflow(by: multiplier)
+        let capped = overflow
+            ? maximumReconnectDelayNanoseconds
+            : min(maximumReconnectDelayNanoseconds, scaled)
+        let factor = min(max(jitter, reconnectJitterRange.lowerBound), reconnectJitterRange.upperBound)
+        return UInt64(Double(capped) * factor)
     }
 
     func start() {
@@ -537,6 +576,9 @@ actor SharedPlanSyncCoordinator {
     /// Whether a run exists. A coordinator that was stopped, or whose run
     /// ended for good, has none.
     var hasRun: Bool { runTask != nil }
+
+    /// Whether the newest session proved healthy.
+    var isSessionHealthy: Bool { healthySessionToken == sessionToken }
 
     func documentIdentity() async -> SharedPlanSyncDocumentIdentity {
         await session.documentIdentity()
@@ -588,6 +630,8 @@ actor SharedPlanSyncCoordinator {
     private func run(generation expectedGeneration: UInt64) async {
         var retryAttempt = 0
         while isCurrent(expectedGeneration) {
+            sessionToken &+= 1
+            let token = sessionToken
             do {
                 exactRetryCount = 0
                 stage = .authorize
@@ -608,7 +652,8 @@ actor SharedPlanSyncCoordinator {
                 socket = connectedSocket
                 try await runLiveSession(
                     socket: connectedSocket,
-                    generation: expectedGeneration
+                    generation: expectedGeneration,
+                    token: token
                 )
                 throw SharedPlanSyncLoopError.timeout
             } catch is CancellationError {
@@ -625,12 +670,16 @@ actor SharedPlanSyncCoordinator {
                 await stopSocketOnly()
                 guard isCurrent(expectedGeneration) else { break }
                 await callbacks.updateStatus(.reconnecting(error.localizedDescription))
-                let multiplier = UInt64(1 << min(retryAttempt, 5))
-                let (scaledDelay, overflow) = reconnectBaseDelayNanoseconds
-                    .multipliedReportingOverflow(by: multiplier)
-                let delay = min(
-                    30_000_000_000,
-                    overflow ? 30_000_000_000 : scaledDelay
+                guard isCurrent(expectedGeneration) else { break }
+                // Only a healthy session starts the backoff again. An answer
+                // alone does not count: a server that answers one frame and
+                // then drops every socket would get each phone back every
+                // second, for as long as it is overloaded.
+                if healthySessionToken == token { retryAttempt = 0 }
+                let delay = Self.reconnectDelayNanoseconds(
+                    base: reconnectBaseDelayNanoseconds,
+                    attempt: retryAttempt,
+                    jitter: reconnectJitter()
                 )
                 retryAttempt += 1
                 do {
@@ -690,10 +739,48 @@ actor SharedPlanSyncCoordinator {
         await reportFailure(enriched)
     }
 
+    /// Ends the health interval of the session after
+    /// `healthySessionNanoseconds`, if nothing cancels the timer first.
+    private func startHealthTimer(token: UInt64) -> Task<Void, Never> {
+        Task { [weak self, sleep, healthySessionNanoseconds] in
+            do {
+                try await sleep(healthySessionNanoseconds)
+            } catch {
+                return
+            }
+            await self?.healthIntervalPassed(token: token)
+        }
+    }
+
+    /// The session went on for the health interval. It is healthy, unless a
+    /// frame still waits for its answer: a server that hangs after its first
+    /// answer is silent for the whole interval. The next answer decides then.
+    private func healthIntervalPassed(token: UInt64) async {
+        guard !Task.isCancelled, token == sessionToken else { return }
+        healthIntervalToken = token
+        guard await session.outboundFrameAwaitingResponse() == nil else { return }
+        // The session can end during that lookup.
+        guard !Task.isCancelled else { return }
+        markSessionHealthy(token: token)
+    }
+
+    private func markSessionHealthy(token: UInt64) {
+        guard token == sessionToken else { return }
+        healthySessionToken = token
+    }
+
     private func runLiveSession(
         socket: any SharedPlanSyncSocket,
-        generation expectedGeneration: UInt64
+        generation expectedGeneration: UInt64,
+        token: UInt64
     ) async throws {
+        // Starts at the server's first answer to a frame of this session.
+        var healthTimer: Task<Void, Never>?
+        defer { healthTimer?.cancel() }
+        func recordAnswer() {
+            if healthTimer == nil { healthTimer = startHealthTimer(token: token) }
+            if healthIntervalToken == token { markSessionHealthy(token: token) }
+        }
         stage = .hello
         let firstData = try await receiveWithTimeout(from: socket)
         guard case .hello(let hello) = try SharedPlanInboundSyncMessage.decode(firstData)
@@ -799,6 +886,7 @@ actor SharedPlanSyncCoordinator {
             case .sync(let frame):
                 stage = .merge
                 _ = try await callbacks.receiveServerFrame(session, frame)
+                recordAnswer()
                 try await publishConnectedStatus(
                     synchronized: true,
                     mutationsEnabled: mutationsEnabled,
@@ -808,6 +896,7 @@ actor SharedPlanSyncCoordinator {
             case .acknowledgement(let acknowledgement):
                 stage = .acknowledge
                 _ = try await callbacks.receiveAcknowledgement(session, acknowledgement)
+                recordAnswer()
                 try await publishConnectedStatus(
                     synchronized: true,
                     mutationsEnabled: mutationsEnabled,

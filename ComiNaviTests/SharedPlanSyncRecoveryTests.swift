@@ -494,7 +494,8 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
                 receiveError: { _ in nil },
                 updateStatus: { await log.record($0) }
             ),
-            sleep: clock.sleep
+            sleep: clock.sleep,
+            reconnectJitter: { 1 }
         )
 
         await coordinator.start()
@@ -543,6 +544,229 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
         }
         XCTAssertNil(SharedPlanNWConnectionOpening.result(for: .setup))
         XCTAssertNil(SharedPlanNWConnectionOpening.result(for: .preparing))
+    }
+
+    // MARK: Reconnect backoff
+
+    /// A session that stayed open for the health interval and then lost its
+    /// socket starts the backoff again, and only that session does.
+    func testBackoffStartsAgainAfterAHealthySession() async throws {
+        let delays = try await backoffDelays(sessions: [
+            .helloThenDropped, .helloThenDropped,
+            .healthyThenDropped, .healthyThenDropped,
+            .helloThenDropped,
+        ])
+        XCTAssertEqual(delays, [1, 2, 1, 1, 2])
+    }
+
+    /// A server that answers one frame and then drops the socket, for
+    /// example a Durable Object that resets under load. One answer is not
+    /// health: the phones must come back less and less often.
+    func testBackoffGrowsWhenTheServerAnswersAndThenDropsEachSession() async throws {
+        let delays = try await backoffDelays(
+            sessions: Array(repeating: .acknowledgedThenDropped, count: 7)
+        )
+        XCTAssertEqual(delays, [1, 2, 4, 8, 16, 30, 30])
+    }
+
+    /// A hello with no answer to the first frame is not a working session.
+    func testBackoffGrowsWhenTheSessionGetsNoAnswer() async throws {
+        let delays = try await backoffDelays(
+            sessions: Array(repeating: .helloThenDropped, count: 3)
+        )
+        XCTAssertEqual(delays, [1, 2, 4])
+    }
+
+    /// A server that hangs after its first answer. The session is silent for
+    /// the health interval and then for the rest of the answer deadline.
+    func testBackoffGrowsWhenTheServerHangsAfterItsFirstAnswer() async throws {
+        let delays = try await backoffDelays(
+            sessions: Array(repeating: .acknowledgedThenSilent, count: 5)
+        )
+        XCTAssertEqual(delays, [1, 2, 4, 8, 16])
+    }
+
+    /// The server ends each session with a retryable error. The delay must
+    /// grow, or a plan that fails every time reconnects every second.
+    func testBackoffGrowsWhenTheServerEndsEachSessionWithAnError() async throws {
+        let delays = try await backoffDelays(
+            sessions: Array(repeating: .acknowledgedThenServerError, count: 3)
+        )
+        XCTAssertEqual(delays, [1, 2, 4])
+    }
+
+    func testBackoffScheduleIsCappedAndJittered() {
+        let base: UInt64 = 1_000_000_000
+        let schedule = (0..<8).map {
+            SharedPlanSyncCoordinator.reconnectDelayNanoseconds(base: base, attempt: $0, jitter: 1)
+        }
+        XCTAssertEqual(
+            schedule.map { $0 / 1_000_000_000 },
+            [1, 2, 4, 8, 16, 30, 30, 30]
+        )
+        XCTAssertEqual(
+            SharedPlanSyncCoordinator.reconnectDelayNanoseconds(base: base, attempt: 0, jitter: 0.5),
+            500_000_000
+        )
+        XCTAssertEqual(
+            SharedPlanSyncCoordinator.reconnectDelayNanoseconds(base: base, attempt: 5, jitter: 1.5),
+            45_000_000_000
+        )
+        // A factor outside the range is brought back into it.
+        XCTAssertEqual(
+            SharedPlanSyncCoordinator.reconnectDelayNanoseconds(base: base, attempt: 0, jitter: 5),
+            1_500_000_000
+        )
+        XCTAssertEqual(
+            SharedPlanSyncCoordinator.reconnectDelayNanoseconds(base: .max, attempt: 3, jitter: 1),
+            30_000_000_000
+        )
+        XCTAssertEqual(SharedPlanSyncCoordinator.reconnectJitterRange, 0.5...1.5)
+    }
+
+    private enum ScriptedSessionEnd {
+        /// The server acknowledges the first frame, then the socket drops.
+        case acknowledgedThenDropped
+        /// The same, but the socket drops after the health interval.
+        case healthyThenDropped
+        /// The server acknowledges the first frame and never answers the
+        /// second one.
+        case acknowledgedThenSilent
+        /// The socket drops before any answer to the first frame.
+        case helloThenDropped
+        /// The server acknowledges the first frame, then sends a retryable
+        /// error frame.
+        case acknowledgedThenServerError
+    }
+
+    /// Runs one session per entry and returns the backoff delay that
+    /// followed each of them, in seconds and without the jitter.
+    private func backoffDelays(sessions: [ScriptedSessionEnd]) async throws -> [UInt64] {
+        let planID = UUID().uuidString.lowercased()
+        let document = try SharedPlanAutomergeDocument(
+            fixturePlanID: planID,
+            comiketNo: 108,
+            replicaID: UUID()
+        )
+        var sockets: [ScriptedSharedPlanSyncSocket] = []
+        var sessionIDs: [UUID] = []
+        for _ in sessions {
+            let socket = ScriptedSharedPlanSyncSocket()
+            let sessionID = UUID()
+            await socket.enqueue(try JSONEncoder().encode(
+                SharedPlanSyncHello.test(planID: planID, sessionID: sessionID)
+            ))
+            sockets.append(socket)
+            sessionIDs.append(sessionID)
+        }
+        let connector = ScriptedSharedPlanSyncConnector(sockets.map { .socket($0) })
+        let clock = SharedPlanTestClock()
+        let log = SharedPlanSyncStatusLog()
+        // A backoff delay must differ from every other sleep, also at its
+        // 30 s limit. The health interval ends just before the 30 s answer
+        // deadline of the second frame, as it does in production.
+        let jitter = 0.9
+        let healthInterval: UInt64 = 29_000_000_000
+        let answerDeadline: UInt64 = 30_000_000_000
+        let coordinator = SharedPlanSyncCoordinator(
+            planID: planID,
+            authorizer: StaticSharedPlanSyncAuthorizer(),
+            connector: connector,
+            session: SharedPlanSyncSession(planID: planID, document: document),
+            callbacks: SharedPlanSyncCoordinatorCallbacks(
+                pendingOperationCount: { 0 },
+                generateOutboundFrame: { session in
+                    try await session.nextOutboundFrame()
+                },
+                receiveServerFrame: { session, frame in
+                    try await session.receiveServerFrame(frame)
+                },
+                receiveAcknowledgement: { session, acknowledgement in
+                    try await session.receiveAcknowledgement(acknowledgement)
+                },
+                receiveError: { _ in nil },
+                updateStatus: { await log.record($0) }
+            ),
+            // The scripted socket reports a send after its close as a
+            // cancellation, which ends the run. Production gets an error.
+            maximumExactFrameRetries: 0,
+            healthySessionNanoseconds: healthInterval,
+            sleep: clock.sleep,
+            reconnectJitter: { jitter }
+        )
+        // The other sleeps of the coordinator: the connect deadline and the
+        // deadline for an answer.
+        let otherSleeps: Set<UInt64> = [20_000_000_000, 30_000_000_000, healthInterval]
+
+        await coordinator.start()
+        var synchronizedCount = 0
+        var delays: [UInt64] = []
+        for (index, end) in sessions.enumerated() {
+            let socket = sockets[index]
+            let sent = await socket.waitForSentFrame(count: 1)
+            let negotiation = try JSONDecoder().decode(
+                SharedPlanClientSyncFrame.self,
+                from: sent[0]
+            )
+            if end != .helloThenDropped {
+                await socket.enqueue(try JSONEncoder().encode(SharedPlanSyncAcknowledgement(
+                    v: 1,
+                    type: "ack",
+                    sessionID: sessionIDs[index],
+                    ackSeq: negotiation.seq,
+                    frameID: negotiation.frameID,
+                    documentHeads: await document.heads()
+                )))
+                synchronizedCount += 1
+                await log.waitForCount(synchronizedCount) {
+                    if case .synchronized = $0 { true } else { false }
+                }
+            }
+            switch end {
+            case .healthyThenDropped:
+                await clock.waitForSleeper(nanoseconds: healthInterval)
+                await clock.advance(nanoseconds: healthInterval)
+                while await !coordinator.isSessionHealthy { await Task.yield() }
+                await socket.failReceive(with: URLError(.networkConnectionLost))
+            case .acknowledgedThenSilent:
+                // The deadline of the first frame has ended here. It is not
+                // always in the count: a wait that ends before its sleep
+                // begins never asks the clock.
+                let earlierDeadlines = await clock.requestCount(nanoseconds: answerDeadline)
+                try await document.addCircle(
+                    try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: index + 1)),
+                    operationID: UUID(), actorUserID: "user-1", authoredAt: Date()
+                )
+                await coordinator.localChangesAvailable()
+                _ = await socket.waitForSentFrame(count: 2)
+                await clock.waitForRequest(
+                    nanoseconds: answerDeadline, count: earlierDeadlines + 1
+                )
+                await clock.waitForRequest(nanoseconds: healthInterval, count: index + 1)
+                await clock.advance(nanoseconds: healthInterval)
+                // Lets the health timer finish its check.
+                for _ in 0..<50 { await Task.yield() }
+                let isHealthy = await coordinator.isSessionHealthy
+                XCTAssertFalse(isHealthy, "a frame still waits for its answer")
+                await clock.advance(nanoseconds: answerDeadline - healthInterval)
+            case .acknowledgedThenDropped, .helloThenDropped:
+                await socket.failReceive(with: URLError(.networkConnectionLost))
+            case .acknowledgedThenServerError:
+                await socket.enqueue(try JSONEncoder().encode(SharedPlanSyncErrorFrame(
+                    v: 1,
+                    type: "error",
+                    code: "sync_temporarily_unavailable",
+                    message: "Try again.",
+                    retryable: true,
+                    details: nil
+                )))
+            }
+            let delay = await clock.waitForSleeper { !otherSleeps.contains($0) }
+            delays.append(UInt64((Double(delay) / jitter / 1_000_000_000).rounded()))
+            await clock.advance(nanoseconds: delay)
+        }
+        await coordinator.stop()
+        return delays
     }
 
     // MARK: Fixtures
