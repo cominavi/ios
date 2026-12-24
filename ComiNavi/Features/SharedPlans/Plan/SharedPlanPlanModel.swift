@@ -41,12 +41,29 @@ final class SharedPlanPlanModel {
     private var unsentGraceTick = 0
     @ObservationIgnored private let now: @MainActor () -> Date
 
+    /// The session is trying to connect and an attempt has already failed,
+    /// or the first attempt has taken longer than `connectionPatience`. The
+    /// reconnect loop goes back to "connecting" before every attempt, so
+    /// the status alone cannot tell the first attempt from the tenth. A
+    /// session that is connecting reads as offline only while this is set.
+    private(set) var connectionIsFailing = false
+    /// The board waited for the plan's first sync long enough: an attempt
+    /// failed, or the wait took longer than `connectionPatience`. The board
+    /// shows then and stays, through every later attempt and while the
+    /// session connects at last. The first sync clears it, so a copy that
+    /// Try Again rebuilds later waits for its own first sync.
+    private(set) var hasStoppedWaitingForFirstSync = false
+    @ObservationIgnored private var firstSyncPatienceTask: Task<Void, Never>?
+    @ObservationIgnored private let connectionPatience: Duration
+    @ObservationIgnored private var connectionPatienceTask: Task<Void, Never>?
+
     init(
         store: SharedPlanStore,
         planID: String,
         me: String?,
         directory: SharedPlanCatalogDirectory,
         catalogSource: @escaping @MainActor () -> CirclemsDataSource?,
+        connectionPatience: Duration = .seconds(5),
         now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.store = store
@@ -54,7 +71,84 @@ final class SharedPlanPlanModel {
         self.me = me
         self.directory = directory
         self.catalogSource = catalogSource
+        self.connectionPatience = connectionPatience
         self.now = now
+        followConnection()
+    }
+
+    /// Keeps `connectionIsFailing` and `hasStoppedWaitingForFirstSync` in
+    /// step with the session, whether or not a screen is reading the model
+    /// at that moment.
+    private func followConnection() {
+        let (status, isMissingFirstSync) = withObservationTracking {
+            (store.syncStatuses[planID], self.isMissingFirstSync)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.followConnection() }
+        }
+        let hasFailed = switch status {
+        case .reconnecting?, .quarantined?: true
+        default: false
+        }
+
+        if hasFailed {
+            endConnectionPatience()
+            if !connectionIsFailing { connectionIsFailing = true }
+        } else if case .connecting? = status {
+            // An attempt on a network that does not answer can take as long
+            // as the request timeout.
+            if !connectionIsFailing, connectionPatienceTask == nil {
+                connectionPatienceTask = afterPatience { model in
+                    model.connectionPatienceTask = nil
+                    model.connectionIsFailing = true
+                }
+            }
+        } else {
+            // Connected, or no session: the next one starts with a first
+            // attempt of its own.
+            endConnectionPatience()
+            if connectionIsFailing { connectionIsFailing = false }
+        }
+
+        // The wait is timed on its own and not by the attempt: a session
+        // starts only after the plan list request, and a connected one can
+        // still wait for the member list. Either can take a request timeout.
+        if !isMissingFirstSync {
+            endFirstSyncPatience()
+            // Only a sync that turned editing on ends the exception. Nothing
+            // is missing either while a sync issue is recorded, and the board
+            // that shows then must not go back to the skeleton.
+            if hasStoppedWaitingForFirstSync,
+               case .synchronized(mutationsEnabled: true, _)? = status
+            {
+                hasStoppedWaitingForFirstSync = false
+            }
+        } else if hasFailed {
+            endFirstSyncPatience()
+            if !hasStoppedWaitingForFirstSync { hasStoppedWaitingForFirstSync = true }
+        } else if !hasStoppedWaitingForFirstSync, firstSyncPatienceTask == nil {
+            firstSyncPatienceTask = afterPatience { model in
+                model.firstSyncPatienceTask = nil
+                model.hasStoppedWaitingForFirstSync = true
+            }
+        }
+    }
+
+    private func afterPatience(_ act: @escaping @MainActor (SharedPlanPlanModel) -> Void) -> Task<Void, Never> {
+        Task { [weak self, connectionPatience] in
+            try? await Task.sleep(for: connectionPatience)
+            guard !Task.isCancelled, let self else { return }
+            act(self)
+        }
+    }
+
+    private func endConnectionPatience() {
+        connectionPatienceTask?.cancel()
+        connectionPatienceTask = nil
+    }
+
+    private func endFirstSyncPatience() {
+        firstSyncPatienceTask?.cancel()
+        firstSyncPatienceTask = nil
     }
 
     var plan: SharedPlan? { store.plans.first { $0.id == planID } }
@@ -63,29 +157,31 @@ final class SharedPlanPlanModel {
     /// waiting for it.
     var memberListUnavailable = false
 
-    /// The plan's first sync is still on its way: no member list is on
-    /// the device yet, or this device cannot edit until the session
-    /// connects. A board shown now would name friends "Someone" and you as
-    /// having left, and the notices would be decided from it ("Connect once
-    /// to start editing" a second before editing turns on), so the board
-    /// waits (§5.2.7). Offline the status moves on and the board shows.
+    /// The board waits (§5.2.7) while something of the first sync is missing
+    /// and an attempt can still bring it soon: once an attempt has failed,
+    /// or the wait has taken too long, the board shows and stays.
     var isWaitingForMembers: Bool {
+        guard isMissingFirstSync, !hasStoppedWaitingForFirstSync else { return false }
+        switch store.syncStatuses[planID] {
+        case nil, .idle?, .connecting?, .connected?, .synchronized?: return true
+        default: return false
+        }
+    }
+
+    /// No member list is on the device yet, or this device cannot edit until
+    /// the session connects. A board shown now names friends "Someone" and
+    /// you as having left, and the notices are decided from it ("Connect
+    /// once to start editing" a second before editing turns on).
+    var isMissingFirstSync: Bool {
         // An archived plan has no session to wait for.
         guard plan?.lifecycle == .active else { return false }
-        let membersUnknown = store.membersByPlanID[planID] == nil && !memberListUnavailable
+        if store.membersByPlanID[planID] == nil, !memberListUnavailable { return true }
+        if case .synchronized? = store.syncStatuses[planID] { return false }
         // Only the missing connection is waited for; unsent changes keep
         // editing off whatever the session does.
-        let awaitsConnection = store.localEditLimit(planID: planID) == nil
+        return store.localEditLimit(planID: planID) == nil
             && store.documentSnapshots[planID]?.syncIssue == nil
             && !store.permitsContentMutations(planID: planID)
-        switch store.syncStatuses[planID] {
-        case nil, .idle?, .connecting?, .connected?:
-            return membersUnknown || awaitsConnection
-        case .synchronized?:
-            return membersUnknown
-        default:
-            return false
-        }
     }
 
     /// The open catalog is this plan's Comiket and has not looked up the
@@ -373,6 +469,9 @@ final class SharedPlanPlanModel {
         switch status {
         case .quarantined:
             break
+        case .connecting where !connectionIsFailing:
+            // The first attempt of a session: not offline yet.
+            break
         case .connecting, .reconnecting:
             let pending = store.documentSnapshots[planID]?.pendingOperationIDs.count ?? 0
             if pending > 0 {
@@ -388,9 +487,12 @@ final class SharedPlanPlanModel {
         return "C\(plan.comiketNo)" + SharedPlanText.separator + people
     }
 
+    /// A session that is connecting for the first time is not offline:
+    /// every open starts there, and most leave it within a second.
     var isOffline: Bool {
         switch store.syncStatuses[planID] ?? .idle {
-        case .connecting, .reconnecting, .quarantined: true
+        case .connecting: connectionIsFailing
+        case .reconnecting, .quarantined: true
         default: false
         }
     }
