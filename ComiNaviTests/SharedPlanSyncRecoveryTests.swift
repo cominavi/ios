@@ -668,6 +668,7 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
         let jitter = 0.9
         let healthInterval: UInt64 = 29_000_000_000
         let answerDeadline: UInt64 = 30_000_000_000
+        let idleInterval: UInt64 = 3_600_000_000_000
         let coordinator = SharedPlanSyncCoordinator(
             planID: planID,
             authorizer: StaticSharedPlanSyncAuthorizer(),
@@ -691,12 +692,16 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
             // cancellation, which ends the run. Production gets an error.
             maximumExactFrameRetries: 0,
             healthySessionNanoseconds: healthInterval,
+            // No ping: a pong would also prove a session healthy.
+            idlePingIntervalNanoseconds: idleInterval,
             sleep: clock.sleep,
             reconnectJitter: { jitter }
         )
-        // The other sleeps of the coordinator: the connect deadline and the
-        // deadline for an answer.
-        let otherSleeps: Set<UInt64> = [20_000_000_000, 30_000_000_000, healthInterval]
+        // The other sleeps of the coordinator. The first one is the connect
+        // deadline.
+        let otherSleeps: Set<UInt64> = [
+            20_000_000_000, answerDeadline, idleInterval, healthInterval,
+        ]
 
         await coordinator.start()
         var synchronizedCount = 0
