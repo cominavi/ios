@@ -115,6 +115,14 @@ struct SignOutSheet: View {
                 detail: Text("Sign in again, here or on another device, to pick up where you left off.", tableName: "Profile")
             )
             SignOutDivider()
+            // The service ends every session of the account at once.
+            SignOutRow(
+                systemImage: "ipad.and.iphone",
+                tint: .secondary,
+                title: Text("You'll be signed out on all your devices", tableName: "Profile")
+            )
+            .accessibilityIdentifier("profile-sign-out-all-devices")
+            SignOutDivider()
             SignOutRow(
                 systemImage: Self.isPad ? "ipad" : "iphone",
                 tint: .secondary,
