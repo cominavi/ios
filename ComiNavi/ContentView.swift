@@ -165,7 +165,12 @@ struct ContentView: View {
                 // Only a return to the app shows today's day. A moment under
                 // Control Centre or a system alert after midnight must not
                 // change the day that the person is looking at.
-                if isReturn { todaysDayGate.returnToApp(isDue: isTodaysDayDue) }
+                if isReturn {
+                    todaysDayGate.returnToApp(isDue: isTodaysDayDue)
+                    if let readyDataSource {
+                        Task { await readyDataSource.refreshFeedOnReturn() }
+                    }
+                }
             }
         }
         .onChange(of: todaysDayGate.openings) { selectTodaysDay() }

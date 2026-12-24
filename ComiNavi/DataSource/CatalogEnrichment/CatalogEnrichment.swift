@@ -142,7 +142,7 @@ struct CatalogShinagakiPost: Identifiable, Hashable, Sendable {
     let authorName: String?
     let authorBio: String?
     let authorProfileImageURL: URL?
-    let media: [CatalogShinagakiMedia]
+    fileprivate(set) var media: [CatalogShinagakiMedia]
     let tags: [CatalogEnrichmentTag]
     let postConfidence: CatalogConfidence
     let placementConfidence: CatalogConfidence
@@ -205,7 +205,7 @@ struct CatalogShinagakiPost: Identifiable, Hashable, Sendable {
 }
 
 struct CatalogCircleEnrichment: Equatable, Sendable {
-    let posts: [CatalogShinagakiPost]
+    private(set) var posts: [CatalogShinagakiPost]
     let attendanceClaims: [CatalogAttendanceClaim]
     let tags: [CatalogEnrichmentTag]
 
@@ -217,6 +217,17 @@ struct CatalogCircleEnrichment: Equatable, Sendable {
         self.posts = posts
         self.attendanceClaims = attendanceClaims
         self.tags = Self.mergedTags(tags)
+    }
+
+    /// Nil when `newer` still lists every picture.
+    func removingPictures(notIn newer: CatalogCircleEnrichment?) -> CatalogCircleEnrichment? {
+        let listed = Set(newer?.posts.flatMap(\.media).map(\.url) ?? [])
+        guard !posts.allSatisfy({ $0.media.allSatisfy { listed.contains($0.url) } }) else { return nil }
+        var result = self
+        for index in result.posts.indices {
+            result.posts[index].media.removeAll { !listed.contains($0.url) }
+        }
+        return result
     }
 
     var tagLabels: [String] {

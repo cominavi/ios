@@ -166,6 +166,7 @@ actor CominaviRealtimeStore {
     private let cacheStore: any CominaviRealtimeCachePersisting
     private let retryDelays: [Duration]
     private let persistInterval: Duration
+    private let now: @Sendable () -> Date
     private var cacheLoadAttemptedEvents: Set<Int> = []
     private var cacheAvailableEvents: Set<Int> = []
     private var cacheRequiresRewriteEvents: Set<Int> = []
@@ -191,12 +192,14 @@ actor CominaviRealtimeStore {
                 .appendingPathComponent("RealtimeUpdates", isDirectory: true)
         ),
         retryDelays: [Duration] = CominaviRealtimeStore.defaultRetryDelays,
-        persistInterval: Duration = CominaviRealtimeStore.defaultPersistInterval
+        persistInterval: Duration = CominaviRealtimeStore.defaultPersistInterval,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.client = client
         self.cacheStore = cacheStore
         self.retryDelays = retryDelays
         self.persistInterval = persistInterval
+        self.now = now
     }
 
     func refresh(
@@ -220,7 +223,7 @@ actor CominaviRealtimeStore {
         )
         if let lastRefresh = lastRefreshByEvent[eventNumber],
            lastRefreshAuthorityByEvent[eventNumber] == authority,
-           Date().timeIntervalSince(lastRefresh) < minimumInterval
+           now().timeIntervalSince(lastRefresh) < minimumInterval
         {
             return
         }
@@ -408,7 +411,7 @@ actor CominaviRealtimeStore {
             guard page.hasMore else { break }
         }
 
-        lastRefreshByEvent[eventNumber] = Date()
+        lastRefreshByEvent[eventNumber] = now()
         lastRefreshAuthorityByEvent[eventNumber] = Self.refreshAuthority(
             expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256
         )

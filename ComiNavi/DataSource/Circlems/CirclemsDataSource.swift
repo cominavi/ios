@@ -232,7 +232,8 @@ final class CirclemsDataSource {
     
     init(
         configuration: CatalogDataSourceConfiguration,
-        databaseDownloader: ResumableCatalogDownload = .live
+        databaseDownloader: ResumableCatalogDownload = .live,
+        realtimeStore: CominaviRealtimeStore = .shared
     ) {
         let comiketId = String(configuration.eventNumber)
         self.eventID = configuration.eventID
@@ -272,7 +273,7 @@ final class CirclemsDataSource {
             )
         }
         tagCatalogPayloadSHA256 = configuration.tagCatalogPayloadSHA256
-        realtimeStore = configuration.allowsBookmarkSync ? .shared : nil
+        self.realtimeStore = configuration.allowsBookmarkSync ? realtimeStore : nil
         self.comiketId = comiketId
 
         let verifiedPublicUserID = configuration.accountPublicUserID
@@ -1291,6 +1292,18 @@ final class CirclemsDataSource {
     /// catalog without the feed.
     func storedFeedGenerations() async -> AsyncStream<Int>? {
         await realtimeStore?.storedGenerations(eventNumber: Int(comiketId) ?? 0)
+    }
+
+    /// Downloads the feed on a return to the app, on every network and at most
+    /// once in the `minimumInterval` of `CominaviRealtimeStore.refresh`. An
+    /// answer without changes is about 1 KB, and a new generation about 2 MB.
+    /// It does not wait for the answer: `storedFeedGenerations()` announces it.
+    func refreshFeedOnReturn() async {
+        try? await realtimeStore?.refresh(
+            eventNumber: Int(comiketId) ?? 0,
+            expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
+            behavior: .staleWhileRevalidate
+        )
     }
 
     /// - Parameter refreshesFeed: False reads only what is stored and never

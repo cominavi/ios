@@ -1662,6 +1662,45 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertFalse(model.hasPendingFeedUpdate)
     }
 
+    func testAWithdrawnPictureLeavesItsCardWhileTheUpdateWaits() async throws {
+        let circle = try makeCircleWithPictures(["a", "b"])
+        let other = makeExploreCircle(
+            id: 2, day: 1, genreID: 10, name: "Other", penName: "Artist", description: "", tags: []
+        )
+        let feed = FeedStub([1: try XCTUnwrap(circle.enrichment)])
+        let model = ExploreModel(
+            circles: [circle, other], selectedDay: 1, feedSource: feed.source, coverLoading: CoverStub().loading
+        )
+        await model.load()
+        model.shinagakiFilter = .available
+        let cover = try makeCover(.blue, source: .shinagaki(picture("a")))
+        storeAtEverySize(cover, for: circle, in: model)
+        let window = try makeWindow(FeedGallery(model: model))
+        defer { window.isHidden = true }
+        try await waitUntil { shows(cover, in: window.layer) }
+        model.resultsDidMove(toTop: false)
+
+        // One picture goes, and circle 2 would come into the results.
+        let withOnePicture = try XCTUnwrap(makeCircleWithPictures(["b"]).enrichment)
+        feed.store([1: withOnePicture, 2: menu("c")])
+        let pictureB = try picture("b")
+        try await waitUntil { model.visibleCircles.first?.preferredCoverURLs == [pictureB] }
+        try await waitUntil { !shows(cover, in: window.layer) }
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+        XCTAssertTrue(model.hasPendingFeedUpdate)
+
+        // The whole item list goes, so the card would leave the results.
+        feed.store([2: menu("c")])
+        try await waitUntil { model.visibleCircles.first?.preferredCoverURLs == [] }
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+        XCTAssertEqual(model.allCircles.first?.preferredCoverURLs, [])
+        XCTAssertEqual(cardIDs(in: window), [1])
+        XCTAssertTrue(model.hasPendingFeedUpdate)
+
+        model.resultsDidMove(toTop: true)
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+    }
+
     func testNewGenerationWithASearchTextWaitsAndKeepsTheText() async throws {
         let feed = FeedStub([1: menu("a", text: "keychain")])
         let model = await makeFeedModel(feed, circles: [1: menu("a", text: "keychain")])
