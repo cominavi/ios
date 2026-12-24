@@ -315,6 +315,24 @@ struct SharedPlansScreen: View {
                 try? await store.refreshMembers(planID: plan.id)
             }
         }
+        // A Join that waited for the network and was then refused has no
+        // sheet left to say so.
+        .onChange(of: store.unreportedJoinRefusals, initial: true) {
+            let refusals = store.takeUnreportedJoinRefusals()
+            guard !refusals.isEmpty else { return }
+            // One toast, with each reason once.
+            var reasons: [String] = []
+            for refusal in refusals where !reasons.contains(refusal.message) {
+                reasons.append(refusal.message)
+            }
+            // The Join sheet can be open with another link.
+            SharedPlanPresentationGate.whenClear {
+                AppToast.showError(
+                    String(localized: "Couldn't join the plan", table: "SharedPlans", comment: "Toast when a plan refused a Join that had waited for the network"),
+                    subtitle: reasons.joined(separator: "\n")
+                )
+            }
+        }
         .onChange(of: store.issueMessage) { _, message in
             guard let message else { return }
             AppToast.showError(
@@ -689,10 +707,14 @@ struct SharedPlansScreen: View {
         }
         switch request {
         case let .plan(_, joinedName?):
-            AppToast.showSuccess(
-                String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
-                subtitle: nil
-            )
+            // The join sheet is still closing, and a toast shown now would
+            // close with it.
+            SharedPlanPresentationGate.whenClear {
+                AppToast.showSuccess(
+                    String(localized: "You joined \(joinedName)", table: "SharedPlans", comment: "Toast after joining a plan; the argument is the plan's name"),
+                    subtitle: nil
+                )
+            }
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
         case let .event(planID, eventID):

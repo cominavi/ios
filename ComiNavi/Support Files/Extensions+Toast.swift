@@ -11,10 +11,16 @@ import UIKit
 
 @MainActor
 enum AppToast {
+    private static let readingTime: TimeInterval = 4
+    private static let animationTime: TimeInterval = 0.28
+
+    /// From the start of a toast's way in to the end of its way out.
+    static let timeOnScreen = Duration.seconds(readingTime + 2 * animationTime)
+
     private static let configuration = ToastConfiguration(
         direction: .top,
-        dismissBy: [.time(time: 4), .swipe(direction: .natural), .tap],
-        animationTime: 0.28,
+        dismissBy: [.time(time: readingTime), .swipe(direction: .natural), .tap],
+        animationTime: animationTime,
         allowToastOverlap: false
     )
 

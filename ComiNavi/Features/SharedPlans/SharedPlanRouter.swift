@@ -65,4 +65,21 @@ enum SharedPlanPresentationGate {
             try? await Task.sleep(for: .milliseconds(250))
         }
     }
+
+    /// Runs `show` once nothing is presented. A toast attaches to the view
+    /// of the topmost view controller, so a toast shown while a sheet is
+    /// closing leaves the screen with the sheet, unseen. One at a time: a
+    /// toast removes the one on screen, and two that waited for the same
+    /// sheet would come together.
+    static func whenClear(_ show: @escaping @MainActor () -> Void) {
+        let previous = lastToast
+        lastToast = Task { @MainActor in
+            await previous?.value
+            await waitUntilClear()
+            show()
+            try? await Task.sleep(for: AppToast.timeOnScreen)
+        }
+    }
+
+    private static var lastToast: Task<Void, Never>?
 }
