@@ -154,6 +154,9 @@ struct SharedPlanNextCircleInset: ViewModifier {
                     if phase == .active { decide() }
                 }
                 .onChange(of: model.store.isLoaded) { if attachment == nil { decide() } }
+                .onReceive(NotificationCenter.default.publisher(for: .sharedPlanPrimaryPlanDidChange)) { _ in
+                    decide()
+                }
                 // The catalog can open after the plan is on screen.
                 .onChange(of: model.catalogDataSource?.loadedComiketNumber) {
                     if attachment == nil { decide() }

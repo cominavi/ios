@@ -265,6 +265,9 @@ struct SharedPlansScreen: View {
                 comiketNo: comiketNo
             )
             await store.load()
+            // The catalog opened during the load, and the task for its
+            // Comiket decides.
+            guard !Task.isCancelled else { return }
             if comiketNo != nil, let chosen = planChosenBeforeCatalog {
                 planChosenBeforeCatalog = nil
                 primaryPlanID = chosen
@@ -709,6 +712,9 @@ struct SharedPlansScreen: View {
         if !store.notifications.contains(where: { $0.id == eventID }) {
             try? await store.refreshNotifications(limit: 50)
         }
+        // The catalog can open during that request, and the board then waits
+        // for its first lookup.
+        await model.loadCatalog()
         guard let board = model.board,
               let route = SharedPlanActivityFeed.route(
                   SharedPlanActivity.target(
