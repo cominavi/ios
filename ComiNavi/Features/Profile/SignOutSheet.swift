@@ -115,7 +115,7 @@ struct SignOutSheet: View {
                 detail: Text("Sign in again, here or on another device, to pick up where you left off.", tableName: "Profile")
             )
             SignOutDivider()
-            // The service ends every session of the account at once.
+            // The service ends every session of the account when the logout arrives.
             SignOutRow(
                 systemImage: "ipad.and.iphone",
                 tint: .secondary,
