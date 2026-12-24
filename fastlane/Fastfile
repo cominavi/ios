@@ -517,6 +517,9 @@ platform :ios do
       stage: "submitting",
       message: "Replacing the current App Review submission."
     )
+    # As in upload_ipa: without this, Xcode 27.2's altool stops the lane after
+    # a good upload and before the submission.
+    AltoolOutput.ignore_resume_file_noise!
     deliver(
       api_key: asc_api_key,
       app_identifier: APP_IDENTIFIER,
