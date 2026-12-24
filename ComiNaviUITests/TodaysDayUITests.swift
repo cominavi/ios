@@ -39,6 +39,33 @@ final class TodaysDayUITests: XCTestCase {
         assertDay(1, in: app, "13 August is after the event")
     }
 
+    /// A circle page opens before 05:00 on Day 2. After 05:00 the person
+    /// comes back: the page stays, and Explore shows Day 2 when it closes.
+    @MainActor
+    func testTodaysDayWaitsForAnOpenCirclePage() throws {
+        let app = launchExplore(at: "2024-08-12T04:58:00")
+        let morning = Date(timeIntervalSinceNow: 125)
+        assertDay(1, in: app, "Before 05:00 the app does not change the day")
+        try XCTSkipIf(morning.timeIntervalSinceNow < 5, "The launch took until 05:00")
+
+        let circle = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "explore-gallery-circle-")
+        ).firstMatch
+        XCTAssertTrue(circle.waitForExistence(timeout: 20))
+        circle.tap()
+        let page = app.descendants(matching: .any)["circle-detail-screen"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        Thread.sleep(until: morning)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "The circle page stays open")
+
+        app.buttons["BackButton"].firstMatch.tap()
+        assertDay(2, in: app, "Explore shows today's day when the page closes")
+    }
+
     @MainActor
     private func launchExplore(at venueTime: String) -> XCUIApplication {
         let app = XCUIApplication.cominavi(

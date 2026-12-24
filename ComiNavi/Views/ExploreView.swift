@@ -80,10 +80,12 @@ struct ExploreView<EventDayHeader: View>: View {
     private let eventDayHeader: EventDayHeader
     private let onboardingStore: FeatureOnboardingStore
     private let favoriteColorLabelStore: FavoriteColorLabelStore
+    private let todaysDayGate: TodaysDayGate?
 
     init(
         dataSource: CirclemsDataSource,
         selectedDay: Binding<Int>,
+        todaysDayGate: TodaysDayGate? = nil,
         onboardingDefaults: UserDefaults = .standard,
         favoriteColorLabelStore: FavoriteColorLabelStore =
             AppData.favoriteColorLabelStore,
@@ -96,6 +98,7 @@ struct ExploreView<EventDayHeader: View>: View {
         ))
         onboardingStore = FeatureOnboardingStore(defaults: onboardingDefaults)
         self.favoriteColorLabelStore = favoriteColorLabelStore
+        self.todaysDayGate = todaysDayGate
         self.eventDayHeader = eventDayHeader()
     }
 
@@ -215,6 +218,9 @@ struct ExploreView<EventDayHeader: View>: View {
         .onChange(of: selectedDay) { _, day in
             model.select(day: day)
         }
+        .onChange(of: showsDetail, initial: true) { _, shows in
+            todaysDayGate?.setShowsDetail(shows, in: .explore)
+        }
         .onChange(of: model.layout) {
             presentGalleryZoomOnboardingIfNeeded()
         }
@@ -229,6 +235,11 @@ struct ExploreView<EventDayHeader: View>: View {
             ExploreGalleryZoomOnboardingIllustration()
         }
         .accessibilityIdentifier("explore-screen")
+    }
+
+    /// A circle page, a search or the filter sheet is open.
+    private var showsDetail: Bool {
+        selectedCircle != nil || showsFilters || !model.searchQuery.isEmpty
     }
 
     @ViewBuilder

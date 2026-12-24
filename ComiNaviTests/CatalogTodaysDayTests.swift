@@ -240,6 +240,36 @@ final class CatalogTodaysDayTests: XCTestCase {
         XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
     }
 
+    func testAnAppLeftOpenOverTheNightIsDueOnceInTheMorning() throws {
+        let library = makeLibrary()
+        try clock.set("2026-12-29T23:00:00+09:00")
+        XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 1)
+        try clock.set("2026-12-30T04:59:59+09:00")
+        XCTAssertFalse(library.isTodaysDayDue(forEventNumber: 109, days: Self.c109))
+
+        try clock.set("2026-12-30T09:00:00+09:00")
+        XCTAssertTrue(library.isTodaysDayDue(forEventNumber: 109, days: Self.c109))
+        XCTAssertTrue(
+            library.isTodaysDayDue(forEventNumber: 109, days: Self.c109),
+            "The question alone uses up nothing"
+        )
+        XCTAssertEqual(library.takeTodaysDay(forEventNumber: 109, days: Self.c109), 2)
+        XCTAssertFalse(library.isTodaysDayDue(forEventNumber: 109, days: Self.c109))
+    }
+
+    func testAChoiceInTheMorningStaysOnALaterReturn() throws {
+        // The app was open over 05:00, so today's day was still due when the
+        // person chose Day 3.
+        let library = makeLibrary()
+        try clock.set("2026-12-30T08:00:00+09:00")
+        library.keepDayToday(3, forEventNumber: 109, days: Self.c109)
+
+        try clock.set("2026-12-30T10:00:00+09:00")
+        XCTAssertFalse(library.isTodaysDayDue(forEventNumber: 109, days: Self.c109))
+        XCTAssertNil(library.takeTodaysDay(forEventNumber: 109, days: Self.c109))
+        XCTAssertEqual(makeLibrary().dayToOpen(forEventNumber: 109, days: Self.c109), 3)
+    }
+
     func testANightNeverShowsTheDayThatEnded() throws {
         // The first use since the event started is before 05:00: the app
         // must not go to Day 1 on Day 2, or to Day 3 after the event.

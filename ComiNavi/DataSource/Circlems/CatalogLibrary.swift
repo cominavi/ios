@@ -75,8 +75,8 @@ struct CatalogEventDateRange: Hashable, Sendable {
     }
 
     func dates(in calendar: Calendar) -> (start: Date, end: Date)? {
-        guard let start = calendar.date(from: start),
-              let end = calendar.date(from: end)
+        guard let start = CatalogDateFormatting.date(of: start, calendar: calendar),
+              let end = CatalogDateFormatting.date(of: end, calendar: calendar)
         else { return nil }
 
         return (start, end)
@@ -772,14 +772,23 @@ final class CatalogLibrary {
     /// Without this the app opened on the day last viewed, which on Day 2
     /// and Day 3 is the wrong hall plan and circle list for most people.
     func takeTodaysDay(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) -> Int? {
-        guard let today = todaysDay(in: days) else { return nil }
-        let key = todaysDayTakenDefaultsKey(eventNumber: eventNumber)
-        guard defaults.object(forKey: key) as? Int != today else { return nil }
-        defaults.set(today, forKey: key)
+        guard let today = dueDay(forEventNumber: eventNumber, days: days) else { return nil }
+        defaults.set(today, forKey: todaysDayTakenDefaultsKey(eventNumber: eventNumber))
         // The view reports no change when today's day is already on screen,
         // so the remembered day is set here, not left to that report.
         defaults.set(today, forKey: selectedDayDefaultsKey(eventNumber: eventNumber))
         return today
+    }
+
+    /// Whether `takeTodaysDay` would give a day now. It uses up nothing.
+    func isTodaysDayDue(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) -> Bool {
+        dueDay(forEventNumber: eventNumber, days: days) != nil
+    }
+
+    private func dueDay(forEventNumber eventNumber: Int, days: [UFDSchema.Day]) -> Int? {
+        guard let today = todaysDay(in: days) else { return nil }
+        let key = todaysDayTakenDefaultsKey(eventNumber: eventNumber)
+        return defaults.object(forKey: key) as? Int == today ? nil : today
     }
 
     /// Remembers `day` and uses up today's day without choosing it. The

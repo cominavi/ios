@@ -619,13 +619,18 @@ final class LayoutAuditTests: XCTestCase {
     // MARK: Declarations
 
     func testGuardStatesAreDeclaredConsistently() {
-        let ids = LayoutGuardStates.catalog.map(\.id)
+        let catalog = LayoutGuardStates.catalog
+        let ids = catalog.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count, "duplicate state ids")
         for state in LayoutGuardStates.all {
             XCTAssertNotNil(state.id.range(of: #"^G\d\d-[a-z0-9-]+$"#, options: .regularExpression), state.id)
-            XCTAssertEqual(state.group, .guardCases, state.id)
-            if case .after(let parent) = state.start {
-                XCTAssertTrue(ids.contains(parent), "\(state.id) continues after unknown \(parent)")
+            // A state that continues after another runs in that state's group.
+            if case .after(let parentID) = state.start {
+                let parent = catalog.first { $0.id == parentID }
+                XCTAssertNotNil(parent, "\(state.id) continues after unknown \(parentID)")
+                XCTAssertEqual(state.group, parent?.group, state.id)
+            } else {
+                XCTAssertEqual(state.group, .guardCases, state.id)
             }
         }
     }
