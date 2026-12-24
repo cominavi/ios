@@ -9558,6 +9558,35 @@
         }
       }
     },
+    "ComiNavi is busy right now. Wait a minute, then try again." : {
+      "comment" : "Error: the service got too many requests from this network, for example during sign-in",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ただいま混み合っています。1分ほど待ってから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 접속이 많습니다. 1분 정도 기다린 후 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前访问人数较多，请等一分钟后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前使用人數較多，請等一分鐘後再試"
+          }
+        }
+      }
+    },
     "ComiNavi is looking in Circle.ms for circles that are not in this plan yet." : {
       "localizations" : {
         "ja" : {
@@ -18948,6 +18977,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一人移除了此項目，另一人同時修改了它，請選擇計畫應保留的版本"
+          }
+        }
+      }
+    },
+    "Only the plan's owner can do this." : {
+      "comment" : "Error: the service refused a change to a shared plan because only its owner can make it",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作はプランのオーナーだけができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 작업은 플랜 소유자만 할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有计划所有者可以执行此操作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有計畫所有者可以執行此操作"
           }
         }
       }
