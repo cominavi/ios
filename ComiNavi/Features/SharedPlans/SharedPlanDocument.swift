@@ -486,13 +486,54 @@ actor SharedPlanAutomergeDocument {
         else { throw SharedPlanError.revisionConflict }
     }
 
-    /// Only fork trusted history from the fresh server copy. A missing
+    /// Only copy trusted history from the fresh server copy. A missing
     /// dependency leaves the original branch available for export.
     func history(at dependencies: [String]) throws -> Data {
         guard !dependencies.isEmpty, let heads = Self.changeHashes(dependencies),
               heads.allSatisfy({ document.change(hash: $0) != nil })
         else { throw SharedPlanError.revisionConflict }
-        return try document.forkAt(heads: heads).save()
+        return try Self.savedHistory(of: document, at: heads)
+    }
+
+    /// The saved form of `source` as it was at `heads`: those changes and
+    /// their ancestors, and nothing later.
+    ///
+    /// Do not use `Document.forkAt(heads:)` for this. Automerge 0.7.2
+    /// (`fork_at` in `automerge.rs`) lists a change two times when it can
+    /// reach the change by two paths, and then panics. Automerge writes such
+    /// histories itself: when two devices edit in turn, a change depends on
+    /// the peer's change and also on its own actor's previous change. The
+    /// panic also poisons the Rust lock of `source`, so the next `heads()` or
+    /// `save()` on that document stops the app.
+    private static func savedHistory(
+        of source: Document,
+        at heads: Set<ChangeHash>
+    ) throws -> Data {
+        let encoded = try source.encodeChangesSince(heads: [])
+        // Causal order: every change comes after its dependencies.
+        let history = try decodedOperations {
+            try SharedPlanChangeChunk.decodeSequence(encoded)
+        }
+        var needed = Set(heads.map(\.debugDescription))
+        var ranges: [Range<Int>] = []
+        for change in history.reversed() where needed.contains(change.hash) {
+            needed.formUnion(change.dependencies)
+            ranges.append(change.encodedRange)
+        }
+        // `needed` holds the heads and all their dependencies. A count that
+        // differs means that `source` does not have one of them.
+        guard ranges.count == needed.count else { throw SharedPlanError.syncProtocolViolation }
+
+        var retained = Data()
+        for range in ranges.reversed() {
+            retained.append(encoded.subdata(in: range))
+        }
+        let copy = Document(textEncoding: .unicodeScalar)
+        try copy.applyEncodedChanges(encoded: retained)
+        guard copy.getHistory().count == ranges.count else {
+            throw SharedPlanError.syncProtocolViolation
+        }
+        return copy.save()
     }
 
     /// Replays one already-durable semantic operation into a fresh
@@ -3720,7 +3761,7 @@ actor SharedPlanAutomergeDocument {
     /// Restores the document as it was at `heads`, dropping later local
     /// changes. Used only when a write or its persistence fails.
     private func rollBack(toHeads heads: Set<ChangeHash>) throws {
-        try restore(from: document.forkAt(heads: heads).save())
+        try restore(from: Self.savedHistory(of: document, at: heads))
     }
 
     private func appendNeedOperation(

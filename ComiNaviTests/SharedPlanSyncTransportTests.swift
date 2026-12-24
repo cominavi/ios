@@ -1453,6 +1453,59 @@ final class SharedPlanSyncTransportTests: XCTestCase {
         try await verifyMemoRebuild(after: .rejectedLocalChanges(supportCode: "SP-OP-302"))
     }
 
+    /// The rejected edit depends on the peer's change and on this replica's
+    /// own previous change. Copying the server history at those two points
+    /// failed in most cases with `Document.forkAt(heads:)`.
+    @MainActor
+    func testRetryWorksAfterTwoDevicesEditedInTurn() async throws {
+        for _ in 0..<8 {
+            let plan = makePlan(id: UUID().uuidString.lowercased())
+            let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: plan.comiketNo, wcID: 42))
+            let now = Date()
+            let server = try SharedPlanAutomergeDocument(
+                fixturePlanID: plan.id, comiketNo: plan.comiketNo, replicaID: UUID()
+            )
+            try await server.addCircle(key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+            let local = try SharedPlanAutomergeDocument(data: await server.save(), replicaID: UUID())
+            for turn in 0..<6 {
+                let isLocal = turn.isMultiple(of: 2)
+                let (writer, reader) = isLocal ? (local, server) : (server, local)
+                _ = try await writer.updateMemo(
+                    "\(turn)", for: key, operationID: UUID(),
+                    actorUserID: isLocal ? "me" : "peer", authoredAt: now
+                )
+                try await reader.merge(writer.save())
+            }
+            let pending = UUID()
+            try await local.updateMemo("5!", for: key, operationID: pending, actorUserID: "me", authoredAt: now)
+            try await server.updateMemo("X5", for: key, operationID: UUID(), actorUserID: "peer", authoredAt: now)
+
+            let persistence = InMemorySharedPlanPersistence()
+            try await persistence.saveBootstrappedPlan(
+                plan,
+                document: await local.snapshot(
+                    pendingOperationIDs: [pending],
+                    syncIssue: .rejectedLocalChanges(supportCode: "SP-OP-302")
+                ),
+                removingWriteID: nil
+            )
+            let bootstrap = SharedPlanSyncBootstrap(
+                v: 1, document: await server.save().base64URLEncodedString, heads: await server.heads()
+            )
+            let store = SharedPlanStore(
+                persistence: persistence,
+                remote: RebootstrapSharedPlanRemoteStub(plan: plan, bootstrap: bootstrap),
+                actorUserID: { "me" }
+            )
+            await store.load()
+            try await store.rebaseUnsyncedContent(planID: plan.id)
+            let recovered = try await store.documentForSync(planID: plan.id)
+            let memo = try await recovered.memo(for: key)
+            XCTAssertEqual(memo, "X5!")
+            XCTAssertEqual(store.documentSnapshots[plan.id]?.pendingOperationIDs, [pending])
+        }
+    }
+
     @MainActor
     func testCompactionRecoveryDoesNotReplayOffsetsOnNewText() async throws {
         try await verifyMemoRebuild(after: .compactionRequired)
