@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import XCTest
 @testable import ComiNavi
 
@@ -448,6 +449,100 @@ final class SharedPlanSyncRecoveryTests: XCTestCase {
             to: planID
         )
         XCTAssertTrue(addedAfterRelaunch)
+    }
+
+    // MARK: A connect that gets no answer
+
+    /// Network.framework has no connect timeout. A handshake that gets no
+    /// answer must end at the coordinator's deadline, and the backoff must
+    /// then try again.
+    func testConnectWithNoAnswerEndsAtTheDeadlineAndTheLateSocketIsClosed() async throws {
+        let planID = UUID().uuidString.lowercased()
+        let document = try SharedPlanAutomergeDocument(
+            fixturePlanID: planID,
+            comiketNo: 108,
+            replicaID: UUID()
+        )
+        let hung = SharedPlanTestGate()
+        let lateSocket = ScriptedSharedPlanSyncSocket()
+        let socket = ScriptedSharedPlanSyncSocket()
+        await socket.enqueue(try JSONEncoder().encode(
+            SharedPlanSyncHello.test(planID: planID, sessionID: UUID())
+        ))
+        let connector = ScriptedSharedPlanSyncConnector([
+            .hung(hung, then: lateSocket),
+            .socket(socket),
+        ])
+        let clock = SharedPlanTestClock()
+        let log = SharedPlanSyncStatusLog()
+        let coordinator = SharedPlanSyncCoordinator(
+            planID: planID,
+            authorizer: StaticSharedPlanSyncAuthorizer(),
+            connector: connector,
+            session: SharedPlanSyncSession(planID: planID, document: document),
+            callbacks: SharedPlanSyncCoordinatorCallbacks(
+                pendingOperationCount: { 0 },
+                generateOutboundFrame: { session in
+                    try await session.nextOutboundFrame()
+                },
+                receiveServerFrame: { session, frame in
+                    try await session.receiveServerFrame(frame)
+                },
+                receiveAcknowledgement: { session, acknowledgement in
+                    try await session.receiveAcknowledgement(acknowledgement)
+                },
+                receiveError: { _ in nil },
+                updateStatus: { await log.record($0) }
+            ),
+            sleep: clock.sleep
+        )
+
+        await coordinator.start()
+        await connector.waitForAttempt(count: 1)
+        // The production deadline: 20 s.
+        await clock.waitForSleeper(nanoseconds: 20_000_000_000)
+        let statusesBeforeDeadline = await log.statuses
+        XCTAssertEqual(statusesBeforeDeadline, [.connecting])
+
+        await clock.advance(nanoseconds: 20_000_000_000)
+        await log.waitFor { if case .reconnecting = $0 { true } else { false } }
+        // The first backoff.
+        await clock.waitForSleeper(nanoseconds: 1_000_000_000)
+        await clock.advance(nanoseconds: 1_000_000_000)
+        await log.waitFor { if case .connected = $0 { true } else { false } }
+        let attempts = await connector.attemptCount
+        XCTAssertEqual(attempts, 2)
+
+        // The first connect opens after all. Nothing uses its socket, so
+        // the coordinator closes it and keeps the live one.
+        await hung.open()
+        await lateSocket.waitForClose(count: 1)
+        let liveSocketCloses = await socket.closeCount
+        XCTAssertEqual(liveSocketCloses, 0)
+        await coordinator.stop()
+    }
+
+    func testWaitingConnectionEndsTheOpenAsAFailure() throws {
+        let aborted = NWError.posix(.ECONNABORTED)
+        // A rejected upgrade, a refused connect and a DNS failure all show
+        // as `.waiting`, and Network.framework then waits for a path change.
+        guard case .failure(let waitingError) = SharedPlanNWConnectionOpening.result(
+            for: .waiting(aborted)
+        ) else { return XCTFail("A waiting connection must end the open") }
+        XCTAssertEqual(waitingError as? NWError, aborted)
+        guard case .failure(let failedError) = SharedPlanNWConnectionOpening.result(
+            for: .failed(aborted)
+        ) else { return XCTFail("A failed connection must end the open") }
+        XCTAssertEqual(failedError as? NWError, aborted)
+        guard case .failure(let cancelledError) = SharedPlanNWConnectionOpening.result(
+            for: .cancelled
+        ) else { return XCTFail("A cancelled connection must end the open") }
+        XCTAssertTrue(cancelledError is CancellationError)
+        guard case .success = SharedPlanNWConnectionOpening.result(for: .ready) else {
+            return XCTFail("A ready connection is open")
+        }
+        XCTAssertNil(SharedPlanNWConnectionOpening.result(for: .setup))
+        XCTAssertNil(SharedPlanNWConnectionOpening.result(for: .preparing))
     }
 
     // MARK: Fixtures

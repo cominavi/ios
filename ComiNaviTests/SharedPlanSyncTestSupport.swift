@@ -43,6 +43,9 @@ actor ScriptedSharedPlanSyncConnector: SharedPlanSyncConnecting {
     enum Step {
         case socket(ScriptedSharedPlanSyncSocket)
         case failure(URLError.Code)
+        /// A connect with no answer. It ignores cancellation, waits at the
+        /// gate, and then returns the socket.
+        case hung(SharedPlanTestGate, then: ScriptedSharedPlanSyncSocket)
     }
 
     private var steps: [Step]
@@ -60,14 +63,90 @@ actor ScriptedSharedPlanSyncConnector: SharedPlanSyncConnecting {
         ready.forEach { $0.1.resume() }
         guard !steps.isEmpty else { throw URLError(.cannotConnectToHost) }
         switch steps.removeFirst() {
-        case .socket(let socket): return socket
-        case .failure(let code): throw URLError(code)
+        case .socket(let socket):
+            return socket
+        case .failure(let code):
+            throw URLError(code)
+        case .hung(let gate, let socket):
+            await gate.pass()
+            return socket
         }
     }
 
     func waitForAttempt(count: Int) async {
         if attemptCount >= count { return }
         await withCheckedContinuation { waiters.append((count, $0)) }
+    }
+}
+
+/// A clock that a test moves by hand. Pass `sleep` to the coordinator: a
+/// sleep ends only when the test moves the clock past it, or when its task
+/// is cancelled.
+actor SharedPlanTestClock {
+    private struct Sleeper {
+        let id: UInt64
+        let duration: UInt64
+        let deadline: UInt64
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
+    private var now: UInt64 = 0
+    private var nextID: UInt64 = 0
+    private var sleepers: [Sleeper] = []
+    private var sleeperWaiters: [(UInt64, CheckedContinuation<Void, Never>)] = []
+    /// Every duration that was asked for, in order.
+    private(set) var requestedDurations: [UInt64] = []
+
+    nonisolated var sleep: SharedPlanSyncSleep {
+        { [self] nanoseconds in try await self.sleep(nanoseconds: nanoseconds) }
+    }
+
+    private func sleep(nanoseconds: UInt64) async throws {
+        let id = nextID
+        nextID += 1
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, any Error>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                requestedDurations.append(nanoseconds)
+                sleepers.append(Sleeper(
+                    id: id,
+                    duration: nanoseconds,
+                    deadline: now &+ nanoseconds,
+                    continuation: continuation
+                ))
+                let ready = sleeperWaiters.filter { $0.0 == nanoseconds }
+                sleeperWaiters.removeAll { $0.0 == nanoseconds }
+                ready.forEach { $0.1.resume() }
+            }
+        } onCancel: {
+            Task { await self.cancel(id) }
+        }
+    }
+
+    private func cancel(_ id: UInt64) {
+        guard let index = sleepers.firstIndex(where: { $0.id == id }) else { return }
+        sleepers.remove(at: index).continuation.resume(throwing: CancellationError())
+    }
+
+    /// The durations of the sleeps that have not ended.
+    var pendingDurations: [UInt64] { sleepers.map(\.duration) }
+
+    /// Returns once a sleep of exactly this duration is waiting.
+    func waitForSleeper(nanoseconds: UInt64) async {
+        if sleepers.contains(where: { $0.duration == nanoseconds }) { return }
+        await withCheckedContinuation { sleeperWaiters.append((nanoseconds, $0)) }
+    }
+
+    /// Moves the clock and ends every sleep that is due.
+    func advance(nanoseconds: UInt64) {
+        now &+= nanoseconds
+        let due = sleepers.filter { $0.deadline <= now }
+        sleepers.removeAll { $0.deadline <= now }
+        due.forEach { $0.continuation.resume() }
     }
 }
 
