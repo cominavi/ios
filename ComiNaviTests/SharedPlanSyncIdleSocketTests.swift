@@ -176,6 +176,27 @@ final class SharedPlanSyncIdleSocketTests: XCTestCase {
         await fixture.coordinator.stop()
     }
 
+    /// The app has a few seconds of background time for an unsent edit. A
+    /// reconnect delay must not use them up, and a working session stays.
+    func testEndReconnectDelayConnectsAtOnceAndLeavesALiveSessionAlone() async throws {
+        let fixture = try await Fixture(sessions: 2, failedConnectsFirst: 1)
+        await fixture.coordinator.start()
+        await fixture.clock.waitForSleeper(nanoseconds: Self.firstBackoff)
+
+        await fixture.coordinator.endReconnectDelay()
+        // The clock did not move.
+        try await fixture.synchronize(session: 0)
+        await fixture.coordinator.endReconnectDelay()
+        let attempts = await fixture.connector.attemptCount
+        XCTAssertEqual(attempts, 2)
+        let closes = await fixture.sockets[0].closeCount
+        XCTAssertEqual(closes, 0)
+        await fixture.coordinator.stop()
+        await fixture.coordinator.endReconnectDelay()
+        let hasRun = await fixture.coordinator.hasRun
+        XCTAssertFalse(hasRun)
+    }
+
     /// The store stops a coordinator when no screen shows its plan. A
     /// return to the foreground must not start it again.
     func testForegroundDoesNotStartAStoppedCoordinator() async throws {

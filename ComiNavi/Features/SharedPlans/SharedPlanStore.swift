@@ -129,6 +129,10 @@ final class SharedPlanStore {
     @ObservationIgnored private let automaticallySchedulesOutboxDrain: Bool
     @ObservationIgnored private var documents: [String: SharedPlanAutomergeDocument] = [:]
     @ObservationIgnored private var syncCoordinators: [String: SharedPlanSyncCoordinator] = [:]
+    @ObservationIgnored private let backgroundUploadTime: SharedPlanBackgroundUploadTime
+    /// Plans whose last hold ended in the background with an unsent edit.
+    /// Their sessions run on until the background time ends.
+    @ObservationIgnored private var planIDsKeptForUpload: Set<String> = []
     @ObservationIgnored private var syncCoordinatorBindings: [String: UUID] = [:]
     /// The replica that the last rotation of each plan created, until the
     /// server accepts one of its frames. A rejection of that replica means the
@@ -199,10 +203,12 @@ final class SharedPlanStore {
         automaticResolverStorage: SharedPlanAutomaticResolver.Storage? = nil,
         syncDiagnostics: SharedPlanSyncDiagnostics = .init(),
         planListRetryDelay: Duration = .seconds(2),
+        backgroundUploadTime: SharedPlanBackgroundUploadTime = .init(),
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) {
         self.syncDiagnostics = syncDiagnostics
         self.planListRetryDelay = planListRetryDelay
+        self.backgroundUploadTime = backgroundUploadTime
         self.automaticResolver = SharedPlanAutomaticResolver(storage: automaticResolverStorage)
         self.persistence = persistence
         self.remote = remote
@@ -213,6 +219,7 @@ final class SharedPlanStore {
         self.allowsUnconnectedContentMutations = allowsUnconnectedContentMutations
         self.automaticallySchedulesOutboxDrain = automaticallySchedulesOutboxDrain
         self.actorUserID = actorUserID
+        backgroundUploadTime.onExpiry = { [weak self] in self?.stopSessionsKeptForUpload() }
     }
 
     static func live(
@@ -439,6 +446,7 @@ final class SharedPlanStore {
             for planID in removedPlanIDs {
                 syncCoordinatorBindings[planID] = nil
                 if let coordinator = syncCoordinators.removeValue(forKey: planID) {
+                    updateBackgroundUploadTime()
                     await coordinator.stop()
                 }
                 syncStatuses[planID] = .quarantined(.membershipRevoked)
@@ -905,8 +913,87 @@ final class SharedPlanStore {
         await drainNotificationReadOutbox()
         for (planID, coordinator) in syncCoordinators
         where Self.permitsSync(documentSnapshots[planID]?.syncIssue) {
+            // A screen can close and stop its session while an earlier
+            // restart runs. Nothing would ever stop that session again.
+            guard syncCoordinators[planID] === coordinator else { continue }
             await coordinator.restartAfterNetworkRecovery()
         }
+    }
+
+    /// The app goes to the background. With an edit that the server does
+    /// not have yet, on a session that can send it, the app asks iOS for
+    /// time to send it before it is suspended.
+    func sceneEnteredBackground() {
+        changeBackgroundUploadTime {
+            $0.sceneEnteredBackground(hasUnsentEdits: !planIDsWithUnsentEditsOnASession.isEmpty)
+        }
+    }
+
+    /// The app is active again: it needs no background time. This does not
+    /// wait for any other work, so a second stay in the background that
+    /// follows at once starts from a clean state.
+    func sceneLeftBackground() {
+        changeBackgroundUploadTime { $0.sceneBecameActive() }
+    }
+
+    /// The plans with an edit that a sync session can still send: one that
+    /// connects, or one on which the server allows edits.
+    private var planIDsWithUnsentEditsOnASession: [String] {
+        syncCoordinators.keys.filter { planID in
+            guard let snapshot = documentSnapshots[planID],
+                  !snapshot.pendingOperationIDs.isEmpty,
+                  Self.permitsSync(snapshot.syncIssue)
+            else { return false }
+            switch syncStatuses[planID] {
+            case .connecting, .reconnecting,
+                 .connected(true, _),
+                 .synchronized(true, _):
+                return true
+            default:
+                return false
+            }
+        }
+    }
+
+    /// Ends the background time when no session has an unsent edit any
+    /// more, and asks for it when one appears in the background.
+    private func updateBackgroundUploadTime() {
+        changeBackgroundUploadTime {
+            $0.update(hasUnsentEdits: !planIDsWithUnsentEditsOnASession.isEmpty)
+        }
+    }
+
+    private func changeBackgroundUploadTime(
+        _ change: (SharedPlanBackgroundUploadTime) -> Void
+    ) {
+        let wasHoldingTime = backgroundUploadTime.isHoldingTime
+        change(backgroundUploadTime)
+        if !wasHoldingTime, backgroundUploadTime.isHoldingTime {
+            let coordinators = planIDsWithUnsentEditsOnASession.compactMap { syncCoordinators[$0] }
+            Task {
+                for coordinator in coordinators { await coordinator.endReconnectDelay() }
+            }
+        }
+        stopSessionsKeptForUpload()
+    }
+
+    /// Stops the sessions that only the background time kept, once that time
+    /// is over and nothing holds them again.
+    private func stopSessionsKeptForUpload() {
+        guard !backgroundUploadTime.isHoldingTime, !planIDsKeptForUpload.isEmpty else { return }
+        let planIDs = planIDsKeptForUpload
+        planIDsKeptForUpload.removeAll()
+        // Not from here: the caller can be a callback of the coordinator
+        // that is stopped.
+        Task {
+            for planID in planIDs where !isSyncHeld(planID: planID) {
+                await stopSyncSession(planID: planID)
+            }
+        }
+    }
+
+    private func isSyncHeld(planID: String) -> Bool {
+        explicitSyncPlanIDs.contains(planID) || (syncHoldCounts[planID] ?? 0) > 0
     }
 
     /// A stay in the background at least this long counts as a long
@@ -948,9 +1035,17 @@ final class SharedPlanStore {
         continuation.finish()
         let remaining = (syncHoldCounts[planID] ?? 1) - 1
         syncHoldCounts[planID] = remaining > 0 ? remaining : nil
-        if remaining <= 0, !explicitSyncPlanIDs.contains(planID) {
-            await stopSyncSession(planID: planID)
+        guard !isSyncHeld(planID: planID) else { return }
+        // The event-day hold ends when the app goes to the background. An
+        // edit that is still on its way keeps the session for as long as
+        // iOS lets the app run.
+        if backgroundUploadTime.isHoldingTime,
+           planIDsWithUnsentEditsOnASession.contains(planID)
+        {
+            planIDsKeptForUpload.insert(planID)
+            return
         }
+        await stopSyncSession(planID: planID)
     }
 
     private func startSyncSession(planID: String) async {
@@ -1090,8 +1185,10 @@ final class SharedPlanStore {
             syncStatuses[planID] = .idle
             return
         }
+        updateBackgroundUploadTime()
         await coordinator.stop()
-        syncStatuses[planID] = .idle
+        // A hold can start a new session during the stop.
+        if syncCoordinators[planID] == nil { syncStatuses[planID] = .idle }
     }
 
     func activeSyncDocumentIdentity(
@@ -1111,6 +1208,7 @@ final class SharedPlanStore {
         let coordinators = Array(syncCoordinators.values)
         syncCoordinators.removeAll()
         syncCoordinatorBindings.removeAll()
+        updateBackgroundUploadTime()
         syncDiagnostics.reset()
         automaticResolver.forgetAll()
         unconfirmedRotatedReplicaIDs.removeAll()
@@ -2869,6 +2967,7 @@ final class SharedPlanStore {
     ) async {
         guard syncCoordinatorBindings[planID] == bindingID else { return }
         syncStatuses[planID] = status
+        updateBackgroundUploadTime()
         if case .synchronized(true, 0) = status {
             syncDiagnostics.synchronized(
                 planID: planID, snapshot: documentSnapshots[planID], board: boardSources[planID]
@@ -3566,6 +3665,9 @@ final class SharedPlanStore {
         plan.circleKeys = result.circleKeys
         let snapshot = result.snapshot
         documentSnapshots[planID] = snapshot
+        // The app can already be in the background: the notes are saved when
+        // it goes there.
+        updateBackgroundUploadTime()
         updateLocalEditLimit(planID: planID, snapshot: snapshot)
         upsert(plan)
         if let coordinator = syncCoordinators[planID] {
@@ -3796,6 +3898,8 @@ final class SharedPlanStore {
 
         plan.circleKeys = result.circleKeys
         documentSnapshots[planID] = result.snapshot
+        // The app can already be in the background.
+        updateBackgroundUploadTime()
         updateLocalEditLimit(planID: planID, snapshot: result.snapshot)
         upsert(plan)
         if let coordinator = syncCoordinators[planID] {
@@ -4148,6 +4252,7 @@ final class SharedPlanStore {
         guard let coordinator = syncCoordinators.removeValue(forKey: planID) else {
             return false
         }
+        updateBackgroundUploadTime()
         await coordinator.stop()
         syncStatuses[planID] = .idle
         return true

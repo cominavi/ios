@@ -148,12 +148,20 @@ struct EntryView: View {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .background, enteredBackgroundAt == nil {
                     enteredBackgroundAt = Date()
+                    if profileStore.isIdentityVerified, let userID = profileStore.profile?.id {
+                        AppData.sharedPlanStore(for: userID).sceneEnteredBackground()
+                    }
                 }
                 guard phase == .active else { return }
                 let secondsInBackground = enteredBackgroundAt.map {
                     Date().timeIntervalSince($0)
                 }
                 enteredBackgroundAt = nil
+                if secondsInBackground != nil,
+                   profileStore.isIdentityVerified, let userID = profileStore.profile?.id
+                {
+                    AppData.sharedPlanStore(for: userID).sceneLeftBackground()
+                }
                 importSharedLocationFromClipboardIfEnabled()
                 // Launch and sign-in register by themselves.
                 if secondsInBackground != nil {
