@@ -1,0 +1,2963 @@
+[
+ {
+  "eventNumber": 108,
+  "postID": "2085668269567136148",
+  "revision": "3984cfecefce4ea813ad8becc94b3468823553c0d64c97ccc83d976e77631ac5",
+  "analysis": {
+   "model": "gpt-5.6-sol",
+   "status": "partial",
+   "confidence": 0.9,
+   "usable": true,
+   "printed": {
+    "day": 2,
+    "hall": "西1",
+    "space": "西1 へ-06ab"
+   },
+   "otherSpaces": [],
+   "paymentMethods": [],
+   "hasR18": false,
+   "conflictCount": 1,
+   "products": [
+    {
+     "id": "product_001",
+     "name": "Moru Affection!!!!",
+     "nameZhHans": "《Moru Affection!!!!》原创角色全彩新刊",
+     "releaseStatus": "new",
+     "category": "book",
+     "productType": "オリジナルキャラクター画集",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [
+      "BENO（べの）"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 2000,
+     "soldSeparately": true,
+     "size": "A4",
+     "pageCount": 56,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.97
+    },
+    {
+     "id": "product_002",
+     "name": "PiPiPi デスクマット",
+     "nameZhHans": "PiPiPi桌垫",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "デスクマット／プレイマット",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [
+      "BENO（べの）",
+      "ぺけ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "soldSeparately": false,
+     "size": "600×350mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.94
+    },
+    {
+     "id": "product_003",
+     "name": "ラバーキーホルダー（ぎにび）",
+     "nameZhHans": "橡胶钥匙扣（ぎにび）",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "ラバーキーホルダー",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "PiPiPiオリジナルキャラクター",
+     "otherFranchises": [],
+     "characters": [
+      "ぎにび"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.88
+    },
+    {
+     "id": "product_004",
+     "name": "ラバーキーホルダー（しすび）",
+     "nameZhHans": "橡胶钥匙扣（しすび）",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "ラバーキーホルダー",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "PiPiPiオリジナルキャラクター",
+     "otherFranchises": [],
+     "characters": [
+      "しすび"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.89
+    },
+    {
+     "id": "product_005",
+     "name": "レンチキュラーカード",
+     "nameZhHans": "光栅变图卡",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "レンチキュラーカード",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_006",
+     "name": "ショッパー",
+     "nameZhHans": "插画购物袋",
+     "releaseStatus": "new",
+     "category": "bonus",
+     "productType": "ショッパー",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "soldSeparately": false,
+     "size": "W420×H320×G110mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_007",
+     "name": "限定PiPiPi CARD（PiPiCA）",
+     "nameZhHans": "限定PiPiPi角色卡（PiPiCA）",
+     "releaseStatus": "new",
+     "category": "bonus",
+     "productType": "キャラクターカード",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "PiPiPiオリジナルキャラクター",
+     "otherFranchises": [],
+     "characters": [
+      "べの",
+      "ぺけ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.83
+    },
+    {
+     "id": "product_008",
+     "name": "お菓子風缶ケース",
+     "nameZhHans": "糖果包装风铁盒",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "缶ケース",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "PiPiPiオリジナルキャラクター",
+     "otherFranchises": [],
+     "characters": [
+      "ぎにび",
+      "しすび"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1500,
+     "soldSeparately": true,
+     "size": "W90×D90×H40mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.94
+    },
+    {
+     "id": "product_009",
+     "name": "アクリルブロック",
+     "nameZhHans": "新款亚克力砖",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "アクリルブロック",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [
+      "BENO（べの）",
+      "ぺけ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 3500,
+     "soldSeparately": true,
+     "size": "200×150mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.97
+    },
+    {
+     "id": "product_010",
+     "name": "Moru Affection!!!",
+     "nameZhHans": "《Moru Affection!!!》既刊原创角色画集",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "オリジナルキャラクター画集",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 2000,
+     "soldSeparately": true,
+     "size": "A4",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.92
+    },
+    {
+     "id": "product_011",
+     "name": "アクリルブロック",
+     "nameZhHans": "既有款亚克力砖",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルブロック",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "Moru Affection",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 3000,
+     "soldSeparately": true,
+     "size": "100×150mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.97
+    },
+    {
+     "id": "product_012",
+     "name": "PiPiPiカード【第1弾】",
+     "nameZhHans": "PiPiPi卡牌【第1弹】",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "ランダムキャラクターカード",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "PiPiPiオリジナルキャラクター",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "size": "59×86mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.96
+    },
+    {
+     "id": "product_013",
+     "name": "直筆イラスト色紙",
+     "nameZhHans": "亲笔插画色纸",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "直筆イラスト色紙",
+     "medium": "illustration",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 10000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.94
+    }
+   ],
+   "offers": [
+    {
+     "id": "offer_001",
+     "name": "新刊セット",
+     "nameZhHans": "新刊套装",
+     "type": "complete_set",
+     "priceJPY": 10000,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      },
+      {
+       "productID": "product_002",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_003",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_004",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_005",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_006",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_007",
+       "quantity": 2,
+       "role": "bonus"
+      }
+     ],
+     "condition": "新刊セットとして一括購入。デスクマット、ラバーキーホルダー2点、レンチキュラーカード、ショッパー、限定カード2種はセット限定。",
+     "confidence": 0.97
+    },
+    {
+     "id": "offer_002",
+     "name": "新刊「Moru Affection!!!!」単品＋購入特典",
+     "nameZhHans": "新刊单品附购买特典",
+     "type": "single",
+     "priceJPY": 2000,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      },
+      {
+       "productID": "product_007",
+       "quantity": 1,
+       "role": "bonus"
+      }
+     ],
+     "condition": "新刊購入者向け限定PiPiPi CARD特典。特典の正確な対象絵柄は判読不確実。",
+     "confidence": 0.82
+    },
+    {
+     "id": "offer_003",
+     "name": "お菓子風缶ケース 1点",
+     "nameZhHans": "糖果风铁盒单个",
+     "type": "single",
+     "priceJPY": 1500,
+     "contents": [
+      {
+       "productID": "product_008",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "「ぎにびver.」「しすびver.」の2種を展示。ランダム表記がないため選択可能と推定。",
+     "confidence": 0.91
+    },
+    {
+     "id": "offer_004",
+     "name": "アクリルブロック（200×150mm）",
+     "nameZhHans": "新款亚克力砖单品",
+     "type": "single",
+     "priceJPY": 3500,
+     "contents": [
+      {
+       "productID": "product_009",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.98
+    },
+    {
+     "id": "offer_005",
+     "name": "既刊 Moru Affection!!!",
+     "nameZhHans": "既刊单品",
+     "type": "single",
+     "priceJPY": 2000,
+     "contents": [
+      {
+       "productID": "product_010",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "C108限定価格",
+     "confidence": 0.98
+    },
+    {
+     "id": "offer_006",
+     "name": "アクリルブロック（100×150mm）",
+     "nameZhHans": "既有款亚克力砖单品",
+     "type": "single",
+     "priceJPY": 3000,
+     "contents": [
+      {
+       "productID": "product_011",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "C108限定価格",
+     "confidence": 0.98
+    },
+    {
+     "id": "offer_007",
+     "name": "PiPiPiカード【第1弾】 1点",
+     "nameZhHans": "PiPiPi卡牌第一弹单抽",
+     "type": "random",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_012",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "ランダム。全6種＋SEC。",
+     "confidence": 0.98
+    },
+    {
+     "id": "offer_008",
+     "name": "【先着販売】直筆イラスト色紙",
+     "nameZhHans": "先到先得亲笔插画色纸",
+     "type": "single",
+     "priceJPY": 10000,
+     "contents": [
+      {
+       "productID": "product_013",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "先着販売",
+     "confidence": 0.97
+    }
+   ]
+  }
+ },
+ {
+  "eventNumber": 108,
+  "postID": "2087561097578717568",
+  "revision": "3984cfecefce4ea813ad8becc94b3468823553c0d64c97ccc83d976e77631ac5",
+  "analysis": {
+   "model": "gpt-5.6-sol",
+   "status": "partial",
+   "confidence": 0.88,
+   "usable": true,
+   "printed": {
+    "day": 1,
+    "hall": "東1",
+    "space": "シ39b"
+   },
+   "otherSpaces": [],
+   "paymentMethods": [],
+   "hasR18": false,
+   "conflictCount": 0,
+   "products": [
+    {
+     "id": "product_001",
+     "name": "ドンカン系愛されユウカ",
+     "nameZhHans": "迟钝系万人迷优香",
+     "releaseStatus": "new",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "size": "A5",
+     "pageCount": 32,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.97
+    },
+    {
+     "id": "product_002",
+     "name": "アクキー",
+     "nameZhHans": "新刊周边套装内含亚克力钥匙扣",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ",
+      "ノア"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "soldSeparately": false,
+     "size": "40mm×40mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.86
+    },
+    {
+     "id": "product_003",
+     "name": "缶バッチ",
+     "nameZhHans": "新刊周边套装内含徽章",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "缶バッジ",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ",
+      "ノア"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "soldSeparately": false,
+     "size": "56mm×56mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.85
+    },
+    {
+     "id": "product_004",
+     "name": "シール",
+     "nameZhHans": "新刊周边套装内含贴纸",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "シールシート",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "soldSeparately": false,
+     "size": "A6",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.88
+    },
+    {
+     "id": "product_005",
+     "name": "ケース付きトレカ",
+     "nameZhHans": "新刊周边套装内含带卡套收藏卡",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "トレーディングカード風カード",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ",
+      "ノア"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.84
+    },
+    {
+     "id": "product_006",
+     "name": "不織布バッグ",
+     "nameZhHans": "新刊周边套装内含无纺布袋",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "トートバッグ",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_007",
+     "name": "シャカシャカアクキー",
+     "nameZhHans": "摇摇亚克力钥匙扣",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "シャカシャカアクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "モモイ",
+      "アリス",
+      "先生",
+      "ノア",
+      "ユウカ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 1500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.98
+    },
+    {
+     "id": "product_008",
+     "name": "社会人ノアユウが同棲してる本",
+     "nameZhHans": "社会人诺亚优香同居本",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ノア",
+      "ユウカ"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.97
+    },
+    {
+     "id": "product_009",
+     "name": "ノアユウ両想い 硬め！濃いめ！！多め！！！",
+     "nameZhHans": "诺亚优香两情相悦：偏硬！偏浓！！偏多！！！",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ノア",
+      "ユウカ"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.87
+    },
+    {
+     "id": "product_010",
+     "name": "YSHKY",
+     "nameZhHans": "YSHKY",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌（具体类型不明）",
+     "medium": "unknown",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.78
+    },
+    {
+     "id": "product_011",
+     "name": "同い年高校生先生と両想いになるユウカ",
+     "nameZhHans": "与同龄高中生老师两情相悦的优香",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ",
+      "先生"
+     ],
+     "pairings": [
+      "先生×ユウカ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.83
+    },
+    {
+     "id": "product_012",
+     "name": "ノアユウすやすやアクキー",
+     "nameZhHans": "诺亚优香安睡亚克力钥匙扣",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ノア",
+      "ユウカ"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.82
+    },
+    {
+     "id": "product_013",
+     "name": "ノアユウアクスタ",
+     "nameZhHans": "诺亚优香亚克力立牌",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルスタンド",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ノア",
+      "ユウカ"
+     ],
+     "pairings": [
+      "ノアユウ"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.92
+    },
+    {
+     "id": "product_014",
+     "name": "生徒片思い中",
+     "nameZhHans": "学生单恋中",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ノア",
+      "先生"
+     ],
+     "pairings": [
+      "ノア→先生"
+     ],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.72
+    },
+    {
+     "id": "product_015",
+     "name": "セミナー三者三様",
+     "nameZhHans": "研讨会三人三样",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ",
+      "ノア",
+      "コユキ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.85
+    },
+    {
+     "id": "product_016",
+     "name": "先輩は今日も面倒くさい！",
+     "nameZhHans": "前辈今天也很麻烦！",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ",
+      "ノア",
+      "コユキ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.79
+    },
+    {
+     "id": "product_017",
+     "name": "ユウカはかわいい",
+     "nameZhHans": "优香很可爱",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人誌",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ブルーアーカイブ",
+     "otherFranchises": [],
+     "characters": [
+      "ユウカ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    }
+   ],
+   "offers": [
+    {
+     "id": "offer_001",
+     "name": "ドンカン系愛されユウカ",
+     "nameZhHans": "新刊单本",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_002",
+     "name": "新刊＋グッズセット",
+     "nameZhHans": "新刊加周边套装",
+     "type": "bundle",
+     "priceJPY": 2000,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      },
+      {
+       "productID": "product_002",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_003",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_004",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_005",
+       "quantity": 1,
+       "role": "included"
+      },
+      {
+       "productID": "product_006",
+       "quantity": 1,
+       "role": "included"
+      }
+     ],
+     "condition": "新刊与5种周边一并销售；图片未列出周边组件的独立售价。",
+     "confidence": 0.96
+    },
+    {
+     "id": "offer_003",
+     "name": "シャカシャカアクキー",
+     "nameZhHans": "摇摇亚克力钥匙扣",
+     "type": "single",
+     "priceJPY": 1500,
+     "contents": [
+      {
+       "productID": "product_007",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_004",
+     "name": "社会人ノアユウが同棲してる本",
+     "nameZhHans": "社会人诺亚优香同居本",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_008",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_005",
+     "name": "ノアユウ両想い 硬め！濃いめ！！多め！！！",
+     "nameZhHans": "诺亚优香两情相悦本",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_009",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.91
+    },
+    {
+     "id": "offer_006",
+     "name": "YSHKY",
+     "nameZhHans": "YSHKY",
+     "type": "single",
+     "priceJPY": 1000,
+     "contents": [
+      {
+       "productID": "product_010",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_007",
+     "name": "同い年高校生先生と両想いになるユウカ",
+     "nameZhHans": "与同龄高中生老师两情相悦的优香",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_011",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.84
+    },
+    {
+     "id": "offer_008",
+     "name": "ノアユウすやすやアクキー",
+     "nameZhHans": "诺亚优香安睡亚克力钥匙扣",
+     "type": "other",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_012",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "图中显示两个设计，但不能确认500日元是每款价格还是两件一组价格。",
+     "confidence": 0.72
+    },
+    {
+     "id": "offer_009",
+     "name": "ノアユウアクスタ",
+     "nameZhHans": "诺亚优香亚克力立牌",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_013",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "SALE价格。",
+     "confidence": 0.94
+    },
+    {
+     "id": "offer_010",
+     "name": "生徒片思い中",
+     "nameZhHans": "学生单恋中",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_014",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_011",
+     "name": "セミナー三者三様",
+     "nameZhHans": "研讨会三人三样",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_015",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_012",
+     "name": "先輩は今日も面倒くさい！",
+     "nameZhHans": "前辈今天也很麻烦！",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_016",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_013",
+     "name": "ユウカはかわいい",
+     "nameZhHans": "优香很可爱",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_017",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "SALE价格。",
+     "confidence": 1
+    }
+   ]
+  }
+ },
+ {
+  "eventNumber": 108,
+  "postID": "2087896422473773137",
+  "revision": "3984cfecefce4ea813ad8becc94b3468823553c0d64c97ccc83d976e77631ac5",
+  "analysis": {
+   "model": "gemini-3.6-flash",
+   "status": "complete",
+   "confidence": 0.95,
+   "usable": true,
+   "printed": {
+    "day": 2,
+    "hall": "西２",
+    "space": "西い-50a"
+   },
+   "otherSpaces": [],
+   "paymentMethods": [],
+   "hasR18": false,
+   "conflictCount": 0,
+   "products": [
+    {
+     "id": "product_001",
+     "name": "Sleepless EP",
+     "nameZhHans": "Sleepless EP 单曲CD",
+     "releaseStatus": "new",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 100,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": true,
+     "mailOrder": "unavailable",
+     "availability": "available",
+     "confidence": 1
+    },
+    {
+     "id": "product_002",
+     "name": "CODE-49 ステッカー OVERLOAD",
+     "nameZhHans": "CODE-49 OVERLOAD 贴纸",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "ステッカー",
+     "medium": "illustration",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 1
+    },
+    {
+     "id": "product_003",
+     "name": "CODE-49 LV.4ロゴステッカー",
+     "nameZhHans": "CODE-49 LV.4 Logo 贴纸",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "ステッカー",
+     "medium": "illustration",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 1
+    },
+    {
+     "id": "product_004",
+     "name": "CODE-49 ステッカー PANDEMIC",
+     "nameZhHans": "CODE-49 PANDEMIC 贴纸",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "ステッカー",
+     "medium": "illustration",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 1
+    },
+    {
+     "id": "product_005",
+     "name": "CODE-49 LV.4ロゴアクリルキーホルダー",
+     "nameZhHans": "CODE-49 LV.4 Logo 亚克力钥匙扣",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 800,
+     "soldSeparately": true,
+     "size": "USBメモリサイズ",
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 1
+    },
+    {
+     "id": "product_006",
+     "name": "MELANCHOLY SURVIVOR",
+     "nameZhHans": "MELANCHOLY SURVIVOR 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_007",
+     "name": "DESIRE SANCTUARY",
+     "nameZhHans": "DESIRE SANCTUARY 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_008",
+     "name": "ARCADIA INITIATION",
+     "nameZhHans": "ARCADIA INITIATION 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_009",
+     "name": "SOCIAL OUTCAST",
+     "nameZhHans": "SOCIAL OUTCAST 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_010",
+     "name": "RADICAL INVASION",
+     "nameZhHans": "RADICAL INVASION 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_011",
+     "name": "APOCALYPSE REINCARNATION",
+     "nameZhHans": "APOCALYPSE REINCARNATION 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_012",
+     "name": "HERETICS DOMINATION",
+     "nameZhHans": "HERETICS DOMINATION 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_013",
+     "name": "SHADOW REFLECTION",
+     "nameZhHans": "SHADOW REFLECTION 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_014",
+     "name": "WEEKEND ASSASSINS",
+     "nameZhHans": "WEEKEND ASSASSINS 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_015",
+     "name": "INNOCENCE & INNOCENCE",
+     "nameZhHans": "INNOCENCE & INNOCENCE 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_016",
+     "name": "BEYOND AROUND",
+     "nameZhHans": "BEYOND AROUND 东方Vocal同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "東方Project",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_017",
+     "name": "Free Fall Future",
+     "nameZhHans": "Free Fall Future VOCALOID同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "VOCALOID",
+     "otherFranchises": [],
+     "characters": [
+      "初音ミク"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_018",
+     "name": "Bon Voyage!!",
+     "nameZhHans": "Bon Voyage!! 东方Vocal同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "東方Project",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_019",
+     "name": "A.D.2995",
+     "nameZhHans": "A.D.2995 音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_020",
+     "name": "Cantrip",
+     "nameZhHans": "Cantrip 东方同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "東方Project",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_021",
+     "name": "Visions of Detune",
+     "nameZhHans": "Visions of Detune VOCALOID同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "VOCALOID",
+     "otherFranchises": [],
+     "characters": [
+      "初音ミク"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_022",
+     "name": "World End Embryo",
+     "nameZhHans": "World End Embryo 音乐CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_023",
+     "name": "東方昇華想",
+     "nameZhHans": "东方昇华想 同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "東方Project",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_024",
+     "name": "昇華想 \"Reboot\"",
+     "nameZhHans": "昇华想 \"Reboot\" 东方同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "東方Project",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_025",
+     "name": "電脳街 \"Reboot\"",
+     "nameZhHans": "电脑街 \"Reboot\" 东方同人音乐专辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "fanwork",
+     "franchise": "東方Project",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_026",
+     "name": "ΘCOMPLEX 4",
+     "nameZhHans": "ΘCOMPLEX 4 Psytrance合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_027",
+     "name": "ΘCOMPLEX 3",
+     "nameZhHans": "ΘCOMPLEX 3 Psytrance合辑CD (2枚组)",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_028",
+     "name": "ΘCOMPLEX 2",
+     "nameZhHans": "ΘCOMPLEX 2 Psytrance合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_029",
+     "name": "ΘCOMPLEX",
+     "nameZhHans": "ΘCOMPLEX Psytrance合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_030",
+     "name": "Druggy's Acid RacK Chaos Regeneration",
+     "nameZhHans": "Druggy's Acid RacK Chaos Regeneration 音乐合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_031",
+     "name": "Druggy's Acid RacK Physical Disconnect",
+     "nameZhHans": "Druggy's Acid RacK Physical Disconnect 音乐合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_032",
+     "name": "Druggy's Acid RacK Pain Continues",
+     "nameZhHans": "Druggy's Acid RacK Pain Continues 音乐合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_033",
+     "name": "Druggy's Acid RacK Virtual Oblivion",
+     "nameZhHans": "Druggy's Acid RacK Virtual Oblivion 音乐合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_034",
+     "name": "Druggy's Acid RacK Exoticism System",
+     "nameZhHans": "Druggy's Acid RacK Exoticism System 音乐合辑CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    },
+    {
+     "id": "product_035",
+     "name": "100-YOKAI 百音夜行",
+     "nameZhHans": "100-YOKAI 百音夜行 音乐CD",
+     "releaseStatus": "existing",
+     "category": "digital",
+     "productType": "音楽CD",
+     "medium": "music",
+     "origin": "original",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 1
+    }
+   ],
+   "offers": []
+  }
+ },
+ {
+  "eventNumber": 108,
+  "postID": "2086424610111897992",
+  "revision": "3984cfecefce4ea813ad8becc94b3468823553c0d64c97ccc83d976e77631ac5",
+  "analysis": {
+   "model": "gpt-5.6-sol",
+   "status": "complete",
+   "confidence": 0.91,
+   "usable": true,
+   "printed": {
+    "day": 2,
+    "hall": "西１",
+    "space": "西１ ふ35a"
+   },
+   "otherSpaces": [],
+   "paymentMethods": [],
+   "hasR18": false,
+   "conflictCount": 1,
+   "products": [
+    {
+     "id": "product_001",
+     "name": "千種みのり先生複製SSRサイン入り 私たちフェイクマリッジ？ プレミアムver アクリルブロック",
+     "nameZhHans": "千种みのり老师复制SSR签名版《我们是虚假婚姻？》高级版亚克力方块",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "アクリルブロック",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "私たちフェイクマリッジ？",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 16000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "unknown",
+     "confidence": 0.98
+    },
+    {
+     "id": "product_002",
+     "name": "私たちフェイクマリッジ？ ベーシックver アクリルブロック",
+     "nameZhHans": "《我们是虚假婚姻？》基础版亚克力方块",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "アクリルブロック",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "私たちフェイクマリッジ？",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 4000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "unknown",
+     "confidence": 0.99
+    },
+    {
+     "id": "product_003",
+     "name": "私たちマリアージュ①",
+     "nameZhHans": "《我们玛丽亚日①》",
+     "releaseStatus": "unknown",
+     "category": "other",
+     "productType": "百合ゲーム",
+     "medium": "game",
+     "origin": "original",
+     "franchise": "私たちマリアージュ",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 3000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "unknown",
+     "confidence": 0.93
+    },
+    {
+     "id": "product_004",
+     "name": "ケモ耳パッチDLC",
+     "nameZhHans": "兽耳补丁DLC",
+     "releaseStatus": "unknown",
+     "category": "digital",
+     "productType": "追加コンテンツ（DLC）",
+     "medium": "game",
+     "origin": "original",
+     "franchise": "私たちマリアージュ①",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "unknown",
+     "confidence": 0.84
+    },
+    {
+     "id": "product_005",
+     "name": "星野星アクキー",
+     "nameZhHans": "星野星亚克力钥匙扣",
+     "releaseStatus": "unknown",
+     "category": "bonus",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "私たちマリアージュ①",
+     "otherFranchises": [],
+     "characters": [
+      "星野星"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "soldSeparately": false,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "unknown",
+     "confidence": 0.68
+    },
+    {
+     "id": "product_006",
+     "name": "私たちフェイクマリッジ？ クリアファイルバッグ",
+     "nameZhHans": "《我们是虚假婚姻？》透明文件袋包",
+     "releaseStatus": "unknown",
+     "category": "free_distribution",
+     "productType": "クリアファイルバッグ",
+     "medium": "illustration",
+     "origin": "original",
+     "franchise": "私たちフェイクマリッジ？",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "unknown",
+     "priceJPY": 0,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "unknown",
+     "confidence": 0.98
+    }
+   ],
+   "offers": [
+    {
+     "id": "offer_001",
+     "name": "私たちフェイクマリッジ？ プレミアムver アクリルブロック",
+     "nameZhHans": "《我们是虚假婚姻？》高级版亚克力方块",
+     "type": "single",
+     "priceJPY": 16000,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.99
+    },
+    {
+     "id": "offer_002",
+     "name": "私たちフェイクマリッジ？ ベーシックver アクリルブロック",
+     "nameZhHans": "《我们是虚假婚姻？》基础版亚克力方块",
+     "type": "single",
+     "priceJPY": 4000,
+     "contents": [
+      {
+       "productID": "product_002",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.99
+    },
+    {
+     "id": "offer_003",
+     "name": "私たちマリアージュ①",
+     "nameZhHans": "《我们玛丽亚日①》",
+     "type": "single",
+     "priceJPY": 3000,
+     "contents": [
+      {
+       "productID": "product_003",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.94
+    },
+    {
+     "id": "offer_004",
+     "name": "星野星アクキー付き ケモ耳パッチDLC",
+     "nameZhHans": "附星野星亚克力钥匙扣的兽耳补丁DLC",
+     "type": "bundle",
+     "priceJPY": 1000,
+     "contents": [
+      {
+       "productID": "product_004",
+       "quantity": 1,
+       "role": "main"
+      },
+      {
+       "productID": "product_005",
+       "quantity": 1,
+       "role": "bonus"
+      }
+     ],
+     "confidence": 0.84
+    },
+    {
+     "id": "offer_005",
+     "name": "私たちフェイクマリッジ？ クリアファイルバッグ",
+     "nameZhHans": "《我们是虚假婚姻？》透明文件袋包",
+     "type": "single",
+     "priceJPY": 0,
+     "contents": [
+      {
+       "productID": "product_006",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "condition": "無料配布",
+     "confidence": 0.98
+    }
+   ]
+  }
+ },
+ {
+  "eventNumber": 108,
+  "postID": "2087155383668453757",
+  "revision": "3984cfecefce4ea813ad8becc94b3468823553c0d64c97ccc83d976e77631ac5",
+  "analysis": {
+   "model": "gpt-5.6-sol",
+   "status": "partial",
+   "confidence": 0.9,
+   "usable": true,
+   "printed": {
+    "day": 1,
+    "hall": "東3",
+    "space": "へ05a"
+   },
+   "otherSpaces": [],
+   "paymentMethods": [],
+   "hasR18": false,
+   "conflictCount": 0,
+   "products": [
+    {
+     "id": "product_001",
+     "name": "されば君、かなし～after a time～",
+     "nameZhHans": "《されば君、かなし～after a time～》（标题暂译：如此则你悲伤）",
+     "releaseStatus": "new",
+     "category": "book",
+     "productType": "同人漫画本",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ウマ娘 プリティーダービー",
+     "otherFranchises": [],
+     "characters": [
+      "トウカイテイオー",
+      "メジロマックイーン"
+     ],
+     "pairings": [
+      "テイマク"
+     ],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "size": "B5",
+     "pageCount": 30,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "available",
+     "availability": "available",
+     "confidence": 0.97
+    },
+    {
+     "id": "product_002",
+     "name": "テイマクアクリルキーホルダー",
+     "nameZhHans": "帝王×麦昆亚克力钥匙扣",
+     "releaseStatus": "unknown",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ウマ娘 プリティーダービー",
+     "otherFranchises": [],
+     "characters": [
+      "トウカイテイオー",
+      "メジロマックイーン"
+     ],
+     "pairings": [
+      "テイマク"
+     ],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 800,
+     "soldSeparately": true,
+     "size": "85×85mm",
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.96
+    },
+    {
+     "id": "product_003",
+     "name": "ウマ娘のコピー本",
+     "nameZhHans": "《赛马娘复印本》",
+     "releaseStatus": "new",
+     "category": "book",
+     "productType": "コピー本",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ウマ娘 プリティーダービー",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 100,
+     "soldSeparately": true,
+     "pageCount": 8,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.98
+    },
+    {
+     "id": "product_004",
+     "name": "愛されオヤジ",
+     "nameZhHans": "《备受喜爱的大叔》",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人漫画本",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ウマ娘 プリティーダービー",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.86
+    },
+    {
+     "id": "product_005",
+     "name": "めじろーん☆マックちゃんVor.8",
+     "nameZhHans": "《めじろーん☆マックちゃんVor.8》（梅吉罗麦昆主题系列第8册）",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人漫画本",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ウマ娘 プリティーダービー",
+     "otherFranchises": [],
+     "characters": [
+      "メジロマックイーン"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_006",
+     "name": "テイマク同棲概念",
+     "nameZhHans": "《帝王×麦昆同居概念》",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "同人漫画本",
+     "medium": "manga",
+     "origin": "fanwork",
+     "franchise": "ウマ娘 プリティーダービー",
+     "otherFranchises": [],
+     "characters": [
+      "トウカイテイオー",
+      "メジロマックイーン"
+     ],
+     "pairings": [
+      "テイマク"
+     ],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "saleDays": [],
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.96
+    }
+   ],
+   "offers": [
+    {
+     "id": "offer_001",
+     "name": "されば君、かなし～after a time～",
+     "nameZhHans": "C108新刊单品",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_002",
+     "name": "テイマクアクリルキーホルダー",
+     "nameZhHans": "帝王×麦昆亚克力钥匙扣单品",
+     "type": "single",
+     "priceJPY": 800,
+     "contents": [
+      {
+       "productID": "product_002",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.99
+    },
+    {
+     "id": "offer_003",
+     "name": "ウマ娘のコピー本（単体頒布）",
+     "nameZhHans": "《赛马娘复印本》单独购买",
+     "type": "single",
+     "priceJPY": 100,
+     "contents": [
+      {
+       "productID": "product_003",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 1
+    },
+    {
+     "id": "offer_004",
+     "name": "愛されオヤジ",
+     "nameZhHans": "《备受喜爱的大叔》单品",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_004",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.99
+    },
+    {
+     "id": "offer_005",
+     "name": "めじろーん☆マックちゃんVor.8",
+     "nameZhHans": "《めじろーん☆マックちゃんVor.8》单品",
+     "type": "single",
+     "priceJPY": 1000,
+     "contents": [
+      {
+       "productID": "product_005",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.97
+    },
+    {
+     "id": "offer_006",
+     "name": "テイマク同棲概念",
+     "nameZhHans": "《帝王×麦昆同居概念》单品",
+     "type": "single",
+     "priceJPY": 500,
+     "contents": [
+      {
+       "productID": "product_006",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "confidence": 0.99
+    },
+    {
+     "id": "offer_007",
+     "name": "新刊or既刊購入者向けコピー本無料配布",
+     "nameZhHans": "购买新刊或既刊时免费附送复印本",
+     "type": "other",
+     "priceJPY": 0,
+     "contents": [
+      {
+       "productID": "product_003",
+       "quantity": 1,
+       "role": "bonus"
+      }
+     ],
+     "condition": "新刊もしくは既刊を1冊以上購入した場合に無料。アクリルキーホルダーのみの購入が対象になるとは記載されていない。",
+     "confidence": 1
+    }
+   ]
+  }
+ },
+ {
+  "eventNumber": 108,
+  "postID": "2086796761071558866",
+  "revision": "3984cfecefce4ea813ad8becc94b3468823553c0d64c97ccc83d976e77631ac5",
+  "analysis": {
+   "model": "gemini-3.6-flash",
+   "status": "complete",
+   "confidence": 0.95,
+   "usable": true,
+   "printed": {
+    "day": 1,
+    "hall": "東7",
+    "space": "D27ab"
+   },
+   "otherSpaces": [],
+   "paymentMethods": [],
+   "hasR18": false,
+   "conflictCount": 0,
+   "products": [
+    {
+     "id": "product_001",
+     "name": "アクリルスタンド＋チェキセット",
+     "nameZhHans": "压克力立牌＋拍立得风卡片套装",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "アクリルスタンド・チェキ",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ",
+      "博衣こより"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 2200,
+     "soldSeparately": false,
+     "size": "板材约 205x161mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_002",
+     "name": "チェキ単体",
+     "nameZhHans": "单买拍立得风卡片",
+     "releaseStatus": "new",
+     "category": "merchandise",
+     "productType": "チェキ",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ",
+      "博衣こより"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 200,
+     "soldSeparately": true,
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_003",
+     "name": "アクリルスタンド（既刊/残部少）",
+     "nameZhHans": "压克力立牌（旧作残部较少）",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルスタンド",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 2000,
+     "soldSeparately": true,
+     "size": "板材约 205x161mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "limited",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_004",
+     "name": "アクリルキーホルダー（50mm×50mm）",
+     "nameZhHans": "迷你压克力钥匙扣（50mm×50mm）",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ",
+      "大神ミオ",
+      "猫又おかゆ",
+      "戌神ころね"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 700,
+     "soldSeparately": true,
+     "size": "50mmx50mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_005",
+     "name": "ミニアクリルブロックセット",
+     "nameZhHans": "迷你压克力砖套装",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルブロック",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ",
+      "大神ミオ",
+      "猫又おかゆ",
+      "戌神ころね"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1800,
+     "soldSeparately": false,
+     "size": "34mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_006",
+     "name": "パスケース",
+     "nameZhHans": "通行卡套",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "パスケース",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1500,
+     "soldSeparately": true,
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_007",
+     "name": "ジュエルアクリルブロック",
+     "nameZhHans": "宝石造型压克力砖",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルブロック",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 2000,
+     "soldSeparately": true,
+     "size": "厚度约 6mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_008",
+     "name": "手書きミニ色紙",
+     "nameZhHans": "手绘迷你签色纸",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "色紙",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 3000,
+     "soldSeparately": false,
+     "quantityLimit": 1,
+     "saleDays": [],
+     "venueOnly": true,
+     "mailOrder": "unavailable",
+     "availability": "limited",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_009",
+     "name": "アクリルキーホルダー 缶バッジセット",
+     "nameZhHans": "压克力钥匙扣＋闪粉徽章套装",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー・缶バッジ",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "宝鐘マリン"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1500,
+     "soldSeparately": false,
+     "size": "キーホルダー 80mm✕80mm, 缶バッジ 直径57mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_010",
+     "name": "ステッカー",
+     "nameZhHans": "切型贴纸",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "ステッカー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 300,
+     "soldSeparately": true,
+     "size": "約 100×100mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.9
+    },
+    {
+     "id": "product_011",
+     "name": "うみねこのなく頃に アクリルキーホルダー",
+     "nameZhHans": "《海猫鸣泣之时》压克力钥匙扣",
+     "releaseStatus": "existing",
+     "category": "merchandise",
+     "productType": "アクリルキーホルダー",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "うみねこのなく頃に",
+     "otherFranchises": [],
+     "characters": [
+      "ベルンカステル",
+      "ラムダデルタ"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 1000,
+     "soldSeparately": true,
+     "size": "約 80mm×80mm",
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_012",
+     "name": "ローズガンズデイズ カラーイラスト集",
+     "nameZhHans": "《Rose Guns Days》全彩插画集",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "イラスト集",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ローズガンズデイズ",
+     "otherFranchises": [],
+     "characters": [],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 600,
+     "soldSeparately": true,
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_013",
+     "name": "C107 イラスト本",
+     "nameZhHans": "C107 Hololive GAMERS 插画集 (GEMAS in Wonderland)",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "イラスト集",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ",
+      "大神ミオ",
+      "猫又おかゆ",
+      "戌神ころね"
+     ],
+     "pairings": [],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 700,
+     "soldSeparately": true,
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    },
+    {
+     "id": "product_014",
+     "name": "既刊フブマリ中心イラスト集",
+     "nameZhHans": "既刊吹雪＆玛琳中心插画集",
+     "releaseStatus": "existing",
+     "category": "book",
+     "productType": "イラスト集",
+     "medium": "illustration",
+     "origin": "fanwork",
+     "franchise": "ホロライブ",
+     "otherFranchises": [],
+     "characters": [
+      "白上フブキ",
+      "宝鐘マリン"
+     ],
+     "pairings": [
+      "フブマリ"
+     ],
+     "contentTags": [],
+     "ageRating": "all_ages",
+     "priceJPY": 500,
+     "soldSeparately": true,
+     "quantityLimit": 3,
+     "saleDays": [],
+     "venueOnly": false,
+     "mailOrder": "unknown",
+     "availability": "available",
+     "confidence": 0.95
+    }
+   ],
+   "offers": [
+    {
+     "id": "offer_001",
+     "name": "アクリルスタンド＋チェキセット",
+     "nameZhHans": "立牌+拍立得卡片组合",
+     "type": "bundle",
+     "priceJPY": 2200,
+     "contents": [
+      {
+       "productID": "product_001",
+       "quantity": 1,
+       "role": "main"
+      },
+      {
+       "productID": "product_002",
+       "quantity": 1,
+       "role": "included"
+      }
+     ],
+     "quantityLimit": 3,
+     "confidence": 0.95
+    },
+    {
+     "id": "offer_002",
+     "name": "ミニアクリルブロックセット",
+     "nameZhHans": "迷你压克力砖4件全套",
+     "type": "complete_set",
+     "priceJPY": 1800,
+     "contents": [
+      {
+       "productID": "product_005",
+       "quantity": 4,
+       "role": "main"
+      }
+     ],
+     "quantityLimit": 3,
+     "confidence": 0.95
+    },
+    {
+     "id": "offer_003",
+     "name": "アクリルキーホルダー 缶バッジセット",
+     "nameZhHans": "钥匙扣加徽章组合",
+     "type": "bundle",
+     "priceJPY": 1500,
+     "contents": [
+      {
+       "productID": "product_009",
+       "quantity": 1,
+       "role": "main"
+      }
+     ],
+     "quantityLimit": 3,
+     "confidence": 0.95
+    }
+   ]
+  }
+ }
+]

@@ -13,6 +13,8 @@ struct CircleDetailView: View {
     let showsSharedPlans: Bool
 
     @State private var details: CatalogCircleDetails?
+    /// The items read from the item list posts' pictures, by post.
+    @State private var itemLists: [String: ShinagakiItemList] = [:]
     @State private var extensionsByCircleID: [Int: CirclemsDataSchema.ComiketCircleExtend] = [:]
     @State private var circleAddress: ComiketSpaceAddress?
     @State private var circleHallMapName: String?
@@ -136,6 +138,7 @@ struct CircleDetailView: View {
                 : nil,
             withdrawal: withdrawalClaims,
             shinagaki: shinagakiPosts,
+            itemLists: itemLists,
             onShowConfidence: onShowConfidence,
             about: hasAboutInformation
                 ? CircleDetailAbout(
@@ -264,6 +267,12 @@ struct CircleDetailView: View {
                 let primaryDetails = loadedDetails[circle.id]
                 extensionsByCircleID = loadedDetails.compactMapValues(\.extensionRecord)
                 let enrichments = loadedDetails.values.compactMap(\.enrichment)
+                // Before the posts show, so a stored list is there from the
+                // first frame and nothing moves.
+                itemLists = await ShinagakiAnalysisStore.shared.storedLists(
+                    eventNumber: circle.comiketNo,
+                    postIDs: enrichments.flatMap(\.posts).map(\.id)
+                )
                 details = CatalogCircleDetails(
                     extensionRecord: primaryDetails?.extensionRecord,
                     enrichment: enrichments.isEmpty
@@ -279,6 +288,16 @@ struct CircleDetailView: View {
                         $0[$1.key] = publicCircleID
                     }
                 })
+            }
+            .task(id: shinagakiPosts.map(\.id)) {
+                for post in shinagakiPosts {
+                    let list = await ShinagakiAnalysisStore.shared.currentList(
+                        eventNumber: circle.comiketNo,
+                        postID: post.id
+                    )
+                    guard !Task.isCancelled else { return }
+                    if itemLists[post.id] != list { itemLists[post.id] = list }
+                }
             }
     }
 

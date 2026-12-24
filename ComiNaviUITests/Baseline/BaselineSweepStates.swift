@@ -2,7 +2,7 @@ import XCTest
 
 /// The states of the visual sweep's Explore and Shared Plans workstream
 /// (cominavi/cominavi#110, "S2 sweep-plans-circle"): Explore (E) and Shared
-/// Plans (P). The circle details page is C01-C32 in BaselineCircleStates.
+/// Plans (P). The circle details page is C01-C35 in BaselineCircleStates.
 /// Not part of the UIKit rewrite's 77-state baseline; select them with
 /// `--states E,P`.
 enum BaselineSweepStates {
