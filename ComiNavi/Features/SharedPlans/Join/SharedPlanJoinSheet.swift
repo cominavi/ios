@@ -127,6 +127,8 @@ struct SharedPlanJoinSheet: View {
         .task(id: PreviewKey(token: token, attempt: previewAttempt)) {
             guard phase != .paste, token != nil else { return }
             phase = .loading
+            // The reason belongs to the link that was here before.
+            joinIssue = nil
             await loadPreview()
         }
         .onDisappear {
@@ -406,11 +408,16 @@ struct SharedPlanJoinSheet: View {
         Task {
             defer { isJoining = false }
             do {
-                let outcome = try await AppData.sharedPlanStore(for: profile.id).joinPlan(token: token)
+                let store = AppData.sharedPlanStore(for: profile.id)
+                let outcome = try await store.joinPlan(token: token)
                 // Another link took the sheet while this one was sent. The
                 // answer is not about the link on screen, so it changes
-                // nothing there. A plan that was joined is in the list.
-                guard self.token == token else { return }
+                // nothing there. A plan that was joined is in the list; a
+                // refusal is said by the Shared Plans tab.
+                guard self.token == token else {
+                    if case let .refused(refusal) = outcome { store.reportJoinRefusalLater(refusal) }
+                    return
+                }
                 switch outcome {
                 case let .joined(planID):
                     invitationInbox.consume(token: token)

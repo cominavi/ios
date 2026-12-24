@@ -302,10 +302,13 @@ struct SharedPlansScreen: View {
             for refusal in refusals where !reasons.contains(refusal.message) {
                 reasons.append(refusal.message)
             }
-            AppToast.showError(
-                String(localized: "Couldn't join the plan", table: "SharedPlans", comment: "Toast when a plan refused a Join that had waited for the network"),
-                subtitle: reasons.joined(separator: "\n")
-            )
+            // The Join sheet can be open with another link.
+            SharedPlanPresentationGate.whenClear {
+                AppToast.showError(
+                    String(localized: "Couldn't join the plan", table: "SharedPlans", comment: "Toast when a plan refused a Join that had waited for the network"),
+                    subtitle: reasons.joined(separator: "\n")
+                )
+            }
         }
         .onChange(of: store.issueMessage) { _, message in
             guard let message else { return }

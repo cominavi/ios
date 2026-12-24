@@ -118,6 +118,8 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     private var joinAnswer: ScenarioJoinAnswer
     /// Plans the plan list leaves out, as after their owner removed Mika.
     private var leftPlanIDs: Set<String>
+    /// How many of the next plan list requests lose their connection.
+    private var failingPlanListFetches = 0
     private let me = ScenarioCast.mika
     private var plans: [String: PlanState] = [:]
     private var notifications: [SharedPlanNotificationItem] = []
@@ -159,6 +161,10 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
 
     func fetchPlans() async throws -> [SharedPlan] {
         try await prepareRequest()
+        if failingPlanListFetches > 0 {
+            failingPlanListFetches -= 1
+            throw URLError(.networkConnectionLost)
+        }
         return try await serialized { await self.visiblePlans() }
     }
 
@@ -260,6 +266,11 @@ actor ScenarioSharedPlanServer: SharedPlanRemoteServicing,
     /// fills up or the connection returns after the sheet opened.
     func setJoinAnswer(_ answer: ScenarioJoinAnswer) {
         joinAnswer = answer
+    }
+
+    /// The next plan list requests lose their connection.
+    func failNextPlanListFetches(_ count: Int) {
+        failingPlanListFetches = count
     }
 
     /// Changes which plans the plan list leaves out, as when the owner

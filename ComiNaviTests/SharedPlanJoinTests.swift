@@ -80,7 +80,7 @@ final class SharedPlanJoinTests: XCTestCase {
         XCTAssertEqual(store.unreportedJoinRefusals, [], "A refusal is reported once")
     }
 
-    /// Two requests waited, for two plans. Each refusal is kept.
+    /// Two requests waited and no sheet is open. Each refusal is kept.
     func testEveryRefusalThatNoSheetWaitedForIsKept() async throws {
         let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero, joinAnswer: .offline)
         let store = makeStore(server)
@@ -181,6 +181,45 @@ final class SharedPlanJoinTests: XCTestCase {
         XCTAssertEqual(store.unreportedJoinRefusals, [])
     }
 
+    /// The service says yes and the connection drops before the plan list
+    /// arrives. Nothing is left in the outbox to ask again.
+    func testAPlanListThatFailsAfterJoinIsFetchedAgain() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero)
+        let store = makeStore(server, planListRetryDelay: .milliseconds(1))
+        await store.refresh()
+        _ = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+        await server.setLeftPlanIDs([planD])
+        await store.refresh()
+        XCTAssertFalse(store.plans.contains { $0.id == self.planD })
+
+        await server.setLeftPlanIDs([])
+        await server.failNextPlanListFetches(3)
+        let outcome = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+
+        XCTAssertEqual(outcome, .joined(planID: planD))
+        try await waitUntil("the plan to come back to the list") {
+            store.plans.contains { $0.id == self.planD }
+        }
+    }
+
+    /// Two links: the first waited for the network and is refused in the
+    /// drain that a sheet waits for with the second. The sheet says nothing
+    /// about the first, so its refusal is kept for the tab.
+    func testARefusalOfAnotherLinkIsKeptWhileASheetWaits() async throws {
+        let store = makeStore(
+            ScenarioSharedPlanServer(scenario: .invite, restLatency: .zero),
+            automaticallySchedulesOutboxDrain: false
+        )
+        await store.refresh()
+        try await store.acceptInvitation(token: "scnStopped1A")
+        XCTAssertEqual(store.pendingRESTWrites.count, 1)
+
+        let outcome = try await store.joinPlan(token: ScenarioSeed.inviteToken)
+
+        XCTAssertEqual(outcome, .joined(planID: planD))
+        XCTAssertEqual(store.takeUnreportedJoinRefusals(), [.linkUnavailable])
+    }
+
     /// On a connection that does not answer, the sheet stops waiting and the
     /// request goes on: the plan arrives without another tap.
     func testJoinStopsWaitingForASlowConnectionButTheRequestGoesOn() async throws {
@@ -267,13 +306,17 @@ final class SharedPlanJoinTests: XCTestCase {
 
     private func makeStore(
         _ server: ScenarioSharedPlanServer,
-        persistence: any SharedPlanPersisting = InMemorySharedPlanPersistence()
+        persistence: any SharedPlanPersisting = InMemorySharedPlanPersistence(),
+        planListRetryDelay: Duration = .seconds(2),
+        automaticallySchedulesOutboxDrain: Bool = true
     ) -> SharedPlanStore {
         SharedPlanStore(
             persistence: persistence,
             remote: server,
             syncRequestAuthorizer: server,
             syncConnector: server,
+            automaticallySchedulesOutboxDrain: automaticallySchedulesOutboxDrain,
+            planListRetryDelay: planListRetryDelay,
             actorUserID: { ScenarioCast.mika.userID }
         )
     }

@@ -143,9 +143,14 @@ final class SharedPlanStore {
     @ObservationIgnored private var awaitedJoinRequestIDs: Set<UUID> = []
     @ObservationIgnored private var awaitedJoinOutcomes: [UUID: SharedPlanJoinOutcome] = [:]
     @ObservationIgnored private var awaitedJoinSignals: [UUID: AsyncStream<Void>.Continuation] = [:]
+    /// The link of each Join that this launch sent and that has no answer
+    /// yet, to tell two requests for one link from requests for two links.
+    @ObservationIgnored private var joinLinks: [UUID: String] = [:]
     /// A Join was accepted for a plan that is not in the plan list, so the
-    /// list is fetched when the drain ends.
+    /// list is fetched when the drain ends, until a fetch succeeds.
     @ObservationIgnored private var needsPlanListAfterJoin = false
+    @ObservationIgnored private var planListAfterJoinTask: Task<Void, Never>?
+    @ObservationIgnored private let planListRetryDelay: Duration
     /// Calls waiting for the refresh under way to end.
     @ObservationIgnored private var refreshEndWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var notificationReadQueue: [String] = []
@@ -193,9 +198,11 @@ final class SharedPlanStore {
         automaticallySchedulesOutboxDrain: Bool = true,
         automaticResolverStorage: SharedPlanAutomaticResolver.Storage? = nil,
         syncDiagnostics: SharedPlanSyncDiagnostics = .init(),
+        planListRetryDelay: Duration = .seconds(2),
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) {
         self.syncDiagnostics = syncDiagnostics
+        self.planListRetryDelay = planListRetryDelay
         self.automaticResolver = SharedPlanAutomaticResolver(storage: automaticResolverStorage)
         self.persistence = persistence
         self.remote = remote
@@ -646,12 +653,7 @@ final class SharedPlanStore {
             let waiters = outboxDrainWaiters
             outboxDrainWaiters.removeAll()
             waiters.forEach { $0.resume() }
-            if needsPlanListAfterJoin {
-                needsPlanListAfterJoin = false
-                Task { @MainActor [weak self] in
-                    _ = await self?.refreshPlansForDecision()
-                }
-            }
+            fetchPlanListAfterJoin()
         }
         guard !isClearingUserData else { return }
         while !isClearingUserData,
@@ -725,7 +727,9 @@ final class SharedPlanStore {
                         // device has: the edits that have not reached the
                         // service exist only there.
                         try await discardAcceptedInvitationWrite(write)
-                        if !plans.contains(where: { $0.id == result.plan.id }) {
+                        if !plans.contains(where: { $0.id == result.plan.id })
+                            || documentSnapshots[result.plan.id]?.syncIssue == .membershipRevoked
+                        {
                             // A copy kept from a plan this person was
                             // removed from. The plan list brings the plan
                             // back and sets that copy aside (`refresh`).
@@ -1122,7 +1126,9 @@ final class SharedPlanStore {
         restWriteIssues.removeAll()
         unreportedJoinRefusals.removeAll()
         awaitedJoinOutcomes.removeAll()
+        joinLinks.removeAll()
         needsPlanListAfterJoin = false
+        planListAfterJoinTask?.cancel()
         membersByPlanID.removeAll()
         allocationMemberAuthorityPlanIDs.removeAll()
         memoDraftsByPlanID.removeAll()
@@ -1265,6 +1271,7 @@ final class SharedPlanStore {
             try? await inviteCapabilityVault.remove(requestID: requestID)
             throw error
         }
+        joinLinks[requestID] = token
         pendingRESTWrites.append(write)
         scheduleOutboxDrain()
         return requestID
@@ -1309,6 +1316,32 @@ final class SharedPlanStore {
         return unreportedJoinRefusals
     }
 
+    /// The sheet that waited for this refusal shows another link now, so the
+    /// Shared Plans tab reports it.
+    func reportJoinRefusalLater(_ refusal: SharedPlanJoinRefusal) {
+        unreportedJoinRefusals.append(refusal)
+    }
+
+    /// Fetches the plan list for a Join that was accepted, until it arrives:
+    /// the plan opens only from the list, and with the request answered
+    /// nothing else would ask again on a bad connection.
+    private func fetchPlanListAfterJoin() {
+        guard needsPlanListAfterJoin, planListAfterJoinTask == nil else { return }
+        planListAfterJoinTask = Task { @MainActor [weak self, planListRetryDelay] in
+            var delay = planListRetryDelay
+            while !Task.isCancelled {
+                guard let self, self.needsPlanListAfterJoin, !self.isClearingUserData else { break }
+                if await self.refreshPlansForDecision() {
+                    self.needsPlanListAfterJoin = false
+                    break
+                }
+                try? await Task.sleep(for: delay)
+                delay = min(delay * 2, .seconds(30))
+            }
+            self?.planListAfterJoinTask = nil
+        }
+    }
+
     /// This device has a document for the plan, open or stored, whatever
     /// the plan list says.
     private func holdsDocument(planID: String) async throws -> Bool {
@@ -1317,14 +1350,16 @@ final class SharedPlanStore {
     }
 
     private func recordJoinOutcome(_ outcome: SharedPlanJoinOutcome, requestID: UUID) {
+        let link = joinLinks.removeValue(forKey: requestID)
         if awaitedJoinRequestIDs.contains(requestID) {
             awaitedJoinOutcomes[requestID] = outcome
             awaitedJoinSignals[requestID]?.finish()
-        } else if case let .refused(refusal) = outcome, awaitedJoinRequestIDs.isEmpty {
-            // While a sheet waits, the person is about to read a reason
-            // there: an earlier request for the same link is answered in
-            // the same drain and would say it a second time.
-            unreportedJoinRefusals.append(refusal)
+        } else if case let .refused(refusal) = outcome {
+            // An earlier request for the link that a sheet waits for now is
+            // answered in the same drain. The person reads the reason in
+            // the sheet, so it is not said a second time.
+            let sheetSaysIt = link != nil && awaitedJoinRequestIDs.contains { joinLinks[$0] == link }
+            if !sheetSaysIt { unreportedJoinRefusals.append(refusal) }
         }
     }
 
