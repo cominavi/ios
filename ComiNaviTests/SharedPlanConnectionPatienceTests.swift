@@ -39,7 +39,7 @@ final class SharedPlanConnectionPatienceTests: XCTestCase {
         await patient.load()
 
         let deadline = ContinuousClock.now + .seconds(30)
-        while impatient.board == nil, ContinuousClock.now < deadline {
+        while impatient.board == nil || !impatient.isOffline, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
         while await connector.attempts == 0, ContinuousClock.now < deadline {

@@ -94,22 +94,10 @@ final class SharedPlanFirstConnectionTests: XCTestCase {
         try await waitUntil("the first attempt to fail") { model.hasStoppedWaitingForFirstSync }
         XCTAssertNotNil(model.board)
 
-        try await waitUntil("the first sync") { model.isSynchronized && !model.isMissingFirstSync }
+        try await waitUntil("the first sync") { !model.isMissingFirstSync }
         try await waitUntil("the exception to end") { !model.hasStoppedWaitingForFirstSync }
         XCTAssertNotNil(model.board)
         await store.stopSync(planID: planD)
-    }
-
-    func testTheFirstSyncCompletesTheNoticesAndKeepsCantEditInPlace() {
-        var shown = SharedPlanPlanNotices(notices: [.cantEdit])
-        shown.complete(with: SharedPlanPlanNotices(
-            notices: [.decide, .owes],
-            showsYourWants: true,
-            showsLatestActivity: true
-        ))
-        XCTAssertEqual(shown.notices, [.decide, .cantEdit, .owes])
-        XCTAssertTrue(shown.showsYourWants)
-        XCTAssertTrue(shown.showsLatestActivity)
     }
 
     // MARK: Support

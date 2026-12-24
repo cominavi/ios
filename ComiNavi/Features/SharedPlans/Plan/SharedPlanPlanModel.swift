@@ -42,8 +42,8 @@ final class SharedPlanPlanModel {
     /// The board waited for the plan's first sync long enough: an attempt
     /// failed, or the wait took longer than `connectionPatience`. The board
     /// shows then and stays, through every later attempt and while the
-    /// session connects at last. It is cleared when nothing is missing any
-    /// more, so a copy rebuilt by Try Again waits for its own first sync.
+    /// session connects at last. The first sync clears it, so a copy that
+    /// Try Again rebuilds later waits for its own first sync.
     private(set) var hasStoppedWaitingForFirstSync = false
     @ObservationIgnored private var firstSyncPatienceTask: Task<Void, Never>?
     @ObservationIgnored private let connectionPatience: Duration
@@ -106,7 +106,14 @@ final class SharedPlanPlanModel {
         // still wait for the member list. Either can take a request timeout.
         if !isMissingFirstSync {
             endFirstSyncPatience()
-            if hasStoppedWaitingForFirstSync { hasStoppedWaitingForFirstSync = false }
+            // Only a sync that turned editing on ends the exception. Nothing
+            // is missing either while a sync issue is recorded, and the board
+            // that shows then must not go back to the skeleton.
+            if hasStoppedWaitingForFirstSync,
+               case .synchronized(mutationsEnabled: true, _)? = status
+            {
+                hasStoppedWaitingForFirstSync = false
+            }
         } else if hasFailed {
             endFirstSyncPatience()
             if !hasStoppedWaitingForFirstSync { hasStoppedWaitingForFirstSync = true }
@@ -167,12 +174,6 @@ final class SharedPlanPlanModel {
         return store.localEditLimit(planID: planID) == nil
             && store.documentSnapshots[planID]?.syncIssue == nil
             && !store.permitsContentMutations(planID: planID)
-    }
-
-    /// Everything the server had for the plan is on this device.
-    var isSynchronized: Bool {
-        if case .synchronized? = store.syncStatuses[planID] { return true }
-        return false
     }
 
     /// The open catalog is this plan's Comiket and has not looked up the
