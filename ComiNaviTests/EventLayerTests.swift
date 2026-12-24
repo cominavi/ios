@@ -100,7 +100,7 @@ final class EventLayerTests: XCTestCase {
     func testNewerCacheBeatsTheBundledSnapshotAndOlderDoesNot() throws {
         let bundled = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
 
-        let newer = try snapshot { $0["publishedAt"] = "2026-12-28T09:00:00+09:00" }
+        let newer = try snapshot { $0["publishedAt"] = "2027-12-28T09:00:00+09:00" }
         try files().writeCache(newer, etag: "\"newer\"", comiketNo: 109)
         let first = makeStore(StubTransport([]))
         first.load(comiketNo: 109)
@@ -132,7 +132,7 @@ final class EventLayerTests: XCTestCase {
     // MARK: Refresh
 
     func testRefreshSendsTheETagAndKeepsTheLayerOn304() async throws {
-        let served = try snapshot { $0["publishedAt"] = "2026-12-20T09:00:00+09:00" }
+        let served = try snapshot { $0["publishedAt"] = "2027-12-20T09:00:00+09:00" }
         let transport = StubTransport([
             .response(200, served, etag: "\"sha256-a\""),
             .response(304, Data(), etag: "\"sha256-a\""),
@@ -159,10 +159,10 @@ final class EventLayerTests: XCTestCase {
     /// A return to the foreground refreshes the store; the map reads the new
     /// file from it without a relaunch.
     func testForegroundRefreshPicksUpAChangedFile() async throws {
-        let morning = try snapshot { $0["publishedAt"] = "2026-12-20T09:00:00+09:00" }
+        let morning = try snapshot { $0["publishedAt"] = "2027-12-20T09:00:00+09:00" }
         let corrected = try snapshot {
-            $0["publishedAt"] = "2026-12-20T15:00:00+09:00"
-            $0["informationAsOf"] = "2026-12-20"
+            $0["publishedAt"] = "2027-12-20T15:00:00+09:00"
+            $0["informationAsOf"] = "2027-12-20"
         }
         let transport = StubTransport([
             .response(200, morning, etag: "\"a\""),
@@ -171,7 +171,8 @@ final class EventLayerTests: XCTestCase {
         let store = makeStore(transport)
         store.load(comiketNo: 109)
         _ = await store.refresh(comiketNo: 109)  // launch
-        XCTAssertEqual(store.layer(comiketNo: 109)?.informationAsOf, "2026-12-04")
+        let bundled = try EventLayer.decode(XCTUnwrap(files().bundledData(comiketNo: 109)))
+        XCTAssertEqual(store.layer(comiketNo: 109)?.informationAsOf, bundled.informationAsOf)
 
         let observed = expectation(description: "the map sees the change")
         withObservationTracking {
@@ -182,22 +183,22 @@ final class EventLayerTests: XCTestCase {
         let outcome = await store.refresh(comiketNo: 109)  // foreground
         XCTAssertEqual(outcome, .updated)
         await fulfillment(of: [observed], timeout: 1)
-        XCTAssertEqual(store.layer(comiketNo: 109)?.informationAsOf, "2026-12-20")
+        XCTAssertEqual(store.layer(comiketNo: 109)?.informationAsOf, "2027-12-20")
         XCTAssertEqual(transport.requests.last?.value(forHTTPHeaderField: "If-None-Match"), "\"a\"")
     }
 
     func testRejectedFileKeepsThePreviousOne() async throws {
-        let good = try snapshot { $0["publishedAt"] = "2026-12-20T09:00:00+09:00" }
+        let good = try snapshot { $0["publishedAt"] = "2027-12-20T09:00:00+09:00" }
         let newerSchema = try snapshot {
             $0["schemaVersion"] = 2
-            $0["publishedAt"] = "2026-12-21T09:00:00+09:00"
+            $0["publishedAt"] = "2027-12-21T09:00:00+09:00"
         }
         let transport = StubTransport([
             .response(200, good, etag: "\"good\""),
             .response(200, newerSchema, etag: "\"v2\""),
             .response(200, Data("{\"type\":".utf8), etag: "\"broken\""),
             .response(200, try snapshot {
-                $0["publishedAt"] = "2026-12-22T09:00:00+09:00"
+                $0["publishedAt"] = "2027-12-22T09:00:00+09:00"
                 Self.editGeometry(&$0, at: 16) { $0["coordinates"] = nil }  // entrance.east
             }, etag: "\"no-coordinates\""),
         ])
@@ -414,7 +415,7 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(entrance.when, "08:00–11:00")
         XCTAssertEqual(entrance.source, "comiket.co.jp")
         XCTAssertEqual(entrance.sourceURL?.host(), "www.comiket.co.jp")
-        XCTAssertEqual(entrance.checkedOn, "2026-12-06")
+        XCTAssertEqual(entrance.checkedOn, try XCTUnwrap(layer.feature(id: "entrance.tft-changing-room")).checkedOn)
 
         let hall = try XCTUnwrap(EventLayerFeatureDetail(
             featureID: "hall-use.w3", layer: layer, hallNames: VenueBaseMap.bundledHallNames, language: "en"))
