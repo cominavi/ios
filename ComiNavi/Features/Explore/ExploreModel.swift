@@ -202,6 +202,12 @@ struct ExploreCoverCandidate: Sendable {
 enum ExploreCoverSource: Equatable, Sendable {
     case shinagaki
     case circle
+
+    /// True for a picture that a card must not keep: it shows an item list
+    /// and the circle has none now.
+    func isWithdrawn(from circle: ExploreCircle) -> Bool {
+        self == .shinagaki && circle.preferredCoverURL == nil
+    }
 }
 
 struct ExploreResolvedCover: Equatable, Sendable {

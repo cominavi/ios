@@ -1417,6 +1417,105 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertGreaterThan(pictures.requests, firstRequests)
     }
 
+    /// The booth picture does not load either, so nothing covers the old one.
+    func testAWithdrawnItemListLeavesTheOpenGallery() async throws {
+        let circle = try makeCircleWithPicture()
+        let feed = FeedStub([1: try XCTUnwrap(circle.enrichment)])
+        let model = ExploreModel(circles: [circle], selectedDay: 1, feedSource: feed.source)
+        await model.load()
+        let itemList = makeCover(.blue, source: .shinagaki)
+        storeAtEverySize(itemList, for: circle, in: model)
+        let window = try makeWindow(FeedGallery(model: model))
+        defer { window.isHidden = true }
+        try await waitUntil { shows(itemList, in: window.layer) }
+
+        feed.store([:])
+
+        try await waitUntil { !shows(itemList, in: window.layer) }
+        XCTAssertNil(model.visibleCircles.first?.preferredCoverURL)
+    }
+
+    func testAWithdrawnItemListLeavesTheListCard() async throws {
+        let circle = try makeCircleWithPicture()
+        var withdrawn = circle
+        withdrawn.enrichment = nil
+        let model = ExploreModel(circles: [circle], selectedDay: 1)
+        let size = ExploreArtworkPixelSize(width: 100, height: 140)
+        model.storeDecodedCover(
+            makeCover(.blue, source: .shinagaki),
+            forKey: ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
+        )
+        let host = UIHostingController(
+            rootView: ExploreCircleArtwork(circle: circle, model: model, targetPixelSize: size)
+        )
+        let window = try makeWindow(host)
+        defer { window.isHidden = true }
+        try await waitUntil { drawsBlue(in: window) }
+
+        host.rootView = ExploreCircleArtwork(circle: withdrawn, model: model, targetPixelSize: size)
+
+        try await waitUntil { !drawsBlue(in: window) }
+    }
+
+    func testAListCardAsksAgainForAPictureThatDidNotLoad() async throws {
+        let pictures = CoverStub()
+        pictures.booth = try XCTUnwrap(makeCover(.red).image.pngData())
+        let circle = try makeCircleWithPicture()
+        let model = ExploreModel(circles: [circle], selectedDay: 1, coverLoading: pictures.loading)
+        let size = ExploreArtworkPixelSize(width: 100, height: 140)
+        let key = ExploreCircleArtwork.artworkKey(circle: circle, targetPixelSize: size)
+        func appear() throws -> UIWindow {
+            try makeWindow(ExploreCircleArtwork(circle: circle, model: model, targetPixelSize: size))
+        }
+
+        let first = try appear()
+        defer { first.isHidden = true }
+        try await waitUntil { model.decodedCover(forKey: key)?.source == .circle }
+        XCTAssertEqual(pictures.requests, 1)
+
+        pictures.itemList = makeCover(.blue).image
+        pictures.now.addTimeInterval(ExploreCoverRetry.waits[0])
+        let second = try appear()
+        defer { second.isHidden = true }
+        try await waitUntil { drawsBlue(in: second) }
+        XCTAssertEqual(pictures.requests, 2)
+        XCTAssertEqual(model.decodedCover(forKey: key)?.source, .shinagaki)
+    }
+
+    private func makeWindow(_ view: some View) throws -> UIWindow {
+        try makeWindow(UIHostingController(rootView: view))
+    }
+
+    private func makeWindow(_ controller: UIViewController) throws -> UIWindow {
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = controller
+        window.isHidden = false
+        return window
+    }
+
+    /// True when the middle of the window is blue on screen.
+    private func drawsBlue(in window: UIWindow) -> Bool {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let drawn = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
+            window.drawHierarchy(
+                in: window.bounds.offsetBy(dx: -window.bounds.midX, dy: -window.bounds.midY),
+                afterScreenUpdates: true
+            )
+        }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let image = drawn.cgImage else { return false }
+        CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel[2] > 180 && pixel[0] < 80
+    }
+
     func testABoothPictureReplacesABoothPictureButNotAnItemList() throws {
         let circle = try makeCircleWithPicture()
         let booth = makeCover(.red)
@@ -1424,6 +1523,18 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertTrue(booth.mayReplace(.circle, for: circle))
         XCTAssertFalse(booth.mayReplace(.shinagaki, for: circle))
         XCTAssertTrue(makeCover(.blue, source: .shinagaki).mayReplace(.shinagaki, for: circle))
+    }
+
+    func testAnItemListDoesNotKeepTheBackdropOfItsStandIn() throws {
+        let key = UUID().uuidString
+        let standIn = try XCTUnwrap(
+            ExploreGalleryBackdrop.image(for: makeCover(.white), circleKey: key, aspectRatio: 0.7)
+        )
+        let itemList = makeCover(.black, source: .shinagaki)
+        let backdrop = try XCTUnwrap(ExploreGalleryBackdrop.image(for: itemList, circleKey: key, aspectRatio: 0.7))
+
+        XCTAssertNotIdentical(backdrop, standIn)
+        XCTAssertIdentical(ExploreGalleryBackdrop.image(for: itemList, circleKey: key, aspectRatio: 0.7), backdrop)
     }
 
     private func makeCircleWithPicture() throws -> ExploreCircle {

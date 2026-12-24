@@ -644,6 +644,7 @@ final class ExploreGalleryArtwork {
         loadTask = nil
         requestedKey = key
         let keepsCover = displayedCircleID == circle.id && displayedImage != nil
+            && displayedSource?.isWithdrawn(from: circle) != true
         displayedCircleID = circle.id
         let shown = keepsCover ? displayedSource : nil
 
@@ -663,7 +664,8 @@ final class ExploreGalleryArtwork {
                 show(cover, circleKey: circleKey)
             } else if !keepsCover {
                 // A circle whose item list changed keeps its old cover until
-                // the new one is decoded, also when the new one fails.
+                // the new one is decoded, also when the new one fails. A
+                // circle that has no item list now does not keep it.
                 showPlaceholder(circleKey: circleKey)
             }
         }
@@ -1055,15 +1057,19 @@ enum ExploreGalleryBackdrop {
         return cache
     }()
 
-    private static func cacheKey(circleKey: String, aspectRatio: CGFloat) -> NSString {
-        "\(circleKey)-\(Int((aspectRatio * 1_000).rounded()))" as NSString
+    /// The source is in the key: a booth picture can stand in for an item
+    /// list picture that has the same `circleKey`.
+    private static func cacheKey(
+        for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat
+    ) -> NSString {
+        "\(circleKey)-\(cover.source)-\(Int((aspectRatio * 1_000).rounded()))" as NSString
     }
 
     /// The backdrop of a circle's cover; `circleKey` names the cover, not
     /// its decoded size.
     @MainActor
     static func image(for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat) -> UIImage? {
-        let key = cacheKey(circleKey: circleKey, aspectRatio: aspectRatio)
+        let key = cacheKey(for: cover, circleKey: circleKey, aspectRatio: aspectRatio)
         if let cached = cache.object(forKey: key) {
             return cached
         }
@@ -1075,7 +1081,7 @@ enum ExploreGalleryBackdrop {
     /// Draws the backdrop off the main thread unless it is already cached.
     @MainActor
     static func prepare(for cover: ExploreDecodedCover, circleKey: String, aspectRatio: CGFloat) async {
-        let key = cacheKey(circleKey: circleKey, aspectRatio: aspectRatio)
+        let key = cacheKey(for: cover, circleKey: circleKey, aspectRatio: aspectRatio)
         guard cache.object(forKey: key) == nil else { return }
         let image = cover.image
         let rendered = await Task.detached(priority: .userInitiated) {

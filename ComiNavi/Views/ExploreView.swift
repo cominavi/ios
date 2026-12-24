@@ -1328,6 +1328,10 @@ struct ExploreCircleArtwork: View {
         }
         .task(id: artworkTaskID) {
             let key = artworkTaskID
+            if loadedArtwork?.source.isWithdrawn(from: circle) == true {
+                loadedArtwork = nil
+                didFinishLoading = false
+            }
             let shown = loadedArtwork?.circleID == circle.id ? loadedArtwork?.source : nil
             if let cached = model.decodedCover(forKey: key) {
                 if cached.mayReplace(shown, for: circle) {
