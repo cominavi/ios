@@ -22,10 +22,12 @@ final class CircleAttendancePostTests: XCTestCase {
     }
 
     /// The withdrawal notice leaves out an unsure report of an absence. It
-    /// never shows as a post that says the circle attends.
+    /// never shows as a post that says the circle attends, and hides one
+    /// that it contradicts.
     func testAnUnsureReportOfAnAbsenceIsNotAnAttendingPost() {
         let unsure = claim("1", .withdrawn, confidence: .low)
         XCTAssertNil(CatalogCircleEnrichment(posts: [], attendanceClaims: [unsure]).attendancePost)
+        XCTAssertNil(CatalogCircleEnrichment(posts: [], attendanceClaims: [unsure, claim("2")]).attendancePost)
     }
 
     @MainActor
