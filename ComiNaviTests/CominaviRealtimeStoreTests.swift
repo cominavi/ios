@@ -337,6 +337,43 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         XCTAssertEqual(fresh?.posts.map(\.id), ["fresh"])
     }
 
+    /// The first start of the app: Explore and the favorites' item lists ask
+    /// for the same updates, in either order.
+    func testItemListPostIDsShareTheFirstDownload() async throws {
+        for exploreIsFirst in [true, false] {
+            let client = ControlledRealtimeFetchingStub()
+            let store = CominaviRealtimeStore(client: client, cacheStore: InMemoryRealtimeCacheStore())
+            func explore() async throws {
+                try await store.refresh(eventNumber: 108, behavior: .staleWhileRevalidate)
+            }
+
+            if exploreIsFirst {
+                try await explore()
+                await client.waitUntilRequested()
+            }
+            let postIDs = Task {
+                await store.itemListPostIDs(eventNumber: 108, publicCircleIDs: [23_000_002, 23_000_001])
+            }
+            await client.waitUntilRequested()
+            if !exploreIsFirst { try await explore() }
+
+            await client.resolve(CominaviRealtimeUpdatePage(updates: [
+                try update(
+                    cursor: 1,
+                    stateKind: "shinagaki",
+                    stateValue: "fresh",
+                    occurredAt: "2026-08-15T03:05:00Z",
+                    mediaURL: "https://pbs.twimg.com/media/fresh.jpg"
+                ),
+            ], hasMore: false))
+            let ids = await postIDs.value
+            await store.waitForRevalidation(eventNumber: 108)
+            let requestCount = await client.requestCount
+            XCTAssertEqual(ids, ["fresh"], "Explore first: \(exploreIsFirst)")
+            XCTAssertEqual(requestCount, 1, "Explore first: \(exploreIsFirst)")
+        }
+    }
+
     func testBackgroundRefreshDoesNotWaitForNetworkWithoutDiskSnapshot() async throws {
         let client = ControlledRealtimeFetchingStub()
         let store = CominaviRealtimeStore(
@@ -1622,6 +1659,7 @@ private actor RealtimeFetchingStub: CominaviRealtimeFetching {
 }
 
 private actor ControlledRealtimeFetchingStub: CominaviRealtimeFetching {
+    private(set) var requestCount = 0
     private var cursor: Int?
     private var publicationRevision: String?
     private var tagRevision: String?
@@ -1636,6 +1674,7 @@ private actor ControlledRealtimeFetchingStub: CominaviRealtimeFetching {
         tagRevision: String?
     ) async throws -> CominaviRealtimeUpdatePage {
         XCTAssertEqual(eventNumber, 108)
+        requestCount += 1
         cursor = afterCursor
         self.publicationRevision = publicationRevision
         self.tagRevision = tagRevision
