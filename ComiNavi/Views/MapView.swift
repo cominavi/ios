@@ -243,7 +243,10 @@ struct MapView: View {
         .sheet(
             isPresented: $state.showsWhereAmI,
             onDismiss: {
-                defer { state.locationBeforeManualPicker = nil }
+                defer {
+                    state.locationBeforeManualPicker = nil
+                    state.isChoosingLocation = false
+                }
                 if let locatedUser = model.locatedUser,
                     locatedUser != state.locationBeforeManualPicker
                 {
@@ -262,10 +265,12 @@ struct MapView: View {
         }
     }
 
-    /// The search or a sheet is open over the map.
+    /// The search or a sheet is open over the map, or one location sheet is
+    /// about to follow the other.
     private var showsDetail: Bool {
         model.selection != nil || model.isSearchPresented
-            || state.showsCurrentLocation || state.showsWhereAmI || state.showsDestinationPicker
+            || state.showsCurrentLocation || state.opensWhereAmIAfterSheet
+            || state.isChoosingLocation || state.showsDestinationPicker
     }
 
     private func openSettings() {

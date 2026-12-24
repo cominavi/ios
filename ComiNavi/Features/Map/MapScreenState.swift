@@ -118,6 +118,9 @@ final class MapScreenState {
     var showsDestinationPicker = false
     var showsCurrentLocation = false
     var opensWhereAmIAfterSheet = false
+    /// From the opening of "Where Am I?" until its dismissal ends, when the
+    /// location sheet can follow it. `showsWhereAmI` is false before that.
+    var isChoosingLocation = false
     var locationMode: MapLocationMode = .manual
     var showsGPSLocationWarning = false
     var isManualCompassEnabled = false
@@ -264,6 +267,7 @@ final class MapScreenState {
     func presentManualLocationPicker() {
         locationMode = .manual
         locationBeforeManualPicker = model.locatedUser
+        isChoosingLocation = true
         showsWhereAmI = true
     }
 

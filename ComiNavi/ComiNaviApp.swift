@@ -34,6 +34,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
     {
+        #if DEBUG
+        EventClock.observeSteps()
+        #endif
         RemoteImagePipeline.configureCaches()
         // The map's layer filter, removed in 2026-12, stored its choice here.
         UserDefaults.standard.removeObject(forKey: "map.visibleLayers")

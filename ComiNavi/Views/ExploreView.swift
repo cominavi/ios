@@ -68,12 +68,36 @@ extension View {
     }
 }
 
+/// Tells the gate when a circle page, a search, the filter sheet or a large
+/// image is open. It is a modifier because it reads that state: read in the
+/// body of `ExploreView`, each open and close of a circle page would
+/// evaluate the whole screen during the navigation animation.
+private struct ExploreDetailReport: ViewModifier {
+    @Binding var selectedCircle: ExploreCircle?
+    @Binding var showsFilters: Bool
+    let model: ExploreModel
+    let lightboxController: ExploreArtworkLightboxController
+    let gate: TodaysDayGate?
+
+    private var showsDetail: Bool {
+        selectedCircle != nil || showsFilters || !model.searchQuery.isEmpty
+            || lightboxController.presentation != nil
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: showsDetail, initial: true) { _, shows in
+            gate?.setShowsDetail(shows, in: .explore)
+        }
+    }
+}
+
 struct ExploreView<EventDayHeader: View>: View {
     @Binding private var selectedDay: Int
     @State private var model: ExploreModel
     @State private var selectedCircle: ExploreCircle?
     @State private var showsFilters = false
     @State private var showsGalleryZoomOnboarding = false
+    @State private var lightboxController = ExploreArtworkLightboxController()
     @State private var didApplyAccessibilityLayout = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -218,9 +242,13 @@ struct ExploreView<EventDayHeader: View>: View {
         .onChange(of: selectedDay) { _, day in
             model.select(day: day)
         }
-        .onChange(of: showsDetail, initial: true) { _, shows in
-            todaysDayGate?.setShowsDetail(shows, in: .explore)
-        }
+        .modifier(ExploreDetailReport(
+            selectedCircle: $selectedCircle,
+            showsFilters: $showsFilters,
+            model: model,
+            lightboxController: lightboxController,
+            gate: todaysDayGate
+        ))
         .onChange(of: model.layout) {
             presentGalleryZoomOnboardingIfNeeded()
         }
@@ -237,11 +265,6 @@ struct ExploreView<EventDayHeader: View>: View {
         .accessibilityIdentifier("explore-screen")
     }
 
-    /// A circle page, a search or the filter sheet is open.
-    private var showsDetail: Bool {
-        selectedCircle != nil || showsFilters || !model.searchQuery.isEmpty
-    }
-
     @ViewBuilder
     private var results: some View {
         switch model.layout {
@@ -251,6 +274,7 @@ struct ExploreView<EventDayHeader: View>: View {
                 model: model,
                 favoriteColorLabels: favoriteColorLabelStore.customLabels,
                 headerLayoutVersion: galleryHeaderLayoutVersion,
+                lightboxController: lightboxController,
                 onSelect: { selectedCircle = $0 }
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
@@ -265,6 +289,7 @@ struct ExploreView<EventDayHeader: View>: View {
                 circles: model.visibleCircles,
                 model: model,
                 favoriteColorLabels: favoriteColorLabelStore.customLabels,
+                lightboxController: lightboxController,
                 onSelect: { selectedCircle = $0 }
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
@@ -835,15 +860,16 @@ private struct ExploreGallery<Header: View>: View {
     let model: ExploreModel
     let favoriteColorLabels: [BookmarkColor: String]
     let headerLayoutVersion: Int
+    let lightboxController: ExploreArtworkLightboxController
     let onSelect: (ExploreCircle) -> Void
     let header: Header
-    @State private var lightboxController = ExploreArtworkLightboxController()
 
     init(
         circles: [ExploreCircle],
         model: ExploreModel,
         favoriteColorLabels: [BookmarkColor: String],
         headerLayoutVersion: Int,
+        lightboxController: ExploreArtworkLightboxController,
         onSelect: @escaping (ExploreCircle) -> Void,
         @ViewBuilder header: () -> Header
     ) {
@@ -851,6 +877,7 @@ private struct ExploreGallery<Header: View>: View {
         self.model = model
         self.favoriteColorLabels = favoriteColorLabels
         self.headerLayoutVersion = headerLayoutVersion
+        self.lightboxController = lightboxController
         self.onSelect = onSelect
         self.header = header()
     }
@@ -978,20 +1005,22 @@ private struct ExploreList<Header: View>: View {
     let circles: [ExploreCircle]
     let model: ExploreModel
     let favoriteColorLabels: [BookmarkColor: String]
+    let lightboxController: ExploreArtworkLightboxController
     let onSelect: (ExploreCircle) -> Void
     let header: Header
-    @State private var lightboxController = ExploreArtworkLightboxController()
 
     init(
         circles: [ExploreCircle],
         model: ExploreModel,
         favoriteColorLabels: [BookmarkColor: String],
+        lightboxController: ExploreArtworkLightboxController,
         onSelect: @escaping (ExploreCircle) -> Void,
         @ViewBuilder header: () -> Header
     ) {
         self.circles = circles
         self.model = model
         self.favoriteColorLabels = favoriteColorLabels
+        self.lightboxController = lightboxController
         self.onSelect = onSelect
         self.header = header()
     }
