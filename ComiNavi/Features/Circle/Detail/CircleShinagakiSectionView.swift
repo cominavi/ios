@@ -175,20 +175,22 @@ private final class ShinagakiPostCardView: UICardView {
     func update(itemList: ShinagakiItemList?) {
         guard itemList != self.itemList else { return }
         self.itemList = itemList
-        let scrollView = window == nil ? nil : enclosingScrollView
-        scrollView?.layoutIfNeeded()
         let follower = column.arrangedSubviews[itemListIndex + (itemListView == nil ? 0 : 1)]
-        let before = scrollView.map { follower.convert(CGPoint.zero, to: $0).y }
+        if window != nil, let scrollView = enclosingScrollView {
+            scrollView.layoutIfNeeded()
+            let visibleTop = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+            if follower.convert(CGPoint.zero, to: scrollView).y < visibleTop {
+                scrollView.keepInPlace(follower) { replaceItemListView() }
+                return
+            }
+        }
+        replaceItemListView()
+    }
 
+    private func replaceItemListView() {
         itemListView?.removeFromSuperview()
         itemListView = itemList.map { CircleItemListView(list: $0, postID: post.id) }
         if let itemListView { column.insertArrangedSubview(itemListView, at: itemListIndex) }
-
-        guard let scrollView, let before,
-              before < scrollView.contentOffset.y + scrollView.adjustedContentInset.top
-        else { return }
-        scrollView.layoutIfNeeded()
-        scrollView.contentOffset.y += follower.convert(CGPoint.zero, to: scrollView).y - before
     }
 
     @available(*, unavailable)

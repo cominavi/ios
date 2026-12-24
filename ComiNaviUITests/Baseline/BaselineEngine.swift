@@ -79,7 +79,7 @@ struct BaselineConfiguration {
     func selects(_ state: BaselineState) -> Bool {
         // `@all`: every state, the sweep's included (the layout guard).
         if stateFilter.contains("@all") { return true }
-        // The sweep's states are outside the 77: only `@sweep` or a token
+        // The sweep's states are outside the 80: only `@sweep` or a token
         // longer than the bare `M` (M5, M46-sweep-campus-event) picks them.
         if state.group == .mapSweep {
             return stateFilter.contains { token in

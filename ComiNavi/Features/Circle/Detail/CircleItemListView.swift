@@ -103,18 +103,12 @@ final class CircleItemListView: UIView {
     private func toggleExpansion() {
         isExpanded.toggle()
         updateToggleTitle()
-        let scrollView = enclosingScrollView
-        let before = scrollView.map { toggle.convert(CGPoint.zero, to: $0).y }
-        foldedRows.forEach { $0.isHidden = !isExpanded }
-        scrollView?.layoutIfNeeded()
-        // Folding takes many rows away above the button: the page goes back
-        // with it, so the button stays under the finger.
-        if !isExpanded, let scrollView, let before {
-            let moved = toggle.convert(CGPoint.zero, to: scrollView).y - before
-            scrollView.contentOffset.y = max(
-                scrollView.contentOffset.y + moved,
-                -scrollView.adjustedContentInset.top
-            )
+        let update = { self.foldedRows.forEach { $0.isHidden = !self.isExpanded } }
+        if !isExpanded, let scrollView = enclosingScrollView {
+            // Folding takes many rows away above the button.
+            scrollView.keepInPlace(toggle, during: update)
+        } else {
+            update()
         }
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
@@ -128,6 +122,23 @@ extension UIView {
             view = current.superview
         }
         return nil
+    }
+}
+
+extension UIScrollView {
+    /// Makes a change to the content and lays it out. The page scrolls so
+    /// that `view` stays where it is on the screen, unless that is above the
+    /// top of the content.
+    func keepInPlace(_ view: UIView, during change: () -> Void) {
+        layoutIfNeeded()
+        // From the offset before the change: the scroll view limits its
+        // offset itself when the content gets shorter.
+        let offset = contentOffset.y
+        let position = view.convert(CGPoint.zero, to: self).y
+        change()
+        layoutIfNeeded()
+        let moved = view.convert(CGPoint.zero, to: self).y - position
+        contentOffset.y = max(offset + moved, -adjustedContentInset.top)
     }
 }
 
@@ -257,9 +268,11 @@ private final class CircleItemRow: UIView {
         return details
     }
 
+    /// Joined with a plus: the word that a list ends with in Chinese and
+    /// Korean ("和", "및") would read as a part of a Japanese name.
     private static func names(_ entries: [ShinagakiItemList.Entry]) -> String {
         entries
             .map { $0.quantity > 1 ? "\($0.name)\u{00A0}×\($0.quantity)" : $0.name }
-            .formatted(.list(type: .and, width: .narrow))
+            .joined(separator: " + ")
     }
 }

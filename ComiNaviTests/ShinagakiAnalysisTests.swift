@@ -329,7 +329,7 @@ final class ShinagakiAnalysisTests: XCTestCase {
         let view = CircleItemListView(list: list, postID: "7")
         let labels = view.descendants.filter { $0.isAccessibilityElement && !($0 is UILabel) }.compactMap(\.accessibilityLabel)
         XCTAssertEqual(labels.first, "Book, New, ¥1,500")
-        XCTAssertEqual(labels.dropFirst().first, "Full set, ¥3,000, Includes: Book, Stand\u{00A0}×2, Bonus: Card")
+        XCTAssertEqual(labels.dropFirst().first, "Full set, ¥3,000, Includes: Book + Stand\u{00A0}×2, Bonus: Card")
     }
 
     @MainActor
