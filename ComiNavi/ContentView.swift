@@ -133,8 +133,7 @@ struct ContentView: View {
         .modifier(SharedPlanNextCircleAccessory(
             store: AppData.sharedPlanStore,
             comiket: readyDataSource?.comiket,
-            userID: AppData.profileStore.profile?.id,
-            catalogDataSource: readyDataSource
+            userID: AppData.profileStore.profile?.id
         ))
         .accessibilityIdentifier("app-shell")
         .modifier(SharedPlanEventDaySyncHold(
