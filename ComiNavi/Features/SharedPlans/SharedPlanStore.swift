@@ -713,6 +713,8 @@ final class SharedPlanStore {
                         restWriteIssues[write.id] = Self.issueMessage(for: quarantined)
                         continue
                     }
+                    // A request from an earlier launch has no link here yet.
+                    joinLinks[write.id] = token
                     let result = try await remote.acceptInvitation(
                         token: token,
                         requestID: write.id
@@ -894,6 +896,11 @@ final class SharedPlanStore {
         notificationReadRetryTask?.cancel()
         notificationReadRetryTask = nil
         notificationReadRetryAttempt = 0
+        if let waiting = planListAfterJoinTask {
+            waiting.cancel()
+            await waiting.value
+            fetchPlanListAfterJoin()
+        }
         await drainRESTOutbox()
         await drainNotificationReadOutbox()
         for (planID, coordinator) in syncCoordinators
@@ -1330,7 +1337,11 @@ final class SharedPlanStore {
         planListAfterJoinTask = Task { @MainActor [weak self, planListRetryDelay] in
             var delay = planListRetryDelay
             while !Task.isCancelled {
-                guard let self, self.needsPlanListAfterJoin, !self.isClearingUserData else { break }
+                // `actorUserID` is nil once another account is signed in: its
+                // plan list must not get into this store.
+                guard let self, self.needsPlanListAfterJoin, !self.isClearingUserData,
+                      self.actorUserID() != nil
+                else { break }
                 if await self.refreshPlansForDecision() {
                     self.needsPlanListAfterJoin = false
                     break
