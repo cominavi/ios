@@ -30,6 +30,8 @@ struct ContentView: View {
     @State private var showsCatalogSettings = false
     @State private var exploreColumnWidth: CGFloat?
     @State private var sharedLocationRouting = SharedLocationRouting()
+    /// The scene has left the background since it was last active.
+    @State private var returnsFromBackground = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -147,11 +149,19 @@ struct ContentView: View {
         }
         // "Copy Automatically" also catches up when the app opens, a catalog
         // opens or the account is verified, not only when Profile is open.
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { previous, phase in
+            if previous == .background { returnsFromBackground = true }
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
                 catalogLibrary.refreshEventsIfStale()
+                // Only a return to the app shows today's day. A moment under
+                // Control Centre or a system alert after midnight must not
+                // change the day that the person is looking at.
+                if returnsFromBackground {
+                    returnsFromBackground = false
+                    selectTodaysDay()
+                }
             }
         }
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
@@ -253,11 +263,24 @@ struct ContentView: View {
         }
     }
 
+    /// On an event day a return to the app shows today's day, once on that
+    /// date. A catalog that opens later gets it from `restoreRememberedDay`.
+    private func selectTodaysDay() {
+        guard let circle = readyDataSource,
+              let today = catalogLibrary.takeTodaysDay(
+                  forEventNumber: circle.comiket.number,
+                  days: circle.comiket.days
+              )
+        else { return }
+        selectedDay = today
+    }
+
+    /// Shows today's day when it is due, else the day last viewed.
     private func restoreRememberedDay() {
         guard let circle = readyDataSource,
-              var rememberedDay = catalogLibrary.preferredDay(
+              var rememberedDay = catalogLibrary.dayToOpen(
                   forEventNumber: circle.comiket.number,
-                  availableDayIndices: circle.comiket.days.map(\.dayIndex)
+                  days: circle.comiket.days
               )
         else { return }
         #if DEBUG
@@ -291,6 +314,14 @@ struct ContentView: View {
             trigger: trigger
         ) {
         case .show:
+            // The link's day wins over today's day for the rest of the date.
+            // It is remembered here: at launch it can equal the day that
+            // the view started with, and then the view reports no change.
+            catalogLibrary.keepDayToday(
+                request.location.sceneID.day,
+                forEventNumber: circle.comiket.number,
+                days: circle.comiket.days
+            )
             selectedDay = request.location.sceneID.day
             selection.wrappedValue = .map
         case .open(let event):
