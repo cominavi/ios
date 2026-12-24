@@ -101,6 +101,8 @@ final class CirclemsCopyStore {
                 updatedCount: result.updatedCount,
                 includesChangesUntil: changesSent
             ))
+        } catch is CancellationError {
+            return
         } catch {
             let asksForSignIn = Self.asksForSignIn(error)
             // The page already says when Circle.ms needs signing in.

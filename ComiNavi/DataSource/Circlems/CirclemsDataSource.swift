@@ -921,7 +921,12 @@ final class CirclemsDataSource {
                 circlemsImport: CominaviServiceClient.shared,
                 circlemsMirror: allowsCirclemsFavoriteMirror
                     ? CirclemsFavoriteRemoteStore()
-                    : nil
+                    : nil,
+                isAnotherAccountSignedIn: { [userDataAccountID] in
+                    guard let userDataAccountID else { return false }
+                    return await CominaviServiceClient.shared
+                        .isSignedIn(toAccountOtherThan: userDataAccountID)
+                }
             )
         }
     }

@@ -2195,6 +2195,28 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertNil(afterLogout)
     }
 
+    func testOnlyASessionOfADifferentAccountCountsAsAnotherAccount() async throws {
+        let session = expiredSession()
+        let userID = try XCTUnwrap(session.user?.id)
+        let signedIn = CominaviServiceClient(
+            sessionStore: MutableCominaviSessionStore(session: session, boundUserID: userID)
+        )
+        let ownAccount = await signedIn.isSignedIn(toAccountOtherThan: userID)
+        let otherAccount = await signedIn.isSignedIn(
+            toAccountOtherThan: String(repeating: "b", count: 32)
+        )
+        XCTAssertFalse(ownAccount)
+        XCTAssertTrue(otherAccount)
+
+        let signedOut = CominaviServiceClient(
+            sessionStore: MutableCominaviSessionStore(session: nil, boundUserID: userID)
+        )
+        let nobody = await signedOut.isSignedIn(
+            toAccountOtherThan: String(repeating: "b", count: 32)
+        )
+        XCTAssertFalse(nobody)
+    }
+
     func testAnUnansweredLogoutKeepsItsCommand() async throws {
         let store = try await storeWithPendingLogout()
         let command = try XCTUnwrap(store.pendingLogout)

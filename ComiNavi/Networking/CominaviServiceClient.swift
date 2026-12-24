@@ -1919,6 +1919,15 @@ actor CominaviServiceClient: CominaviFavoriteSyncing, CirclemsFavoriteImportServ
 
     func storedUserProfile() -> CominaviUserProfile? { session?.user }
 
+    /// Whether requests now go to an account other than `publicUserID`.
+    /// False when nobody is signed in: a request then fails by itself.
+    func isSignedIn(toAccountOtherThan publicUserID: String) -> Bool {
+        guard let session,
+              let signedInUserID = session.user?.id ?? boundPublicUserID
+        else { return false }
+        return signedInUserID != publicUserID
+    }
+
     func storedCirclemsAuthorizationCompletion()
         -> CirclemsPersistedAuthorizationCompletion?
     {

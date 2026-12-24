@@ -206,8 +206,9 @@ struct EntryView: View {
                 // The provider that signed in has cleared its own flow. Drop
                 // the unused one too, or it reopens the special entry later.
                 try? AppData.retireUnsubmittedAuthenticationFlows()
-                if catalogLibrary.phase == .idle {
-                    catalogLibrary.start()
+                if catalogLibrary.open(forAccount: userID) {
+                    // As on sign-out: the results of the other account.
+                    XCircleSearch.resetAll()
                 }
                 presentInvitationWhenClear()
                 Task {
