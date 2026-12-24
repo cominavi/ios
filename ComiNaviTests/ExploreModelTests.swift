@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
 @testable import ComiNavi
@@ -1299,7 +1300,6 @@ final class ExploreModelTests: XCTestCase {
 
         XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
         XCTAssertEqual(model.visibleCircles.map(\.hasShinagaki), [true, false, true])
-        XCTAssertEqual(model.circleContentsRevision, 1)
         XCTAssertEqual(model.highConfidenceShinagakiCircleCount, 2)
     }
 
@@ -1309,7 +1309,7 @@ final class ExploreModelTests: XCTestCase {
         model.resultsDidMove(toTop: false)
 
         feed.store([1: menu("new"), 2: menu("b")])
-        try await waitUntil { model.circleContentsRevision == 1 }
+        try await waitUntil { model.visibleCircles[1].hasShinagaki }
 
         XCTAssertFalse(model.hasPendingFeedUpdate)
         XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2, 3])
@@ -1317,6 +1317,65 @@ final class ExploreModelTests: XCTestCase {
             model.visibleCircles.map { $0.enrichment?.posts.map(\.id) },
             [["new"], ["b"], nil]
         )
+    }
+
+    func testNewGenerationShowsTheNewCoverInTheOpenGallery() async throws {
+        let feed = FeedStub()
+        let model = await makeFeedModel(feed)
+        let url = try XCTUnwrap(URL(string: "https://example.invalid/menu.jpg"))
+        let update = makeEnrichment(
+            postID: "a", handle: "circle", text: "Item list", date: Date(timeIntervalSince1970: 100),
+            postConfidence: .high, placementConfidence: .high,
+            media: [CatalogShinagakiMedia(kind: .photo, url: url, previewURL: nil)]
+        )
+        // The covers of circle 2 are decoded already, so no card needs the network.
+        var newCircle = try XCTUnwrap(model.visibleCircles.first { $0.id == 2 })
+        let oldCover = makeCover(.red), newCover = makeCover(.blue)
+        // At every size that a card can ask for: the width of a card is not
+        // always a whole number of points.
+        for width in 1...1_300 {
+            let whole = ExploreLayoutMetrics.artworkPixelSize(width: CGFloat(width), displayScale: 1)
+            for height in [whole.height - 1, whole.height] {
+                let size = ExploreArtworkPixelSize(width: width, height: height)
+                newCircle.enrichment = nil
+                model.storeDecodedCover(
+                    oldCover, forKey: ExploreCircleArtwork.artworkKey(circle: newCircle, targetPixelSize: size)
+                )
+                newCircle.enrichment = update
+                model.storeDecodedCover(
+                    newCover, forKey: ExploreCircleArtwork.artworkKey(circle: newCircle, targetPixelSize: size)
+                )
+            }
+        }
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = UIHostingController(rootView: FeedGallery(model: model))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await waitUntil { shows(oldCover, in: window.layer) }
+
+        feed.store([2: update])
+
+        try await waitUntil { shows(newCover, in: window.layer) && !shows(oldCover, in: window.layer) }
+    }
+
+    private func makeCover(_ color: UIColor) -> ExploreDecodedCover {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 2, height: 2)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            color.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        return ExploreDecodedCover(image: image, source: .circle)
+    }
+
+    private func shows(_ cover: ExploreDecodedCover, in layer: CALayer) -> Bool {
+        if let contents = layer.contents as AnyObject?, contents === cover.image.cgImage { return true }
+        return (layer.sublayers ?? []).contains { shows(cover, in: $0) }
     }
 
     func testNewGenerationWithAFilterWaitsUntilTheTop() async throws {
@@ -1330,7 +1389,6 @@ final class ExploreModelTests: XCTestCase {
         feed.store([2: menu("b"), 3: menu("c")])
         try await waitUntil { model.hasPendingFeedUpdate }
         XCTAssertEqual(model.visibleCircles.map(\.id), [1, 2])
-        XCTAssertEqual(model.circleContentsRevision, 0)
 
         model.resultsDidMove(toTop: true)
         XCTAssertEqual(model.visibleCircles.map(\.id), [2, 3])
@@ -1411,7 +1469,6 @@ final class ExploreModelTests: XCTestCase {
         try await waitUntil { !model.hasPendingFeedUpdate }
 
         XCTAssertEqual(model.visibleCircles.map(\.id), [1])
-        XCTAssertEqual(model.circleContentsRevision, 0)
     }
 
     func testNewTagsWaitUntilTheTop() async throws {
@@ -1782,5 +1839,16 @@ private final class FeedStub {
         self.enrichments = enrichments
         generation += 1
         continuation.yield(generation)
+    }
+}
+
+private struct FeedGallery: View {
+    let model: ExploreModel
+
+    var body: some View {
+        ExploreGalleryCollection(
+            circles: model.visibleCircles, model: model, favoriteColorLabels: [:],
+            onSelect: { _ in }, onLongPress: { _ in }, headerLayoutVersion: 0
+        ) { EmptyView() }
     }
 }

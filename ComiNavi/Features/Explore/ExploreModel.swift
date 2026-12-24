@@ -542,9 +542,6 @@ final class ExploreModel {
     private(set) var selectedDay: Int
     private(set) var allCircles: [ExploreCircle] = []
     private(set) var visibleCircles: [ExploreCircle] = []
-    /// Goes up when circles that are already shown get other contents. The
-    /// gallery then draws its cards again in place.
-    private(set) var circleContentsRevision = 0
     private(set) var selectedDayCircleCount = 0
     private(set) var genreFacets: [ExploreGenreFacet] = []
     private(set) var tagFacets: [ExploreTagFacet] = []
@@ -916,7 +913,6 @@ final class ExploreModel {
         pendingFeed = nil
         allCircles = update.circles
         searchDocuments = update.searchDocuments
-        circleContentsRevision += 1
         if let search {
             // A search over the old texts must not replace this result.
             searchRevision += 1

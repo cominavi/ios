@@ -909,7 +909,6 @@ private struct ExploreGallery<Header: View>: View {
                 onSelect(circle)
             },
             onLongPress: { circleID in openLightbox(circleID: circleID) },
-            contentsRevision: model.circleContentsRevision,
             headerLayoutVersion: headerLayoutVersion,
             header: { header }
         )

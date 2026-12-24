@@ -19,8 +19,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
     let favoriteColorLabels: [BookmarkColor: String]
     let onSelect: (Int) -> Void
     let onLongPress: (Int) -> Void
-    /// Goes up when circles keep their places but get other contents.
-    let contentsRevision: Int
     let headerLayoutVersion: Int
     let header: Header
 
@@ -30,7 +28,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         favoriteColorLabels: [BookmarkColor: String],
         onSelect: @escaping (Int) -> Void,
         onLongPress: @escaping (Int) -> Void,
-        contentsRevision: Int,
         headerLayoutVersion: Int,
         @ViewBuilder header: () -> Header
     ) {
@@ -39,7 +36,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         self.favoriteColorLabels = favoriteColorLabels
         self.onSelect = onSelect
         self.onLongPress = onLongPress
-        self.contentsRevision = contentsRevision
         self.headerLayoutVersion = headerLayoutVersion
         self.header = header()
     }
@@ -144,7 +140,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         private var circles: [ExploreCircle]
         private var favoriteColorLabels: [BookmarkColor: String]
         private var needsDataReload = false
-        private var needsContentsUpdate = false
         private var needsVisibleReconfigure = false
         private var needsMetricsUpdate = false
         private var horizontalInset: CGFloat
@@ -337,9 +332,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             let headerChanged = parent.headerLayoutVersion != self.parent.headerLayoutVersion
             let labelsChanged = parent.favoriteColorLabels != favoriteColorLabels
             let circlesChanged = parent.circles.map(\.id) != circles.map(\.id)
-            if parent.contentsRevision != self.parent.contentsRevision {
-                needsContentsUpdate = true
-            }
             self.parent = parent
             if headerChanged {
                 needsMetricsUpdate = true
@@ -393,7 +385,6 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             }
             if needsDataReload {
                 needsDataReload = false
-                needsContentsUpdate = false
                 needsMetricsUpdate = false
                 needsVisibleReconfigure = false
                 circles = parent.circles
@@ -406,11 +397,14 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 scheduleNeighbourPrefetch()
                 return
             }
-            if needsContentsUpdate {
-                // Each card keeps its place, and its old cover until the new
-                // one is decoded.
-                needsContentsUpdate = false
-                circles = parent.circles
+            // The same circles in the same places, but a card can have a new
+            // item list. It keeps its old cover until the new one is decoded.
+            let cardsChanged = collectionView.indexPathsForVisibleItems.contains {
+                circles.indices.contains($0.item) && parent.circles.indices.contains($0.item)
+                    && circles[$0.item].enrichment != parent.circles[$0.item].enrichment
+            }
+            circles = parent.circles
+            if cardsChanged {
                 needsVisibleReconfigure = true
                 scheduleNeighbourPrefetch()
             }
