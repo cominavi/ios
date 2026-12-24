@@ -771,18 +771,20 @@ private final class ShinagakiPostFooter: UIView {
         // The link's glyph and gap cannot shrink; the date can all go.
         let linkFixed = link.fixedWidth
         let linkFirst = linkIdeal.width - linkFixed <= dateIdeal.width
-        var dateSize: CGSize
-        var linkSize: CGSize
+        let dateSize: CGSize
+        let linkSize: CGSize
+        let linkWidth: CGFloat
         if linkFirst {
-            linkSize = size(of: link, width: min(linkIdeal.width, available / 2))
+            linkWidth = min(linkIdeal.width, available / 2)
+            linkSize = size(of: link, width: linkWidth)
             dateSize = size(of: dateLabel, width: min(dateIdeal.width, available - linkSize.width))
         } else {
             dateSize = size(of: dateLabel, width: min(dateIdeal.width, available / 2))
-            linkSize = size(of: link, width: min(linkIdeal.width, available - dateSize.width))
+            linkWidth = min(linkIdeal.width, available - dateSize.width)
+            linkSize = size(of: link, width: linkWidth)
         }
         // First baselines on one line.
-        link.bounds = CGRect(origin: .zero, size: linkSize)
-        let linkBaseline = link.titleBaselineY
+        let linkBaseline = link.titleBaselineY(fitting: CGSize(width: linkWidth, height: .greatestFiniteMagnitude))
         let dateBaseline = dateLabel.font.ascender
         let shift = linkBaseline - dateBaseline
         let dateY = max(0, shift)
