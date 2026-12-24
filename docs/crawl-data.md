@@ -31,3 +31,23 @@ signal. Publication requires complete post provenance, exact
 Circle.ms provenance bound to the seed database digest. Shinagaki media stays
 at its HTTPS source and is cached by iOS instead of being copied into the
 application bundle.
+
+## Items read from the pictures
+
+Under the pictures of an item list post, circle details list the items that a
+model read from them: name, price, a New mark, the contents of a set and the
+bonuses. The labels come from the service, one post at a time
+(`GET /api/v2/events/{eventNumber}/posts/{postID}/shinagaki-analysis`), for
+every event that has an import, and are not bundled.
+
+- `ShinagakiAnalysisStore` asks only for the posts of the circle that is open,
+  keeps each answer in Application Support (`ShinagakiAnalyses`, at most 1,000
+  files) and asks again after five minutes with the `ETag`. Without a label,
+  after an error or without a network, the card shows what it has, or nothing.
+- `ShinagakiItemList` decides what is safe to show. An analysis, item or offer
+  under 0.75 confidence is left out; that is where the labeling pipeline asks
+  for a second review. An offer's `condition` is never shown, because in the
+  C108 labels it holds the model's own remarks.
+- `ComiNaviTests/Fixtures/shinagaki-analyses-c108-v1.json` has six real C108
+  answers. The scenario with `-cominavi-scenario-enrichment YES` has invented
+  ones for circle 9721.

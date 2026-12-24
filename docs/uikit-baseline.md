@@ -283,6 +283,9 @@ Mask `none` unless stated.
 | C30-circle-location-copied | after C03 | tap `circle-location-copy-button`; settle 0.3 s, cap 1.5 s (the checkmark fades in for 0.35 s and reverts after 2 s) | | |
 | C31-circle-loading | circle signed-in 9732, `-cominavi-ui-testing-circle-load hold` | — ; the spinner never settles, so the shot is taken at a 3 s cap (`settled: false`) | | |
 | C32-circle-cut-failed | circle signed-in 9732, `-cominavi-ui-testing-circle-load fail-image` | — | | |
+| C33-circle-item-list | after C18 | drag until `shinagaki-items-note-182000000000000001` (the end of the first post's items); settle 2 s | | yes |
+| C34-circle-item-list-folded | after C18 | drag until `shinagaki-items-note-182000000000000002` (thirty items, eight shown); settle 2 s | | yes |
+| C35-circle-item-list-unfolded | after C34 | tap `shinagaki-items-expand-*`, drag until it ("Show less") again; settle 2 s | | yes |
 
 ## Adding or changing a state
 
