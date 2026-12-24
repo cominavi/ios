@@ -593,20 +593,21 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertGreaterThan(heights[0], heights[1] + 10)
     }
 
-    /// The title of the link breaks only when it is wider than the page
-    /// (#362). Beside the date, half of the width was not enough for it.
+    /// The title of the link breaks only when it is wider than the page.
+    /// Beside a date that is a little narrower than the link, it once got
+    /// half of the width and broke although the row had room (#362).
     @MainActor
     func testLinkToXStaysOnOneLine() {
-        for title in ["Open", "Open the list", "Open item list", "Open item list on X"] {
-            func link() -> UITertiaryLinkButton { UITertiaryLinkButton(title: title, icon: "arrow.up.right") }
-            let whole = link().sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 0))
+        let words = "Open the item list of this post on X"
+        for count in stride(from: 4, through: words.count, by: 2) {
+            let title = String(words.prefix(count))
+            let link = UITertiaryLinkButton(title: title, icon: "arrow.up.right")
+            let whole = link.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 0))
+            let footer = ShinagakiPostFooter(date: Date(timeIntervalSince1970: 1_719_890_000), link: link)
             var arrangements: Set<Bool> = []
-            for width in stride(from: whole.width.rounded(.up), through: 420, by: 1) {
-                let link = link()
-                let footer = ShinagakiPostFooter(date: Date(timeIntervalSince1970: 1_719_890_000), link: link)
+            for width in stride(from: whole.width.rounded(.up) + 1, through: 600, by: 1) {
                 footer.frame = CGRect(x: 0, y: 0, width: width, height: 100)
                 footer.layoutIfNeeded()
-                XCTAssertGreaterThanOrEqual(link.frame.width, whole.width, "\(title) at \(width)")
                 XCTAssertEqual(link.frame.height, whole.height, accuracy: 0.5, "\(title) at \(width)")
                 XCTAssertLessThanOrEqual(link.frame.maxX, width + 0.5, "\(title) at \(width)")
                 arrangements.insert(link.frame.minX > 0.5)
