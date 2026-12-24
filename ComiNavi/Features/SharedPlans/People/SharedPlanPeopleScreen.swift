@@ -365,7 +365,7 @@ struct SharedPlanPeopleScreen: View {
         case let .remove(member):
             Button(role: .destructive) {
                 Task {
-                    await management.perform(
+                    await management.performConfirmed(
                         .revokeMember(userID: member.userID, displayName: member.displayName),
                         using: store
                     )
