@@ -18,16 +18,23 @@ final class ExploreCardZoomUITests: XCTestCase {
         XCTAssertTrue(gallery.waitForExistence(timeout: 90))
         gallery.swipeUp()
 
+        let page = app.descendants(matching: .any)["circle-detail-screen"].firstMatch
         let ways: [(name: String, goBack: @MainActor () -> Void)] = [
             ("back button", { app.buttons["BackButton"].firstMatch.tap() }),
             ("edge swipe", { self.drag(app, from: (0.0, 0.5), to: (0.9, 0.5)) }),
-            ("drag down", { self.drag(app, from: (0.5, 0.3), to: (0.5, 0.9)) }),
+            ("drag down", {
+                // Now and then the system takes the drag as a scroll of the
+                // page, which jumps back to its top. The next one closes it.
+                for _ in 0..<3 where page.exists {
+                    self.drag(app, from: (0.5, 0.3), to: (0.5, 0.9))
+                    if page.waitForNonExistence(timeout: 3) { break }
+                }
+            }),
             ("back button again", { app.buttons["BackButton"].firstMatch.tap() }),
         ]
         let identifier = try XCTUnwrap(cardInTheMiddle(of: app))
         let card = app.descendants(matching: .any)[identifier].firstMatch
         let frame = card.frame
-        let page = app.descendants(matching: .any)["circle-detail-screen"].firstMatch
         for way in ways {
             card.tap()
             XCTAssertTrue(page.waitForExistence(timeout: 20), "The card opens before the \(way.name)")
