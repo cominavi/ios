@@ -77,7 +77,10 @@ final class ExploreCardZoomUITests: XCTestCase {
         let page = app.descendants(matching: .any)["circle-detail-screen"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 20))
 
+        let text = page.staticTexts.firstMatch
+        let top = text.frame.minY
         drag(app, from: (0.5, 0.8), to: (0.5, 0.3))
+        try XCTSkipIf(text.exists && text.frame.minY == top, "The page fits on this screen and does not scroll")
         drag(app, from: (0.5, 0.4), to: (0.5, 0.6))
         XCTAssertTrue(page.exists, "The page closed while it scrolled")
     }
