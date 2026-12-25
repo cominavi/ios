@@ -188,6 +188,10 @@ final class ExploreGalleryCardView: UIView {
     /// The favorite badge's capsule; its text is part of the text bitmap.
     private var badgeLayer: ExploreGalleryStillLayer?
     private var content: ExploreGalleryCardContent?
+    /// Holds the cover while a circle page zooms out of it and back, which
+    /// takes a view (`takeCoverView`). The other cards do without it: UIKit
+    /// walks every view of a cell each time a zoom adds the cell.
+    private var coverView: ExploreCardCoverView?
     private var text: ExploreGalleryCardTextImage?
     private var textKey: String?
 
@@ -222,6 +226,9 @@ final class ExploreGalleryCardView: UIView {
     }
 
     func configure(with content: ExploreGalleryCardContent, textLater: Bool = false) {
+        if content.circle.id != self.content?.circle.id {
+            releaseCoverView()
+        }
         self.content = content
         artwork.configure(with: content)
         let spec = ExploreGalleryCardTextImage.Spec(content: content)
@@ -275,6 +282,49 @@ final class ExploreGalleryCardView: UIView {
         capsule.backgroundColor = badge.color.uiColor.resolvedColor(with: traits).cgColor
     }
 
+    /// Where the cover is in the card.
+    var coverFrame: CGRect {
+        CGRect(x: 0, y: 0, width: bounds.width, height: content?.artworkHeight ?? 0)
+    }
+
+    /// The cover as a view with its rounded corners, for the zoom of a
+    /// circle page. It stays the same view until `releaseCoverView`.
+    func takeCoverView() -> ExploreCardCoverView {
+        if let coverView { return coverView }
+        let view = ExploreCardCoverView(frame: coverFrame)
+        view.card = self
+        view.isUserInteractionEnabled = false
+        view.layer.cornerRadius = artwork.layer.cornerRadius
+        view.layer.cornerCurve = artwork.layer.cornerCurve
+        view.clipsToBounds = true
+        insertSubview(view, at: 0)
+        view.layer.addSublayer(artwork.layer)
+        coverView = view
+        placeCover()
+        return view
+    }
+
+    /// The card draws its cover itself again. The zoom hides the view it
+    /// took, so a view it left hidden goes with it.
+    func releaseCoverView() {
+        guard let coverView else { return }
+        self.coverView = nil
+        layer.insertSublayer(artwork.layer, at: 0)
+        coverView.removeFromSuperview()
+        placeCover()
+    }
+
+    private func placeCover() {
+        let frame = coverFrame
+        if let coverView {
+            coverView.bounds.size = frame.size
+            coverView.center = CGPoint(x: frame.midX, y: frame.midY)
+            artwork.layer.frame = coverView.bounds
+        } else {
+            artwork.layer.frame = frame
+        }
+    }
+
     private func makeBadgeLayer() -> ExploreGalleryStillLayer {
         let capsule = ExploreGalleryStillLayer()
         capsule.borderWidth = 0.5
@@ -287,7 +337,7 @@ final class ExploreGalleryCardView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let content else { return }
-        artwork.layer.frame = CGRect(x: 0, y: 0, width: bounds.width, height: content.artworkHeight)
+        placeCover()
         artwork.layOut()
         guard let text else { return }
         let top = content.artworkHeight + content.fonts.text.artworkToTextSpacing
