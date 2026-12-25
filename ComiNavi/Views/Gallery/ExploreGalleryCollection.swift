@@ -722,6 +722,8 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             guard !isZooming, let collectionView, let layout,
                   let item = circles.firstIndex(where: { $0.id == circleID })
             else { return nil }
+            // An update under the open page can still wait for its layout.
+            collectionView.layoutIfNeeded()
             let section = ExploreGalleryLayout.section(forColumns: layout.restColumns)
             guard let cell = collectionView.cellForItem(at: IndexPath(item: item, section: section))
                 as? ExploreGalleryCardCell

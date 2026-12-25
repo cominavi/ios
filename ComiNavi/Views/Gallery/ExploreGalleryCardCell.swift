@@ -180,7 +180,8 @@ final class ExploreGalleryCardCell: UICollectionViewCell {
 }
 
 /// A card: its cover, and under it the text block (pen name, title, space
-/// and favorite badge) as one bitmap. Everything inside the view is a layer.
+/// and favorite badge) as one bitmap. Everything inside the view is a layer,
+/// except the cover while a circle page zooms out of it (`takeCoverView`).
 @MainActor
 final class ExploreGalleryCardView: UIView {
     let artwork = ExploreGalleryArtwork()
@@ -309,6 +310,7 @@ final class ExploreGalleryCardView: UIView {
     func releaseCoverView() {
         guard let coverView else { return }
         self.coverView = nil
+        coverView.card = nil
         layer.insertSublayer(artwork.layer, at: 0)
         coverView.removeFromSuperview()
         placeCover()

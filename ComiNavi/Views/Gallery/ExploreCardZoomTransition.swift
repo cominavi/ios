@@ -13,7 +13,7 @@ protocol ExploreCardZoomGallery: AnyObject {
 /// Holds a card's cover while a circle page zooms out of it and back. The
 /// card draws its cover with layers, and the zoom takes a view.
 final class ExploreCardCoverView: UIView {
-    /// The card the cover goes back to.
+    /// The card the cover goes back to. Nil once it has gone back.
     weak var card: ExploreGalleryCardView?
     /// The last page that took the cover. A page that is still going away
     /// when its circle opens again does not give the new page's cover back.
@@ -40,11 +40,20 @@ extension View {
 private struct ExploreCardZoomModifier: ViewModifier {
     let source: ExploreCardZoomSource
     let circleID: Int
+    /// Decided once, when the page is made: another answer later would build
+    /// the open page again.
+    @State private var isFromCard: Bool
     @Namespace private var namespace
+
+    init(source: ExploreCardZoomSource, circleID: Int) {
+        self.source = source
+        self.circleID = circleID
+        _isFromCard = State(initialValue: source.openedCircleID == circleID)
+    }
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if source.openedCircleID == circleID {
+        if isFromCard {
             content
                 .background {
                     ExploreCardZoomTransition(source: source, circleID: circleID)
@@ -75,6 +84,11 @@ private struct ExploreCardZoomTransition: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: ExploreCardZoomViewController, context: Context) {
         controller.setTransitionOfPage()
+    }
+
+    /// SwiftUI can take the page away without a `viewDidDisappear`.
+    static func dismantleUIViewController(_ controller: ExploreCardZoomViewController, coordinator: ()) {
+        controller.giveCoverBack()
     }
 }
 
@@ -134,7 +148,7 @@ final class ExploreCardZoomViewController: UIViewController {
         return taken
     }
 
-    private func giveCoverBack() {
+    fileprivate func giveCoverBack() {
         guard let cover, cover.page === self else { return }
         self.cover = nil
         cover.card?.releaseCoverView()

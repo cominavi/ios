@@ -94,13 +94,15 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
 
     /// A feed update can move the card, or take it away, under the open page.
     func testThePageGoesBackWhenTheListChangedUnderIt() async throws {
-        for changed in [Array(circles(1...4).reversed()), circles(2...4)] {
+        for (changed, isInList) in [(Array(circles(1...4).reversed()), true), (circles(2...4), false)] {
             let screen = Screen(circles: circles(1...4))
             let window = try await show(screen)
             defer { window.isHidden = true }
             screen.open(1)
             try await waitUntil { screen.pageHasAppeared }
 
+            let asked = AskedGallery(try XCTUnwrap(screen.source.gallery))
+            screen.source.gallery = asked
             screen.circles = changed
             screen.selected = nil
             try await waitUntil { navigation(in: window)?.viewControllers.count == 1 }
@@ -109,7 +111,33 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
                     && firstCardIDs(in: window, count: 1) == [changed[0].id]
                     && everyCardDrawsItsCover(in: window)
             }
+            XCTAssertFalse(asked.answers.isEmpty)
+            XCTAssertTrue(asked.answers.allSatisfy { $0 == isInList }, "\(asked.answers)")
         }
+    }
+
+    /// SwiftUI can update the page while it is open, and must not put its
+    /// own zoom, which has no card, back on it.
+    func testThePageKeepsItsCardWhenItsAppearanceChanges() async throws {
+        let screen = Screen(circles: circles(1...4))
+        let window = try await show(screen)
+        defer { window.isHidden = true }
+        screen.open(1)
+        try await waitUntil { screen.pageHasAppeared && navigation(in: window)?.transitionCoordinator == nil }
+        let page = try XCTUnwrap(navigation(in: window)?.topViewController)
+        let transition = page.preferredTransition
+
+        window.overrideUserInterfaceStyle = .dark
+        window.frame = CGRect(x: 0, y: 0, width: 874, height: 402)
+        window.layoutIfNeeded()
+        try await waitUntil { page.traitCollection.userInterfaceStyle == .dark && page.view.bounds.width > 402 }
+        XCTAssertTrue(page.preferredTransition === transition)
+
+        let asked = AskedGallery(try XCTUnwrap(screen.source.gallery))
+        screen.source.gallery = asked
+        screen.selected = nil
+        try await waitUntil { navigation(in: window)?.viewControllers.count == 1 }
+        XCTAssertEqual(asked.answers.first, true)
     }
 
     /// The way back can start before the page has finished to open.
@@ -134,7 +162,7 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
         let window = try await show(screen)
         defer { window.isHidden = true }
 
-        screen.selected = 1
+        screen.selected = screen.circles[0]
         try await waitUntil { screen.pageHasAppeared }
         XCTAssertNil(navigation(in: window)?.topViewController?.preferredTransition)
         XCTAssertFalse(screen.coverWasTakenWhenThePageAppeared)
@@ -219,12 +247,29 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
     }
 }
 
+/// Passes each question on, and keeps if the card was there.
+@MainActor
+private final class AskedGallery: ExploreCardZoomGallery {
+    private let gallery: any ExploreCardZoomGallery
+    private(set) var answers: [Bool] = []
+
+    init(_ gallery: any ExploreCardZoomGallery) {
+        self.gallery = gallery
+    }
+
+    func takeCover(ofCircle circleID: Int) -> ExploreCardCoverView? {
+        let cover = gallery.takeCover(ofCircle: circleID)
+        answers.append(cover != nil)
+        return cover
+    }
+}
+
 /// Explore's navigation around the real gallery, with an empty page.
 @MainActor
 @Observable
 private final class Screen {
     var circles: [ExploreCircle]
-    var selected: Int?
+    var selected: ExploreCircle?
     let model: ExploreModel
     let source = ExploreCardZoomSource()
     var pageHasAppeared = false
@@ -237,7 +282,7 @@ private final class Screen {
 
     func open(_ id: Int) {
         source.openedCircleID = id
-        selected = id
+        selected = circles.first { $0.id == id }
     }
 }
 
@@ -251,12 +296,12 @@ private struct ScreenView: View {
                 onSelect: { screen.open($0) }, onLongPress: { _ in },
                 zoomSource: screen.source, headerLayoutVersion: 0
             ) { EmptyView() }
-                .navigationDestination(item: $screen.selected) { id in
+                .exploreCircleDestination(selection: $screen.selected) { circle in
                     Page { cover in
                         screen.coverWasTakenWhenThePageAppeared = cover
                         screen.pageHasAppeared = true
                     }
-                    .zoomsOutOfExploreCard(screen.source, circleID: id)
+                    .zoomsOutOfExploreCard(screen.source, circleID: circle.id)
                 }
         }
     }

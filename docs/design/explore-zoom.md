@@ -28,7 +28,14 @@ How the Explore gallery's pinch zoom and scrolling behave. The bar is the Photos
 - When it lifts, the scale and the position across carry on without a jump. The height glides like a scroll view's deceleration. A glide whose projection runs past an end slows down until it reaches the end, runs past it by the speed it has left, and comes back to rest on it once. With Reduce Motion it stops at the end.
 - At rest, a touch that moved more than 10 pt or had two fingers at any point never opens a card.
 
-## 4. Budgets
+## 4. Circle page
+
+- A tap on a card pushes its circle page with the system zoom, out of the card's cover. Each way back zooms into the same card.
+- The gallery finds the card by its circle at the start of each transition. A card that is off the screen, or gone from the list, gives no source, and the system zooms without one. During a pinch or its settle no card is a source.
+- Until the page is gone, a tap in the gallery or in the list opens nothing.
+- The list layout, tag pages, the map and the long press do not zoom.
+
+## 5. Budgets
 
 - Begin frames and pinch frames: under 8.33 ms of main-thread CPU at normal host load.
 - Release and release+1 frames: under the release CPU limit.
