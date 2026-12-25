@@ -32,23 +32,39 @@ final class ExploreCardZoomSource {
 extension View {
     /// Opens this page of a navigation stack with the system zoom out of the
     /// card that was tapped, when it was opened from the gallery.
-    @ViewBuilder
     func zoomsOutOfExploreCard(_ source: ExploreCardZoomSource, circleID: Int) -> some View {
+        modifier(ExploreCardZoomModifier(source: source, circleID: circleID))
+    }
+}
+
+private struct ExploreCardZoomModifier: ViewModifier {
+    let source: ExploreCardZoomSource
+    let circleID: Int
+    @Namespace private var namespace
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
         if source.openedCircleID == circleID {
-            background {
-                ExploreCardZoomTransition(source: source, circleID: circleID)
-                    .frame(width: 0, height: 0)
-                    .accessibilityHidden(true)
-            }
+            content
+                .background {
+                    ExploreCardZoomTransition(source: source, circleID: circleID)
+                        .frame(width: 0, height: 0)
+                        .accessibilityHidden(true)
+                }
+                // SwiftUI puts a zoom on the controller before it pushes it,
+                // and UIKit picks the kind of transition then. The view above
+                // is made after that, and gives the zoom its source. Alone it
+                // is too late: the page slides in and a drag down does not
+                // close it.
+                .navigationTransition(.zoom(sourceID: circleID, in: namespace))
         } else {
-            self
+            content
         }
     }
 }
 
-/// Sets the zoom on the controller SwiftUI pushes for the page around it.
-/// `navigationTransition(.zoom)` needs a SwiftUI source view, and the
-/// gallery's cards are UIKit cells.
+/// Zooms the page around it out of a card of the gallery. SwiftUI's own zoom
+/// takes only a SwiftUI source view, and the gallery's cards are UIKit cells.
 private struct ExploreCardZoomTransition: UIViewControllerRepresentable {
     let source: ExploreCardZoomSource
     let circleID: Int

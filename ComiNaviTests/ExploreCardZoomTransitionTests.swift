@@ -74,7 +74,7 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
     // MARK: The page that a navigation stack pushes
 
     /// The zoom has to be on the pushed controller before the push starts:
-    /// set later, the page slides in and only the way back zooms.
+    /// set later, the page slides in.
     func testThePageAsksForItsCardBeforeItAppearsAndGivesTheCoverBack() async throws {
         let screen = Screen(circles: circles(1...4))
         let window = try await show(screen)
