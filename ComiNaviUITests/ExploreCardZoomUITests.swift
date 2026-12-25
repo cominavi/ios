@@ -38,6 +38,29 @@ final class ExploreCardZoomUITests: XCTestCase {
         }
     }
 
+    /// A swipe that stops halfway keeps the page open, and the gallery
+    /// under it opens nothing.
+    @MainActor
+    func testASwipeThatStopsKeepsThePage() throws {
+        let app = launchExplore()
+        let identifier = try XCTUnwrap(cardInTheMiddle(of: app))
+        let card = app.descendants(matching: .any)[identifier].firstMatch
+        card.tap()
+        let page = app.descendants(matching: .any)["circle-detail-screen"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 20))
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(
+            forDuration: 0.05,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.5
+        )
+        XCTAssertTrue(page.exists)
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(card.isHittable)
+    }
+
     /// A drag up and then down on a page that is not at its top scrolls it.
     @MainActor
     func testADragDownInTheMiddleOfThePageScrollsIt() throws {

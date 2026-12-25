@@ -92,6 +92,43 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
         try await waitUntil { card.artwork.layer.superlayer === card.layer }
     }
 
+    /// A feed update can move the card, or take it away, under the open page.
+    func testThePageGoesBackWhenTheListChangedUnderIt() async throws {
+        for changed in [Array(circles(1...4).reversed()), circles(2...4)] {
+            let screen = Screen(circles: circles(1...4))
+            let window = try await show(screen)
+            defer { window.isHidden = true }
+            screen.open(1)
+            try await waitUntil { screen.pageHasAppeared }
+
+            screen.circles = changed
+            screen.selected = nil
+            try await waitUntil { navigation(in: window)?.viewControllers.count == 1 }
+            try await waitUntil {
+                navigation(in: window)?.transitionCoordinator == nil
+                    && firstCardIDs(in: window, count: 1) == [changed[0].id]
+                    && everyCardDrawsItsCover(in: window)
+            }
+        }
+    }
+
+    /// The way back can start before the page has finished to open.
+    func testAPageThatClosesWhileItOpensLeavesEveryCoverInItsCard() async throws {
+        let screen = Screen(circles: circles(1...4))
+        let window = try await show(screen)
+        defer { window.isHidden = true }
+
+        for id in [1, 2, 1] {
+            screen.open(id)
+            try await waitUntil { navigation(in: window)?.viewControllers.count == 2 }
+            screen.selected = nil
+            try await waitUntil { navigation(in: window)?.viewControllers.count == 1 }
+        }
+        try await waitUntil {
+            navigation(in: window)?.transitionCoordinator == nil && everyCardDrawsItsCover(in: window)
+        }
+    }
+
     func testAPageThatNoCardOpenedPushesAsBefore() async throws {
         let screen = Screen(circles: circles(1...4))
         let window = try await show(screen)
@@ -146,6 +183,11 @@ final class ExploreCardZoomTransitionTests: XCTestCase {
 
     private func cell(ofCircle id: Int, in window: UIWindow) -> ExploreGalleryCardCell? {
         shownCells(in: window).first { $0.accessibilityIdentifier == "explore-gallery-circle-\(id)" }
+    }
+
+    private func everyCardDrawsItsCover(in window: UIWindow) -> Bool {
+        let cards = shownCells(in: window).map(\.card)
+        return !cards.isEmpty && cards.allSatisfy { $0.artwork.layer.superlayer === $0.layer }
     }
 
     private func firstCardIDs(in window: UIWindow, count: Int) -> [Int] {
