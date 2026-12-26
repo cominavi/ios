@@ -101,7 +101,7 @@ Build a new binary without the Profile Test Build tools, replace the current App
 [bundle exec] fastlane ios upload_screenshots
 ```
 
-Replace the App Store screenshots of a version (app_version:1.0.2) with AppStore/Screenshots/ja; the version must be editable
+Replace the App Store screenshots of a version (app_version:1.0.3) with AppStore/Screenshots/ja; the version must be editable
 
 ### ios upload_metadata
 
