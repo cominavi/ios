@@ -265,17 +265,9 @@ struct CominaviCatalogSource: CatalogSource {
             eventNumber: installed.catalog.comiketNo,
             main: database,
             image: database,
-            enrichment: CatalogResourceLocator.url(
-                named: "crawl-c\(installed.catalog.comiketNo)-shinagaki.json"
-            ).map {
-                CatalogEnrichmentConfiguration(
-                    resourceURL: $0,
-                    ocrSearchResourceURL: CatalogResourceLocator.url(
-                        named: "crawl-c\(installed.catalog.comiketNo)-ocr-search.json"
-                    ),
-                    isRequired: false
-                )
-            },
+            enrichment: CatalogEnrichmentConfiguration.bundled(
+                eventNumber: installed.catalog.comiketNo
+            ),
             tagCatalogPayloadSHA256: installed.catalog.sourceMainSHA256,
             allowsBookmarkSync: true,
             // The public Comiket number is not a Circle.ms provider event ID.

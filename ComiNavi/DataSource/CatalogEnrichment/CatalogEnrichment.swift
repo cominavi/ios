@@ -14,6 +14,32 @@ struct CatalogEnrichmentConfiguration: Equatable, Sendable {
         self.ocrSearchResourceURL = ocrSearchResourceURL
         self.isRequired = isRequired
     }
+
+    static func bundled(
+        eventNumber: Int,
+        resourceDirectory: URL? = nil
+    ) -> CatalogEnrichmentConfiguration? {
+        let shinagakiURL = CatalogResourceLocator.url(
+            named: "crawl-c\(eventNumber)-shinagaki.json.xz",
+            resourceDirectory: resourceDirectory
+        ) ?? CatalogResourceLocator.url(
+            named: "crawl-c\(eventNumber)-shinagaki.json",
+            resourceDirectory: resourceDirectory
+        )
+        return shinagakiURL.map {
+            CatalogEnrichmentConfiguration(
+                resourceURL: $0,
+                ocrSearchResourceURL: CatalogResourceLocator.url(
+                    named: "crawl-c\(eventNumber)-ocr-search.json.xz",
+                    resourceDirectory: resourceDirectory
+                ) ?? CatalogResourceLocator.url(
+                    named: "crawl-c\(eventNumber)-ocr-search.json",
+                    resourceDirectory: resourceDirectory
+                ),
+                isRequired: false
+            )
+        }
+    }
 }
 
 enum CatalogConfidence: String, Codable, CaseIterable, Sendable {
@@ -136,7 +162,7 @@ struct CatalogShinagakiPost: Identifiable, Hashable, Sendable {
     let id: String
     let postURL: URL
     let text: String
-    let ocrSearchText: String?
+    fileprivate(set) var ocrSearchText: String?
     let createdAt: Date?
     let authorHandle: String
     let authorName: String?
@@ -228,6 +254,22 @@ struct CatalogCircleEnrichment: Equatable, Sendable {
             result.posts[index].media.removeAll { !listed.contains($0.url) }
         }
         return result
+    }
+
+    func applyingOCRSearchText(_ ocrByPostID: [String: String]) -> CatalogCircleEnrichment {
+        guard !ocrByPostID.isEmpty, !posts.isEmpty else { return self }
+        var result = self
+        var changed = false
+        for index in result.posts.indices {
+            let post = result.posts[index]
+            guard post.ocrSearchText == nil,
+                  post.media.contains(where: { $0.url != post.postURL }),
+                  let text = ocrByPostID[post.id]?.nilIfBlank
+            else { continue }
+            result.posts[index].ocrSearchText = text
+            changed = true
+        }
+        return changed ? result : self
     }
 
     var tagLabels: [String] {
@@ -414,9 +456,12 @@ struct CatalogEnrichmentIndex: Sendable {
         data: Data,
         ocrSearchTextByPostID: [String: String] = [:]
     ) throws {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let sourcePosts = try decoder.decode([CollectorPost].self, from: data)
+        let sourcePosts = try autoreleasepool {
+            let jsonData = try CatalogEnrichmentArchive.decodeJSONData(data)
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            return try decoder.decode([CollectorPost].self, from: jsonData)
+        }
 
         var postsByPublicCircleID: [Int: [CatalogShinagakiPost]] = [:]
         var postsBySeedCircleID: [Int: [CatalogShinagakiPost]] = [:]
@@ -590,6 +635,7 @@ actor CatalogEnrichmentStore {
     private let resourceURL: URL
     private let ocrSearchResourceURL: URL?
     private var loadedIndex: CatalogEnrichmentIndex?
+    private var loadedOCRSearchText: [String: String]?
 
     init(resourceURL: URL, ocrSearchResourceURL: URL? = nil) {
         self.resourceURL = resourceURL
@@ -598,6 +644,19 @@ actor CatalogEnrichmentStore {
 
     func prepare() throws {
         _ = try index()
+    }
+
+    func prepareOCRSearchText() {
+        _ = ocrSearchTexts()
+    }
+
+    func ocrSearchTexts() -> [String: String] {
+        if let loadedOCRSearchText {
+            return loadedOCRSearchText
+        }
+        let loaded = loadOCRSearchText()
+        loadedOCRSearchText = loaded
+        return loaded
     }
 
     func details(
@@ -625,7 +684,7 @@ actor CatalogEnrichmentStore {
         let data = try Data(contentsOf: resourceURL, options: .mappedIfSafe)
         let index = try CatalogEnrichmentIndex(
             data: data,
-            ocrSearchTextByPostID: loadOCRSearchText()
+            ocrSearchTextByPostID: ocrSearchTexts()
         )
         loadedIndex = index
         return index
@@ -635,11 +694,14 @@ actor CatalogEnrichmentStore {
         guard let ocrSearchResourceURL else { return [:] }
 
         do {
-            let data = try Data(contentsOf: ocrSearchResourceURL, options: .mappedIfSafe)
-            let sidecar = try JSONDecoder.catalogEnrichment.decode(
-                CatalogOCRSearchSidecar.self,
-                from: data
-            )
+            let rawData = try Data(contentsOf: ocrSearchResourceURL, options: .mappedIfSafe)
+            let sidecar = try autoreleasepool {
+                let data = try CatalogEnrichmentArchive.decodeJSONData(rawData)
+                return try JSONDecoder.catalogEnrichment.decode(
+                    CatalogOCRSearchSidecar.self,
+                    from: data
+                )
+            }
             guard sidecar.schemaVersion == 1 else {
                 throw CatalogOCRSearchSidecarError.unsupportedSchemaVersion(
                     sidecar.schemaVersion
@@ -654,6 +716,21 @@ actor CatalogEnrichmentStore {
         } catch {
             NSLog("Ignoring invalid OCR search sidecar: %@", error.localizedDescription)
             return [:]
+        }
+    }
+}
+
+private enum CatalogEnrichmentArchive {
+    private static let xzMagic: [UInt8] = [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00]
+
+    static func decodeJSONData(_ data: Data) throws -> Data {
+        guard data.count >= xzMagic.count,
+              data.prefix(xzMagic.count).elementsEqual(xzMagic)
+        else {
+            return data
+        }
+        return try autoreleasepool {
+            try (data as NSData).decompressed(using: .lzma) as Data
         }
     }
 }

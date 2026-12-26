@@ -368,13 +368,20 @@ final class CirclemsDataSource {
         try Task.checkCancellation()
         if let enrichmentStore {
             self.readiness = .initializing(state: String(localized: "Preparing updates…"))
-            do {
-                try await enrichmentStore.prepare()
-            } catch {
-                if enrichmentIsRequired {
-                    throw error
+            let hasRealtime = await realtimeStore?.hasStoredSnapshot(
+                eventNumber: Int(comiketId) ?? 0
+            ) ?? false
+            if hasRealtime && !enrichmentIsRequired {
+                await enrichmentStore.prepareOCRSearchText()
+            } else {
+                do {
+                    try await enrichmentStore.prepare()
+                } catch {
+                    if enrichmentIsRequired {
+                        throw error
+                    }
+                    NSLog("Optional catalog enrichment could not be loaded: \(error)")
                 }
-                NSLog("Optional catalog enrichment could not be loaded: \(error)")
             }
         }
         try Task.checkCancellation()
@@ -1235,21 +1242,16 @@ final class CirclemsDataSource {
                 arguments: [comiketNumber, circleID]
             )
         }
-        let bundledEnrichment: CatalogCircleEnrichment?
-        if let enrichmentStore {
-            bundledEnrichment = try? await enrichmentStore.details(
-                circleID: circleID,
-                publicCircleID: extensionRecord?.WCId
-            )
-        } else {
-            bundledEnrichment = nil
-        }
         var realtimeEnrichment: CatalogCircleEnrichment?
+        var hasRealtimeSnapshot = false
         if let realtimeStore, let publicCircleID = extensionRecord?.WCId {
             try? await realtimeStore.refresh(
                 eventNumber: comiketNumber,
                 expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
                 behavior: .staleWhileRevalidate
+            )
+            hasRealtimeSnapshot = await realtimeStore.hasStoredSnapshot(
+                eventNumber: comiketNumber
             )
             realtimeEnrichment = await realtimeStore.enrichment(
                 eventNumber: comiketNumber,
@@ -1257,10 +1259,25 @@ final class CirclemsDataSource {
                 expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256
             )
         }
-        let enrichment = if let bundledEnrichment {
-            bundledEnrichment.merging(realtimeEnrichment)
+        let enrichment: CatalogCircleEnrichment?
+        if hasRealtimeSnapshot {
+            let ocrByPostID = await enrichmentStore?.ocrSearchTexts() ?? [:]
+            enrichment = realtimeEnrichment?.applyingOCRSearchText(ocrByPostID)
         } else {
-            realtimeEnrichment
+            let bundledEnrichment: CatalogCircleEnrichment?
+            if let enrichmentStore {
+                bundledEnrichment = try? await enrichmentStore.details(
+                    circleID: circleID,
+                    publicCircleID: extensionRecord?.WCId
+                )
+            } else {
+                bundledEnrichment = nil
+            }
+            enrichment = if let bundledEnrichment {
+                bundledEnrichment.merging(realtimeEnrichment)
+            } else {
+                realtimeEnrichment
+            }
         }
         let details = CatalogCircleDetails(
             extensionRecord: extensionRecord,
@@ -1316,11 +1333,6 @@ final class CirclemsDataSource {
             Dictionary(uniqueKeysWithValues: extensions.map { ($0.id, $0.WCId) })
         }.value
         var result: [Int: CatalogCircleEnrichment] = [:]
-        if let enrichmentStore {
-            result = (try? await enrichmentStore.all(
-                publicCircleIDsByCircleID: publicCircleIDsByCircleID
-            )) ?? [:]
-        }
         if let realtimeStore {
             let eventNumber = Int(comiketId) ?? 0
             if refreshesFeed {
@@ -1330,18 +1342,43 @@ final class CirclemsDataSource {
                     behavior: .staleWhileRevalidate
                 )
             }
+            let hasRealtimeSnapshot = await realtimeStore.hasStoredSnapshot(
+                eventNumber: eventNumber
+            )
             let realtimeByPublicID = await realtimeStore.enrichments(
                 eventNumber: eventNumber,
                 expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256
             )
-            result = await Task.detached(priority: .userInitiated) { [bundledByCircleID = result] in
-                var merged = bundledByCircleID
-                for (circleID, publicCircleID) in publicCircleIDsByCircleID {
-                    guard let realtime = realtimeByPublicID[publicCircleID] else { continue }
-                    merged[circleID] = merged[circleID]?.merging(realtime) ?? realtime
+            if hasRealtimeSnapshot {
+                let ocrByPostID = await enrichmentStore?.ocrSearchTexts() ?? [:]
+                result = await Task.detached(priority: .userInitiated) {
+                    var authoritative: [Int: CatalogCircleEnrichment] = [:]
+                    for (circleID, publicCircleID) in publicCircleIDsByCircleID {
+                        guard let realtime = realtimeByPublicID[publicCircleID] else { continue }
+                        authoritative[circleID] = realtime.applyingOCRSearchText(ocrByPostID)
+                    }
+                    return authoritative
+                }.value
+            } else {
+                var bundled: [Int: CatalogCircleEnrichment] = [:]
+                if let enrichmentStore {
+                    bundled = (try? await enrichmentStore.all(
+                        publicCircleIDsByCircleID: publicCircleIDsByCircleID
+                    )) ?? [:]
                 }
-                return merged
-            }.value
+                result = await Task.detached(priority: .userInitiated) { [bundledByCircleID = bundled] in
+                    var merged = bundledByCircleID
+                    for (circleID, publicCircleID) in publicCircleIDsByCircleID {
+                        guard let realtime = realtimeByPublicID[publicCircleID] else { continue }
+                        merged[circleID] = merged[circleID]?.merging(realtime) ?? realtime
+                    }
+                    return merged
+                }.value
+            }
+        } else if let enrichmentStore {
+            result = (try? await enrichmentStore.all(
+                publicCircleIDsByCircleID: publicCircleIDsByCircleID
+            )) ?? [:]
         }
         #if DEBUG
             return await ScenarioEnrichment.decorate(result, comiketNumber: Int(comiketId) ?? 0)

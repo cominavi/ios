@@ -147,19 +147,44 @@ run_success_case() {
         fail "$1 should have passed"
     fi
 
-    if [ ! -f "${case_destination}/crawl-c108-shinagaki.json" ]; then
-        fail "$1 did not stage crawl-c108-shinagaki.json"
+    if [ ! -f "${case_destination}/crawl-c108-shinagaki.json.xz" ]; then
+        fail "$1 did not stage crawl-c108-shinagaki.json.xz"
     fi
-    if ! cmp -s "${case_enrichment}" \
-        "${case_destination}/crawl-c108-shinagaki.json"; then
-        fail "$1 rewrote the validated Shinagaki catalog"
+    if [ -e "${case_destination}/crawl-c108-shinagaki.json" ]; then
+        fail "$1 left uncompressed crawl-c108-shinagaki.json"
     fi
-    if ! jq -e '
+    if [ -e "${case_destination}/crawl-c108-ocr-search.json" ]; then
+        fail "$1 left uncompressed crawl-c108-ocr-search.json"
+    fi
+    if ! python3 -c 'import lzma, sys; sys.stdout.buffer.write(lzma.decompress(sys.stdin.buffer.read()))' \
+        <"${case_destination}/crawl-c108-shinagaki.json.xz" \
+        | jq -S . >"${case_root}/decompressed-shinagaki.json"; then
+        fail "$1 could not decompress crawl-c108-shinagaki.json.xz"
+    fi
+    if ! jq -e '[.. | objects | keys[] | select(ascii_downcase | contains("provenance"))] | length == 0' \
+        "${case_root}/decompressed-shinagaki.json" >/dev/null; then
+        fail "$1 leaked provenance fields into published crawl-c108-shinagaki.json.xz"
+    fi
+    jq -S '
+        map(
+            del(.provenance, .providerRelationships, .enrichment) |
+            if has("matched_circles") then .matched_circles |= map(del(.provenance)) else . end |
+            if has("attendance_targets") then .attendance_targets |= map(del(.provenance)) else . end |
+            if (.attendance | type) == "object" then .attendance |= del(.provenance) else . end
+        )
+    ' "${case_enrichment}" >"${case_root}/expected-shinagaki.json"
+    if ! cmp -s "${case_root}/expected-shinagaki.json" \
+        "${case_root}/decompressed-shinagaki.json"; then
+        fail "$1 rewrote non-provenance fields in the validated Shinagaki catalog"
+    fi
+    if ! python3 -c 'import lzma, sys; sys.stdout.buffer.write(lzma.decompress(sys.stdin.buffer.read()))' \
+        <"${case_destination}/crawl-c108-ocr-search.json.xz" \
+        | jq -e '
         .schema_version == 1 and
         .minimum_confidence == 0.8 and
         .posts["test-post"] == "高信頼OCRテキスト" and
         (.posts["test-post"] | contains("低信頼OCRテキスト") | not)
-    ' "${case_destination}/crawl-c108-ocr-search.json" >/dev/null; then
+    ' >/dev/null; then
         fail "$1 did not publish only high-confidence OCR search text"
     fi
     echo "PASS: $1"
@@ -181,11 +206,11 @@ run_failure_case() {
         fail "$1 emitted the wrong validation error"
     fi
 
-    if [ -e "${case_destination}/crawl-c108-shinagaki.json" ]; then
-        fail "$1 published crawl-c108-shinagaki.json after validation failed"
+    if [ -e "${case_destination}/crawl-c108-shinagaki.json" ] || [ -e "${case_destination}/crawl-c108-shinagaki.json.xz" ]; then
+        fail "$1 published crawl-c108-shinagaki after validation failed"
     fi
-    if [ -e "${case_destination}/crawl-c108-ocr-search.json" ]; then
-        fail "$1 published crawl-c108-ocr-search.json after validation failed"
+    if [ -e "${case_destination}/crawl-c108-ocr-search.json" ] || [ -e "${case_destination}/crawl-c108-ocr-search.json.xz" ]; then
+        fail "$1 published crawl-c108-ocr-search after validation failed"
     fi
     echo "PASS: $1"
 }
@@ -313,11 +338,13 @@ run_attendance_success_case() {
         sed -n '1,120p' "${case_stderr}" >&2
         fail "${case_name} should have published reportable attendance"
     fi
-    if ! jq -e '
+    if ! python3 -c 'import lzma, sys; sys.stdout.buffer.write(lzma.decompress(sys.stdin.buffer.read()))' \
+        <"${case_destination}/crawl-c108-shinagaki.json.xz" \
+        | jq -e '
         .[0].tweet_id == "2083911737565450341" and
         (.[0].matched_circles | length == 0) and
         (.[0].attendance_targets | length == 2)
-    ' "${case_destination}/crawl-c108-shinagaki.json" >/dev/null; then
+    ' >/dev/null; then
         fail "${case_name} did not preserve attendance targets without menu matches"
     fi
     echo "PASS: ${case_name}"
@@ -487,5 +514,100 @@ run_failure_case \
     "${schema_error}" \
     catalog \
     '108:100'
+
+run_from_snapshot_case() {
+    case_name=$1
+    case_root="${fixture_root}/${case_name}"
+    case_project="${case_root}/ios"
+    case_snapshot="${case_root}/preview.json"
+    case_ocr="${case_root}/enrichment.json"
+    case_destination="${case_project}/ComiNavi/Resources/CrawlCatalogs/C109"
+
+    mkdir -p "${case_project}/Scripts"
+    cp "${script_under_test}" "${case_project}/Scripts/prepare-crawl-catalog.sh"
+    chmod +x "${case_project}/Scripts/prepare-crawl-catalog.sh"
+
+    jq -n '
+        {
+            baseRevision: "none",
+            snapshot: {
+                eventNumber: 109,
+                events: [
+                    {
+                        eventKey: "snapshot:109:post-image:shinagaki:v1",
+                        sourceRevision: 1,
+                        updateKind: "shinagaki_published",
+                        stateKind: "shinagaki",
+                        stateValue: "post-image",
+                        confidence: "high",
+                        post: {
+                            id: "post-image",
+                            url: "https://x.com/circle_a/status/post-image",
+                            text: "menu with image",
+                            occurredAt: "2026-12-20T10:00:00+00:00",
+                            author: {handle: "circle_a", name: "Circle A"},
+                            media: [{type: "photo", url: "https://pbs.twimg.com/media/a.jpg"}]
+                        },
+                        circles: [{comiketNo: 109, wcID: 24000001}]
+                    },
+                    {
+                        eventKey: "snapshot:109:post-held:shinagaki:v1",
+                        sourceRevision: 1,
+                        updateKind: "shinagaki_published",
+                        stateKind: "shinagaki",
+                        stateValue: "post-held",
+                        confidence: "high",
+                        post: {
+                            id: "post-held",
+                            url: "https://x.com/circle_b/status/post-held",
+                            text: "menu with held picture",
+                            occurredAt: "2026-12-20T11:00:00+00:00",
+                            author: {handle: "circle_b", name: "Circle B"},
+                            media: [{type: "video", url: "https://x.com/circle_b/status/post-held"}]
+                        },
+                        circles: [{comiketNo: 109, wcID: 24000002}]
+                    }
+                ]
+            }
+        }
+    ' >"${case_snapshot}"
+
+    jq -n '
+        {
+            posts: [
+                {
+                    tweetId: "post-image",
+                    ocr: [{lines: [{rawText: "OK_OCR", confidence: 0.91}, {rawText: "LOW_OCR", confidence: 0.70}]}]
+                },
+                {
+                    tweetId: "post-held",
+                    ocr: [{lines: [{rawText: "HELD_OCR", confidence: 0.95}]}]
+                }
+            ]
+        }
+    ' >"${case_ocr}"
+
+    if ! "${case_project}/Scripts/prepare-crawl-catalog.sh" \
+        --from-snapshot "${case_snapshot}" "${case_ocr}" \
+        >"${case_root}/stdout.txt" 2>"${case_root}/stderr.txt"; then
+        sed -n '1,120p' "${case_root}/stderr.txt" >&2
+        fail "${case_name} should have succeeded"
+    fi
+
+    if ! python3 -c 'import lzma, sys; sys.stdout.buffer.write(lzma.decompress(sys.stdin.buffer.read()))' \
+        <"${case_destination}/crawl-c109-shinagaki.json.xz" \
+        | jq -e 'length == 2 and ([.. | objects | keys[] | select(ascii_downcase | contains("provenance"))] | length == 0)' >/dev/null; then
+        fail "${case_name} shinagaki archive invalid or contains provenance"
+    fi
+    if ! python3 -c 'import lzma, sys; sys.stdout.buffer.write(lzma.decompress(sys.stdin.buffer.read()))' \
+        <"${case_destination}/crawl-c109-ocr-search.json.xz" \
+        | jq -e '.posts["post-image"] == "OK_OCR" and (.posts | has("post-held") | not)' >/dev/null; then
+        fail "${case_name} OCR sidecar leaked held-picture text or low-confidence text"
+    fi
+    echo "PASS: ${case_name}"
+}
+
+run_from_snapshot_case \
+    snapshot_strips_provenance_and_held_ocr
 
 echo 'All prepare-crawl-catalog publication invariant tests passed.'

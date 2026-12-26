@@ -172,18 +172,7 @@ struct CirclemsCatalogSource: CatalogSource {
                 digest: response.response.md5.imagedb1UrlSsl,
                 origin: .remote(imageURL)
             ),
-            enrichment: CatalogResourceLocator.url(
-                named: "crawl-c\(event.number)-shinagaki.json"
-            )
-            .map {
-                CatalogEnrichmentConfiguration(
-                    resourceURL: $0,
-                    ocrSearchResourceURL: CatalogResourceLocator.url(
-                        named: "crawl-c\(event.number)-ocr-search.json"
-                    ),
-                    isRequired: false
-                )
-            },
+            enrichment: CatalogEnrichmentConfiguration.bundled(eventNumber: event.number),
             allowsBookmarkSync: true,
             allowsRemoteMetadata: true,
             // Provider mirroring remains opt-in after an explicit import/link

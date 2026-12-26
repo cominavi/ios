@@ -1,34 +1,46 @@
 # Crawl enrichment integration
 
-ComiNavi has one C108 catalog authority: the database downloaded from
-Circle.ms. Collector output is bundled only as optional social and shinagaki
-enrichment for the matching event.
+ComiNavi has one catalog authority for each event: the database downloaded
+from Circle.ms or ComiNavi. Collector output is bundled only as an optional
+offline fallback for the matching event (currently C109), stripped of all
+provenance metadata and XZ-compressed. Once the device stores a server realtime
+snapshot for the event, the server snapshot becomes authoritative and only
+matching OCR search text (for non-held media) is backfilled from the bundled
+sidecar.
 
 | Mode | Catalog and placement | Circle artwork | Tags | Social and shinagaki |
 | --- | --- | --- | --- | --- |
-| Circle.ms | Live, authoritative database selected from the Circle.ms event API | Live Circle.ms image database | Circle.ms query API | Bundled crawl enrichment when the event matches |
+| Circle.ms | Live, authoritative database selected from the Circle.ms event API | Live Circle.ms image database | Circle.ms query API | Bundled crawl enrichment when the event matches and no server snapshot is stored |
 | Demo data | Frozen C104 Circle.ms-format database for debug and staging | Bundled C104 image database | None | None |
 
-There is no standalone crawl-data catalog mode and no bundled C108 placement or
+There is no standalone crawl-data catalog mode and no bundled C109 placement or
 image database. Matches join the live `ComiketCircleExtend` rows by `WCId`,
 which remains stable across Web Catalog database revisions. A crawl match that
 cannot resolve through that public identifier is omitted rather than attached
 to a mutable local circle ID.
 
-Refresh the bundled enrichment after running the collector:
+Refresh the bundled enrichment from a verified published snapshot:
+
+```sh
+Scripts/prepare-crawl-catalog.sh --from-snapshot <preview.json> <enrichment.json>
+```
+
+Or validate and package a raw collector export against its authoritative seed
+database:
 
 ```sh
 Scripts/prepare-crawl-catalog.sh
 ```
 
-The script validates the compact export against the collector's authoritative
-C108 seed database before publishing `crawl-c108-shinagaki.json` alongside the
-compact `crawl-c108-ocr-search.json` search sidecar. The sidecar includes text
-from the collector enrichment archive only when the individual OCR line has at
-least 0.80 confidence. The app uses that text only as a low-weight local search
-signal. Publication requires complete post provenance, exact
-`(comiket_no, circle_id, wc_id)` resolution, unique WCId ownership, and
-Circle.ms provenance bound to the seed database digest. Shinagaki media stays
+The script publishes XZ-compressed `crawl-c109-shinagaki.json.xz` alongside
+the compact `crawl-c109-ocr-search.json.xz` search sidecar. In raw export
+mode, all pre-publication provenance, `providerRelationships`, unique WCId
+ownership, and `(comiket_no, circle_id, wc_id)` checks run before stripping.
+All `provenance`, `providerRelationships`, and `enrichment` fields are
+removed from the bundled files before compression. The OCR sidecar includes
+text only when the individual OCR line has at least 0.80 confidence and (in
+`--from-snapshot` mode) only for posts that still have non-held media. The app
+uses that text only as a low-weight local search signal. Shinagaki media stays
 at its HTTPS source and is cached by iOS instead of being copied into the
 application bundle.
 

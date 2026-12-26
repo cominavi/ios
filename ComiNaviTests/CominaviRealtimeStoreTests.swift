@@ -458,6 +458,31 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         XCTAssertEqual(afterTheLimit, 2)
     }
 
+    func testHasStoredSnapshotBecomesTrueAfterServerPublication() async throws {
+        let client = RealtimeFetchingStub(pages: [
+            CominaviRealtimeUpdatePage(
+                updates: [],
+                hasMore: false,
+                publicationRevision: String(repeating: "a", count: 64),
+                publicationGeneration: 1,
+                publicationCursor: 0,
+                resetRequired: true
+            ),
+        ])
+        let store = CominaviRealtimeStore(
+            client: client,
+            cacheStore: InMemoryRealtimeCacheStore()
+        )
+
+        let before = await store.hasStoredSnapshot(eventNumber: 108)
+        XCTAssertFalse(before)
+
+        try await store.refresh(eventNumber: 108, minimumInterval: 0)
+
+        let after = await store.hasStoredSnapshot(eventNumber: 108)
+        XCTAssertTrue(after)
+    }
+
     func testBackgroundRefreshDoesNotWaitForNetworkWithoutDiskSnapshot() async throws {
         let client = ControlledRealtimeFetchingStub()
         let store = CominaviRealtimeStore(

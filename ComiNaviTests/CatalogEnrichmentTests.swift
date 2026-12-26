@@ -505,4 +505,55 @@ final class CatalogEnrichmentTests: XCTestCase {
             "A legacy match may use the seed ID only when no stable public ID exists."
         )
     }
+
+    func testApplyingOCRSearchTextSkipsHeldTextOnlyMedia() {
+        let postURL = URL(string: "https://x.com/example/status/held")!
+        let heldPost = CatalogShinagakiPost(
+            id: "held",
+            postURL: postURL,
+            text: "held",
+            createdAt: nil,
+            authorHandle: "example",
+            authorName: nil,
+            authorBio: nil,
+            authorProfileImageURL: nil,
+            media: [CatalogShinagakiMedia(kind: .video, url: postURL, previewURL: nil)],
+            tags: [],
+            postConfidence: .high,
+            placementConfidence: .high,
+            matchScore: 100,
+            matchReasons: []
+        )
+        let imagePost = CatalogShinagakiPost(
+            id: "image",
+            postURL: URL(string: "https://x.com/example/status/image")!,
+            text: "image",
+            createdAt: nil,
+            authorHandle: "example",
+            authorName: nil,
+            authorBio: nil,
+            authorProfileImageURL: nil,
+            media: [
+                CatalogShinagakiMedia(
+                    kind: .photo,
+                    url: URL(string: "https://pbs.twimg.com/media/a.jpg")!,
+                    previewURL: nil
+                ),
+            ],
+            tags: [],
+            postConfidence: .high,
+            placementConfidence: .high,
+            matchScore: 100,
+            matchReasons: []
+        )
+        let enrichment = CatalogCircleEnrichment(posts: [heldPost, imagePost])
+
+        let updated = enrichment.applyingOCRSearchText([
+            "held": "should stay excluded",
+            "image": "画像テキスト",
+        ])
+
+        XCTAssertNil(updated.posts[0].ocrSearchText)
+        XCTAssertEqual(updated.posts[1].ocrSearchText, "画像テキスト")
+    }
 }

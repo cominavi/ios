@@ -279,9 +279,9 @@ final class CatalogLibraryTests: XCTestCase {
     func testCirclemsSourceUsesBundledCrawlDataAsOptionalEnrichment() async throws {
         let service = CatalogServiceStub(
             eventListResponse: eventListResponse(
-                events: [.init(eventID: 230, eventNumber: 108)],
-                latestEventID: 230,
-                latestEventNumber: 108
+                events: [.init(eventID: 232, eventNumber: 109)],
+                latestEventID: 232,
+                latestEventNumber: 109
             ),
             catalogBaseResponse: .init(
                 response: .init(
@@ -293,18 +293,19 @@ final class CatalogLibraryTests: XCTestCase {
                         textdbSqlite3UrlSsl: "main-digest",
                         imagedb1UrlSsl: "image-digest"
                     ),
-                    updatedate: "2026-07-27"
+                    updatedate: "2026-12-26"
                 ),
                 status: "success"
             )
         )
 
         let configuration = try await CirclemsCatalogSource(service: service).configuration(
-            for: .init(id: 230, number: 108)
+            for: .init(id: 232, number: 109)
         )
 
         let enrichment = try XCTUnwrap(configuration.enrichment)
-        XCTAssertEqual(enrichment.resourceURL.lastPathComponent, "crawl-c108-shinagaki.json")
+        XCTAssertEqual(enrichment.resourceURL.lastPathComponent, "crawl-c109-shinagaki.json.xz")
+        XCTAssertEqual(enrichment.ocrSearchResourceURL?.lastPathComponent, "crawl-c109-ocr-search.json.xz")
         XCTAssertFalse(enrichment.isRequired)
         XCTAssertTrue(configuration.allowsBookmarkSync)
         XCTAssertTrue(configuration.allowsRemoteMetadata)
@@ -313,25 +314,20 @@ final class CatalogLibraryTests: XCTestCase {
         let index = try CatalogEnrichmentIndex(
             data: Data(contentsOf: enrichment.resourceURL)
         )
-        // The bundled archive grows whenever the crawler publishes a newer snapshot.
-        // Guard against accidental truncation without pinning the test to one crawl run.
-        XCTAssertGreaterThanOrEqual(index.selectedPostCount, 1_699)
-        XCTAssertGreaterThanOrEqual(index.mappedPostCount, 1_483)
-        let correctedMapping = try XCTUnwrap(
-            index.enrichment(circleID: 22_000, publicCircleID: 23_005_830)
+        // Guard against accidental truncation without pinning the test to one snapshot run.
+        XCTAssertGreaterThanOrEqual(index.selectedPostCount, 7_000)
+        XCTAssertGreaterThanOrEqual(index.mappedPublicCircleCount, 7_000)
+        let store = CatalogEnrichmentStore(
+            resourceURL: enrichment.resourceURL,
+            ocrSearchResourceURL: enrichment.ocrSearchResourceURL
         )
-        XCTAssertTrue(
-            correctedMapping.posts.contains { $0.id == "2085317159560060995" },
-            "The quoted/reposted Shinagaki regression must remain attached to ShiraLand."
-        )
-        let staleTarget = index.enrichment(
-            circleID: 8_957,
-            publicCircleID: 23_011_889
-        )
-        XCTAssertFalse(
-            staleTarget?.posts.contains { $0.id == "2085317159560060995" } ?? false,
-            "The corrected publication must not restore the stale Blue civet target."
-        )
+        try await store.prepare()
+        let ocrTexts = await store.ocrSearchTexts()
+        XCTAssertGreaterThanOrEqual(ocrTexts.count, 5_000)
+        let rawSampleDetails = try await store.details(circleID: 0, publicCircleID: 24_007_195)
+        let sampleDetails = try XCTUnwrap(rawSampleDetails)
+        XCTAssertTrue(sampleDetails.posts.allSatisfy { $0.provenance.isEmpty && $0.matchedCircleProvenance.isEmpty })
+        XCTAssertTrue(sampleDetails.attendanceClaims.allSatisfy { $0.provenance.isEmpty && $0.matchedCircleProvenance.isEmpty })
     }
 
     func testDemoSourceReturnsDirectLocalDatabaseConfiguration() async throws {
