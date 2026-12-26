@@ -461,6 +461,17 @@ final class CominaviRealtimeStoreTests: XCTestCase {
     func testHasStoredSnapshotBecomesTrueAfterServerPublication() async throws {
         let client = RealtimeFetchingStub(pages: [
             CominaviRealtimeUpdatePage(
+                updates: [
+                    try update(
+                        cursor: 1,
+                        stateKind: "inventory",
+                        stateValue: "sold_out",
+                        occurredAt: "2026-08-15T03:00:00Z"
+                    ),
+                ],
+                hasMore: false
+            ),
+            CominaviRealtimeUpdatePage(
                 updates: [],
                 hasMore: false,
                 publicationRevision: String(repeating: "a", count: 64),
@@ -478,7 +489,11 @@ final class CominaviRealtimeStoreTests: XCTestCase {
         XCTAssertFalse(before)
 
         try await store.refresh(eventNumber: 108, minimumInterval: 0)
+        let afterGenerationZero = await store.hasStoredSnapshot(eventNumber: 108)
+        XCTAssertFalse(afterGenerationZero)
 
+        try await store.refresh(eventNumber: 108, minimumInterval: 0)
+        await store.waitForRevalidation(eventNumber: 108)
         let after = await store.hasStoredSnapshot(eventNumber: 108)
         XCTAssertTrue(after)
     }

@@ -810,10 +810,17 @@ final class CatalogLibraryTests: XCTestCase {
         let beforeCircle2 = await dataSource.getCircleDetails(circleID: 2)
         XCTAssertEqual(beforeCircle2.enrichment?.posts.first?.ocrSearchText, "OCR_BACKFILL")
 
+        // Subscribe before the publication commits, matching CircleDetailView and ExploreModel.
+        let rawGenerations = await dataSource.storedFeedGenerations()
+        let generations = try XCTUnwrap(rawGenerations)
+        var generationIterator = generations.makeAsyncIterator()
+
         // Once the server commits a snapshot, it becomes sole authority and only OCR is backfilled.
         await realtimeStore.waitForRevalidation(eventNumber: 104)
         await realtimeClient.enable()
         try await realtimeStore.refresh(eventNumber: 104, minimumInterval: 0)
+        let committedGeneration = await generationIterator.next()
+        XCTAssertEqual(committedGeneration, 1)
 
         let afterAll = await dataSource.getCircleEnrichments(refreshesFeed: false)
         XCTAssertNil(afterAll[1])
