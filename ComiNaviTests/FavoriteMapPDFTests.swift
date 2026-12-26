@@ -58,6 +58,17 @@ final class FavoriteMapPDFTests: XCTestCase {
         print("FAVORITE_MAP_PDF_QA=\(previewURL.path)")
     }
 
+    func testRendererRunsOffMainActor() async throws {
+        let document = fixtureDocument(circleCount: 24)
+        let expectedPageCount = FavoriteMapPDFRenderer.pages(for: document).count
+        let data = await Task.detached(priority: .userInitiated) {
+            FavoriteMapPDFRenderer.render(document)
+        }.value
+        let provider = try XCTUnwrap(CGDataProvider(data: data as CFData))
+        let pdf = try XCTUnwrap(CGPDFDocument(provider))
+        XCTAssertEqual(pdf.numberOfPages, expectedPageCount)
+    }
+
     func testMemoOnlyAndPendingDeletionNeverEnterExport() async throws {
         let store = InMemoryUserPlanStore()
         try await store.upsert([

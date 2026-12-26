@@ -294,7 +294,6 @@ enum FavoriteMapPDFLoader {
     }
 }
 
-@MainActor
 enum FavoriteMapPDFRenderer {
     static let pageSize = CGSize(width: 841.89, height: 595.28)
 
@@ -903,13 +902,18 @@ struct FavoriteMapPDFScreen: View {
                 return
             }
 
-            let data = FavoriteMapPDFRenderer.render(document)
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent(
-                    "ComiNavi-C\(document.eventNumber)-Favorite-Map.pdf",
-                    isDirectory: false
-                )
-            try data.write(to: url, options: .atomic)
+            let url = try await Task.detached(priority: .userInitiated) {
+                try Task.checkCancellation()
+                let data = FavoriteMapPDFRenderer.render(document)
+                try Task.checkCancellation()
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent(
+                        "ComiNavi-C\(document.eventNumber)-Favorite-Map.pdf",
+                        isDirectory: false
+                    )
+                try data.write(to: url, options: .atomic)
+                return url
+            }.value
             try Task.checkCancellation()
             phase = .loaded(document, url)
         } catch is CancellationError {
