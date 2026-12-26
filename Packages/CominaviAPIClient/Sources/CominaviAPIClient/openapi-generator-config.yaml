@@ -3,3 +3,48 @@ generate:
   - client
 accessModifier: public
 namingStrategy: idiomatic
+filter:
+  operations:
+    - acceptSharedPlanInvitation
+    - archiveSharedPlan
+    - authenticateWithApple
+    - authenticateWithGoogle
+    - completeCirclemsAuthentication
+    - completeCirclemsIdentityLink
+    - createSharedPlan
+    - createSharedPlanInvitation
+    - deleteCurrentUserAccount
+    - disablePushDevice
+    - getCatalogManifest
+    - getCurrentUserProfile
+    - getFavoriteSnapshot
+    - getSharedPlan
+    - getSharedPlanSyncSnapshot
+    - getUserAvatar
+    - importXFollowings
+    - issueAppleAuthenticationEntryGrant
+    - issueGoogleAuthenticationEntryGrant
+    - listCatalogs
+    - listCirclemsFavoriteImport
+    - listNotifications
+    - listRealtimeUpdates
+    - listSharedPlanInvitations
+    - listSharedPlanMembers
+    - listSharedPlans
+    - logoutAuthenticationSession
+    - markNotificationRead
+    - previewSharedPlanInvitation
+    - refreshAuthenticationSession
+    - registerPushDevice
+    - reinstateSharedPlanMember
+    - removeCurrentUserAvatar
+    - replaceCurrentUserAvatar
+    - replaceFavoriteSnapshot
+    - revokeSharedPlanInvitation
+    - revokeSharedPlanMember
+    - startCirclemsAuthentication
+    - startCirclemsIdentityLink
+    - syncCirclemsFavorites
+    - transferSharedPlanOwnership
+    - updateCurrentUserProfile
+    - updateSharedPlan
