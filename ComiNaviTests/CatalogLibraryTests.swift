@@ -670,6 +670,163 @@ final class CatalogLibraryTests: XCTestCase {
         XCTAssertTrue(library.dataSource === originalDataSource)
     }
 
+    func testRealtimeSnapshotReplacesBundledEnrichmentAndBackfillsOCR() async throws {
+        let baseConfiguration = try await bundledDemoCatalogSource().configuration(
+            for: DemoCatalogSource.c104
+        )
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cominavi-authority-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let shinagakiJSON = """
+        [
+          {
+            "tweet_id": "revoked-post",
+            "tweet_url": "https://x.com/circle_one/status/revoked-post",
+            "text": "old bundled post",
+            "created_at": "2026-08-01T10:00:00Z",
+            "author_handle": "circle_one",
+            "media": [{"kind": "photo", "url": "https://pbs.twimg.com/media/revoked.jpg"}],
+            "post_confidence": "high",
+            "placement_confidence": "high",
+            "matched_circles": [{"comiket_no": 104, "circle_id": 1, "wc_id": 19006830, "score": 100, "reasons": []}]
+          },
+          {
+            "tweet_id": "active-post",
+            "tweet_url": "https://x.com/circle_two/status/active-post",
+            "text": "still active post",
+            "created_at": "2026-08-01T11:00:00Z",
+            "author_handle": "circle_two",
+            "media": [{"kind": "photo", "url": "https://pbs.twimg.com/media/active.jpg"}],
+            "post_confidence": "high",
+            "placement_confidence": "high",
+            "matched_circles": [{"comiket_no": 104, "circle_id": 2, "wc_id": 19016910, "score": 100, "reasons": []}]
+          }
+        ]
+        """
+        let ocrJSON = """
+        {
+          "schema_version": 1,
+          "minimum_confidence": 0.8,
+          "posts": {
+            "active-post": "OCR_BACKFILL",
+            "revoked-post": "REVOKED_OCR"
+          }
+        }
+        """
+        try Data(shinagakiJSON.utf8).write(
+            to: directory.appendingPathComponent("crawl-c104-shinagaki.json")
+        )
+        try Data(ocrJSON.utf8).write(
+            to: directory.appendingPathComponent("crawl-c104-ocr-search.json")
+        )
+        let enrichmentConfig = try XCTUnwrap(
+            CatalogEnrichmentConfiguration.bundled(eventNumber: 104, resourceDirectory: directory)
+        )
+        let configuration = CatalogDataSourceConfiguration(
+            eventID: baseConfiguration.eventID,
+            eventNumber: baseConfiguration.eventNumber,
+            main: baseConfiguration.main,
+            image: baseConfiguration.image,
+            enrichment: enrichmentConfig,
+            allowsBookmarkSync: true,
+            allowsRemoteMetadata: false
+        )
+
+        let activeUpdate = CominaviRealtimeUpdate(
+            cursor: 1,
+            eventKey: "snapshot:104:active-post:shinagaki:v1",
+            updateKind: "shinagaki_published",
+            stateKind: "shinagaki",
+            stateValue: "active-post",
+            confidence: .high,
+            occurredAt: Date(timeIntervalSince1970: 1_785_582_000),
+            sourceRevision: 1,
+            post: .init(
+                id: "active-post",
+                url: URL(string: "https://x.com/circle_two/status/active-post"),
+                text: "still active post",
+                author: .init(
+                    xUserID: nil,
+                    handle: "circle_two",
+                    name: "Circle Two",
+                    profileImageURL: nil
+                ),
+                media: [
+                    .init(
+                        key: "m1",
+                        type: "photo",
+                        role: "post_image",
+                        url: URL(string: "https://pbs.twimg.com/media/active.jpg")!,
+                        previewURL: nil
+                    ),
+                ]
+            ),
+            circles: [
+                .init(
+                    eventNumber: 104,
+                    wcID: 19_016_910,
+                    circleID: 2,
+                    circleName: "Circle Two",
+                    day: 1,
+                    areaName: nil,
+                    blockName: nil,
+                    spaceNo: nil,
+                    spaceNoSub: nil,
+                    location: nil
+                ),
+            ]
+        )
+        let realtimeClient = AuthoritySwitchRealtimeClientStub(
+            page: CominaviRealtimeUpdatePage(
+                updates: [activeUpdate],
+                hasMore: false,
+                publicationRevision: String(repeating: "b", count: 64),
+                publicationGeneration: 1,
+                publicationCursor: 0,
+                resetRequired: true
+            )
+        )
+        let realtimeStore = CominaviRealtimeStore(
+            client: realtimeClient,
+            cacheStore: NoopRealtimeCacheStore(),
+            retryDelays: []
+        )
+        let dataSource = CirclemsDataSource(
+            configuration: configuration,
+            realtimeStore: realtimeStore
+        )
+        try await dataSource.waitUntilReady()
+
+        // Before the server snapshot commits, bundled fallback enrichment is returned.
+        let beforeAll = await dataSource.getCircleEnrichments(refreshesFeed: false)
+        XCTAssertEqual(beforeAll[1]?.posts.map(\.id), ["revoked-post"])
+        XCTAssertEqual(beforeAll[2]?.posts.map(\.id), ["active-post"])
+        XCTAssertEqual(beforeAll[2]?.posts.first?.ocrSearchText, "OCR_BACKFILL")
+
+        let beforeCircle1 = await dataSource.getCircleDetails(circleID: 1)
+        XCTAssertEqual(beforeCircle1.enrichment?.posts.map(\.id), ["revoked-post"])
+        let beforeCircle2 = await dataSource.getCircleDetails(circleID: 2)
+        XCTAssertEqual(beforeCircle2.enrichment?.posts.first?.ocrSearchText, "OCR_BACKFILL")
+
+        // Once the server commits a snapshot, it becomes sole authority and only OCR is backfilled.
+        await realtimeStore.waitForRevalidation(eventNumber: 104)
+        await realtimeClient.enable()
+        try await realtimeStore.refresh(eventNumber: 104, minimumInterval: 0)
+
+        let afterAll = await dataSource.getCircleEnrichments(refreshesFeed: false)
+        XCTAssertNil(afterAll[1])
+        XCTAssertEqual(afterAll[2]?.posts.map(\.id), ["active-post"])
+        XCTAssertEqual(afterAll[2]?.posts.first?.ocrSearchText, "OCR_BACKFILL")
+
+        let afterCircle1 = await dataSource.getCircleDetails(circleID: 1)
+        XCTAssertNil(afterCircle1.enrichment)
+        let afterCircle2 = await dataSource.getCircleDetails(circleID: 2)
+        XCTAssertEqual(afterCircle2.enrichment?.posts.map(\.id), ["active-post"])
+        XCTAssertEqual(afterCircle2.enrichment?.posts.first?.ocrSearchText, "OCR_BACKFILL")
+    }
+
     private func isolatedDefaults() -> (defaults: UserDefaults, suiteName: String) {
         let suiteName = "net.cominavi.tests.catalog-library.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -936,5 +1093,40 @@ private struct CatalogSourceStub: CatalogSource {
     ) async throws -> CatalogDataSourceConfiguration {
         await recorder.recordConfiguration(eventID: event.id)
         throw CatalogServiceStubError.metadataUnavailable
+    }
+}
+
+private actor AuthoritySwitchRealtimeClientStub: CominaviRealtimeFetching {
+    private let page: CominaviRealtimeUpdatePage
+    private var enabled = false
+
+    init(page: CominaviRealtimeUpdatePage) {
+        self.page = page
+    }
+
+    func enable() {
+        enabled = true
+    }
+
+    func realtimeUpdates(
+        eventNumber: Int,
+        afterCursor: Int,
+        publicationRevision: String,
+        tagRevision: String?
+    ) async throws -> CominaviRealtimeUpdatePage {
+        guard enabled else { throw URLError(.notConnectedToInternet) }
+        return page
+    }
+}
+
+private actor NoopRealtimeCacheStore: CominaviRealtimeCachePersisting {
+    private var dataByEvent: [Int: Data] = [:]
+
+    func load(eventNumber: Int) async throws -> Data? {
+        dataByEvent[eventNumber]
+    }
+
+    func save(_ data: Data, eventNumber: Int) async throws {
+        dataByEvent[eventNumber] = data
     }
 }
