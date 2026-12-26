@@ -895,7 +895,10 @@ actor CominaviRealtimeStore {
         }
         try overlay.validate()
         guard overlay.catalogPayloadSHA256 == expectedCatalogPayloadSHA256 else {
-            throw CominaviServiceError.invalidResponse
+            // The service and this iPhone can have different versions of the
+            // catalog. The tags wait for the same version, the updates do not.
+            current = nil
+            return
         }
 
         let currentRevision = current?.revision ?? CominaviCircleTagOverlay.absentRevision
