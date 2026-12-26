@@ -252,43 +252,15 @@ struct CircleDetailView: View {
                 await loadCircleAddress()
             }
             .task(id: circle.id) {
-                let loadedDetails = await withTaskGroup(
-                    of: (Int, CatalogCircleDetails).self,
-                    returning: [Int: CatalogCircleDetails].self
-                ) { group in
-                    for member in circles {
-                        group.addTask { [dataSource] in
-                            (member.id, await dataSource.getCircleDetails(circleID: member.id))
-                        }
-                    }
-                    var result: [Int: CatalogCircleDetails] = [:]
-                    for await (circleID, detail) in group { result[circleID] = detail }
-                    return result
+                // Subscribe before the first read so a publication that commits
+                // while details load still replaces any bundled fallback.
+                let feedGenerations = await dataSource.storedFeedGenerations()
+                await loadCircleDetails(includePlan: true)
+                guard let feedGenerations else { return }
+                for await _ in feedGenerations {
+                    guard !Task.isCancelled else { return }
+                    await loadCircleDetails(includePlan: false)
                 }
-                let primaryDetails = loadedDetails[circle.id]
-                extensionsByCircleID = loadedDetails.compactMapValues(\.extensionRecord)
-                let enrichments = loadedDetails.values.compactMap(\.enrichment)
-                // Before the posts show, so a stored list is there from the
-                // first frame and nothing moves.
-                itemLists = await ShinagakiAnalysisStore.shared.storedLists(
-                    eventNumber: circle.comiketNo,
-                    postIDs: enrichments.flatMap(\.posts).map(\.id)
-                )
-                details = CatalogCircleDetails(
-                    extensionRecord: primaryDetails?.extensionRecord,
-                    enrichment: enrichments.isEmpty
-                        ? nil
-                        : CatalogCircleEnrichment(
-                            posts: uniquePosts(enrichments.flatMap(\.posts)),
-                            attendanceClaims: enrichments.flatMap(\.attendanceClaims),
-                            tags: enrichments.flatMap(\.tags)
-                        )
-                )
-                await planModel.load(publicCircleIDsByCatalogID: loadedDetails.reduce(into: [:]) {
-                    if let publicCircleID = $1.value.extensionRecord?.WCId {
-                        $0[$1.key] = publicCircleID
-                    }
-                })
             }
             .task(id: shinagakiPosts.map(\.id)) {
                 for post in shinagakiPosts {
@@ -484,6 +456,50 @@ struct CircleDetailView: View {
 
             AppData.sharedLocationInbox.receive(url: sharedLocation.url)
         }
+    }
+
+    private func loadCircleDetails(includePlan: Bool) async {
+        let loadedDetails = await withTaskGroup(
+            of: (Int, CatalogCircleDetails).self,
+            returning: [Int: CatalogCircleDetails].self
+        ) { group in
+            for member in circles {
+                group.addTask { [dataSource] in
+                    (member.id, await dataSource.getCircleDetails(circleID: member.id))
+                }
+            }
+            var result: [Int: CatalogCircleDetails] = [:]
+            for await (circleID, detail) in group { result[circleID] = detail }
+            return result
+        }
+        guard !Task.isCancelled else { return }
+        let primaryDetails = loadedDetails[circle.id]
+        extensionsByCircleID = loadedDetails.compactMapValues(\.extensionRecord)
+        let enrichments = loadedDetails.values.compactMap(\.enrichment)
+        // Before the posts show, so a stored list is there from the
+        // first frame and nothing moves.
+        let loadedLists = await ShinagakiAnalysisStore.shared.storedLists(
+            eventNumber: circle.comiketNo,
+            postIDs: enrichments.flatMap(\.posts).map(\.id)
+        )
+        guard !Task.isCancelled else { return }
+        itemLists = loadedLists
+        details = CatalogCircleDetails(
+            extensionRecord: primaryDetails?.extensionRecord,
+            enrichment: enrichments.isEmpty
+                ? nil
+                : CatalogCircleEnrichment(
+                    posts: uniquePosts(enrichments.flatMap(\.posts)),
+                    attendanceClaims: enrichments.flatMap(\.attendanceClaims),
+                    tags: enrichments.flatMap(\.tags)
+                )
+        )
+        guard includePlan else { return }
+        await planModel.load(publicCircleIDsByCatalogID: loadedDetails.reduce(into: [:]) {
+            if let publicCircleID = $1.value.extensionRecord?.WCId {
+                $0[$1.key] = publicCircleID
+            }
+        })
     }
 
     private func loadCircleAddress() async {

@@ -285,16 +285,7 @@ actor CominaviRealtimeStore {
 
     func hasStoredSnapshot(eventNumber: Int) async -> Bool {
         await loadCacheIfNeeded(eventNumber: eventNumber)
-        if let generation = publicationGenerationByEvent[eventNumber], generation > 0 {
-            return true
-        }
-        if let cursor = lastCursorByEvent[eventNumber], cursor > 0 {
-            return true
-        }
-        if let heads = headsByEvent[eventNumber], !heads.isEmpty {
-            return true
-        }
-        return false
+        return (publicationGenerationByEvent[eventNumber] ?? 0) > 0
     }
 
     private func startRevalidation(
