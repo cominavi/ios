@@ -26,7 +26,6 @@ PACKAGES = [
     ("GRDB", "GRDB.swift", "https://github.com/groue/GRDB.swift"),
     ("GTMAppAuth", "GTMAppAuth", "https://github.com/google/GTMAppAuth"),
     ("GTMSessionFetcher", "gtm-session-fetcher", "https://github.com/google/gtm-session-fetcher"),
-    ("GzipSwift", "GzipSwift", "https://github.com/1024jp/GzipSwift"),
     ("Interop for Google SDKs", "interop-ios-for-google-sdks", "https://github.com/google/interop-ios-for-google-sdks"),
     ("Kingfisher", "Kingfisher", "https://github.com/onevcat/Kingfisher"),
     ("MapLibre Native", "maplibre-gl-native-distribution", "https://github.com/maplibre/maplibre-native"),
@@ -39,7 +38,6 @@ PACKAGES = [
     ("Swift Numerics", "swift-numerics", "https://github.com/apple/swift-numerics"),
     ("Swift OpenAPI Runtime", "swift-openapi-runtime", "https://github.com/apple/swift-openapi-runtime"),
     ("Swift OpenAPI URLSession", "swift-openapi-urlsession", "https://github.com/apple/swift-openapi-urlsession"),
-    ("SwifterSwift", "SwifterSwift", "https://github.com/SwifterSwift/SwifterSwift"),
     ("Toast", "toast-swift", "https://github.com/BastiaanJansen/toast-swift"),
 ]
 

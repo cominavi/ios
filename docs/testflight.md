@@ -11,7 +11,7 @@ client secret is stored in the `cominavi.net` Worker and used there for code and
 refresh-token exchange. The App Review demo catalog can be unlocked by tapping
 the ComiNavi logo ten times on the initial sign-in screen. Its SQLite fixtures
 are excluded from the app; the compressed sample catalog downloads on demand
-from the public ComiNavi service. The optional C108 crawl enrichment remains
+from the public ComiNavi service. The optional C109 crawl enrichment remains
 available to the live Circle.ms catalog; there is no standalone crawl catalog
 mode.
 
