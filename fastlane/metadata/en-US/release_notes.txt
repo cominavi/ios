@@ -1,6 +1,6 @@
 - Explore: refreshes the item list feed when returning from the background and removes withdrawn images immediately.
 - Explore: favorite circles and open circle details directly from the item list image preview.
 - Explore: added "Find Circles from X" to View Options, filters, and the saved empty state.
-- Circle details: shows the circle's attendance post and keeps the X link on a single line.
+- Circle details: shows the circle's attendance post when there is no item list, and keeps the X link on a single line.
 - Sign in: reuses your Circle.ms browser session by default, and clarifies the Comike Web Catalog Gold requirement for API sign-in and permission errors.
 - Fixed an issue where new item list updates could be skipped when tag data belonged to another catalog.
