@@ -13,7 +13,6 @@
 		B56526C92C976DD800C01713 /* Toast in Frameworks */ = {isa = PBXBuildFile; productRef = B56526C82C976DD800C01713 /* Toast */; };
 		B59B24852CAD36FF009FDFAE /* Gzip in Frameworks */ = {isa = PBXBuildFile; productRef = B59B24842CAD36FF009FDFAE /* Gzip */; };
 		B59B24DE2CAD4D78009FDFAE /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = B59B24DD2CAD4D78009FDFAE /* PostHog */; };
-		B5E9AECF2C9357DA00742CE8 /* SwifterSwift in Frameworks */ = {isa = PBXBuildFile; productRef = B5E9AECE2C9357DA00742CE8 /* SwifterSwift */; };
 		B5E9AEDF2C942CC900742CE8 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = B5E9AEDE2C942CC900742CE8 /* GRDB */; };
 		C0D200000000000000000003 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = C0D200000000000000000002 /* MapLibre */; };
 		C0D400000000000000000003 /* Automerge in Frameworks */ = {isa = PBXBuildFile; productRef = C0D400000000000000000002 /* Automerge */; };
@@ -103,11 +102,9 @@
 			files = (
 				B56209972CACFBC40017847D /* Alamofire in Frameworks */,
 				B56526C92C976DD800C01713 /* Toast in Frameworks */,
-				B59B24852CAD36FF009FDFAE /* Gzip in Frameworks */,
 				B59B24DE2CAD4D78009FDFAE /* PostHog in Frameworks */,
 				B5600A3D2CB775E200AD1074 /* DebugSwift in Frameworks */,
 				B5E9AEDF2C942CC900742CE8 /* GRDB in Frameworks */,
-				B5E9AECF2C9357DA00742CE8 /* SwifterSwift in Frameworks */,
 				5625CF33AB7F4CF89953B2B5 /* Sentry in Frameworks */,
 				C0D200000000000000000003 /* MapLibre in Frameworks */,
 				C0D400000000000000000003 /* Automerge in Frameworks */,
@@ -121,6 +118,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B59B24852CAD36FF009FDFAE /* Gzip in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,11 +198,9 @@
 			);
 			name = ComiNavi;
 			packageProductDependencies = (
-				B5E9AECE2C9357DA00742CE8 /* SwifterSwift */,
 				B5E9AEDE2C942CC900742CE8 /* GRDB */,
 				B56526C82C976DD800C01713 /* Toast */,
 				B56209962CACFBC40017847D /* Alamofire */,
-				B59B24842CAD36FF009FDFAE /* Gzip */,
 				CC3C71F91CD14381A99FD361 /* Sentry */,
 				B59B24DD2CAD4D78009FDFAE /* PostHog */,
 				B5600A3C2CB775E200AD1074 /* DebugSwift */,
@@ -235,6 +231,7 @@
 			);
 			name = ComiNaviTests;
 			packageProductDependencies = (
+				B59B24842CAD36FF009FDFAE /* Gzip */,
 			);
 			productName = ComiNaviTests;
 			productReference = C0D100000000000000000001 /* ComiNaviTests.xctest */;
@@ -277,7 +274,6 @@
 			mainGroup = B5E9AEAA2C9333CD00742CE8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				B5E9AECD2C9357DA00742CE8 /* XCRemoteSwiftPackageReference "SwifterSwift" */,
 				B5E9AEDD2C942CC900742CE8 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
 				B56526C72C976DD800C01713 /* XCRemoteSwiftPackageReference "toast-swift" */,
 				B56209952CACFBC40017847D /* XCRemoteSwiftPackageReference "Alamofire" */,
@@ -622,6 +618,10 @@
 				DEVELOPMENT_ASSET_PATHS = "\"ComiNavi/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"DebugSwift.o",
+					"DebugSwift_DebugSwift.bundle",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ComiNavi/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "ComiNavi Staging";
@@ -771,12 +771,15 @@
 				COMINAVI_SERVICE_BASE_URL = "https://cominavi.net";
 				CURRENT_PROJECT_VERSION = 2026122701;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_ASSET_PATHS = "\"ComiNavi/Preview Content\"";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				EXCLUDED_SOURCE_FILE_NAMES = (
 					"demo-c104.sqlite",
 					"demo-c104-images.sqlite",
 					"demo-c104-main.sqlite",
 					"demo-c104-main.sqlite.preparing-shm",
+					"DebugSwift.o",
+					"DebugSwift_DebugSwift.bundle",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ComiNavi/Info.plist;
@@ -944,14 +947,6 @@
 				minimumVersion = 3.12.6;
 			};
 		};
-		B5E9AECD2C9357DA00742CE8 /* XCRemoteSwiftPackageReference "SwifterSwift" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/SwifterSwift/SwifterSwift.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 6.2.0;
-			};
-		};
 		B5E9AEDD2C942CC900742CE8 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/groue/GRDB.swift.git";
@@ -1019,11 +1014,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B59B24DC2CAD4D78009FDFAE /* XCRemoteSwiftPackageReference "posthog-ios" */;
 			productName = PostHog;
-		};
-		B5E9AECE2C9357DA00742CE8 /* SwifterSwift */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B5E9AECD2C9357DA00742CE8 /* XCRemoteSwiftPackageReference "SwifterSwift" */;
-			productName = SwifterSwift;
 		};
 		B5E9AEDE2C942CC900742CE8 /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;
