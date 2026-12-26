@@ -888,6 +888,11 @@ struct FavoriteMapPDFScreen: View {
     }
 
     private func load() async {
+        let previousURL: URL? = if case .loaded(_, let existingURL) = phase {
+            existingURL
+        } else {
+            nil
+        }
         phase = .loading
         do {
             let labels = Dictionary(uniqueKeysWithValues: BookmarkColor.selectableColors.map {
@@ -902,19 +907,45 @@ struct FavoriteMapPDFScreen: View {
                 return
             }
 
-            let url = try await Task.detached(priority: .userInitiated) {
+            let worker = Task.detached(priority: .userInitiated) {
                 try Task.checkCancellation()
                 let data = FavoriteMapPDFRenderer.render(document)
                 try Task.checkCancellation()
-                let url = FileManager.default.temporaryDirectory
+                let directory = FileManager.default.temporaryDirectory
                     .appendingPathComponent(
-                        "ComiNavi-C\(document.eventNumber)-Favorite-Map.pdf",
-                        isDirectory: false
+                        "favorite-map-\(UUID().uuidString)",
+                        isDirectory: true
                     )
-                try data.write(to: url, options: .atomic)
+                try FileManager.default.createDirectory(
+                    at: directory,
+                    withIntermediateDirectories: true
+                )
+                let url = directory.appendingPathComponent(
+                    "ComiNavi-C\(document.eventNumber)-Favorite-Map.pdf",
+                    isDirectory: false
+                )
+                do {
+                    try data.write(to: url, options: .atomic)
+                } catch {
+                    try? FileManager.default.removeItem(at: directory)
+                    throw error
+                }
                 return url
-            }.value
-            try Task.checkCancellation()
+            }
+            let url = try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled else {
+                try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+                return
+            }
+            if let previousURL,
+               previousURL.deletingLastPathComponent().lastPathComponent.hasPrefix("favorite-map-")
+            {
+                try? FileManager.default.removeItem(at: previousURL.deletingLastPathComponent())
+            }
             phase = .loaded(document, url)
         } catch is CancellationError {
             return

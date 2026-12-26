@@ -779,9 +779,14 @@ final class ExploreModel {
         }
 
         if let fixtureCircles {
-            let loaded = await Task.detached(priority: .userInitiated) {
+            let worker = Task.detached(priority: .userInitiated) {
                 Self.buildFixtureCirclesAndSearchDocuments(fixtureCircles)
-            }.value
+            }
+            let loaded = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
             guard let (loadedAllCircles, loadedDocuments) = loaded,
                   !Task.isCancelled,
                   revision == loadRevision
@@ -833,7 +838,7 @@ final class ExploreModel {
             dataSource: dataSource
         )
         guard !Task.isCancelled, revision == loadRevision else { return }
-        let loaded = await Task.detached(priority: .userInitiated) {
+        let worker = Task.detached(priority: .userInitiated) {
             Self.buildCirclesAndSearchDocuments(
                 circles: circles,
                 extensions: extensions,
@@ -842,7 +847,12 @@ final class ExploreModel {
                 enrichments: enrichments,
                 hallNamesByBlockID: hallNamesByBlockID
             )
-        }.value
+        }
+        let loaded = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
         guard let (loadedAllCircles, loadedDocuments) = loaded,
               !Task.isCancelled,
               revision == loadRevision
