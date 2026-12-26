@@ -3,7 +3,7 @@ import Foundation
 import os
 import UIKit
 
-/// `-cominavi-scenario-enrichment YES`: fake Circle.ms enrichment for four
+/// `-cominavi-scenario-enrichment YES`: fake Circle.ms enrichment for five
 /// circles of the C104 demo catalog, so the item list, tag and withdrawal
 /// states of circle details can be photographed offline. The demo catalog has
 /// no enrichment, so nothing else reaches those states deterministically.
@@ -15,6 +15,7 @@ import UIKit
 ///   name and an unclear item, and a list of thirty.
 /// - KONMAI (9732): eighteen tags of mixed kinds and lengths.
 /// - きのした (9728): one high-confidence withdrawal claim.
+/// - 爆砂ハウス (9743): one post that says it attends, and nothing else.
 /// - プリンのフタ (9723): its `ComiketCircleExtend` row is dropped, so
 ///   favorites and plans are unavailable for it.
 ///
@@ -32,6 +33,7 @@ enum ScenarioEnrichment {
     static let purinNoFuta = 9723
     static let kinoshita = 9728
     static let konmai = 9732
+    static let bakusaHouse = 9743
 
     /// Parsed once from the process arguments.
     static let isEnabled = parse(arguments: ProcessInfo.processInfo.arguments)
@@ -133,6 +135,7 @@ enum ScenarioEnrichment {
         nokochi: CatalogCircleEnrichment(posts: nokochiPosts),
         konmai: CatalogCircleEnrichment(posts: [], tags: konmaiTags),
         kinoshita: CatalogCircleEnrichment(posts: [], attendanceClaims: [kinoshitaWithdrawal]),
+        bakusaHouse: CatalogCircleEnrichment(posts: [], attendanceClaims: [bakusaHouseAttendance]),
     ]
 
     private static var nokochiPosts: [CatalogShinagakiPost] {
@@ -348,6 +351,26 @@ enum ScenarioEnrichment {
             authorName: "きのした",
             matchingPolicyID: nil,
             matchScore: 94,
+            matchReasons: ["space_code", "circle_name"],
+            provenance: [],
+            matchedCircleProvenance: []
+        )
+    }
+
+    private static var bakusaHouseAttendance: CatalogAttendanceClaim {
+        CatalogAttendanceClaim(
+            id: "scenario-9743-attendance",
+            status: .attending,
+            confidence: .medium,
+            reasons: ["attendance_announcement"],
+            policyID: nil,
+            postURL: URL(string: "https://x.com/bakusa_demo/status/1820000000000000200")!,
+            text: "C104 1日目 西あ13a「爆砂ハウス」で参加します！\n新刊は間に合えば出ます。既刊は少しだけ持っていきます。\n\n当日は10時半ごろから準備しています。差し入れは受け取れませんので、お気持ちだけいただきます。\n\nお品書きは前日の夜にこのアカウントで告知します。\nよろしくお願いします！",
+            createdAt: date(8, 7),
+            authorHandle: "bakusa_demo",
+            authorName: "ばくさ",
+            matchingPolicyID: nil,
+            matchScore: 88,
             matchReasons: ["space_code", "circle_name"],
             provenance: [],
             matchedCircleProvenance: []

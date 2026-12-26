@@ -564,25 +564,55 @@ final class ShinagakiAnalysisTests: XCTestCase {
             section.update(posts: [post], itemLists: [:])
             return (page(section, textSize: size).window, section)
         }
+        func footer(_ section: UIView) throws -> UIView {
+            try XCTUnwrap(section.descendants.first { $0 is ShinagakiPostFooter })
+        }
         func frames(_ section: UIView) throws -> [CGRect] {
-            let link = try XCTUnwrap(section.descendants.first { $0 is UITertiaryLinkButton })
-            let footer = try XCTUnwrap(link.superview)
+            let footer = try footer(section)
             let parts = footer.descendants.filter { $0 is UILabel || $0 is UIImageView }
             XCTAssertEqual(parts.count, 3, "date, arrow, title")
             return parts.map { $0.convert($0.bounds, to: footer) }
         }
 
+        var heights: [CGFloat] = []
         let (window, section) = opened(at: .large)
         for size in [UIContentSizeCategory.accessibilityExtraExtraExtraLarge, .large, .extraSmall, .extraLarge] {
             window.traitOverrides.preferredContentSizeCategory = size
             window.layoutIfNeeded()
             let fresh = opened(at: size)
             for (changed, expected) in try zip(frames(section), frames(fresh.section)) {
-                // The title's label can be a point taller than its text.
-                XCTAssertEqual(changed.minY, expected.minY, accuracy: 2, size.rawValue)
-                XCTAssertEqual(changed.height, expected.height, accuracy: 2, size.rawValue)
+                XCTAssertEqual(changed.minY, expected.minY, accuracy: 0.5, size.rawValue)
+                XCTAssertEqual(changed.height, expected.height, accuracy: 0.5, size.rawValue)
             }
+            let height = try footer(section).bounds.height
+            XCTAssertEqual(height, try footer(fresh.section).bounds.height, accuracy: 0.5, size.rawValue)
+            heights.append(height)
             _ = fresh.window
+        }
+        // The sizes differ enough to show a footer that keeps an old height.
+        XCTAssertGreaterThan(heights[0], heights[1] + 10)
+    }
+
+    /// The title of the link breaks only when it is wider than the page.
+    /// Beside a date that is a little narrower than the link, it once got
+    /// half of the width and broke although the row had room (#362).
+    @MainActor
+    func testLinkToXStaysOnOneLine() {
+        let words = "Open the item list of this post on X"
+        for count in stride(from: 4, through: words.count, by: 2) {
+            let title = String(words.prefix(count))
+            let link = UITertiaryLinkButton(title: title, icon: "arrow.up.right")
+            let whole = link.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 0))
+            let footer = ShinagakiPostFooter(date: Date(timeIntervalSince1970: 1_719_890_000), link: link)
+            var arrangements: Set<Bool> = []
+            for width in stride(from: whole.width.rounded(.up) + 1, through: 600, by: 1) {
+                footer.frame = CGRect(x: 0, y: 0, width: width, height: 100)
+                footer.layoutIfNeeded()
+                XCTAssertEqual(link.frame.height, whole.height, accuracy: 0.5, "\(title) at \(width)")
+                XCTAssertLessThanOrEqual(link.frame.maxX, width + 0.5, "\(title) at \(width)")
+                arrangements.insert(link.frame.minX > 0.5)
+            }
+            XCTAssertEqual(arrangements, [true, false], "\(title): beside the date and under it")
         }
     }
 

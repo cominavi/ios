@@ -137,6 +137,7 @@ struct CircleDetailView: View {
                 ? (planModel, favoriteColorLabelStore)
                 : nil,
             withdrawal: withdrawalClaims,
+            attendancePost: details?.enrichment?.attendancePost,
             shinagaki: shinagakiPosts,
             itemLists: itemLists,
             onShowConfidence: onShowConfidence,
@@ -147,7 +148,7 @@ struct CircleDetailView: View {
                     memo: circle.memo.nonBlank
                 )
                 : nil,
-            showsEmptyState: isMissingCommunityDetails,
+            hasLoadedDetails: details != nil,
             onShowDataSources: onShowDataSources
         )
     }
@@ -319,15 +320,6 @@ struct CircleDetailView: View {
     private var sharedPlansTaskID: String {
         let account = AppData.profileStore.isIdentityVerified ? AppData.profileStore.profile?.id ?? "" : ""
         return "\(sharedPlanCircleKey?.id ?? ""):\(account)"
-    }
-
-    /// True once details have loaded and the circle has no tags, item list
-    /// or About text, so the page explains the gap instead of ending blank.
-    private var isMissingCommunityDetails: Bool {
-        details != nil
-            && combinedTags.isEmpty
-            && shinagakiPosts.isEmpty
-            && !hasAboutInformation
     }
 
     private var hasAboutInformation: Bool {

@@ -214,6 +214,59 @@ private final class ShinagakiPostCardView: UICardView {
     }
 }
 
+// MARK: - Attendance post
+
+/// A post that says the circle attends, for a circle without an item list:
+/// the author and the match confidence, that the match is automatic, the
+/// text, and the date with a link to the post.
+@MainActor
+final class CircleAttendancePostSection: UICardSection {
+    private let source = UILabel()
+    private let column = UIStackView()
+    private var post: CatalogAttendanceClaim?
+
+    init() {
+        super.init(title: String(localized: "Attendance report"))
+        source.font = .textStyle(.footnote)
+        source.adjustsFontForContentSizeCategory = true
+        source.textColor = .secondaryLabel
+        source.numberOfLines = 0
+        source.accessibilityIdentifier = "circle-attendance-post-source"
+        column.axis = .vertical
+        column.alignment = .fill
+        column.spacing = Spacing.medium
+        card.setContent(column)
+        accessibilityIdentifier = "circle-attendance-post"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func update(_ post: CatalogAttendanceClaim) {
+        guard post != self.post else { return }
+        self.post = post
+        source.text = [
+            "@\(post.authorHandle) · \(String(localized: post.confidence.title))",
+            String(localized: "Automatically matched from public X posts. Check the confidence and space before relying on it."),
+        ].joined(separator: "\n")
+        let link = UITertiaryLinkButton(title: String(localized: "Open post on X"), icon: "arrow.up.right")
+        link.accessibilityHint = String(localized: "Opens the original public post")
+        link.accessibilityIdentifier = "circle-attendance-post-link"
+        let postURL = post.postURL
+        link.addAction(UIAction { _ in UIApplication.shared.open(postURL) }, for: .touchUpInside)
+        column.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for row in [
+            source,
+            ShinagakiExpandableText(text: post.text, postID: post.id),
+            ShinagakiPostFooter(date: post.createdAt, link: link),
+        ] {
+            column.addArrangedSubview(row)
+        }
+    }
+}
+
 // MARK: - Confidence
 
 /// Three 14 × 4 pt lights, for the post, the placement and the lower of
@@ -689,13 +742,10 @@ final class UITertiaryTextButton: UIControl {
 
 // MARK: - Footer
 
-/// The post date and the link side by side, or stacked when they do not
-/// both fit on one line (Japanese, large text sizes). Side by side, the
-/// width is shared as an HStack shares it: the spacer keeps its 8 pt, the
-/// less flexible of the two is offered half the rest, and the other takes
-/// what is left.
+/// The post date and the link side by side, each on one line, or stacked
+/// when they do not both fit on one line (large text sizes).
 @MainActor
-private final class ShinagakiPostFooter: UIView {
+final class ShinagakiPostFooter: UIView {
     private let dateLabel = UILabel()
     private let link: UITertiaryLinkButton
     private var lastWidth: CGFloat = -1
@@ -744,7 +794,9 @@ private final class ShinagakiPostFooter: UIView {
 
     private func size(of view: UIView, width: CGFloat) -> CGSize {
         let fitted = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: min(fitted.width, width), height: fitted.height)
+        // Up to a whole pixel: a title a fraction too narrow would wrap.
+        let scale = max(1, traitCollection.displayScale)
+        return CGSize(width: min((fitted.width * scale).rounded(.up) / scale, width), height: fitted.height)
     }
 
     private func arrangement(width: CGFloat) -> (date: CGRect, link: CGRect, height: CGFloat) {
@@ -767,32 +819,18 @@ private final class ShinagakiPostFooter: UIView {
                 linkY + linkSize.height
             )
         }
-        let available = width - 2 * Spacing.medium - Spacing.small
-        // The link's glyph and gap cannot shrink; the date can all go.
-        let linkFixed = link.fixedWidth
-        let linkFirst = linkIdeal.width - linkFixed <= dateIdeal.width
-        let dateSize: CGSize
-        let linkSize: CGSize
-        let linkWidth: CGFloat
-        if linkFirst {
-            linkWidth = min(linkIdeal.width, available / 2)
-            linkSize = size(of: link, width: linkWidth)
-            dateSize = size(of: dateLabel, width: min(dateIdeal.width, available - linkSize.width))
-        } else {
-            dateSize = size(of: dateLabel, width: min(dateIdeal.width, available / 2))
-            linkWidth = min(linkIdeal.width, available - dateSize.width)
-            linkSize = size(of: link, width: linkWidth)
-        }
         // First baselines on one line.
-        let linkBaseline = link.titleBaselineY(fitting: CGSize(width: linkWidth, height: .greatestFiniteMagnitude))
+        let linkBaseline = link.titleBaselineY(
+            fitting: CGSize(width: linkIdeal.width, height: .greatestFiniteMagnitude)
+        )
         let dateBaseline = dateLabel.font.ascender
         let shift = linkBaseline - dateBaseline
         let dateY = max(0, shift)
         let linkY = max(0, -shift)
         return (
-            CGRect(x: 0, y: dateY, width: dateSize.width, height: dateSize.height),
-            CGRect(x: width - linkSize.width, y: linkY, width: linkSize.width, height: linkSize.height),
-            max(dateY + dateSize.height, linkY + linkSize.height)
+            CGRect(origin: CGPoint(x: 0, y: dateY), size: dateIdeal),
+            CGRect(origin: CGPoint(x: width - linkIdeal.width, y: linkY), size: linkIdeal),
+            max(dateY + dateIdeal.height, linkY + linkIdeal.height)
         )
     }
 }

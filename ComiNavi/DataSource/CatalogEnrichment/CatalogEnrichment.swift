@@ -250,6 +250,16 @@ struct CatalogCircleEnrichment: Equatable, Sendable {
         attendanceClaims.filter(\.isReportableWithdrawal)
     }
 
+    /// The newest post that says the circle attends, for a circle with no
+    /// item list post and no report, not even an unsure one, that it does
+    /// not attend.
+    var attendancePost: CatalogAttendanceClaim? {
+        guard posts.isEmpty, !attendanceClaims.contains(where: { $0.status == .withdrawn }) else { return nil }
+        return attendanceClaims.filter { $0.status == .attending }.max {
+            ($0.createdAt ?? .distantPast, $0.id) < ($1.createdAt ?? .distantPast, $1.id)
+        }
+    }
+
     var searchableText: String {
         let postText = posts.flatMap { post in
             [
