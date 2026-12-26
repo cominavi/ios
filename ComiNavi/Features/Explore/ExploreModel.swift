@@ -951,7 +951,30 @@ final class ExploreModel {
                 == visibleCircles.map(\.id))
         {
             showPendingFeedUpdate()
+        } else {
+            removeWithdrawnPictures(notIn: update.circles)
         }
+    }
+
+    /// The cards keep their places and all other contents while an update
+    /// waits. `allCircles` changes too, because a bookmark change makes the
+    /// visible circles again from it.
+    private func removeWithdrawnPictures(notIn newer: [ExploreCircle]) {
+        var changed: [Int: CatalogCircleEnrichment] = [:]
+        for (circle, newerCircle) in zip(allCircles, newer) {
+            changed[circle.id] = circle.enrichment?.removingPictures(notIn: newerCircle.enrichment)
+        }
+        guard !changed.isEmpty else { return }
+        func removingPictures(from circles: [ExploreCircle]) -> [ExploreCircle] {
+            circles.map { circle in
+                guard let enrichment = changed[circle.id] else { return circle }
+                var circle = circle
+                circle.enrichment = enrichment
+                return circle
+            }
+        }
+        allCircles = removingPictures(from: allCircles)
+        visibleCircles = removingPictures(from: visibleCircles)
     }
 
     var hasPendingFeedUpdate: Bool { pendingFeed != nil }

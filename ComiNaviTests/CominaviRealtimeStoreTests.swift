@@ -1,3 +1,4 @@
+import os
 import XCTest
 
 @testable import ComiNavi
@@ -421,6 +422,40 @@ final class CominaviRealtimeStoreTests: XCTestCase {
             XCTAssertEqual(ids, ["fresh"], "Explore first: \(exploreIsFirst)")
             XCTAssertEqual(requestCount, 1, "Explore first: \(exploreIsFirst)")
         }
+    }
+
+    /// The catalog has no files, so it has no favorites either.
+    @MainActor
+    func testAReturnToTheAppDownloadsTheFeedAtMostOnceInTheLimit() async throws {
+        let empty = CominaviRealtimeUpdatePage(updates: [], hasMore: false)
+        let client = RealtimeFetchingStub(pages: [empty, empty])
+        let clock = OSAllocatedUnfairLock(initialState: Date(timeIntervalSince1970: 0))
+        let store = CominaviRealtimeStore(
+            client: client, cacheStore: InMemoryRealtimeCacheStore(), now: { clock.withLock { $0 } }
+        )
+        let missing = CatalogDatabaseConfiguration(
+            digest: "", origin: .local(URL(fileURLWithPath: "/nonexistent.sqlite"))
+        )
+        let dataSource = CirclemsDataSource(
+            configuration: CatalogDataSourceConfiguration(
+                eventID: 0, eventNumber: 108, main: missing, image: missing,
+                allowsBookmarkSync: true, allowsRemoteMetadata: false
+            ),
+            realtimeStore: store
+        )
+        func requestsAfterReturn(at seconds: TimeInterval) async -> Int {
+            clock.withLock { $0 = Date(timeIntervalSince1970: seconds) }
+            await dataSource.refreshFeedOnReturn()
+            await store.waitForRevalidation(eventNumber: 108)
+            return await client.requestCount()
+        }
+
+        let first = await requestsAfterReturn(at: 0)
+        XCTAssertEqual(first, 1)
+        let withinTheLimit = await requestsAfterReturn(at: 59)
+        XCTAssertEqual(withinTheLimit, 1)
+        let afterTheLimit = await requestsAfterReturn(at: 60)
+        XCTAssertEqual(afterTheLimit, 2)
     }
 
     func testBackgroundRefreshDoesNotWaitForNetworkWithoutDiskSnapshot() async throws {
