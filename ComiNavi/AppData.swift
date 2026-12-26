@@ -178,6 +178,7 @@ enum AppData {
         guard circlemsSessionStore.save(nil) else {
             throw CominaviServiceError.authenticationStorageUnavailable
         }
+        CirclemsBrowserSessionPreference().markSignedOut()
         userState.installPersistedUser(nil)
         await clearSharedPlanUserData()
         profileStore.clear()

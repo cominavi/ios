@@ -320,6 +320,7 @@ struct ShinagakiLightbox: View {
                             dismiss()
                             circleContext.onOpenCircle()
                         }
+                        .id(circleContext.circle.id)
                     }
                 }
                 .padding(.horizontal, Spacing.large)
@@ -738,6 +739,7 @@ private struct ShinagakiLightboxCircleBar: View {
     let context: ShinagakiLightboxCircleContext
     let onOpenCircle: () -> Void
     @State private var planModel: CircleUserPlanModel
+    @State private var hasLoadedDetails = false
 
     init(context: ShinagakiLightboxCircleContext, onOpenCircle: @escaping () -> Void) {
         self.context = context
@@ -773,7 +775,8 @@ private struct ShinagakiLightboxCircleBar: View {
                 .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .disabled(planModel.isFavoriteUnavailable)
+            .disabled(!hasLoadedDetails || planModel.isFavoriteUnavailable)
+            .opacity(hasLoadedDetails ? 1 : 0.65)
             .accessibilityLabel(
                 planModel.isFavorite ? "Remove from favorites" : "Add to favorites"
             )
@@ -805,14 +808,29 @@ private struct ShinagakiLightboxCircleBar: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("shinagaki-lightbox-open-circle")
         }
+        .onChange(of: planModel.saveState) { _, state in
+            guard case .failed(let message) = state else { return }
+            AppToast.showError(
+                String(localized: "Could not save circle"),
+                subtitle: message
+            )
+            planModel.dismissSaveError()
+        }
         .task(id: context.circle.id) {
+            hasLoadedDetails = false
             var publicIDs: [Int: Int] = [:]
             for member in context.circle.circles {
-                if let wcID = await context.dataSource.getCircleDetails(circleID: member.id).extensionRecord?.WCId {
+                guard !Task.isCancelled else { return }
+                let details = await context.dataSource.getCircleDetails(circleID: member.id)
+                guard !Task.isCancelled else { return }
+                if let wcID = details.extensionRecord?.WCId {
                     publicIDs[member.id] = wcID
                 }
             }
+            guard !Task.isCancelled else { return }
             await planModel.load(publicCircleIDsByCatalogID: publicIDs)
+            guard !Task.isCancelled else { return }
+            hasLoadedDetails = true
         }
     }
 }

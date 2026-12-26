@@ -3929,7 +3929,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コミケWebカタログのGold会員アカウントでログインしてください。Circle.msの仕様により、API連携でのログインにはGold会員が必要です。認証は安全なブラウザ画面で開き、コミナビがパスワードを見ることはありません。"
+            "value" : "コミケWebカタログのGold会員アカウントでログインしてください。Circle.msの仕様により、API連携でのログインにはGold会員が必要です。認証は安全なブラウザ画面で開き、ComiNaviがパスワードを見ることはありません。"
           }
         },
         "ko" : {
@@ -19659,34 +19659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在安全的瀏覽器面板中開啟 Circle.ms"
-          }
-        }
-      }
-    },
-    "Opens Circle.ms in Safari." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msをSafariで開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Safari에서 Circle.ms를 엽니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Safari 中打开 Circle.ms"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Safari 中開啟 Circle.ms"
           }
         }
       }
