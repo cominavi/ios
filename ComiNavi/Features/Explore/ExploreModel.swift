@@ -779,14 +779,20 @@ final class ExploreModel {
         }
 
         if let fixtureCircles {
-            allCircles = Self.sorted(fixtureCircles.map { circle in
-                var circle = circle
-                circle.tags = Self.canonicalTagLabels(
-                    circle.tags + (circle.enrichment?.tagLabels ?? [])
-                )
-                return circle
-            })
-            rebuildSearchDocuments()
+            let worker = Task.detached(priority: .userInitiated) {
+                Self.buildFixtureCirclesAndSearchDocuments(fixtureCircles)
+            }
+            let loaded = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard let (loadedAllCircles, loadedDocuments) = loaded,
+                  !Task.isCancelled,
+                  revision == loadRevision
+            else { return }
+            allCircles = loadedAllCircles
+            searchDocuments = loadedDocuments
             if let userPlanStore, let eventNumber {
                 applyBookmarks(
                     (try? await userPlanStore.allBookmarks(eventNumber: eventNumber)) ?? []
@@ -832,25 +838,27 @@ final class ExploreModel {
             dataSource: dataSource
         )
         guard !Task.isCancelled, revision == loadRevision else { return }
-        let extensionsByCircleID = Dictionary(uniqueKeysWithValues: extensions.map { ($0.id, $0) })
-        let pairedCircles = CatalogCirclePairing.groups(
-            circles: circles,
-            extensionsByCircleID: extensionsByCircleID
-        )
-        allCircles = Self.sorted(pairedCircles.compactMap { memberCircles in
-            guard let circle = memberCircles.first else { return nil }
-            let enrichment = ExploreCircle.enrichment(of: memberCircles, in: enrichments)
-            return ExploreCircle(
-                circle: circle,
-                memberCircles: memberCircles,
-                genreName: circle.genreId.flatMap { genresByID[$0] },
-                blockName: circle.blockId.flatMap { blocksByID[$0] } ?? "",
-                tags: enrichment?.tagLabels ?? [],
-                enrichment: enrichment,
-                hallName: circle.blockId.flatMap { hallNamesByBlockID[$0] }
+        let worker = Task.detached(priority: .userInitiated) {
+            Self.buildCirclesAndSearchDocuments(
+                circles: circles,
+                extensions: extensions,
+                genresByID: genresByID,
+                blocksByID: blocksByID,
+                enrichments: enrichments,
+                hallNamesByBlockID: hallNamesByBlockID
             )
-        })
-        rebuildSearchDocuments()
+        }
+        let loaded = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        guard let (loadedAllCircles, loadedDocuments) = loaded,
+              !Task.isCancelled,
+              revision == loadRevision
+        else { return }
+        allCircles = loadedAllCircles
+        searchDocuments = loadedDocuments
         applyBookmarks(bookmarks ?? [])
         recomputeFacetsAndCircles()
         scheduleSearch()
@@ -1514,10 +1522,6 @@ final class ExploreModel {
         scheduleDiscoveryRebuild(for: circlesForDay)
     }
 
-    private func rebuildSearchDocuments() {
-        searchDocuments = allCircles.map(ExploreSearchDocument.init(circle:))
-    }
-
     private func recomputeVisibleCirclesAfterFilterChange() {
         guard !isClearingFilters else { return }
         // The cards change places now, so a waiting generation can come too.
@@ -1767,11 +1771,72 @@ final class ExploreModel {
         return result
     }
 
-    private static func sorted(_ circles: [ExploreCircle]) -> [ExploreCircle] {
+    nonisolated private static func buildFixtureCirclesAndSearchDocuments(
+        _ fixtureCircles: [ExploreCircle]
+    ) -> ([ExploreCircle], [ExploreSearchDocument])? {
+        let sortedCircles = sorted(fixtureCircles.map { circle in
+            var circle = circle
+            circle.tags = canonicalTagLabels(
+                circle.tags + (circle.enrichment?.tagLabels ?? [])
+            )
+            return circle
+        })
+        return buildSearchDocuments(for: sortedCircles).map { (sortedCircles, $0) }
+    }
+
+    nonisolated private static func buildCirclesAndSearchDocuments(
+        circles: [CirclemsDataSchema.ComiketCircleWC],
+        extensions: [CirclemsDataSchema.ComiketCircleExtend],
+        genresByID: [Int: String],
+        blocksByID: [Int: String],
+        enrichments: [Int: CatalogCircleEnrichment],
+        hallNamesByBlockID: [Int: String]
+    ) -> ([ExploreCircle], [ExploreSearchDocument])? {
+        let extensionsByCircleID = Dictionary(uniqueKeysWithValues: extensions.map { ($0.id, $0) })
+        let pairedCircles = CatalogCirclePairing.groups(
+            circles: circles,
+            extensionsByCircleID: extensionsByCircleID
+        )
+        var builtCircles: [ExploreCircle] = []
+        builtCircles.reserveCapacity(pairedCircles.count)
+        for (index, memberCircles) in pairedCircles.enumerated() {
+            if index.isMultiple(of: 256), Task.isCancelled { return nil }
+            guard let circle = memberCircles.first else { continue }
+            let enrichment = ExploreCircle.enrichment(of: memberCircles, in: enrichments)
+            builtCircles.append(
+                ExploreCircle(
+                    circle: circle,
+                    memberCircles: memberCircles,
+                    genreName: circle.genreId.flatMap { genresByID[$0] },
+                    blockName: circle.blockId.flatMap { blocksByID[$0] } ?? "",
+                    tags: enrichment?.tagLabels ?? [],
+                    enrichment: enrichment,
+                    hallName: circle.blockId.flatMap { hallNamesByBlockID[$0] }
+                )
+            )
+        }
+        guard !Task.isCancelled else { return nil }
+        let sortedCircles = sorted(builtCircles)
+        return buildSearchDocuments(for: sortedCircles).map { (sortedCircles, $0) }
+    }
+
+    nonisolated private static func buildSearchDocuments(
+        for circles: [ExploreCircle]
+    ) -> [ExploreSearchDocument]? {
+        var documents: [ExploreSearchDocument] = []
+        documents.reserveCapacity(circles.count)
+        for (index, circle) in circles.enumerated() {
+            if index.isMultiple(of: 256), Task.isCancelled { return nil }
+            documents.append(ExploreSearchDocument(circle: circle))
+        }
+        return documents
+    }
+
+    nonisolated private static func sorted(_ circles: [ExploreCircle]) -> [ExploreCircle] {
         circles.sorted(by: catalogOrder)
     }
 
-    static func canonicalTagLabels(_ rawTags: [String]) -> [String] {
+    nonisolated static func canonicalTagLabels(_ rawTags: [String]) -> [String] {
         var seen: Set<String> = []
         return rawTags.compactMap { rawValue in
             let tag = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1788,7 +1853,7 @@ final class ExploreModel {
         }
     }
 
-    private static func catalogOrder(
+    nonisolated private static func catalogOrder(
         _ lhs: ExploreCircle,
         _ rhs: ExploreCircle
     ) -> Bool {
