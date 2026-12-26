@@ -48,7 +48,13 @@ enum AppData {
             mutationPersistence: FileCominaviProfileMutationStore(
                 directory: DirectoryManager.shared.environmentApplicationSupportDirectory
                     .appendingPathComponent("ProfileMutations", isDirectory: true)
-            )
+            ),
+            onProfileIDChanged: { profileID in
+                AppTrack.syncIdentity(
+                    publicUserID: profileID,
+                    legacyUser: AppData.userState.user
+                )
+            }
         )
         CominaviAuthenticationInvalidationCenter.handler = { [weak store] error in
             store?.invalidateIdentityVerification(issueMessage: error?.localizedDescription)
@@ -407,6 +413,9 @@ enum AppData {
             profile: profile
         )
         try clearCirclemsAuthorizationFlow()
+        if flow.purpose == .authenticate {
+            CirclemsBrowserSessionPreference().recordCompletedAuthentication()
+        }
         userState.installPersistedUser(nil)
     }
 

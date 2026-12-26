@@ -31,6 +31,7 @@ final class CominaviProfileStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let storageKey: String
     @ObservationIgnored private let mutationPersistence: any CominaviProfileMutationPersisting
+    @ObservationIgnored private let onProfileIDChanged: ((String?) -> Void)?
 
     init(
         service: any CominaviProfileServicing,
@@ -39,12 +40,14 @@ final class CominaviProfileStore {
         expectedUserID: String? = nil,
         initialRequiresReauthentication: Bool = false,
         mutationPersistence: any CominaviProfileMutationPersisting =
-            InMemoryCominaviProfileMutationStore()
+            InMemoryCominaviProfileMutationStore(),
+        onProfileIDChanged: ((String?) -> Void)? = nil
     ) {
         self.service = service
         self.defaults = defaults
         self.storageKey = storageKey
         self.mutationPersistence = mutationPersistence
+        self.onProfileIDChanged = onProfileIDChanged
         if let expectedUserID,
            let data = defaults.data(forKey: storageKey),
            let cached = try? JSONDecoder().decode(CominaviUserProfile.self, from: data),
@@ -261,6 +264,9 @@ final class CominaviProfileStore {
         defaults.removeObject(forKey: storageKey)
         queue = ProfileChangeQueue()
         if let previousUserID { try? mutationPersistence.clear(userID: previousUserID) }
+        if previousUserID != nil {
+            onProfileIDChanged?(nil)
+        }
     }
 
     func invalidateIdentityVerification(issueMessage: String? = nil) {
@@ -298,7 +304,8 @@ final class CominaviProfileStore {
         default:
             new.avatarVersion = new.revision
         }
-        if profile?.id != new.id {
+        let previousUserID = profile?.id
+        if previousUserID != new.id {
             // The outbox is user-scoped. An explicit account transition
             // detaches the prior account's record without deleting it and
             // loads only the newly authenticated user's work.
@@ -310,6 +317,9 @@ final class CominaviProfileStore {
         profile = new
         if let data = try? JSONEncoder().encode(new) {
             defaults.set(data, forKey: storageKey)
+        }
+        if previousUserID != new.id {
+            onProfileIDChanged?(new.id)
         }
     }
 

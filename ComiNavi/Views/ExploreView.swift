@@ -108,6 +108,8 @@ struct ExploreView<EventDayHeader: View>: View {
     @State private var model: ExploreModel
     @State private var selectedCircle: ExploreCircle?
     @State private var showsFilters = false
+    @State private var showsFindCirclesFromX = false
+    @State private var opensFindCirclesAfterFilters = false
     @State private var showsGalleryZoomOnboarding = false
     @State private var lightboxController = ExploreArtworkLightboxController()
     @State private var didApplyAccessibilityLayout = false
@@ -173,53 +175,14 @@ struct ExploreView<EventDayHeader: View>: View {
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
-                    // One menu for the filters, the layout and the sort: each
-                    // item in this bar adds 8 to 9 ms to the longest frame of
-                    // a pop back to Explore (cominavi/cominavi#102).
-                    Menu {
-                        Button {
-                            showsFilters = true
-                        } label: {
-                            // The menu shows the second text as a subtitle.
-                            // A `LucideLabel` or a decorative image here makes
-                            // an empty row, so the icon is a plain image.
-                            Text("Filter…")
-                            if activeFilterCount > 0 {
-                                Text("\(activeFilterCount) active")
-                            }
-                            Image(LucideIcon.assetName(for: "line.3.horizontal.decrease"))
-                        }
-                        .accessibilityIdentifier("explore-filter-button")
-
-                        Picker("Layout", selection: $model.layout) {
-                            ForEach(ExploreLayout.allCases) { layout in
-                                LucideLabel(verbatim: layout.title, icon: layout.systemImage)
-                                    .tag(layout)
-                            }
-                        }
-                        .pickerStyle(.inline)
-
-                        ExploreSortPicker(selection: $model.sort)
-                            .pickerStyle(.inline)
-                    } label: {
-                        // The current layout glyph.
-                        Label {
-                            Text("View options")
-                        } icon: {
-                            LucideIcon(model.layout.systemImage, size: IconSize.action)
-                        }
-                    }
-                    .accessibilityLabel(
-                        Text("View options, \(model.layout.title), \(Text(model.sort.title))")
-                    )
-                    .accessibilityIdentifier("explore-view-options-button")
+                    viewOptionsMenu
                 }
             }
-            .sheet(isPresented: $showsFilters) {
-                ExploreFilterSheet(
-                    model: model,
-                    favoriteColorLabelStore: favoriteColorLabelStore
-                )
+            .sheet(isPresented: $showsFilters, onDismiss: handleFiltersDismissed) {
+                filterSheet
+            }
+            .sheet(isPresented: $showsFindCirclesFromX) {
+                findCirclesFromXSheet
             }
             .exploreCircleDestination(selection: $selectedCircle) { circle in
                 if let dataSource = model.catalogDataSource {
@@ -327,6 +290,106 @@ struct ExploreView<EventDayHeader: View>: View {
         }
     }
 
+    private var canFindCirclesFromX: Bool {
+        model.catalogDataSource != nil
+            && (AppData.profileStore.profile != nil || AppData.userState.isLoggedIn)
+    }
+
+    private var viewOptionsMenu: some View {
+        @Bindable var model = model
+
+        // One menu for the filters, the layout and the sort: each
+        // item in this bar adds 8 to 9 ms to the longest frame of
+        // a pop back to Explore (cominavi/cominavi#102).
+        return Menu {
+            Button {
+                showsFilters = true
+            } label: {
+                // The menu shows the second text as a subtitle.
+                // A `LucideLabel` or a decorative image here makes
+                // an empty row, so the icon is a plain image.
+                Text("Filter…")
+                if activeFilterCount > 0 {
+                    Text("\(activeFilterCount) active")
+                }
+                Image(LucideIcon.assetName(for: "line.3.horizontal.decrease"))
+            }
+            .accessibilityIdentifier("explore-filter-button")
+
+            Picker("Layout", selection: $model.layout) {
+                ForEach(ExploreLayout.allCases) { layout in
+                    LucideLabel(verbatim: layout.title, icon: layout.systemImage)
+                        .tag(layout)
+                }
+            }
+            .pickerStyle(.inline)
+
+            ExploreSortPicker(selection: $model.sort)
+                .pickerStyle(.inline)
+
+            if canFindCirclesFromX {
+                Divider()
+
+                Button {
+                    showsFindCirclesFromX = true
+                } label: {
+                    Text("Find Circles from X", tableName: "Profile")
+                    Image(LucideIcon.assetName(for: "person.2"))
+                }
+                .accessibilityIdentifier("explore-find-circles-from-x-button")
+            }
+        } label: {
+            // The current layout glyph.
+            Label {
+                Text("View options")
+            } icon: {
+                LucideIcon(model.layout.systemImage, size: IconSize.action)
+            }
+        }
+        .accessibilityLabel(viewOptionsAccessibilityLabel)
+        .accessibilityIdentifier("explore-view-options-button")
+    }
+
+    private var viewOptionsAccessibilityLabel: Text {
+        Text("View options, \(model.layout.title), \(Text(model.sort.title))")
+    }
+
+    private func handleFiltersDismissed() {
+        if opensFindCirclesAfterFilters {
+            opensFindCirclesAfterFilters = false
+            showsFindCirclesFromX = true
+        }
+    }
+
+    private var filterSheet: some View {
+        let onFindCircles: (() -> Void)? = canFindCirclesFromX ? {
+            opensFindCirclesAfterFilters = true
+            showsFilters = false
+        } : nil
+        return ExploreFilterSheet(
+            model: model,
+            favoriteColorLabelStore: favoriteColorLabelStore,
+            onFindCirclesFromX: onFindCircles
+        )
+    }
+
+    @ViewBuilder
+    private var findCirclesFromXSheet: some View {
+        if let dataSource = model.catalogDataSource {
+            NavigationStack {
+                FindCirclesFromXScreen(dataSource: dataSource)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            SheetCloseButton {
+                                showsFindCirclesFromX = false
+                            }
+                            .accessibilityIdentifier("explore-find-circles-close")
+                        }
+                    }
+            }
+        }
+    }
+
     private var activeFilterCount: Int {
         model.activeFilters.count
     }
@@ -360,11 +423,24 @@ struct ExploreView<EventDayHeader: View>: View {
                     icon: "sparkle.magnifyingglass",
                     message: "No circles match your search and filters."
                 ) {
+                    if model.favoriteFilter == .saved, canFindCirclesFromX {
+                        Button {
+                            showsFindCirclesFromX = true
+                        } label: {
+                            LucideLabel(
+                                resource: LocalizedStringResource("Find Circles from X", table: "Profile"),
+                                icon: "person.2"
+                            )
+                        }
+                        .buttonStyle(.primaryAction)
+                        .accessibilityIdentifier("explore-empty-find-circles-from-x")
+                    }
+
                     if activeFilterCount > 0 {
                         Button("Clear filters") {
                             model.clearFilters()
                         }
-                        .buttonStyle(.primaryAction)
+                        .buttonStyle(model.favoriteFilter == .saved && canFindCirclesFromX ? .secondaryAction : .primaryAction)
                     }
                 }
                 .padding(.vertical, Spacing.xxLarge)
@@ -912,7 +988,13 @@ private struct ExploreGallery<Header: View>: View {
             header: { header }
         )
         .sheet(item: $lightboxController.presentation) { presentation in
-            ShinagakiLightbox(presentation: presentation)
+            ShinagakiLightbox(
+                presentation: presentation,
+                circleContext: lightboxController.circleContext(
+                    dataSource: model.catalogDataSource,
+                    onOpenCircle: onSelect
+                )
+            )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.black)
@@ -933,9 +1015,28 @@ private struct ExploreGallery<Header: View>: View {
 @MainActor
 @Observable
 final class ExploreArtworkLightboxController {
-    var presentation: ShinagakiLightboxPresentation?
+    var presentation: ShinagakiLightboxPresentation? {
+        didSet {
+            if presentation == nil {
+                presentedCircle = nil
+            }
+        }
+    }
+    private(set) var presentedCircle: ExploreCircle?
 
     @ObservationIgnored private var loadTask: Task<Void, Never>?
+
+    func circleContext(
+        dataSource: CirclemsDataSource?,
+        onOpenCircle: @escaping (ExploreCircle) -> Void
+    ) -> ShinagakiLightboxCircleContext? {
+        guard let circle = presentedCircle, let dataSource else { return nil }
+        return ShinagakiLightboxCircleContext(
+            circle: circle,
+            dataSource: dataSource,
+            onOpenCircle: { onOpenCircle(circle) }
+        )
+    }
 
     func present(
         circle: ExploreCircle,
@@ -944,11 +1045,13 @@ final class ExploreArtworkLightboxController {
         cancelPendingLoad()
 
         if let shinagakiPresentation = circle.shinagakiLightboxPresentation {
+            presentedCircle = circle
             presentation = shinagakiPresentation
             return
         }
 
         presentation = nil
+        presentedCircle = nil
         loadTask = Task { [weak self] in
             let image = await loadFallbackImage()
             guard !Task.isCancelled, let self, let image else { return }
@@ -959,6 +1062,7 @@ final class ExploreArtworkLightboxController {
                     localized: "Circle cover for \(circle.displayName)"
                 )
             )
+            self.presentedCircle = circle
             presentation = ShinagakiLightboxPresentation(
                 pages: [page],
                 selectedPageID: page.id
@@ -1061,7 +1165,13 @@ private struct ExploreList<Header: View>: View {
         .reportsTopOfResults(to: model)
         .accessibilityIdentifier("explore-list")
         .sheet(item: $lightboxController.presentation) { presentation in
-            ShinagakiLightbox(presentation: presentation)
+            ShinagakiLightbox(
+                presentation: presentation,
+                circleContext: lightboxController.circleContext(
+                    dataSource: model.catalogDataSource,
+                    onOpenCircle: onSelect
+                )
+            )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.black)

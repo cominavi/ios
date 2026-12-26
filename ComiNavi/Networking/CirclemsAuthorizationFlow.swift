@@ -114,7 +114,7 @@ enum CirclemsAuthorizationFlowError: LocalizedError, Equatable, Sendable {
         case .invalidCallback:
             String(localized: "The login response could not be verified. Please try again.")
         case .authorizationFailed:
-            String(localized: "Authentication failed. Please try again.")
+            String(localized: "Circle.ms did not authorize sign-in. If Circle.ms showed an insufficient-permissions message, that account does not have Comike Web Catalog Gold access required by Circle.ms's API, or sign-in was cancelled on Circle.ms.")
         case .expired:
             String(localized: "The login request expired. Please try again.")
         case .flowPending:

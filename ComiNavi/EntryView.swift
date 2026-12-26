@@ -579,6 +579,7 @@ struct EntryView: View {
                 },
                 clearLocalUserData: {
                     await AppData.clearSharedPlanUserData()
+                    CirclemsBrowserSessionPreference().markSignedOut()
                     profileStore.clear()
                 }
             )
