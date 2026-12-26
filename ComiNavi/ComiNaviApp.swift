@@ -112,7 +112,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         FavoriteSeed.installIfRequested()
         #endif
 
-        AppTrack.user(AppData.userState.user)
+        AppTrack.syncIdentity(
+            publicUserID: AppData.profileStore.profile?.id,
+            legacyUser: AppData.userState.user
+        )
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([SharedPlanPushEvent.category])
         // Entry reminders follow the event layer, so a corrected official

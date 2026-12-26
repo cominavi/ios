@@ -28,6 +28,7 @@ enum ProfileSessionActions {
             revokeSession: { try await service.revokeSession() },
             clearLocalUserData: {
                 await AppData.clearSharedPlanUserData()
+                CirclemsBrowserSessionPreference().markSignedOut()
                 profileStore.clear()
                 XCircleSearch.resetAll()
             }

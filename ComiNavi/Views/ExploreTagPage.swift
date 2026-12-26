@@ -101,7 +101,13 @@ struct ExploreTagPage: View {
             await model.load()
         }
         .sheet(item: $lightboxController.presentation) { presentation in
-            ShinagakiLightbox(presentation: presentation)
+            ShinagakiLightbox(
+                presentation: presentation,
+                circleContext: lightboxController.circleContext(
+                    dataSource: dataSource,
+                    onOpenCircle: { selectedCircle = $0 }
+                )
+            )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.black)

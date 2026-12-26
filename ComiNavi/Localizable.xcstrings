@@ -3924,30 +3924,30 @@
         }
       }
     },
-    "Sign in with your Circle.ms account. Circle.ms runs the official Comic Market Web Catalog. It opens in a secure browser sheet, and ComiNavi never sees your password." : {
+    "Sign in with a Circle.ms account that has Comike Web Catalog Gold access. Circle.ms requires a Gold account for catalog API sign-in. It opens in a secure browser sheet, and ComiNavi never sees your password." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.msアカウントでログインします。Circle.msはコ⁠ミ⁠ッ⁠ク⁠マ⁠ー⁠ケ⁠ッ⁠ト公式W⁠e⁠b⁠カ⁠タ⁠ロ⁠グを運⁠営⁠し⁠て⁠い⁠ま⁠す。安全なブ⁠ラ⁠ウ⁠ザ⁠シ⁠ー⁠トで開くため、ComiNaviがパスワードを見⁠る⁠こ⁠と⁠は⁠あ⁠り⁠ま⁠せ⁠ん。"
+            "value" : "コミケWebカタログのGold会員アカウントでログインしてください。Circle.msの仕様により、API連携でのログインにはGold会員が必要です。認証は安全なブラウザ画面で開き、ComiNaviがパスワードを見ることはありません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Circle.ms 계정으로 로그인합니다. Circle.ms는 Comic Market 공식 웹 카탈로그를 운영합니다. 안전한 브라우저 시트에서 열리므로 ComiNavi는 비밀번호를 볼 수 없습니다."
+            "value" : "Comike Web Catalog Gold 권한이 있는 Circle.ms 계정으로 로그인하세요. Circle.ms 정책상 API 로그인에는 Gold 계정이 필요합니다. 로그인은 안전한 브라우저 시트에서 열리며 ComiNavi는 비밀번호를 볼 수 없습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用你的 Circle.ms 账户登录。Circle.ms 运营 Comic Market 官方网络目录。登录页面会在安全的浏览器面板中打开，ComiNavi 不会看到你的密码"
+            "value" : "请使用具备 Comike Web Catalog Gold 权限的 Circle.ms 账户登录。受 Circle.ms 接口限制，仅 Gold 账户可授权登录。登录在安全浏览器页面中打开，ComiNavi 不会看到你的密码"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用你的 Circle.ms 帳號登入。Circle.ms 營運 Comic Market 官方網路目錄。登入頁面會在安全的瀏覽器面板中開啟，ComiNavi 不會看到你的密碼"
+            "value" : "請使用具備 Comike Web Catalog Gold 權限的 Circle.ms 帳號登入。受 Circle.ms 介面限制，僅 Gold 帳號可授權登入。登入在安全瀏覽器頁面中開啟，ComiNavi 不會看到你的密碼"
           }
         }
       }
@@ -6408,6 +6408,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "認證失敗。請再試一次"
+          }
+        }
+      }
+    },
+    "Circle.ms did not authorize sign-in. If Circle.ms showed an insufficient-permissions message, that account does not have Comike Web Catalog Gold access required by Circle.ms's API, or sign-in was cancelled on Circle.ms." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.msでの認証が完了しませんでした。「ユーザ権限不足」と表示された場合、そのアカウントはCircle.msのAPI利用に必要なコミケWebカタログのGold会員ではありません（または認証がキャンセルされました）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 인증이 완료되지 않았습니다. 'ユーザ権限不足'(권한 부족)이 표시되었다면 Circle.ms API 이용에 필요한 Comike Web Catalog Gold 계정이 아니거나 인증이 취소되었습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 未完成授权。如果页面显示“ユーザ権限不足”，说明该账户未开通 Circle.ms 接口所需的 Comike Web Catalog Gold 权限，或授权已被取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle.ms 未完成授權。若頁面顯示「ユーザ権限不足」，代表該帳號未開通 Circle.ms 介面所需的 Comike Web Catalog Gold 權限，或授權已被取消"
           }
         }
       }
@@ -11825,34 +11853,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示名稱"
-          }
-        }
-      }
-    },
-    "Don't have a Circle.ms account?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msのアカウントをお⁠持⁠ち⁠で⁠な⁠い⁠方"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.ms 계정이 없으신가요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有 Circle.ms 账户？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有 Circle.ms 帳號？"
           }
         }
       }
@@ -19659,34 +19659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在安全的瀏覽器面板中開啟 Circle.ms"
-          }
-        }
-      }
-    },
-    "Opens Circle.ms in Safari." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle.msをSafariで開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Safari에서 Circle.ms를 엽니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Safari 中打开 Circle.ms"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Safari 中開啟 Circle.ms"
           }
         }
       }

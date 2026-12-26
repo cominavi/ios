@@ -131,23 +131,85 @@ enum AppTrack {
     }
 
     static func user(_ user: User?) {
-        if let user = user, let userId = user.userId, let nickname = user.nickname {
-            SentrySDK.configureScope { scope in
-                let sentryUser = Sentry.User(userId: userId.string)
-                sentryUser.name = nickname
-                scope.setUser(sentryUser)
-            }
+        let publicUserID = MainActor.assumeIsolated {
+            AppData.profileStore.profile?.id
+        }
+        syncIdentity(publicUserID: publicUserID, legacyUser: user)
+    }
 
-            PostHogSDK.shared.identify(userId.string, userProperties: [
-                "name": nickname,
-                "circlems_preferences_r18enabled": user.preferenceR18Enabled as Any
-            ])
-        } else {
-            SentrySDK.configureScope { scope in
-                scope.setUser(nil)
+    static func syncIdentity(publicUserID: String?, legacyUser: User?) {
+        identityCoordinator.sync(
+            publicUserID: publicUserID,
+            legacyUserID: legacyUser?.userId.map(String.init),
+            onSentryUser: { userID in
+                SentrySDK.configureScope { scope in
+                    if let userID {
+                        scope.setUser(Sentry.User(userId: userID))
+                    } else {
+                        scope.setUser(nil)
+                    }
+                }
+            },
+            onPostHogIdentify: { userID in
+                PostHogSDK.shared.identify(userID)
+            },
+            onPostHogReset: {
+                PostHogSDK.shared.reset()
             }
+        )
+    }
 
-            PostHogSDK.shared.reset()
+    private static let identityCoordinator = AppTrackIdentityCoordinator()
+}
+
+/// Synchronizes analytics identity with the backend public user ID (falling back
+/// to the legacy Circle.ms ID only when present), without sending nickname PII
+/// and without resetting anonymous PostHog sessions on cold launch.
+final class AppTrackIdentityCoordinator: @unchecked Sendable {
+    static let hasIdentifiedSessionKey = "cominavi.analytics.hasIdentifiedSession"
+
+    private let defaults: UserDefaults
+    private var lastIdentifiedID: String?
+    private let lock = NSLock()
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func sync(
+        publicUserID: String?,
+        legacyUserID: String?,
+        onSentryUser: (String?) -> Void,
+        onPostHogIdentify: (String) -> Void,
+        onPostHogReset: () -> Void
+    ) {
+        let resolvedID: String? = [publicUserID, legacyUserID]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+
+        let (shouldIdentify, shouldReset): (Bool, Bool) = lock.withLock {
+            if let resolvedID {
+                let identify = lastIdentifiedID != resolvedID
+                if identify {
+                    lastIdentifiedID = resolvedID
+                    defaults.set(true, forKey: Self.hasIdentifiedSessionKey)
+                }
+                return (identify, false)
+            } else {
+                let hadSession = defaults.bool(forKey: Self.hasIdentifiedSessionKey)
+                lastIdentifiedID = nil
+                if hadSession {
+                    defaults.set(false, forKey: Self.hasIdentifiedSessionKey)
+                }
+                return (false, hadSession)
+            }
+        }
+
+        onSentryUser(resolvedID)
+        if let resolvedID, shouldIdentify {
+            onPostHogIdentify(resolvedID)
+        } else if shouldReset {
+            onPostHogReset()
         }
     }
 }

@@ -7,12 +7,14 @@ struct ExploreFilterSheet: View {
 
     let model: ExploreModel
     let favoriteColorLabelStore: FavoriteColorLabelStore
+    var onFindCirclesFromX: (() -> Void)? = nil
 
     var body: some View {
         NavigationStack {
             ExploreFilterForm(
                 model: model,
-                favoriteColorLabelStore: favoriteColorLabelStore
+                favoriteColorLabelStore: favoriteColorLabelStore,
+                onFindCirclesFromX: onFindCirclesFromX
             )
             .navigationTitle("Filter circles")
             .navigationBarTitleDisplayMode(.inline)
@@ -42,6 +44,7 @@ struct ExploreFilterSheet: View {
 struct ExploreFilterForm: View {
     let model: ExploreModel
     let favoriteColorLabelStore: FavoriteColorLabelStore
+    var onFindCirclesFromX: (() -> Void)? = nil
 
     var body: some View {
         @Bindable var model = model
@@ -140,6 +143,22 @@ struct ExploreFilterForm: View {
                     selection: $model.selectedFavoriteColors,
                     colorLabelStore: favoriteColorLabelStore
                 )
+
+                if let onFindCirclesFromX {
+                    Button(action: onFindCirclesFromX) {
+                        HStack(spacing: Spacing.small) {
+                            LucideIcon("person.2", size: IconSize.row)
+                                .foregroundStyle(Color.accentColor)
+                            Text("Find Circles from X", tableName: "Profile")
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                            LucideIcon("chevron.forward", size: IconSize.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .accessibilityIdentifier("explore-filter-find-circles-from-x")
+                }
             }
         }
     }

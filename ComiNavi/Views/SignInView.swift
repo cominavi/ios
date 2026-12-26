@@ -89,6 +89,39 @@ private enum SignInError: LocalizedError {
     }
 }
 
+/// Controls whether the next Circle.ms `ASWebAuthenticationSession` uses an
+/// ephemeral (incognito) browser session.
+///
+/// Ordinary first-time sign-in reuses Safari's session so attendees who are
+/// already signed in to Circle.ms, or who just registered in Safari, do not
+/// have to re-enter credentials. After an explicit sign-out, the next sign-in
+/// uses an ephemeral session so they can switch accounts cleanly.
+struct CirclemsBrowserSessionPreference {
+    static let storageKey = "cominavi.auth.preferEphemeralNextCirclemsSession"
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    var prefersEphemeralSession: Bool {
+        defaults.bool(forKey: Self.storageKey)
+    }
+
+    func markSignedOut() {
+        defaults.set(true, forKey: Self.storageKey)
+    }
+
+    func markAuthorizationFailed() {
+        defaults.set(true, forKey: Self.storageKey)
+    }
+
+    func recordCompletedAuthentication() {
+        defaults.set(false, forKey: Self.storageKey)
+    }
+}
+
 @MainActor
 final class SignInViewModel: NSObject, ObservableObject,
     ASWebAuthenticationPresentationContextProviding
@@ -369,7 +402,8 @@ final class SignInViewModel: NSObject, ObservableObject,
                 }
                 let callback = try await openBrowser(
                     authorizationURL,
-                    callbackScheme: environment.oauthCallbackScheme
+                    callbackScheme: environment.oauthCallbackScheme,
+                    prefersEphemeral: CirclemsBrowserSessionPreference().prefersEphemeralSession
                 )
                 guard environment.storageNamespace == AppEnvironment.current.storageNamespace else {
                     throw SignInError.environmentChanged
@@ -416,6 +450,11 @@ final class SignInViewModel: NSObject, ObservableObject,
             )
             return profile
         } catch {
+            if let flowError = error as? CirclemsAuthorizationFlowError,
+               flowError == .authorizationFailed
+            {
+                CirclemsBrowserSessionPreference().markAuthorizationFailed()
+            }
             if isCancellation(error) || flow.isEnded(by: error) {
                 try? AppData.clearCirclemsAuthorizationFlow(flow)
             }
@@ -451,7 +490,8 @@ final class SignInViewModel: NSObject, ObservableObject,
                         .googleAuthenticationPublication(for: flow)
                     let callback = try await openBrowser(
                         authorizationURL,
-                        callbackScheme: AppEnvironment.current.oauthCallbackScheme
+                        callbackScheme: AppEnvironment.current.oauthCallbackScheme,
+                        prefersEphemeral: true
                     )
                     publication = try await CominaviServiceClient.shared
                         .recordGoogleEntryGrantCallback(
@@ -524,7 +564,8 @@ final class SignInViewModel: NSObject, ObservableObject,
                         .appleAuthenticationPublication(for: flow)
                     let callback = try await openBrowser(
                         authorizationURL,
-                        callbackScheme: AppEnvironment.current.oauthCallbackScheme
+                        callbackScheme: AppEnvironment.current.oauthCallbackScheme,
+                        prefersEphemeral: true
                     )
                     publication = try await CominaviServiceClient.shared
                         .recordAppleEntryGrantCallback(callback, publication: publication)
@@ -569,7 +610,8 @@ final class SignInViewModel: NSObject, ObservableObject,
 
     private func openBrowser(
         _ url: URL,
-        callbackScheme: String
+        callbackScheme: String,
+        prefersEphemeral: Bool
     ) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
             let session = ASWebAuthenticationSession(
@@ -588,7 +630,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                 }
             }
             session.presentationContextProvider = self
-            session.prefersEphemeralWebBrowserSession = true
+            session.prefersEphemeralWebBrowserSession = prefersEphemeral
             authenticationSession = session
             session.start()
         }
@@ -641,7 +683,6 @@ struct SignInView: View {
     private static let demoUnlockTapCount = 10
     /// A sign-in attempt that runs longer than this offers a Cancel button.
     private static let cancelDelay: Duration = .seconds(15)
-    private static let circlemsPortalURL = URL(string: "https://portal.circle.ms/")!
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -955,27 +996,14 @@ struct SignInView: View {
     }
 
     private var circlemsExplanation: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // One paragraph, so the lines fill the column instead of
-            // breaking at every sentence end. The Japanese translation joins
-            // its words with U+2060, so no line breaks inside a word.
-            Text(
-                "Sign in with your Circle.ms account. Circle.ms runs the official Comic Market Web Catalog. It opens in a secure browser sheet, and ComiNavi never sees your password."
-            )
-            .font(.meta)
-            .foregroundStyle(.secondary)
-            .wrapsFully()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-
-            Link(destination: Self.circlemsPortalURL) {
-                Text("Don't have a Circle.ms account?")
-                    .multilineTextAlignment(.leading)
-                    .wrapsFully()
-            }
-            .buttonStyle(.tertiaryAction)
-            .accessibilityHint("Opens Circle.ms in Safari.")
-        }
+        Text(
+            "Sign in with a Circle.ms account that has Comike Web Catalog Gold access. Circle.ms requires a Gold account for catalog API sign-in. It opens in a secure browser sheet, and ComiNavi never sees your password."
+        )
+        .font(.meta)
+        .foregroundStyle(.secondary)
+        .wrapsFully()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     /// The running step of a sign-in attempt, and a Cancel button once the

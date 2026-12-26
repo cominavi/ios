@@ -184,9 +184,16 @@ struct ShinagakiLightboxPresentation: Identifiable {
     }
 }
 
+struct ShinagakiLightboxCircleContext {
+    let circle: ExploreCircle
+    let dataSource: CirclemsDataSource
+    let onOpenCircle: () -> Void
+}
+
 struct ShinagakiLightbox: View {
     let pages: [ShinagakiLightboxPage]
     private let photoSaver: ShinagakiPhotoSaver
+    private let circleContext: ShinagakiLightboxCircleContext?
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPageID: ShinagakiLightboxPage.ID
@@ -201,7 +208,8 @@ struct ShinagakiLightbox: View {
     init(
         image: UIImage,
         accessibilityLabel: String,
-        photoSaver: ShinagakiPhotoSaver = ShinagakiPhotoSaver()
+        photoSaver: ShinagakiPhotoSaver = ShinagakiPhotoSaver(),
+        circleContext: ShinagakiLightboxCircleContext? = nil
     ) {
         let page = ShinagakiLightboxPage(
             id: "single-image",
@@ -210,26 +218,31 @@ struct ShinagakiLightbox: View {
         )
         pages = [page]
         self.photoSaver = photoSaver
+        self.circleContext = circleContext
         _selectedPageID = State(initialValue: page.id)
     }
 
     init(
         presentation: ShinagakiLightboxPresentation,
-        photoSaver: ShinagakiPhotoSaver = ShinagakiPhotoSaver()
+        photoSaver: ShinagakiPhotoSaver = ShinagakiPhotoSaver(),
+        circleContext: ShinagakiLightboxCircleContext? = nil
     ) {
         pages = presentation.pages
         self.photoSaver = photoSaver
+        self.circleContext = circleContext
         _selectedPageID = State(initialValue: presentation.selectedPageID)
     }
 
     init(
         pages: [ShinagakiLightboxPage],
         selectedPageID: ShinagakiLightboxPage.ID,
-        photoSaver: ShinagakiPhotoSaver = ShinagakiPhotoSaver()
+        photoSaver: ShinagakiPhotoSaver = ShinagakiPhotoSaver(),
+        circleContext: ShinagakiLightboxCircleContext? = nil
     ) {
         precondition(!pages.isEmpty)
         self.pages = pages
         self.photoSaver = photoSaver
+        self.circleContext = circleContext
         _selectedPageID = State(
             initialValue: pages.contains(where: { $0.id == selectedPageID })
                 ? selectedPageID
@@ -275,35 +288,48 @@ struct ShinagakiLightbox: View {
             .padding(.top, Spacing.small)
             .padding(.trailing, Spacing.large)
 
-            if pages.count > 1 {
-                // The floating surface's 24 pt radius makes a capsule at
-                // this 44 pt height.
-                Text("Page \(selectedPageIndex + 1) of \(pages.count)")
-                    .font(.control)
-                    .foregroundStyle(.white)
-                    .singleLineToken()
-                    .padding(.horizontal, Spacing.medium)
-                    .frame(minHeight: HitArea.minimum)
-                    .surface(.floating, padding: 0)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(
-                        "Page \(selectedPageIndex + 1) of \(pages.count)"
-                    )
-                    .accessibilityValue(
-                        "\(selectedPageIndex + 1)/\(pages.count)"
-                    )
-                    .accessibilityAdjustableAction { direction in
-                        movePage(direction)
+            if pages.count > 1 || circleContext != nil {
+                VStack(spacing: Spacing.small) {
+                    if pages.count > 1 {
+                        // The floating surface's 24 pt radius makes a capsule at
+                        // this 44 pt height.
+                        Text("Page \(selectedPageIndex + 1) of \(pages.count)")
+                            .font(.control)
+                            .foregroundStyle(.white)
+                            .singleLineToken()
+                            .padding(.horizontal, Spacing.medium)
+                            .frame(minHeight: HitArea.minimum)
+                            .surface(.floating, padding: 0)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(
+                                "Page \(selectedPageIndex + 1) of \(pages.count)"
+                            )
+                            .accessibilityValue(
+                                "\(selectedPageIndex + 1)/\(pages.count)"
+                            )
+                            .accessibilityAdjustableAction { direction in
+                                movePage(direction)
+                            }
+                            .accessibilityIdentifier(
+                                "shinagaki-lightbox-page-indicator"
+                            )
                     }
-                    .accessibilityIdentifier(
-                        "shinagaki-lightbox-page-indicator"
-                    )
-                    .frame(
-                        maxWidth: .infinity,
-                        maxHeight: .infinity,
-                        alignment: .bottom
-                    )
-                    .padding(.bottom, Spacing.large)
+
+                    if let circleContext {
+                        ShinagakiLightboxCircleBar(context: circleContext) {
+                            dismiss()
+                            circleContext.onOpenCircle()
+                        }
+                        .id(circleContext.circle.id)
+                    }
+                }
+                .padding(.horizontal, Spacing.large)
+                .padding(.bottom, Spacing.large)
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: .bottom
+                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -705,6 +731,106 @@ struct ShinagakiShareSheet: UIViewControllerRepresentable {
             if notify {
                 onCompletion()
             }
+        }
+    }
+}
+
+private struct ShinagakiLightboxCircleBar: View {
+    let context: ShinagakiLightboxCircleContext
+    let onOpenCircle: () -> Void
+    @State private var planModel: CircleUserPlanModel
+    @State private var hasLoadedDetails = false
+
+    init(context: ShinagakiLightboxCircleContext, onOpenCircle: @escaping () -> Void) {
+        self.context = context
+        self.onOpenCircle = onOpenCircle
+        _planModel = State(
+            initialValue: CircleUserPlanModel(
+                circles: context.circle.circles,
+                dataSource: context.dataSource
+            )
+        )
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.small) {
+            Button {
+                planModel.toggleFavorite()
+            } label: {
+                HStack(spacing: Spacing.xSmall) {
+                    LucideIcon(
+                        planModel.isFavorite ? "star.fill" : "star",
+                        size: IconSize.inline
+                    )
+                    .foregroundStyle(planModel.isFavorite ? Color.yellow : Color.white)
+
+                    Text(planModel.isFavorite ? "Favorited" : "Favorite")
+                        .font(.control)
+                        .foregroundStyle(.white)
+                        .singleLineToken()
+                }
+                .padding(.horizontal, Spacing.medium)
+                .frame(minHeight: HitArea.minimum)
+                .surface(.floating, padding: 0)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasLoadedDetails || planModel.isFavoriteUnavailable)
+            .opacity(hasLoadedDetails ? 1 : 0.65)
+            .accessibilityLabel(
+                planModel.isFavorite ? "Remove from favorites" : "Add to favorites"
+            )
+            .accessibilityIdentifier("shinagaki-lightbox-favorite")
+
+            Button(action: onOpenCircle) {
+                HStack(spacing: Spacing.xSmall) {
+                    let spaceLabel = context.circle.spaceLabel
+                    if !spaceLabel.isEmpty {
+                        Text(verbatim: spaceLabel)
+                            .font(.control.monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.85))
+                            .singleLineToken()
+                    }
+
+                    Text("Circle details")
+                        .font(.control)
+                        .foregroundStyle(.white)
+                        .singleLineToken()
+
+                    LucideIcon("chevron.forward", size: IconSize.caption)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(.horizontal, Spacing.medium)
+                .frame(minHeight: HitArea.minimum)
+                .surface(.floating, padding: 0)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("shinagaki-lightbox-open-circle")
+        }
+        .onChange(of: planModel.saveState) { _, state in
+            guard case .failed(let message) = state else { return }
+            AppToast.showError(
+                String(localized: "Could not save circle"),
+                subtitle: message
+            )
+            planModel.dismissSaveError()
+        }
+        .task(id: context.circle.id) {
+            hasLoadedDetails = false
+            var publicIDs: [Int: Int] = [:]
+            for member in context.circle.circles {
+                guard !Task.isCancelled else { return }
+                let details = await context.dataSource.getCircleDetails(circleID: member.id)
+                guard !Task.isCancelled else { return }
+                if let wcID = details.extensionRecord?.WCId {
+                    publicIDs[member.id] = wcID
+                }
+            }
+            guard !Task.isCancelled else { return }
+            await planModel.load(publicCircleIDsByCatalogID: publicIDs)
+            guard !Task.isCancelled else { return }
+            hasLoadedDetails = true
         }
     }
 }
