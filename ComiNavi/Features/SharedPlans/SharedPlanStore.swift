@@ -230,12 +230,7 @@ final class SharedPlanStore {
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) -> SharedPlanStore {
         let url = databaseURL(baseDirectory: baseDirectory, userID: userID)
-        let persistence: any SharedPlanPersisting
-        do {
-            persistence = try SQLiteSharedPlanPersistence(path: url.path)
-        } catch {
-            persistence = UnavailableSharedPlanPersistence()
-        }
+        let persistence = RecoveringSQLiteSharedPlanPersistence(url: url)
         return SharedPlanStore(
             persistence: persistence,
             remote: remote,
@@ -390,12 +385,15 @@ final class SharedPlanStore {
 
     /// Fetches the plan list and merges it into the cache. Returns whether
     /// the server's list arrived; false when the fetch failed (the cache
-    /// stays) or when the call did nothing because a refresh was already
-    /// under way or the account's data is being cleared.
+    /// stays) or when the call did nothing because local storage has not
+    /// loaded yet, a refresh was already under way, or the account's data is
+    /// being cleared.
     @discardableResult
     func refresh() async -> Bool {
         if !isLoaded { await load() }
-        guard !isRefreshing, !isClearingUserData else { return false }
+        // Never reconcile a server list against an unloaded cache/outbox or
+        // latch durableStorageAvailable = false while local open is retrying.
+        guard isLoaded, !isRefreshing, !isClearingUserData else { return false }
         isRefreshing = true
         await acquireAuthorityOperation()
         var shouldDrainAfterRefresh = true
