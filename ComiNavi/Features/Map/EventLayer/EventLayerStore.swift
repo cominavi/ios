@@ -159,7 +159,11 @@ final class EventLayerStore {
     @ObservationIgnored private let files: EventLayerFiles
     @ObservationIgnored private let log = Logger(subsystem: "ComiNavi", category: "EventLayer")
 
-    init(fetcher: EventLayerFetcher, files: EventLayerFiles) {
+    @ObservationIgnored private let makeWorkflow: () -> Workflow
+
+    init(fetcher: EventLayerFetcher, files: EventLayerFiles,
+         makeWorkflow: @escaping () -> Workflow = { Workflow(.layer) }) {
+        self.makeWorkflow = makeWorkflow
         self.fetcher = fetcher
         self.files = files
     }
@@ -187,7 +191,23 @@ final class EventLayerStore {
     func refresh(comiketNo: Int) async -> RefreshOutcome {
         load(comiketNo: comiketNo)
         if let running = refreshes[comiketNo] { return await running.value }
-        let task = Task { await performRefresh(comiketNo: comiketNo) }
+        // A foreground refresh can run without any bound UI transaction.
+        // Only the caller that starts the shared task owns its trace.
+        let task = Task {
+            let workflow = makeWorkflow()
+            let result = await Workflow.$current.withValue(workflow) {
+                await performRefresh(comiketNo: comiketNo)
+            }
+            let outcome: ResultCode = switch result {
+            case .updated: .applied
+            case .notModified, .kept: .unchanged
+            case .notFound: .unavailable
+            case .rejected: .invalid
+            case .failed: .failed
+            }
+            workflow.finish(outcome)
+            return result
+        }
         refreshes[comiketNo] = task
         let outcome = await task.value
         refreshes[comiketNo] = nil

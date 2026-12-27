@@ -157,6 +157,7 @@
     "following_import.undo.finished",
     "image.batch.finished",
     "map.canvas.finished",
+    "map.event_layer.finished",
     "map.ready.finished",
     "map.search.finished",
     "map.select.finished",

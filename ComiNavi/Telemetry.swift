@@ -36,7 +36,7 @@ struct PageContext: Equatable, Sendable {
 enum Work: String, CaseIterable, Sendable {
     case auth = "authentication", refresh = "authentication.refresh", link = "authentication.identity_link"
     case discovery = "catalog.discovery", catalog = "catalog.open", download = "catalog.download"
-    case canvas = "map.canvas", rendered = "explore.visible", previewPDF = "favorite_map.preview"
+    case layer = "map.event_layer", canvas = "map.canvas", rendered = "explore.visible", previewPDF = "favorite_map.preview"
     case map = "map.ready", mapSearch = "map.search", selection = "map.select"
     case explore = "explore.load", index = "explore.index.build", search = "explore.search"
     case pdf = "favorite_map.pdf", feed = "feed.refresh", applied = "feed.applied"
@@ -69,7 +69,9 @@ enum ResultCode: String, Sendable {
             case .notLoggedIn: return .expired
             case .revisionConflict: return .conflict
             case .invalidResponse: return .invalid
-            case .server(_, _, let status): return status == 429 ? .cooldown : .rejected
+            case .server(_, _, let status):
+                if (500...599).contains(status) { return .failed }
+                return status == 429 ? .cooldown : .rejected
             default: break
             }
         }

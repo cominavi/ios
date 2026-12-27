@@ -110,6 +110,9 @@ final class TelemetryTests: XCTestCase {
         XCTAssertFalse(task.finish(.failed))
         XCTAssertEqual(ResultCode.failure(URLError(.notConnectedToInternet)), .offline)
         XCTAssertEqual(ResultCode.failure(CancellationError()), .cancelled)
+        for (status, expected) in [(403, ResultCode.rejected), (429, .cooldown), (500, .failed), (503, .failed)] {
+            XCTAssertEqual(ResultCode.failure(CominaviServiceError.server(code: "", message: "", status: status)), expected)
+        }
     }
 
     /// Loopback-only test client with no real key and no swizzling.

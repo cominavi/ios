@@ -1,4 +1,5 @@
 import Foundation
+import Sentry
 import XCTest
 
 @testable import ComiNavi
@@ -830,6 +831,25 @@ final class EventLayerTests: XCTestCase {
             ] as [String: Any],
         ])
         object["features"] = features
+    }
+
+    func testForegroundRefreshPropagatesItsOwnTraceWithoutAUIParent() async throws {
+        XCTAssertNil(Workflow.current)
+        let root = SentrySDK.startTransaction(name: "map.event_layer", operation: "app.workflow", bindToScope: false)
+        let transport = StubTransport([.response(304, Data(), etag: nil)])
+        let store = EventLayerStore(
+            fetcher: EventLayerFetcher(origin: URL(string: "https://cominavi.net")!, transport: transport.send),
+            files: files(), makeWorkflow: { Workflow(.layer, transaction: root) }
+        )
+        let outcome = await store.refresh(comiketNo: 109)
+        XCTAssertEqual(outcome, .notModified)
+        XCTAssertEqual(transport.requests.count, 1)
+        let request = try XCTUnwrap(transport.requests.first)
+        let child = try XCTUnwrap(request.value(forHTTPHeaderField: "sentry-trace"))
+        XCTAssertEqual(child.prefix(32), root.toTraceHeader().value().prefix(32))
+        XCTAssertNotEqual(child, root.toTraceHeader().value())
+        XCTAssertEqual(request.value(forHTTPHeaderField: "baggage"), root.baggageHttpHeader())
+        XCTAssertTrue(root.isFinished)
     }
 
     // MARK: Helpers

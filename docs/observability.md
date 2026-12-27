@@ -21,6 +21,7 @@ PostHog counts attempts. Sentry samples traces. Do not divide a sampled span cou
 | --- | --- | --- |
 | authentication, identity_link, refresh | Profile verified, profile pending, rejection, cancellation or transport outcome | provider, resumed, invitation. The latter two are integer flags |
 | catalog.discovery, catalog.open, catalog.download | List, preparation and install are distinct. A cache hit can satisfy a download request | installed, cached, visible, bytes, fallback, retries |
+| map.event_layer | One coalesced launch or foreground refresh, including unchanged, unavailable and failed responses | One trace per refresh, independent of the UI transaction |
 | app.interactive, map.ready, map.canvas, map.select | First ready signal, data ready, basemap drawn or unavailable, first table selection | day, kind (0 campus, 1 venue), cached scene count |
 | explore.load, explore.index.build, explore.visible, explore.search, map.search | Computation, published result or settled search | main, circles, documents, results, count. Search text and IDs are forbidden |
 | favorite_map.pdf, favorite_map.preview | File creation and appearance of the built document summary | main, pages, bytes |

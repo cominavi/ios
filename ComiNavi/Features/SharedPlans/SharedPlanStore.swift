@@ -866,6 +866,7 @@ final class SharedPlanStore {
                 }
                 restWriteIssues[write.id] = nil
                 let operation: Work = switch write.kind {
+                case .create: .plan
                 case .createInvitation: .invite
                 case .acceptInvitation: .join
                 default: .administration
