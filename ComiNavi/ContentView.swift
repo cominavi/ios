@@ -371,6 +371,7 @@ struct ContentView: View {
         case .wait:
             break
         case .fail(let issue):
+            Telemetry.shared.record(.deepLink, .invalid, [.location: 1])
             sharedLocationInbox.fail(request.id, with: issue)
         }
     }

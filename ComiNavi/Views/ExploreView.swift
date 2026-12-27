@@ -214,6 +214,11 @@ struct ExploreView<EventDayHeader: View>: View {
                 await model.refreshUserPlan()
             }
         }
+        .onChange(of: model.hasLoaded, initial: true) { _, loaded in
+            guard loaded else { return }
+            Telemetry.shared.interactive()
+            Telemetry.shared.record(.rendered, .ready, [.results: model.visibleCircles.count])
+        }
         .onChange(of: selectedDay) { _, day in
             model.select(day: day)
         }
@@ -1473,6 +1478,7 @@ struct ExploreCircleArtwork: View {
                     loadedArtwork = LoadedExploreArtwork(decoded, circleID: circle.id)
                 }
             }
+            ImageObservations.shared.count(.circleArtwork, loadedArtwork == nil ? .blank : .visible)
             didFinishLoading = true
         }
         .accessibilityHidden(true)

@@ -178,6 +178,7 @@ enum AppTrack {
             onPostHogIdentify: { PostHogSDK.shared.identify($0) },
             onPostHogReset: {
                 Telemetry.shared.changeAccount()
+                ImageObservations.shared.flush(discard: true)
                 SentrySDK.configureScope { $0.clearBreadcrumbs() }
                 PostHogSDK.shared.reset()
                 Telemetry.shared.foreground()

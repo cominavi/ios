@@ -284,7 +284,14 @@ final class CircleUserPlanModel {
     }
 
     private func persistLocally(_ bookmarks: [MapBookmark]) async throws {
-        try await dataSource.userPlanStore.upsert(bookmarks)
+        let trace = Workflow(.save, [.count: bookmarks.count])
+        do {
+            try await dataSource.userPlanStore.upsert(bookmarks)
+            trace.finish(dataSource.bookmarkSyncCoordinator == nil ? .success : .queued)
+        } catch {
+            trace.finish(.rollback)
+            throw error
+        }
         try Task.checkCancellation()
         saveState = .saved
 

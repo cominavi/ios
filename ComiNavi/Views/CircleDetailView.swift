@@ -461,6 +461,7 @@ struct CircleDetailView: View {
     }
 
     private func loadCircleDetails(includePlan: Bool) async {
+        let trace = includePlan ? Workflow(.detail) : nil
         let loadedDetails = await withTaskGroup(
             of: (Int, CatalogCircleDetails).self,
             returning: [Int: CatalogCircleDetails].self
@@ -496,6 +497,7 @@ struct CircleDetailView: View {
                     tags: enrichments.flatMap(\.tags)
                 )
         )
+        trace?.finish(.ready, [.menu: loadedLists.count, .count: enrichments.count])
         guard includePlan else { return }
         await planModel.load(publicCircleIDsByCatalogID: loadedDetails.reduce(into: [:]) {
             if let publicCircleID = $1.value.extensionRecord?.WCId {

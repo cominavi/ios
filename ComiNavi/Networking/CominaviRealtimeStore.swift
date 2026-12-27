@@ -321,6 +321,27 @@ actor CominaviRealtimeStore {
         eventNumber: Int,
         expectedCatalogPayloadSHA256: String?
     ) async throws {
+        let initial = currentState(eventNumber: eventNumber)
+        let trace = Workflow(.feed, [.cached: cacheAvailableEvents.contains(eventNumber) ? 1 : 0])
+        if let last = lastRefreshByEvent[eventNumber] {
+            trace.set(.ageSeconds, max(0, Int(now().timeIntervalSince(last))))
+        }
+        do {
+            try await downloadPages(eventNumber: eventNumber, expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256,
+                                    trace: trace)
+            let final = currentState(eventNumber: eventNumber)
+            let changed = initial.cursor != final.cursor || initial.publicationGeneration != final.publicationGeneration
+                || initial.tagOverlay?.revision != final.tagOverlay?.revision
+            trace.finish(changed ? .applied : .unchanged, [.generation: final.publicationGeneration])
+        } catch {
+            trace.finish(.failure(error), [.fallback: cacheAvailableEvents.contains(eventNumber) ? 1 : 0])
+            throw error
+        }
+    }
+
+    private func downloadPages(
+        eventNumber: Int, expectedCatalogPayloadSHA256: String?, trace: Workflow
+    ) async throws {
         // Each page is a consistent prefix of the update log (and a reset page
         // is a whole publication), so the state after any page is safe to
         // publish. Committing per page lets a weak network keep its progress.
@@ -332,12 +353,16 @@ actor CominaviRealtimeStore {
         )
         var lastPersist: ContinuousClock.Instant?
         while true {
+            trace.increment(.pages)
+            trace.phase("feed.fetch")
             let page = try await fetchPageRetryingTransientFailures(
+                trace: trace,
                 eventNumber: eventNumber,
                 afterCursor: candidate.cursor,
                 publicationRevision: candidate.publicationRevision,
                 tagRevision: requestedTagRevision
             )
+            trace.phase("feed.validate")
             guard page.updates == page.updates.sorted(by: Self.isUpdateOrdered),
                   Set(page.updates.map(\.eventKey)).count == page.updates.count,
                   Self.isPublicationRevision(page.publicationRevision),
@@ -357,6 +382,7 @@ actor CominaviRealtimeStore {
                 throw CominaviServiceError.invalidResponse
             }
             if page.resetRequired {
+                trace.set(.reset, 1)
                 guard !page.hasMore,
                       page.publicationRevision != candidate.publicationRevision,
                       page.publicationGeneration > candidate.publicationGeneration,
@@ -390,6 +416,10 @@ actor CominaviRealtimeStore {
                     candidate.cursor = pageCursor
                 }
             }
+            if let overlay = page.tagOverlay, let expectedCatalogPayloadSHA256,
+               overlay.catalogPayloadSHA256 != expectedCatalogPayloadSHA256 {
+                trace.set(.overlayMismatch, 1)
+            }
             try Self.stageTagOverlay(
                 page.tagOverlay,
                 status: page.tagOverlayStatus,
@@ -405,6 +435,7 @@ actor CominaviRealtimeStore {
             let now = ContinuousClock.now
             let persist = !page.hasMore
                 || lastPersist.map { now - $0 >= persistInterval } ?? true
+            trace.phase("feed.commit")
             try await commit(
                 candidate,
                 over: committed,
@@ -499,6 +530,7 @@ actor CominaviRealtimeStore {
     }
 
     private func fetchPageRetryingTransientFailures(
+        trace: Workflow,
         eventNumber: Int,
         afterCursor: Int,
         publicationRevision: String,
@@ -518,6 +550,7 @@ actor CominaviRealtimeStore {
                       Self.isTransient(error),
                       !Task.isCancelled
                 else { throw error }
+                trace.increment(.retries)
                 try await Task.sleep(for: retryDelays[attempt])
                 attempt += 1
             }

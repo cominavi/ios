@@ -348,7 +348,10 @@ final class MapScreenModel {
         let eventNumber = eventNumber
         let registration = registration
         let hasMap = hasMap
+        let trace = Workflow(.map, [.day: day, .kind: scope == .campus ? 0 : 1])
         sceneTask = Task { [weak self, catalog] in
+            trace.phase("map.scenes")
+            var hits = 0
             do {
                 guard hasMap else { throw MapScreenError.noMap(comiketNo: eventNumber) }
                 var scenes: [Int: CatalogMapScene] = [:]
@@ -357,6 +360,7 @@ final class MapScreenModel {
                     try Task.checkCancellation()
                     let sceneID = CatalogMapScene.ID(day: day, mapID: hall.externalMapId)
                     if let cachedScene = cachedScenes[sceneID] {
+                        hits += 1
                         scenes[hall.externalMapId] = cachedScene
                         continue
                     }
@@ -371,6 +375,8 @@ final class MapScreenModel {
                     }
                 }
                 try Task.checkCancellation()
+                trace.set(.cached, hits)
+                trace.phase("map.layout")
                 guard !scenes.isEmpty else {
                     throw firstError ?? MapScreenError.missingCampusVenues
                 }
@@ -402,10 +408,12 @@ final class MapScreenModel {
                     }
                 }
                 self.phase = .ready
+                trace.finish(firstError == nil ? .ready : .degraded, [.count: scenes.count])
                 if !self.searchQuery.isEmpty {
                     self.updateSearchQuery(self.searchQuery)
                 }
             } catch is CancellationError {
+                trace.finish(.cancelled)
                 return
             } catch {
                 guard let self,
@@ -427,6 +435,7 @@ final class MapScreenModel {
                 case .venue:
                     self.scene?.id == CatalogMapScene.ID(day: day, mapID: mapID)
                 }
+                trace.finish(.failure(error), [.fallback: hasCurrentScene ? 1 : 0])
                 if hasCurrentScene {
                     self.phase = .ready
                     self.sceneError = error.localizedDescription
@@ -723,7 +732,13 @@ final class MapScreenModel {
         selection?.selectedCircleID = circle.id
     }
 
+    private var selectedOnce = false
+
     func select(table: CatalogMapTable, preferredSubspace: Int) {
+        if !selectedOnce {
+            selectedOnce = true
+            Telemetry.shared.record(.selection, .success)
+        }
         selectionTask?.cancel()
         showLevel(of: table, mapID: selectedMapID)
         selection = Selection(
@@ -848,6 +863,7 @@ final class MapScreenModel {
             do {
                 try await Task.sleep(for: .milliseconds(80))
                 guard let self else { return }
+                let start = ContinuousClock.now
                 var groups: [SearchResultGroup] = []
                 for day in searchDays {
                     var results: [SearchResult] = []
@@ -869,6 +885,10 @@ final class MapScreenModel {
                 else {
                     return
                 }
+                let count = groups.reduce(0) { $0 + $1.results.count }
+                Telemetry.shared.record(.mapSearch, count == 0 ? .empty : .ready,
+                                        [.count: count, .kind: spaceCode == nil ? 0 : 1],
+                                        elapsed: start.duration(to: .now))
                 self.searchResultGroups = groups
                 self.searchMatches =
                     groups.first(where: { $0.day == currentDay })?.results
@@ -878,6 +898,7 @@ final class MapScreenModel {
                 return
             } catch {
                 guard let self else { return }
+                Telemetry.shared.record(.mapSearch, .failure(error))
                 self.searchMatches = []
                 self.searchResultGroups = []
                 self.isSearching = false
@@ -1129,9 +1150,11 @@ final class MapScreenModel {
             bookmarkTask = Task { [weak self, userPlanStore] in
                 do {
                     try await userPlanStore.upsert(existing)
+                    Telemetry.shared.record(.save, .queued)
                     guard let self else { return }
                     self.scheduleBookmarkSync()
                 } catch {
+                    Telemetry.shared.record(.save, .rollback)
                     guard let self else { return }
                     self.bookmarks = previousBookmarks
                     self.bookmarkError = error.localizedDescription
@@ -1171,9 +1194,11 @@ final class MapScreenModel {
         bookmarkTask = Task { [weak self, userPlanStore] in
             do {
                 try await userPlanStore.upsert(bookmark)
+                Telemetry.shared.record(.save, .queued)
                 guard let self else { return }
                 self.scheduleBookmarkSync()
             } catch {
+                Telemetry.shared.record(.save, .rollback)
                 guard let self else { return }
                 if let previousBookmarks {
                     self.bookmarks = previousBookmarks

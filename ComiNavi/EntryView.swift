@@ -103,6 +103,7 @@ struct EntryView: View {
                 pages.select(page.screen, tab: page.tab)
             }
             .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .background { ImageObservations.shared.flush() }
                 pages.activate(phase == .active)
                 if phase == .active { AppTrack.resume() }
             }

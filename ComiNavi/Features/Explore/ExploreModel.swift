@@ -768,7 +768,12 @@ final class ExploreModel {
 
     private func performLoad() async {
         guard !hasLoaded else { return }
-
+        let trace = Workflow(.explore)
+        trace.phase("explore.fetch")
+        defer {
+            trace.finish(Task.isCancelled ? .cancelled : (hasLoaded ? .ready : .interrupted),
+                         [.circles: allCircles.count, .results: visibleCircles.count])
+        }
         loadRevision += 1
         let revision = loadRevision
         isLoading = true
@@ -838,8 +843,12 @@ final class ExploreModel {
             dataSource: dataSource
         )
         guard !Task.isCancelled, revision == loadRevision else { return }
+        trace.phase("explore.index")
+        let index = Workflow(.index, [.circles: circles.count])
+        index.phase("index.queue")
         let worker = Task.detached(priority: .userInitiated) {
             Self.buildCirclesAndSearchDocuments(
+                trace: index,
                 circles: circles,
                 extensions: extensions,
                 genresByID: genresByID,
@@ -857,6 +866,7 @@ final class ExploreModel {
               !Task.isCancelled,
               revision == loadRevision
         else { return }
+        trace.phase("explore.facets")
         allCircles = loadedAllCircles
         searchDocuments = loadedDocuments
         applyBookmarks(bookmarks ?? [])
@@ -1005,6 +1015,7 @@ final class ExploreModel {
     private func adoptPendingFeedUpdate() {
         guard let (update, search) = pendingFeed else { return }
         pendingFeed = nil
+        Telemetry.shared.record(.applied, .applied, [.changed: update.changesTags ? 1 : 0])
         allCircles = update.circles
         searchDocuments = update.searchDocuments
         if let search {
@@ -1662,6 +1673,7 @@ final class ExploreModel {
             }
             guard !Task.isCancelled else { return }
 
+            let start = ContinuousClock.now
             let worker = Task.detached(priority: .userInitiated) {
                 ExploreSearchEngine.search(documents: documents, query: query)
             }
@@ -1678,6 +1690,10 @@ final class ExploreModel {
             searchScoresByCircleID = result.scoresByCircleID
             hasActiveSearch = result.hasKeywords
             recomputeVisibleCircles()
+            if result.hasKeywords {
+                Telemetry.shared.record(.search, visibleCircles.isEmpty ? .empty : .ready,
+                                        [.results: visibleCircles.count], elapsed: start.duration(to: .now))
+            }
         }
     }
 
@@ -1785,6 +1801,7 @@ final class ExploreModel {
     }
 
     nonisolated private static func buildCirclesAndSearchDocuments(
+        trace: Workflow,
         circles: [CirclemsDataSchema.ComiketCircleWC],
         extensions: [CirclemsDataSchema.ComiketCircleExtend],
         genresByID: [Int: String],
@@ -1792,6 +1809,9 @@ final class ExploreModel {
         enrichments: [Int: CatalogCircleEnrichment],
         hallNamesByBlockID: [Int: String]
     ) -> ([ExploreCircle], [ExploreSearchDocument])? {
+        defer { trace.finish(.cancelled) }
+        trace.phase("index.pair")
+        trace.set(.main, Thread.isMainThread ? 1 : 0)
         let extensionsByCircleID = Dictionary(uniqueKeysWithValues: extensions.map { ($0.id, $0) })
         let pairedCircles = CatalogCirclePairing.groups(
             circles: circles,
@@ -1816,8 +1836,12 @@ final class ExploreModel {
             )
         }
         guard !Task.isCancelled else { return nil }
+        trace.phase("index.sort")
         let sortedCircles = sorted(builtCircles)
-        return buildSearchDocuments(for: sortedCircles).map { (sortedCircles, $0) }
+        trace.phase("index.documents")
+        guard let docs = buildSearchDocuments(for: sortedCircles) else { return nil }
+        trace.finish(.ready, [.documents: docs.count])
+        return (sortedCircles, docs)
     }
 
     nonisolated private static func buildSearchDocuments(

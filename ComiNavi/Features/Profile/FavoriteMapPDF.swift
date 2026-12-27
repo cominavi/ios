@@ -332,14 +332,18 @@ enum FavoriteMapPDFRenderer {
         }
     }
 
-    static func render(_ document: FavoriteMapPDFDocument) -> Data {
+    static func render(_ document: FavoriteMapPDFDocument, trace: Workflow? = nil) -> Data {
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [
             kCGPDFContextTitle as String: String(localized: "Favorite map"),
             kCGPDFContextCreator as String: "ComiNavi",
         ]
         let renderer = UIGraphicsPDFRenderer(bounds: pageBounds, format: format)
+        trace?.set(.main, Thread.isMainThread ? 1 : 0)
+        trace?.phase("pdf.layout")
         let pages = pages(for: document)
+        trace?.set(.pages, pages.count)
+        trace?.phase("pdf.render")
 
         return renderer.pdfData { context in
             for (index, page) in pages.enumerated() {
@@ -796,6 +800,7 @@ struct FavoriteMapPDFScreen: View {
                 )
             case .loaded(let document, _):
                 documentSummary(document)
+                    .onAppear { Telemetry.shared.record(.previewPDF, .ready) }
             case .failed(let message):
                 // Not `EmptyStateView`: the message is a runtime error string,
                 // not a localization key. The layout matches it.
@@ -888,6 +893,8 @@ struct FavoriteMapPDFScreen: View {
     }
 
     private func load() async {
+        let trace = Workflow(.pdf)
+        trace.phase("pdf.load")
         let previousURL: URL? = if case .loaded(_, let existingURL) = phase {
             existingURL
         } else {
@@ -904,12 +911,16 @@ struct FavoriteMapPDFScreen: View {
             )
             guard !document.halls.isEmpty else {
                 phase = .empty
+                trace.finish(.empty)
                 return
             }
 
+            trace.phase("pdf.queue")
             let worker = Task.detached(priority: .userInitiated) {
                 try Task.checkCancellation()
-                let data = FavoriteMapPDFRenderer.render(document)
+                let data = FavoriteMapPDFRenderer.render(document, trace: trace)
+                trace.phase("pdf.write")
+                trace.set(.bytes, data.count)
                 try Task.checkCancellation()
                 let directory = FileManager.default.temporaryDirectory
                     .appendingPathComponent(
@@ -938,6 +949,7 @@ struct FavoriteMapPDFScreen: View {
                 worker.cancel()
             }
             guard !Task.isCancelled else {
+                trace.finish(.cancelled)
                 try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
                 return
             }
@@ -947,9 +959,12 @@ struct FavoriteMapPDFScreen: View {
                 try? FileManager.default.removeItem(at: previousURL.deletingLastPathComponent())
             }
             phase = .loaded(document, url)
+            trace.finish(.ready)
         } catch is CancellationError {
+            trace.finish(.cancelled)
             return
         } catch {
+            trace.finish(.failure(error))
             phase = .failed(error.localizedDescription)
         }
     }

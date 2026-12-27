@@ -481,12 +481,14 @@ final class CatalogLibrary {
         else { return }
 
         operationTask?.cancel()
+        let trace = Workflow(.discovery)
         phase = .discovering
         errorMessage = nil
         failureRecovery = .retry
         recoveryEvent = nil
         operationTask = Task { [weak self, source] in
             do {
+                trace.phase("catalog.installed")
                 // An installed catalog opens without the service. Its list
                 // request starts after it opens, because the answer may name
                 // a newer version, and opening that one needs a download.
@@ -496,12 +498,14 @@ final class CatalogLibrary {
                 if let selected = installed.first(where: { $0.id == self.persistedEventID }) {
                     self.events = installed
                     self.owesListRefresh = true
+                    trace.finish(.ready, [.installed: 1])
                     self.load(selected)
                     return
                 }
 
                 var availableEvents: [CatalogEvent]
                 do {
+                    trace.phase("catalog.list")
                     availableEvents = try await Self.listedEvents(of: source)
                     try Task.checkCancellation()
                     self.eventListRefreshFailed = false
@@ -523,10 +527,13 @@ final class CatalogLibrary {
                     in: availableEvents,
                     persistedEventID: self.persistedEventID
                 ) ?? availableEvents[0]
+                trace.finish(self.eventListRefreshFailed ? .degraded : .ready, [.installed: 0])
                 self.load(preferredEvent)
             } catch is CancellationError {
+                trace.finish(.cancelled)
                 return
             } catch {
+                trace.finish(.failure(error))
                 guard let self else { return }
                 if self.fallbackToCominaviCatalogIfNeeded(for: error) {
                     return
@@ -920,6 +927,8 @@ final class CatalogLibrary {
         let previousUpdate = updateTasks[event]
 
         operationTask = Task { [weak self, source] in
+            let trace = Workflow(.catalog, [.cached: self?.dataSource?.readiness == .ready ? 1 : 0])
+            trace.phase("catalog.wait")
             var candidate: CirclemsDataSource?
             do {
                 await previousUpdate?.value
@@ -929,6 +938,7 @@ final class CatalogLibrary {
                     guard let self, self.phase != .ready else { return }
                     self.phase = .downloading(event, progress)
                 }
+                trace.phase("catalog.configuration")
                 let configuration = if recoversFailedDownload {
                     try await source.recoveryConfiguration(for: event, progress: progress)
                 } else {
@@ -949,6 +959,7 @@ final class CatalogLibrary {
                     self.openDigest = configuration.main.digest
                 }
 
+                trace.phase("catalog.prepare")
                 try await nextDataSource.waitUntilReady()
                 try Task.checkCancellation()
                 guard self.pendingDataSource === nextDataSource else {
@@ -967,8 +978,10 @@ final class CatalogLibrary {
                 self.openDigest = configuration.main.digest
                 self.phase = .ready
                 self.failureRecovery = .retry
+                trace.finish(.ready)
                 self.resumeBackgroundWork()
             } catch is CancellationError {
+                trace.finish(.cancelled)
                 candidate?.cancelPreparation()
                 if let self, self.pendingDataSource === candidate {
                     self.pendingDataSource = nil
@@ -980,6 +993,8 @@ final class CatalogLibrary {
                 if self.pendingDataSource === candidate {
                     self.pendingDataSource = nil
                 }
+                let usable = self.dataSource?.readiness == .ready
+                trace.finish(Task.isCancelled ? .cancelled : .failure(error), [.fallback: usable ? 1 : 0])
                 // A cancelled request can end with its own error.
                 guard !Task.isCancelled else { return }
                 if self.fallbackToCominaviCatalogIfNeeded(for: error) {

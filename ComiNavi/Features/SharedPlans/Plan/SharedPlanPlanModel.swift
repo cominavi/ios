@@ -282,9 +282,13 @@ final class SharedPlanPlanModel {
     /// Loads the board and the member list, then keeps the catalog details
     /// in step with the circles. Runs for the life of the Plan screen.
     func load() async {
+        let trace = Workflow(.content)
+        trace.phase("plan.board")
         await store.loadBoard(planID: planID)
         observeLedger()
+        trace.phase("plan.catalog")
         await loadCatalog()
+        trace.finish(board == nil ? .pending : .ready)
         try? await store.refreshAllAllocationMembers(planID: planID)
     }
 

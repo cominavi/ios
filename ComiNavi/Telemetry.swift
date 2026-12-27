@@ -1,6 +1,7 @@
 import Foundation
 import PostHog
 import Sentry
+import os
 
 enum ProductScreen: String, Sendable, CaseIterable {
     case unknown, signIn = "entry.sign_in", deletion = "entry.account_deletion"
@@ -35,12 +36,15 @@ struct PageContext: Equatable, Sendable {
 enum Work: String, CaseIterable, Sendable {
     case auth = "authentication", refresh = "authentication.refresh", link = "authentication.identity_link"
     case discovery = "catalog.discovery", catalog = "catalog.open", download = "catalog.download"
+    case canvas = "map.canvas", rendered = "explore.visible", previewPDF = "favorite_map.preview"
     case map = "map.ready", mapSearch = "map.search", selection = "map.select"
     case explore = "explore.load", index = "explore.index.build", search = "explore.search"
     case pdf = "favorite_map.pdf", feed = "feed.refresh", applied = "feed.applied"
     case save = "favorite.save", favorites = "favorites.sync", following = "following_import"
     case plan = "shared_plan.create", invite = "shared_plan.invitation_create", join = "shared_plan.invitation_accept"
     case edit = "shared_plan.edit", sync = "shared_plan.sync", administration = "shared_plan.administration"
+    case write = "following_import.save", undo = "following_import.undo", mirror = "favorites.mirror"
+    case outbox = "shared_plan.outbox", content = "shared_plan.visible"
     case image = "image.batch", detail = "circle.content", push = "notification", deepLink = "deep_link"
     case reminder = "reminder", feedback = "feedback", memory = "app.memory_warning", launch = "app.interactive"
 }
@@ -48,7 +52,7 @@ enum Work: String, CaseIterable, Sendable {
 enum ResultCode: String, Sendable {
     case success, failed, cancelled, interrupted, verified, rejected, network, offline, expired
     case pending, queued, recovered, conflict, quarantined, rollback, degraded, unavailable
-    case empty, cooldown, throttled, coalesced, unchanged, applied, invalid, denied
+    case limit, upstream, decoding, empty, cooldown, throttled, coalesced, unchanged, applied, invalid, denied
     case received, opened, routed, ready, registered, profilePending = "profile_pending"
 
     static func failure(_ error: Error) -> Self {
@@ -78,7 +82,7 @@ enum LoginProvider: String, Sendable { case apple, google, circlems }
 enum ObservationField: String, Sendable {
     case count, pending, oldestSeconds = "oldest_seconds", retries, cached, bytes, generation
     case documents, reset, overlayMismatch = "overlay_mismatch", ageSeconds = "age_seconds"
-    case memory, disk, network, failed, cancelled, visible, prefetch, empty, changed, main
+    case offscreen, blank, decoded, memory, disk, network, failed, cancelled, visible, prefetch, empty, changed, main
     case circles, artwork, menu, profile, installed, manual, resumed, applied, pages, fallback
     case invitation, location, day, results, zero, provider, selected, kind, queued, offline, size
 }
@@ -210,6 +214,10 @@ final class Workflow: @unchecked Sendable {
     private let start = ContinuousClock.now
     private let lock = NSLock()
     private var closed = false
+    private var milestones: Set<String> = []
+    private var child: (any Span)?
+    private static let metrics = OSSignposter(subsystem: "llc.mikunet.cominavi", category: "Workflows")
+    private var interval: OSSignpostIntervalState?
     private let span: (any Span)?
     private var counts: [ObservationField: Int] = [:]
 
@@ -220,6 +228,10 @@ final class Workflow: @unchecked Sendable {
         origin = telemetry.current
         epoch = telemetry.accountEpoch
         counts = fields
+        if Self.metrics.isEnabled {
+            interval = Self.metrics.beginInterval("Workflow", id: Self.metrics.makeSignpostID(),
+                                                  "\(work.rawValue, privacy: .public)")
+        }
         guard telemetry.active else { span = nil; return }
         let transaction = SentrySDK.startTransaction(name: work.rawValue, operation: "app.workflow")
         transaction.setTag(value: origin.screen.rawValue, key: "origin_screen")
@@ -234,6 +246,25 @@ final class Workflow: @unchecked Sendable {
         span?.startChild(operation: "app.stage", description: String(describing: name))
     }
 
+    // Sequential stages also close when a throwing or cancelled task exits.
+    func phase(_ name: StaticString) {
+        lock.withLock {
+            guard !closed else { return }
+            child?.finish()
+            child = stage(name)
+            if Self.metrics.isEnabled {
+                Self.metrics.emitEvent("Stage", "\(String(describing: name), privacy: .public)")
+            }
+        }
+    }
+
+    func milestone(_ name: StaticString) {
+        guard lock.withLock({ milestones.insert(String(describing: name)).inserted }) else { return }
+        phase(name)
+    }
+
+    func increment(_ key: ObservationField) { lock.withLock { counts[key, default: 0] += 1 } }
+
     func set(_ key: ObservationField, _ value: Int) { lock.withLock { counts[key] = value } }
 
     @discardableResult
@@ -244,6 +275,8 @@ final class Workflow: @unchecked Sendable {
             return counts.merging(fields) { _, new in new }
         }
         guard let values else { return false }
+        child?.finish()
+        if let interval { Self.metrics.endInterval("Workflow", interval) }
         let allowed = epoch == Telemetry.shared.accountEpoch || work == .auth
         let outcome: ResultCode = allowed ? result : .interrupted
         span?.setTag(value: outcome.rawValue, key: "outcome")

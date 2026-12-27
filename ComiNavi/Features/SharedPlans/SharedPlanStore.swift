@@ -636,11 +636,22 @@ final class SharedPlanStore {
         )
         // Persist the idempotent request before network I/O. No editable local
         // plan is exposed until the service returns its UUID and exact root.
-        try await persistence.saveRESTWrite(write)
-        pendingRESTWrites.append(write)
+        let trace = Workflow(.plan)
+        trace.phase("plans.persist")
         do {
-            return try await completePendingCreate(write)
+            try await persistence.saveRESTWrite(write)
         } catch {
+            trace.finish(.failure(error))
+            throw error
+        }
+        pendingRESTWrites.append(write)
+        trace.phase("plans.confirm")
+        do {
+            let plan = try await completePendingCreate(write)
+            trace.finish(.success)
+            return plan
+        } catch {
+            trace.finish(.failure(error), [.queued: pendingRESTWrites.contains { $0.id == requestID } ? 1 : 0])
             scheduleOutboxDrain()
             throw error
         }
@@ -658,6 +669,13 @@ final class SharedPlanStore {
         }
         isDrainingOutbox = true
         await acquireAuthorityOperation()
+        let batch = pendingRESTWrites.isEmpty ? nil : Workflow(.outbox, [.count: pendingRESTWrites.count])
+        if let oldest = pendingRESTWrites.map(\.createdAt).min() {
+            batch?.set(.oldestSeconds, max(0, Int(-oldest.timeIntervalSinceNow)))
+        }
+        defer {
+            batch?.finish(pendingRESTWrites.isEmpty ? .success : .pending, [.pending: pendingRESTWrites.count])
+        }
         defer {
             releaseAuthorityOperation()
             isDrainingOutbox = false
@@ -845,11 +863,23 @@ final class SharedPlanStore {
                     }
                 }
                 restWriteIssues[write.id] = nil
+                let operation: Work = switch write.kind {
+                case .createInvitation: .invite
+                case .acceptInvitation: .join
+                default: .administration
+                }
+                Telemetry.shared.record(operation, .success, [.ageSeconds: max(0, Int(-write.createdAt.timeIntervalSinceNow))])
             } catch let error as CominaviServiceError {
+                batch?.increment(.failed)
+                if write.kind == .acceptInvitation || write.kind == .createInvitation {
+                    Telemetry.shared.record(write.kind == .acceptInvitation ? .join : .invite,
+                                            Self.isTransientRESTError(error) ? .pending : .failure(error))
+                }
                 if case .revisionConflict(
                     _, _, let currentRevision, let currentPlan
                 ) = error {
                     do {
+                        batch?.finish(.conflict, [.pending: pendingRESTWrites.count])
                         try await quarantineRevisionConflict(
                             startingWith: write,
                             currentRevision: currentRevision,
@@ -877,6 +907,7 @@ final class SharedPlanStore {
                 if Self.isTerminalRESTError(error) {
                     do {
                         try await quarantineTerminalFailure(write, error: error)
+                        batch?.finish(.quarantined, [.pending: pendingRESTWrites.count])
                         continue
                     } catch {
                         restWriteIssues[write.id] = error.localizedDescription
@@ -891,6 +922,7 @@ final class SharedPlanStore {
                 // offline failures retain the exact same durable request too.
                 break
             } catch {
+                batch?.finish(.failure(error), [.pending: pendingRESTWrites.count])
                 if error is URLError {
                     scheduleTransientOutboxRetry()
                 }
@@ -1394,13 +1426,21 @@ final class SharedPlanStore {
             inviteToken: nil,
             createdAt: now
         )
-        try await inviteCapabilityVault.save(token: token, requestID: requestID)
+        let trace = Workflow(.join)
+        do {
+            try await inviteCapabilityVault.save(token: token, requestID: requestID)
+        } catch {
+            trace.finish(.failure(error))
+            throw error
+        }
         do {
             try await persistence.saveRESTWrite(write)
         } catch {
+            trace.finish(.failure(error))
             try? await inviteCapabilityVault.remove(requestID: requestID)
             throw error
         }
+        trace.finish(.queued)
         joinLinks[requestID] = token
         pendingRESTWrites.append(write)
         scheduleOutboxDrain()
@@ -1897,7 +1937,14 @@ final class SharedPlanStore {
             expiresAt: expiresAt,
             createdAt: now
         )
-        try await persistence.savePlan(plan, write: write)
+        let trace = Workflow(kind == .createInvitation ? .invite : .administration)
+        do {
+            try await persistence.savePlan(plan, write: write)
+            trace.finish(.queued)
+        } catch {
+            trace.finish(.failure(error))
+            throw error
+        }
         pendingRESTWrites.append(write)
         scheduleOutboxDrain()
         return write.id
@@ -2966,6 +3013,13 @@ final class SharedPlanStore {
         bindingID: UUID
     ) async {
         guard syncCoordinatorBindings[planID] == bindingID else { return }
+        if syncStatuses[planID] != status {
+            switch status {
+            case .synchronized(true, 0): Telemetry.shared.record(.sync, .success, [.pending: 0])
+            case .quarantined: Telemetry.shared.record(.sync, .quarantined)
+            default: break
+            }
+        }
         syncStatuses[planID] = status
         updateBackgroundUploadTime()
         if case .synchronized(true, 0) = status {
@@ -3536,13 +3590,20 @@ final class SharedPlanStore {
             releaseContentOperation()
             releaseAuthorityOperation()
         }
-        return try await mutateDocumentWhileHoldingContentAuthority(
-            planID: planID,
-            now: now,
-            requiredActiveBuyerUserID: requiredActiveBuyerUserID,
-            acknowledgingMemoDraft: acknowledgingMemoDraft,
-            mutation: mutation
-        )
+        do {
+            let changed = try await mutateDocumentWhileHoldingContentAuthority(
+                planID: planID,
+                now: now,
+                requiredActiveBuyerUserID: requiredActiveBuyerUserID,
+                acknowledgingMemoDraft: acknowledgingMemoDraft,
+                mutation: mutation
+            )
+            if changed { Telemetry.shared.record(.edit, .queued) }
+            return changed
+        } catch {
+            Telemetry.shared.record(.edit, .failure(error))
+            throw error
+        }
     }
 
     private func mutateDocumentWhileHoldingContentAuthority(

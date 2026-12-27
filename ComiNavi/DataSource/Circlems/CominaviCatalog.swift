@@ -491,6 +491,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             .appendingPathComponent("\(catalog.artifact.sha256).partial")
         let checkpointURL = partialURL.appendingPathExtension("json")
 
+        let trace = Workflow(.download, [.bytes: Int(clamping: catalog.artifact.bytes),
+                                         .visible: purpose == .update ? 0 : 1])
+        trace.phase("catalog.cache_validation")
         do {
             if purpose == .freshDownload {
                 try removeCatalogDirectory(directory)
@@ -519,6 +522,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     if purpose != .update {
                         try? garbageCollect(in: directory, keeping: destinationURL)
                     }
+                    trace.finish(.ready, [.cached: 1])
                     return CominaviInstalledCatalog(
                         catalog: catalog,
                         url: destinationURL,
@@ -540,6 +544,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     partialURL: partialURL,
                     catalog: catalog
                 )
+                trace.phase("catalog.download")
                 try await download(
                     catalog,
                     partialURL: partialURL,
@@ -548,6 +553,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     progress: progress
                 )
                 do {
+                    trace.phase("catalog.validate")
                     try await validateDatabase(at: partialURL, catalog: catalog)
                     break
                 } catch is CancellationError {
@@ -559,8 +565,10 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     try discardPartial(partialURL, checkpointURL: checkpointURL)
                     guard !didRetryInvalidCompletedArtifact else { throw error }
                     didRetryInvalidCompletedArtifact = true
+                    trace.set(.retries, 1)
                 }
             }
+            trace.phase("catalog.install")
             try await installDatabase(from: partialURL, to: destinationURL)
             // The partial passed the full check above and the copy is local, so
             // stamp the installed file as verified without hashing it again.
@@ -578,16 +586,20 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             if purpose != .update {
                 try? garbageCollect(in: directory, keeping: destinationURL)
             }
+            trace.finish(.ready, [.cached: 0])
             return CominaviInstalledCatalog(
                 catalog: catalog,
                 url: destinationURL,
                 isCurrentVersion: true
             )
         } catch is CancellationError {
+            trace.finish(.cancelled)
             throw CancellationError()
         } catch {
+            defer { trace.finish(.failure(error)) }
             guard purpose == .open else { throw error }
             if let fallback = try? await validatedFallback(in: directory) {
+                trace.finish(.degraded, [.fallback: 1])
                 return CominaviInstalledCatalog(
                     catalog: fallback.catalog,
                     url: fallback.url,

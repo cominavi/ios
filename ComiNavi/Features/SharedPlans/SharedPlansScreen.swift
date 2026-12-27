@@ -738,6 +738,7 @@ struct SharedPlansScreen: View {
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
         case let .event(planID, eventID):
+            Telemetry.shared.record(.push, .routed)
             eventOpening = Task { await openEvent(planID: planID, eventID: eventID) }
         case let .toBuy(planID):
             model(planID).requestedLens = .toBuy
@@ -766,6 +767,7 @@ struct SharedPlansScreen: View {
             // The store fetches the list again after a Join until it
             // arrives, and the plan opens then.
             if result == .unknown, case .plan(_, _?) = request { return }
+            Telemetry.shared.record(.deepLink, .unavailable)
             pendingRequest = nil
             AppToast.showError(message, subtitle: nil)
         }
@@ -774,6 +776,7 @@ struct SharedPlansScreen: View {
     /// Opens a notification's circle, item or question once the plan and
     /// the inbox have it, unless the person has gone somewhere else by then.
     private func openEvent(planID: String, eventID: String) async {
+        let trace = Workflow(.push)
         let path = navigationPath
         var isStillHere: Bool {
             !Task.isCancelled && navigationPath == path
@@ -803,8 +806,12 @@ struct SharedPlansScreen: View {
                   planID: planID,
                   board: board
               )
-        else { return }
+        else {
+            trace.finish(isStillHere ? .unavailable : .cancelled)
+            return
+        }
         navigationPath.append(route)
+        trace.finish(.ready)
     }
 
     private func completeQueuedSheetTransition() {

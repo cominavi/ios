@@ -91,6 +91,9 @@ struct MapView: View {
                 await openUITestingCircle()
             #endif
         }
+        .onChange(of: model.phase, initial: true) { _, phase in
+            if phase == .ready { Telemetry.shared.interactive() }
+        }
         .onAppear {
             state.configureLocationService()
         }
@@ -290,6 +293,7 @@ struct MapView: View {
 
         let location = request.location
         guard model.days.contains(where: { $0.dayIndex == location.sceneID.day }) else {
+            Telemetry.shared.record(.deepLink, .unavailable, [.location: 1])
             sharedLocationInbox.fail(request.id, with: .locationUnavailable)
             return
         }
@@ -303,13 +307,16 @@ struct MapView: View {
 
         do {
             guard try await state.showSharedLocation(location) else {
+                Telemetry.shared.record(.deepLink, .unavailable, [.location: 1])
                 sharedLocationInbox.fail(request.id, with: .locationUnavailable)
                 return
             }
+            Telemetry.shared.record(.deepLink, .ready, [.location: 1])
             sharedLocationInbox.acknowledge(request.id)
         } catch is CancellationError {
             return
         } catch {
+            Telemetry.shared.record(.deepLink, .unavailable, [.location: 1])
             sharedLocationInbox.fail(request.id, with: .locationUnavailable)
         }
     }
