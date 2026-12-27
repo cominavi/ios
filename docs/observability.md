@@ -15,7 +15,7 @@ The iOS owner maintains schema 2 in [telemetry.json](telemetry.json). The server
 
 All schema 2 app records carry an integer schema_version and string screen, tab, entry_point, presentation and catalog_mode. A missing tab is `none`. A missing page is `unknown`. Day and comiket_no are optional integers. Channel classification uses staging, testflight or release in analytics. Sentry also records the verified StoreKit channel when available. No filtered field may be reintroduced as a new tag. Manual feedback attachments and contact information belong only to an explicit submission.
 
-PostHog counts attempts. Sentry samples traces. Do not divide a sampled span count by a product count or combine blank session IDs. Do not merge historical identities by time or device. Sign-out or direct account replacement clears breadcrumbs, image counts and identity. An account reset discards in-flight workflow transactions and product results. A process killed before completion can leave no terminal event.
+PostHog counts attempts. Sentry samples traces. Do not divide a sampled span count by a product count or combine blank session IDs. Do not merge historical identities by time or device. Sign-out or direct account replacement clears breadcrumbs, image counts and identity. An account reset discards in-flight workflow transactions and product results. A sign-in that replaces an account records its verified result under the new identity without the old trace. A process killed before completion can leave no terminal event.
 
 | Operation group | Meaning of a result | Typical dimensions |
 | --- | --- | --- |

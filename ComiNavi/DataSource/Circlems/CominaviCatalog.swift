@@ -104,8 +104,8 @@ protocol CominaviCatalogRequestAuthorizing: Sendable {
 }
 
 protocol CominaviCatalogDownloadTransporting: Sendable {
-    func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse)
-    func response(for request: URLRequest) async throws -> HTTPURLResponse
+    func download(for request: URLRequest, retryCount: Int) async throws -> (URL, HTTPURLResponse)
+    func response(for request: URLRequest, retryCount: Int) async throws -> HTTPURLResponse
 }
 
 struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransporting {
@@ -115,8 +115,8 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
         self.session = session
     }
 
-    func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
-        let (url, response) = try await APIObservation.send(request) {
+    func download(for request: URLRequest, retryCount: Int) async throws -> (URL, HTTPURLResponse) {
+        let (url, response) = try await APIObservation.send(request, retryCount: retryCount) {
             try await session.download(for: $0, delegate: FirstPartyRedirect.shared)
         }
         guard let response = response as? HTTPURLResponse else {
@@ -125,8 +125,8 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
         return (url, response)
     }
 
-    func response(for request: URLRequest) async throws -> HTTPURLResponse {
-        let (_, response) = try await APIObservation.send(request) {
+    func response(for request: URLRequest, retryCount: Int) async throws -> HTTPURLResponse {
+        let (_, response) = try await APIObservation.send(request, retryCount: retryCount) {
             try await session.data(for: $0, delegate: FirstPartyRedirect.shared)
         }
         guard let response = response as? HTTPURLResponse else {
@@ -651,6 +651,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
     ) async throws {
         var invalidatedAccessToken: String?
         var transientFailures = 0
+        var previousStart: Int64?
+        var rangeRetries = 0
+        var headAttempts = 0
         var authorizationRecoveries = 0
         var lastProgressTime = ContinuousClock.now
         var lastProgressBytes = checkpoint.currentLength
@@ -675,8 +678,10 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             invalidatedAccessToken = nil
 
             do {
+                rangeRetries = previousStart == start ? rangeRetries + 1 : 0
+                previousStart = start
                 let (temporaryURL, response) = try await transport.download(
-                    for: authorized.request
+                    for: authorized.request, retryCount: rangeRetries
                 )
                 defer { try? fileManager.removeItem(at: temporaryURL) }
                 let disposition = try disposition(
@@ -694,8 +699,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     invalidatedAccessToken = authorized.accessToken
                     continue
                 case .rangeUnsatisfied:
+                    headAttempts += 1
                     try await resolveUnsatisfiedRange(
-                        catalog,
+                        catalog, retryCount: headAttempts - 1,
                         checkpoint: &checkpoint,
                         partialURL: partialURL,
                         checkpointURL: checkpointURL,
@@ -806,7 +812,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
     }
 
     private func resolveUnsatisfiedRange(
-        _ catalog: CominaviCatalog,
+        _ catalog: CominaviCatalog, retryCount: Int,
         checkpoint: inout Checkpoint,
         partialURL: URL,
         checkpointURL: URL,
@@ -819,7 +825,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             headers: ["Accept": CominaviCatalog.contentType],
             invalidatedAccessToken: invalidatedAccessToken
         )
-        let response = try await transport.response(for: authorized.request)
+        let response = try await transport.response(for: authorized.request, retryCount: retryCount)
         if response.statusCode == 401 {
             guard authorizationRecoveries < 1 else {
                 throw CominaviCatalogError.httpStatus(401)

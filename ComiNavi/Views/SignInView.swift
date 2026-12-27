@@ -228,6 +228,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                     await AppData.profileStore.openStoredSession()
                     await AppData.profileStore.load()
                 }
+                guard authenticationAttemptID == attemptID, !Task.isCancelled else { return }
                 trace.finish(AppData.profileStore.isIdentityVerified ? .verified : .profilePending)
                 finishAuthentication(attemptID)
             } catch {

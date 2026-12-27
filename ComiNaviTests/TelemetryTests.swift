@@ -188,7 +188,12 @@ final class TelemetryTests: XCTestCase {
             let child = try XCTUnwrap(request.value(forHTTPHeaderField: "sentry-trace")).split(separator: "-")
             XCTAssertEqual(child.first, rootHeader.first)
             XCTAssertNotEqual(child.dropFirst().first, rootHeader.dropFirst().first)
-            XCTAssertEqual(request.value(forHTTPHeaderField: "baggage"), "sentry-trace_id=" + rootHeader[0])
+            let baggage = try XCTUnwrap(request.value(forHTTPHeaderField: "baggage"))
+            XCTAssertEqual(baggage, root.baggageHttpHeader())
+            let fields = baggage.split(separator: ",")
+            XCTAssertTrue(fields.contains("sentry-trace_id=" + rootHeader[0]))
+            XCTAssertTrue(fields.contains { $0.hasPrefix("sentry-public_key=") && !$0.hasSuffix("=") })
+            XCTAssertTrue(fields.contains { $0.hasPrefix("sentry-sample_rate=") && !$0.hasSuffix("=") })
             flows[i].finish(.failed)
             XCTAssertTrue(root.isFinished)
         }

@@ -1288,7 +1288,7 @@ actor CominaviServiceClient:
             "Bearer \(accessToken)",
             forHTTPHeaderField: "Authorization"
         )
-        return try await APIObservation.send(request, retry: retry, transport: streamingTransport)
+        return try await APIObservation.send(request, retryCount: retry ? 1 : 0, transport: streamingTransport)
     }
 
     private func consumeFollowingImportEvents(
@@ -4101,7 +4101,7 @@ actor CominaviServiceClient:
                         forHTTPHeaderField: "Content-Type"
                     )
                 }
-                let result = try await APIObservation.send(request, retry: retry, transport: requestTransport)
+                let result = try await APIObservation.send(request, retryCount: retry ? 1 : 0, transport: requestTransport)
                 if validatesErrorResponses,
                    let response = result.1 as? HTTPURLResponse,
                    response.statusCode != 401

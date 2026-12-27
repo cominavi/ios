@@ -313,7 +313,14 @@ final class Workflow: @unchecked Sendable {
         if let interval { Self.metrics.endInterval("Workflow", interval) }
         // Sentry captures the current scope at finish. Discard an unbound
         // transaction after logout instead of attaching the next account.
-        guard epoch == Telemetry.shared.accountEpoch else { return true }
+        guard epoch == Telemetry.shared.accountEpoch else {
+            // A verified sign-in can itself replace the account. Report only
+            // that confirmation with the new identity and visible page.
+            if work == .auth, result == .verified {
+                Telemetry.shared.record(.auth, .verified, [.resumed: values[.resumed] ?? 0], provider: provider)
+            }
+            return true
+        }
         let outcome: ResultCode
         if work == .favorites && result == .success && values[.quarantined, default: 0] > 0 {
             outcome = .quarantined

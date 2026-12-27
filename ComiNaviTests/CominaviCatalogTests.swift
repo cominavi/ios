@@ -148,6 +148,9 @@ final class CominaviCatalogTests: XCTestCase {
         )
         let invalidatedTokens = await authorizer.invalidatedTokens()
         XCTAssertEqual(invalidatedTokens, ["catalog-token-1"])
+        let retries = await transport.retryCounts
+        XCTAssertEqual(retries.prefix(3), [0, 0, 1])
+        XCTAssertTrue(retries.dropFirst(3).allSatisfy { $0 == 0 })
         let requests = await transport.requests()
         XCTAssertGreaterThan(requests.count, 2)
         XCTAssertTrue(requests.allSatisfy {
@@ -772,6 +775,8 @@ final class CominaviCatalogTests: XCTestCase {
         )
         let serverRequests = await serverTransport.requests()
         XCTAssertEqual(serverRequests.count, 6)
+        let serverRetries = await serverTransport.retryCounts
+        XCTAssertEqual(serverRetries, [0, 1, 2, 3, 4, 5])
 
         let (getAuthTransport, getAuthorizer) = await attempt(
             name: "get-auth",
@@ -789,6 +794,8 @@ final class CominaviCatalogTests: XCTestCase {
         let headAuthRequests = await headAuthTransport.requests()
         let headInvalidations = await headAuthorizer.invalidatedTokens()
         XCTAssertEqual(headAuthRequests.count, 4)
+        let headRetries = await headAuthTransport.retryCounts
+        XCTAssertEqual(headRetries, [0, 0, 1, 1])
         XCTAssertEqual(headInvalidations.count, 1)
     }
 
@@ -1180,6 +1187,7 @@ private actor CatalogTransportStub: CominaviCatalogDownloadTransporting {
     private let omitsAcceptRanges: Bool
     private var steps: [Step]
     private var recordedRequests: [URLRequest] = []
+    private(set) var retryCounts: [Int] = []
     private var headRequests = 0
 
     init(
@@ -1196,7 +1204,8 @@ private actor CatalogTransportStub: CominaviCatalogDownloadTransporting {
         self.omitsAcceptRanges = omitsAcceptRanges
     }
 
-    func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
+    func download(for request: URLRequest, retryCount: Int) async throws -> (URL, HTTPURLResponse) {
+        retryCounts.append(retryCount)
         recordedRequests.append(request)
         let step = steps.isEmpty ? .automatic : steps.removeFirst()
         if case .cancel = step { throw CancellationError() }
@@ -1222,7 +1231,8 @@ private actor CatalogTransportStub: CominaviCatalogDownloadTransporting {
         return (temporaryURL, response(status: status, range: range, bodyBytes: bytes.count))
     }
 
-    func response(for request: URLRequest) async throws -> HTTPURLResponse {
+    func response(for request: URLRequest, retryCount: Int) async throws -> HTTPURLResponse {
+        retryCounts.append(retryCount)
         recordedRequests.append(request)
         headRequests += 1
         let step = steps.isEmpty ? .automatic : steps.removeFirst()

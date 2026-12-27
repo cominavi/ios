@@ -72,7 +72,7 @@ enum APIObservation {
     }
 
     static func send<Body: Sendable>(
-        _ request: URLRequest, retry: Bool = false,
+        _ request: URLRequest, retryCount: Int = 0,
         transport: @Sendable (URLRequest) async throws -> (Body, URLResponse)
     ) async throws -> (Body, URLResponse) {
         let workflow = Workflow.current
@@ -98,19 +98,19 @@ enum APIObservation {
         span.setData(value: route.path, key: "http.route")
         span.setData(value: route.method, key: "http.request.method")
         span.setData(value: target, key: "url")
-        span.setData(value: retry ? 1 : 0, key: "retry_count")
+        span.setData(value: retryCount, key: "retry_count")
         span.setData(value: request.timeoutInterval, key: "timeout_seconds")
         span.setData(value: request.cachePolicy.rawValue, key: "cache_policy")
         let header = span.toTraceHeader().value()
         var traced = request
         traced.setValue(header, forHTTPHeaderField: "sentry-trace")
-        traced.setValue("sentry-trace_id=" + header.prefix(32), forHTTPHeaderField: "baggage")
+        traced.setValue(span.baggageHttpHeader(), forHTTPHeaderField: "baggage")
         do {
             let result = try await transport(traced)
             let status = (result.1 as? HTTPURLResponse)?.statusCode
             if let status { span.setData(value: status, key: "http.response.status_code") }
             let outcome: ResultCode = switch status ?? 0 {
-            case 200..<400: retry ? .recovered : .success
+            case 200..<400: retryCount > 0 ? .recovered : .success
             case 401: .expired
             case 409: .conflict
             case 400..<500: .rejected
