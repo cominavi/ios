@@ -251,7 +251,8 @@ final class CominaviRealtimeStoreTests: XCTestCase {
             CominaviRealtimeUpdatePage(
                 updates: cursor == 0 ? [] : [try update(
                     cursor: cursor, stateKind: "shinagaki", stateValue: "post-\(generation)",
-                    occurredAt: "2026-08-08T19:00:00Z"
+                    occurredAt: "2026-08-08T19:00:00Z",
+                    mediaURL: "https://example.org/\(generation).jpg"
                 )],
                 hasMore: false,
                 publicationRevision: String(repeating: "\(generation)", count: 64),
@@ -281,6 +282,11 @@ final class CominaviRealtimeStoreTests: XCTestCase {
             try await store.refresh(eventNumber: 108, minimumInterval: 0)
             await store.waitForRevalidation(eventNumber: 108)
         }
+
+        // A delayed reader woken by generation 1 now gets generation 2's data.
+        let snapshot = await store.enrichmentSnapshot(eventNumber: 108)
+        XCTAssertEqual(snapshot.generation, 2)
+        XCTAssertEqual(snapshot.values[23_000_001]?.posts.first?.id, "post-2")
 
         // The answer between the two generations gave no value.
         let second = await all.next()

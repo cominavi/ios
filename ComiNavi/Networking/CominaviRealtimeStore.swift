@@ -800,6 +800,18 @@ actor CominaviRealtimeStore {
         return Self.enrichment(from: heads, tags: tags)
     }
 
+    /// Capture the publication and its contents in the same actor turn.
+    /// A queued generation notification can already be out of date.
+    func enrichmentSnapshot(
+        eventNumber: Int, expectedTagCatalogPayloadSHA256: String? = nil
+    ) async -> (generation: Int, values: [Int: CatalogCircleEnrichment]) {
+        await loadCacheIfNeeded(eventNumber: eventNumber)
+        return (
+            publicationGenerationByEvent[eventNumber] ?? 0,
+            enrichments(eventNumber: eventNumber, expectedTagCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256)
+        )
+    }
+
     func enrichments(
         eventNumber: Int,
         expectedTagCatalogPayloadSHA256: String? = nil

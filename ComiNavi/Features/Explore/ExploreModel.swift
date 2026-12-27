@@ -476,7 +476,7 @@ struct ExploreFeedSource {
     /// A value for each new generation that a download stores.
     let generations: () async -> AsyncStream<Int>?
     /// The stored item lists by catalog circle ID. It starts no request.
-    let enrichments: () async -> [Int: CatalogCircleEnrichment]
+    let enrichments: () async -> (generation: Int, values: [Int: CatalogCircleEnrichment])
 }
 
 /// All circles with the item lists of a later generation, made off the main
@@ -664,7 +664,7 @@ final class ExploreModel {
         eventNumber = dataSource.comiket.number
         feedSource = ExploreFeedSource(
             generations: { await dataSource.storedFeedGenerations() },
-            enrichments: { await dataSource.getCircleEnrichments(refreshesFeed: false) }
+            enrichments: { await dataSource.circleEnrichmentSnapshot(refreshesFeed: false) }
         )
         fixtureCircles = nil
         fixedTag = selectedTag
@@ -928,18 +928,18 @@ final class ExploreModel {
     private func observeFeedGenerations(_ generations: AsyncStream<Int>) {
         guard feedTask == nil else { return }
         feedTask = Task { [weak self] in
-            for await generation in generations {
+            for await _ in generations {
                 guard !Task.isCancelled, let self else { return }
-                await self.readStoredFeed(generation: generation)
+                await self.readStoredFeed()
             }
         }
     }
 
     /// Reads the generation that a download stored. The work for all circles
     /// is off the main thread.
-    private func readStoredFeed(generation: Int) async {
+    private func readStoredFeed() async {
         guard hasLoaded, let feedSource else { return }
-        let enrichments = await feedSource.enrichments()
+        let (generation, enrichments) = await feedSource.enrichments()
         let update = await Task.detached(priority: .userInitiated) { [allCircles, searchDocuments] in
             ExploreFeedUpdate(
                 circles: allCircles, searchDocuments: searchDocuments, enrichments: enrichments

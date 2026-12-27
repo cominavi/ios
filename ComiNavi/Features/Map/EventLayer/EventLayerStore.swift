@@ -40,7 +40,8 @@ struct EventLayerFetcher: Sendable {
     }
 
     func fetch(comiketNo: Int, etag: String?) async throws -> Result {
-        let (data, response) = try await transport(Self.request(origin: origin, comiketNo: comiketNo, etag: etag))
+        let request = Self.request(origin: origin, comiketNo: comiketNo, etag: etag)
+        let (data, response) = try await APIObservation.send(request, transport: transport)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200:
@@ -148,7 +149,7 @@ final class EventLayerStore {
             return { _ in throw URLError(.notConnectedToInternet) }
         }
         #endif
-        return { request in try await URLSession.shared.data(for: request) }
+        return { request in try await URLSession.shared.data(for: request, delegate: FirstPartyRedirect.shared) }
     }
 
     private(set) var layers: [Int: EventLayer] = [:]

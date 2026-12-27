@@ -21,5 +21,6 @@ struct SignInSheet: View {
                     }
                 }
         }
+        .trackPage(.signIn, .sheet)
     }
 }

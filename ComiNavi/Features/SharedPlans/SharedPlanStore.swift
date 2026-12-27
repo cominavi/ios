@@ -673,10 +673,10 @@ final class SharedPlanStore {
         if let oldest = pendingRESTWrites.map(\.createdAt).min() {
             batch?.set(.oldestSeconds, max(0, Int(-oldest.timeIntervalSinceNow)))
         }
+        var drainOutcome: ResultCode?
         defer {
-            batch?.finish(pendingRESTWrites.isEmpty ? .success : .pending, [.pending: pendingRESTWrites.count])
-        }
-        defer {
+            let remaining = pendingRESTWrites.count
+            batch?.finish(drainOutcome ?? (remaining == 0 ? .success : .pending), [.pending: remaining])
             releaseAuthorityOperation()
             isDrainingOutbox = false
             let waiters = outboxDrainWaiters
@@ -743,6 +743,8 @@ final class SharedPlanStore {
                             [quarantined]
                         )
                         restWriteIssues[write.id] = Self.issueMessage(for: quarantined)
+                        batch?.increment(.quarantined)
+                        drainOutcome = .quarantined
                         continue
                     }
                     // The Keychain read takes time; see the loop condition.
@@ -879,7 +881,8 @@ final class SharedPlanStore {
                     _, _, let currentRevision, let currentPlan
                 ) = error {
                     do {
-                        batch?.finish(.conflict, [.pending: pendingRESTWrites.count])
+                        batch?.increment(.conflicted)
+                        drainOutcome = .conflict
                         try await quarantineRevisionConflict(
                             startingWith: write,
                             currentRevision: currentRevision,
@@ -896,6 +899,7 @@ final class SharedPlanStore {
                 {
                     do {
                         try await discardInvitationWrite(write)
+                        drainOutcome = .rejected
                         restWriteIssues[write.id] = error.localizedDescription
                         recordJoinOutcome(.refused(SharedPlanJoinRefusal(error)), requestID: write.id)
                         continue
@@ -907,7 +911,8 @@ final class SharedPlanStore {
                 if Self.isTerminalRESTError(error) {
                     do {
                         try await quarantineTerminalFailure(write, error: error)
-                        batch?.finish(.quarantined, [.pending: pendingRESTWrites.count])
+                        batch?.increment(.quarantined)
+                        drainOutcome = .quarantined
                         continue
                     } catch {
                         restWriteIssues[write.id] = error.localizedDescription
@@ -922,7 +927,8 @@ final class SharedPlanStore {
                 // offline failures retain the exact same durable request too.
                 break
             } catch {
-                batch?.finish(.failure(error), [.pending: pendingRESTWrites.count])
+                batch?.increment(.failed)
+                drainOutcome = .failure(error)
                 if error is URLError {
                     scheduleTransientOutboxRetry()
                 }

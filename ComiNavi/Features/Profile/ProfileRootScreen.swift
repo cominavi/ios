@@ -208,7 +208,7 @@ struct ProfileRootScreen: View {
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
             case .signIn:
-                SignInSheet().trackPage(.signIn, .sheet)
+                SignInSheet()
             case .issueReport:
                 IssueReportScreen().trackPage(.feedback, .sheet)
             }
