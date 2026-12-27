@@ -1,6 +1,5 @@
-- Explore: refreshes the item list feed when returning from the background and removes withdrawn images immediately.
-- Explore: favorite circles and open circle details directly from the item list image preview.
-- Explore: added "Find Circles from X" to View Options, filters, and the saved empty state.
-- Circle details: shows the circle's attendance post when there is no item list, and keeps the X link on a single line.
-- Sign in: reuses your Circle.ms browser session by default, and clarifies the Comike Web Catalog Gold requirement for API sign-in and permission errors.
-- Fixed an issue where new item list updates could be skipped when tag data belonged to another catalog.
+- Circle details: refreshes an open circle detail view automatically when new item list data becomes available.
+- Explore: moves list preparation and search indexing off the main thread to prevent temporary freezes.
+- Favorite Map: generates exported PDFs in the background so the app stays responsive.
+- Shared Plans: fixed a crash that could occur on iPad when focusing price or quantity input fields.
+- Fixed a temporary freeze when returning to the app with "Check Clipboard for Links" enabled.
