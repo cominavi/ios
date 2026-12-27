@@ -313,11 +313,31 @@ final class SharedLocationInbox {
 @MainActor
 protocol SharedLocationPasteboard: AnyObject {
   var changeCount: Int { get }
-  var hasStrings: Bool { get }
-  var string: String? { get }
+  func readStringIfHasStrings() async -> String?
 }
 
-extension UIPasteboard: SharedLocationPasteboard {}
+extension UIPasteboard: SharedLocationPasteboard {
+  func readStringIfHasStrings() async -> String? {
+    let pasteboardName = name
+    // `UIPasteboard.string` can block on Universal Clipboard / item-provider
+    // coercion via `_dispatch_semaphore_wait_slow` (COMINAVI-Z). Read off the
+    // main actor so foreground transitions never stall the UI.
+    let worker = Task.detached(priority: .utility) { () -> String? in
+      guard !Task.isCancelled else { return nil }
+      let pasteboard: UIPasteboard? =
+        pasteboardName == .general
+        ? .general
+        : UIPasteboard(name: pasteboardName, create: false)
+      guard let pasteboard, pasteboard.hasStrings else { return nil }
+      return pasteboard.string
+    }
+    return await withTaskCancellationHandler {
+      await worker.value
+    } onCancel: {
+      worker.cancel()
+    }
+  }
+}
 
 @MainActor
 final class SharedLocationClipboardImporter {
@@ -326,6 +346,8 @@ final class SharedLocationClipboardImporter {
 
   private let pasteboard: any SharedLocationPasteboard
   private let defaults: UserDefaults
+  private var inFlightTask: Task<Bool, Never>?
+  private var inFlightID: UUID?
 
   init(
     pasteboard: any SharedLocationPasteboard = UIPasteboard.general,
@@ -335,17 +357,52 @@ final class SharedLocationClipboardImporter {
     self.defaults = defaults
   }
 
+  func scheduleImportIfChanged(into inbox: SharedLocationInbox) {
+    _ = startImportIfChanged(into: inbox)
+  }
+
+  func cancelPendingImport() {
+    inFlightTask?.cancel()
+    inFlightTask = nil
+    inFlightID = nil
+  }
+
   @discardableResult
-  func importIfChanged(into inbox: SharedLocationInbox) -> Bool {
+  func importIfChanged(into inbox: SharedLocationInbox) async -> Bool {
+    guard let task = startImportIfChanged(into: inbox) else { return false }
+    return await task.value
+  }
+
+  private func startImportIfChanged(into inbox: SharedLocationInbox) -> Task<Bool, Never>? {
     let changeCount = pasteboard.changeCount
     guard defaults.object(forKey: Self.changeCountDefaultsKey) as? Int != changeCount else {
-      return false
+      return nil
     }
 
     // Record the change before reading so a non-location value never causes
     // repeated system paste prompts on every foreground transition.
     defaults.set(changeCount, forKey: Self.changeCountDefaultsKey)
-    guard pasteboard.hasStrings, let text = pasteboard.string else { return false }
-    return inbox.receiveClipboardText(text, reportFailure: false)
+
+    inFlightTask?.cancel()
+    let readID = UUID()
+    let pasteboard = self.pasteboard
+    let task = Task<Bool, Never> { @MainActor [weak self, weak inbox] in
+      let text = await pasteboard.readStringIfHasStrings()
+      if let self, self.inFlightID == readID {
+        self.inFlightTask = nil
+        self.inFlightID = nil
+      }
+      guard !Task.isCancelled,
+            let inbox,
+            pasteboard.changeCount == changeCount,
+            let text
+      else {
+        return false
+      }
+      return inbox.receiveClipboardText(text, reportFailure: false)
+    }
+    inFlightID = readID
+    inFlightTask = task
+    return task
   }
 }

@@ -230,7 +230,10 @@ struct EntryView: View {
                 }
             }
             .onChange(of: automaticallyReadsSharedLocations) { _, enabled in
-                guard enabled else { return }
+                guard enabled else {
+                    AppData.sharedLocationClipboardImporter.cancelPendingImport()
+                    return
+                }
                 importSharedLocationFromClipboardIfEnabled()
             }
             .onChange(of: verifiedProfileID, initial: true) { _, userID in
@@ -555,7 +558,7 @@ struct EntryView: View {
 
     private func importSharedLocationFromClipboardIfEnabled() {
         guard automaticallyReadsSharedLocations else { return }
-        AppData.sharedLocationClipboardImporter.importIfChanged(into: sharedLocationInbox)
+        AppData.sharedLocationClipboardImporter.scheduleImportIfChanged(into: sharedLocationInbox)
     }
 
     private var sharedLocationIssueTitle: String {

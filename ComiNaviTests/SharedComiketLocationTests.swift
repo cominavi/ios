@@ -91,7 +91,7 @@ final class SharedComiketLocationTests: XCTestCase {
     XCTAssertNil(inbox.pending)
   }
 
-  func testAutomaticClipboardImporterReadsEachChangeOnlyOnceAndIgnoresOtherText() throws {
+  func testAutomaticClipboardImporterReadsEachChangeOnlyOnceAndIgnoresOtherText() async throws {
     let suiteName = "SharedComiketLocationTests.\(UUID().uuidString)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -105,18 +105,126 @@ final class SharedComiketLocationTests: XCTestCase {
     )
     let inbox = SharedLocationInbox()
 
-    XCTAssertTrue(importer.importIfChanged(into: inbox))
+    let firstImported = await importer.importIfChanged(into: inbox)
+    XCTAssertTrue(firstImported)
     let request = try XCTUnwrap(inbox.pending)
     inbox.acknowledge(request.id)
-    XCTAssertFalse(importer.importIfChanged(into: inbox))
+    let repeatedImported = await importer.importIfChanged(into: inbox)
+    XCTAssertFalse(repeatedImported)
     XCTAssertEqual(pasteboard.stringReadCount, 1)
 
     pasteboard.changeCount = 10
     pasteboard.string = "ordinary clipboard text"
-    XCTAssertFalse(importer.importIfChanged(into: inbox))
+    let ordinaryImported = await importer.importIfChanged(into: inbox)
+    XCTAssertFalse(ordinaryImported)
     XCTAssertNil(inbox.pending)
     XCTAssertNil(inbox.issue)
     XCTAssertEqual(pasteboard.stringReadCount, 2)
+
+    pasteboard.changeCount = 11
+    pasteboard.string = nil
+    let emptyImported = await importer.importIfChanged(into: inbox)
+    XCTAssertFalse(emptyImported)
+    XCTAssertNil(inbox.pending)
+    XCTAssertEqual(pasteboard.stringReadCount, 2)
+  }
+
+  func testAutomaticClipboardImporterDropsStaleReadWhenCancelled() async throws {
+    let suiteName = "SharedComiketLocationTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let pasteboard = TestPasteboard(
+      changeCount: 1,
+      string: "cominavi://place?v=1&event=108&day=2&map=4&block_id=37&space=16"
+    )
+    let readStarted = expectation(description: "clipboard read started")
+    var resumeRead: CheckedContinuation<Void, Never>?
+    pasteboard.beforeRead = {
+      readStarted.fulfill()
+      await withCheckedContinuation { continuation in
+        resumeRead = continuation
+      }
+    }
+    let importer = SharedLocationClipboardImporter(
+      pasteboard: pasteboard,
+      defaults: defaults
+    )
+    let inbox = SharedLocationInbox()
+
+    let importTask = Task {
+      await importer.importIfChanged(into: inbox)
+    }
+    await fulfillment(of: [readStarted], timeout: 1.0)
+    importer.cancelPendingImport()
+    resumeRead?.resume()
+    let imported = await importTask.value
+
+    XCTAssertFalse(imported)
+    XCTAssertNil(inbox.pending)
+    XCTAssertEqual(pasteboard.stringReadCount, 1)
+  }
+
+  func testAutomaticClipboardImporterSupersedesStaleInFlightReadWhenChangeCountAdvances() async throws {
+    let suiteName = "SharedComiketLocationTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let pasteboard = TestPasteboard(
+      changeCount: 1,
+      string: "cominavi://place?v=1&event=108&day=2&map=4&block_id=37&space=16"
+    )
+    let firstReadStarted = expectation(description: "first clipboard read started")
+    var resumeFirstRead: CheckedContinuation<Void, Never>?
+    pasteboard.beforeRead = {
+      firstReadStarted.fulfill()
+      await withCheckedContinuation { continuation in
+        resumeFirstRead = continuation
+      }
+    }
+    let importer = SharedLocationClipboardImporter(
+      pasteboard: pasteboard,
+      defaults: defaults
+    )
+    let inbox = SharedLocationInbox()
+
+    let firstTask = Task {
+      await importer.importIfChanged(into: inbox)
+    }
+    await fulfillment(of: [firstReadStarted], timeout: 1.0)
+
+    pasteboard.beforeRead = nil
+    pasteboard.changeCount = 2
+    pasteboard.string = "cominavi://place?v=1&event=108&day=1&map=4&block_id=37&space=15"
+    let secondImported = await importer.importIfChanged(into: inbox)
+    XCTAssertTrue(secondImported)
+    XCTAssertEqual(inbox.pending?.location.sceneID.day, 1)
+
+    resumeFirstRead?.resume()
+    let firstImported = await firstTask.value
+    XCTAssertFalse(firstImported)
+    XCTAssertEqual(inbox.pending?.location.sceneID.day, 1)
+  }
+
+  func testAutomaticClipboardImporterDropsResultWhenPasteboardChangesMidRead() async throws {
+    let suiteName = "SharedComiketLocationTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let pasteboard = TestPasteboard(
+      changeCount: 1,
+      string: "cominavi://place?v=1&event=108&day=2&map=4&block_id=37&space=16"
+    )
+    pasteboard.beforeRead = {
+      pasteboard.changeCount = 2
+    }
+    let importer = SharedLocationClipboardImporter(
+      pasteboard: pasteboard,
+      defaults: defaults
+    )
+    let inbox = SharedLocationInbox()
+
+    let imported = await importer.importIfChanged(into: inbox)
+    XCTAssertFalse(imported)
+    XCTAssertNil(inbox.pending)
+    XCTAssertEqual(pasteboard.stringReadCount, 1)
   }
 
   private func parse(_ value: String) -> SharedComiketLocation? {
@@ -127,21 +235,21 @@ final class SharedComiketLocationTests: XCTestCase {
 @MainActor
 private final class TestPasteboard: SharedLocationPasteboard {
   var changeCount: Int
-  var hasStrings: Bool { storedString != nil }
-  var string: String? {
-    get {
-      stringReadCount += 1
-      return storedString
-    }
-    set {
-      storedString = newValue
-    }
-  }
+  var string: String?
+  var beforeRead: (@MainActor () async -> Void)?
   private(set) var stringReadCount = 0
-  private var storedString: String?
 
   init(changeCount: Int, string: String?) {
     self.changeCount = changeCount
-    storedString = string
+    self.string = string
+  }
+
+  func readStringIfHasStrings() async -> String? {
+    if let beforeRead {
+      await beforeRead()
+    }
+    guard let string else { return nil }
+    stringReadCount += 1
+    return string
   }
 }
