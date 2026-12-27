@@ -1612,6 +1612,74 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(attempts.count, 2)
     }
 
+    @MainActor
+    func testRefreshDefersUntilLocalLoadSucceedsAndThenAllowsMutations() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SharedPlanRefreshRecovery.\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let dbURL = directory.appendingPathComponent("shared-plans.sqlite")
+
+        let (remote, remotePlan) = try await makeRemote()
+        let seed = try SQLiteSharedPlanPersistence(path: dbURL.path)
+        var optimistic = remotePlan
+        optimistic.name = "Renamed Offline"
+        let pendingWrite = SharedPlanRESTWrite(
+            id: UUID(),
+            planID: remotePlan.id,
+            kind: .rename,
+            baseRevision: remotePlan.revision,
+            name: optimistic.name,
+            comiketNo: nil,
+            inviteToken: nil,
+            createdAt: Date()
+        )
+        try await seed.savePlan(optimistic, write: pendingWrite)
+        try await seed.close()
+
+        let gate = LockedBool(true)
+        let persistence = RecoveringSQLiteSharedPlanPersistence(url: dbURL) { url in
+            if gate.value {
+                throw CocoaError(.fileReadNoPermission)
+            }
+            return try SQLiteSharedPlanPersistence(path: url.path)
+        }
+        let store = SharedPlanStore(
+            persistence: persistence,
+            remote: remote,
+            actorUserID: { "user-1" }
+        )
+
+        // While SQLite is unavailable, refresh must bail out without reconciling
+        // against an unloaded cache/outbox or latching durableStorageAvailable = false.
+        let refusedWhileUnavailable = await store.refresh()
+        XCTAssertFalse(refusedWhileUnavailable)
+        XCTAssertFalse(store.isLoaded)
+        XCTAssertTrue(store.plans.isEmpty)
+
+        // Once SQLite becomes available, a later refresh loads the persisted
+        // plan + outbox intact, drains the offline rename, and allows mutations.
+        // SharedPlanRemoteStub.fetchPlans() always returns its immutable seed
+        // plan, so after the drain completes the merged list matches remotePlan.
+        gate.value = false
+        let recovered = await store.refresh()
+        XCTAssertTrue(recovered)
+        XCTAssertTrue(store.isLoaded)
+        XCTAssertTrue(store.plans.contains(where: { $0.id == remotePlan.id }))
+        XCTAssertTrue(store.pendingRESTWrites.isEmpty)
+
+        try await store.renamePlan(id: remotePlan.id, name: "Renamed After Recovery")
+        XCTAssertEqual(
+            store.plans.first(where: { $0.id == remotePlan.id })?.name,
+            "Renamed After Recovery"
+        )
+        let created = try await store.createPlan(
+            name: remotePlan.name,
+            comiketNo: remotePlan.comiketNo
+        )
+        XCTAssertEqual(created.comiketNo, remotePlan.comiketNo)
+    }
+
     func testPlanAndProfileNamesEnforceDistinctScalarBoundsBeforeEnqueue() throws {
         XCTAssertNoThrow(try SharedPlanValidation.normalizedPlanName(String(repeating: "界", count: 100)))
         XCTAssertThrowsError(
@@ -4967,5 +5035,19 @@ private final class LockedAttemptCounter: @unchecked Sendable {
 
     var count: Int {
         lock.withLock { value }
+    }
+}
+
+private final class LockedBool: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedValue: Bool
+
+    init(_ value: Bool) {
+        storedValue = value
+    }
+
+    var value: Bool {
+        get { lock.withLock { storedValue } }
+        set { lock.withLock { storedValue = newValue } }
     }
 }
