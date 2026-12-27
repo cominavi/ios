@@ -236,6 +236,7 @@ final class CircleDetailViewController: UIViewController, UIScrollViewDelegate {
             rootView: wrapEnvironment(AnyView(
                 ShinagakiLightbox(image: image, accessibilityLabel: label)
                     .dismissesOnDownwardDrag()
+                .trackPage(.artwork, .fullscreen, hosted: true)
             ))
         )
         lightbox.modalPresentationStyle = .overFullScreen

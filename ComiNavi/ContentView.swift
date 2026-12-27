@@ -9,7 +9,7 @@ import SwiftUI
 
 /// The app's tabs. The raw values are persisted in scene storage, so keep
 /// them stable across releases.
-enum AppTab: String, Hashable {
+enum AppTab: String, Hashable, Sendable {
     case map
     case explore
     case plans
@@ -73,6 +73,7 @@ struct ContentView: View {
                         todaysDayGate: todaysDayGate
                     )
                 }
+                .environment(\.pageTab, .map)
             }
 
             Tab(
@@ -104,6 +105,7 @@ struct ContentView: View {
                         exploreColumnWidth = width
                     }
                 }
+                .environment(\.pageTab, .explore)
             }
 
             Tab(
@@ -117,6 +119,7 @@ struct ContentView: View {
                     currentUserID: AppData.profileStore.profile?.id,
                     onRequestSignIn: { selection.wrappedValue = .profile }
                 )
+                .environment(\.pageTab, .plans)
             }
 
             Tab(value: AppTab.profile) {
@@ -127,6 +130,7 @@ struct ContentView: View {
                         onOpenSharedPlans: { selection.wrappedValue = .plans }
                     )
                 }
+                .environment(\.pageTab, .profile)
             } label: {
                 ProfileTabLabel(profileStore: AppData.profileStore)
             }
@@ -198,6 +202,9 @@ struct ContentView: View {
             handlePendingSharedLocation()
             CirclemsAutoCopy.shared.copyIfDue()
         }
+        .onChange(of: [readyDataSource?.comiket.number ?? 0, selectedDay, catalogLibrary.mode == .demo ? 1 : 0], initial: true) {
+            Telemetry.shared.setCatalog(readyDataSource?.comiket.number, demo: catalogLibrary.mode == .demo, day: selectedDay)
+        }
         .onChange(of: selectedDay) { _, day in
             guard let circle = readyDataSource else { return }
             #if DEBUG
@@ -231,6 +238,7 @@ struct ContentView: View {
             )
             .presentationDragIndicator(.visible)
             .presentationContentInteraction(.scrolls)
+            .trackPage(.catalog, .sheet)
         }
     }
 

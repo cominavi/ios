@@ -22,6 +22,10 @@ enum AppData {
     }
     private static let serviceAuthenticationState =
         serviceAuthenticationSessionStore.loadState()
+    static var restoringAnalyticsIdentity: Bool {
+        !serviceAuthenticationState.isAvailable ||
+            (!serviceAuthenticationState.isLoggedOut && serviceAuthenticationState.boundUserID != nil)
+    }
     static let catalogLibrary = CatalogLibrary()
     static let favoriteColorLabelStore = FavoriteColorLabelStore()
     static let sharedLocationInbox = SharedLocationInbox()
@@ -50,10 +54,7 @@ enum AppData {
                     .appendingPathComponent("ProfileMutations", isDirectory: true)
             ),
             onProfileIDChanged: { profileID in
-                AppTrack.syncIdentity(
-                    publicUserID: profileID,
-                    legacyUser: AppData.userState.user
-                )
+                AppTrack.syncIdentity(publicUserID: profileID)
             }
         )
         CominaviAuthenticationInvalidationCenter.handler = { [weak store] error in
@@ -926,7 +927,6 @@ final class UserState {
                 AppData.user = user
             }
 
-            AppTrack.user(user)
         }
     }
 

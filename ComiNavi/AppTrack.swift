@@ -100,61 +100,87 @@ enum AppTrack {
     }
 
     static func userIntent(_ intent: UserIntent, data: [String: Any] = [:]) {
-        SentrySDK.addBreadcrumb(userIntentBreadcrumb(intent, data: data))
-
         let event = userIntentPostHogEvent(intent, data: data)
+        SentrySDK.addBreadcrumb(userIntentBreadcrumb(intent, data: data))
         PostHogSDK.shared.capture(event.name, properties: event.properties)
     }
 
-    static func userIntentBreadcrumb(
-        _ intent: UserIntent,
-        data: [String: Any] = [:]
-    ) -> Breadcrumb {
-        let breadcrumb = Breadcrumb()
-        breadcrumb.type = "user"
-        breadcrumb.level = .info
-        breadcrumb.category = intent.category
-        breadcrumb.message = intent.rawValue
-        if !data.isEmpty {
-            breadcrumb.data = data
-        }
-        return breadcrumb
+    static func userIntentBreadcrumb(_ intent: UserIntent, data: [String: Any] = [:]) -> Breadcrumb {
+        let crumb = Breadcrumb(level: .info, category: intent.category)
+        crumb.type = "user"
+        crumb.message = intent.rawValue
+        crumb.data = safeProperties(intent, data: data, analytics: false)
+        return crumb
     }
 
     static func userIntentPostHogEvent(
-        _ intent: UserIntent,
-        data: [String: Any] = [:]
+        _ intent: UserIntent, data: [String: Any] = [:]
     ) -> (name: String, properties: [String: Any]) {
-        var properties = data
-        properties["intent_category"] = intent.category
-        return (intent.rawValue, properties)
+        var fields = safeProperties(intent, data: data, analytics: true)
+        fields["intent_category"] = intent.category
+        return (intent.rawValue, fields)
     }
 
-    static func user(_ user: User?) {
-        let publicUserID = MainActor.assumeIsolated {
-            AppData.profileStore.profile?.id
+    private static func safeProperties(
+        _ intent: UserIntent, data: [String: Any], analytics: Bool
+    ) -> [String: Any] {
+        let telemetry = Telemetry.shared
+        var fields = telemetry.properties(telemetry.current)
+        func copy(_ key: String, _ allowed: Set<String>) {
+            if let value = data[key] as? String, allowed.contains(value) { fields[key] = value }
         }
-        syncIdentity(publicUserID: publicUserID, legacyUser: user)
+        if let number = (data["comiket_no"] ?? data["event_number"]) as? Int,
+           (1...10000).contains(number) { fields["comiket_no"] = number }
+        switch intent {
+        case .authenticationStarted, .identityLinkStarted:
+            copy("provider", ["apple", "google", "circlems"])
+            copy("entry_context", ["special", "invitation"])
+            copy("trigger", ["manual", "resume"])
+        case .favoriteAdded, .favoriteRemoved, .favoriteColorChanged, .favoritesImported:
+            copy("source", ["circle_detail", "following_import", "map"])
+            if analytics, let color = data["color"] as? Int, (0...20).contains(color) {
+                fields["color"] = color
+            }
+        case .profileUpdated:
+            copy("avatar_action", ["unchanged", "replaced", "removed"])
+            fields["display_name_changed"] = data["display_name_changed"] as? Bool
+        case .eventReminderChanged:
+            copy("kind", Set(ComiketReminderKind.allCases.map(\.rawValue)))
+            fields["enabled"] = data["enabled"] as? Bool
+        case .signOutStarted:
+            copy("reason", ["catalog_error_reset"])
+        default: break
+        }
+        if intent.category == "user.favorite" || intent.category == "user.shared_plan" {
+            for key in ["circle_count", "change_count"] {
+                if let count = data[key] as? Int, count >= 0 { fields[key] = count }
+            }
+        }
+        return fields
     }
 
-    static func syncIdentity(publicUserID: String?, legacyUser: User?) {
+    @MainActor static func resume() {
+        let store = AppData.profileStore
+        if let id = store.profile?.id, store.isIdentityVerified {
+            syncIdentity(publicUserID: id)
+        }
+    }
+
+    @MainActor static func syncIdentity(publicUserID: String?, restoring: Bool = false) {
         identityCoordinator.sync(
-            publicUserID: publicUserID,
-            legacyUserID: legacyUser?.userId.map(String.init),
-            onSentryUser: { userID in
+            publicUserID: publicUserID, legacyUserID: nil, restoring: restoring,
+            persistedID: PostHogSDK.shared.getDistinctId(),
+            onSentryUser: { id in
                 SentrySDK.configureScope { scope in
-                    if let userID {
-                        scope.setUser(Sentry.User(userId: userID))
-                    } else {
-                        scope.setUser(nil)
-                    }
+                    scope.setUser(id.map { Sentry.User(userId: $0) })
                 }
             },
-            onPostHogIdentify: { userID in
-                PostHogSDK.shared.identify(userID)
-            },
+            onPostHogIdentify: { PostHogSDK.shared.identify($0) },
             onPostHogReset: {
+                Telemetry.shared.changeAccount()
+                SentrySDK.configureScope { $0.clearBreadcrumbs() }
                 PostHogSDK.shared.reset()
+                Telemetry.shared.foreground()
             }
         )
     }
@@ -162,54 +188,41 @@ enum AppTrack {
     private static let identityCoordinator = AppTrackIdentityCoordinator()
 }
 
-/// Synchronizes analytics identity with the backend public user ID (falling back
-/// to the legacy Circle.ms ID only when present), without sending nickname PII
-/// and without resetting anonymous PostHog sessions on cold launch.
+/// Only backend account IDs identify a person. The legacy ID parameter is
+/// deliberately ignored while older call sites and tests migrate.
 final class AppTrackIdentityCoordinator: @unchecked Sendable {
     static let hasIdentifiedSessionKey = "cominavi.analytics.hasIdentifiedSession"
-
     private let defaults: UserDefaults
     private var lastIdentifiedID: String?
     private let lock = NSLock()
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
     func sync(
-        publicUserID: String?,
-        legacyUserID: String?,
+        publicUserID: String?, legacyUserID: String?, restoring: Bool = false,
+        persistedID: String? = nil,
         onSentryUser: (String?) -> Void,
         onPostHogIdentify: (String) -> Void,
         onPostHogReset: () -> Void
     ) {
-        let resolvedID: String? = [publicUserID, legacyUserID]
-            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty }
-
-        let (shouldIdentify, shouldReset): (Bool, Bool) = lock.withLock {
-            if let resolvedID {
-                let identify = lastIdentifiedID != resolvedID
-                if identify {
-                    lastIdentifiedID = resolvedID
+        let id = publicUserID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        lock.withLock {
+            let identified = defaults.bool(forKey: Self.hasIdentifiedSessionKey)
+            if let id, !id.isEmpty {
+                let previous = lastIdentifiedID ?? (identified ? persistedID : nil)
+                if let previous, previous != id { onPostHogReset() }
+                onSentryUser(id)
+                if lastIdentifiedID != id {
+                    onPostHogIdentify(id)
+                    lastIdentifiedID = id
                     defaults.set(true, forKey: Self.hasIdentifiedSessionKey)
                 }
-                return (identify, false)
-            } else {
-                let hadSession = defaults.bool(forKey: Self.hasIdentifiedSessionKey)
+            } else if !restoring {
+                onSentryUser(nil)
+                if identified { onPostHogReset() }
                 lastIdentifiedID = nil
-                if hadSession {
-                    defaults.set(false, forKey: Self.hasIdentifiedSessionKey)
-                }
-                return (false, hadSession)
+                defaults.set(false, forKey: Self.hasIdentifiedSessionKey)
             }
-        }
-
-        onSentryUser(resolvedID)
-        if let resolvedID, shouldIdentify {
-            onPostHogIdentify(resolvedID)
-        } else if shouldReset {
-            onPostHogReset()
         }
     }
 }

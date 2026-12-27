@@ -119,7 +119,7 @@ struct ProfileRootScreen: View {
                             profileStore: profileStore,
                             catalogLibrary: catalogLibrary,
                             onSignIn: { presentedSheet = .signIn }
-                        )
+                        ).trackPage(.attention)
                     } label: {
                         ProfileRowLabel(
                             Text("\(attentionItems.count) Things Need Your Attention", tableName: "Profile"),
@@ -136,7 +136,7 @@ struct ProfileRootScreen: View {
             generalSection
             Section {
                 NavigationLink {
-                    StorageScreen(catalogLibrary: catalogLibrary)
+                    StorageScreen(catalogLibrary: catalogLibrary).trackPage(.storage)
                 } label: {
                     LabeledContent {
                         if let storageBytes {
@@ -208,9 +208,9 @@ struct ProfileRootScreen: View {
         .sheet(item: $presentedSheet) { sheet in
             switch sheet {
             case .signIn:
-                SignInSheet()
+                SignInSheet().trackPage(.signIn, .sheet)
             case .issueReport:
-                IssueReportScreen()
+                IssueReportScreen().trackPage(.feedback, .sheet)
             }
         }
         .onChange(of: verifiedProfileID) { _, newValue in
@@ -230,6 +230,7 @@ struct ProfileRootScreen: View {
                     onOpenSharedPlans()
                     AppData.sharedPlanRouter.open(.event(planID: planID, eventID: eventID))
                 }
+                .trackPage(.inbox)
             } label: {
                 // The unread count is the row's value, before the chevron, as
                 // in Mail's mailbox list.
@@ -247,7 +248,7 @@ struct ProfileRootScreen: View {
             .accessibilityIdentifier("profile-inbox")
 
             NavigationLink {
-                NotificationSettingsScreen(profileStore: profileStore, catalogLibrary: catalogLibrary)
+                NotificationSettingsScreen(profileStore: profileStore, catalogLibrary: catalogLibrary).trackPage(.notifications)
             } label: {
                 LabeledContent {
                     // The last answer this iPhone saw is there from the first
@@ -302,7 +303,7 @@ struct ProfileRootScreen: View {
     private var favoritesSection: some View {
         Section {
             NavigationLink {
-                CirclemsLinkScreen(profileStore: profileStore, catalogLibrary: catalogLibrary)
+                CirclemsLinkScreen(profileStore: profileStore, catalogLibrary: catalogLibrary).trackPage(.linked)
             } label: {
                 ProfileRowLabel(
                     Text("Copy Favorites to Circle.ms", tableName: "Profile"),
@@ -315,7 +316,7 @@ struct ProfileRootScreen: View {
 
             NavigationLink {
                 if let dataSource {
-                    FindCirclesFromXScreen(dataSource: dataSource)
+                    FindCirclesFromXScreen(dataSource: dataSource).trackPage(.following)
                 }
             } label: {
                 ProfileRowLabel(
@@ -379,15 +380,15 @@ struct ProfileRootScreen: View {
         switch tool {
         case .checklist:
             if let checklist {
-                ComiketChecklistScreen(store: checklist)
+                ComiketChecklistScreen(store: checklist).trackPage(.checklist)
             }
         case .gettingThere:
-            ComiketGettingThereScreen()
+            ComiketGettingThereScreen().trackPage(.directions)
         case .officialLinks:
-            ComiketOfficialLinksScreen(edition: edition)
+            ComiketOfficialLinksScreen(edition: edition).trackPage(.links)
         case .printableMap:
             if let dataSource {
-                FavoriteMapPDFScreen(dataSource: dataSource, colorLabelStore: colorLabels)
+                FavoriteMapPDFScreen(dataSource: dataSource, colorLabelStore: colorLabels).trackPage(.pdf)
             }
         }
     }
@@ -489,7 +490,7 @@ struct ProfileRootScreen: View {
                 .accessibilityIdentifier("profile-tickets")
             }
             NavigationLink {
-                FavoriteColorLabelsScreen(store: colorLabels)
+                FavoriteColorLabelsScreen(store: colorLabels).trackPage(.favorites)
             } label: {
                 ProfileRowLabel(Text("Color Labels", tableName: "Profile"), systemImage: "tag")
             }
@@ -720,7 +721,7 @@ private struct ProfileAccountRow: View {
                 .accessibilityIdentifier("profile-account")
         } else {
             NavigationLink {
-                ProfileAccountScreen(profileStore: profileStore, catalogLibrary: catalogLibrary)
+                ProfileAccountScreen(profileStore: profileStore, catalogLibrary: catalogLibrary).trackPage(.account)
             } label: {
                 content
             }

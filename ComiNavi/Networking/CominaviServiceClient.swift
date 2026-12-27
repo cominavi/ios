@@ -4335,14 +4335,17 @@ actor CominaviServiceClient:
         }
         refreshTaskToken = refreshToken
         refreshTask = task
+        let trace = Workflow(.refresh)
         do {
             let refreshed = try await task.value
             if refreshTaskToken == refreshToken {
                 refreshTaskToken = nil
                 refreshTask = nil
             }
+            trace.finish(.success)
             return refreshed
         } catch {
+            trace.finish(.failure(error))
             if refreshTaskToken == refreshToken {
                 refreshTaskToken = nil
                 refreshTask = nil

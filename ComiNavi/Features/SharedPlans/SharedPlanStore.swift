@@ -1293,7 +1293,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanRenamed,
             data: [
-                "plan_id": id,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1323,7 +1322,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanArchived,
             data: [
-                "plan_id": id,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1356,7 +1354,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanReopened,
             data: [
-                "plan_id": id,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1725,7 +1722,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanMemberRevoked,
             data: [
-                "plan_id": planID,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1750,7 +1746,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanMemberReinstated,
             data: [
-                "plan_id": planID,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1778,7 +1773,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanOwnershipTransferred,
             data: [
-                "plan_id": planID,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1838,7 +1832,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanInvitationCreated,
             data: [
-                "plan_id": planID,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -1866,7 +1859,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanInvitationRevoked,
             data: [
-                "plan_id": planID,
                 "comiket_no": plan.comiketNo,
             ]
         )
@@ -2817,7 +2809,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanMetadataDiscarded,
             data: [
-                "plan_id": planID,
                 "change_count": selectedWrites.count,
             ]
         )
@@ -2860,7 +2851,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanMetadataRetry,
             data: [
-                "plan_id": planID,
                 "change_count": selected.count,
             ]
         )
@@ -2921,7 +2911,6 @@ final class SharedPlanStore {
         AppTrack.userIntent(
             .sharedPlanMetadataDiscarded,
             data: [
-                "plan_id": write.planID,
                 "change_count": 1,
             ]
         )

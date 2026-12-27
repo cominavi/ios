@@ -187,6 +187,7 @@ struct MapView: View {
                 "GPS locations may be inaccurate inside the venue, but can help you orient yourself outdoors."
             )
         }
+        .trackPage(model.isSearchPresented ? .search : nil, .panel)
         .sheet(item: $model.selection) { selection in
             CircleMapDetailSheet(
                 selection: selection,
@@ -206,6 +207,7 @@ struct MapView: View {
                     }
                 }
             )
+            .trackPage(.preview, .sheet)
             .presentationDetents(
                 [.fraction(0.62), .large],
                 selection: $state.circleSheetDetent
@@ -254,12 +256,12 @@ struct MapView: View {
                 }
             }
         ) {
-            WhereAmIView(mapModel: model)
+            WhereAmIView(mapModel: model).trackPage(.location, .sheet)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $state.showsDestinationPicker) {
-            DestinationPickerView(mapModel: model)
+            DestinationPickerView(mapModel: model).trackPage(.destination, .sheet)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }

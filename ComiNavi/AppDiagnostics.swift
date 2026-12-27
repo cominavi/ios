@@ -44,6 +44,9 @@ enum DiagnosticURLs {
 
     static func redact(_ span: any Span) -> any Span {
         span.spanDescription = span.spanDescription.map(redacted)
+        if let code = span.data["status_code"] ?? span.data["http.status_code"] ?? span.data["http.response.status_code"] {
+            span.setData(value: code, key: "http.response.status_code")
+        }
         let clean = redacted(span.data)
         for key in span.data.keys {
             span.setData(value: clean[key], key: key)
@@ -118,7 +121,7 @@ enum AppDiagnostics {
         dataByteCount: Int? = nil
     ) -> Event {
         let diagnostic = followingImportDiagnostic(for: error)
-        let capturedError = error.map { $0 as NSError } ?? NSError(
+        let capturedError = NSError(
             domain: "net.cominavi.following-import",
             code: 1,
             userInfo: [
@@ -154,7 +157,7 @@ enum AppDiagnostics {
             extra["coding_path"] = codingPath
         }
         if let debugDescription = diagnostic.debugDescription {
-            extra["debug_description"] = debugDescription
+            extra["debug_description"] = debugDescription.isEmpty ? "empty" : diagnostic.kind
         }
         event.extra = extra
         return event

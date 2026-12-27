@@ -57,6 +57,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             }
         }
 
+        Telemetry.shared.configure()
         SentrySDK.start { options in
             options.dsn = "https://36a7d7a2a5e4f350eef0142c1ec297e0@o4508052459225088.ingest.us.sentry.io/4508052462305280"
             options.tracesSampleRate = 0.5 // Sample 50% of transactions
@@ -65,7 +66,18 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             options.enableNetworkBreadcrumbs = true
             options.sendDefaultPii = false
             options.beforeSend = { DiagnosticURLs.redact(SharedPlanSyncDiagnostics.scrub($0)) }
-            options.beforeBreadcrumb = { DiagnosticURLs.redact($0) }
+            #if COMINAVI_STAGING
+            options.environment = "staging"
+            #else
+            options.environment = "production"
+            #endif
+            options.tracePropagationTargets = [try! NSRegularExpression(pattern: #"^https://cominavi\.net(?::443)?/"#)]
+            options.enableUserInteractionTracing = true
+            options.beforeBreadcrumb = { crumb in
+                guard crumb.category != "touch" else { return nil }
+                if crumb.category == "ui.lifecycle" { return nil }
+                return DiagnosticURLs.redact(crumb)
+            }
             options.beforeSendSpan = { DiagnosticURLs.redact($0) }
             // Screenshot-triggered feedback stays disabled. The report screen uses an explicit Photos picker.
             #if DEBUG
@@ -83,6 +95,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // `layoutSublayers(of:)` of every view and queues a callback on each
         // layout pass, on the map's and the circle page's frames too.
         posthogConfig.surveys = false
+        posthogConfig.captureScreenViews = false
+        posthogConfig.setBeforeSend({ event in Telemetry.shared.annotate(event) })
         PostHogSDK.shared.setup(posthogConfig)
         #endif
 
@@ -114,7 +128,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 
         AppTrack.syncIdentity(
             publicUserID: AppData.profileStore.profile?.id,
-            legacyUser: AppData.userState.user
+            restoring: AppData.restoringAnalyticsIdentity
         )
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([SharedPlanPushEvent.category])
@@ -133,6 +147,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         return true
     }
 
+    func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
+        Telemetry.shared.record(.memory, .received)
+    }
+
     func application(
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
@@ -140,6 +158,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         Task {
             do {
                 try await CominaviServiceClient.shared.registerPushToken(deviceToken)
+                Telemetry.shared.record(.push, .registered)
                 await MainActor.run { PushTokenRegistration.isConfirmed = true }
             } catch CominaviServiceError.notLoggedIn {
                 // The app asks again when it next comes to the foreground.
@@ -155,6 +174,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ application: UIApplication,
         didFailToRegisterForRemoteNotificationsWithError error: Error
     ) {
+        Telemetry.shared.record(.push, .failed)
         #if DEBUG
         print("APNs registration failed: \(error)")
         #endif
@@ -169,6 +189,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let event = SharedPlanPushEvent.parse(response.notification.request.content.userInfo)
         else { return }
+        Telemetry.shared.record(.push, .opened)
         await MainActor.run {
             AppData.sharedPlanRouter.open(.event(planID: event.planID, eventID: event.eventID))
         }
@@ -178,6 +199,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
+        Telemetry.shared.record(.push, .received)
         let isLocalReminder = notification.request.identifier.hasPrefix(
             SystemComiketNotificationScheduler.requestPrefix
         )

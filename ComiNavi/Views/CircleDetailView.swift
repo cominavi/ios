@@ -108,6 +108,7 @@ struct CircleDetailView: View {
                     dataSource: dataSource,
                     favoriteColorLabelStore: favoriteColorLabelStore
                 )
+                .trackPage(.tag)
             }
             // From SwiftUI, so the sheet keeps the system's glass.
             .sheet(item: Bindable(screenModel).confidencePost) { post in
@@ -117,6 +118,7 @@ struct CircleDetailView: View {
             isShowingDataSources: Bindable(screenModel).isShowingDataSources,
             isShowingSignIn: Bindable(screenModel).isShowingSignIn
         )
+        .trackPage(.circle, instance: circle.id)
         .onChange(of: navigationSubtitle, initial: true) { _, subtitle in
             screenModel.subtitle = subtitle
         }

@@ -1115,7 +1115,6 @@ final class MapScreenModel {
             isFavorite ? .favoriteRemoved : .favoriteAdded,
             data: [
                 "event_number": eventNumber,
-                "public_circle_id": publicCircleID,
                 "source": "map",
             ]
         )

@@ -133,7 +133,6 @@ final class SharedPlanFavoriteImportModel {
             AppTrack.userIntent(
                 .sharedPlanFavoritesImported,
                 data: [
-                    "plan_id": planID,
                     "event_number": eventNumber,
                     "circle_count": importCount,
                 ]

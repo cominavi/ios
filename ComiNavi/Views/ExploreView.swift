@@ -179,10 +179,10 @@ struct ExploreView<EventDayHeader: View>: View {
                 }
             }
             .sheet(isPresented: $showsFilters, onDismiss: handleFiltersDismissed) {
-                filterSheet
+                filterSheet.trackPage(.filters, .sheet)
             }
             .sheet(isPresented: $showsFindCirclesFromX) {
-                findCirclesFromXSheet
+                findCirclesFromXSheet.trackPage(.following, .sheet)
             }
             .exploreCircleDestination(selection: $selectedCircle) { circle in
                 if let dataSource = model.catalogDataSource {
@@ -998,6 +998,7 @@ private struct ExploreGallery<Header: View>: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.black)
+            .trackPage(.artwork, .sheet)
         }
         .onDisappear {
             lightboxController.cancelPendingLoad()
@@ -1175,6 +1176,7 @@ private struct ExploreList<Header: View>: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.black)
+            .trackPage(.artwork, .sheet)
         }
         .onDisappear {
             lightboxController.cancelPendingLoad()

@@ -207,6 +207,7 @@ private final class ShinagakiPostCardView: UICardView {
         let lightbox = UIHostingController(rootView: wrapEnvironment(AnyView(
             ShinagakiLightbox(presentation: presentation)
                 .dismissesOnDownwardDrag()
+                .trackPage(.menu, .fullscreen, hosted: true)
         )))
         lightbox.modalPresentationStyle = .overFullScreen
         lightbox.view.backgroundColor = .clear
