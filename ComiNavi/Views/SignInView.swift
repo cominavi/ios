@@ -228,8 +228,18 @@ final class SignInViewModel: NSObject, ObservableObject,
                     await AppData.profileStore.openStoredSession()
                     await AppData.profileStore.load()
                 }
+                let profile = AppData.profileStore
+                let userID = profile.profile?.id
+                let epoch = Telemetry.shared.accountEpoch
+                let confirmed = await CominaviServiceClient.shared.confirmsSignIn(trace, userID: userID)
                 guard authenticationAttemptID == attemptID, !Task.isCancelled else { return }
-                trace.finish(AppData.profileStore.isIdentityVerified ? .verified : .profilePending)
+                if !profile.isIdentityVerified {
+                    trace.finish(.profilePending)
+                } else if confirmed, profile.profile?.id == userID, epoch == Telemetry.shared.accountEpoch {
+                    trace.finish(.verified)
+                } else {
+                    trace.finish(.interrupted)
+                }
                 finishAuthentication(attemptID)
             } catch {
                 guard authenticationAttemptID == attemptID else { return }

@@ -764,6 +764,18 @@ actor CominaviServiceClient:
     /// yielding, so an older provider/refresh/profile response can never
     /// restore credentials after logout or a newer transition.
     private var authenticationGeneration: UInt64 = 0
+
+    // A local reference only. A profile refresh can outlive both the view
+    // and the session that started it. Matching an ID alone would also
+    // accept a later sign-in to the same account.
+    private weak var sessionSignIn: Workflow?
+
+    func confirmsSignIn(_ attempt: Workflow, userID: String?) -> Bool {
+        guard let userID, sessionSignIn === attempt,
+              !requiresExplicitAuthentication, pendingLogout == nil, !accountDeletionIsPending
+        else { return false }
+        return session?.user?.id == userID && boundPublicUserID == userID
+    }
     private var refreshTask: Task<CominaviAuthenticationSession, Error>?
     private var refreshTaskToken: String?
 
@@ -4498,6 +4510,7 @@ actor CominaviServiceClient:
             await failClosedAfterCredentialStorageFailure()
             throw CominaviServiceError.authenticationStorageUnavailable
         }
+        if allowingIdentityTransition { sessionSignIn = Workflow.current }
         session = authentication
         boundPublicUserID = resultingBinding
         authenticationStorageUnavailable = false
@@ -4546,6 +4559,7 @@ actor CominaviServiceClient:
     @discardableResult
     private func invalidateRuntimeAuthentication() -> UInt64 {
         authenticationGeneration += 1
+        sessionSignIn = nil
         session = nil
         requiresExplicitAuthentication = true
         refreshTask?.cancel()

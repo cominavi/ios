@@ -3515,9 +3515,18 @@ final class CominaviServiceClientTests: XCTestCase {
             _ = try await client.authenticateWithGoogle(flow)
             XCTFail("The first durable session write is intentionally failed")
         } catch CominaviServiceError.authenticationStorageUnavailable {}
-        let completed = try await client.authenticateWithGoogle(flow)
+        let attempt = Workflow(.auth, [.invitation: 1], provider: .google)
+        let completed = try await Workflow.$current.withValue(attempt) {
+            try await client.authenticateWithGoogle(flow)
+        }
 
         XCTAssertEqual(completed.user?.id, profile.id)
+        let sameSession = await client.confirmsSignIn(attempt, userID: profile.id)
+        let anotherAccount = await client.confirmsSignIn(attempt, userID: "different")
+        let anotherAttempt = await client.confirmsSignIn(Workflow(.auth, provider: .google), userID: profile.id)
+        XCTAssertTrue(sameSession)
+        XCTAssertFalse(anotherAccount)
+        XCTAssertFalse(anotherAttempt)
         XCTAssertEqual(
             sessionStore.session?.googleAuthenticationCompletion,
             GoogleAuthenticationCompletionMarker(

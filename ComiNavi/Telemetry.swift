@@ -317,7 +317,9 @@ final class Workflow: @unchecked Sendable {
             // A verified sign-in can itself replace the account. Report only
             // that confirmation with the new identity and visible page.
             if work == .auth, result == .verified {
-                Telemetry.shared.record(.auth, .verified, [.resumed: values[.resumed] ?? 0], provider: provider)
+                Telemetry.shared.record(.auth, .verified, [
+                    .resumed: values[.resumed] ?? 0, .invitation: values[.invitation] ?? 0,
+                ], origin: origin, elapsed: start.duration(to: .now), provider: provider)
             }
             return true
         }
