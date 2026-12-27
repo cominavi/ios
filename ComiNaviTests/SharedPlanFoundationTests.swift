@@ -1570,6 +1570,48 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(createCalls, 0)
     }
 
+    @MainActor
+    func testRecoveringPersistenceRetriesAfterTransientOpenFailure() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SharedPlanRecovering.\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let dbURL = directory.appendingPathComponent("shared-plans.sqlite")
+
+        let attempts = LockedAttemptCounter()
+        let persistence = RecoveringSQLiteSharedPlanPersistence(url: dbURL) { url in
+            if attempts.next() == 1 {
+                throw CocoaError(.fileReadNoPermission)
+            }
+            return try SQLiteSharedPlanPersistence(path: url.path)
+        }
+
+        do {
+            _ = try await persistence.loadPlans()
+            XCTFail("Transient open failure must fail closed")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .persistenceFailed)
+        }
+        XCTAssertEqual(attempts.count, 1)
+
+        // Next operation on the same persistence instance must retry and recover.
+        let plans = try await persistence.loadPlans()
+        XCTAssertTrue(plans.isEmpty)
+        let firstReplicaID = try await persistence.replicaID()
+        let secondReplicaID = try await persistence.replicaID()
+        XCTAssertEqual(firstReplicaID, secondReplicaID)
+        XCTAssertEqual(attempts.count, 2, "Once opened, the SQLite instance is cached")
+
+        // removeAll on an unopened store with no file on disk is a clean no-op.
+        let missingURL = directory.appendingPathComponent("never-created.sqlite")
+        let unopened = RecoveringSQLiteSharedPlanPersistence(url: missingURL) { _ in
+            _ = attempts.next()
+            throw CocoaError(.fileReadNoPermission)
+        }
+        try await unopened.removeAll()
+        XCTAssertEqual(attempts.count, 2)
+    }
+
     func testPlanAndProfileNamesEnforceDistinctScalarBoundsBeforeEnqueue() throws {
         XCTAssertNoThrow(try SharedPlanValidation.normalizedPlanName(String(repeating: "界", count: 100)))
         XCTAssertThrowsError(
@@ -4909,5 +4951,21 @@ private final class LockedOptionalString: @unchecked Sendable {
     var value: String? {
         get { lock.withLock { storedValue } }
         set { lock.withLock { storedValue = newValue } }
+    }
+}
+
+private final class LockedAttemptCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+
+    func next() -> Int {
+        lock.withLock {
+            value += 1
+            return value
+        }
+    }
+
+    var count: Int {
+        lock.withLock { value }
     }
 }

@@ -1145,6 +1145,222 @@ actor InMemorySharedPlanPersistence: SharedPlanPersisting {
     }
 }
 
+/// Opens `SQLiteSharedPlanPersistence` lazily off `@MainActor` and retries on
+/// subsequent operations if an earlier attempt failed (for example during a
+/// background wakeup while protected data is unavailable, COMINAVI-16). While
+/// storage cannot be opened, every operation still fails closed with
+/// `SharedPlanError.persistenceFailed`.
+actor RecoveringSQLiteSharedPlanPersistence: SharedPlanPersisting {
+    private let url: URL
+    private let openStore: @Sendable (URL) throws -> SQLiteSharedPlanPersistence
+    private var opened: SQLiteSharedPlanPersistence?
+
+    init(
+        url: URL,
+        open: @escaping @Sendable (URL) throws -> SQLiteSharedPlanPersistence =
+            RecoveringSQLiteSharedPlanPersistence.defaultOpen
+    ) {
+        self.url = url
+        self.openStore = open
+    }
+
+    private static func defaultOpen(url: URL) throws -> SQLiteSharedPlanPersistence {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        return try SQLiteSharedPlanPersistence(path: url.path)
+    }
+
+    private func store() throws -> SQLiteSharedPlanPersistence {
+        if let opened {
+            return opened
+        }
+        do {
+            let instance = try openStore(url)
+            opened = instance
+            return instance
+        } catch {
+            throw SharedPlanError.persistenceFailed
+        }
+    }
+
+    private func hasAnyDatabaseFile() -> Bool {
+        let fm = FileManager.default
+        let base = url.path
+        return [base, "\(base)-wal", "\(base)-shm", "\(base)-journal"]
+            .contains { fm.fileExists(atPath: $0) }
+    }
+
+    func replicaID() async throws -> UUID {
+        try await store().replicaID()
+    }
+    func loadPlans() async throws -> [SharedPlan] {
+        try await store().loadPlans()
+    }
+    func loadRESTWrites() async throws -> [SharedPlanRESTWrite] {
+        try await store().loadRESTWrites()
+    }
+    func loadDocument(planID: String) async throws -> SharedPlanDocumentSnapshot? {
+        try await store().loadDocument(planID: planID)
+    }
+    func loadOrphanedDocuments(
+        excludingPlanIDs: Set<String>
+    ) async throws -> [SharedPlanDocumentSnapshot] {
+        try await store().loadOrphanedDocuments(excludingPlanIDs: excludingPlanIDs)
+    }
+    func loadArchivedRecoveryDocuments() async throws -> [ArchivedSharedPlanRecovery] {
+        try await store().loadArchivedRecoveryDocuments()
+    }
+    func loadNotifications() async throws -> [SharedPlanNotificationItem] {
+        try await store().loadNotifications()
+    }
+    func loadNotificationReadIntents() async throws -> [String] {
+        try await store().loadNotificationReadIntents()
+    }
+    func loadMemoDrafts(planID: String) async throws -> [SharedPlanMemoDraft] {
+        try await store().loadMemoDrafts(planID: planID)
+    }
+    func loadMemberLists() async throws -> [String: [SharedPlanMember]] {
+        try await store().loadMemberLists()
+    }
+    func saveMemberList(_ members: [SharedPlanMember], planID: String) async throws {
+        try await store().saveMemberList(members, planID: planID)
+    }
+    func saveRESTWrite(_ write: SharedPlanRESTWrite) async throws {
+        try await store().saveRESTWrite(write)
+    }
+    func saveNotifications(_ notifications: [SharedPlanNotificationItem]) async throws {
+        try await store().saveNotifications(notifications)
+    }
+    func saveNotificationReadIntent(eventID: String, createdAt: Date) async throws {
+        try await store().saveNotificationReadIntent(eventID: eventID, createdAt: createdAt)
+    }
+    func acknowledgeNotificationRead(
+        _ receipt: SharedPlanNotificationReadReceipt
+    ) async throws {
+        try await store().acknowledgeNotificationRead(receipt)
+    }
+    func removeNotificationReadIntent(eventID: String) async throws {
+        try await store().removeNotificationReadIntent(eventID: eventID)
+    }
+    func saveBootstrappedPlan(
+        _ plan: SharedPlan,
+        document: SharedPlanDocumentSnapshot,
+        removingWriteID: UUID?
+    ) async throws {
+        try await store().saveBootstrappedPlan(
+            plan,
+            document: document,
+            removingWriteID: removingWriteID
+        )
+    }
+    func saveDiscardedContentRebootstrap(
+        _ plan: SharedPlan,
+        document: SharedPlanDocumentSnapshot,
+        discardingMemoDraftReplicaID: UUID
+    ) async throws {
+        try await store().saveDiscardedContentRebootstrap(
+            plan,
+            document: document,
+            discardingMemoDraftReplicaID: discardingMemoDraftReplicaID
+        )
+    }
+    func savePlan(_ plan: SharedPlan, write: SharedPlanRESTWrite?) async throws {
+        try await store().savePlan(plan, write: write)
+    }
+    func saveMutation(
+        plan: SharedPlan,
+        document: SharedPlanDocumentSnapshot
+    ) async throws {
+        try await store().saveMutation(plan: plan, document: document)
+    }
+    func saveMemoDraft(_ draft: SharedPlanMemoDraft) async throws {
+        try await store().saveMemoDraft(draft)
+    }
+    func saveMemoMutation(
+        plan: SharedPlan,
+        document: SharedPlanDocumentSnapshot,
+        acknowledging draft: SharedPlanMemoDraft
+    ) async throws {
+        try await store().saveMemoMutation(
+            plan: plan,
+            document: document,
+            acknowledging: draft
+        )
+    }
+    func saveRecoveryDocument(_ document: SharedPlanDocumentSnapshot) async throws {
+        try await store().saveRecoveryDocument(document)
+    }
+    func replaceReinstatedPlan(
+        _ plan: SharedPlan,
+        document: SharedPlanDocumentSnapshot,
+        retaining recovery: ArchivedSharedPlanRecovery
+    ) async throws {
+        try await store().replaceReinstatedPlan(
+            plan,
+            document: document,
+            retaining: recovery
+        )
+    }
+    func reconcileCachedPlans(
+        _ plans: [SharedPlan],
+        quarantinedWrites: [SharedPlanRESTWrite],
+        recoveryDocuments: [SharedPlanDocumentSnapshot]
+    ) async throws {
+        try await store().reconcileCachedPlans(
+            plans,
+            quarantinedWrites: quarantinedWrites,
+            recoveryDocuments: recoveryDocuments
+        )
+    }
+    func saveQuarantinedRESTWrites(
+        _ writes: [SharedPlanRESTWrite],
+        currentPlan: SharedPlan?
+    ) async throws {
+        try await store().saveQuarantinedRESTWrites(writes, currentPlan: currentPlan)
+    }
+    func replaceQuarantinedRESTWrites(
+        removing writeIDs: Set<UUID>,
+        with pendingWrites: [SharedPlanRESTWrite],
+        plan: SharedPlan
+    ) async throws {
+        try await store().replaceQuarantinedRESTWrites(
+            removing: writeIDs,
+            with: pendingWrites,
+            plan: plan
+        )
+    }
+    func saveAcknowledgedPlan(
+        _ plan: SharedPlan,
+        removingWriteID: UUID,
+        rebasedWrites: [SharedPlanRESTWrite]
+    ) async throws {
+        try await store().saveAcknowledgedPlan(
+            plan,
+            removingWriteID: removingWriteID,
+            rebasedWrites: rebasedWrites
+        )
+    }
+    func removeRESTWrite(id: UUID) async throws {
+        try await store().removeRESTWrite(id: id)
+    }
+    func removePlan(id: String) async throws {
+        try await store().removePlan(id: id)
+    }
+    func removeArchivedRecoveryDocument(id: UUID) async throws {
+        try await store().removeArchivedRecoveryDocument(id: id)
+    }
+    func removeAll() async throws {
+        if let opened {
+            try await opened.removeAll()
+            return
+        }
+        guard hasAnyDatabaseFile() else { return }
+        try await store().removeAll()
+    }
+}
+
 /// Fail-closed production fallback used only when durable SQLite storage
 /// cannot be opened or migrated. Every operation rejects; it never reports an
 /// in-memory write as safely persisted.

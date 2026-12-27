@@ -230,12 +230,7 @@ final class SharedPlanStore {
         actorUserID: @escaping @MainActor @Sendable () -> String?
     ) -> SharedPlanStore {
         let url = databaseURL(baseDirectory: baseDirectory, userID: userID)
-        let persistence: any SharedPlanPersisting
-        do {
-            persistence = try SQLiteSharedPlanPersistence(path: url.path)
-        } catch {
-            persistence = UnavailableSharedPlanPersistence()
-        }
+        let persistence = RecoveringSQLiteSharedPlanPersistence(url: url)
         return SharedPlanStore(
             persistence: persistence,
             remote: remote,
