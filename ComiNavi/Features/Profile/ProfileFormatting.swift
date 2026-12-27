@@ -54,15 +54,15 @@ struct ProfileSeparatedText: View {
 
     var body: some View {
         let parts = parts.filter { !$0.isEmpty }
-        // Text only, so building both candidates costs nothing.
+        // Text only, so building both candidates costs nothing. Avoid ForEach
+        // inside ViewThatFits: SwiftUI can evaluate ForEachState.item off the
+        // main actor during layout, tripping Swift 6's @MainActor assertion
+        // (Sentry COMINAVI-17).
         ViewThatFits(in: .horizontal) {
             Text(ProfileFormatting.joined(parts))
                 .lineLimit(1)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(parts.indices, id: \.self) { index in
-                    Text(parts[index])
-                }
-            }
+            Text(parts.joined(separator: "\n"))
+                .multilineTextAlignment(.leading)
         }
     }
 }
