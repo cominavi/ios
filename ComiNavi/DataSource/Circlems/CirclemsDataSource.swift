@@ -1319,7 +1319,7 @@ final class CirclemsDataSource {
         try? await realtimeStore?.refresh(
             eventNumber: Int(comiketId) ?? 0,
             expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
-            behavior: .staleWhileRevalidate
+            behavior: .staleWhileRevalidate, foreground: true
         )
     }
 

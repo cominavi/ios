@@ -51,7 +51,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             Task { @MainActor in
                 // Remembers whether TestFlight or the App Store installed
                 // this binary, for Profile and for the next launch.
-                if await AppDistribution.resolve() == .appStore {
+                let channel = await AppDistribution.resolve()
+                if let channel {
+                    SentrySDK.configureScope { $0.setTag(value: channel.rawValue, key: "build_channel") }
+                }
+                if channel == .appStore {
                     TestBuildTools.applyRequests()
                 }
             }
@@ -71,6 +75,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                 }
                 return nil
             }
+            options.enableMetricKit = !UserDefaults.standard.bool(forKey: "cominavi.telemetry.disableMetricKit")
+            options.enableMetricKitRawPayload = false
             options.maxBreadcrumbs = 100
             options.enableAutoBreadcrumbTracking = true
             options.enableNetworkBreadcrumbs = true
@@ -106,6 +112,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // layout pass, on the map's and the circle page's frames too.
         posthogConfig.surveys = false
         posthogConfig.captureScreenViews = false
+        posthogConfig.captureElementInteractions = false
         posthogConfig.setBeforeSend({ event in Telemetry.shared.annotate(event) })
         PostHogSDK.shared.setup(posthogConfig)
         #endif
@@ -140,6 +147,15 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             publicUserID: AppData.profileStore.profile?.id,
             restoring: AppData.restoringAnalyticsIdentity
         )
+        #if !DEBUG
+        SentrySDK.configureScope { scope in
+            #if COMINAVI_STAGING
+            scope.setTag(value: "staging", key: "build_channel")
+            #else
+            scope.setTag(value: AppDistribution.atLaunch?.rawValue ?? "unknown", key: "build_channel")
+            #endif
+        }
+        #endif
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([SharedPlanPushEvent.category])
         // Entry reminders follow the event layer, so a corrected official
@@ -171,8 +187,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                 Telemetry.shared.record(.push, .registered)
                 await MainActor.run { PushTokenRegistration.isConfirmed = true }
             } catch CominaviServiceError.notLoggedIn {
+                Telemetry.shared.record(.push, .pending)
                 // The app asks again when it next comes to the foreground.
             } catch {
+                Telemetry.shared.record(.push, .failure(error))
                 #if DEBUG
                 print("ComiNavi push registration failed: \(error)")
                 #endif

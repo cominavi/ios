@@ -116,7 +116,7 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
     }
 
     func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
-        let (url, response) = try await session.download(for: request)
+        let (url, response) = try await session.download(for: request, delegate: FirstPartyRedirect.shared)
         guard let response = response as? HTTPURLResponse else {
             throw CominaviCatalogError.invalidResponse
         }
@@ -124,7 +124,7 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
     }
 
     func response(for request: URLRequest) async throws -> HTTPURLResponse {
-        let (_, response) = try await session.data(for: request)
+        let (_, response) = try await session.data(for: request, delegate: FirstPartyRedirect.shared)
         guard let response = response as? HTTPURLResponse else {
             throw CominaviCatalogError.invalidResponse
         }

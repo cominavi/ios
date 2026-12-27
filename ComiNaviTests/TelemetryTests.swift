@@ -1,4 +1,5 @@
 import Foundation
+import PostHog
 import XCTest
 @testable import ComiNavi
 
@@ -108,6 +109,43 @@ final class TelemetryTests: XCTestCase {
         XCTAssertFalse(task.finish(.failed))
         XCTAssertEqual(ResultCode.failure(URLError(.notConnectedToInternet)), .offline)
         XCTAssertEqual(ResultCode.failure(CancellationError()), .cancelled)
+    }
+
+    /// Loopback-only test client with no real key and no swizzling.
+    /// Stop each SDK event before it reaches the queue.
+    @MainActor
+    func testSDKSessionRecoveryAndExplicitScreenPayload() {
+        let config = PostHogConfig(projectToken: "test-" + UUID().uuidString, host: "http://127.0.0.1:1")
+        config.surveys = false
+        config.preloadFeatureFlags = false
+        config.enableSwizzling = false
+        config.captureApplicationLifecycleEvents = false
+        config.captureScreenViews = false
+        var screens: [String] = []
+        var sessionsPresent: [Bool] = []
+        config.setBeforeSend({ event in
+            if event.event == "$screen", let annotated = Telemetry.shared.annotate(event) {
+                screens.append(annotated.properties["$screen_name"] as? String ?? "")
+                sessionsPresent.append((annotated.properties["$session_id"] as? String)?.isEmpty == false)
+            }
+            return nil
+        })
+        let sdk = PostHogSDK.with(config)
+        defer { sdk.close() }
+        Telemetry.ensureSession(sdk)
+        let first = sdk.getSessionId()
+        Telemetry.ensureSession(sdk)
+        XCTAssertTrue(first != nil && first == sdk.getSessionId())
+        sdk.screen(ProductScreen.map.rawValue)
+        sdk.endSession()
+        Telemetry.ensureSession(sdk)
+        XCTAssertTrue(sdk.getSessionId() != nil && sdk.getSessionId() != first)
+        sdk.screen(ProductScreen.explore.rawValue)
+        sdk.reset()
+        Telemetry.ensureSession(sdk)
+        sdk.screen(ProductScreen.profile.rawValue)
+        XCTAssertEqual(screens, ["map.home", "explore.home", "profile.home"])
+        XCTAssertEqual(sessionsPresent, [true, true, true])
     }
 
     func testAllGeneratedRoutesAndRedirectBoundaries() throws {

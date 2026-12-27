@@ -33,6 +33,7 @@ final class PageTracker {
             schedule()
         } else if Self.focused === self {
             Self.focused = nil
+            Telemetry.shared.show(PageContext(screen: .unknown, tab: nil), restoring: true)
         }
     }
 

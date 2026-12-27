@@ -178,7 +178,7 @@ actor BookmarkSyncCoordinator {
             } catch {
                 guard let rejection = terminalRejection(error) else { throw error }
                 try await quarantine(pending, rejection: rejection)
-                trace.increment(.failed)
+                trace.increment(.quarantined)
             }
         }
 
@@ -319,7 +319,7 @@ actor BookmarkSyncCoordinator {
                 // The rejected bookmark rows are no longer active pending
                 // changes. Reconcile again so unrelated local edits are not
                 // stranded behind this terminal request.
-                trace.increment(.failed)
+                trace.increment(.quarantined)
                 try await reconcileCanonicalFavorites(allowConflictRebase: allowConflictRebase, trace: trace)
             }
         }

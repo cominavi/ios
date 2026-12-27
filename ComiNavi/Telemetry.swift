@@ -85,6 +85,7 @@ enum ObservationField: String, Sendable {
     case offscreen, blank, decoded, memory, disk, network, failed, cancelled, visible, prefetch, empty, changed, main
     case circles, artwork, menu, profile, installed, manual, resumed, applied, pages, fallback
     case invitation, location, day, results, zero, provider, selected, kind, queued, offline, size
+    case coalesced, throttled, foreground, conflicted, quarantined
 }
 
 // This snapshot is read by the SDK on its own thread. Never call the SDK
@@ -100,13 +101,16 @@ final class Telemetry: @unchecked Sendable {
     private var demo = false
     private var day: Int?
     private var enabled = true
+    private var screensEnabled = true
     var current: PageContext { lock.withLock { page } }
     var accountEpoch: Int { lock.withLock { epoch } }
     var active: Bool { lock.withLock { accepting && enabled } }
+    var tracksScreens: Bool { lock.withLock { accepting && screensEnabled } }
     func changeAccount() { lock.withLock { epoch += 1 } }
 
     func configure() {
         lock.withLock {
+            screensEnabled = !UserDefaults.standard.bool(forKey: "cominavi.telemetry.disableScreens")
             enabled = !UserDefaults.standard.bool(forKey: "cominavi.telemetry.disableWorkflows")
             #if !DEBUG
             accepting = true
@@ -133,11 +137,14 @@ final class Telemetry: @unchecked Sendable {
     func annotate(_ event: PostHogEvent) -> PostHogEvent? {
         var fields = event.properties
         if event.event == "$rageclick" {
+            guard tracksScreens else { return nil }
             let context = current
             fields.merge(properties(context)) { _, new in new }
             fields["$screen_name"] = context.screen.rawValue
             fields.removeValue(forKey: "$touch_x")
             fields.removeValue(forKey: "$touch_y")
+            fields.removeValue(forKey: "$x")
+            fields.removeValue(forKey: "$y")
         }
         #if COMINAVI_STAGING
         fields["build_channel"] = "staging"
@@ -150,17 +157,20 @@ final class Telemetry: @unchecked Sendable {
 
     @MainActor
     func foreground() {
-        guard active else { return }
-        if PostHogSDK.shared.getSessionId()?.isEmpty != false {
-            PostHogSDK.shared.startSession()
-        }
+        guard active || tracksScreens else { return }
+        Self.ensureSession(PostHogSDK.shared)
+    }
+
+    @MainActor
+    static func ensureSession(_ sdk: PostHogSDK) {
+        if sdk.getSessionId()?.isEmpty != false { sdk.startSession() }
     }
 
     @MainActor
     func show(_ next: PageContext, restoring: Bool = false) {
         lock.withLock { page = next }
-        guard active else { return }
-        foreground()
+        guard tracksScreens else { return }
+        if next.screen != .unknown { foreground() }
         SentrySDK.configureScope { scope in
             for (key, value) in next.fields { scope.setTag(value: value, key: key) }
         }
@@ -242,19 +252,24 @@ final class Workflow: @unchecked Sendable {
         AppDiagnostics.addBreadcrumb(work.rawValue, category: "operation.start", data: origin.fields)
     }
 
-    func stage(_ name: StaticString) -> (any Span)? {
+    private func stage(_ name: StaticString) -> (any Span)? {
         span?.startChild(operation: "app.stage", description: String(describing: name))
     }
 
     // Sequential stages also close when a throwing or cancelled task exits.
     func phase(_ name: StaticString) {
-        lock.withLock {
-            guard !closed else { return }
+        let started = lock.withLock {
+            guard !closed else { return false }
             child?.finish()
             child = stage(name)
-            if Self.metrics.isEnabled {
-                Self.metrics.emitEvent("Stage", "\(String(describing: name), privacy: .public)")
-            }
+            return true
+        }
+        guard started else { return }
+        if Self.metrics.isEnabled {
+            Self.metrics.emitEvent("Stage", "\(String(describing: name), privacy: .public)")
+        }
+        if Telemetry.shared.active, [.auth, .map, .index, .pdf, .catalog, .download].contains(work) {
+            AppDiagnostics.addBreadcrumb(String(describing: name), category: "operation.stage")
         }
     }
 
@@ -278,7 +293,16 @@ final class Workflow: @unchecked Sendable {
         child?.finish()
         if let interval { Self.metrics.endInterval("Workflow", interval) }
         let allowed = epoch == Telemetry.shared.accountEpoch || work == .auth
-        let outcome: ResultCode = allowed ? result : .interrupted
+        let outcome: ResultCode
+        if !allowed {
+            outcome = .interrupted
+        } else if work == .favorites && result == .success && values[.quarantined, default: 0] > 0 {
+            outcome = .quarantined
+        } else if work == .favorites && result == .success && values[.retries, default: 0] > 0 {
+            outcome = .recovered
+        } else {
+            outcome = result
+        }
         span?.setTag(value: outcome.rawValue, key: "outcome")
         for (key, value) in values { span?.setData(value: value, key: key.rawValue) }
         span?.finish()

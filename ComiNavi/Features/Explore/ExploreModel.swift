@@ -634,7 +634,7 @@ final class ExploreModel {
     /// A later generation that would add, remove or move cards while the
     /// attendee is in the middle of the results. It waits for
     /// `showPendingFeedUpdate()`.
-    @ObservationIgnored private var pendingFeed: (update: ExploreFeedUpdate, search: ExploreSearchResult?)?
+    @ObservationIgnored private var pendingFeed: (update: ExploreFeedUpdate, search: ExploreSearchResult?, generation: Int)?
     /// True while the results rest at their top.
     @ObservationIgnored private(set) var isAtTopOfResults = true
     @ObservationIgnored private var discoveryIndex = ExploreDiscoveryIndex.empty
@@ -928,16 +928,16 @@ final class ExploreModel {
     private func observeFeedGenerations(_ generations: AsyncStream<Int>) {
         guard feedTask == nil else { return }
         feedTask = Task { [weak self] in
-            for await _ in generations {
+            for await generation in generations {
                 guard !Task.isCancelled, let self else { return }
-                await self.readStoredFeed()
+                await self.readStoredFeed(generation: generation)
             }
         }
     }
 
     /// Reads the generation that a download stored. The work for all circles
     /// is off the main thread.
-    private func readStoredFeed() async {
+    private func readStoredFeed(generation: Int) async {
         guard hasLoaded, let feedSource else { return }
         let enrichments = await feedSource.enrichments()
         let update = await Task.detached(priority: .userInitiated) { [allCircles, searchDocuments] in
@@ -961,7 +961,7 @@ final class ExploreModel {
             guard !Task.isCancelled else { return }
         } while query != searchQuery
 
-        pendingFeed = (update, search)
+        pendingFeed = (update, search, generation)
         // The same cards in the same places change in place at any scroll
         // position. Tags add a section above the cards and lines to the rows.
         if isAtTopOfResults || visibleCircles.isEmpty
@@ -1013,9 +1013,9 @@ final class ExploreModel {
     /// Takes the circles of a waiting generation. The caller computes the
     /// visible circles.
     private func adoptPendingFeedUpdate() {
-        guard let (update, search) = pendingFeed else { return }
+        guard let (update, search, generation) = pendingFeed else { return }
         pendingFeed = nil
-        Telemetry.shared.record(.applied, .applied, [.changed: update.changesTags ? 1 : 0])
+        Telemetry.shared.record(.applied, .applied, [.changed: update.changesTags ? 1 : 0, .generation: generation])
         allCircles = update.circles
         searchDocuments = update.searchDocuments
         if let search {

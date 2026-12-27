@@ -170,6 +170,7 @@ actor CominaviRealtimeStore {
     private var cacheLoadAttemptedEvents: Set<Int> = []
     private var cacheAvailableEvents: Set<Int> = []
     private var cacheRequiresRewriteEvents: Set<Int> = []
+    private var skipped: [Int: [ObservationField: Int]] = [:]
     private var lastRefreshByEvent: [Int: Date] = [:]
     private var lastRefreshAuthorityByEvent: [Int: RefreshAuthority] = [:]
     private var lastCursorByEvent: [Int: Int] = [:]
@@ -206,7 +207,8 @@ actor CominaviRealtimeStore {
         eventNumber: Int,
         expectedTagCatalogPayloadSHA256: String? = nil,
         minimumInterval: TimeInterval = 60,
-        behavior: RefreshBehavior = .waitForInitialValue
+        behavior: RefreshBehavior = .waitForInitialValue,
+        foreground: Bool = false
     ) async throws {
         guard (1...10_000).contains(eventNumber),
               expectedTagCatalogPayloadSHA256.map(Self.isDigest) ?? true
@@ -225,9 +227,11 @@ actor CominaviRealtimeStore {
            lastRefreshAuthorityByEvent[eventNumber] == authority,
            now().timeIntervalSince(lastRefresh) < minimumInterval
         {
+            skipped[eventNumber, default: [:]][.throttled, default: 0] += 1
             return
         }
         if let revalidationTask = revalidationTasks[eventNumber] {
+            skipped[eventNumber, default: [:]][.coalesced, default: 0] += 1
             guard revalidationAuthorityByEvent[eventNumber] != authority else { return }
             guard behavior == .waitForInitialValue else { return }
             await revalidationTask.value
@@ -235,26 +239,29 @@ actor CominaviRealtimeStore {
                 eventNumber: eventNumber,
                 expectedTagCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
                 minimumInterval: minimumInterval,
-                behavior: behavior
+                behavior: behavior, foreground: foreground
             )
             return
         }
         if cacheAvailableEvents.contains(eventNumber) {
             startRevalidation(
                 eventNumber: eventNumber,
-                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+                foreground: foreground
             )
             return
         }
         if behavior == .waitForInitialValue {
             try await revalidate(
                 eventNumber: eventNumber,
-                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+                foreground: foreground
             )
         } else {
             startRevalidation(
                 eventNumber: eventNumber,
-                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+                foreground: foreground
             )
         }
     }
@@ -290,7 +297,7 @@ actor CominaviRealtimeStore {
 
     private func startRevalidation(
         eventNumber: Int,
-        expectedCatalogPayloadSHA256: String?
+        expectedCatalogPayloadSHA256: String?, foreground: Bool
     ) {
         revalidationAuthorityByEvent[eventNumber] = Self.refreshAuthority(
             expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256
@@ -300,7 +307,7 @@ actor CominaviRealtimeStore {
             do {
                 try await self.revalidate(
                     eventNumber: eventNumber,
-                    expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256
+                    expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256, foreground: foreground
                 )
             } catch is CancellationError {
             } catch {
@@ -319,10 +326,12 @@ actor CominaviRealtimeStore {
 
     private func revalidate(
         eventNumber: Int,
-        expectedCatalogPayloadSHA256: String?
+        expectedCatalogPayloadSHA256: String?, foreground: Bool
     ) async throws {
         let initial = currentState(eventNumber: eventNumber)
-        let trace = Workflow(.feed, [.cached: cacheAvailableEvents.contains(eventNumber) ? 1 : 0])
+        let trace = Workflow(.feed, skipped.removeValue(forKey: eventNumber) ?? [:])
+        trace.set(.cached, cacheAvailableEvents.contains(eventNumber) ? 1 : 0)
+        trace.set(.foreground, foreground ? 1 : 0)
         if let last = lastRefreshByEvent[eventNumber] {
             trace.set(.ageSeconds, max(0, Int(now().timeIntervalSince(last))))
         }
