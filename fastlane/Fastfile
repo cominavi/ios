@@ -350,6 +350,12 @@ platform :ios do
       skip_build_archive: reuse,
       xcargs: xcargs
     )
+    archive = TESTFLIGHT_ARCHIVE_PATH
+    sh(
+      File.expand_path("../Scripts/verify-sentry-symbols", __dir__),
+      File.join(archive, "Products/Applications/ComiNavi.app/ComiNavi"),
+      File.join(archive, "dSYMs/ComiNavi.app.dSYM/Contents/Resources/DWARF/ComiNavi")
+    )
     archived = archive_test_build_tools(TESTFLIGHT_ARCHIVE_PATH)
     if archived != tools
       UI.user_error!("The archive's Test Build tools (#{archived.inspect}) do not match test_build_tools (#{tools})")

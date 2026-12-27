@@ -109,4 +109,47 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(ResultCode.failure(URLError(.notConnectedToInternet)), .offline)
         XCTAssertEqual(ResultCode.failure(CancellationError()), .cancelled)
     }
+
+    func testAllGeneratedRoutesAndRedirectBoundaries() throws {
+        for route in DiagnosticRoute.all {
+            let url = try XCTUnwrap(URL(string: "https://cominavi.net" +
+                route.path.replacing(#/\{[^}]+\}/#, with: "canary") + "?q=canary"))
+            XCTAssertEqual(DiagnosticRoute.match(url, method: route.method)?.operation, route.operation)
+            XCTAssertFalse(DiagnosticURLs.redacted(url.absoluteString).contains("canary"))
+        }
+        let pattern = try NSRegularExpression(pattern: FirstPartyRedirect.pattern)
+        for origin in ["https://cominavi.net/", "https://cominavi.net:443/", "http://cominavi.net/",
+                       "https://cominavi.net.example/", "https://cominavi.net:8443/",
+                       "https://cominavi.net@example.org/", "https://example.org/?next=https://cominavi.net/"] {
+            var request = URLRequest(url: try XCTUnwrap(URL(string: origin)))
+            let allowed = origin == "https://cominavi.net/" || origin == "https://cominavi.net:443/"
+            XCTAssertEqual(pattern.firstMatch(in: origin, range: NSRange(location: 0, length: origin.utf16.count)) != nil,
+                           allowed)
+            for key in ["Sentry-Trace", "Baggage", "Traceparent", "Tracestate"] {
+                request.setValue("canary", forHTTPHeaderField: key)
+                let result = FirstPartyRedirect.sanitized(request)
+                XCTAssertEqual(result.value(forHTTPHeaderField: key) != nil, allowed)
+            }
+        }
+    }
+
+    func testSensitiveErrorDetailsAreRemoved() {
+        let error = DecodingError.keyNotFound(
+            CanaryKey(stringValue: "CANARY")!,
+            .init(codingPath: [], debugDescription: "CANARY", underlyingError: URLError(.badURL))
+        )
+        let event = AppDiagnostics.followingImportFailureEvent(error, stage: "CANARY", eventName: "CANARY")
+        XCTAssertFalse(String(describing: event.serialize()).contains("CANARY"))
+        let clean = DiagnosticURLs.redacted(["headers": ["x": "CANARY"], "response": [
+            "http.request.body.data": "CANARY", "url.query": "CANARY", "http.request.header.auth": "CANARY",
+        ]])
+        XCTAssertFalse(String(describing: clean).contains("CANARY"))
+    }
+
+    private struct CanaryKey: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
 }

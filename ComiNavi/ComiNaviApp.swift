@@ -60,7 +60,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         Telemetry.shared.configure()
         SentrySDK.start { options in
             options.dsn = "https://36a7d7a2a5e4f350eef0142c1ec297e0@o4508052459225088.ingest.us.sentry.io/4508052462305280"
-            options.tracesSampleRate = 0.5 // Sample 50% of transactions
+            options.tracesSampleRate = 0.5
+            // Keep launch and HTTP propagation. Reduce automatic actions
+            // where UIKit only supplies an anonymous container name.
+            options.tracesSampler = { context in
+                let trace = context.transactionContext
+                if trace.operation.hasPrefix("ui.action"),
+                   trace.name.contains("HostingController") || trace.name.hasPrefix("_Tt") {
+                    return 0.1
+                }
+                return nil
+            }
             options.maxBreadcrumbs = 100
             options.enableAutoBreadcrumbTracking = true
             options.enableNetworkBreadcrumbs = true
@@ -71,7 +81,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             #else
             options.environment = "production"
             #endif
-            options.tracePropagationTargets = [try! NSRegularExpression(pattern: #"^https://cominavi\.net(?::443)?/"#)]
+            options.tracePropagationTargets = [try! NSRegularExpression(pattern: FirstPartyRedirect.pattern)]
             options.enableUserInteractionTracing = true
             options.beforeBreadcrumb = { crumb in
                 guard crumb.category != "touch" else { return nil }

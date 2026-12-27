@@ -23,7 +23,7 @@ final class AppPolicyGuardTests: XCTestCase {
             ("https://cominavi.net/api/v2/plans/\(plan)/members/\(account)/reinstate",
              "https://cominavi.net/api/v2/plans/{id}/members/{id}/reinstate"),
             ("https://cominavi.net/api/v2/me/circlems-favorites/109/sync",
-             "https://cominavi.net/api/v2/me/circlems-favorites/109/sync"),
+             "https://cominavi.net/api/v2/me/circlems-favorites/{id}/sync"),
             ("https://example.com/callback?code=secret&state=secret#secret",
              "https://example.com/callback"),
             ("GET https://cominavi.net/api/v2/plans/\(plan)",

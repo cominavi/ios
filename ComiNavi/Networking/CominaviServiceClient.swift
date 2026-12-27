@@ -770,10 +770,10 @@ actor CominaviServiceClient:
     init(
         baseURL: URL = URL(string: "https://cominavi.net")!,
         transport: @escaping Transport = { request in
-            try await URLSession.shared.data(for: request)
+            try await URLSession.shared.data(for: request, delegate: FirstPartyRedirect.shared)
         },
         streamingTransport: @escaping StreamingTransport = { request in
-            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: FirstPartyRedirect.shared)
             let stream = AsyncThrowingStream<UInt8, Error> { continuation in
                 let task = Task {
                     do {
@@ -4045,6 +4045,7 @@ actor CominaviServiceClient:
             try requireAccount(accountID, of: currentSession)
             output = try await performGeneratedOperation {
                 try await operation(generatedClient(
+                    retry: true,
                     accessToken: currentSession.accessToken,
                     validatesErrorResponses: validatesErrorResponses,
                     timeoutInterval: timeoutInterval
@@ -4068,6 +4069,7 @@ actor CominaviServiceClient:
     }
 
     private func generatedClient(
+        retry: Bool = false,
         accessToken: String? = nil,
         exactRequestBody: Data? = nil,
         validatesErrorResponses: Bool = false,
@@ -4099,7 +4101,23 @@ actor CominaviServiceClient:
                         forHTTPHeaderField: "Content-Type"
                     )
                 }
-                let result = try await requestTransport(request)
+                let observation = APIObservation(request, retry: retry)
+                let result: (Data, URLResponse)
+                do {
+                    result = try await requestTransport(request)
+                } catch {
+                    observation.finish(.failure(error))
+                    throw error
+                }
+                let status = (result.1 as? HTTPURLResponse)?.statusCode
+                let outcome: ResultCode = switch status ?? 0 {
+                case 200..<400: retry ? .recovered : .success
+                case 401: .expired
+                case 409: .conflict
+                case 400..<500: .rejected
+                default: .failed
+                }
+                observation.finish(outcome, status: status)
                 if validatesErrorResponses,
                    let response = result.1 as? HTTPURLResponse,
                    response.statusCode != 401

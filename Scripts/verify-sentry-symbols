@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run locally on an archive, or during the Xcode symbol-upload phase.
+set -euo pipefail
+if [[ $# -ne 2 ]]; then
+    echo "usage: Scripts/verify-sentry-symbols app-executable dwarf-file" >&2
+    exit 2
+fi
+uuids() {
+    dwarfdump --uuid "$1" | awk '/^UUID:/{print $2, $3}' | LC_ALL=C sort -u
+}
+binary=$(uuids "$1")
+symbols=$(uuids "$2")
+if [[ -z "$binary" || "$binary" != "$symbols" ]]; then
+    echo "error: dSYM UUIDs or architectures do not match the executable" >&2
+    exit 1
+fi
+printf 'Verified executable and dSYM\n%s\n' "$binary"

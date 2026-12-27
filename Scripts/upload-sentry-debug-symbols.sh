@@ -40,6 +40,11 @@ else
     dsym_path=$dsym_folder
 fi
 
+dwarf="$dsym_path/Contents/Resources/DWARF/$EXECUTABLE_NAME"
+if ! "$SRCROOT/Scripts/verify-sentry-symbols" "$TARGET_BUILD_DIR/$EXECUTABLE_PATH" "$dwarf"; then
+    report_failure "Sentry symbols do not match this executable."
+fi
+
 if [ -n "${SENTRY_CLI_EXECUTABLE:-}" ]; then
     if [ ! -x "$SENTRY_CLI_EXECUTABLE" ]; then
         report_failure "SENTRY_CLI_EXECUTABLE is not executable: $SENTRY_CLI_EXECUTABLE"
@@ -60,12 +65,10 @@ echo "Uploading debug symbols with $sentry_executable"
 
 if [ "$sentry_generation" = "3" ]; then
     upload_output=$("$sentry_executable" debug-files upload \
-        --include-sources \
         --force-foreground \
         "$dsym_path" 2>&1)
 else
     upload_output=$("$sentry_executable" debug-files upload \
-        --include-sources \
         --wait \
         "$dsym_path" 2>&1)
 fi
